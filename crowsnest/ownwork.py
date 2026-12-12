@@ -33,7 +33,9 @@ keeps ``refs/pull/N/head``, so deleting such a ref loses nothing). It is *held* 
 open pull request whose head is that very tip, from this repository (not a fork's
 same-named branch), is a draft or states its hold (a body line ``Held: <why>``, or a
 title opening ``HELD``; thorwhalen/my_skills#224): the work has a pointer, which is the
-outcome the landing rules accept. A checkout under an app's data directory
+outcome the landing rules accept. A branch rebased here and not pushed again is held by
+that pull request too, when its own change (from where it leaves the default branch) is
+exactly the pull request's own change (:func:`_same_change`): closing loses no line. A checkout under an app's data directory
 (``~/.local/share``) holds the app's runtime state, not a session's work.
 
 Every doubt keeps: a git call that fails raises (the reaper keeps the session), and a
@@ -706,7 +708,9 @@ def standing(
     request must carry this very tip, or local commits past it would hide behind it, and
     a hold must come from this repository, not a fork. A merged pull request counts only
     into a default branch: one merged into a stacked
-    branch never reached main (the rule priv#443 uses too).
+    branch never reached main (the rule priv#443 uses too). A held pull request whose
+    head is another commit holds this tip only when the two carry the same change
+    (:func:`_same_change`): the branch was rebased here and not pushed again.
     """
     if is_landed(repo, rev):
         return "landed"
@@ -734,7 +738,60 @@ def standing(
         return "landed"
     if any(is_held(p) and _from(p, owner) for p in at_tip):
         return "held"
+    rebased = {
+        str(p["headRefOid"])
+        for p in memo[key]
+        if p.get("headRefOid") and p["headRefOid"] != tip
+        if is_held(p) and _from(p, owner)
+    }
+    if any(_same_change(repo, tip, head, git=git, defaults=defaults) for head in rebased):
+        return "held"
     return None
+
+
+def _same_change(
+    repo: Path, rev: str, head: str, *, git: Callable, defaults: Iterable[str]
+) -> bool:
+    """Do ``rev`` and ``head`` carry the same change, each from where it leaves the
+    default branch? What a branch rebased onto a newer default branch and not pushed
+    again looks like beside its pull request's head.
+
+    The change is ``git diff -U0`` from the merge base with the remote's default branch,
+    without the lines that name blobs or line numbers (they move with the base), so the
+    same edits on a newer base compare equal, and one line more or less does not. Any
+    doubt is ``False``, which keeps the session: no remote default branch, ``head`` not
+    in this repository, a merge commit on either side, a git call that fails.
+    """
+    names = set(defaults)
+    try:
+        refs = git(["for-each-ref", "--format=%(refname)", "refs/remotes"], cwd=repo)
+        bases = [
+            r
+            for r in refs.split()
+            if r.rsplit("/", 1)[-1] in names and not r.endswith("/HEAD")
+        ]
+        if len(bases) != 1:
+            return False
+        base = bases[0]
+
+        def change(tip: str) -> str:
+            if git(["rev-list", "--merges", tip, "--not", base], cwd=repo).strip():
+                raise ValueError("a merge commit")
+            fork = git(["merge-base", base, tip], cwd=repo).strip()
+            diff = git(
+                ["diff", "--no-color", "--no-ext-diff", "--no-renames", "-U0", fork, tip],
+                cwd=repo,
+            )
+            return "\n".join(
+                "@@" if line.startswith("@@") else line
+                for line in diff.splitlines()
+                if not line.startswith("index ")
+            )
+
+        git(["cat-file", "-e", f"{head}^{{commit}}"], cwd=repo)
+        return change(rev) == change(head)
+    except Exception:  # noqa: BLE001 -- doubt keeps the session
+        return False
 
 
 # --------------------------------------------------------------------------------------

@@ -199,6 +199,67 @@ def test_a_held_pull_request_keeps_nothing(repo, tmp_path, pr):
     assert _found(work, repo, prs=lambda slug, b: [pr]) == []
 
 
+def _rebase_here(repo, branch):
+    """Move main on (pushed), then rebase ``branch`` onto it here, without pushing."""
+    old = _git("rev-parse", branch, cwd=repo)
+    (repo / "later.txt").write_text("main moved on\n")
+    _git("add", ".", cwd=repo)
+    _git("commit", "-qm", "later", cwd=repo)
+    _git("push", "-q", "origin", "main", cwd=repo)
+    _git("rebase", "-q", "main", branch, cwd=repo)
+    _git("checkout", "-q", "main", cwd=repo)
+    return old, _git("rev-parse", branch, cwd=repo)
+
+
+HELD = {"state": "OPEN", "body": "Held: waits on the owner's review."}
+
+
+def test_a_branch_rebased_here_is_held_by_its_held_pull_request(repo, tmp_path):
+    """The pull request's head is the branch before a local rebase that was never
+    pushed: the same change on a newer main, so closing loses nothing."""
+    _branch(repo, "held-work")
+    old, new = _rebase_here(repo, "held-work")
+    assert old != new
+    work = _work(
+        tmp_path, _tool("Bash", command="git push -u origin held-work"), cwd=repo
+    )
+    pr = {**HELD, "headRefOid": old}
+    assert _found(work, repo, prs=lambda slug, b: [pr]) == []
+
+
+def test_a_rebased_branch_with_a_commit_of_its_own_keeps_it(repo, tmp_path):
+    _branch(repo, "held-work")
+    old, _ = _rebase_here(repo, "held-work")
+    _git("checkout", "-q", "held-work", cwd=repo)
+    (repo / "extra.txt").write_text("not in the pull request\n")
+    _git("add", ".", cwd=repo)
+    _git("commit", "-qm", "extra", cwd=repo)
+    _git("checkout", "-q", "main", cwd=repo)
+    work = _work(
+        tmp_path, _tool("Bash", command="git push -u origin held-work"), cwd=repo
+    )
+    assert _found(work, repo, prs=lambda slug, b: [{**HELD, "headRefOid": old}])
+
+
+def test_a_rebased_branch_whose_pull_request_is_not_held_keeps_it(repo, tmp_path):
+    _branch(repo, "open-work")
+    old, _ = _rebase_here(repo, "open-work")
+    work = _work(
+        tmp_path, _tool("Bash", command="git push -u origin open-work"), cwd=repo
+    )
+    pr = {"state": "OPEN", "body": "Fixes it.", "headRefOid": old}
+    assert _found(work, repo, prs=lambda slug, b: [pr])
+
+
+def test_a_held_pull_request_whose_head_is_not_here_keeps_it(repo, tmp_path):
+    _branch(repo, "held-work")
+    work = _work(
+        tmp_path, _tool("Bash", command="git push -u origin held-work"), cwd=repo
+    )
+    pr = {**HELD, "headRefOid": "1" * 40}
+    assert _found(work, repo, prs=lambda slug, b: [pr])
+
+
 def test_an_open_pull_request_with_no_stated_hold_keeps_it(repo, tmp_path):
     tip = _branch(repo, "open-work")
     work = _work(

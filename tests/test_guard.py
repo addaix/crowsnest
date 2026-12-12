@@ -3124,6 +3124,103 @@ def test_include_shell_keeps_a_session_running_a_command_whose_ledger_is_not_don
     assert got["plan"][0]["keep_because"][0].startswith("it is running a command and ")
 
 
+def _shell_row(label="w101", sid="s-shell"):
+    return {
+        "session_id": sid,
+        "label": label,
+        "status": "shell",
+        "activity": {"in_flight": ["Bash: cat"]},
+    }
+
+
+def test_triage_calls_a_session_running_a_command_working_whatever_its_ledger_says(
+    tmp_path,
+):
+    """Why #532 needed its own verdict: the registry outranks the ledger."""
+    from crowsnest.ledger import update_ledger
+    from crowsnest.triage import classify_row
+
+    page = update_ledger("w101", state="done — PR #1 merged", ledger_dir=tmp_path)
+    assert classify_row(_shell_row(), ledger=page)["group"] == "working"
+
+
+def test_ledger_only_verdicts_read_a_shell_sessions_ledger_not_its_status(tmp_path):
+    from crowsnest.ledger import update_ledger
+
+    update_ledger("w101", state="done — PR #1 merged", ledger_dir=tmp_path)
+    got = guard.ledger_only_verdicts([_shell_row()], ledger_dir=tmp_path)
+    assert got["s-shell"]["group"] == "safe_to_close"
+    assert got["s-shell"]["said_at"]  # the state's own stamp, so the reaper can date it
+
+
+def test_ledger_only_verdicts_never_guess_done_from_silence(tmp_path):
+    got = guard.ledger_only_verdicts([_shell_row()], ledger_dir=tmp_path)
+    assert got["s-shell"]["group"] == "unclassified"
+    assert guard.ledger_only_verdicts([], ledger_dir=tmp_path) == {}
+
+
+def test_include_shell_reads_the_ledgers_verdict_not_triages_working(repo, tmp_path):
+    """The real run's shape (#532): triage says `working` for a session running a
+    command; its ledger says done. Before the fix it was kept as "(working)" forever."""
+    s = _worker(repo, tmp_path, status="shell")
+    working = {s.session_id: {"group": "working", "said_at": "", "source": "registry"}}
+    closed = []
+    got = guard.close(
+        ["w101"],
+        sessions=[s],
+        ctx=_ctx(
+            verdicts=working, ledger_verdicts=_done(s), touched_cache=tmp_path / "c"
+        ),
+        include_shell=True,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == ["w101"] and got["plan"][0]["close"]
+
+
+def test_include_shell_keeps_a_shell_session_whose_ledger_alone_is_not_done(
+    repo, tmp_path
+):
+    s = _worker(repo, tmp_path, status="shell")
+    unclassified = {s.session_id: {"group": "unclassified", "said_at": "", "source": ""}}
+    closed = []
+    got = guard.close(
+        ["w101"],
+        sessions=[s],
+        ctx=_ctx(
+            verdicts=_done(s), ledger_verdicts=unclassified, touched_cache=tmp_path / "c"
+        ),
+        include_shell=True,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == []
+    assert "(unclassified)" in got["plan"][0]["keep_because"][0]
+
+
+def test_the_reapers_context_holds_the_ledger_verdict_of_each_shell_session(
+    monkeypatch, tmp_path
+):
+    from crowsnest import tools
+    from crowsnest.ledger import update_ledger
+
+    update_ledger("w101", state="done — PR #1 merged", ledger_dir=tmp_path)
+    idle = {"session_id": "s-idle", "label": "w102", "status": "idle"}
+    monkeypatch.setattr(
+        tools,
+        "triage",
+        lambda **kw: {"groups": {"working": [_shell_row()], "unclassified": [idle]}},
+    )
+    monkeypatch.setattr(tools, "_configured_ledgers", lambda *a, **kw: tmp_path)
+    monkeypatch.setattr(guard, "_live_pairs", lambda *a, **kw: (frozenset(), ""))
+    monkeypatch.setattr("crowsnest.lineage.from_records", lambda *a, **kw: [])
+    ctx = guard._context(
+        settings=GuardSettings(), home=None, config=None, sessions=[], peek=lambda s: None
+    )
+    assert ctx.verdicts["s-shell"]["group"] == "working"
+    assert ctx.ledger_verdicts == {
+        "s-shell": {**ctx.ledger_verdicts["s-shell"], "group": "safe_to_close"}
+    }
+
+
 @pytest.mark.parametrize("status", ["busy", "waiting"])
 def test_include_shell_still_keeps_a_session_busy_or_waiting(repo, tmp_path, status):
     s = _worker(repo, tmp_path, status=status)
