@@ -35,7 +35,10 @@ keeps `refs/pull/N/head`, so deleting such a ref loses nothing). It is *held* wh
 open pull request whose head is that very tip, from this repository (not a fork’s
 same-named branch), is a draft or states its hold (a body line `Held: <why>`, or a
 title opening `HELD`; thorwhalen/my_skills#224): the work has a pointer, which is the
-outcome the landing rules accept. A checkout under an app’s data directory
+outcome the landing rules accept. A branch rebased here and not pushed again is held by
+that pull request too, when its own change (from where it leaves the default branch) is
+exactly the pull request’s own change replayed there (`_same_change()`, a tree
+compared, never diff text): closing loses nothing. A checkout under an app’s data directory
 (`~/.local/share`) holds the app’s runtime state, not a session’s work.
 
 Every doubt keeps: a git call that fails raises (the reaper keeps the session), and a
@@ -193,7 +196,9 @@ the head of an open pull request that is a draft or states its hold – the pull
 request must carry this very tip, or local commits past it would hide behind it, and
 a hold must come from this repository, not a fork. A merged pull request counts only
 into a default branch: one merged into a stacked
-branch never reached main (the rule priv#443 uses too).
+branch never reached main (the rule priv#443 uses too). A held pull request whose
+head is another commit holds this tip only when the two carry the same change
+(`_same_change()`): the branch was rebased here and not pushed again.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
