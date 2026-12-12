@@ -492,18 +492,13 @@ def _flat(text: str) -> str:
     return " ".join(str(text or "").split())
 
 
-def _holds_line(text, words: str) -> bool:
-    """Does ``text`` hold ``words`` (whitespace-folded) as a whole line: from a line's
-    first column (as the ledger's parser reads a field) to a line end, the end, or what closes a ``sed`` replacement or
-    a quote? ``state: done`` is not held by ``state: done except #12``, nor by a note
-    ``- still state: done``."""
-    if not isinstance(text, str) or not words:
-        return False
-    pattern = r"(?m)^" + r"\s+".join(map(re.escape, words.split())) + r"[ \t]*(?=$|\r?\n)"
-    return re.search(pattern, text) is not None
-
-
-def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> float:
+def wrote_words_at(
+    transcript: str | Path,
+    path: str | Path,
+    words: str,
+    *,
+    field_of: Callable[[str], str] | None = None,
+) -> float:
     """When the session last *wrote* ``words`` (``label: value``) as the file's
     ``label`` field: the time of its latest ``Edit`` or ``MultiEdit`` of the file that
     succeeded and, applied to the file as its result recorded it (``originalFile``),
@@ -522,6 +517,13 @@ def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> floa
     kept, which is the safe way to be wrong. The latest such edit, since its time is a
     lower bound on when the words it holds now were written. Only the main transcript.
     Raises ``OSError`` when a file cannot be read, so the caller keeps the session.
+
+    ``field_of`` reads the field's value from a file's text, as its real reader does
+    (the guard passes :func:`crowsnest.ledger.field_value`, so ``state:done`` and
+    ``state: done`` are one value); the default reads the one first-column line. Each
+    call is read from the first ``assistant`` record that carries it and its result from
+    the first ``user`` record: Claude Code also writes copies of both (``api-request-blob``
+    records) with no time and no recorded file, and a copy must never stand for the call.
     """
     target = os.path.realpath(str(path))
     name = os.path.basename(target)
@@ -532,6 +534,8 @@ def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> floa
     field = re.compile(rf"(?m)^{re.escape(label)}:")
     if len(field.findall(Path(path).read_text(encoding="utf-8"))) != 1:
         return 0.0
+    value = _flat(needle.partition(":")[2])
+    field_of = field_of or _first_column_value(field)
     edits: dict[str, tuple[float, Mapping]] = {}  # tool_use id -> (time, input)
     results: dict[str, Any] = {}  # tool_use id -> its recorded result, or None: error
     with Path(transcript).open(encoding="utf-8", errors="replace") as f:
@@ -547,42 +551,67 @@ def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> floa
             if not isinstance(record, dict):
                 continue
             cwd = record.get("cwd") if isinstance(record.get("cwd"), str) else ""
+            kind = record.get("type")
             message = record.get("message")
             content = message.get("content") if isinstance(message, dict) else None
             for c in content if isinstance(content, list) else ():
                 if not isinstance(c, dict):
                     continue
-                if c.get("type") == "tool_result":
+                if c.get("type") == "tool_result" and kind == "user":
                     ok = not c.get("is_error")
-                    results[str(c.get("tool_use_id"))] = (
-                        record.get("toolUseResult") if ok else None
+                    results.setdefault(
+                        str(c.get("tool_use_id")),
+                        record.get("toolUseResult") if ok else None,
                     )
                     continue
                 if c.get("type") != "tool_use" or c.get("name") not in EDITS:
+                    continue
+                if kind != "assistant" or not record.get("timestamp"):
                     continue
                 given = c.get("input")
                 if not isinstance(given, dict):
                     continue
                 where = given.get("file_path")
                 if isinstance(where, str) and _resolve(where, cwd) == target:
-                    edits[str(c.get("id"))] = (_stamp(record.get("timestamp")), given)
+                    edits.setdefault(
+                        str(c.get("id")), (_stamp(record.get("timestamp")), given)
+                    )
     return max(
         (
             at
             for call, (at, given) in edits.items()
-            if _sets_field(results.get(call), given, needle, field)
+            if _sets_field(results.get(call), given, value, field, field_of)
         ),
         default=0.0,
     )
+
+
+def _first_column_value(field: re.Pattern) -> Callable[[str], str]:
+    """A reader of the value on the one ``field`` line of a text (``""`` if not one)."""
+
+    def value_of(text: str) -> str:
+        lines = [m for m in field.finditer(text)]
+        if len(lines) != 1:
+            return ""
+        end = text.find("\n", lines[0].end())
+        return text[lines[0].end() : None if end < 0 else end].strip()
+
+    return value_of
 
 
 #: The tools whose recorded result carries the file before the edit (``originalFile``).
 EDITS = ("Edit", "MultiEdit")
 
 
-def _sets_field(result: Any, given: Mapping, needle: str, field: re.Pattern) -> bool:
-    """Did this edit, applied to the file it recorded, turn the one ``field`` line into
-    ``needle``? Anything it cannot replay exactly is no."""
+def _sets_field(
+    result: Any,
+    given: Mapping,
+    value: str,
+    field: re.Pattern,
+    field_of: Callable[[str], str],
+) -> bool:
+    """Did this edit, applied to the file it recorded, turn the one ``field`` line's
+    value (read by ``field_of``) into ``value``? Anything it cannot replay is no."""
     if not isinstance(result, dict) or not isinstance(result.get("originalFile"), str):
         return False
     edits = given.get("edits") if isinstance(given.get("edits"), list) else [given]
@@ -600,8 +629,8 @@ def _sets_field(result: Any, given: Mapping, needle: str, field: re.Pattern) -> 
     return (
         len(field.findall(before)) == 1
         and len(field.findall(after)) == 1
-        and not _holds_line(before, needle)
-        and _holds_line(after, needle)
+        and _flat(field_of(before)) != value
+        and _flat(field_of(after)) == value
     )
 
 

@@ -856,14 +856,16 @@ def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
     place has no ``state at`` stamp, so triage dates it nowhere. ``0.0`` when no call of
     this session definitely wrote those words, or on any doubt."""
     from crowsnest import ownwork
-    from crowsnest.ledger import ledger_path, read_ledger
+    from crowsnest.ledger import field_value, ledger_path, read_ledger
 
     try:
         path = ledger_path(session.label, ledger_dir=ctx.ledger_dir)
         state = read_ledger(session.label, ledger_dir=path.parent)["fields"]["state"]
         if not state.strip():
             return 0.0
-        return ownwork.wrote_words_at(session.transcript, path, f"state: {state}")
+        return ownwork.wrote_words_at(
+            session.transcript, path, f"state: {state}", field_of=field_value
+        )
     except Exception:  # noqa: BLE001 -- doubt keeps the session
         return 0.0
 

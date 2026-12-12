@@ -1395,7 +1395,7 @@ def test_only_an_edit_of_the_state_line_dates_it(tmp_path):
         ("Write", {"file_path": "{p}", "content": f"{DONE_LINE}\n- a note\n"}),
         ("Edit", _edit(DONE_LINE, f"{DONE_LINE}\nx")),  # the line is context
         ("Edit", _edit("## Notes", f"## Notes\n{note}")),  # in a note, not a line
-        ("Edit", _edit("## Notes", f"done — every PR merged, CI green\n## Notes")),
+        ("Edit", _edit("## Notes", "done — every PR merged, CI green\n## Notes")),
         ("Bash", {"command": f"sed -i '' 's/^state: .*/{DONE_LINE}/' {{p}}"}),
         ("Bash", {"command": f"cat > {{p}} <<'EOF'\n# w\n{DONE_LINE}\nEOF"}),
         ("Bash", {"command": f"echo '- note' >> {{p}}; grep '{DONE_LINE}' {{p}}"}),
@@ -1451,6 +1451,47 @@ def test_an_edit_whose_strings_look_like_the_field_but_are_a_note_dates_nothing(
         tmp_path,
         (DONE_LATE, "Edit", _edit("state: in review", DONE_LINE)),
         ledger=note_too,
+    )
+    assert "no time" in got
+
+
+def test_a_copy_of_the_call_in_a_blob_record_neither_dates_nor_undates(tmp_path):
+    """#583 fix check 3: Claude Code writes `api-request-blob` copies of a call and its
+    result, with no time and no recorded file. The first real record stands."""
+    s, ctx, path = _hand_written_done(tmp_path)
+    from fixtures import assistant, tool_use, user
+
+    ((_, tool, given),) = _calls(path, (DONE_LATE, "Edit", _edit(WORKING, DONE_LINE)))
+    records = [
+        user("one more thing", at="2026-10-24T16:00:00Z"),
+        assistant(at=DONE_LATE, blocks=[tool_use(tool, given, call_id="e1")]),
+    ]
+    records = _with_results(records, path)
+    blob = {
+        "type": "api-request-blob",
+        "hash": "x",
+        "sessionId": "s1",
+        "message": {"content": [r["message"]["content"][0] for r in records[1:]]},
+    }
+    Path(s.transcript).write_text("".join(json.dumps(r) + "\n" for r in [*records, blob]))
+    assert guard.check_ledger_done(s, ctx) is None
+    # a copy alone, with a time of its own, dates nothing
+    late = dict(blob, type="assistant", timestamp="2026-10-24T18:00:00Z")
+    Path(s.transcript).write_text(
+        "".join(json.dumps(r) + "\n" for r in [records[0], late])
+    )
+    assert "no time" in guard.check_ledger_done(s, ctx)
+
+
+def test_a_cosmetic_edit_of_a_done_state_does_not_date_it(tmp_path):
+    """#583 fix check 3: `state:done` already reads as done; respacing it writes nothing."""
+    ledger = LEDGER_BEFORE.replace(
+        "state: working on #12", "state:done — every PR merged, CI green"
+    )
+    got = _verdict_with(
+        tmp_path,
+        (DONE_LATE, "Edit", _edit("state:done — every PR merged, CI green", DONE_LINE)),
+        ledger=ledger,
     )
     assert "no time" in got
 
