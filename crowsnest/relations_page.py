@@ -131,7 +131,7 @@ _PAGE = """<!doctype html>
 <button id="fresh" class="fresh" type="button"></button></div>
 <main>
 <section id="approvals" aria-label="{approvals}"></section>
-<section id="lens-map" aria-label="Map"><div id="brief"></div>
+<section id="lens-map" aria-label="Sessions"><div id="brief"></div>
 <div class="stage">
 <div class="maphead"><button id="explore-close" class="iconbtn" type="button" aria-label="Close the map" hidden>{icon_x}</button>
 <div id="forms" class="formsbox"></div>
@@ -140,6 +140,7 @@ _PAGE = """<!doctype html>
 <button id="zoom-in" class="iconbtn" type="button" aria-label="Zoom in" hidden>{icon_plus}</button>
 <button id="fit" class="tool" type="button" hidden>Fit</button>
 <button id="layers-open" class="iconbtn" type="button" aria-label="Layers and key">{icon_layers}</button></div>
+<section id="board" aria-label="Board"></section>
 <p id="view-note" hidden></p>
 <div class="mapbox"><div id="cy" role="img" aria-label="The sessions and what they relate to. The inbox and the board list the same sessions."></div>
 <div id="touch" class="touch"></div><p id="map-empty" hidden></p>
@@ -147,7 +148,6 @@ _PAGE = """<!doctype html>
 <div id="rest" class="rest" hidden></div>
 </div></section>
 <section id="inbox" aria-label="Inbox"></section>
-<section id="board" aria-label="Board"></section>
 </main>
 <footer id="foot" class="foot"></footer>
 <div id="backdrop" class="backdrop" hidden></div>

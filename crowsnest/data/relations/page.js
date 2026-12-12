@@ -864,7 +864,6 @@
   function drawBoard() {
     var into = $('board');
     into.textContent = '';
-    into.appendChild(el('div', { class: 'maphead boardhead' }, [formsSwitch()]));
     var groups = {};
     SESSIONS.forEach(function (n) { if (cls(n) === 'gone') return; var p = placeOf(n.id) || 'none'; (groups[p] = groups[p] || []).push(n); });
     var rank = function (list) { return [list.filter(function (n) { return cls(n) === 'needs'; }).length, list.filter(function (n) { return cls(n) === 'working'; }).length, list.length]; };
@@ -1079,7 +1078,7 @@
   var FORMS = [['map', 'Map'], ['board', 'Board']]; /* the two forms of the Sessions place (#332) */
   var lastForm = OPENS_ON === 'board' ? 'board' : 'map';
   function inSessions() { return S.lens === 'map' || S.lens === 'board'; }
-  function formsSwitch() { /* the same switch above the map and at the head of the board */
+  function formsSwitch() { /* one switch, in one place for both forms: the board takes the map's place under it */
     var group = el('div', { class: 'seg forms', role: 'group', 'aria-label': 'Map or board' });
     chips(group, FORMS, S.lens, pickLens);
     return group;
@@ -1349,9 +1348,11 @@
     layers();
     if (S.find !== null) showFind(false); else hideFind();
     if (S.lens === 'approvals') drawApprovals();
-    else if (S.lens === 'map') { if (CFG.entry === 'hybrid') drawBrief(); drawMap(); }
     else if (S.lens === 'inbox') drawInbox();
-    else drawBoard();
+    else { /* Sessions: the same brief and switch over either form (#332) */
+      if (CFG.entry === 'hybrid') drawBrief();
+      if (S.lens === 'map') drawMap(); else drawBoard();
+    }
   }
 
   /* ---------- wiring ---------- */

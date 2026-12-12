@@ -256,12 +256,20 @@ def test_the_bar_holds_the_destinations_and_sessions_holds_map_and_board(phone):
     switch = phone.locator(".maphead .forms .pick")
     assert switch.all_inner_texts() == ["Map", "Board"]
     assert all(e.bounding_box()["height"] >= TARGET for e in switch.all())
+
+    def spot():
+        box = phone.locator("#forms").bounding_box()
+        return box["x"], round(box["y"] + phone.evaluate("() => window.scrollY"))
+
+    on_map = spot()
     form(phone, "Board")
     assert (
         phone.get_attribute("body", "data-lens") == "board" and "lens=board" in phone.url
     )
     assert lens_picks(phone)[1] == ["Sessions", "true"]  # still the same place
-    assert phone.locator("#board .forms .pick[aria-pressed=true]").inner_text() == "Board"
+    assert phone.locator("#forms .pick[aria-pressed=true]").inner_text() == "Board"
+    assert spot() == on_map  # the switch stays under the finger (design review)
+    assert phone.locator("#board details.card").count() > 0
     # Sessions brings back the form last used
     phone.locator("#lenses .pick", has_text="Inbox").tap()
     phone.wait_for_timeout(300)
