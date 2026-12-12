@@ -147,6 +147,22 @@ def test_a_branch_its_commands_name_keeps_it_until_landed(repo, tmp_path):
     assert "my-fix" in _found(work, repo)[0]
 
 
+def test_a_branch_it_only_read_keeps_nothing(repo, tmp_path):
+    """#583: a session that had the repository as an add-dir and read another session's
+    branch with `git show` did not make it."""
+    _branch(repo, "b8-theirs")
+    reads = (
+        "git show b8-theirs:a.txt 2>/dev/null && git log --oneline main..b8-theirs"
+        f" | head; git -C {repo} diff main...b8-theirs; gh pr view b8-theirs"
+    )
+    work = _work(tmp_path, _tool("Bash", command=reads), cwd=repo)
+    assert _found(work, repo) == []
+    acted = _work(
+        tmp_path, _tool("Bash", command="git show b8-theirs && git push origin b8-theirs")
+    )
+    assert "b8-theirs" in _found(acted, repo)[0]
+
+
 def test_a_squash_merged_branch_is_landed(repo, tmp_path):
     tip = _branch(repo, "my-fix")
     work = _work(tmp_path, _tool("Bash", command="git push -u origin my-fix"), cwd=repo)
@@ -387,6 +403,31 @@ def test_a_file_written_by_a_script_after_it_ran_keeps_it(repo, tmp_path):
     script = "python - <<'EOF'\nopen('a.txt', 'w').write('by python')\nEOF"
     work = _work(tmp_path, _tool("Bash", command=script), cwd=repo)
     assert _found(work, repo)
+
+
+def test_a_command_that_cds_into_its_worktree_writes_nothing_in_the_checkout(
+    repo, tmp_path
+):
+    """#583: a session started in the shared checkout and working in a worktree runs
+    `cd <worktree> && ...`; another session's uncommitted file in the checkout, changed
+    while that ran, is not its own."""
+    worktree = tmp_path / "wt"
+    worktree.mkdir()
+    (repo / "a.txt").write_text("another session's edit\n")
+    work = _work(
+        tmp_path,
+        _tool("Bash", command=f"cd {worktree} && python -m pytest -q > log.txt"),
+        cwd=repo,
+    )
+    assert _found(work, repo) == []
+    # A relative write after the cd is the worktree's file, not the checkout's.
+    sed = _work(
+        tmp_path, _tool("Bash", command=f"cd {worktree}\nsed -i '' s/a/b/ a.txt"), cwd=repo
+    )
+    assert _found(sed, repo) == []
+    # Without the cd, the same command still keeps it (a script may write anywhere).
+    here = _work(tmp_path, _tool("Bash", command="python -m pytest -q"), cwd=repo)
+    assert _found(here, repo)
 
 
 def test_a_branch_it_checked_out_without_naming_it_keeps_it_once_it_commits(

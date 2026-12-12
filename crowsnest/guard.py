@@ -686,6 +686,8 @@ class ReapContext:
     ``None`` reads :func:`crowsnest.claims.dflt_store` when a check first needs it.
     ``peek(session)`` is its tmux pane with escapes, ``None`` when it has none
     (:func:`crowsnest.prompt.dflt_peek` in a reaper run; nothing to read by default).
+    ``ledger_dir`` is where the ledgers triage read live (``None``: the default folder);
+    a ``state`` written by hand is dated from the session's own write to it (#583).
     """
 
     settings: GuardSettings
@@ -702,6 +704,7 @@ class ReapContext:
     memo: dict = field(default_factory=dict)
     claims: Mapping[str, Mapping] | None = None
     peek: Callable[[LiveSession], str | None] = lambda session: None
+    ledger_dir: Path | None = None
 
 
 def _add_dirs(argv: Sequence[str] | None) -> list[str]:
@@ -819,9 +822,12 @@ def _not_done(session: LiveSession, ctx: ReapContext) -> str | None:
     # The all-clear must be this session's, and newer than the last thing it was asked:
     # a ledger is keyed by name, so a reused name inherits one, and a session given new
     # work after writing it is no longer done.
-    said = _epoch(str(verdict.get("said_at") or ""))
+    said = _epoch(str(verdict.get("said_at") or "")) or _state_written_at(session, ctx)
     if not said:
-        return "its ledger's all-clear has no time, so it may predate its last work"
+        return (
+            "its ledger's all-clear has no time (no `state at` stamp, and no write of "
+            "these words to its ledger in its transcript), so it may predate its last work"
+        )
     from crowsnest.activity import read_activity
 
     asked = _epoch(
@@ -835,6 +841,21 @@ def _not_done(session: LiveSession, ctx: ReapContext) -> str | None:
     if said < max(asked, began):
         return "its ledger's all-clear is older than its last prompt"
     return None
+
+
+def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
+    """When the session wrote its ledger's current ``state`` by hand, from its own tool
+    calls (#583): a ``state`` edited in place has no ``state at`` stamp, so triage dates
+    it nowhere. ``0.0`` when no call of this session wrote those words, or on any doubt."""
+    from crowsnest import ownwork
+    from crowsnest.ledger import ledger_path, read_ledger
+
+    try:
+        path = ledger_path(session.label, ledger_dir=ctx.ledger_dir)
+        state = read_ledger(session.label, ledger_dir=path.parent)["fields"]["state"]
+        return ownwork.wrote_words_at(session.transcript, path, f"state: {state}")
+    except Exception:  # noqa: BLE001 -- doubt keeps the session
+        return 0.0
 
 
 def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None:
@@ -1165,9 +1186,11 @@ def _context(
     live, live_error = _live_pairs(sessions, config=config)
     edges = list(from_records())
     me = current_session()  # the caller is in its own home, whatever home is scoped
+    ledgers = tools._configured_ledgers(None, config=config)
     return ReapContext(
         settings=settings,
         verdicts=verdicts,
+        ledger_dir=Path(ledgers) if ledgers else None,
         parents=_every_parent(edges) if live_error else _live_parents(edges, live),
         live=live,
         live_error=live_error,

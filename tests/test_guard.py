@@ -1248,6 +1248,79 @@ def test_an_all_clear_older_than_the_last_prompt_or_without_a_time_keeps(tmp_pat
     assert guard.check_ledger_done(s, fresh) is None
 
 
+def _hand_written_done(tmp_path, *calls, state="done — every PR merged, CI green"):
+    """A ledger whose ``state`` was edited in place (no ``state at`` stamp, #583), and a
+    transcript: a prompt at 16:00, then ``calls`` (``(at, tool, input)``)."""
+    from fixtures import assistant, tool_use, user
+
+    ledgers = tmp_path / "ledgers"
+    ledgers.mkdir()
+    (ledgers / "worker.md").write_text(
+        f"# worker\n\nstate: {state}\nopen questions: none\n\n## Notes\n"
+    )
+    records = [user("one more thing", at="2026-10-24T16:00:00Z")]
+    records += [
+        assistant(at=at, blocks=[tool_use(tool, given, call_id=f"c{i}")])
+        for i, (at, tool, given) in enumerate(calls)
+    ]
+    s = _session(transcript=str(_transcript(tmp_path, records)))
+    return s, _ctx(verdicts=_done(s, said_at=""), ledger_dir=ledgers), ledgers / "worker.md"
+
+
+def test_a_state_written_by_hand_after_the_last_prompt_is_done(tmp_path):
+    """#583: a worker rewrites its `state:` line itself (an Edit, a heredoc, a sed), so
+    the ledger carries no stamp; its own write, after its last prompt, dates it."""
+    line = "state: done — every PR merged, CI green"
+    later = "2026-10-24T17:00:00Z"
+    for tool, given in [
+        ("Edit", lambda p: {"file_path": str(p), "old_string": "x", "new_string": line}),
+        ("Write", lambda p: {"file_path": str(p), "content": f"# w\n\n{line}\n"}),
+        (
+            "Bash",
+            lambda p: {"command": f"sed -i '' 's/^state: .*/{line}/' {p}"},
+        ),
+    ]:
+        root = tmp_path / tool
+        root.mkdir()
+        path = root / "ledgers" / "worker.md"
+        s, ctx, _ = _hand_written_done(root, (later, tool, given(path)))
+        assert guard.check_ledger_done(s, ctx) is None, tool
+
+
+def test_a_hand_written_state_older_than_the_last_prompt_keeps(tmp_path):
+    line = "state: done — every PR merged, CI green"
+    path = tmp_path / "ledgers" / "worker.md"
+    s, ctx, _ = _hand_written_done(tmp_path)
+    assert "no time" in guard.check_ledger_done(s, ctx)  # nothing wrote it: kept
+    # Written before the last prompt: the session was given work after it.
+    from fixtures import assistant, tool_use, user
+
+    t = Path(s.transcript)
+    early = assistant(
+        at="2026-10-24T15:00:00Z",
+        blocks=[tool_use("Edit", {"file_path": str(path), "new_string": line}, call_id="e")],
+    )
+    t.write_text(
+        "".join(
+            json.dumps(r) + "\n"
+            for r in [early, user("one more thing", at="2026-10-24T16:00:00Z")]
+        )
+    )
+    assert "older than its last prompt" in guard.check_ledger_done(s, ctx)
+
+
+def test_a_write_to_the_ledger_that_does_not_carry_the_state_dates_nothing(tmp_path):
+    path = tmp_path / "ledgers" / "worker.md"
+    later = "2026-10-24T17:00:00Z"
+    s, ctx, _ = _hand_written_done(
+        tmp_path,
+        (later, "Edit", {"file_path": str(path), "new_string": "- a note"}),
+        (later, "Bash", {"command": f"grep 'state: done' {path}"}),  # a read
+        (later, "Edit", {"file_path": "/elsewhere/worker.md", "new_string": "state: done"}),
+    )
+    assert "no time" in guard.check_ledger_done(s, ctx)
+
+
 def test_a_reused_pid_is_not_the_session_that_wrote_the_record(tmp_path):
     proc = _proc(tmp_path, {10: (1, ["claude"])})
     (proc / "10" / "stat").write_text(

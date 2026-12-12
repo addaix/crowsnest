@@ -61,6 +61,7 @@ __all__ = [
     "own_unlanded",
     "own_work",
     "standing",
+    "wrote_words_at",
 ]
 
 #: Tools whose ``file_path`` is read, never written. Any other tool's counts as a write,
@@ -94,6 +95,29 @@ _COMMITS = re.compile(
 _STASH_PUSH = re.compile(
     _GIT + r"stash\b(?!\s+(?:list|show|apply|pop|drop|branch|clear)\b)"
 )
+
+#: Where a shell command line splits into simple commands: ``&&``, ``||``, ``;``, ``|``
+#: and line ends. A heredoc's lines split too, and count as acting (they are no read).
+_PARTS = re.compile(r"&&|\|\||[;|\n]")
+
+#: A simple command that only reads: git's readers (``show``, ``log``, ``diff``...),
+#: ``gh``'s viewers and plain text readers. A branch it names is read, not worked on.
+#: Anything else counts, which errs toward keeping a session.
+_READS = re.compile(
+    r"\s*(?:\w+=\S*\s+)*(?:"
+    r"git(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+(?:show|log|diff|cat-file|ls-tree"
+    r"|ls-files|rev-parse|rev-list|merge-base|blame|shortlog|describe|name-rev|grep"
+    r"|status|for-each-ref|show-ref|cherry|range-diff|whatchanged)\b"
+    r"|gh\s+(?:pr|issue|run|repo)\s+(?:view|list|diff|checks|status)\b"
+    r"|(?:grep|rg|cat|head|tail|wc|sort|uniq|less)\b"
+    r")(?![^>]*>)"
+)
+
+#: A line that opens by moving to another folder: ``cd <dir> &&``, ``cd <dir>;``.
+_CD = re.compile(r"\s*cd\s+([^\s;&|()]+)\s*(?:&&|;|$)")
+
+#: A redirect that writes nothing: ``2>&1``, ``>/dev/null``.
+_QUIET = re.compile(r"\d?>{1,2}\s*(?:&\d|/dev/null)")
 
 #: A hold stated in a pull request (thorwhalen/my_skills#224): a body line ``Held: <why>``,
 #: or a title opening ``HELD``, ``Held:`` or ``[Held]``.
@@ -199,17 +223,37 @@ class Command:
     def lines(self) -> list[str]:
         return self.text.replace("\\\n", " ").splitlines()
 
-    def paths(self, line: str | None = None) -> frozenset[str]:
-        """The real paths a line (or the whole command) names."""
-        if line not in self._named:
-            words = _TOKEN.findall(self.text if line is None else line)
-            self._named[line] = frozenset(p for w in words if (p := self._resolve(w)))
-        return self._named[line]
+    @property
+    def line_cwds(self) -> list[tuple[str, str]]:
+        """Each line with the folder it runs in: the command's own, until a line opens with
+        ``cd <dir>`` (``cd x && ...``, ``cd x;``), which moves it for that line and the
+        ones after (#583: a session in a worktree runs ``cd ~/worktrees/x && ...`` from
+        the shared checkout it started in, and none of that line is the checkout's). A
+        ``cd`` it cannot resolve (``cd -``, ``cd $X``) leaves the folder as it was."""
+        here, out = self.cwd, []
+        for line in self.lines:
+            found = _CD.match(line)
+            target = found and self._resolve(found.group(1).strip("'\""), here)
+            if target:
+                here = target
+            out.append((line, here))
+        return out
 
-    def _resolve(self, word: str) -> str | None:
-        key = (word, self.cwd)
+    def paths(self, line: str | None = None, cwd: str | None = None) -> frozenset[str]:
+        """The real paths a line (or the whole command) names, relative words read
+        against ``cwd`` (default: where the command ran)."""
+        cwd = self.cwd if cwd is None else cwd
+        if (line, cwd) not in self._named:
+            words = _TOKEN.findall(self.text if line is None else line)
+            self._named[(line, cwd)] = frozenset(
+                p for w in words if (p := self._resolve(w, cwd))
+            )
+        return self._named[(line, cwd)]
+
+    def _resolve(self, word: str, cwd: str | None = None) -> str | None:
+        key = (word, self.cwd if cwd is None else cwd)
         if key not in self.resolved:
-            self.resolved[key] = _resolve(word, self.cwd)
+            self.resolved[key] = _resolve(*key)
         return self.resolved[key]
 
     def reaches(self, root: str) -> bool:
@@ -232,9 +276,23 @@ class OwnWork:
         """Every command the session ran in the checkout, and the names it used, as one text."""
         return "\n".join((*(c.text for c in self.commands), *self.names))
 
+    @property
+    def acting_text(self) -> str:
+        """:attr:`text` without the read-only parts of its commands (:data:`_READS`): a
+        ``git show B:file`` or ``git log main..B`` reads a branch, it does not make it
+        theirs (#583)."""
+        parts = (
+            part
+            for cmd in self.commands
+            for part in _PARTS.split(cmd.text)
+            if not _READS.match(_QUIET.sub("", part))
+        )
+        return "\n".join((*parts, *self.names))
+
     def names_branch(self, branch: str) -> bool:
-        """Whether a command or name mentions ``branch`` as a whole word."""
-        return bool(branch) and bool(_word(branch).search(self.text))
+        """Whether a command that may act on it (not a read, :data:`_READS`), or a name,
+        mentions ``branch`` as a whole word."""
+        return bool(branch) and bool(_word(branch).search(self.acting_text))
 
     def wrote(self, path: str, *, root: str) -> bool:
         """Did the session write ``path`` (absolute, real), in a checkout at ``root``?
@@ -251,15 +309,15 @@ class OwnWork:
         except OSError:
             changed = None
         for cmd in self.commands:
-            for line in cmd.lines:
+            for line, here in cmd.line_cwds:
                 if not WRITE_VERB.search(line):
                     continue
-                named = cmd.paths(line)
+                named = cmd.paths(line, here)
                 if path in named or any(_under(p, path) for p in named):
                     return True
                 scope = {p for p in named if _under(p, root)}
-                if _under(cmd.cwd, root):
-                    scope.add(cmd.cwd)
+                if _under(here, root):
+                    scope.add(here)
                 if any(_under(path, d) for d in scope) and cmd.ran_when(changed):
                     return True
         return False
@@ -355,6 +413,71 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                 cmd.text, cmd.cwd, cmd.at, end, resolved=resolved
             )
     return OwnWork(frozenset(written), tuple(commands), frozenset(cwds), tuple(names))
+
+
+def _flat(text: str) -> str:
+    return " ".join(str(text or "").split())
+
+
+def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> float:
+    """When the session last wrote ``words`` into the file at ``path``: the time of its
+    last tool *call* that names the file and carries the words, ``0.0`` when none does
+    (#583). A ledger's ``state`` written by hand (an ``Edit``, a ``Write``, a ``sed`` or a
+    heredoc) has no stamp of its own; this is the evidence of when it was written.
+
+    A call counts when it is an edit tool whose ``file_path`` is ``path``, or a shell
+    command that names ``path`` (or the file's name, when it runs elsewhere and ``cd``s
+    there), and when its input holds ``words`` (whitespace-folded). Only the main
+    transcript: a session writes its own ledger. Raises ``OSError`` when it cannot be
+    read, so the caller keeps the session.
+    """
+    target = os.path.realpath(str(path))
+    name = os.path.basename(target)
+    needle = _flat(words)
+    if not needle:
+        return 0.0
+    found = 0.0
+    with Path(transcript).open(encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if name not in line or '"tool_use"' not in line:
+                continue
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(record, dict):
+                continue
+            cwd = record.get("cwd") if isinstance(record.get("cwd"), str) else ""
+            message = record.get("message")
+            content = message.get("content") if isinstance(message, dict) else None
+            for c in content if isinstance(content, list) else ():
+                if not isinstance(c, dict) or c.get("type") != "tool_use":
+                    continue
+                given = c.get("input")
+                if not isinstance(given, dict) or c.get("name") in READ_ONLY_TOOLS:
+                    continue
+                if not _names_file(given, target, name, cwd):
+                    continue
+                edits = given.get("edits") if isinstance(given.get("edits"), list) else []
+                carried = [given.get(k) for k in ("new_string", "content", "command")]
+                carried += [e.get("new_string") for e in edits if isinstance(e, dict)]
+                if any(isinstance(v, str) and needle in _flat(v) for v in carried):
+                    found = max(found, _stamp(record.get("timestamp")))
+    return found
+
+
+def _names_file(given: Mapping, target: str, name: str, cwd: str) -> bool:
+    """Does a tool call's input name the file ``target`` (whose base name is ``name``)?"""
+    where = given.get("file_path")
+    if isinstance(where, str) and where:
+        return _resolve(where, cwd) == target
+    command = given.get("command")
+    if not isinstance(command, str) or not WRITE_VERB.search(command):
+        return False  # a read (`grep 'state: done' x.md`) writes nothing
+    words = _TOKEN.findall(command)
+    return any(_resolve(w, cwd) == target for w in words) or (
+        name in words and os.path.basename(os.path.dirname(target)) in command
+    )
 
 
 # --------------------------------------------------------------------------------------
