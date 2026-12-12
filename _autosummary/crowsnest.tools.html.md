@@ -570,7 +570,9 @@ Message a live session through its inbox socket, from any session or process.
 
 `session` is resolved as [`resolve()`](#crowsnest.tools.resolve) does with `exact`, always: a whole name,
 `name@home` or id, never a prefix or a pid (a prefix is refused, naming the sessions
-it begins; `exact` is kept for older callers and changes nothing). A `waiting` session is refused, a
+it begins; `exact` is kept for older callers and changes nothing). With no `home`
+and no `all_homes`, a name the caller’s home does not have is looked up in every
+configured home, and the answer’s `found_in` names the home it was found in (#602). A `waiting` session is refused, a
 busy one unless `busy_ok`, and one with no inbox here always
 ([`crowsnest.switchboard.tell()`](crowsnest.switchboard.html.md#crowsnest.switchboard.tell), which also writes the `message` event line).
 `deliver` is the transport seam, `(session, text) -> None`. `expects_reply` marks
