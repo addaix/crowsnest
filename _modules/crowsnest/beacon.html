@@ -239,188 +239,190 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="43"><span class="c1">#: What a failing check suggests; a notice carries it to whoever reads it.</span>
 </span><span data-line="44"><span class="n">REMEDIES</span> <span class="o">=</span> <span class="p">{</span>
 </span><span data-line="45">    <span class="s2">"memory"</span><span class="p">:</span> <span class="p">(</span>
-</span><span data-line="46">        <span class="s2">"List finished sessions with `crowsnest close --finished` and close them; "</span>
-</span><span data-line="47">        <span class="s2">"quit apps and browser tabs that are not in use."</span>
-</span><span data-line="48">    <span class="p">),</span>
-</span><span data-line="49">    <span class="s2">"swap"</span><span class="p">:</span> <span class="p">(</span>
-</span><span data-line="50">        <span class="s2">"Swap shrinks only as processes exit: close finished sessions "</span>
-</span><span data-line="51">        <span class="s2">"(`crowsnest close --finished`), quit large apps, and restart when convenient."</span>
-</span><span data-line="52">    <span class="p">),</span>
-</span><span data-line="53">    <span class="s2">"disk"</span><span class="p">:</span> <span class="p">(</span>
-</span><span data-line="54">        <span class="s2">"See the guard's page for the disk's largest folders, and empty the agents' bin "</span>
-</span><span data-line="55">        <span class="s2">"(`agent-trash empty --older-than 7 --yes`) if it is large."</span>
-</span><span data-line="56">    <span class="p">),</span>
-</span><span data-line="57"><span class="p">}</span>
-</span><span data-line="58">
-</span><span data-line="59"><span class="c1">#: The pressure level macOS calls critical: that memory check is ``crit``, not ``warn``.</span>
-</span><span data-line="60"><span class="n">CRITICAL_PRESSURE</span> <span class="o">=</span> <span class="mi">4</span>
-</span><span data-line="61">
-</span><span data-line="62"><span class="c1">#: How much a failing check matters to beaconry, whatever its status. beaconry repeats a</span>
-</span><span data-line="63"><span class="c1">#: *critical* check on every run until it is acknowledged, and an acknowledgement made</span>
-</span><span data-line="64"><span class="c1">#: where the notices are read never comes back here: so every check is needs-action</span>
-</span><span data-line="65"><span class="c1">#: (recorded once, reminded with backoff, resolved when it clears). Urgency is the</span>
-</span><span data-line="66"><span class="c1">#: guard's own push.</span>
-</span><span data-line="67"><span class="n">LEVEL</span> <span class="o">=</span> <span class="s2">"needs-action"</span>
-</span><span data-line="68">
-</span><span data-line="69"><span class="c1">#: The beaconry channel name a recorded notice carries: the guard pushed it, not beaconry.</span>
-</span><span data-line="70"><span class="n">CHANNEL</span> <span class="o">=</span> <span class="s2">"crowsnest-guard"</span>
-</span><span data-line="71">
-</span><span data-line="72"><span class="n">GB</span> <span class="o">=</span> <span class="mi">1_000_000_000</span>
+</span><span data-line="46">        <span class="s2">"List finished sessions with `crowsnest close --finished --all-homes` and "</span>
+</span><span data-line="47">        <span class="s2">"close them; "</span>
+</span><span data-line="48">        <span class="s2">"quit apps and browser tabs that are not in use."</span>
+</span><span data-line="49">    <span class="p">),</span>
+</span><span data-line="50">    <span class="s2">"swap"</span><span class="p">:</span> <span class="p">(</span>
+</span><span data-line="51">        <span class="s2">"Swap shrinks only as processes exit: close finished sessions "</span>
+</span><span data-line="52">        <span class="s2">"(`crowsnest close --finished --all-homes`), quit large apps, and restart when "</span>
+</span><span data-line="53">        <span class="s2">"convenient."</span>
+</span><span data-line="54">    <span class="p">),</span>
+</span><span data-line="55">    <span class="s2">"disk"</span><span class="p">:</span> <span class="p">(</span>
+</span><span data-line="56">        <span class="s2">"See the guard's page for the disk's largest folders, and empty the agents' bin "</span>
+</span><span data-line="57">        <span class="s2">"(`agent-trash empty --older-than 7 --yes`) if it is large."</span>
+</span><span data-line="58">    <span class="p">),</span>
+</span><span data-line="59"><span class="p">}</span>
+</span><span data-line="60">
+</span><span data-line="61"><span class="c1">#: The pressure level macOS calls critical: that memory check is ``crit``, not ``warn``.</span>
+</span><span data-line="62"><span class="n">CRITICAL_PRESSURE</span> <span class="o">=</span> <span class="mi">4</span>
+</span><span data-line="63">
+</span><span data-line="64"><span class="c1">#: How much a failing check matters to beaconry, whatever its status. beaconry repeats a</span>
+</span><span data-line="65"><span class="c1">#: *critical* check on every run until it is acknowledged, and an acknowledgement made</span>
+</span><span data-line="66"><span class="c1">#: where the notices are read never comes back here: so every check is needs-action</span>
+</span><span data-line="67"><span class="c1">#: (recorded once, reminded with backoff, resolved when it clears). Urgency is the</span>
+</span><span data-line="68"><span class="c1">#: guard's own push.</span>
+</span><span data-line="69"><span class="n">LEVEL</span> <span class="o">=</span> <span class="s2">"needs-action"</span>
+</span><span data-line="70">
+</span><span data-line="71"><span class="c1">#: The beaconry channel name a recorded notice carries: the guard pushed it, not beaconry.</span>
+</span><span data-line="72"><span class="n">CHANNEL</span> <span class="o">=</span> <span class="s2">"crowsnest-guard"</span>
 </span><span data-line="73">
-</span><span data-line="74"><span class="n">Tick</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
-</span><span data-line="75"><span class="n">Copy</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span>
-</span><span data-line="76">
-</span><span data-line="77">
-</span><span data-line="78"><span class="k">def</span><span class="w"> </span><span class="nf">_number</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="79">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.pressure</span><span class="w"> </span><span class="kn">import</span> <span class="n">number</span>
-</span><span data-line="80">
-</span><span data-line="81">    <span class="k">return</span> <span class="n">number</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="74"><span class="n">GB</span> <span class="o">=</span> <span class="mi">1_000_000_000</span>
+</span><span data-line="75">
+</span><span data-line="76"><span class="n">Tick</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+</span><span data-line="77"><span class="n">Copy</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span>
+</span><span data-line="78">
+</span><span data-line="79">
+</span><span data-line="80"><span class="k">def</span><span class="w"> </span><span class="nf">_number</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="81">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.pressure</span><span class="w"> </span><span class="kn">import</span> <span class="n">number</span>
 </span><span data-line="82">
-</span><span data-line="83">
-</span><span data-line="84"><span class="k">def</span><span class="w"> </span><span class="nf">_value</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">got</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="85"><span class="w">    </span><span class="sd">"""One figure's reading as a short value, or why it could not be read."""</span>
-</span><span data-line="86">    <span class="n">part</span> <span class="o">=</span> <span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"disk"</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"disk"</span> <span class="k">else</span> <span class="s2">"memory"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span data-line="87">    <span class="k">if</span> <span class="n">part</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"error"</span><span class="p">):</span>
-</span><span data-line="88">        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">part</span><span class="p">[</span><span class="s2">"error"</span><span class="p">])</span>
-</span><span data-line="89">    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"memory"</span><span class="p">:</span>
-</span><span data-line="90">        <span class="n">avail</span><span class="p">,</span> <span class="n">level</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="91">            <span class="n">_number</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"available_percent"</span><span class="p">)),</span>
-</span><span data-line="92">            <span class="n">_number</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pressure"</span><span class="p">)),</span>
-</span><span data-line="93">        <span class="p">)</span>
-</span><span data-line="94">        <span class="n">bits</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">avail</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">% available"</span> <span class="k">if</span> <span class="n">avail</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">""</span><span class="p">]</span>
-</span><span data-line="95">        <span class="n">bits</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pressure level </span><span class="si">{</span><span class="n">level</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">level</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="96">        <span class="k">return</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">b</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">bits</span> <span class="k">if</span> <span class="n">b</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"not read"</span>
-</span><span data-line="97">    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"swap"</span><span class="p">:</span>
-</span><span data-line="98">        <span class="n">used</span> <span class="o">=</span> <span class="n">_number</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"swap_used"</span><span class="p">))</span>
-</span><span data-line="99">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">used</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">GB</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> GB used"</span> <span class="k">if</span> <span class="n">used</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"not read"</span>
-</span><span data-line="100">    <span class="n">free</span><span class="p">,</span> <span class="n">percent</span> <span class="o">=</span> <span class="n">_number</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"free_gb"</span><span class="p">)),</span> <span class="n">_number</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"free_percent"</span><span class="p">))</span>
-</span><span data-line="101">    <span class="k">if</span> <span class="n">free</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="102">        <span class="k">return</span> <span class="s2">"not read"</span>
-</span><span data-line="103">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">free</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> GB free"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" (</span><span class="si">{</span><span class="n">percent</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">%)"</span> <span class="k">if</span> <span class="n">percent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="104">
-</span><span data-line="105">
+</span><span data-line="83">    <span class="k">return</span> <span class="n">number</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="84">
+</span><span data-line="85">
+</span><span data-line="86"><span class="k">def</span><span class="w"> </span><span class="nf">_value</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">got</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="87"><span class="w">    </span><span class="sd">"""One figure's reading as a short value, or why it could not be read."""</span>
+</span><span data-line="88">    <span class="n">part</span> <span class="o">=</span> <span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"disk"</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"disk"</span> <span class="k">else</span> <span class="s2">"memory"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span data-line="89">    <span class="k">if</span> <span class="n">part</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"error"</span><span class="p">):</span>
+</span><span data-line="90">        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">part</span><span class="p">[</span><span class="s2">"error"</span><span class="p">])</span>
+</span><span data-line="91">    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"memory"</span><span class="p">:</span>
+</span><span data-line="92">        <span class="n">avail</span><span class="p">,</span> <span class="n">level</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="93">            <span class="n">_number</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"available_percent"</span><span class="p">)),</span>
+</span><span data-line="94">            <span class="n">_number</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pressure"</span><span class="p">)),</span>
+</span><span data-line="95">        <span class="p">)</span>
+</span><span data-line="96">        <span class="n">bits</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">avail</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">% available"</span> <span class="k">if</span> <span class="n">avail</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">""</span><span class="p">]</span>
+</span><span data-line="97">        <span class="n">bits</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"pressure level </span><span class="si">{</span><span class="n">level</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">level</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="98">        <span class="k">return</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">b</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">bits</span> <span class="k">if</span> <span class="n">b</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"not read"</span>
+</span><span data-line="99">    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"swap"</span><span class="p">:</span>
+</span><span data-line="100">        <span class="n">used</span> <span class="o">=</span> <span class="n">_number</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"swap_used"</span><span class="p">))</span>
+</span><span data-line="101">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">used</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">GB</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2"> GB used"</span> <span class="k">if</span> <span class="n">used</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"not read"</span>
+</span><span data-line="102">    <span class="n">free</span><span class="p">,</span> <span class="n">percent</span> <span class="o">=</span> <span class="n">_number</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"free_gb"</span><span class="p">)),</span> <span class="n">_number</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"free_percent"</span><span class="p">))</span>
+</span><span data-line="103">    <span class="k">if</span> <span class="n">free</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="104">        <span class="k">return</span> <span class="s2">"not read"</span>
+</span><span data-line="105">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">free</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> GB free"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" (</span><span class="si">{</span><span class="n">percent</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">%)"</span> <span class="k">if</span> <span class="n">percent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="106">
+</span><span data-line="107">
 <div class="viewcode-block" id="checks_of">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.beacon.html#crowsnest.beacon.checks_of">[docs]</a>
-</span><span data-line="106"><span class="k">def</span><span class="w"> </span><span class="nf">checks_of</span><span class="p">(</span><span class="n">got</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">over</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">settings</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="107"><span class="w">    </span><span class="sd">"""The beacon's checks for one reading: each figure ``warn`` when ``over`` (the</span>
-</span><span data-line="108"><span class="sd">    guard's crossings) names it, with the guard's own words as its detail; memory at the</span>
-</span><span data-line="109"><span class="sd">    critical pressure level is ``crit``. A figure the guard does not watch (its threshold</span>
-</span><span data-line="110"><span class="sd">    is 0) is still listed, ok, with its value: the notice then shows it beside the others."""</span>
-</span><span data-line="111">    <span class="k">del</span> <span class="n">settings</span>  <span class="c1"># the thresholds already decided `over`; kept for a richer mapping later</span>
-</span><span data-line="112">    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="113">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">FIGURES</span><span class="p">:</span>
-</span><span data-line="114">        <span class="n">status</span> <span class="o">=</span> <span class="s2">"warn"</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">over</span> <span class="k">else</span> <span class="s2">"ok"</span>
-</span><span data-line="115">        <span class="n">level</span> <span class="o">=</span> <span class="n">_number</span><span class="p">((</span><span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"memory"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pressure"</span><span class="p">))</span>
-</span><span data-line="116">        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"memory"</span> <span class="ow">and</span> <span class="n">status</span> <span class="o">==</span> <span class="s2">"warn"</span> <span class="ow">and</span> <span class="n">level</span> <span class="o">==</span> <span class="n">CRITICAL_PRESSURE</span><span class="p">:</span>
-</span><span data-line="117">            <span class="n">status</span> <span class="o">=</span> <span class="s2">"crit"</span>
-</span><span data-line="118">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="119">            <span class="p">{</span>
-</span><span data-line="120">                <span class="s2">"key"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="121">                <span class="s2">"label"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"memory"</span><span class="p">:</span> <span class="s2">"Memory"</span><span class="p">,</span> <span class="s2">"swap"</span><span class="p">:</span> <span class="s2">"Swap"</span><span class="p">,</span> <span class="s2">"disk"</span><span class="p">:</span> <span class="s2">"Disk"</span><span class="p">}[</span><span class="n">name</span><span class="p">],</span>
-</span><span data-line="122">                <span class="s2">"status"</span><span class="p">:</span> <span class="n">status</span><span class="p">,</span>
-</span><span data-line="123">                <span class="s2">"value"</span><span class="p">:</span> <span class="n">_value</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">got</span><span class="p">),</span>
-</span><span data-line="124">                <span class="s2">"detail"</span><span class="p">:</span> <span class="n">over</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="125">                <span class="s2">"remedy"</span><span class="p">:</span> <span class="n">REMEDIES</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="s2">"ok"</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="126">                <span class="s2">"cause"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> past its threshold"</span> <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="s2">"ok"</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="127">                <span class="s2">"volatile"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="128">                <span class="s2">"level"</span><span class="p">:</span> <span class="n">LEVEL</span><span class="p">,</span>
-</span><span data-line="129">            <span class="p">}</span>
-</span><span data-line="130">        <span class="p">)</span>
-</span><span data-line="131">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span data-line="108"><span class="k">def</span><span class="w"> </span><span class="nf">checks_of</span><span class="p">(</span><span class="n">got</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">over</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">settings</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="109"><span class="w">    </span><span class="sd">"""The beacon's checks for one reading: each figure ``warn`` when ``over`` (the</span>
+</span><span data-line="110"><span class="sd">    guard's crossings) names it, with the guard's own words as its detail; memory at the</span>
+</span><span data-line="111"><span class="sd">    critical pressure level is ``crit``. A figure the guard does not watch (its threshold</span>
+</span><span data-line="112"><span class="sd">    is 0) is still listed, ok, with its value: the notice then shows it beside the others."""</span>
+</span><span data-line="113">    <span class="k">del</span> <span class="n">settings</span>  <span class="c1"># the thresholds already decided `over`; kept for a richer mapping later</span>
+</span><span data-line="114">    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="115">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">FIGURES</span><span class="p">:</span>
+</span><span data-line="116">        <span class="n">status</span> <span class="o">=</span> <span class="s2">"warn"</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">over</span> <span class="k">else</span> <span class="s2">"ok"</span>
+</span><span data-line="117">        <span class="n">level</span> <span class="o">=</span> <span class="n">_number</span><span class="p">((</span><span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"memory"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pressure"</span><span class="p">))</span>
+</span><span data-line="118">        <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"memory"</span> <span class="ow">and</span> <span class="n">status</span> <span class="o">==</span> <span class="s2">"warn"</span> <span class="ow">and</span> <span class="n">level</span> <span class="o">==</span> <span class="n">CRITICAL_PRESSURE</span><span class="p">:</span>
+</span><span data-line="119">            <span class="n">status</span> <span class="o">=</span> <span class="s2">"crit"</span>
+</span><span data-line="120">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="121">            <span class="p">{</span>
+</span><span data-line="122">                <span class="s2">"key"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="123">                <span class="s2">"label"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"memory"</span><span class="p">:</span> <span class="s2">"Memory"</span><span class="p">,</span> <span class="s2">"swap"</span><span class="p">:</span> <span class="s2">"Swap"</span><span class="p">,</span> <span class="s2">"disk"</span><span class="p">:</span> <span class="s2">"Disk"</span><span class="p">}[</span><span class="n">name</span><span class="p">],</span>
+</span><span data-line="124">                <span class="s2">"status"</span><span class="p">:</span> <span class="n">status</span><span class="p">,</span>
+</span><span data-line="125">                <span class="s2">"value"</span><span class="p">:</span> <span class="n">_value</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">got</span><span class="p">),</span>
+</span><span data-line="126">                <span class="s2">"detail"</span><span class="p">:</span> <span class="n">over</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="127">                <span class="s2">"remedy"</span><span class="p">:</span> <span class="n">REMEDIES</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="s2">"ok"</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="128">                <span class="s2">"cause"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> past its threshold"</span> <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="s2">"ok"</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="129">                <span class="s2">"volatile"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="130">                <span class="s2">"level"</span><span class="p">:</span> <span class="n">LEVEL</span><span class="p">,</span>
+</span><span data-line="131">            <span class="p">}</span>
+</span><span data-line="132">        <span class="p">)</span>
+</span><span data-line="133">    <span class="k">return</span> <span class="n">out</span></div>
 
-</span><span data-line="132">
-</span><span data-line="133">
-</span><span data-line="134"><span class="k">def</span><span class="w"> </span><span class="nf">_record_only</span><span class="p">(</span><span class="n">notice</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="135"><span class="w">    </span><span class="sd">"""beaconry's sender for the guard: record, push nothing (the guard pushes)."""</span>
-</span><span data-line="136">    <span class="k">del</span> <span class="n">notice</span>
-</span><span data-line="137">    <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">""</span>
-</span><span data-line="138">
-</span><span data-line="139">
-</span><span data-line="140"><span class="n">_record_only</span><span class="o">.</span><span class="n">channel</span> <span class="o">=</span> <span class="n">CHANNEL</span>  <span class="c1"># type: ignore[attr-defined]</span>
+</span><span data-line="134">
+</span><span data-line="135">
+</span><span data-line="136"><span class="k">def</span><span class="w"> </span><span class="nf">_record_only</span><span class="p">(</span><span class="n">notice</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bool</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="137"><span class="w">    </span><span class="sd">"""beaconry's sender for the guard: record, push nothing (the guard pushes)."""</span>
+</span><span data-line="138">    <span class="k">del</span> <span class="n">notice</span>
+</span><span data-line="139">    <span class="k">return</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">""</span>
+</span><span data-line="140">
 </span><span data-line="141">
-</span><span data-line="142">
-</span><span data-line="143"><span class="k">def</span><span class="w"> </span><span class="nf">_history_root</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="144">    <span class="kn">from</span><span class="w"> </span><span class="nn">beaconry</span><span class="w"> </span><span class="kn">import</span> <span class="n">beaconry_home</span>
-</span><span data-line="145">
-</span><span data-line="146">    <span class="k">return</span> <span class="n">beaconry_home</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"history"</span>
+</span><span data-line="142"><span class="n">_record_only</span><span class="o">.</span><span class="n">channel</span> <span class="o">=</span> <span class="n">CHANNEL</span>  <span class="c1"># type: ignore[attr-defined]</span>
+</span><span data-line="143">
+</span><span data-line="144">
+</span><span data-line="145"><span class="k">def</span><span class="w"> </span><span class="nf">_history_root</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="146">    <span class="kn">from</span><span class="w"> </span><span class="nn">beaconry</span><span class="w"> </span><span class="kn">import</span> <span class="n">beaconry_home</span>
 </span><span data-line="147">
-</span><span data-line="148">
-</span><span data-line="149"><span class="k">def</span><span class="w"> </span><span class="nf">_has_history</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="150">    <span class="n">folder</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">source</span>
-</span><span data-line="151">    <span class="k">return</span> <span class="n">folder</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.json"</span><span class="p">))</span>
-</span><span data-line="152">
-</span><span data-line="153">
+</span><span data-line="148">    <span class="k">return</span> <span class="n">beaconry_home</span><span class="p">()</span> <span class="o">/</span> <span class="s2">"history"</span>
+</span><span data-line="149">
+</span><span data-line="150">
+</span><span data-line="151"><span class="k">def</span><span class="w"> </span><span class="nf">_has_history</span><span class="p">(</span><span class="n">root</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="152">    <span class="n">folder</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="n">source</span>
+</span><span data-line="153">    <span class="k">return</span> <span class="n">folder</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">folder</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.json"</span><span class="p">))</span>
+</span><span data-line="154">
+</span><span data-line="155">
 <div class="viewcode-block" id="publish">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.beacon.html#crowsnest.beacon.publish">[docs]</a>
-</span><span data-line="154"><span class="k">def</span><span class="w"> </span><span class="nf">publish</span><span class="p">(</span>
-</span><span data-line="155">    <span class="n">got</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span data-line="156">    <span class="n">over</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
-</span><span data-line="157">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="158">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="159">    <span class="n">settings</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
-</span><span data-line="160">    <span class="n">to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="161">    <span class="n">last</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="162">    <span class="n">tick</span><span class="p">:</span> <span class="n">Tick</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="163">    <span class="n">test</span><span class="p">:</span> <span class="n">Tick</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="164">    <span class="n">send</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">],</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="165">    <span class="n">copy</span><span class="p">:</span> <span class="n">Copy</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="166">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="167"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="168"><span class="w">    </span><span class="sd">"""Record this reading as beaconry notices for ``source`` and copy them to ``to``.</span>
-</span><span data-line="169">
-</span><span data-line="170"><span class="sd">    ``last`` is the previous tick's result. The history is copied when this tick recorded a</span>
-</span><span data-line="171"><span class="sd">    notice, when there is no ``last`` or it named another ``to``, and when its copy failed</span>
-</span><span data-line="172"><span class="sd">    (``unsent``), so a failed copy is tried again next tick; a ``last`` that is not a</span>
-</span><span data-line="173"><span class="sd">    mapping (a damaged state) counts as none. ``tick``/``test`` default to beaconry's</span>
-</span><span data-line="174"><span class="sd">    :func:`~beaconry.tick` and :func:`~beaconry.send_test`, ``send`` (beaconry's</span>
-</span><span data-line="175"><span class="sd">    ``notice -&gt; (ok, error)``) to recording only, since the guard pushes; ``copy`` to</span>
-</span><span data-line="176"><span class="sd">    :func:`crowsnest.courier.dflt_copy`'s for ``to``, ``root`` to beaconry's history</span>
-</span><span data-line="177"><span class="sd">    folder. Never raises: a failure is the result's ``error``.</span>
-</span><span data-line="178">
-</span><span data-line="179"><span class="sd">    Returns ``{source, notice, to}``, ``notice`` being the id recorded this tick (``""``:</span>
-</span><span data-line="180"><span class="sd">    nothing new), plus ``copied: true`` when the history was copied, ``unsent: true``</span>
-</span><span data-line="181"><span class="sd">    while a copy is owed, and ``error`` when something failed.</span>
-</span><span data-line="182"><span class="sd">    """</span>
-</span><span data-line="183">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"source"</span><span class="p">:</span> <span class="n">source</span><span class="p">,</span> <span class="s2">"notice"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"to"</span><span class="p">:</span> <span class="n">to</span><span class="p">}</span>
-</span><span data-line="184">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">last</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-</span><span data-line="185">        <span class="n">last</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="186">    <span class="n">send</span> <span class="o">=</span> <span class="n">send</span> <span class="ow">or</span> <span class="n">_record_only</span>
-</span><span data-line="187">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="188">        <span class="kn">import</span><span class="w"> </span><span class="nn">beaconry</span>
-</span><span data-line="189">    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
-</span><span data-line="190">        <span class="n">out</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"beaconry is not installed: pip install 'crowsnest[beacon]'"</span>
-</span><span data-line="191">        <span class="k">return</span> <span class="n">out</span>
-</span><span data-line="192">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="193">        <span class="n">here</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="k">if</span> <span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_history_root</span><span class="p">()</span>
-</span><span data-line="194">        <span class="k">if</span> <span class="ow">not</span> <span class="n">_has_history</span><span class="p">(</span><span class="n">here</span><span class="p">,</span> <span class="n">source</span><span class="p">):</span>
-</span><span data-line="195">            <span class="n">made</span> <span class="o">=</span> <span class="p">(</span><span class="n">test</span> <span class="ow">or</span> <span class="n">beaconry</span><span class="o">.</span><span class="n">send_test</span><span class="p">)(</span><span class="n">source</span><span class="p">,</span> <span class="n">send</span><span class="o">=</span><span class="n">send</span><span class="p">)</span>
-</span><span data-line="196">            <span class="n">out</span><span class="p">[</span><span class="s2">"notice"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">made</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-</span><span data-line="197">        <span class="n">notice</span> <span class="o">=</span> <span class="p">(</span><span class="n">tick</span> <span class="ow">or</span> <span class="n">beaconry</span><span class="o">.</span><span class="n">tick</span><span class="p">)(</span>
-</span><span data-line="198">            <span class="n">checks_of</span><span class="p">(</span><span class="n">got</span><span class="p">,</span> <span class="n">over</span><span class="p">,</span> <span class="n">settings</span><span class="p">),</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">send</span><span class="o">=</span><span class="n">send</span>
-</span><span data-line="199">        <span class="p">)</span>
-</span><span data-line="200">        <span class="k">if</span> <span class="n">notice</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="201">            <span class="n">out</span><span class="p">[</span><span class="s2">"notice"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">notice</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
-</span><span data-line="202">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a beacon that fails must not stop the tick</span>
-</span><span data-line="203">        <span class="n">out</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"beaconry: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="204">        <span class="c1"># A test notice recorded before the failure is owed a copy too.</span>
-</span><span data-line="205">        <span class="n">out</span><span class="p">[</span><span class="s2">"unsent"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"notice"</span><span class="p">])</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">((</span><span class="n">last</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unsent"</span><span class="p">))</span>
-</span><span data-line="206">        <span class="k">return</span> <span class="n">out</span>
-</span><span data-line="207">    <span class="n">owed</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="208">        <span class="nb">bool</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"notice"</span><span class="p">])</span>
-</span><span data-line="209">        <span class="ow">or</span> <span class="n">last</span> <span class="ow">is</span> <span class="kc">None</span>
-</span><span data-line="210">        <span class="ow">or</span> <span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"to"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">to</span>
-</span><span data-line="211">        <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unsent"</span><span class="p">))</span>
-</span><span data-line="212">    <span class="p">)</span>
-</span><span data-line="213">    <span class="k">if</span> <span class="n">to</span> <span class="ow">and</span> <span class="n">owed</span> <span class="ow">and</span> <span class="n">_has_history</span><span class="p">(</span><span class="n">here</span><span class="p">,</span> <span class="n">source</span><span class="p">):</span>
-</span><span data-line="214">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">courier</span>
-</span><span data-line="215">
-</span><span data-line="216">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="217">            <span class="p">(</span><span class="n">copy</span> <span class="ow">or</span> <span class="n">courier</span><span class="o">.</span><span class="n">dflt_copy</span><span class="p">(</span><span class="n">to</span><span class="p">))(</span><span class="nb">str</span><span class="p">(</span><span class="n">here</span><span class="p">),</span> <span class="n">to</span><span class="p">,</span> <span class="n">source</span><span class="p">)</span>
-</span><span data-line="218">            <span class="n">out</span><span class="p">[</span><span class="s2">"copied"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="219">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- tried again next tick</span>
-</span><span data-line="220">            <span class="n">out</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"copy to </span><span class="si">{</span><span class="n">to</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="221">            <span class="n">out</span><span class="p">[</span><span class="s2">"unsent"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="222">    <span class="k">return</span> <span class="n">out</span></div>
+</span><span data-line="156"><span class="k">def</span><span class="w"> </span><span class="nf">publish</span><span class="p">(</span>
+</span><span data-line="157">    <span class="n">got</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="158">    <span class="n">over</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+</span><span data-line="159">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="160">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="161">    <span class="n">settings</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+</span><span data-line="162">    <span class="n">to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="163">    <span class="n">last</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="164">    <span class="n">tick</span><span class="p">:</span> <span class="n">Tick</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="165">    <span class="n">test</span><span class="p">:</span> <span class="n">Tick</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="166">    <span class="n">send</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">],</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="167">    <span class="n">copy</span><span class="p">:</span> <span class="n">Copy</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="168">    <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="169"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="170"><span class="w">    </span><span class="sd">"""Record this reading as beaconry notices for ``source`` and copy them to ``to``.</span>
+</span><span data-line="171">
+</span><span data-line="172"><span class="sd">    ``last`` is the previous tick's result. The history is copied when this tick recorded a</span>
+</span><span data-line="173"><span class="sd">    notice, when there is no ``last`` or it named another ``to``, and when its copy failed</span>
+</span><span data-line="174"><span class="sd">    (``unsent``), so a failed copy is tried again next tick; a ``last`` that is not a</span>
+</span><span data-line="175"><span class="sd">    mapping (a damaged state) counts as none. ``tick``/``test`` default to beaconry's</span>
+</span><span data-line="176"><span class="sd">    :func:`~beaconry.tick` and :func:`~beaconry.send_test`, ``send`` (beaconry's</span>
+</span><span data-line="177"><span class="sd">    ``notice -&gt; (ok, error)``) to recording only, since the guard pushes; ``copy`` to</span>
+</span><span data-line="178"><span class="sd">    :func:`crowsnest.courier.dflt_copy`'s for ``to``, ``root`` to beaconry's history</span>
+</span><span data-line="179"><span class="sd">    folder. Never raises: a failure is the result's ``error``.</span>
+</span><span data-line="180">
+</span><span data-line="181"><span class="sd">    Returns ``{source, notice, to}``, ``notice`` being the id recorded this tick (``""``:</span>
+</span><span data-line="182"><span class="sd">    nothing new), plus ``copied: true`` when the history was copied, ``unsent: true``</span>
+</span><span data-line="183"><span class="sd">    while a copy is owed, and ``error`` when something failed.</span>
+</span><span data-line="184"><span class="sd">    """</span>
+</span><span data-line="185">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"source"</span><span class="p">:</span> <span class="n">source</span><span class="p">,</span> <span class="s2">"notice"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"to"</span><span class="p">:</span> <span class="n">to</span><span class="p">}</span>
+</span><span data-line="186">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">last</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+</span><span data-line="187">        <span class="n">last</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="188">    <span class="n">send</span> <span class="o">=</span> <span class="n">send</span> <span class="ow">or</span> <span class="n">_record_only</span>
+</span><span data-line="189">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="190">        <span class="kn">import</span><span class="w"> </span><span class="nn">beaconry</span>
+</span><span data-line="191">    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+</span><span data-line="192">        <span class="n">out</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"beaconry is not installed: pip install 'crowsnest[beacon]'"</span>
+</span><span data-line="193">        <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="194">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="195">        <span class="n">here</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="k">if</span> <span class="n">root</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">_history_root</span><span class="p">()</span>
+</span><span data-line="196">        <span class="k">if</span> <span class="ow">not</span> <span class="n">_has_history</span><span class="p">(</span><span class="n">here</span><span class="p">,</span> <span class="n">source</span><span class="p">):</span>
+</span><span data-line="197">            <span class="n">made</span> <span class="o">=</span> <span class="p">(</span><span class="n">test</span> <span class="ow">or</span> <span class="n">beaconry</span><span class="o">.</span><span class="n">send_test</span><span class="p">)(</span><span class="n">source</span><span class="p">,</span> <span class="n">send</span><span class="o">=</span><span class="n">send</span><span class="p">)</span>
+</span><span data-line="198">            <span class="n">out</span><span class="p">[</span><span class="s2">"notice"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">made</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span data-line="199">        <span class="n">notice</span> <span class="o">=</span> <span class="p">(</span><span class="n">tick</span> <span class="ow">or</span> <span class="n">beaconry</span><span class="o">.</span><span class="n">tick</span><span class="p">)(</span>
+</span><span data-line="200">            <span class="n">checks_of</span><span class="p">(</span><span class="n">got</span><span class="p">,</span> <span class="n">over</span><span class="p">,</span> <span class="n">settings</span><span class="p">),</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">send</span><span class="o">=</span><span class="n">send</span>
+</span><span data-line="201">        <span class="p">)</span>
+</span><span data-line="202">        <span class="k">if</span> <span class="n">notice</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="203">            <span class="n">out</span><span class="p">[</span><span class="s2">"notice"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">notice</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+</span><span data-line="204">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a beacon that fails must not stop the tick</span>
+</span><span data-line="205">        <span class="n">out</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"beaconry: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="206">        <span class="c1"># A test notice recorded before the failure is owed a copy too.</span>
+</span><span data-line="207">        <span class="n">out</span><span class="p">[</span><span class="s2">"unsent"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"notice"</span><span class="p">])</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">((</span><span class="n">last</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unsent"</span><span class="p">))</span>
+</span><span data-line="208">        <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="209">    <span class="n">owed</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="210">        <span class="nb">bool</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="s2">"notice"</span><span class="p">])</span>
+</span><span data-line="211">        <span class="ow">or</span> <span class="n">last</span> <span class="ow">is</span> <span class="kc">None</span>
+</span><span data-line="212">        <span class="ow">or</span> <span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"to"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">to</span>
+</span><span data-line="213">        <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">last</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"unsent"</span><span class="p">))</span>
+</span><span data-line="214">    <span class="p">)</span>
+</span><span data-line="215">    <span class="k">if</span> <span class="n">to</span> <span class="ow">and</span> <span class="n">owed</span> <span class="ow">and</span> <span class="n">_has_history</span><span class="p">(</span><span class="n">here</span><span class="p">,</span> <span class="n">source</span><span class="p">):</span>
+</span><span data-line="216">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">courier</span>
+</span><span data-line="217">
+</span><span data-line="218">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="219">            <span class="p">(</span><span class="n">copy</span> <span class="ow">or</span> <span class="n">courier</span><span class="o">.</span><span class="n">dflt_copy</span><span class="p">(</span><span class="n">to</span><span class="p">))(</span><span class="nb">str</span><span class="p">(</span><span class="n">here</span><span class="p">),</span> <span class="n">to</span><span class="p">,</span> <span class="n">source</span><span class="p">)</span>
+</span><span data-line="220">            <span class="n">out</span><span class="p">[</span><span class="s2">"copied"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="221">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- tried again next tick</span>
+</span><span data-line="222">            <span class="n">out</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"copy to </span><span class="si">{</span><span class="n">to</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="223">            <span class="n">out</span><span class="p">[</span><span class="s2">"unsent"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="224">    <span class="k">return</span> <span class="n">out</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -449,7 +451,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=f7b8742d"></script>
+      <script src="../../_static/documentation_options.js?v=53c0f034"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

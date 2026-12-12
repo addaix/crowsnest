@@ -218,8 +218,9 @@ data-aria-dark="Switch to auto color mode">
 <p>Each idle Claude Code session holds a few hundred megabytes. When the machine runs
 short, the sessions that are finished (<a class="reference internal" href="crowsnest.guard.html#crowsnest.guard.finished" title="crowsnest.guard.finished"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.guard.finished()</span></code></a>: resting, idle,
 nothing unlanded, a ledger that says done) are the memory that costs nothing to free.
-This module notices the shortage and <em>proposes</em> the one <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">close</span> <span class="pre">--</span> <span class="pre">&lt;ids&gt;</span></code>
-line, oldest idle first. It closes nothing: closing is the person’s, or the reaper’s in
+This module notices the shortage and <em>proposes</em> the one
+<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">close</span> <span class="pre">--all-homes</span> <span class="pre">--</span> <span class="pre">&lt;ids&gt;</span></code> line, oldest idle first (it reads every local
+home, and a bare <code class="docutils literal notranslate"><span class="pre">close</span></code> run by a session looks only in its own, #181). It closes nothing: closing is the person’s, or the reaper’s in
 <code class="docutils literal notranslate"><span class="pre">apply</span></code> mode.</p>
 <dl class="simple">
 <dt>The reading</dt><dd><p><a class="reference internal" href="#crowsnest.pressure.reading" title="crowsnest.pressure.reading"><code class="xref py py-func docutils literal notranslate"><span class="pre">reading()</span></code></a> asks <code class="docutils literal notranslate"><span class="pre">ps.memory.system_memory()</span></code> (the <code class="docutils literal notranslate"><span class="pre">memory</span></code> extra): on macOS
@@ -337,7 +338,7 @@ claim is checked again when the person runs it.</p>
 </span><span data-line="2"><span class="gp">... </span>        <span class="p">{</span><span class="s1">'session'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'session_id'</span><span class="p">:</span> <span class="s1">'b'</span><span class="p">,</span> <span class="s1">'idle_hours'</span><span class="p">:</span> <span class="mi">30</span><span class="p">}},</span>
 </span><span data-line="3"><span class="gp">... </span>        <span class="p">{</span><span class="s1">'session'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'session_id'</span><span class="p">:</span> <span class="s1">'c'</span><span class="p">,</span> <span class="s1">'idle_hours'</span><span class="p">:</span> <span class="mi">9</span><span class="p">}}]</span>
 </span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">close_line</span><span class="p">({</span><span class="s1">'finished'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'a'</span><span class="p">,</span> <span class="s1">'b'</span><span class="p">,</span> <span class="s1">'c'</span><span class="p">],</span> <span class="s1">'archivable'</span><span class="p">:</span> <span class="p">[</span><span class="s1">'c'</span><span class="p">],</span> <span class="s1">'plan'</span><span class="p">:</span> <span class="n">plan</span><span class="p">})</span>
-</span><span data-line="5"><span class="go">('crowsnest close -- b a', ['b', 'a'])</span>
+</span><span data-line="5"><span class="go">('crowsnest close --all-homes -- b a', ['b', 'a'])</span>
 </span><span data-line="6"><span class="gp">&gt;&gt;&gt; </span><span class="n">close_line</span><span class="p">({</span><span class="s1">'finished'</span><span class="p">:</span> <span class="p">[],</span> <span class="s1">'plan'</span><span class="p">:</span> <span class="p">[]})</span>
 </span><span data-line="7"><span class="go">('', [])</span>
 </span></pre></div>
@@ -458,7 +459,7 @@ none gives a figure.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f7b8742d"></script>
+      <script src="../_static/documentation_options.js?v=53c0f034"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

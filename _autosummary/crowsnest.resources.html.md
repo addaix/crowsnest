@@ -285,7 +285,7 @@ The proposal as the one line the person runs (its parts joined with
 ```pycon
 >>> command_of({'sessions': [{'session_id': 'a b'}], 'archivable': [],
 ...             'bin': {'command': 'agent-trash empty --yes'}})
-"crowsnest close -- 'a b'; agent-trash empty --yes"
+"crowsnest close --all-homes -- 'a b'; agent-trash empty --yes"
 >>> command_of({})
 ''
 ```
@@ -478,7 +478,7 @@ that has done anything since, and a session not live now is not proposed.
 ...                 'plan': plan}, {'bin': {'gb': 79.0, 'older_gb': 60.0}}, s,
 ...                sessions=live)
 >>> command_of(got)
-'crowsnest close -- c a; agent-trash empty --older-than 7 --yes'
+'crowsnest close --all-homes -- c a; agent-trash empty --older-than 7 --yes'
 >>> [(e['name'], e['idle_days']) for e in got['sessions']]
 [('z', 8.3), ('x', 4.2)]
 ```
@@ -542,7 +542,7 @@ anything since, or is gone, drops out), and the bin’s part follows the figures
 ...                      {'session_id': 'c', 'status_since': 1.0}], 'archivable': []}
 >>> live = [S(session_id='a', status_since=1.0), S(session_id='b', status_since=9.0)]
 >>> still_proposed(prop, {}, GuardSettings(), sessions=live)['command']
-'crowsnest close -- a'
+'crowsnest close --all-homes -- a'
 ```
 
 * **Return type:**

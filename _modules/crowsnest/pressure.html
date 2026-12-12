@@ -199,346 +199,348 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="3"><span class="sd">Each idle Claude Code session holds a few hundred megabytes. When the machine runs</span>
 </span><span data-line="4"><span class="sd">short, the sessions that are finished (:func:`crowsnest.guard.finished`: resting, idle,</span>
 </span><span data-line="5"><span class="sd">nothing unlanded, a ledger that says done) are the memory that costs nothing to free.</span>
-</span><span data-line="6"><span class="sd">This module notices the shortage and *proposes* the one ``crowsnest close -- &lt;ids&gt;``</span>
-</span><span data-line="7"><span class="sd">line, oldest idle first. It closes nothing: closing is the person's, or the reaper's in</span>
-</span><span data-line="8"><span class="sd">``apply`` mode.</span>
-</span><span data-line="9">
-</span><span data-line="10"><span class="sd">The reading</span>
-</span><span data-line="11"><span class="sd">    :func:`reading` asks ``ps.memory.system_memory()`` (the ``memory`` extra): on macOS</span>
-</span><span data-line="12"><span class="sd">    ``kern.memorystatus_level`` and the pressure level (1 normal, 2 warn, 4 critical), on</span>
-</span><span data-line="13"><span class="sd">    Linux ``MemAvailable / MemTotal``. Without ``ps`` it falls back to ``/proc/meminfo``</span>
-</span><span data-line="14"><span class="sd">    (:func:`crowsnest.guard.meminfo`), so Linux needs no extra, and on a Mac to</span>
-</span><span data-line="15"><span class="sd">    ``sysctl -n kern.memorystatus_level hw.memsize`` (``sysctl=`` seam), so neither needs one. Swap in use is **not** a</span>
-</span><span data-line="16"><span class="sd">    signal: on macOS it stays high for hours after the pressure that filled it.</span>
-</span><span data-line="17"><span class="sd">Strained</span>
-</span><span data-line="18"><span class="sd">    :func:`strained`: available memory below ``[guard] pressure_below_percent``, or a</span>
-</span><span data-line="19"><span class="sd">    pressure level of warn or worse. ``0`` (the default) turns the whole check off, and</span>
-</span><span data-line="20"><span class="sd">    ``crowsnest guard tick`` is then what it was.</span>
-</span><span data-line="21"><span class="sd">The proposal</span>
-</span><span data-line="22"><span class="sd">    :func:`check` asks ``finished`` (in ``guard tick``: the reaper's own plan of the same</span>
-</span><span data-line="23"><span class="sd">    tick, so no second pass over git) and, when it finds sessions to close, pushes the</span>
-</span><span data-line="24"><span class="sd">    line through ``notify=`` (default the ``[guard] notify`` URL), at most once per</span>
-</span><span data-line="25"><span class="sd">    ``[guard] pressure_every_hours``. A strain with nothing to close, or a ``finished``</span>
-</span><span data-line="26"><span class="sd">    that fails, is recorded too and not asked again for :data:`RECHECK_HOURS`. State is</span>
-</span><span data-line="27"><span class="sd">    ``data_dir()/guard/pressure.json``, written atomically; a time in it that lies in the</span>
-</span><span data-line="28"><span class="sd">    future counts as expired.</span>
-</span><span data-line="29">
-</span><span data-line="30"><span class="sd">Seams: ``read=`` (``() -&gt; mapping`` or a dataclass like ``ps.memory.SystemMemory``),</span>
-</span><span data-line="31"><span class="sd">``finished=`` (``() -&gt; finished()'s dict``), ``notify=`` (``(title, body) -&gt; bool``),</span>
-</span><span data-line="32"><span class="sd">``state_path=``.</span>
-</span><span data-line="33"><span class="sd">"""</span>
-</span><span data-line="34">
-</span><span data-line="35"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-</span><span data-line="36">
-</span><span data-line="37"><span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
-</span><span data-line="38"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-</span><span data-line="39"><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
-</span><span data-line="40"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-</span><span data-line="41"><span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
-</span><span data-line="42"><span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
-</span><span data-line="43"><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
-</span><span data-line="44"><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
-</span><span data-line="45"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
-</span><span data-line="46"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span data-line="47">
-</span><span data-line="48"><span class="c1">#: macOS pressure levels (``kern.memorystatus_vm_pressure_level``) that count as strain.</span>
-</span><span data-line="49"><span class="n">STRAINED_LEVELS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">})</span>
-</span><span data-line="50">
-</span><span data-line="51"><span class="c1">#: The fields a reading carries.</span>
-</span><span data-line="52"><span class="n">FIELDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"available_percent"</span><span class="p">,</span> <span class="s2">"pressure"</span><span class="p">,</span> <span class="s2">"swap_used"</span><span class="p">,</span> <span class="s2">"total"</span><span class="p">)</span>
-</span><span data-line="53">
-</span><span data-line="54"><span class="c1">#: Seconds before a ``sysctl`` read is given up on.</span>
-</span><span data-line="55"><span class="n">SYSCTL_TIMEOUT_S</span> <span class="o">=</span> <span class="mf">5.0</span>
-</span><span data-line="56">
-</span><span data-line="57"><span class="c1">#: Hours before a strain that found nothing to close (or failed to look) looks again.</span>
-</span><span data-line="58"><span class="n">RECHECK_HOURS</span> <span class="o">=</span> <span class="mf">1.0</span>
-</span><span data-line="59">
+</span><span data-line="6"><span class="sd">This module notices the shortage and *proposes* the one</span>
+</span><span data-line="7"><span class="sd">``crowsnest close --all-homes -- &lt;ids&gt;`` line, oldest idle first (it reads every local</span>
+</span><span data-line="8"><span class="sd">home, and a bare ``close`` run by a session looks only in its own, #181). It closes nothing: closing is the person's, or the reaper's in</span>
+</span><span data-line="9"><span class="sd">``apply`` mode.</span>
+</span><span data-line="10">
+</span><span data-line="11"><span class="sd">The reading</span>
+</span><span data-line="12"><span class="sd">    :func:`reading` asks ``ps.memory.system_memory()`` (the ``memory`` extra): on macOS</span>
+</span><span data-line="13"><span class="sd">    ``kern.memorystatus_level`` and the pressure level (1 normal, 2 warn, 4 critical), on</span>
+</span><span data-line="14"><span class="sd">    Linux ``MemAvailable / MemTotal``. Without ``ps`` it falls back to ``/proc/meminfo``</span>
+</span><span data-line="15"><span class="sd">    (:func:`crowsnest.guard.meminfo`), so Linux needs no extra, and on a Mac to</span>
+</span><span data-line="16"><span class="sd">    ``sysctl -n kern.memorystatus_level hw.memsize`` (``sysctl=`` seam), so neither needs one. Swap in use is **not** a</span>
+</span><span data-line="17"><span class="sd">    signal: on macOS it stays high for hours after the pressure that filled it.</span>
+</span><span data-line="18"><span class="sd">Strained</span>
+</span><span data-line="19"><span class="sd">    :func:`strained`: available memory below ``[guard] pressure_below_percent``, or a</span>
+</span><span data-line="20"><span class="sd">    pressure level of warn or worse. ``0`` (the default) turns the whole check off, and</span>
+</span><span data-line="21"><span class="sd">    ``crowsnest guard tick`` is then what it was.</span>
+</span><span data-line="22"><span class="sd">The proposal</span>
+</span><span data-line="23"><span class="sd">    :func:`check` asks ``finished`` (in ``guard tick``: the reaper's own plan of the same</span>
+</span><span data-line="24"><span class="sd">    tick, so no second pass over git) and, when it finds sessions to close, pushes the</span>
+</span><span data-line="25"><span class="sd">    line through ``notify=`` (default the ``[guard] notify`` URL), at most once per</span>
+</span><span data-line="26"><span class="sd">    ``[guard] pressure_every_hours``. A strain with nothing to close, or a ``finished``</span>
+</span><span data-line="27"><span class="sd">    that fails, is recorded too and not asked again for :data:`RECHECK_HOURS`. State is</span>
+</span><span data-line="28"><span class="sd">    ``data_dir()/guard/pressure.json``, written atomically; a time in it that lies in the</span>
+</span><span data-line="29"><span class="sd">    future counts as expired.</span>
+</span><span data-line="30">
+</span><span data-line="31"><span class="sd">Seams: ``read=`` (``() -&gt; mapping`` or a dataclass like ``ps.memory.SystemMemory``),</span>
+</span><span data-line="32"><span class="sd">``finished=`` (``() -&gt; finished()'s dict``), ``notify=`` (``(title, body) -&gt; bool``),</span>
+</span><span data-line="33"><span class="sd">``state_path=``.</span>
+</span><span data-line="34"><span class="sd">"""</span>
+</span><span data-line="35">
+</span><span data-line="36"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="37">
+</span><span data-line="38"><span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
+</span><span data-line="39"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span data-line="40"><span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+</span><span data-line="41"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+</span><span data-line="42"><span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
+</span><span data-line="43"><span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+</span><span data-line="44"><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+</span><span data-line="45"><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+</span><span data-line="46"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
+</span><span data-line="47"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="48">
+</span><span data-line="49"><span class="c1">#: macOS pressure levels (``kern.memorystatus_vm_pressure_level``) that count as strain.</span>
+</span><span data-line="50"><span class="n">STRAINED_LEVELS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">})</span>
+</span><span data-line="51">
+</span><span data-line="52"><span class="c1">#: The fields a reading carries.</span>
+</span><span data-line="53"><span class="n">FIELDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"available_percent"</span><span class="p">,</span> <span class="s2">"pressure"</span><span class="p">,</span> <span class="s2">"swap_used"</span><span class="p">,</span> <span class="s2">"total"</span><span class="p">)</span>
+</span><span data-line="54">
+</span><span data-line="55"><span class="c1">#: Seconds before a ``sysctl`` read is given up on.</span>
+</span><span data-line="56"><span class="n">SYSCTL_TIMEOUT_S</span> <span class="o">=</span> <span class="mf">5.0</span>
+</span><span data-line="57">
+</span><span data-line="58"><span class="c1">#: Hours before a strain that found nothing to close (or failed to look) looks again.</span>
+</span><span data-line="59"><span class="n">RECHECK_HOURS</span> <span class="o">=</span> <span class="mf">1.0</span>
 </span><span data-line="60">
-</span><span data-line="61"><span class="k">def</span><span class="w"> </span><span class="nf">_from_meminfo</span><span class="p">(</span><span class="n">mem</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="62"><span class="w">    </span><span class="sd">"""A reading from ``/proc/meminfo`` bytes.</span>
-</span><span data-line="63">
-</span><span data-line="64"><span class="sd">    &gt;&gt;&gt; _from_meminfo({'MemTotal': 1000, 'MemAvailable': 250, 'SwapTotal': 10, 'SwapFree': 4})</span>
-</span><span data-line="65"><span class="sd">    {'available_percent': 25.0, 'pressure': None, 'swap_used': 6, 'total': 1000, 'source': 'meminfo'}</span>
-</span><span data-line="66"><span class="sd">    &gt;&gt;&gt; _from_meminfo({})['available_percent'] is None</span>
-</span><span data-line="67"><span class="sd">    True</span>
-</span><span data-line="68"><span class="sd">    """</span>
-</span><span data-line="69">    <span class="n">total</span><span class="p">,</span> <span class="n">avail</span> <span class="o">=</span> <span class="n">mem</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"MemTotal"</span><span class="p">),</span> <span class="n">mem</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"MemAvailable"</span><span class="p">)</span>
-</span><span data-line="70">    <span class="n">swap</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="71">        <span class="n">mem</span><span class="p">[</span><span class="s2">"SwapTotal"</span><span class="p">]</span> <span class="o">-</span> <span class="n">mem</span><span class="p">[</span><span class="s2">"SwapFree"</span><span class="p">]</span>
-</span><span data-line="72">        <span class="k">if</span> <span class="s2">"SwapTotal"</span> <span class="ow">in</span> <span class="n">mem</span> <span class="ow">and</span> <span class="s2">"SwapFree"</span> <span class="ow">in</span> <span class="n">mem</span>
-</span><span data-line="73">        <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="74">    <span class="p">)</span>
-</span><span data-line="75">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="76">        <span class="s2">"available_percent"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="mi">100</span> <span class="o">*</span> <span class="n">avail</span> <span class="o">/</span> <span class="n">total</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
-</span><span data-line="77">        <span class="k">if</span> <span class="n">total</span> <span class="ow">and</span> <span class="n">avail</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-</span><span data-line="78">        <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="79">        <span class="s2">"pressure"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="80">        <span class="s2">"swap_used"</span><span class="p">:</span> <span class="n">swap</span><span class="p">,</span>
-</span><span data-line="81">        <span class="s2">"total"</span><span class="p">:</span> <span class="n">total</span><span class="p">,</span>
-</span><span data-line="82">        <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"meminfo"</span><span class="p">,</span>
-</span><span data-line="83">    <span class="p">}</span>
-</span><span data-line="84">
+</span><span data-line="61">
+</span><span data-line="62"><span class="k">def</span><span class="w"> </span><span class="nf">_from_meminfo</span><span class="p">(</span><span class="n">mem</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="63"><span class="w">    </span><span class="sd">"""A reading from ``/proc/meminfo`` bytes.</span>
+</span><span data-line="64">
+</span><span data-line="65"><span class="sd">    &gt;&gt;&gt; _from_meminfo({'MemTotal': 1000, 'MemAvailable': 250, 'SwapTotal': 10, 'SwapFree': 4})</span>
+</span><span data-line="66"><span class="sd">    {'available_percent': 25.0, 'pressure': None, 'swap_used': 6, 'total': 1000, 'source': 'meminfo'}</span>
+</span><span data-line="67"><span class="sd">    &gt;&gt;&gt; _from_meminfo({})['available_percent'] is None</span>
+</span><span data-line="68"><span class="sd">    True</span>
+</span><span data-line="69"><span class="sd">    """</span>
+</span><span data-line="70">    <span class="n">total</span><span class="p">,</span> <span class="n">avail</span> <span class="o">=</span> <span class="n">mem</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"MemTotal"</span><span class="p">),</span> <span class="n">mem</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"MemAvailable"</span><span class="p">)</span>
+</span><span data-line="71">    <span class="n">swap</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="72">        <span class="n">mem</span><span class="p">[</span><span class="s2">"SwapTotal"</span><span class="p">]</span> <span class="o">-</span> <span class="n">mem</span><span class="p">[</span><span class="s2">"SwapFree"</span><span class="p">]</span>
+</span><span data-line="73">        <span class="k">if</span> <span class="s2">"SwapTotal"</span> <span class="ow">in</span> <span class="n">mem</span> <span class="ow">and</span> <span class="s2">"SwapFree"</span> <span class="ow">in</span> <span class="n">mem</span>
+</span><span data-line="74">        <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="75">    <span class="p">)</span>
+</span><span data-line="76">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="77">        <span class="s2">"available_percent"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="mi">100</span> <span class="o">*</span> <span class="n">avail</span> <span class="o">/</span> <span class="n">total</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+</span><span data-line="78">        <span class="k">if</span> <span class="n">total</span> <span class="ow">and</span> <span class="n">avail</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+</span><span data-line="79">        <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="80">        <span class="s2">"pressure"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="81">        <span class="s2">"swap_used"</span><span class="p">:</span> <span class="n">swap</span><span class="p">,</span>
+</span><span data-line="82">        <span class="s2">"total"</span><span class="p">:</span> <span class="n">total</span><span class="p">,</span>
+</span><span data-line="83">        <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"meminfo"</span><span class="p">,</span>
+</span><span data-line="84">    <span class="p">}</span>
 </span><span data-line="85">
-</span><span data-line="86"><span class="k">def</span><span class="w"> </span><span class="nf">_run_sysctl</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="87"><span class="w">    </span><span class="sd">"""``kern.memorystatus_level`` then ``hw.memsize``, one per line; ``""`` off macOS or on any failure."""</span>
-</span><span data-line="88">    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">!=</span> <span class="s2">"darwin"</span><span class="p">:</span>
-</span><span data-line="89">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="90">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="91">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-</span><span data-line="92">            <span class="p">[</span><span class="s2">"sysctl"</span><span class="p">,</span> <span class="s2">"-n"</span><span class="p">,</span> <span class="s2">"kern.memorystatus_level"</span><span class="p">,</span> <span class="s2">"hw.memsize"</span><span class="p">],</span>
-</span><span data-line="93">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="94">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="95">            <span class="n">timeout</span><span class="o">=</span><span class="n">SYSCTL_TIMEOUT_S</span><span class="p">,</span>
-</span><span data-line="96">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="97">        <span class="p">)</span>
-</span><span data-line="98">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
-</span><span data-line="99">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="100">    <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span> <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="101">
+</span><span data-line="86">
+</span><span data-line="87"><span class="k">def</span><span class="w"> </span><span class="nf">_run_sysctl</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="88"><span class="w">    </span><span class="sd">"""``kern.memorystatus_level`` then ``hw.memsize``, one per line; ``""`` off macOS or on any failure."""</span>
+</span><span data-line="89">    <span class="k">if</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">!=</span> <span class="s2">"darwin"</span><span class="p">:</span>
+</span><span data-line="90">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="91">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="92">        <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span data-line="93">            <span class="p">[</span><span class="s2">"sysctl"</span><span class="p">,</span> <span class="s2">"-n"</span><span class="p">,</span> <span class="s2">"kern.memorystatus_level"</span><span class="p">,</span> <span class="s2">"hw.memsize"</span><span class="p">],</span>
+</span><span data-line="94">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="95">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="96">            <span class="n">timeout</span><span class="o">=</span><span class="n">SYSCTL_TIMEOUT_S</span><span class="p">,</span>
+</span><span data-line="97">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="98">        <span class="p">)</span>
+</span><span data-line="99">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+</span><span data-line="100">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="101">    <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span> <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="s2">""</span>
 </span><span data-line="102">
-</span><span data-line="103"><span class="k">def</span><span class="w"> </span><span class="nf">_from_sysctl</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="104"><span class="w">    </span><span class="sd">"""A reading from the two ``sysctl`` lines: the free percentage, then the total bytes.</span>
-</span><span data-line="105">
-</span><span data-line="106"><span class="sd">    &gt;&gt;&gt; _from_sysctl('42\\n17179869184\\n')['available_percent']</span>
-</span><span data-line="107"><span class="sd">    42.0</span>
-</span><span data-line="108"><span class="sd">    &gt;&gt;&gt; _from_sysctl('')['available_percent'] is None</span>
-</span><span data-line="109"><span class="sd">    True</span>
-</span><span data-line="110"><span class="sd">    &gt;&gt;&gt; _from_sysctl('142\\n17179869184')['available_percent'] is None</span>
-</span><span data-line="111"><span class="sd">    True</span>
-</span><span data-line="112"><span class="sd">    """</span>
-</span><span data-line="113">    <span class="n">lines</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
-</span><span data-line="114">    <span class="n">percent</span> <span class="o">=</span> <span class="n">total</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="115">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
-</span><span data-line="116">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="117">            <span class="n">percent</span><span class="p">,</span> <span class="n">total</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
-</span><span data-line="118">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="119">            <span class="n">percent</span> <span class="o">=</span> <span class="n">total</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="120">    <span class="k">if</span> <span class="n">percent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">percent</span> <span class="o">&lt;=</span> <span class="mi">100</span><span class="p">:</span>
-</span><span data-line="121">        <span class="n">percent</span> <span class="o">=</span> <span class="n">total</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="122">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="123">        <span class="s2">"available_percent"</span><span class="p">:</span> <span class="n">percent</span><span class="p">,</span>
-</span><span data-line="124">        <span class="s2">"pressure"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="125">        <span class="s2">"swap_used"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="126">        <span class="s2">"total"</span><span class="p">:</span> <span class="n">total</span><span class="p">,</span>
-</span><span data-line="127">        <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"sysctl"</span><span class="p">,</span>
-</span><span data-line="128">    <span class="p">}</span>
-</span><span data-line="129">
+</span><span data-line="103">
+</span><span data-line="104"><span class="k">def</span><span class="w"> </span><span class="nf">_from_sysctl</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="105"><span class="w">    </span><span class="sd">"""A reading from the two ``sysctl`` lines: the free percentage, then the total bytes.</span>
+</span><span data-line="106">
+</span><span data-line="107"><span class="sd">    &gt;&gt;&gt; _from_sysctl('42\\n17179869184\\n')['available_percent']</span>
+</span><span data-line="108"><span class="sd">    42.0</span>
+</span><span data-line="109"><span class="sd">    &gt;&gt;&gt; _from_sysctl('')['available_percent'] is None</span>
+</span><span data-line="110"><span class="sd">    True</span>
+</span><span data-line="111"><span class="sd">    &gt;&gt;&gt; _from_sysctl('142\\n17179869184')['available_percent'] is None</span>
+</span><span data-line="112"><span class="sd">    True</span>
+</span><span data-line="113"><span class="sd">    """</span>
+</span><span data-line="114">    <span class="n">lines</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">()</span>
+</span><span data-line="115">    <span class="n">percent</span> <span class="o">=</span> <span class="n">total</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="116">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+</span><span data-line="117">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="118">            <span class="n">percent</span><span class="p">,</span> <span class="n">total</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+</span><span data-line="119">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="120">            <span class="n">percent</span> <span class="o">=</span> <span class="n">total</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="121">    <span class="k">if</span> <span class="n">percent</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">percent</span> <span class="o">&lt;=</span> <span class="mi">100</span><span class="p">:</span>
+</span><span data-line="122">        <span class="n">percent</span> <span class="o">=</span> <span class="n">total</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="123">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="124">        <span class="s2">"available_percent"</span><span class="p">:</span> <span class="n">percent</span><span class="p">,</span>
+</span><span data-line="125">        <span class="s2">"pressure"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="126">        <span class="s2">"swap_used"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="127">        <span class="s2">"total"</span><span class="p">:</span> <span class="n">total</span><span class="p">,</span>
+</span><span data-line="128">        <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"sysctl"</span><span class="p">,</span>
+</span><span data-line="129">    <span class="p">}</span>
 </span><span data-line="130">
+</span><span data-line="131">
 <div class="viewcode-block" id="dflt_read">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.pressure.html#crowsnest.pressure.dflt_read">[docs]</a>
-</span><span data-line="131"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_read</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">sysctl</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="132"><span class="w">    </span><span class="sd">"""This machine's reading: ``ps.memory`` when it imports and reads, else</span>
-</span><span data-line="133"><span class="sd">    ``/proc/meminfo``, else on a Mac ``sysctl`` (``kern.memorystatus_level``, which needs</span>
-</span><span data-line="134"><span class="sd">    no extra, so the spawn gate works out of the box there); ``unavailable`` says why when</span>
-</span><span data-line="135"><span class="sd">    none gives a figure."""</span>
-</span><span data-line="136">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="137">        <span class="kn">from</span><span class="w"> </span><span class="nn">ps.memory</span><span class="w"> </span><span class="kn">import</span> <span class="n">system_memory</span>
-</span><span data-line="138">
-</span><span data-line="139">        <span class="n">m</span> <span class="o">=</span> <span class="n">system_memory</span><span class="p">()</span>
-</span><span data-line="140">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="p">{</span><span class="n">f</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">FIELDS</span><span class="p">},</span> <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"ps.memory"</span><span class="p">}</span>
-</span><span data-line="141">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- any failure falls back to /proc/meminfo</span>
-</span><span data-line="142">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">meminfo</span>
-</span><span data-line="143">
-</span><span data-line="144">        <span class="n">got</span> <span class="o">=</span> <span class="n">_from_meminfo</span><span class="p">(</span><span class="n">meminfo</span><span class="p">())</span>
-</span><span data-line="145">    <span class="k">if</span> <span class="n">got</span><span class="p">[</span><span class="s2">"available_percent"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="146">        <span class="n">got</span> <span class="o">=</span> <span class="n">_from_sysctl</span><span class="p">((</span><span class="n">sysctl</span> <span class="ow">or</span> <span class="n">_run_sysctl</span><span class="p">)())</span>
-</span><span data-line="147">    <span class="k">if</span> <span class="n">got</span><span class="p">[</span><span class="s2">"available_percent"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="148">        <span class="n">got</span><span class="p">[</span><span class="s2">"unavailable"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"no memory figure here: install crowsnest[memory]"</span>
-</span><span data-line="149">    <span class="k">return</span> <span class="n">got</span></div>
+</span><span data-line="132"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_read</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">sysctl</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="133"><span class="w">    </span><span class="sd">"""This machine's reading: ``ps.memory`` when it imports and reads, else</span>
+</span><span data-line="134"><span class="sd">    ``/proc/meminfo``, else on a Mac ``sysctl`` (``kern.memorystatus_level``, which needs</span>
+</span><span data-line="135"><span class="sd">    no extra, so the spawn gate works out of the box there); ``unavailable`` says why when</span>
+</span><span data-line="136"><span class="sd">    none gives a figure."""</span>
+</span><span data-line="137">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="138">        <span class="kn">from</span><span class="w"> </span><span class="nn">ps.memory</span><span class="w"> </span><span class="kn">import</span> <span class="n">system_memory</span>
+</span><span data-line="139">
+</span><span data-line="140">        <span class="n">m</span> <span class="o">=</span> <span class="n">system_memory</span><span class="p">()</span>
+</span><span data-line="141">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="p">{</span><span class="n">f</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">FIELDS</span><span class="p">},</span> <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"ps.memory"</span><span class="p">}</span>
+</span><span data-line="142">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- any failure falls back to /proc/meminfo</span>
+</span><span data-line="143">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">meminfo</span>
+</span><span data-line="144">
+</span><span data-line="145">        <span class="n">got</span> <span class="o">=</span> <span class="n">_from_meminfo</span><span class="p">(</span><span class="n">meminfo</span><span class="p">())</span>
+</span><span data-line="146">    <span class="k">if</span> <span class="n">got</span><span class="p">[</span><span class="s2">"available_percent"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="147">        <span class="n">got</span> <span class="o">=</span> <span class="n">_from_sysctl</span><span class="p">((</span><span class="n">sysctl</span> <span class="ow">or</span> <span class="n">_run_sysctl</span><span class="p">)())</span>
+</span><span data-line="148">    <span class="k">if</span> <span class="n">got</span><span class="p">[</span><span class="s2">"available_percent"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="149">        <span class="n">got</span><span class="p">[</span><span class="s2">"unavailable"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"no memory figure here: install crowsnest[memory]"</span>
+</span><span data-line="150">    <span class="k">return</span> <span class="n">got</span></div>
 
-</span><span data-line="150">
 </span><span data-line="151">
-</span><span data-line="152"><span class="k">def</span><span class="w"> </span><span class="nf">_as_mapping</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="153">    <span class="k">if</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">is_dataclass</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
-</span><span data-line="154">        <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">asdict</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span data-line="155">    <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span data-line="156">
+</span><span data-line="152">
+</span><span data-line="153"><span class="k">def</span><span class="w"> </span><span class="nf">_as_mapping</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="154">    <span class="k">if</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">is_dataclass</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">type</span><span class="p">):</span>
+</span><span data-line="155">        <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">asdict</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="156">    <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
 </span><span data-line="157">
+</span><span data-line="158">
 <div class="viewcode-block" id="reading">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.pressure.html#crowsnest.pressure.reading">[docs]</a>
-</span><span data-line="158"><span class="k">def</span><span class="w"> </span><span class="nf">reading</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">read</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="159"><span class="w">    </span><span class="sd">"""One reading, never an exception: ``{"error": ...}`` when it cannot be read.</span>
-</span><span data-line="160">
-</span><span data-line="161"><span class="sd">    &gt;&gt;&gt; reading(read=lambda: {'available_percent': 5.0})['available_percent']</span>
-</span><span data-line="162"><span class="sd">    5.0</span>
-</span><span data-line="163"><span class="sd">    &gt;&gt;&gt; 'error' in reading(read=lambda: 1 / 0)</span>
-</span><span data-line="164"><span class="sd">    True</span>
-</span><span data-line="165"><span class="sd">    """</span>
-</span><span data-line="166">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="167">        <span class="k">return</span> <span class="n">_as_mapping</span><span class="p">((</span><span class="n">read</span> <span class="ow">or</span> <span class="n">dflt_read</span><span class="p">)())</span>
-</span><span data-line="168">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a reading never fails the tick</span>
-</span><span data-line="169">        <span class="k">return</span> <span class="p">{</span><span class="n">f</span><span class="p">:</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">FIELDS</span><span class="p">}</span> <span class="o">|</span> <span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span></div>
+</span><span data-line="159"><span class="k">def</span><span class="w"> </span><span class="nf">reading</span><span class="p">(</span><span class="o">*</span><span class="p">,</span> <span class="n">read</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="160"><span class="w">    </span><span class="sd">"""One reading, never an exception: ``{"error": ...}`` when it cannot be read.</span>
+</span><span data-line="161">
+</span><span data-line="162"><span class="sd">    &gt;&gt;&gt; reading(read=lambda: {'available_percent': 5.0})['available_percent']</span>
+</span><span data-line="163"><span class="sd">    5.0</span>
+</span><span data-line="164"><span class="sd">    &gt;&gt;&gt; 'error' in reading(read=lambda: 1 / 0)</span>
+</span><span data-line="165"><span class="sd">    True</span>
+</span><span data-line="166"><span class="sd">    """</span>
+</span><span data-line="167">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="168">        <span class="k">return</span> <span class="n">_as_mapping</span><span class="p">((</span><span class="n">read</span> <span class="ow">or</span> <span class="n">dflt_read</span><span class="p">)())</span>
+</span><span data-line="169">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a reading never fails the tick</span>
+</span><span data-line="170">        <span class="k">return</span> <span class="p">{</span><span class="n">f</span><span class="p">:</span> <span class="kc">None</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">FIELDS</span><span class="p">}</span> <span class="o">|</span> <span class="p">{</span><span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span></div>
 
-</span><span data-line="170">
 </span><span data-line="171">
+</span><span data-line="172">
 <div class="viewcode-block" id="number">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.pressure.html#crowsnest.pressure.number">[docs]</a>
-</span><span data-line="172"><span class="k">def</span><span class="w"> </span><span class="nf">number</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="173"><span class="w">    </span><span class="sd">"""``value`` as a finite float, or ``None`` (a bool, a string, NaN are no figure)."""</span>
-</span><span data-line="174">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span>
-</span><span data-line="175">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="176">    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">if</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span></div>
+</span><span data-line="173"><span class="k">def</span><span class="w"> </span><span class="nf">number</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="174"><span class="w">    </span><span class="sd">"""``value`` as a finite float, or ``None`` (a bool, a string, NaN are no figure)."""</span>
+</span><span data-line="175">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">)):</span>
+</span><span data-line="176">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="177">    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">if</span> <span class="n">math</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span></div>
 
-</span><span data-line="177">
 </span><span data-line="178">
+</span><span data-line="179">
 <div class="viewcode-block" id="strained">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.pressure.html#crowsnest.pressure.strained">[docs]</a>
-</span><span data-line="179"><span class="k">def</span><span class="w"> </span><span class="nf">strained</span><span class="p">(</span><span class="n">got</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">below_percent</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="180"><span class="w">    </span><span class="sd">"""Why the machine is short of memory, or ``None``. ``below_percent &lt;= 0`` is off.</span>
-</span><span data-line="181">
-</span><span data-line="182"><span class="sd">    &gt;&gt;&gt; strained({'available_percent': 8.0, 'pressure': 1}, below_percent=10)</span>
-</span><span data-line="183"><span class="sd">    'available memory 8.0% &lt; 10%'</span>
-</span><span data-line="184"><span class="sd">    &gt;&gt;&gt; strained({'available_percent': 60.0, 'pressure': 4}, below_percent=10)</span>
-</span><span data-line="185"><span class="sd">    'memory pressure level 4 (critical)'</span>
-</span><span data-line="186"><span class="sd">    &gt;&gt;&gt; strained({'available_percent': 60.0, 'pressure': 1, 'swap_used': 9e10}, below_percent=10) is None</span>
-</span><span data-line="187"><span class="sd">    True</span>
-</span><span data-line="188"><span class="sd">    &gt;&gt;&gt; strained({'available_percent': 1.0}, below_percent=0) is None</span>
-</span><span data-line="189"><span class="sd">    True</span>
-</span><span data-line="190"><span class="sd">    &gt;&gt;&gt; strained({'available_percent': 7.446808, 'pressure': [2]}, below_percent=10)</span>
-</span><span data-line="191"><span class="sd">    'available memory 7.4% &lt; 10%'</span>
-</span><span data-line="192"><span class="sd">    &gt;&gt;&gt; strained({'available_percent': '5', 'pressure': '4'}, below_percent=10) is None</span>
-</span><span data-line="193"><span class="sd">    True</span>
-</span><span data-line="194"><span class="sd">    """</span>
-</span><span data-line="195">    <span class="k">if</span> <span class="n">below_percent</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span data-line="196">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="197">    <span class="n">avail</span> <span class="o">=</span> <span class="n">number</span><span class="p">(</span><span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"available_percent"</span><span class="p">))</span>
-</span><span data-line="198">    <span class="k">if</span> <span class="n">avail</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">avail</span> <span class="o">&lt;</span> <span class="n">below_percent</span><span class="p">:</span>
-</span><span data-line="199">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"available memory </span><span class="si">{</span><span class="n">avail</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">% &lt; </span><span class="si">{</span><span class="n">below_percent</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">%"</span>
-</span><span data-line="200">    <span class="n">level</span> <span class="o">=</span> <span class="n">number</span><span class="p">(</span><span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pressure"</span><span class="p">))</span>
-</span><span data-line="201">    <span class="k">if</span> <span class="n">level</span> <span class="ow">in</span> <span class="n">STRAINED_LEVELS</span><span class="p">:</span>
-</span><span data-line="202">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"memory pressure level </span><span class="si">{</span><span class="n">level</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="s1">'critical'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">level</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'warn'</span><span class="si">}</span><span class="s2">)"</span>
-</span><span data-line="203">    <span class="k">return</span> <span class="kc">None</span></div>
+</span><span data-line="180"><span class="k">def</span><span class="w"> </span><span class="nf">strained</span><span class="p">(</span><span class="n">got</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">below_percent</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="181"><span class="w">    </span><span class="sd">"""Why the machine is short of memory, or ``None``. ``below_percent &lt;= 0`` is off.</span>
+</span><span data-line="182">
+</span><span data-line="183"><span class="sd">    &gt;&gt;&gt; strained({'available_percent': 8.0, 'pressure': 1}, below_percent=10)</span>
+</span><span data-line="184"><span class="sd">    'available memory 8.0% &lt; 10%'</span>
+</span><span data-line="185"><span class="sd">    &gt;&gt;&gt; strained({'available_percent': 60.0, 'pressure': 4}, below_percent=10)</span>
+</span><span data-line="186"><span class="sd">    'memory pressure level 4 (critical)'</span>
+</span><span data-line="187"><span class="sd">    &gt;&gt;&gt; strained({'available_percent': 60.0, 'pressure': 1, 'swap_used': 9e10}, below_percent=10) is None</span>
+</span><span data-line="188"><span class="sd">    True</span>
+</span><span data-line="189"><span class="sd">    &gt;&gt;&gt; strained({'available_percent': 1.0}, below_percent=0) is None</span>
+</span><span data-line="190"><span class="sd">    True</span>
+</span><span data-line="191"><span class="sd">    &gt;&gt;&gt; strained({'available_percent': 7.446808, 'pressure': [2]}, below_percent=10)</span>
+</span><span data-line="192"><span class="sd">    'available memory 7.4% &lt; 10%'</span>
+</span><span data-line="193"><span class="sd">    &gt;&gt;&gt; strained({'available_percent': '5', 'pressure': '4'}, below_percent=10) is None</span>
+</span><span data-line="194"><span class="sd">    True</span>
+</span><span data-line="195"><span class="sd">    """</span>
+</span><span data-line="196">    <span class="k">if</span> <span class="n">below_percent</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="197">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="198">    <span class="n">avail</span> <span class="o">=</span> <span class="n">number</span><span class="p">(</span><span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"available_percent"</span><span class="p">))</span>
+</span><span data-line="199">    <span class="k">if</span> <span class="n">avail</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">avail</span> <span class="o">&lt;</span> <span class="n">below_percent</span><span class="p">:</span>
+</span><span data-line="200">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"available memory </span><span class="si">{</span><span class="n">avail</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">% &lt; </span><span class="si">{</span><span class="n">below_percent</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">%"</span>
+</span><span data-line="201">    <span class="n">level</span> <span class="o">=</span> <span class="n">number</span><span class="p">(</span><span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pressure"</span><span class="p">))</span>
+</span><span data-line="202">    <span class="k">if</span> <span class="n">level</span> <span class="ow">in</span> <span class="n">STRAINED_LEVELS</span><span class="p">:</span>
+</span><span data-line="203">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"memory pressure level </span><span class="si">{</span><span class="n">level</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="s1">'critical'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">level</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'warn'</span><span class="si">}</span><span class="s2">)"</span>
+</span><span data-line="204">    <span class="k">return</span> <span class="kc">None</span></div>
 
-</span><span data-line="204">
 </span><span data-line="205">
+</span><span data-line="206">
 <div class="viewcode-block" id="close_line">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.pressure.html#crowsnest.pressure.close_line">[docs]</a>
-</span><span data-line="206"><span class="k">def</span><span class="w"> </span><span class="nf">close_line</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
-</span><span data-line="207"><span class="w">    </span><span class="sd">"""``finished()``'s finished, not archivable sessions as one close line, oldest idle first.</span>
-</span><span data-line="208">
-</span><span data-line="209"><span class="sd">    &gt;&gt;&gt; plan = [{'session': {'session_id': 'a', 'idle_hours': 2}},</span>
-</span><span data-line="210"><span class="sd">    ...         {'session': {'session_id': 'b', 'idle_hours': 30}},</span>
-</span><span data-line="211"><span class="sd">    ...         {'session': {'session_id': 'c', 'idle_hours': 9}}]</span>
-</span><span data-line="212"><span class="sd">    &gt;&gt;&gt; close_line({'finished': ['a', 'b', 'c'], 'archivable': ['c'], 'plan': plan})</span>
-</span><span data-line="213"><span class="sd">    ('crowsnest close -- b a', ['b', 'a'])</span>
-</span><span data-line="214"><span class="sd">    &gt;&gt;&gt; close_line({'finished': [], 'plan': []})</span>
-</span><span data-line="215"><span class="sd">    ('', [])</span>
-</span><span data-line="216"><span class="sd">    """</span>
-</span><span data-line="217">    <span class="n">skip</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"archivable"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
-</span><span data-line="218">    <span class="n">wanted</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"finished"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">skip</span><span class="p">]</span>
-</span><span data-line="219">    <span class="n">idle</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="220">        <span class="n">r</span><span class="p">[</span><span class="s2">"session"</span><span class="p">][</span><span class="s2">"session_id"</span><span class="p">]:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"session"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"idle_hours"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span>
-</span><span data-line="221">        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
-</span><span data-line="222">    <span class="p">}</span>
-</span><span data-line="223">    <span class="n">ids</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">wanted</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">i</span><span class="p">:</span> <span class="o">-</span><span class="n">idle</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
-</span><span data-line="224">    <span class="k">return</span> <span class="p">(</span><span class="s2">"crowsnest close -- "</span> <span class="o">+</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">,</span> <span class="n">ids</span><span class="p">))</span> <span class="k">if</span> <span class="n">ids</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span></div>
+</span><span data-line="207"><span class="k">def</span><span class="w"> </span><span class="nf">close_line</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+</span><span data-line="208"><span class="w">    </span><span class="sd">"""``finished()``'s finished, not archivable sessions as one close line, oldest idle first.</span>
+</span><span data-line="209">
+</span><span data-line="210"><span class="sd">    &gt;&gt;&gt; plan = [{'session': {'session_id': 'a', 'idle_hours': 2}},</span>
+</span><span data-line="211"><span class="sd">    ...         {'session': {'session_id': 'b', 'idle_hours': 30}},</span>
+</span><span data-line="212"><span class="sd">    ...         {'session': {'session_id': 'c', 'idle_hours': 9}}]</span>
+</span><span data-line="213"><span class="sd">    &gt;&gt;&gt; close_line({'finished': ['a', 'b', 'c'], 'archivable': ['c'], 'plan': plan})</span>
+</span><span data-line="214"><span class="sd">    ('crowsnest close --all-homes -- b a', ['b', 'a'])</span>
+</span><span data-line="215"><span class="sd">    &gt;&gt;&gt; close_line({'finished': [], 'plan': []})</span>
+</span><span data-line="216"><span class="sd">    ('', [])</span>
+</span><span data-line="217"><span class="sd">    """</span>
+</span><span data-line="218">    <span class="n">skip</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"archivable"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+</span><span data-line="219">    <span class="n">wanted</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"finished"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">if</span> <span class="n">i</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">skip</span><span class="p">]</span>
+</span><span data-line="220">    <span class="n">idle</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="221">        <span class="n">r</span><span class="p">[</span><span class="s2">"session"</span><span class="p">][</span><span class="s2">"session_id"</span><span class="p">]:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"session"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"idle_hours"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span>
+</span><span data-line="222">        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+</span><span data-line="223">    <span class="p">}</span>
+</span><span data-line="224">    <span class="n">ids</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">wanted</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">i</span><span class="p">:</span> <span class="o">-</span><span class="n">idle</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+</span><span data-line="225">    <span class="n">line</span> <span class="o">=</span> <span class="s2">"crowsnest close --all-homes -- "</span> <span class="o">+</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">,</span> <span class="n">ids</span><span class="p">))</span>
+</span><span data-line="226">    <span class="k">return</span> <span class="p">(</span><span class="n">line</span> <span class="k">if</span> <span class="n">ids</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span></div>
 
-</span><span data-line="225">
-</span><span data-line="226">
-</span><span data-line="227"><span class="k">def</span><span class="w"> </span><span class="nf">_load</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="228"><span class="w">    </span><span class="sd">"""The state file, or ``{}`` when it is missing, unreadable or not an object."""</span>
-</span><span data-line="229">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="230">        <span class="n">got</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
-</span><span data-line="231">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="232">        <span class="k">return</span> <span class="p">{}</span>
-</span><span data-line="233">    <span class="k">return</span> <span class="n">got</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">got</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span data-line="234">
-</span><span data-line="235">
-</span><span data-line="236"><span class="k">def</span><span class="w"> </span><span class="nf">_save</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="237"><span class="w">    </span><span class="sd">"""Write ``state`` atomically (a temporary file, then ``os.replace``); never raises."""</span>
-</span><span data-line="238">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="239">        <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="240">        <span class="n">tmp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">()</span><span class="si">}</span><span class="s2">.tmp"</span><span class="p">)</span>
-</span><span data-line="241">        <span class="n">tmp</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">state</span><span class="p">))</span>
-</span><span data-line="242">        <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
-</span><span data-line="243">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="244">        <span class="k">pass</span>
-</span><span data-line="245">
-</span><span data-line="246">
-</span><span data-line="247"><span class="k">def</span><span class="w"> </span><span class="nf">_waiting</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">every_hours</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="248"><span class="w">    </span><span class="sd">"""When the last look was, if it is recent enough to wait on; a future time is none."""</span>
-</span><span data-line="249">    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">hours</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"proposed_at"</span><span class="p">,</span> <span class="n">every_hours</span><span class="p">),</span> <span class="p">(</span><span class="s2">"checked_at"</span><span class="p">,</span> <span class="n">RECHECK_HOURS</span><span class="p">)):</span>
-</span><span data-line="250">        <span class="n">last</span> <span class="o">=</span> <span class="n">number</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">))</span>
-</span><span data-line="251">        <span class="k">if</span> <span class="n">last</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">last</span> <span class="o">&lt;=</span> <span class="n">now</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">-</span> <span class="n">last</span> <span class="o">&lt;</span> <span class="n">hours</span> <span class="o">*</span> <span class="mi">3600</span><span class="p">:</span>
-</span><span data-line="252">            <span class="k">return</span> <span class="n">last</span>
-</span><span data-line="253">    <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="254">
-</span><span data-line="255">
-</span><span data-line="256"><span class="k">def</span><span class="w"> </span><span class="nf">_names</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">ids</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="257">    <span class="n">name</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="258">        <span class="n">r</span><span class="p">[</span><span class="s2">"session"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">):</span> <span class="n">r</span><span class="p">[</span><span class="s2">"session"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
-</span><span data-line="259">        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
-</span><span data-line="260">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">),</span> <span class="n">Mapping</span><span class="p">)</span>
-</span><span data-line="261">    <span class="p">}</span>
-</span><span data-line="262">    <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">i</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">]</span>
-</span><span data-line="263">
-</span><span data-line="264">
+</span><span data-line="227">
+</span><span data-line="228">
+</span><span data-line="229"><span class="k">def</span><span class="w"> </span><span class="nf">_load</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="230"><span class="w">    </span><span class="sd">"""The state file, or ``{}`` when it is missing, unreadable or not an object."""</span>
+</span><span data-line="231">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="232">        <span class="n">got</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">())</span>
+</span><span data-line="233">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="234">        <span class="k">return</span> <span class="p">{}</span>
+</span><span data-line="235">    <span class="k">return</span> <span class="n">got</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">got</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="236">
+</span><span data-line="237">
+</span><span data-line="238"><span class="k">def</span><span class="w"> </span><span class="nf">_save</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="239"><span class="w">    </span><span class="sd">"""Write ``state`` atomically (a temporary file, then ``os.replace``); never raises."""</span>
+</span><span data-line="240">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="241">        <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="242">        <span class="n">tmp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">()</span><span class="si">}</span><span class="s2">.tmp"</span><span class="p">)</span>
+</span><span data-line="243">        <span class="n">tmp</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">state</span><span class="p">))</span>
+</span><span data-line="244">        <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tmp</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+</span><span data-line="245">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="246">        <span class="k">pass</span>
+</span><span data-line="247">
+</span><span data-line="248">
+</span><span data-line="249"><span class="k">def</span><span class="w"> </span><span class="nf">_waiting</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">every_hours</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="250"><span class="w">    </span><span class="sd">"""When the last look was, if it is recent enough to wait on; a future time is none."""</span>
+</span><span data-line="251">    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">hours</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"proposed_at"</span><span class="p">,</span> <span class="n">every_hours</span><span class="p">),</span> <span class="p">(</span><span class="s2">"checked_at"</span><span class="p">,</span> <span class="n">RECHECK_HOURS</span><span class="p">)):</span>
+</span><span data-line="252">        <span class="n">last</span> <span class="o">=</span> <span class="n">number</span><span class="p">(</span><span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">))</span>
+</span><span data-line="253">        <span class="k">if</span> <span class="n">last</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">last</span> <span class="o">&lt;=</span> <span class="n">now</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">-</span> <span class="n">last</span> <span class="o">&lt;</span> <span class="n">hours</span> <span class="o">*</span> <span class="mi">3600</span><span class="p">:</span>
+</span><span data-line="254">            <span class="k">return</span> <span class="n">last</span>
+</span><span data-line="255">    <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="256">
+</span><span data-line="257">
+</span><span data-line="258"><span class="k">def</span><span class="w"> </span><span class="nf">_names</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">ids</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="259">    <span class="n">name</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="260">        <span class="n">r</span><span class="p">[</span><span class="s2">"session"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">):</span> <span class="n">r</span><span class="p">[</span><span class="s2">"session"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
+</span><span data-line="261">        <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"plan"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+</span><span data-line="262">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">),</span> <span class="n">Mapping</span><span class="p">)</span>
+</span><span data-line="263">    <span class="p">}</span>
+</span><span data-line="264">    <span class="k">return</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">i</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">]</span>
+</span><span data-line="265">
+</span><span data-line="266">
 <div class="viewcode-block" id="check">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.pressure.html#crowsnest.pressure.check">[docs]</a>
-</span><span data-line="265"><span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span>
-</span><span data-line="266">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="267">    <span class="n">below_percent</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
-</span><span data-line="268">    <span class="n">every_hours</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
-</span><span data-line="269">    <span class="n">read</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="270">    <span class="n">finished</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mapping</span><span class="p">],</span>
-</span><span data-line="271">    <span class="n">notify</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="272">    <span class="n">state_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
-</span><span data-line="273">    <span class="n">now</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="274"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="275"><span class="w">    </span><span class="sd">"""One pressure check, for ``guard tick``: the reading, the strain, and any proposal.</span>
-</span><span data-line="276">
-</span><span data-line="277"><span class="sd">    ``proposed`` is the close line when one was made this time (``notified`` says whether</span>
-</span><span data-line="278"><span class="sd">    the push went out); ``cooling`` when a proposal was made within ``every_hours``.</span>
-</span><span data-line="279"><span class="sd">    ``archive`` is :func:`crowsnest.guard.finished`'s ``archive_command`` (#381): the</span>
-</span><span data-line="280"><span class="sd">    sessions that said they can be archived, closed with ``close --archivable`` so their</span>
-</span><span data-line="281"><span class="sd">    claim is checked again when the person runs it.</span>
-</span><span data-line="282"><span class="sd">    """</span>
-</span><span data-line="283">    <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
-</span><span data-line="284">    <span class="n">got</span> <span class="o">=</span> <span class="n">reading</span><span class="p">(</span><span class="n">read</span><span class="o">=</span><span class="n">read</span><span class="p">)</span>
-</span><span data-line="285">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="286">        <span class="n">why</span> <span class="o">=</span> <span class="n">strained</span><span class="p">(</span><span class="n">got</span><span class="p">,</span> <span class="n">below_percent</span><span class="o">=</span><span class="n">below_percent</span><span class="p">)</span>
-</span><span data-line="287">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a reading it cannot judge is no strain</span>
-</span><span data-line="288">        <span class="n">why</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="289">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"reading"</span><span class="p">:</span> <span class="n">got</span><span class="p">,</span> <span class="s2">"strained"</span><span class="p">:</span> <span class="n">why</span><span class="p">}</span>
-</span><span data-line="290">    <span class="k">if</span> <span class="ow">not</span> <span class="n">why</span><span class="p">:</span>
-</span><span data-line="291">        <span class="k">return</span> <span class="n">out</span>
-</span><span data-line="292">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">state_path</span><span class="p">)</span>
-</span><span data-line="293">    <span class="n">last</span> <span class="o">=</span> <span class="n">_waiting</span><span class="p">(</span><span class="n">_load</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">now</span><span class="p">,</span> <span class="n">every_hours</span><span class="p">)</span>
-</span><span data-line="294">    <span class="k">if</span> <span class="n">last</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="295">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"cooling"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"last_looked_at"</span><span class="p">:</span> <span class="n">last</span><span class="p">}</span>
-</span><span data-line="296">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="297">        <span class="n">found</span> <span class="o">=</span> <span class="n">finished</span><span class="p">()</span>
-</span><span data-line="298">        <span class="n">line</span><span class="p">,</span> <span class="n">ids</span> <span class="o">=</span> <span class="n">close_line</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
-</span><span data-line="299">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the tick goes on without a proposal</span>
-</span><span data-line="300">        <span class="n">_save</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="p">{</span><span class="s2">"checked_at"</span><span class="p">:</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">})</span>
-</span><span data-line="301">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"finished: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
-</span><span data-line="302">    <span class="n">archived</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"archivable"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()]</span>
-</span><span data-line="303">    <span class="n">archive</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"archive_command"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="n">archived</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="304">    <span class="k">if</span> <span class="ow">not</span> <span class="n">ids</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">archive</span><span class="p">:</span>
-</span><span data-line="305">        <span class="n">_save</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="p">{</span><span class="s2">"checked_at"</span><span class="p">:</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">})</span>
-</span><span data-line="306">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"proposed"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"sessions"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"archive"</span><span class="p">:</span> <span class="s2">""</span><span class="p">}</span>
-</span><span data-line="307">    <span class="n">title</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Memory is short: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="n">archived</span><span class="p">)</span><span class="si">}</span><span class="s2"> finished session(s) can close"</span>
-</span><span data-line="308">    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">."</span><span class="p">]</span>
-</span><span data-line="309">    <span class="k">if</span> <span class="n">archive</span><span class="p">:</span>
-</span><span data-line="310">        <span class="n">parts</span> <span class="o">+=</span> <span class="p">[</span>
-</span><span data-line="311">            <span class="s2">"Said they can be archived: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_names</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">archived</span><span class="p">)),</span>
-</span><span data-line="312">            <span class="n">archive</span><span class="p">,</span>
-</span><span data-line="313">        <span class="p">]</span>
-</span><span data-line="314">    <span class="k">if</span> <span class="n">ids</span><span class="p">:</span>
-</span><span data-line="315">        <span class="n">parts</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_names</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">ids</span><span class="p">)),</span> <span class="n">line</span><span class="p">]</span>
-</span><span data-line="316">    <span class="n">body</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
-</span><span data-line="317">    <span class="n">sent</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">notify</span> <span class="ow">and</span> <span class="n">notify</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">body</span><span class="p">))</span>
-</span><span data-line="318">    <span class="c1"># A push that did not go out is looked at again soon, not in `every_hours`.</span>
-</span><span data-line="319">    <span class="n">key</span> <span class="o">=</span> <span class="s2">"proposed_at"</span> <span class="k">if</span> <span class="n">sent</span> <span class="ow">or</span> <span class="n">notify</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"checked_at"</span>
-</span><span data-line="320">    <span class="n">_save</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"line"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span> <span class="s2">"archive"</span><span class="p">:</span> <span class="n">archive</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">})</span>
-</span><span data-line="321">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="322">        <span class="o">**</span><span class="n">out</span><span class="p">,</span>
-</span><span data-line="323">        <span class="s2">"proposed"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span>
-</span><span data-line="324">        <span class="s2">"sessions"</span><span class="p">:</span> <span class="n">ids</span><span class="p">,</span>
-</span><span data-line="325">        <span class="s2">"archive"</span><span class="p">:</span> <span class="n">archive</span><span class="p">,</span>
-</span><span data-line="326">        <span class="s2">"archivable"</span><span class="p">:</span> <span class="n">archived</span> <span class="k">if</span> <span class="n">archive</span> <span class="k">else</span> <span class="p">[],</span>
-</span><span data-line="327">        <span class="s2">"notified"</span><span class="p">:</span> <span class="n">sent</span><span class="p">,</span>
-</span><span data-line="328">    <span class="p">}</span></div>
+</span><span data-line="267"><span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span>
+</span><span data-line="268">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="269">    <span class="n">below_percent</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+</span><span data-line="270">    <span class="n">every_hours</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+</span><span data-line="271">    <span class="n">read</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="272">    <span class="n">finished</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">Mapping</span><span class="p">],</span>
+</span><span data-line="273">    <span class="n">notify</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="274">    <span class="n">state_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span data-line="275">    <span class="n">now</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="276"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="277"><span class="w">    </span><span class="sd">"""One pressure check, for ``guard tick``: the reading, the strain, and any proposal.</span>
+</span><span data-line="278">
+</span><span data-line="279"><span class="sd">    ``proposed`` is the close line when one was made this time (``notified`` says whether</span>
+</span><span data-line="280"><span class="sd">    the push went out); ``cooling`` when a proposal was made within ``every_hours``.</span>
+</span><span data-line="281"><span class="sd">    ``archive`` is :func:`crowsnest.guard.finished`'s ``archive_command`` (#381): the</span>
+</span><span data-line="282"><span class="sd">    sessions that said they can be archived, closed with ``close --archivable`` so their</span>
+</span><span data-line="283"><span class="sd">    claim is checked again when the person runs it.</span>
+</span><span data-line="284"><span class="sd">    """</span>
+</span><span data-line="285">    <span class="n">now</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span data-line="286">    <span class="n">got</span> <span class="o">=</span> <span class="n">reading</span><span class="p">(</span><span class="n">read</span><span class="o">=</span><span class="n">read</span><span class="p">)</span>
+</span><span data-line="287">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="288">        <span class="n">why</span> <span class="o">=</span> <span class="n">strained</span><span class="p">(</span><span class="n">got</span><span class="p">,</span> <span class="n">below_percent</span><span class="o">=</span><span class="n">below_percent</span><span class="p">)</span>
+</span><span data-line="289">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a reading it cannot judge is no strain</span>
+</span><span data-line="290">        <span class="n">why</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="291">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"reading"</span><span class="p">:</span> <span class="n">got</span><span class="p">,</span> <span class="s2">"strained"</span><span class="p">:</span> <span class="n">why</span><span class="p">}</span>
+</span><span data-line="292">    <span class="k">if</span> <span class="ow">not</span> <span class="n">why</span><span class="p">:</span>
+</span><span data-line="293">        <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="294">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">state_path</span><span class="p">)</span>
+</span><span data-line="295">    <span class="n">last</span> <span class="o">=</span> <span class="n">_waiting</span><span class="p">(</span><span class="n">_load</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">now</span><span class="p">,</span> <span class="n">every_hours</span><span class="p">)</span>
+</span><span data-line="296">    <span class="k">if</span> <span class="n">last</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="297">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"cooling"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"last_looked_at"</span><span class="p">:</span> <span class="n">last</span><span class="p">}</span>
+</span><span data-line="298">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="299">        <span class="n">found</span> <span class="o">=</span> <span class="n">finished</span><span class="p">()</span>
+</span><span data-line="300">        <span class="n">line</span><span class="p">,</span> <span class="n">ids</span> <span class="o">=</span> <span class="n">close_line</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
+</span><span data-line="301">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the tick goes on without a proposal</span>
+</span><span data-line="302">        <span class="n">_save</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="p">{</span><span class="s2">"checked_at"</span><span class="p">:</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">})</span>
+</span><span data-line="303">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"finished: </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">}</span>
+</span><span data-line="304">    <span class="n">archived</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"archivable"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()]</span>
+</span><span data-line="305">    <span class="n">archive</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"archive_command"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="n">archived</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="306">    <span class="k">if</span> <span class="ow">not</span> <span class="n">ids</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">archive</span><span class="p">:</span>
+</span><span data-line="307">        <span class="n">_save</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="p">{</span><span class="s2">"checked_at"</span><span class="p">:</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">})</span>
+</span><span data-line="308">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"proposed"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"sessions"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"archive"</span><span class="p">:</span> <span class="s2">""</span><span class="p">}</span>
+</span><span data-line="309">    <span class="n">title</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"Memory is short: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nb">len</span><span class="p">(</span><span class="n">archived</span><span class="p">)</span><span class="si">}</span><span class="s2"> finished session(s) can close"</span>
+</span><span data-line="310">    <span class="n">parts</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">."</span><span class="p">]</span>
+</span><span data-line="311">    <span class="k">if</span> <span class="n">archive</span><span class="p">:</span>
+</span><span data-line="312">        <span class="n">parts</span> <span class="o">+=</span> <span class="p">[</span>
+</span><span data-line="313">            <span class="s2">"Said they can be archived: "</span> <span class="o">+</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_names</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">archived</span><span class="p">)),</span>
+</span><span data-line="314">            <span class="n">archive</span><span class="p">,</span>
+</span><span data-line="315">        <span class="p">]</span>
+</span><span data-line="316">    <span class="k">if</span> <span class="n">ids</span><span class="p">:</span>
+</span><span data-line="317">        <span class="n">parts</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_names</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">ids</span><span class="p">)),</span> <span class="n">line</span><span class="p">]</span>
+</span><span data-line="318">    <span class="n">body</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span>
+</span><span data-line="319">    <span class="n">sent</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">notify</span> <span class="ow">and</span> <span class="n">notify</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">body</span><span class="p">))</span>
+</span><span data-line="320">    <span class="c1"># A push that did not go out is looked at again soon, not in `every_hours`.</span>
+</span><span data-line="321">    <span class="n">key</span> <span class="o">=</span> <span class="s2">"proposed_at"</span> <span class="k">if</span> <span class="n">sent</span> <span class="ow">or</span> <span class="n">notify</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"checked_at"</span>
+</span><span data-line="322">    <span class="n">_save</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">now</span><span class="p">,</span> <span class="s2">"line"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span> <span class="s2">"archive"</span><span class="p">:</span> <span class="n">archive</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">})</span>
+</span><span data-line="323">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="324">        <span class="o">**</span><span class="n">out</span><span class="p">,</span>
+</span><span data-line="325">        <span class="s2">"proposed"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span>
+</span><span data-line="326">        <span class="s2">"sessions"</span><span class="p">:</span> <span class="n">ids</span><span class="p">,</span>
+</span><span data-line="327">        <span class="s2">"archive"</span><span class="p">:</span> <span class="n">archive</span><span class="p">,</span>
+</span><span data-line="328">        <span class="s2">"archivable"</span><span class="p">:</span> <span class="n">archived</span> <span class="k">if</span> <span class="n">archive</span> <span class="k">else</span> <span class="p">[],</span>
+</span><span data-line="329">        <span class="s2">"notified"</span><span class="p">:</span> <span class="n">sent</span><span class="p">,</span>
+</span><span data-line="330">    <span class="p">}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -567,7 +569,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=f7b8742d"></script>
+      <script src="../../_static/documentation_options.js?v=53c0f034"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

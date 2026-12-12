@@ -650,7 +650,7 @@ session owns. <code class="docutils literal notranslate"><span class="pre">sessi
 <dd><p>The proposal as the one line the person runs (its parts joined with <a href="#id5"><span class="problematic" id="id6">``</span></a>; <a href="#id7"><span class="problematic" id="id8">``</span></a>).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">command_of</span><span class="p">({</span><span class="s1">'sessions'</span><span class="p">:</span> <span class="p">[{</span><span class="s1">'session_id'</span><span class="p">:</span> <span class="s1">'a b'</span><span class="p">}],</span> <span class="s1">'archivable'</span><span class="p">:</span> <span class="p">[],</span>
 </span><span data-line="2"><span class="gp">... </span>            <span class="s1">'bin'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'command'</span><span class="p">:</span> <span class="s1">'agent-trash empty --yes'</span><span class="p">}})</span>
-</span><span data-line="3"><span class="go">"crowsnest close -- 'a b'; agent-trash empty --yes"</span>
+</span><span data-line="3"><span class="go">"crowsnest close --all-homes -- 'a b'; agent-trash empty --yes"</span>
 </span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">command_of</span><span class="p">({})</span>
 </span><span data-line="5"><span class="go">''</span>
 </span></pre></div>
@@ -894,7 +894,7 @@ that has done anything since, and a session not live now is not proposed.</p>
 </span><span data-line="8"><span class="gp">... </span>                <span class="s1">'plan'</span><span class="p">:</span> <span class="n">plan</span><span class="p">},</span> <span class="p">{</span><span class="s1">'bin'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'gb'</span><span class="p">:</span> <span class="mf">79.0</span><span class="p">,</span> <span class="s1">'older_gb'</span><span class="p">:</span> <span class="mf">60.0</span><span class="p">}},</span> <span class="n">s</span><span class="p">,</span>
 </span><span data-line="9"><span class="gp">... </span>               <span class="n">sessions</span><span class="o">=</span><span class="n">live</span><span class="p">)</span>
 </span><span data-line="10"><span class="gp">&gt;&gt;&gt; </span><span class="n">command_of</span><span class="p">(</span><span class="n">got</span><span class="p">)</span>
-</span><span data-line="11"><span class="go">'crowsnest close -- c a; agent-trash empty --older-than 7 --yes'</span>
+</span><span data-line="11"><span class="go">'crowsnest close --all-homes -- c a; agent-trash empty --older-than 7 --yes'</span>
 </span><span data-line="12"><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">e</span><span class="p">[</span><span class="s1">'name'</span><span class="p">],</span> <span class="n">e</span><span class="p">[</span><span class="s1">'idle_days'</span><span class="p">])</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">got</span><span class="p">[</span><span class="s1">'sessions'</span><span class="p">]]</span>
 </span><span data-line="13"><span class="go">[('z', 8.3), ('x', 4.2)]</span>
 </span></pre></div>
@@ -971,7 +971,7 @@ anything since, or is gone, drops out), and the bin’s part follows the figures
 </span><span data-line="5"><span class="gp">... </span>                     <span class="p">{</span><span class="s1">'session_id'</span><span class="p">:</span> <span class="s1">'c'</span><span class="p">,</span> <span class="s1">'status_since'</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">}],</span> <span class="s1">'archivable'</span><span class="p">:</span> <span class="p">[]}</span>
 </span><span data-line="6"><span class="gp">&gt;&gt;&gt; </span><span class="n">live</span> <span class="o">=</span> <span class="p">[</span><span class="n">S</span><span class="p">(</span><span class="n">session_id</span><span class="o">=</span><span class="s1">'a'</span><span class="p">,</span> <span class="n">status_since</span><span class="o">=</span><span class="mf">1.0</span><span class="p">),</span> <span class="n">S</span><span class="p">(</span><span class="n">session_id</span><span class="o">=</span><span class="s1">'b'</span><span class="p">,</span> <span class="n">status_since</span><span class="o">=</span><span class="mf">9.0</span><span class="p">)]</span>
 </span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">still_proposed</span><span class="p">(</span><span class="n">prop</span><span class="p">,</span> <span class="p">{},</span> <span class="n">GuardSettings</span><span class="p">(),</span> <span class="n">sessions</span><span class="o">=</span><span class="n">live</span><span class="p">)[</span><span class="s1">'command'</span><span class="p">]</span>
-</span><span data-line="8"><span class="go">'crowsnest close -- a'</span>
+</span><span data-line="8"><span class="go">'crowsnest close --all-homes -- a'</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -1065,7 +1065,7 @@ space and swap changed over those hours; it moves the reading’s raw counters i
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f7b8742d"></script>
+      <script src="../_static/documentation_options.js?v=53c0f034"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

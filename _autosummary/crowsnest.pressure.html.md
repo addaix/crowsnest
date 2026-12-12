@@ -5,8 +5,9 @@ Memory pressure: when the machine runs short, propose closing the finished sessi
 Each idle Claude Code session holds a few hundred megabytes. When the machine runs
 short, the sessions that are finished ([`crowsnest.guard.finished()`](crowsnest.guard.html.md#crowsnest.guard.finished): resting, idle,
 nothing unlanded, a ledger that says done) are the memory that costs nothing to free.
-This module notices the shortage and *proposes* the one `crowsnest close -- <ids>`
-line, oldest idle first. It closes nothing: closing is the person’s, or the reaper’s in
+This module notices the shortage and *proposes* the one
+`crowsnest close --all-homes -- <ids>` line, oldest idle first (it reads every local
+home, and a bare `close` run by a session looks only in its own, #181). It closes nothing: closing is the person’s, or the reaper’s in
 `apply` mode.
 
 The reading
@@ -91,7 +92,7 @@ claim is checked again when the person runs it.
 ...         {'session': {'session_id': 'b', 'idle_hours': 30}},
 ...         {'session': {'session_id': 'c', 'idle_hours': 9}}]
 >>> close_line({'finished': ['a', 'b', 'c'], 'archivable': ['c'], 'plan': plan})
-('crowsnest close -- b a', ['b', 'a'])
+('crowsnest close --all-homes -- b a', ['b', 'a'])
 >>> close_line({'finished': [], 'plan': []})
 ('', [])
 ```

@@ -75,7 +75,7 @@ where the notices are read never comes back here: so every check is needs-action
 (recorded once, reminded with backoff, resolved when it clears). Urgency is the
 guard’s own push.
 
-### crowsnest.beacon.REMEDIES *= {'disk': "See the guard's page for the disk's largest folders, and empty the agents' bin (\`agent-trash empty --older-than 7 --yes\`) if it is large.", 'memory': 'List finished sessions with \`crowsnest close --finished\` and close them; quit apps and browser tabs that are not in use.', 'swap': 'Swap shrinks only as processes exit: close finished sessions (\`crowsnest close --finished\`), quit large apps, and restart when convenient.'}*
+### crowsnest.beacon.REMEDIES *= {'disk': "See the guard's page for the disk's largest folders, and empty the agents' bin (\`agent-trash empty --older-than 7 --yes\`) if it is large.", 'memory': 'List finished sessions with \`crowsnest close --finished --all-homes\` and close them; quit apps and browser tabs that are not in use.', 'swap': 'Swap shrinks only as processes exit: close finished sessions (\`crowsnest close --finished --all-homes\`), quit large apps, and restart when convenient.'}*
 
 What a failing check suggests; a notice carries it to whoever reads it.
 
