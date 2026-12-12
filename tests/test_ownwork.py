@@ -161,6 +161,9 @@ def test_a_branch_it_only_read_keeps_nothing(repo, tmp_path):
         tmp_path, _tool("Bash", command="git show b8-theirs && git push origin b8-theirs")
     )
     assert "b8-theirs" in _found(acted, repo)[0]
+    for hyphenated in ("git cherry-pick b8-theirs", "git show-branch b8-theirs"):
+        acted = _work(tmp_path, _tool("Bash", command=hyphenated))
+        assert _found(acted, repo), hyphenated  # not `git cherry` / `git show`
 
 
 def test_a_squash_merged_branch_is_landed(repo, tmp_path):
@@ -423,13 +426,31 @@ def test_a_command_that_cds_into_its_worktree_writes_nothing_in_the_checkout(
     # A relative write after the cd is the worktree's file, not the checkout's.
     sed = _work(
         tmp_path,
-        _tool("Bash", command=f"cd {worktree}\nsed -i '' s/a/b/ a.txt"),
+        _tool("Bash", command=f"cd {worktree} && sed -i '' s/a/b/ a.txt"),
         cwd=repo,
     )
     assert _found(sed, repo) == []
+    # Only `&&` moves it: after `;` or on the next line the rest runs where it started
+    # when the `cd` fails, and so does a line that `cd`s twice.
+    for moved in (
+        f"cd {worktree}; python -m pytest -q",
+        f"cd {worktree}\npython -m pytest -q",
+        f"cd {worktree} && cd - && python -m pytest -q",
+    ):
+        work = _work(tmp_path, _tool("Bash", command=moved), cwd=repo)
+        assert _found(work, repo), moved
     # Without the cd, the same command still keeps it (a script may write anywhere).
     here = _work(tmp_path, _tool("Bash", command="python -m pytest -q"), cwd=repo)
     assert _found(here, repo)
+
+
+def test_a_cd_inside_the_checkout_still_writes_at_its_root(repo, tmp_path):
+    """An npm workspace's install, run from a package folder, writes the lock at the
+    root: a `cd` that stays inside the checkout keeps the root in scope."""
+    (repo / "pkg").mkdir()
+    (repo / "a.txt").write_text("written by the install\n")
+    work = _work(tmp_path, _tool("Bash", command="cd pkg && npm install foo"), cwd=repo)
+    assert _found(work, repo)
 
 
 def test_a_branch_it_checked_out_without_naming_it_keeps_it_once_it_commits(

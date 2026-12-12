@@ -107,14 +107,31 @@ _READS = re.compile(
     r"\s*(?:\w+=\S*\s+)*(?:"
     r"git(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+(?:show|log|diff|cat-file|ls-tree"
     r"|ls-files|rev-parse|rev-list|merge-base|blame|shortlog|describe|name-rev|grep"
-    r"|status|for-each-ref|show-ref|cherry|range-diff|whatchanged)\b"
-    r"|gh\s+(?:pr|issue|run|repo)\s+(?:view|list|diff|checks|status)\b"
-    r"|(?:grep|rg|cat|head|tail|wc|sort|uniq|less)\b"
+    r"|status|for-each-ref|show-ref|cherry|range-diff|whatchanged)(?![\w-])"
+    r"|gh\s+(?:pr|issue|run|repo)\s+(?:view|list|diff|checks|status)(?![\w-])"
+    r"|(?:grep|rg|cat|head|tail|wc|sort|uniq|less)(?![\w-])"
     r")(?![^>]*>)"
 )
 
 #: A line that opens by moving to another folder: ``cd <dir> &&``, ``cd <dir>;``.
-_CD = re.compile(r"\s*cd\s+([^\s;&|()]+)\s*(?:&&|;|$)")
+_CD = re.compile(r"\s*cd\s+([^\s;&|()]+)\s*&&")
+
+#: Any change of folder on a line.
+_ANY_CD = re.compile(r"(?<![\w-])(?:cd|pushd|popd)(?![\w-])")
+
+
+def _leaves(here: str, root: str) -> bool:
+    """Is ``here`` outside the working tree at ``root``: not under it, or inside a working
+    tree of its own nested in it (``.claude/worktrees/x``)?"""
+    if not _under(here, root):
+        return True
+    step = Path(here)
+    while str(step) != root and _under(str(step), root):
+        if (step / ".git").exists():
+            return True
+        step = step.parent
+    return False
+
 
 #: A redirect that writes nothing: ``2>&1``, ``>/dev/null``.
 _QUIET = re.compile(r"\d?>{1,2}\s*(?:&\d|/dev/null)")
@@ -225,18 +242,21 @@ class Command:
 
     @property
     def line_cwds(self) -> list[tuple[str, str]]:
-        """Each line with the folder it runs in: the command's own, until a line opens with
-        ``cd <dir>`` (``cd x && ...``, ``cd x;``), which moves it for that line and the
-        ones after (#583: a session in a worktree runs ``cd ~/worktrees/x && ...`` from
-        the shared checkout it started in, and none of that line is the checkout's). A
-        ``cd`` it cannot resolve (``cd -``, ``cd $X``) leaves the folder as it was."""
-        here, out = self.cwd, []
+        """Each line with the folder it runs in: the command's own, unless the line opens
+        with ``cd <dir> &&`` (#583: a session working in a worktree runs
+        ``cd ~/worktrees/x && ...`` from the shared checkout it started in). Only ``&&``
+        moves it: after ``cd x;`` or on the next line the rest runs even when the ``cd``
+        failed. A line with a second ``cd``, a ``pushd``, or a ``cd`` it cannot resolve
+        (``cd -``, ``cd $X``) stays where the command ran."""
+        out = []
         for line in self.lines:
             found = _CD.match(line)
-            target = found and self._resolve(found.group(1).strip("'\""), here)
-            if target:
-                here = target
-            out.append((line, here))
+            target = (
+                found
+                and len(_ANY_CD.findall(line)) == 1
+                and self._resolve(found.group(1).strip("'\""), self.cwd)
+            )
+            out.append((line, target or self.cwd))
         return out
 
     def paths(self, line: str | None = None, cwd: str | None = None) -> frozenset[str]:
@@ -318,6 +338,10 @@ class OwnWork:
                 scope = {p for p in named if _under(p, root)}
                 if _under(here, root):
                     scope.add(here)
+                if _under(cmd.cwd, root) and not _leaves(here, root):
+                    # A `cd` inside the checkout (an npm workspace, a package folder)
+                    # may still write at its root: the start folder stays in scope.
+                    scope.add(cmd.cwd)
                 if any(_under(path, d) for d in scope) and cmd.ran_when(changed):
                     return True
         return False
@@ -419,17 +443,32 @@ def _flat(text: str) -> str:
     return " ".join(str(text or "").split())
 
 
-def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> float:
-    """When the session last wrote ``words`` into the file at ``path``: the time of its
-    last tool *call* that names the file and carries the words, ``0.0`` when none does
-    (#583). A ledger's ``state`` written by hand (an ``Edit``, a ``Write``, a ``sed`` or a
-    heredoc) has no stamp of its own; this is the evidence of when it was written.
+def _holds_line(text, words: str) -> bool:
+    """Does ``text`` hold ``words`` (whitespace-folded) as the end of a line: followed by
+    a line end, the end, or what closes a ``sed`` replacement or a quote? ``state: done``
+    is not held by ``state: done except #12``."""
+    if not isinstance(text, str) or not words:
+        return False
+    pattern = r"\s+".join(map(re.escape, words.split())) + r"[ \t]*(?=$|\n|\\n|[/'\"|])"
+    return re.search(pattern, text) is not None
 
-    A call counts when it is an edit tool whose ``file_path`` is ``path``, or a shell
-    command that names ``path`` (or the file's name, when it runs elsewhere and ``cd``s
-    there), and when its input holds ``words`` (whitespace-folded). Only the main
-    transcript: a session writes its own ledger. Raises ``OSError`` when it cannot be
-    read, so the caller keeps the session.
+
+def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> float:
+    """When the session first wrote ``words`` into the file at ``path``: the time of its
+    *earliest* tool call that names the file and writes the words as a line, ``0.0`` when
+    none does (#583). A ledger's ``state`` written by hand (an ``Edit``, a ``Write``, a
+    ``sed`` or a heredoc) has no stamp of its own; this is the evidence of when it was
+    written.
+
+    The earliest, because a later call that carries the same words (a ``Write`` of the
+    whole file that keeps the line while adding a note, an ``Edit`` whose context holds
+    it) did not write them: a ``done`` written before the last prompt stays dated
+    before it. A call counts when it is an edit tool whose ``file_path`` is ``path``
+    and whose ``new_string`` (not its ``old_string``) or ``content`` holds the words, or
+    a writing shell command that names ``path`` (read against the folder a leading
+    ``cd <dir> &&`` moves it to) and holds them. Only the main transcript: a session
+    writes its own ledger. Raises ``OSError`` when it cannot be read, so the caller
+    keeps the session.
     """
     target = os.path.realpath(str(path))
     name = os.path.basename(target)
@@ -456,28 +495,38 @@ def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> floa
                 given = c.get("input")
                 if not isinstance(given, dict) or c.get("name") in READ_ONLY_TOOLS:
                     continue
-                if not _names_file(given, target, name, cwd):
+                if not _writes_words(given, target, needle, cwd):
                     continue
-                edits = given.get("edits") if isinstance(given.get("edits"), list) else []
-                carried = [given.get(k) for k in ("new_string", "content", "command")]
-                carried += [e.get("new_string") for e in edits if isinstance(e, dict)]
-                if any(isinstance(v, str) and needle in _flat(v) for v in carried):
-                    found = max(found, _stamp(record.get("timestamp")))
+                at = _stamp(record.get("timestamp"))
+                if at and (not found or at < found):
+                    found = at
     return found
 
 
-def _names_file(given: Mapping, target: str, name: str, cwd: str) -> bool:
-    """Does a tool call's input name the file ``target`` (whose base name is ``name``)?"""
+def _writes_words(given: Mapping, target: str, needle: str, cwd: str) -> bool:
+    """Does a tool call's input write ``needle`` as a line into the file ``target``?"""
     where = given.get("file_path")
     if isinstance(where, str) and where:
-        return _resolve(where, cwd) == target
+        if _resolve(where, cwd) != target:
+            return False
+        edits = given.get("edits") if isinstance(given.get("edits"), list) else []
+        pairs = [(given.get("old_string"), given.get("new_string"))]
+        pairs += [
+            (e.get("old_string"), e.get("new_string"))
+            for e in edits
+            if isinstance(e, dict)
+        ]
+        added = any(
+            _holds_line(new, needle) and not _holds_line(old, needle)
+            for old, new in pairs
+        )
+        return added or _holds_line(given.get("content"), needle)
     command = given.get("command")
     if not isinstance(command, str) or not WRITE_VERB.search(command):
         return False  # a read (`grep 'state: done' x.md`) writes nothing
-    words = _TOKEN.findall(command)
-    return any(_resolve(w, cwd) == target for w in words) or (
-        name in words and os.path.basename(os.path.dirname(target)) in command
-    )
+    cmd = Command(command, os.path.realpath(cwd) if cwd else "")
+    names = any(target in cmd.paths(text, here) for text, here in cmd.line_cwds)
+    return names and _holds_line(command, needle)
 
 
 # --------------------------------------------------------------------------------------

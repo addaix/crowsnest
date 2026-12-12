@@ -853,6 +853,8 @@ def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
     try:
         path = ledger_path(session.label, ledger_dir=ctx.ledger_dir)
         state = read_ledger(session.label, ledger_dir=path.parent)["fields"]["state"]
+        if not state.strip():
+            return 0.0
         return ownwork.wrote_words_at(session.transcript, path, f"state: {state}")
     except Exception:  # noqa: BLE001 -- doubt keeps the session
         return 0.0

@@ -1315,6 +1315,38 @@ def test_a_hand_written_state_older_than_the_last_prompt_keeps(tmp_path):
     assert "older than its last prompt" in guard.check_ledger_done(s, ctx)
 
 
+def test_a_later_call_that_only_carries_an_old_state_does_not_date_it(tmp_path):
+    """The earliest write dates the words: a `Write` after the last prompt that keeps a
+    `done` written before it (to add a note) did not write it, nor did an Edit whose
+    context holds it, nor a longer line that starts with the same words."""
+    from fixtures import assistant, tool_use
+
+    line = "state: done — every PR merged, CI green"
+    path = tmp_path / "ledgers" / "worker.md"
+    later = "2026-10-24T17:00:00Z"
+    note = {"file_path": str(path), "content": f"{line}\n- a note\n"}
+    s, ctx, _ = _hand_written_done(tmp_path, (later, "Write", note))
+    assert guard.check_ledger_done(s, ctx) is None  # alone, the Write dates it
+    t = Path(s.transcript)
+    first = {"file_path": str(path), "new_string": line}
+    early = assistant(
+        at="2026-10-24T15:00:00Z", blocks=[tool_use("Edit", first, call_id="e")]
+    )
+    records = [json.loads(x) for x in t.read_text().splitlines()]
+    t.write_text("".join(json.dumps(r) + "\n" for r in [early, *records]))
+    assert "older than its last prompt" in guard.check_ledger_done(s, ctx)
+
+    other = tmp_path / "b"
+    other.mkdir()
+    where = other / "ledgers" / "worker.md"
+    context = {"file_path": str(where), "old_string": line, "new_string": f"{line}\nx"}
+    longer = {"command": f"echo '{line} except #12' >> {where}"}
+    s2, ctx2, _ = _hand_written_done(
+        other, (later, "Edit", context), (later, "Bash", longer)
+    )
+    assert "no time" in guard.check_ledger_done(s2, ctx2)
+
+
 def test_a_write_to_the_ledger_that_does_not_carry_the_state_dates_nothing(tmp_path):
     path = tmp_path / "ledgers" / "worker.md"
     later = "2026-10-24T17:00:00Z"
