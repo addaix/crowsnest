@@ -50,6 +50,7 @@ import subprocess
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 __all__ = [
     "READ_ONLY_TOOLS",
@@ -498,31 +499,29 @@ def _holds_line(text, words: str) -> bool:
     ``- still state: done``."""
     if not isinstance(text, str) or not words:
         return False
-    pattern = (
-        r"(?m)^"
-        + r"\s+".join(map(re.escape, words.split()))
-        + r"[ \t]*(?=$|\n|\\n|[/'\"|])"
-    )
+    pattern = r"(?m)^" + r"\s+".join(map(re.escape, words.split())) + r"[ \t]*(?=$|\r?\n)"
     return re.search(pattern, text) is not None
 
 
 def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> float:
-    """When the session last *wrote* ``words`` (``label: value``) into the file at
-    ``path`` with an edit of that line: the time of its latest ``Edit`` (or one edit of a
-    ``MultiEdit``) of the file whose ``old_string`` holds a ``label:`` line and whose
-    ``new_string`` holds ``words`` as a whole line, the old text not; ``0.0`` when none
-    did (#583). A ledger's ``state`` written by hand has no stamp of its own; this is the
-    one evidence trusted for when it was written.
+    """When the session last *wrote* ``words`` (``label: value``) as the file's
+    ``label`` field: the time of its latest ``Edit`` or ``MultiEdit`` of the file that
+    succeeded and, applied to the file as its result recorded it (``originalFile``),
+    turned the file's one first-column ``label:`` line (the field, as the ledger's parser
+    reads it) from something else into ``words``. ``0.0`` when none did (#583).
 
-    Nothing else dates the words, since a call that merely carries them would date an
-    older ``done`` as new and the reaper would close the session: a ``Write`` or a shell
-    redirect may keep the line while adding a note, a shell line may only read it
-    (``grep``) or write something else beside it, an edit of the value alone cannot be
-    told from an edit of another line. A state written those ways stays undated, and the
-    session is kept, which is the safe way to be wrong (three review rounds found a
-    carrier in each wider rule). The latest such edit, since its time is a lower bound on
-    when the words it holds now were written. Only the main transcript. Raises
-    ``OSError`` when it cannot be read, so the caller keeps the session.
+    A ledger's ``state`` written by hand has no stamp of its own; this is the one
+    evidence trusted for when it was written. Nothing else dates it, since a call that
+    merely carries the words would date an older ``done`` as new and the reaper would
+    close the session: a ``Write`` or a shell redirect may keep the line while adding a
+    note, a shell line may only read it or write something beside it, and an edit is
+    judged on the whole file, never on its strings alone (a note's ``state:`` looks like
+    the field in an ``old_string``). An edit with no result, or an error, counts for
+    nothing. A file with more than one first-column ``label:`` line now, or before the
+    edit, dates nothing. A state written any other way stays undated and the session is
+    kept, which is the safe way to be wrong. The latest such edit, since its time is a
+    lower bound on when the words it holds now were written. Only the main transcript.
+    Raises ``OSError`` when a file cannot be read, so the caller keeps the session.
     """
     target = os.path.realpath(str(path))
     name = os.path.basename(target)
@@ -530,16 +529,14 @@ def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> floa
     label = needle.partition(":")[0].strip()
     if not needle or ":" not in needle or not label:
         return 0.0
-    # the field as the ledger's parser reads it: `label:` in the first column. A file
-    # with another such line (a note that quotes one) cannot say which an edit changed.
-    line_of = re.compile(rf"(?m)^{re.escape(label)}:")
-    if len(line_of.findall(Path(path).read_text(encoding="utf-8"))) != 1:
+    field = re.compile(rf"(?m)^{re.escape(label)}:")
+    if len(field.findall(Path(path).read_text(encoding="utf-8"))) != 1:
         return 0.0
-    when: dict[str, float] = {}  # tool_use id -> time, for each edit of the line
-    refused: set[str] = set()  # tool_use ids whose result is an error
+    edits: dict[str, tuple[float, Mapping]] = {}  # tool_use id -> (time, input)
+    results: dict[str, Any] = {}  # tool_use id -> its recorded result, or None: error
     with Path(transcript).open(encoding="utf-8", errors="replace") as f:
         for line in f:
-            if '"is_error"' not in line and (
+            if '"tool_result"' not in line and (
                 name not in line or '"tool_use"' not in line
             ):
                 continue
@@ -555,37 +552,56 @@ def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> floa
             for c in content if isinstance(content, list) else ():
                 if not isinstance(c, dict):
                     continue
-                if c.get("type") == "tool_result" and c.get("is_error"):
-                    refused.add(str(c.get("tool_use_id")))
-                if c.get("type") != "tool_use":
+                if c.get("type") == "tool_result":
+                    ok = not c.get("is_error")
+                    results[str(c.get("tool_use_id"))] = (
+                        record.get("toolUseResult") if ok else None
+                    )
                     continue
-                if c.get("name") not in ("Edit", "MultiEdit"):
+                if c.get("type") != "tool_use" or c.get("name") not in EDITS:
                     continue
                 given = c.get("input")
                 if not isinstance(given, dict):
                     continue
                 where = given.get("file_path")
-                if not isinstance(where, str) or _resolve(where, cwd) != target:
-                    continue
-                if _edit_writes_line(given, needle, line_of):
-                    when[str(c.get("id"))] = _stamp(record.get("timestamp"))
-    return max((t for i, t in when.items() if i not in refused), default=0.0)
+                if isinstance(where, str) and _resolve(where, cwd) == target:
+                    edits[str(c.get("id"))] = (_stamp(record.get("timestamp")), given)
+    return max(
+        (
+            at
+            for call, (at, given) in edits.items()
+            if _sets_field(results.get(call), given, needle, field)
+        ),
+        default=0.0,
+    )
 
 
-def _edit_writes_line(given: Mapping, needle: str, line_of: re.Pattern) -> bool:
-    """Does an edit tool's input turn a ``label:`` line into ``needle``?"""
-    edits = given.get("edits") if isinstance(given.get("edits"), list) else []
-    pairs = [(given.get("old_string"), given.get("new_string"))]
-    pairs += [
-        (e.get("old_string"), e.get("new_string")) for e in edits if isinstance(e, dict)
-    ]
-    return any(
-        isinstance(old, str)
-        and isinstance(new, str)
-        and line_of.search(old) is not None
-        and _holds_line(new, needle)
-        and not _holds_line(old, needle)
-        for old, new in pairs
+#: The tools whose recorded result carries the file before the edit (``originalFile``).
+EDITS = ("Edit", "MultiEdit")
+
+
+def _sets_field(result: Any, given: Mapping, needle: str, field: re.Pattern) -> bool:
+    """Did this edit, applied to the file it recorded, turn the one ``field`` line into
+    ``needle``? Anything it cannot replay exactly is no."""
+    if not isinstance(result, dict) or not isinstance(result.get("originalFile"), str):
+        return False
+    edits = given.get("edits") if isinstance(given.get("edits"), list) else [given]
+    before = after = result["originalFile"].replace("\r\n", "\n")
+    for e in edits:
+        if not isinstance(e, dict) or e.get("replace_all"):
+            return False
+        old, new = e.get("old_string"), e.get("new_string")
+        if not isinstance(old, str) or not isinstance(new, str) or not old:
+            return False
+        old, new = old.replace("\r\n", "\n"), new.replace("\r\n", "\n")
+        if after.count(old) != 1:
+            return False
+        after = after.replace(old, new, 1)
+    return (
+        len(field.findall(before)) == 1
+        and len(field.findall(after)) == 1
+        and not _holds_line(before, needle)
+        and _holds_line(after, needle)
     )
 
 
