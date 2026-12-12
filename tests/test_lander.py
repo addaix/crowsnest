@@ -499,6 +499,69 @@ def test_a_batch_that_conflicts_with_the_move_is_told_it_will_likely_come_back(
     assert "nothing to do" not in said
 
 
+def test_the_rebase_gate_run_is_counted_and_a_changed_pr_names_the_stop(world, tmp_path):
+    """#592 round 3: tests for round 2's fixes that had none."""
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    seen = []
+    moving = _moving_main(world, {"c.txt": "hotfix\n"})
+
+    def analyze(*a, **kw):
+        result = moving(*a, **kw)
+        seen.append(result.evaluations_this_run)
+        return result
+
+    out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
+    assert out["state"] == "landed"
+    (row,) = [
+        json.loads(x)
+        for f in (tmp_path / "lander").rglob("runs.jsonl")
+        for x in f.read_text().splitlines()
+    ]
+    assert row["evaluations"] == seen[0] + 1  # the analysis, and the one rebase gate run
+    # A PR pushed while main moved: the stop says so, not "the default branch moved".
+    forge2, tmp2 = FakeForge(world), tmp_path / "b"
+    forge2.add_pr(2, "f2", world.branch("f2", {"b.txt": "two\n"}))
+    moving2 = _moving_main(world, {"c.txt": "hotfix 2\n"})
+
+    def analyze2(*a, **kw):
+        result = moving2(*a, **kw)
+        forge2.prs[2]["headRefOid"] = world.branch("f2", {"b.txt": "two, more\n"})
+        return result
+
+    out, _ = run_tick(world, forge2, tmp2, analyze=analyze2)
+    assert out["state"] == "halted" and "#2 changed" in out["note"]
+
+
+def test_a_still_queued_comment_that_failed_is_posted_on_the_next_tick(world, tmp_path):
+    lines = [f"{k}\n" for k in range(1, 7)]
+    world.branch("prep", {"a.txt": "".join(lines)})
+    sh(
+        world.origin,
+        "update-ref",
+        "refs/heads/main",
+        sh(world.origin, "rev-parse", "prep"),
+    )
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "".join(["X\n", *lines[1:]])}))
+    analyze = _moves_each_time(
+        world,
+        {"a.txt": "".join([*lines[:-1], "Y\n"])},
+        {"a.txt": "".join([*lines[:-1], "Z\n"])},
+    )
+    post = forge.comment
+
+    def down(number, body):
+        raise lander.LanderError("the forge is down")
+
+    forge.comment = down
+    run_tick(world, forge, tmp_path, analyze=analyze)
+    assert "Still queued" not in forge.said(1)
+    forge.comment = post
+    run_tick(world, forge, tmp_path, analyze=analyze)
+    assert forge.said(1).count("Still queued") == 1
+
+
 def test_after_a_rebased_landing_nothing_dropped_is_sent_back(world, tmp_path):
     """Review of #592: #2 failed alone on the old base, which lacked the fix that moved
     `main`; it stays queued rather than being sent back on the old base's evidence."""

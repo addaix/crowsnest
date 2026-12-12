@@ -1759,37 +1759,6 @@ def _land(
         ]
         seen.update(riders[t])
     landed_ids = tip_ids + [r for t in tip_ids for r in riders[t]]
-    if outcome.get("moved_to") and not quiet:
-        if requeue_why:
-            why = requeue_why
-        elif outcome["landed"]:
-            why = "a batch is rebased only while none of it has landed"
-        elif run.get("rebased"):
-            why = "it moved again after the batch was rebased onto it"
-        else:
-            why = "this run could not check it again"
-        told = dict(_read_state(folder).get("requeued") or {})
-        for member in members:
-            if member.id in landed_ids or member.id in outcome["refused"]:
-                continue
-            if told.get(member.id) == member.head:
-                continue  # said once for this head: a busy branch must not pile them up
-            then = (
-                "The next tick will likely send it back: merge the default branch in "
-                "and hand it off again."
-                if why == CONFLICTS_NOW
-                else "It is validated again on the next tick; nothing to do."
-            )
-            text = (
-                f"**Still queued**: `{default}` moved under this run to "
-                f"{outcome['moved_to'][:8]} before this change landed, and {why}. " + then
-            )
-            # a comment only: nothing for its session to do yet, so nothing wakes it
-            reply = _reply(forge, member, text, tell=_no_tell, repo=repo)
-            result.setdefault("requeued", []).append(reply)
-            if "comment_error" not in reply:
-                told[member.id] = member.head  # a failed comment is tried again
-        _update_state(folder, requeued={i: h for i, h in told.items() if i in by_id})
     for tip_id, sha in outcome["landed"]:
         others = [i for i in landed_ids if i != tip_id and i not in riders[tip_id]]
         text = f"**Landed** as {sha[:8] or 'a squash commit'} on `{default}`"
@@ -1840,6 +1809,45 @@ def _land(
                 repo=repo,
             )
         )
+    # after every Landed reply: a failure here must never cost one (#592 round 3)
+    try:
+        if outcome.get("moved_to") and not quiet:
+            if requeue_why:
+                why = requeue_why
+            elif outcome["landed"]:
+                why = "a batch is rebased only while none of it has landed"
+            elif run.get("rebased"):
+                why = "it moved again after the batch was rebased onto it"
+            else:
+                why = "this run could not check it again"
+            told = dict(_read_state(folder).get("requeued") or {})
+            # a head is told once per kind of news: a conflict after "nothing to do"
+            # is said again
+            said = "{head}!" if why == CONFLICTS_NOW else "{head}"
+            for member in members:
+                if member.id in landed_ids or member.id in outcome["refused"]:
+                    continue
+                if told.get(member.id) == said.format(head=member.head):
+                    continue  # said once for this head: a busy branch must not pile them up
+                then = (
+                    "The next tick will likely send it back: merge the default branch in "
+                    "and hand it off again."
+                    if why == CONFLICTS_NOW
+                    else "It is validated again on the next tick; nothing to do."
+                )
+                text = (
+                    f"**Still queued**: `{default}` moved under this run to "
+                    f"{outcome['moved_to'][:8]} before this change landed, and {why}. "
+                    + then
+                )
+                # a comment only: nothing for its session to do yet, so nothing wakes it
+                reply = _reply(forge, member, text, tell=_no_tell, repo=repo)
+                result.setdefault("requeued", []).append(reply)
+                if "comment_error" not in reply:
+                    told[member.id] = said.format(head=member.head)  # else tried again
+            _update_state(folder, requeued={i: h for i, h in told.items() if i in by_id})
+    except Exception as exc:  # noqa: BLE001 -- a landing may have happened above
+        result["requeue_error"] = str(exc)
     if tip_ids and not outcome["halted"]:
         gated = {"tree": gated_tree, "validator": settings.validate, "at": _iso(now)}
         _update_state(folder, gated=gated)
