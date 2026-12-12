@@ -309,7 +309,9 @@ def test_a_vendored_file_starts_with_its_notice(name):
 
     first = (_DATA / name).read_text(encoding="utf-8").splitlines()[0]
     assert first.startswith("/*!") and first.endswith("*/")
-    assert "Copyright" in first and "MIT" in first and "https://" in first
+    # where it comes from, written without a scheme in the style sheet: the page's head
+    # must hold no address at all (the doctest of ``crowsnest.relations_page``)
+    assert "Copyright" in first and "MIT" in first and "github.com/" in first
     versions = re.findall(r"(@?[\w/-]+) (\d+\.\d+\.\d+)", first)
     assert versions, first
     recorded = (_DATA / "VENDORED.md").read_text(encoding="utf-8")
