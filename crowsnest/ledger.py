@@ -286,6 +286,18 @@ def _write(path: Path, text: str) -> None:
 # Read, write, list
 
 
+def field_value(text: str, field: str = "state") -> str:
+    """The value of ``field`` in a ledger's ``text``, read exactly as :func:`read_ledger`
+    reads it (``""`` when absent).
+
+    >>> field_value("# w\\n\\nstate:done\\nopen questions: none\\n")
+    'done'
+    """
+    _, fields, _ = _split(text)
+    values = {key: _value_of(raw) for key, raw in fields}
+    return values.get(field, "")
+
+
 def read_ledger(name: str, *, ledger_dir: str | Path | None = None) -> dict:
     """One session's ledger as a JSON-able dict; a shaped empty one when there is none.
 

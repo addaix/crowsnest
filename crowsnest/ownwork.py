@@ -50,6 +50,7 @@ import subprocess
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 __all__ = [
     "READ_ONLY_TOOLS",
@@ -61,6 +62,7 @@ __all__ = [
     "own_unlanded",
     "own_work",
     "standing",
+    "wrote_words_at",
 ]
 
 #: Tools whose ``file_path`` is read, never written. Any other tool's counts as a write,
@@ -94,6 +96,83 @@ _COMMITS = re.compile(
 _STASH_PUSH = re.compile(
     _GIT + r"stash\b(?!\s+(?:list|show|apply|pop|drop|branch|clear)\b)"
 )
+
+#: Where a shell command line splits into simple commands: ``&&``, ``||``, ``;``, ``|``
+#: and line ends. A heredoc's lines split too, and count as acting (they are no read).
+_PARTS = re.compile(r"&&|\|\||(?<![&>])&(?![&>])|[;|\n]")
+
+
+def split_parts(text: str) -> list[str]:
+    """``text`` split into simple commands at :data:`_PARTS`, never inside quotes: the
+    ``&`` in ``--title "docs & git status"`` is no separator, and splitting there made
+    ``git status" --head feat-x`` read as a read (#583 review 3).
+
+    >>> split_parts('git log B && gh pr create --title "a & git status" --head X')
+    ['git log B ', ' gh pr create --title "a & git status" --head X']
+    """
+    masked, quote, escaped = [], "", False
+    for ch in text:
+        if escaped:
+            escaped = False
+        elif ch == "\\" and quote != "'":
+            escaped = True
+        elif quote:
+            quote = "" if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        # a separator inside quotes is masked so the split skips it
+        masked.append("\0" if quote and ch in "&|;\n" else ch)
+    out, start = [], 0
+    flat = "".join(masked)
+    for m in _PARTS.finditer(flat):
+        out.append(text[start : m.start()])
+        start = m.end()
+    out.append(text[start:])
+    return out
+
+
+#: A simple command that only reads: git's readers (``show``, ``log``, ``diff``...),
+#: ``gh``'s viewers and plain text readers. A branch it names is read, not worked on.
+#: Anything else counts, which errs toward keeping a session.
+_READS = re.compile(
+    r"\s*(?:\w+=\S*\s+)*(?:"
+    r"git(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+(?:show|log|diff|cat-file|ls-tree"
+    r"|ls-files|rev-parse|rev-list|merge-base|blame|shortlog|describe|name-rev|grep"
+    r"|status|for-each-ref|show-ref|cherry|range-diff|whatchanged)(?![\w-])"
+    r"|gh\s+(?:pr|issue|run|repo)\s+(?:view|list|diff|checks|status)(?![\w-])"
+    r"|(?:grep|rg|cat|head|tail|wc|sort|uniq|less)(?![\w-])"
+    r")(?![^>]*>)"
+)
+
+#: A line that opens by moving to another folder: ``cd <dir> &&``, ``cd <dir>;``.
+_CD = re.compile(r"\s*cd\s+([^\s;&|()]+)\s*&&")
+
+#: Any change of folder on a line.
+_ANY_CD = re.compile(r"(?<![\w-])(?:cd|pushd|popd)(?![\w-])")
+
+
+def _leaves(here: str, root: str) -> bool:
+    """Is ``here`` outside the working tree at ``root``: not under it, or inside a working
+    tree of its own nested in it (``.claude/worktrees/x``)?"""
+    if not _under(here, root):
+        return True
+    step = Path(here)
+    while str(step) != root and _under(str(step), root):
+        if (step / ".git").exists():
+            return True
+        step = step.parent
+    return False
+
+
+def _joined(word: str, cwd: str) -> str:
+    """``word`` as an absolute, normalised path against ``cwd``, symlinks not followed."""
+    home = str(Path.home())
+    word = re.sub(r"^(?:~|\$HOME|\$\{HOME\})(?=/|$)", lambda _: home, word)
+    return os.path.normpath(os.path.join(cwd, word)) if cwd or os.path.isabs(word) else ""
+
+
+#: A redirect that writes nothing: ``2>&1``, ``>/dev/null``.
+_QUIET = re.compile(r"\d?>{1,2}\s*(?:&\d|/dev/null)")
 
 #: A hold stated in a pull request (thorwhalen/my_skills#224): a body line ``Held: <why>``,
 #: or a title opening ``HELD``, ``Held:`` or ``[Held]``.
@@ -199,17 +278,47 @@ class Command:
     def lines(self) -> list[str]:
         return self.text.replace("\\\n", " ").splitlines()
 
-    def paths(self, line: str | None = None) -> frozenset[str]:
-        """The real paths a line (or the whole command) names."""
-        if line not in self._named:
-            words = _TOKEN.findall(self.text if line is None else line)
-            self._named[line] = frozenset(p for w in words if (p := self._resolve(w)))
-        return self._named[line]
+    @property
+    def line_cwds(self) -> list[tuple[str, str, str]]:
+        """Each line as ``(text, folder, joined)``: the folder it runs in, which is the
+        command's own unless the line opens with ``cd <dir> &&`` (#583: a session working
+        in a worktree runs ``cd ~/worktrees/x && ...`` from the shared checkout it started
+        in); then ``text`` is the rest of the line, ``folder`` the real path of ``<dir>``
+        and ``joined`` the same before symlinks are followed (what decides whether the
+        line left a checkout). Only ``&&`` moves it: after ``cd x;`` or on the next line
+        the rest runs even when the ``cd`` failed. A line with a second ``cd``, a
+        ``pushd``, or a ``cd`` it cannot resolve (``cd -``, ``cd $X``) stays where the
+        command ran."""
+        out = []
+        for line in self.lines:
+            found = _CD.match(line)
+            word = found.group(1).strip("'\"") if found else ""
+            target = (
+                found
+                and len(_ANY_CD.findall(line)) == 1
+                and self._resolve(word, self.cwd)
+            )
+            if target:
+                out.append((line[found.end() :], target, _joined(word, self.cwd)))
+            else:
+                out.append((line, self.cwd, self.cwd))
+        return out
 
-    def _resolve(self, word: str) -> str | None:
-        key = (word, self.cwd)
+    def paths(self, line: str | None = None, cwd: str | None = None) -> frozenset[str]:
+        """The real paths a line (or the whole command) names, relative words read
+        against ``cwd`` (default: where the command ran)."""
+        cwd = self.cwd if cwd is None else cwd
+        if (line, cwd) not in self._named:
+            words = _TOKEN.findall(self.text if line is None else line)
+            self._named[(line, cwd)] = frozenset(
+                p for w in words if (p := self._resolve(w, cwd))
+            )
+        return self._named[(line, cwd)]
+
+    def _resolve(self, word: str, cwd: str | None = None) -> str | None:
+        key = (word, self.cwd if cwd is None else cwd)
         if key not in self.resolved:
-            self.resolved[key] = _resolve(word, self.cwd)
+            self.resolved[key] = _resolve(*key)
         return self.resolved[key]
 
     def reaches(self, root: str) -> bool:
@@ -232,9 +341,27 @@ class OwnWork:
         """Every command the session ran in the checkout, and the names it used, as one text."""
         return "\n".join((*(c.text for c in self.commands), *self.names))
 
+    @property
+    def acting_text(self) -> str:
+        """:attr:`text` without the read-only parts of its commands (:data:`_READS`): a
+        ``git show B:file`` or ``git log main..B`` reads a branch, it does not make it
+        theirs (#583)."""
+        # a part acting under either split counts: quote-aware splitting keeps a quoted
+        # `&` from hiding `--head X`, the plain one keeps an unbalanced quote (an
+        # apostrophe in a comment, `$'it\\'s'`) from swallowing a push (#583 reviews)
+        parts = (
+            part
+            for cmd in self.commands
+            for split in (split_parts(cmd.text), _PARTS.split(cmd.text))
+            for part in split
+            if not _READS.match(_QUIET.sub("", part))
+        )
+        return "\n".join((*parts, *self.names))
+
     def names_branch(self, branch: str) -> bool:
-        """Whether a command or name mentions ``branch`` as a whole word."""
-        return bool(branch) and bool(_word(branch).search(self.text))
+        """Whether a command that may act on it (not a read, :data:`_READS`), or a name,
+        mentions ``branch`` as a whole word."""
+        return bool(branch) and bool(_word(branch).search(self.acting_text))
 
     def wrote(self, path: str, *, root: str) -> bool:
         """Did the session write ``path`` (absolute, real), in a checkout at ``root``?
@@ -251,14 +378,18 @@ class OwnWork:
         except OSError:
             changed = None
         for cmd in self.commands:
-            for line in cmd.lines:
+            for line, here, joined in cmd.line_cwds:
                 if not WRITE_VERB.search(line):
                     continue
-                named = cmd.paths(line)
+                named = cmd.paths(line, here)
                 if path in named or any(_under(p, path) for p in named):
                     return True
                 scope = {p for p in named if _under(p, root)}
-                if _under(cmd.cwd, root):
+                if _under(here, root):
+                    scope.add(here)
+                if _under(cmd.cwd, root) and not _leaves(joined, root):
+                    # A `cd` inside the checkout (an npm workspace, a package folder)
+                    # may still write at its root: the start folder stays in scope.
                     scope.add(cmd.cwd)
                 if any(_under(path, d) for d in scope) and cmd.ran_when(changed):
                     return True
@@ -355,6 +486,152 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                 cmd.text, cmd.cwd, cmd.at, end, resolved=resolved
             )
     return OwnWork(frozenset(written), tuple(commands), frozenset(cwds), tuple(names))
+
+
+def _flat(text: str) -> str:
+    return " ".join(str(text or "").split())
+
+
+def wrote_words_at(
+    transcript: str | Path,
+    path: str | Path,
+    words: str,
+    *,
+    field_of: Callable[[str], str] | None = None,
+) -> float:
+    """When the session last *wrote* ``words`` (``label: value``) as the file's
+    ``label`` field: the time of its latest ``Edit`` or ``MultiEdit`` of the file that
+    succeeded and, applied to the file as its result recorded it (``originalFile``),
+    turned the file's one first-column ``label:`` line (the field, as the ledger's parser
+    reads it) from something else into ``words``. ``0.0`` when none did (#583).
+
+    A ledger's ``state`` written by hand has no stamp of its own; this is the one
+    evidence trusted for when it was written. Nothing else dates it, since a call that
+    merely carries the words would date an older ``done`` as new and the reaper would
+    close the session: a ``Write`` or a shell redirect may keep the line while adding a
+    note, a shell line may only read it or write something beside it, and an edit is
+    judged on the whole file, never on its strings alone (a note's ``state:`` looks like
+    the field in an ``old_string``). An edit with no result, or an error, counts for
+    nothing. A file with more than one first-column ``label:`` line now, or before the
+    edit, dates nothing. A state written any other way stays undated and the session is
+    kept, which is the safe way to be wrong. The latest such edit, since its time is a
+    lower bound on when the words it holds now were written. Only the main transcript.
+    Raises ``OSError`` when a file cannot be read, so the caller keeps the session.
+
+    ``field_of`` reads the field's value from a file's text, as its real reader does
+    (the guard passes :func:`crowsnest.ledger.field_value`, so ``state:done`` and
+    ``state: done`` are one value); the default reads the one first-column line. Each
+    call is read from the first ``assistant`` record that carries it and its result from
+    the first ``user`` record: Claude Code also writes copies of both (``api-request-blob``
+    records) with no time and no recorded file, and a copy must never stand for the call.
+    """
+    target = os.path.realpath(str(path))
+    name = os.path.basename(target)
+    needle = _flat(words)
+    label = needle.partition(":")[0].strip()
+    if not needle or ":" not in needle or not label:
+        return 0.0
+    field = re.compile(rf"(?m)^{re.escape(label)}:")
+    if len(field.findall(Path(path).read_text(encoding="utf-8"))) != 1:
+        return 0.0
+    value = _flat(needle.partition(":")[2])
+    field_of = field_of or _first_column_value(field)
+    edits: dict[str, tuple[float, Mapping]] = {}  # tool_use id -> (time, input)
+    results: dict[str, Any] = {}  # tool_use id -> its recorded result, or None: error
+    with Path(transcript).open(encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if '"tool_result"' not in line and (
+                name not in line or '"tool_use"' not in line
+            ):
+                continue
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(record, dict):
+                continue
+            cwd = record.get("cwd") if isinstance(record.get("cwd"), str) else ""
+            kind = record.get("type")
+            message = record.get("message")
+            content = message.get("content") if isinstance(message, dict) else None
+            for c in content if isinstance(content, list) else ():
+                if not isinstance(c, dict):
+                    continue
+                if c.get("type") == "tool_result" and kind == "user":
+                    ok = not c.get("is_error")
+                    results.setdefault(
+                        str(c.get("tool_use_id")),
+                        record.get("toolUseResult") if ok else None,
+                    )
+                    continue
+                if c.get("type") != "tool_use" or c.get("name") not in EDITS:
+                    continue
+                if kind != "assistant" or not record.get("timestamp"):
+                    continue
+                given = c.get("input")
+                if not isinstance(given, dict):
+                    continue
+                where = given.get("file_path")
+                if isinstance(where, str) and _resolve(where, cwd) == target:
+                    edits.setdefault(
+                        str(c.get("id")), (_stamp(record.get("timestamp")), given)
+                    )
+    return max(
+        (
+            at
+            for call, (at, given) in edits.items()
+            if _sets_field(results.get(call), given, value, field, field_of)
+        ),
+        default=0.0,
+    )
+
+
+def _first_column_value(field: re.Pattern) -> Callable[[str], str]:
+    """A reader of the value on the one ``field`` line of a text (``""`` if not one)."""
+
+    def value_of(text: str) -> str:
+        lines = [m for m in field.finditer(text)]
+        if len(lines) != 1:
+            return ""
+        end = text.find("\n", lines[0].end())
+        return text[lines[0].end() : None if end < 0 else end].strip()
+
+    return value_of
+
+
+#: The tools whose recorded result carries the file before the edit (``originalFile``).
+EDITS = ("Edit", "MultiEdit")
+
+
+def _sets_field(
+    result: Any,
+    given: Mapping,
+    value: str,
+    field: re.Pattern,
+    field_of: Callable[[str], str],
+) -> bool:
+    """Did this edit, applied to the file it recorded, turn the one ``field`` line's
+    value (read by ``field_of``) into ``value``? Anything it cannot replay is no."""
+    if not isinstance(result, dict) or not isinstance(result.get("originalFile"), str):
+        return False
+    edits = given.get("edits") if isinstance(given.get("edits"), list) else [given]
+    before = after = result["originalFile"].replace("\r\n", "\n")
+    for e in edits:
+        if not isinstance(e, dict) or e.get("replace_all"):
+            return False
+        old, new = e.get("old_string"), e.get("new_string")
+        if not isinstance(old, str) or not isinstance(new, str) or not old:
+            return False
+        old, new = old.replace("\r\n", "\n"), new.replace("\r\n", "\n")
+        if after.count(old) != 1:
+            return False
+        after = after.replace(old, new, 1)
+    return (
+        len(field.findall(before)) == 1
+        and len(field.findall(after)) == 1
+        and _flat(field_of(before)) != value
+        and _flat(field_of(after)) == value
+    )
 
 
 # --------------------------------------------------------------------------------------

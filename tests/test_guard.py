@@ -396,9 +396,10 @@ def _ctx(**kw):
     return ReapContext(**kw)
 
 
-def _done(*sessions, said_at="2099-01-01T00:00:00Z"):
+def _done(*sessions, said_at="2099-01-01T00:00:00Z", source=""):
     return {
-        s.session_id: {"group": "safe_to_close", "said_at": said_at} for s in sessions
+        s.session_id: {"group": "safe_to_close", "said_at": said_at, "source": source}
+        for s in sessions
     }
 
 
@@ -1248,6 +1249,293 @@ def test_an_all_clear_older_than_the_last_prompt_or_without_a_time_keeps(tmp_pat
     assert guard.check_ledger_done(s, fresh) is None
 
 
+def _hand_written_done(tmp_path, *calls, state="done — every PR merged, CI green"):
+    """A ledger whose ``state`` was edited in place (no ``state at`` stamp, #583), and a
+    transcript: a prompt at 16:00, then ``calls`` (``(at, tool, input)``)."""
+    from fixtures import assistant, tool_use, user
+
+    ledgers = tmp_path / "ledgers"
+    ledgers.mkdir(parents=True)
+    (ledgers / "worker.md").write_text(
+        f"# worker\n\nstate: {state}\nopen questions: none\n\n## Notes\n"
+    )
+    records = [user("one more thing", at="2026-10-24T16:00:00Z")]
+    records += [
+        assistant(at=at, blocks=[tool_use(tool, given, call_id=f"c{i}")])
+        for i, (at, tool, given) in enumerate(calls)
+    ]
+    s = _session(transcript=str(_transcript(tmp_path, records)))
+    verdicts = _done(s, said_at="", source=guard.STATE_SOURCE)
+    return s, _ctx(verdicts=verdicts, ledger_dir=ledgers), ledgers / "worker.md"
+
+
+DONE_LINE = "state: done — every PR merged, CI green"
+DONE_EARLY, DONE_LATE = "2026-10-24T15:00:00Z", "2026-10-24T17:00:00Z"
+
+
+def _calls(path, *calls):
+    """``(at, tool, input)`` triples, ``{p}`` in a string input replaced by ``path``."""
+
+    def fill(v):
+        return v.replace("{p}", str(path)) if isinstance(v, str) else v
+
+    return [
+        (at, tool, {k: fill(v) for k, v in given.items()}) for at, tool, given in calls
+    ]
+
+
+#: The ledger before the session's edits in :func:`_verdict_with`.
+LEDGER_BEFORE = "# worker\n\nstate: working on #12\nopen questions: none\n\n## Notes\n"
+
+
+def _with_results(records, path, *, text=LEDGER_BEFORE):
+    """``records`` with each edit's result after it, as Claude Code records one: the
+    file before the edit (``originalFile``), replayed from ``text``; a Write replaces
+    it. An edit that does not apply is recorded as an error."""
+    from fixtures import tool_result
+
+    out = []
+    for record in records:
+        out.append(record)
+        blocks = (record.get("message") or {}).get("content") or []
+        for b in blocks:
+            if not isinstance(b, dict) or b.get("type") != "tool_use":
+                continue
+            given = b["input"]
+            if given.get("file_path") != str(path):
+                continue
+            if b["name"] == "Write":
+                text = given.get("content", "")
+                continue
+            if b["name"] not in ("Edit", "MultiEdit"):
+                continue
+            result = tool_result(b["id"], at=record["timestamp"])
+            before, ok = text, True
+            for e in given.get("edits") or [given]:
+                old, new = e.get("old_string", ""), e.get("new_string", "")
+                ok = ok and bool(old) and text.count(old) == 1
+                text = text.replace(old, new, 1) if ok else text
+            if ok:
+                result["toolUseResult"] = {"filePath": str(path), "originalFile": before}
+            else:
+                text = before
+                result["message"]["content"][0]["is_error"] = True
+            out.append(result)
+    return out
+
+
+def _verdict_with(tmp_path, *calls, source=guard.STATE_SOURCE, ledger=LEDGER_BEFORE):
+    """``check_ledger_done`` after the prompt at 16:00 and ``calls``; the ledger at
+    ``{p}``."""
+    from fixtures import assistant, tool_use, user
+
+    path = tmp_path / "ledgers" / "worker.md"
+    s, ctx, _ = _hand_written_done(tmp_path)
+    before = [(at, t, g) for at, t, g in _calls(path, *calls) if at < "2026-10-24T16"]
+    after = [(at, t, g) for at, t, g in _calls(path, *calls) if at >= "2026-10-24T16"]
+
+    def said(rows, k):
+        return [
+            assistant(at=at, blocks=[tool_use(tool, given, call_id=f"{k}{i}")])
+            for i, (at, tool, given) in enumerate(rows)
+        ]
+
+    records = [
+        *said(before, "b"),
+        user("one more thing", at="2026-10-24T16:00:00Z"),
+        *said(after, "a"),
+    ]
+    Path(s.transcript).write_text(
+        "".join(json.dumps(r) + "\n" for r in _with_results(records, path, text=ledger))
+    )
+    ctx = _ctx(verdicts=_done(s, said_at="", source=source), ledger_dir=ctx.ledger_dir)
+    return guard.check_ledger_done(s, ctx)
+
+
+WORKING = "state: working on #12"
+
+
+def _edit(old, new):
+    return {"file_path": "{p}", "old_string": old, "new_string": new}
+
+
+def test_a_state_written_by_hand_after_the_last_prompt_is_done(tmp_path):
+    """#583: a worker rewrites its `state:` line itself, so the ledger carries no stamp;
+    its own edit of that line, after its last prompt, dates it."""
+    multi = {
+        "file_path": "{p}",
+        "edits": [{"old_string": WORKING, "new_string": DONE_LINE}],
+    }
+    value_only = _edit("working on #12", "done — every PR merged, CI green")
+    for k, (tool, given) in enumerate(
+        [("Edit", _edit(WORKING, DONE_LINE)), ("MultiEdit", multi), ("Edit", value_only)]
+    ):
+        assert _verdict_with(tmp_path / str(k), (DONE_LATE, tool, given)) is None, tool
+
+
+def test_a_hand_written_state_older_than_the_last_prompt_keeps(tmp_path):
+    assert "no time" in _verdict_with(tmp_path / "none")  # nothing wrote it
+    edit = _edit(WORKING, DONE_LINE)
+    assert "older than its last prompt" in _verdict_with(
+        tmp_path / "early", (DONE_EARLY, "Edit", edit)
+    )
+    # Only a verdict read off the state field is dated this way.
+    assert "no time" in _verdict_with(
+        tmp_path / "other", (DONE_LATE, "Edit", edit), source="ledger:last section"
+    )
+
+
+def test_only_an_edit_of_the_state_line_dates_it(tmp_path):
+    """Round 2 and round 3 of #583's review each found a call that carries the words
+    without writing them, or writes them beside an older line. None dates the state, so
+    a `done` written before the last prompt stays dated before it, and alone each is no
+    time: the session is kept."""
+    note = "- 12-10: reran the gate, still state: done — every PR merged, CI green"
+    carriers = [
+        ("Write", {"file_path": "{p}", "content": f"{DONE_LINE}\n- a note\n"}),
+        ("Edit", _edit(DONE_LINE, f"{DONE_LINE}\nx")),  # the line is context
+        ("Edit", _edit("## Notes", f"## Notes\n{note}")),  # in a note, not a line
+        ("Edit", _edit("## Notes", "done — every PR merged, CI green\n## Notes")),
+        ("Bash", {"command": f"sed -i '' 's/^state: .*/{DONE_LINE}/' {{p}}"}),
+        ("Bash", {"command": f"cat > {{p}} <<'EOF'\n# w\n{DONE_LINE}\nEOF"}),
+        ("Bash", {"command": f"echo '- note' >> {{p}}; grep '{DONE_LINE}' {{p}}"}),
+        (
+            "Bash",
+            {"command": f"grep -q '{DONE_LINE}' {{p}} || echo '{DONE_LINE}' >> {{p}}"},
+        ),
+        ("Bash", {"command": f"sed -i '/{DONE_LINE}/d' {{p}}"}),
+        ("Bash", {"command": f"grep -q '{DONE_LINE}' {{p}} >/dev/null && echo ok"}),
+    ]
+    for k, (tool, given) in enumerate(carriers):
+        got = _verdict_with(
+            tmp_path / str(k),
+            (DONE_EARLY, "Edit", _edit(WORKING, DONE_LINE)),
+            (DONE_LATE, tool, given),
+        )
+        assert "older than its last prompt" in got, (tool, given)
+        alone = _verdict_with(tmp_path / f"alone{k}", (DONE_LATE, tool, given))
+        assert "no time" in alone, (tool, given)
+
+
+def test_an_edit_of_another_state_line_dates_nothing(tmp_path):
+    """#583 fix check: the ledger's parser reads `state:` in the first column; an edit
+    of an indented `state:` in the notes, or a file holding a second `state:` line, must
+    not date the field."""
+    indented = _edit("  state: in review", "  " + DONE_LINE)
+    got = _verdict_with(
+        tmp_path / "a",
+        (DONE_EARLY, "Edit", _edit(WORKING, DONE_LINE)),
+        (DONE_LATE, "Edit", indented),
+    )
+    assert "older than its last prompt" in got
+    s, ctx, path = _hand_written_done(tmp_path / "b")
+    path.write_text(path.read_text() + "PR 12\nstate: in review\n")
+    from fixtures import assistant, tool_use
+
+    edit = _calls(path, (DONE_LATE, "Edit", _edit("PR 12\nstate: in review", DONE_LINE)))
+    at, tool, given = edit[0]
+    Path(s.transcript).write_text(
+        Path(s.transcript).read_text()
+        + json.dumps(assistant(at=at, blocks=[tool_use(tool, given, call_id="z")]))
+        + "\n"
+    )
+    assert "no time" in guard.check_ledger_done(s, ctx)
+
+
+def test_an_edit_whose_strings_look_like_the_field_but_are_a_note_dates_nothing(tmp_path):
+    """#583 fix check 2: `old_string` "state: in review" sits mid-line in a note; judged
+    on its strings it looked like the field, judged on the file it is a note."""
+    note_too = LEDGER_BEFORE.replace("working on #12", "done — every PR merged, CI green")
+    note_too += "- PR 12 state: in review\n"
+    got = _verdict_with(
+        tmp_path,
+        (DONE_LATE, "Edit", _edit("state: in review", DONE_LINE)),
+        ledger=note_too,
+    )
+    assert "no time" in got
+
+
+def test_a_copy_of_the_call_in_a_blob_record_neither_dates_nor_undates(tmp_path):
+    """#583 fix check 3: Claude Code writes `api-request-blob` copies of a call and its
+    result, with no time and no recorded file. The first real record stands."""
+    s, ctx, path = _hand_written_done(tmp_path)
+    from fixtures import assistant, tool_use, user
+
+    ((_, tool, given),) = _calls(path, (DONE_LATE, "Edit", _edit(WORKING, DONE_LINE)))
+    records = [
+        user("one more thing", at="2026-10-24T16:00:00Z"),
+        assistant(at=DONE_LATE, blocks=[tool_use(tool, given, call_id="e1")]),
+    ]
+    records = _with_results(records, path)
+    blob = {
+        "type": "api-request-blob",
+        "hash": "x",
+        "sessionId": "s1",
+        "message": {"content": [r["message"]["content"][0] for r in records[1:]]},
+    }
+    Path(s.transcript).write_text("".join(json.dumps(r) + "\n" for r in [*records, blob]))
+    assert guard.check_ledger_done(s, ctx) is None
+    # a copy alone, with a time of its own, dates nothing
+    late = dict(blob, type="assistant", timestamp="2026-10-24T18:00:00Z")
+    Path(s.transcript).write_text(
+        "".join(json.dumps(r) + "\n" for r in [records[0], late])
+    )
+    assert "no time" in guard.check_ledger_done(s, ctx)
+
+
+def test_a_cosmetic_edit_of_a_done_state_does_not_date_it(tmp_path):
+    """#583 fix check 3: `state:done` already reads as done; respacing it writes nothing."""
+    ledger = LEDGER_BEFORE.replace(
+        "state: working on #12", "state:done — every PR merged, CI green"
+    )
+    got = _verdict_with(
+        tmp_path,
+        (DONE_LATE, "Edit", _edit("state:done — every PR merged, CI green", DONE_LINE)),
+        ledger=ledger,
+    )
+    assert "no time" in got
+
+
+def test_an_edit_that_was_refused_dates_nothing(tmp_path):
+    from fixtures import assistant, tool_result, tool_use
+
+    s, ctx, path = _hand_written_done(tmp_path)
+    ((_, tool, given),) = _calls(path, (DONE_LATE, "Edit", _edit(WORKING, DONE_LINE)))
+    refused = tool_result("e1", at=DONE_LATE, text="File has been modified since read")
+    refused["message"]["content"][0]["is_error"] = True
+    Path(s.transcript).write_text(
+        Path(s.transcript).read_text()
+        + json.dumps(
+            assistant(at=DONE_LATE, blocks=[tool_use(tool, given, call_id="e1")])
+        )
+        + "\n"
+        + json.dumps(refused)
+        + "\n"
+    )
+    assert "no time" in guard.check_ledger_done(s, ctx)
+
+
+def test_written_again_after_the_last_prompt_is_done(tmp_path):
+    """done -> working -> done with the same words: the latest edit dates them."""
+    got = _verdict_with(
+        tmp_path,
+        (DONE_EARLY, "Edit", _edit(WORKING, DONE_LINE)),
+        (DONE_EARLY, "Edit", _edit(DONE_LINE, WORKING)),
+        (DONE_LATE, "Edit", _edit(WORKING, DONE_LINE)),
+    )
+    assert got is None
+
+
+def test_an_edit_elsewhere_or_of_another_line_dates_nothing(tmp_path):
+    elsewhere = dict(_edit(WORKING, DONE_LINE), file_path="/elsewhere/worker.md")
+    got = _verdict_with(
+        tmp_path,
+        (DONE_LATE, "Edit", _edit("## Notes", "## Notes\n- a note")),
+        (DONE_LATE, "Edit", elsewhere),
+    )
+    assert "no time" in got
+
+
 def test_a_reused_pid_is_not_the_session_that_wrote_the_record(tmp_path):
     proc = _proc(tmp_path, {10: (1, ["claude"])})
     (proc / "10" / "stat").write_text(
@@ -1668,7 +1956,7 @@ def two_accounts(tmp_path, monkeypatch):
         )
         homes[key] = home
     ledgers = tmp_path / "ledgers"
-    ledgers.mkdir()
+    ledgers.mkdir(parents=True)
     for key in homes:
         (ledgers / f"w-{key}.md").write_text(f"state: done - everything merged ({key})\n")
     config = tmp_path / "config.toml"

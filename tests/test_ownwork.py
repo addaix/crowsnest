@@ -147,6 +147,25 @@ def test_a_branch_its_commands_name_keeps_it_until_landed(repo, tmp_path):
     assert "my-fix" in _found(work, repo)[0]
 
 
+def test_a_branch_it_only_read_keeps_nothing(repo, tmp_path):
+    """#583: a session that had the repository as an add-dir and read another session's
+    branch with `git show` did not make it."""
+    _branch(repo, "b8-theirs")
+    reads = (
+        "git show b8-theirs:a.txt 2>/dev/null && git log --oneline main..b8-theirs"
+        f" | head; git -C {repo} diff main...b8-theirs; gh pr view b8-theirs"
+    )
+    work = _work(tmp_path, _tool("Bash", command=reads), cwd=repo)
+    assert _found(work, repo) == []
+    acted = _work(
+        tmp_path, _tool("Bash", command="git show b8-theirs && git push origin b8-theirs")
+    )
+    assert "b8-theirs" in _found(acted, repo)[0]
+    for hyphenated in ("git cherry-pick b8-theirs", "git show-branch b8-theirs"):
+        acted = _work(tmp_path, _tool("Bash", command=hyphenated))
+        assert _found(acted, repo), hyphenated  # not `git cherry` / `git show`
+
+
 def test_a_squash_merged_branch_is_landed(repo, tmp_path):
     tip = _branch(repo, "my-fix")
     work = _work(tmp_path, _tool("Bash", command="git push -u origin my-fix"), cwd=repo)
@@ -387,6 +406,79 @@ def test_a_file_written_by_a_script_after_it_ran_keeps_it(repo, tmp_path):
     script = "python - <<'EOF'\nopen('a.txt', 'w').write('by python')\nEOF"
     work = _work(tmp_path, _tool("Bash", command=script), cwd=repo)
     assert _found(work, repo)
+
+
+def test_a_command_that_cds_into_its_worktree_writes_nothing_in_the_checkout(
+    repo, tmp_path
+):
+    """#583: a session started in the shared checkout and working in a worktree runs
+    `cd <worktree> && ...`; another session's uncommitted file in the checkout, changed
+    while that ran, is not its own."""
+    worktree = tmp_path / "wt"
+    worktree.mkdir()
+    (repo / "a.txt").write_text("another session's edit\n")
+    work = _work(
+        tmp_path,
+        _tool("Bash", command=f"cd {worktree} && python -m pytest -q > log.txt"),
+        cwd=repo,
+    )
+    assert _found(work, repo) == []
+    # A relative write after the cd is the worktree's file, not the checkout's.
+    sed = _work(
+        tmp_path,
+        _tool("Bash", command=f"cd {worktree} && sed -i '' s/a/b/ a.txt"),
+        cwd=repo,
+    )
+    assert _found(sed, repo) == []
+    # Only `&&` moves it: after `;` or on the next line the rest runs where it started
+    # when the `cd` fails, and so does a line that `cd`s twice.
+    for moved in (
+        f"cd {worktree}; python -m pytest -q",
+        f"cd {worktree}\npython -m pytest -q",
+        f"cd {worktree} && cd - && python -m pytest -q",
+    ):
+        work = _work(tmp_path, _tool("Bash", command=moved), cwd=repo)
+        assert _found(work, repo), moved
+    # Without the cd, the same command still keeps it (a script may write anywhere).
+    here = _work(tmp_path, _tool("Bash", command="python -m pytest -q"), cwd=repo)
+    assert _found(here, repo)
+
+
+def test_a_cd_inside_the_checkout_still_writes_at_its_root(repo, tmp_path):
+    """An npm workspace's install, run from a package folder, writes the lock at the
+    root: a `cd` that stays inside the checkout keeps the root in scope."""
+    (repo / "pkg").mkdir()
+    (repo / "a.txt").write_text("written by the install\n")
+    work = _work(tmp_path, _tool("Bash", command="cd pkg && npm install foo"), cwd=repo)
+    assert _found(work, repo)
+
+
+def test_a_cd_through_a_symlink_inside_the_checkout_stays_in_it(repo, tmp_path):
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    (repo / "pkg").symlink_to(outside)
+    (repo / "a.txt").write_text("written by the install\n")
+    work = _work(tmp_path, _tool("Bash", command="cd pkg && npm install foo"), cwd=repo)
+    assert _found(work, repo)
+
+
+def test_a_separator_inside_quotes_does_not_hide_a_branch():
+    """#583 review 3: `&` or `|` in a quoted title made the rest of the line a read."""
+    for line in (
+        'gh pr create --title "docs & git status" --head feat-x',
+        'gh pr create --body "see | git log" --head feat-x',
+        "gh pr create --body 'a; git show' --head feat-x",
+        # an unbalanced quote must not swallow the rest (#583 fix check)
+        "git log --oneline -3  # what's new\ngit push -u origin feat-x",
+        "git log $'it\\'s' && git push origin feat-x",
+    ):
+        work = ownwork.OwnWork(commands=(ownwork.Command(line),))
+        assert work.names_branch("feat-x"), line
+
+
+def test_a_branch_named_after_a_lone_ampersand_is_named():
+    work = ownwork.OwnWork(commands=(ownwork.Command("git log B & git switch -c B2"),))
+    assert work.names_branch("B2") and not work.names_branch("B")
 
 
 def test_a_branch_it_checked_out_without_naming_it_keeps_it_once_it_commits(
