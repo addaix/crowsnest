@@ -666,8 +666,8 @@ def questions_settings(*, path: str | Path | None = None) -> QuestionsSettings:
     ):
         # `inf` or `1e12` would make every scan read every transcript ever written (#587)
         raise ValueError(
-            f"{file}: [{QUESTIONS_KEY}] keep_days must be above 0 and at most "
-            f"{MAX_KEEP_DAYS} days, not {days!r}"
+            f"{file}: [{QUESTIONS_KEY}] keep_days must be a positive number of days, "
+            f"at most {MAX_KEEP_DAYS}, not {days!r}"
         )
     to = table.get("to", QuestionsSettings.to)
     if not isinstance(to, str):
@@ -1550,7 +1550,8 @@ class DispatchOverlapSettings:
     def __post_init__(self) -> None:
         if not 0 < self.budget <= MAX_OVERLAP_BUDGET:
             raise ValueError(
-                f"budget must be above 0 and at most {MAX_OVERLAP_BUDGET:g} seconds, "
+                f"budget must be a positive number of seconds, at most "
+                f"{MAX_OVERLAP_BUDGET:g}, "
                 f"not {self.budget!r}"
             )
 
