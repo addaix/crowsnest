@@ -9,6 +9,7 @@ a fake ``/proc`` tree.
 
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -1737,10 +1738,11 @@ def test_the_close_lines_finished_proposes_cover_the_homes_it_read(
     monkeypatch.setenv("CLAUDECODE", "1")
     tools.finished(config=config)  # a session: its own home, by its path
     assert asked == [None, "b", str(homes["a"])]
+    own = shlex.quote(str(Path(homes["a"]).resolve()))  # absolute, quoted (Windows too)
     assert [guard.close_scope(h) for h in asked] == [
         "--all-homes",
         "--home b",
-        f"--home {homes['a']}",
+        f"--home {own}",
     ]
 
 

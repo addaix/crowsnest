@@ -299,8 +299,10 @@ def close_scope(home: str | Path | None) -> str:
     A path is written absolute, so the line means the same home from any folder; a
     ``[[homes]]`` name is written as it is.
 
-    >>> close_scope(None), close_scope("iq"), close_scope("/h/my home")
-    ('--all-homes', '--home iq', "--home '/h/my home'")
+    >>> close_scope(None), close_scope("iq")
+    ('--all-homes', '--home iq')
+    >>> close_scope("/h/my home") == "--home " + shlex.quote(str(Path("/h/my home").resolve()))
+    True
     >>> close_scope(".claude") == "--home " + shlex.quote(str(Path(".claude").resolve()))
     True
     """
