@@ -391,14 +391,14 @@ def test_a_red_base_holds_everything_and_blames_no_change(world, tmp_path):
     assert forge.labels[1] == {"lander"} and forge.squashed == [] and told == []
 
 
-def test_main_moving_during_validation_lands_nothing(world, tmp_path):
-    forge = FakeForge(world)
-    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+def _moving_main(world, files):
+    """An ``analyze`` after which ``main`` moves by one commit writing ``files``: a merge
+    that did not go through the lander, while the batch was validated."""
     from mergeset import analyze as real
 
     def analyze(*a, **kw):
         result = real(*a, **kw)
-        world.branch("hotfix", {"c.txt": "hotfix\n"})
+        world.branch("hotfix", files)
         sh(
             world.origin,
             "update-ref",
@@ -407,9 +407,293 @@ def test_main_moving_during_validation_lands_nothing(world, tmp_path):
         )
         return result
 
+    return analyze
+
+
+def test_main_moving_during_validation_rebases_checks_again_and_lands(world, tmp_path):
+    """#592: a move that changes none of the batch's files costs one more gate run, not
+    the whole run."""
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    analyze = _moving_main(world, {"c.txt": "hotfix\n"})
     out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
+    assert out["state"] == "landed" and [x["id"] for x in out["landed"]] == ["#1"]
+    assert (
+        world.file_on_main("a.txt") == "one" and world.file_on_main("c.txt") == "hotfix"
+    )
+    runs = (tmp_path / "lander").rglob("runs.jsonl")
+    assert any('"rebased"' in r.read_text() for r in runs)
+
+
+def test_main_moving_over_the_batchs_files_lands_nothing_and_says_so(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    analyze = _moving_main(world, {"a.txt": "hot\n"})
+    out, told = run_tick(world, forge, tmp_path, analyze=analyze)
     assert out["state"] == "halted" and "moved" in out["note"]
     assert forge.squashed == [] and forge.labels[1] == {"lander"}
+    said = forge.said(1)
+    assert "Still queued" in said and "next tick" in said
+    assert [x["id"] for x in out["requeued"]] == ["#1"]
+    assert told == []  # nothing for its session to do: nothing wakes it
+
+
+def _moves_each_time(world, *changes):
+    """An ``analyze`` after which ``main`` moves once per call, by ``changes[k]``."""
+    from mergeset import analyze as real
+
+    calls = []
+
+    def analyze(*a, **kw):
+        result = real(*a, **kw)
+        calls.append(1)
+        name = f"hot{len(calls)}"
+        world.branch(name, changes[len(calls) - 1])
+        sh(
+            world.origin,
+            "update-ref",
+            "refs/heads/main",
+            sh(world.origin, "rev-parse", name),
+        )
+        return result
+
+    return analyze
+
+
+def test_still_queued_is_said_once_per_head(world, tmp_path):
+    """Review of #592: a branch that moves under every run must not pile up comments."""
+    lines = [f"{k}\n" for k in range(1, 7)]
+    world.branch("prep", {"a.txt": "".join(lines)})
+    sh(
+        world.origin,
+        "update-ref",
+        "refs/heads/main",
+        sh(world.origin, "rev-parse", "prep"),
+    )
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "".join(["X\n", *lines[1:]])}))
+    # each move edits the file's last line: it still merges, but shares the batch's file
+    analyze = _moves_each_time(
+        world,
+        {"a.txt": "".join([*lines[:-1], "Y\n"])},
+        {"a.txt": "".join([*lines[:-1], "Z\n"])},
+    )
+    for _ in range(2):
+        out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
+        assert out["state"] == "halted" and forge.labels[1] == {"lander"}
+    said = forge.said(1)
+    assert said.count("Still queued") == 1 and "nothing to do" in said
+    assert "change `a.txt`, which this batch changes too" in said
+
+
+def _six_line_main(world):
+    lines = [f"{k}\n" for k in range(1, 7)]
+    world.branch("prep", {"a.txt": "".join(lines)})
+    sh(
+        world.origin,
+        "update-ref",
+        "refs/heads/main",
+        sh(world.origin, "rev-parse", "prep"),
+    )
+    return lines
+
+
+def test_a_conflict_is_said_again_for_a_head_told_nothing_to_do(world, tmp_path):
+    """#592 fix check: "nothing to do" once, then a move it conflicts with: the warning
+    that it will likely come back is said, though the head is the same."""
+    lines = _six_line_main(world)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "".join(["X\n", *lines[1:]])}))
+    analyze = _moves_each_time(
+        world,
+        {"a.txt": "".join([*lines[:-1], "Y\n"])},  # shares the file, merges
+        {"a.txt": "".join(["W\n", *lines[1:-1], "Y\n"])},  # conflicts with X
+    )
+    for _ in range(2):
+        run_tick(world, forge, tmp_path, analyze=analyze)
+    said = forge.said(1)
+    assert said.count("Still queued") == 2
+    assert "nothing to do" in said and "likely send it back" in said
+
+
+def test_a_still_queued_failure_is_kept_and_never_raised(world, tmp_path, monkeypatch):
+    """#592 fix check: the Still-queued replies come after every Landed reply and never
+    raise out of the tick, whatever fails in them."""
+    lines = _six_line_main(world)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "".join(["X\n", *lines[1:]])}))
+    analyze = _moves_each_time(world, {"a.txt": "".join([*lines[:-1], "Y\n"])})
+
+    def broken(*a, **kw):
+        raise RuntimeError("the state file is on fire")
+
+    monkeypatch.setattr(lander, "_update_state", broken)
+    out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
+    assert out["state"] == "halted"
+    assert "on fire" in str(out.get("requeue_error") or out)
+
+
+def test_a_batch_that_conflicts_with_the_move_is_told_it_will_likely_come_back(
+    world, tmp_path
+):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    out, _ = run_tick(
+        world, forge, tmp_path, analyze=_moving_main(world, {"a.txt": "hot\n"})
+    )
+    said = forge.said(1)
+    assert "does not merge cleanly" in said and "likely send it back" in said
+    assert "nothing to do" not in said
+
+
+def test_the_rebase_gate_run_is_counted_and_a_changed_pr_names_the_stop(world, tmp_path):
+    """#592 round 3: tests for round 2's fixes that had none."""
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    seen = []
+    moving = _moving_main(world, {"c.txt": "hotfix\n"})
+
+    def analyze(*a, **kw):
+        result = moving(*a, **kw)
+        seen.append(result.evaluations_this_run)
+        return result
+
+    out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
+    assert out["state"] == "landed"
+    (row,) = [
+        json.loads(x)
+        for f in (tmp_path / "lander").rglob("runs.jsonl")
+        for x in f.read_text().splitlines()
+    ]
+    assert row["evaluations"] == seen[0] + 1  # the analysis, and the one rebase gate run
+    # A PR pushed while main moved: the stop says so, not "the default branch moved".
+    forge2, tmp2 = FakeForge(world), tmp_path / "b"
+    forge2.add_pr(2, "f2", world.branch("f2", {"b.txt": "two\n"}))
+    moving2 = _moving_main(world, {"c.txt": "hotfix 2\n"})
+
+    def analyze2(*a, **kw):
+        result = moving2(*a, **kw)
+        forge2.prs[2]["headRefOid"] = world.branch("f2", {"b.txt": "two, more\n"})
+        return result
+
+    out, _ = run_tick(world, forge2, tmp2, analyze=analyze2)
+    assert out["state"] == "halted" and "#2 changed" in out["note"]
+
+
+def test_a_still_queued_comment_that_failed_is_posted_on_the_next_tick(world, tmp_path):
+    lines = [f"{k}\n" for k in range(1, 7)]
+    world.branch("prep", {"a.txt": "".join(lines)})
+    sh(
+        world.origin,
+        "update-ref",
+        "refs/heads/main",
+        sh(world.origin, "rev-parse", "prep"),
+    )
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "".join(["X\n", *lines[1:]])}))
+    analyze = _moves_each_time(
+        world,
+        {"a.txt": "".join([*lines[:-1], "Y\n"])},
+        {"a.txt": "".join([*lines[:-1], "Z\n"])},
+    )
+    post = forge.comment
+
+    def down(number, body):
+        raise lander.LanderError("the forge is down")
+
+    forge.comment = down
+    run_tick(world, forge, tmp_path, analyze=analyze)
+    assert "Still queued" not in forge.said(1)
+    forge.comment = post
+    run_tick(world, forge, tmp_path, analyze=analyze)
+    assert forge.said(1).count("Still queued") == 1
+
+
+def test_after_a_rebased_landing_nothing_dropped_is_sent_back(world, tmp_path):
+    """Review of #592: #2 failed alone on the old base, which lacked the fix that moved
+    `main`; it stays queued rather than being sent back on the old base's evidence."""
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    forge.add_pr(2, "f2", world.branch("f2", {"d.txt": "two\n"}))
+
+    def check(worktree):
+        p = Path(worktree)
+        return not ((p / "d.txt").exists() and not (p / "fix.txt").exists())
+
+    check.fingerprint = "needs-fix"
+    out, _ = run_tick(
+        world,
+        forge,
+        tmp_path,
+        analyze=_moving_main(world, {"fix.txt": "fix\n"}),
+        validate=callable_validation(check),
+    )
+    assert [x["id"] for x in out["landed"]] == ["#1"]
+    assert forge.labels[2] == {"lander"} and "Sent back" not in forge.said(2)
+    assert [x["id"] for x in out["held"]] == ["#2"]
+
+
+def test_a_gate_that_raises_on_the_moved_base_is_a_reason_not_a_crash(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    calls = []
+
+    moving, analysed = _moving_main(world, {"c.txt": "hotfix\n"}), []
+
+    def analyze(*a, **kw):
+        result = moving(*a, **kw)
+        analysed.append(len(calls))
+        return result
+
+    def check(worktree):
+        calls.append(worktree)
+        if analysed:
+            raise RuntimeError("boom")
+        return True
+
+    check.fingerprint = "boom-after-analysis"
+    out, _ = run_tick(
+        world, forge, tmp_path, analyze=analyze, validate=callable_validation(check)
+    )
+    assert out["state"] == "halted" and forge.squashed == []
+    assert "could not be run" in forge.said(1) and "boom" in forge.said(1)
+    assert list((tmp_path / "lander").rglob("runs.jsonl"))
+
+
+def test_a_change_taken_out_while_main_moved_costs_no_gate_run(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    moving = _moving_main(world, {"c.txt": "hotfix\n"})
+
+    calls, analysed = [], []
+
+    def analyze(*a, **kw):
+        result = moving(*a, **kw)
+        forge.labels[1].discard("lander")
+        analysed.append(len(calls))
+        return result
+
+    def check(worktree):
+        calls.append(worktree)
+        return True
+
+    check.fingerprint = "counted"
+    out, _ = run_tick(
+        world, forge, tmp_path, analyze=analyze, validate=callable_validation(check)
+    )
+    assert out["state"] == "halted" and forge.squashed == []
+    assert len(calls) == analysed[0]  # no gate run after the analysis
+    assert "Still queued" not in forge.said(1)
+
+
+def test_a_batch_that_fails_its_gate_on_the_moved_base_stays_queued(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    analyze = _moving_main(world, {"c.txt": "bad\n"})
+    out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
+    assert out["state"] == "halted" and forge.squashed == []
+    assert forge.labels[1] == {"lander"}
+    assert "its gate fails on the new default branch" in forge.said(1)
 
 
 def test_a_head_pushed_during_validation_lands_nothing(world, tmp_path):

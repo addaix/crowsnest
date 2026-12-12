@@ -32,7 +32,13 @@ Replies
     session that handed it off, when it is alive on this machine and takes messages, is
     told the same line. A change is sent back only when mergeset proved it bad (it does
     not merge, it fails alone on a base checked this tick, or it fails with changes
-    that landed) or the forge refused to merge it; anything else stays queued.
+    that landed) or the forge refused to merge it; anything else stays queued. When the
+    default branch moves under a run before anything lands, the batch is rebased onto it
+    and gated once more (:func:`rebased_tree`, up to :data:`REBASES` times), and lands
+    if that passes; otherwise each change gets one ``Still queued`` comment per head
+    (no session is woken: there is nothing to do). After a landing on a moved base,
+    nothing dropped is sent back that tick, since mergeset's evidence was against the
+    old base (#592).
 The switch, and the heartbeat
     Whether a repository lands through the lander is a variable on the repository
     itself (:data:`SWITCH_VARIABLE`), so every machine a session runs on reads the same
@@ -858,9 +864,10 @@ def land_in_order(
     does a merge the forge refuses (its message is in ``refused``, keyed by id).
 
     Returns ``{"landed": [(id, sha)], "halted": str, "refused": {id: message},
-    "unreproducible": id}`` (the last only when nothing was merged because the squash
-    sequence would not give the validated tree); it never raises once a merge may have
-    happened, so the caller always replies for what landed.
+    "unreproducible": id, "moved_to": sha}`` (``unreproducible`` only when nothing was
+    merged because the squash sequence would not give the validated tree, ``moved_to``
+    only when it stopped because the default branch had moved there); it never raises
+    once a merge may have happened, so the caller always replies for what landed.
     """
     if landing not in LANDINGS:
         raise ValueError(f"landing must be one of {LANDINGS}, not {landing!r}")
@@ -891,6 +898,7 @@ def land_in_order(
                     f"the default branch moved to {now_at[:8]} (not {tip[:8]}) before "
                     f"{member.id}: stopped landing"
                 )
+                result["moved_to"] = now_at
                 return result
             why = still_ok(member) if still_ok else ""
             if why:
@@ -932,6 +940,74 @@ def land_in_order(
             return result
         tip = new_tip
     return result
+
+
+#: How many times one run rebases its validated batch onto a default branch that moved
+#: under it (a person's merge in the web UI, a tool that does not ask the hook) and runs
+#: the gate once more, before it leaves the batch to the next tick (#592).
+REBASES = 2
+
+
+#: The reason :func:`rebased_tree` gives when the batch conflicts with the moved base:
+#: the one case where the next tick will likely send a change back.
+CONFLICTS_NOW = "it does not merge cleanly on the new default branch"
+
+
+def rebased_tree(
+    checkout: str,
+    *,
+    old: str,
+    new: str,
+    heads: Sequence[tuple[str, str]],
+    validate: Callable,
+    worktree: str | None = None,
+) -> tuple[str, str]:
+    """The tree of the batch ``heads`` rebased from ``old`` onto ``new``, checked once by
+    ``validate``: ``(tree, "")``, or ``("", why)`` when it cannot be landed this run.
+
+    Only a move that is safe to build on is taken: ``new`` must descend from ``old``,
+    the commits between them may change no file the batch changes (a change there may
+    break what the batch relies on in ways its own files do not show), the batch must
+    still merge cleanly, and the gate must pass on the result. Anything else, the batch
+    stays queued for the next tick, which validates it from the start.
+    """
+    from mergeset.gitops import (
+        changed_files,
+        is_ancestor,
+        merge_sequence,
+        merged_worktree,
+    )
+
+    if not is_ancestor(checkout, old, new):
+        return "", "the default branch was rewritten, not moved forward"
+    before = merge_sequence(checkout, old, heads)
+    if not before.ok:
+        return "", "the batch no longer merges on the base it was validated on"
+    after = merge_sequence(checkout, new, heads)
+    if not after.ok:
+        return "", CONFLICTS_NOW
+    theirs = set(changed_files(checkout, old, new))
+    shared = sorted(theirs & set(changed_files(checkout, old, before.commit)))
+    if shared:
+        listed = ", ".join(f"`{f}`" for f in shared[:3])
+        more = f" and {len(shared) - 3} more" if len(shared) > 3 else ""
+        return (
+            "",
+            (
+                f"the commits that moved it change {listed}{more}, which this batch "
+                "changes too"
+            ),
+        )
+    try:
+        with merged_worktree(checkout, new, heads, reuse=worktree) as (tree_dir, _):
+            if tree_dir is None:
+                return "", "its merged tree could not be built on the new default branch"
+            outcome = validate(tree_dir)
+    except Exception as exc:  # noqa: BLE001 -- nothing has landed: say so, never raise
+        return "", f"its gate could not be run on the new default branch ({exc})"
+    if not getattr(outcome, "ok", False):
+        return "", "its gate fails on the new default branch"
+    return tree_of(checkout, after.commit), ""
 
 
 # --------------------------------------------------------------------------- the tick
@@ -1047,6 +1123,11 @@ def _reply(forge, change: Queued, text: str, *, tell, repo: str) -> dict:
         change.handoff, f"{repo}{change.id} {text}", repo=repo, branch=change.branch
     )
     return out
+
+
+def _no_tell(*_args, **_kwargs) -> bool:
+    """A reply that wakes no session (one that asks nothing of it)."""
+    return False
 
 
 def send_back(forge, change: Queued, why: str, *, tell, repo: str) -> dict:
@@ -1534,11 +1615,16 @@ def _tick_locked(
             result=result,
             folder=folder,
             now=now,
+            recheck=common["validate"],
+            worktree=worktree,
         )
     unproven_alone = False
+    # mergeset's evidence is against the base the run started on: after a landing on a
+    # moved base it proves nothing, so every dropped change waits for the next tick
+    rebased = bool(run.get("rebased"))
     for change_id in plan["dropped"]:
         why = why_dropped(change_id, analysis, landed=landed_ids, base_checked=check_base)
-        if why and not halted:
+        if why and not halted and not rebased:
             result["sent_back"].append(
                 send_back(forge, by_id[change_id], why, tell=tell, repo=repo)
             )
@@ -1578,15 +1664,23 @@ def _land(
     result,
     folder,
     now,
+    recheck=None,
+    worktree=None,
 ):
     """Land ``plan``'s tips, reply for every change that landed (a stack's lower
     changes inside their tip's commit), send back what the forge refused.
-    ``(landed ids, halted)``."""
+    ``(landed ids, halted)``.
+
+    When the default branch moved under the run before anything landed, the batch is
+    rebased onto it and checked once by ``recheck`` (:func:`rebased_tree`), up to
+    :data:`REBASES` times; when that cannot be done, each change it did not land is told
+    it stays queued, and why (#592)."""
     from mergeset.gitops import merge_sequence
 
     members = [by_id[i] for i in plan["changes"]]
     tips = [by_id[i] for i in plan["merge"]]
-    merged = merge_sequence(checkout, base_sha, [(t.id, t.head) for t in tips])
+    heads = [(t.id, t.head) for t in tips]
+    merged = merge_sequence(checkout, base_sha, heads)
     gated_tree = tree_of(checkout, merged.commit)
 
     def still_ok(member: Queued) -> str:
@@ -1606,16 +1700,53 @@ def _land(
                 return f"{m.id} was taken out of the queue"
         return ""
 
-    outcome = land_in_order(
-        checkout,
-        forge,
-        default=default,
-        base_sha=base_sha,
-        tips=tips,
-        gated_tree=gated_tree,
-        landing=settings.landing,
-        still_ok=still_ok,
-    )
+    def land(base: str, tree: str) -> dict:
+        return land_in_order(
+            checkout,
+            forge,
+            default=default,
+            base_sha=base,
+            tips=tips,
+            gated_tree=tree,
+            landing=settings.landing,
+            still_ok=still_ok,
+        )
+
+    def counted(tree_dir):
+        run["evaluations"] += 1  # a gate run, counted only when it runs
+        return recheck(tree_dir)
+
+    outcome = land(base_sha, gated_tree)
+    requeue_why, quiet = "", False
+    for _ in range(REBASES if recheck is not None else 0):
+        moved_to = outcome.get("moved_to")
+        if not moved_to or outcome["landed"] or outcome["refused"]:
+            break
+        # Nothing has landed in this loop, so a failure here may stop it but never
+        # raise: the run is logged and every change keeps its place.
+        try:
+            # a change taken out, pushed, retargeted, or the switch turned off: no gate
+            # run for it (the next tick reads the queue again), and no reply
+            changed = next((why for t in tips if (why := still_ok(t))), "")
+            if changed:
+                requeue_why, quiet = changed, True
+                outcome["halted"] = f"{changed}: stopped landing"
+                break
+            tree, requeue_why = rebased_tree(
+                checkout,
+                old=base_sha,
+                new=moved_to,
+                heads=heads,
+                validate=counted,
+                worktree=worktree,
+            )
+        except Exception as exc:  # noqa: BLE001 -- see above
+            tree, requeue_why = "", f"it could not be checked again ({exc})"
+        if not tree:
+            break
+        run["rebased"] = [*run.get("rebased", []), moved_to]
+        base_sha, gated_tree = moved_to, tree
+        outcome = land(base_sha, gated_tree)
     tip_ids = [i for i, _ in outcome["landed"]]
     # A stack's lower changes ride in the first landed tip above them (a parent that
     # is itself a tip, because its child lags it, lands on its own).
@@ -1680,6 +1811,45 @@ def _land(
                 repo=repo,
             )
         )
+    # after every Landed reply: a failure here must never cost one (#592 round 3)
+    try:
+        if outcome.get("moved_to") and not quiet:
+            if requeue_why:
+                why = requeue_why
+            elif outcome["landed"]:
+                why = "a batch is rebased only while none of it has landed"
+            elif run.get("rebased"):
+                why = "it moved again after the batch was rebased onto it"
+            else:
+                why = "this run could not check it again"
+            told = dict(_read_state(folder).get("requeued") or {})
+            # a head is told once per kind of news: a conflict after "nothing to do"
+            # is said again
+            said = "{head}!" if why == CONFLICTS_NOW else "{head}"
+            for member in members:
+                if member.id in landed_ids or member.id in outcome["refused"]:
+                    continue
+                if told.get(member.id) == said.format(head=member.head):
+                    continue  # said once for this head: a busy branch must not pile them up
+                then = (
+                    "The next tick will likely send it back: merge the default branch in "
+                    "and hand it off again."
+                    if why == CONFLICTS_NOW
+                    else "It is validated again on the next tick; nothing to do."
+                )
+                text = (
+                    f"**Still queued**: `{default}` moved under this run to "
+                    f"{outcome['moved_to'][:8]} before this change landed, and {why}. "
+                    + then
+                )
+                # a comment only: nothing for its session to do yet, so nothing wakes it
+                reply = _reply(forge, member, text, tell=_no_tell, repo=repo)
+                result.setdefault("requeued", []).append(reply)
+                if "comment_error" not in reply:
+                    told[member.id] = said.format(head=member.head)  # else tried again
+            _update_state(folder, requeued={i: h for i, h in told.items() if i in by_id})
+    except Exception as exc:  # noqa: BLE001 -- a landing may have happened above
+        result["requeue_error"] = str(exc)
     if tip_ids and not outcome["halted"]:
         gated = {"tree": gated_tree, "validator": settings.validate, "at": _iso(now)}
         _update_state(folder, gated=gated)
