@@ -113,8 +113,8 @@
     if (S.lens !== 'approvals') S.approval = '';
     if (['all', 'asks', 'answers'].indexOf(S.box) < 0 || !ANSWERS) S.box = 'all';
     if (!BUILD[S.view]) S.view = 'all';
-    if (said) writeHash(); /* the address says where the page is, not where the old link pointed */
     if (!SHOW.hasOwnProperty(S.show)) S.show = 'key';
+    if (said) writeHash(); /* the address says where the page is, not where the old link pointed */
   }
   function writeHash(push) {
     var p = new URLSearchParams();

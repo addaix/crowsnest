@@ -645,3 +645,29 @@ def test_an_old_needs_you_link_opens_the_asks_whatever_the_page_opens_on(inbox):
         inbox.locator('#boxes .pick[aria-pressed="true"]').inner_text().startswith("Asks")
     )
     assert "needs" not in inbox.url.split("#")[1]  # the address says where the page is
+
+
+@pytest.mark.parametrize("width", [1440, 1000])
+def test_beside_an_open_sheet_the_board_still_takes_a_click_when_wide(
+    browser, tmp_path, width
+):
+    """#612 fix check: a wide window has no backdrop; a click on the page beside the
+    docked sheet opens what was clicked, it does not only close the sheet."""
+    doc = R.relations(_rows(), as_of="2026-01-01T12:00:00+00:00")
+    target = tmp_path / "relations.html"
+    target.write_text(render_relations_page(doc, entry="hybrid"), encoding="utf-8")
+    context = browser.new_context(viewport={"width": width, "height": 900})
+    page = context.new_page()
+    page.goto(target.as_uri() + "#lens=board")
+    page.wait_for_timeout(400)
+    cards = page.locator("#board details.card")
+    cards.nth(0).locator("summary").click()
+    cards.nth(0).locator(".row").first.click()
+    page.wait_for_timeout(300)
+    first = page.locator("#sheet h3").inner_text()
+    cards.nth(1).locator("summary").click()
+    cards.nth(1).locator(".row").first.click()
+    page.wait_for_timeout(300)
+    assert page.locator("#sheet").is_visible()
+    assert page.locator("#sheet h3").inner_text() != first
+    context.close()
