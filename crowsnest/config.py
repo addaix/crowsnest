@@ -662,12 +662,12 @@ def questions_settings(*, path: str | Path | None = None) -> QuestionsSettings:
     if (
         isinstance(days, bool)
         or not isinstance(days, (int, float))
-        or not 0 < days <= MAX_KEEP_DAYS
+        or not MIN_KEEP_DAYS <= days <= MAX_KEEP_DAYS
     ):
         # `inf` or `1e12` would make every scan read every transcript ever written (#587)
         raise ValueError(
             f"{file}: [{QUESTIONS_KEY}] keep_days must be a positive number of days, "
-            f"at most {MAX_KEEP_DAYS}, not {days!r}"
+            f"from {MIN_KEEP_DAYS} to {MAX_KEEP_DAYS}, not {days!r}"
         )
     to = table.get("to", QuestionsSettings.to)
     if not isinstance(to, str):
@@ -710,8 +710,11 @@ def questions_settings(*, path: str | Path | None = None) -> QuestionsSettings:
     return QuestionsSettings(keep_days=float(days), to=to.strip(), pages=pages, **texts)
 
 
-#: The most days ``[questions] keep_days`` may reach back: a year (#587).
-MAX_KEEP_DAYS = 366
+#: How many days ``[questions] keep_days`` may reach back (#587). A session may set it
+#: (``configset.SAFE``), so the range is what costs the person nothing they would notice:
+#: each day back is more transcripts read and more gists asked of a model, and less than
+#: a day empties the register.
+MIN_KEEP_DAYS, MAX_KEEP_DAYS = 1, 60
 
 
 def question_keep_days(*, path: str | Path | None = None, dflt: float = 14.0) -> float:
@@ -1548,17 +1551,18 @@ class DispatchOverlapSettings:
     budget: float = 20.0
 
     def __post_init__(self) -> None:
-        if not 0 < self.budget <= MAX_OVERLAP_BUDGET:
+        if not MIN_OVERLAP_BUDGET <= self.budget <= MAX_OVERLAP_BUDGET:
             raise ValueError(
-                f"budget must be a positive number of seconds, at most "
-                f"{MAX_OVERLAP_BUDGET:g}, "
-                f"not {self.budget!r}"
+                f"budget must be a positive number of seconds, from "
+                f"{MIN_OVERLAP_BUDGET:g} to {MAX_OVERLAP_BUDGET:g}, not {self.budget!r}"
             )
 
 
-#: The longest the dispatch overlap check may take, in seconds: it runs after a spawn,
-#: on the dispatcher's time (#587).
-MAX_OVERLAP_BUDGET = 300.0
+#: How long the dispatch overlap check may take, in seconds (#587). It runs after a
+#: spawn and before `crowsnest spawn` prints the session's row, so past about a minute a
+#: dispatcher's tool call can time out and lose that row; under a second, the check
+#: gives no advice. A session may set it (``configset.SAFE``).
+MIN_OVERLAP_BUDGET, MAX_OVERLAP_BUDGET = 1.0, 60.0
 
 
 def dispatch_overlap_settings(

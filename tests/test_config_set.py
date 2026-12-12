@@ -241,13 +241,24 @@ def test_the_two_budgets_are_safe_and_their_readers_refuse_past_a_cap(cfg, capsy
         ("questions.keep_days", "inf"),
         ("questions.keep_days", "1e12"),
         ("questions.keep_days", "nan"),
+        # the caps and floors (#605 review): a year of transcripts and gists, a spawn
+        # that outlasts its caller's tool call, a register emptied without a word
+        ("dispatch_overlap.budget", "61"),
+        ("dispatch_overlap.budget", "0.5"),
+        ("questions.keep_days", "61"),
+        ("questions.keep_days", "0.5"),
     ]:
         code, _, err = run(capsys, "set", key, bad)
         assert code != 0 and "protected" not in err, (key, bad)
         assert cfg.read_text() == START, (key, bad)
-    for key, good in [("dispatch_overlap.budget", "30"), ("questions.keep_days", "30")]:
+    for key, good in [
+        ("dispatch_overlap.budget", "60"),
+        ("dispatch_overlap.budget", "1"),
+        ("questions.keep_days", "60"),
+        ("questions.keep_days", "1"),
+    ]:
         assert not configset.protected(key)
-        code, _, err = run(capsys, "set", key, good)
+        code, _, err = run(capsys, "set", key, good, "--replace")
         assert code == 0, (key, err)
 
 
