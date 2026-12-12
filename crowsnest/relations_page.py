@@ -327,9 +327,8 @@ def inbox_answers(
     unread = [r for r in newest if is_unread(r) and not _labels.hidden(held(r))]
     first = unread[: max(0, shown)]
     taken = {id(r) for r in first}
-    labelled = [
-        r for r in newest if id(r) not in taken and held(r) and not _labels.gone(held(r))
-    ][: max(0, kept)]
+    # a deleted one is carried too: the page lists it under Deleted, where it is restored
+    labelled = [r for r in newest if id(r) not in taken and held(r)][: max(0, kept)]
 
     def beginning(text) -> tuple[str, bool]:
         """Sanitised ``text`` with its line breaks, and whether it was cut to fit: at
@@ -472,6 +471,7 @@ def render_relations_page(
         },
         "reference": _text(reference, limit=80),
         "no_record_at": _labels.NO_RECORD_AT,
+        "max": _labels.MAX_LABELS,
     }
     store = ""
     if console is not None:

@@ -767,7 +767,7 @@
     return ok;
   }
   function mkLabels() {
-    var scheme = LCFG.scheme, GONE = 'deleted', PINNED = 'saved/pinned', COPIED = 'copied', KEY = 'crowsnest.labels.v1', KEEP_MS = 90 * 864e5;
+    var scheme = LCFG.scheme, MAX = LCFG.max || 12, GONE = 'deleted', PINNED = 'saved/pinned', COPIED = 'copied', KEY = 'crowsnest.labels.v1', KEEP_MS = 90 * 864e5;
     var hides = {};
     scheme.families.forEach(function (f) { if (f.hides) hides[f.id] = true; });
     function at(iso) { var v = Date.parse(iso || ''); return isNaN(v) ? 0 : v; }
@@ -801,11 +801,20 @@
         } catch (e) { /* unreadable: start over */ }
         return out;
       }
+      function canon(all) { /* one spelling of the store, so equal contents are equal text */
+        return JSON.stringify(Object.keys(all).sort().reduce(function (out, item) { var e = all[item]; out[item] = { ids: e.ids, rev: e.rev, at: e.at, sent: !!e.sent }; return out; }, {}));
+      }
       function sync(dropped) { /* take in what was written elsewhere since, then write; answers the items that changed here */
-        var theirs = read(), taken = [];
+        var theirs = read(), was = canon(theirs), taken = [];
         (dropped || []).forEach(function (item) { delete theirs[item]; delete mine[item]; });
-        Object.keys(theirs).forEach(function (item) { if (!mine[item] || at(theirs[item].at) > at(mine[item].at)) { mine[item] = theirs[item]; taken.push(item); } });
-        try { if (box) box.setItem(KEY, JSON.stringify(mine)); } catch (e) { /* a private window: the label holds until the page is closed */ }
+        Object.keys(theirs).forEach(function (item) {
+          var e = theirs[item], m = mine[item];
+          if (!m || at(e.at) > at(m.at)) { mine[item] = e; taken.push(item); }
+          else if (e.at === m.at && e.sent) m.sent = true; /* the same entry, sent from another tab */
+        });
+        /* Written only when it differs from what is there: two tabs that agree must not answer each other for ever. */
+        var now = canon(mine);
+        if (now !== was) { try { if (box) box.setItem(KEY, now); } catch (e) { /* a private window: the label holds until the page is closed */ } }
         return taken;
       }
       return { sync: sync };
@@ -828,7 +837,7 @@
     /* Writing the record: read the item's document, set its labels, write it back whole, one at
        a time. A label set here just now is the later act, whatever another clock stamped; one
        that waited from an earlier visit gives way to what was set elsewhere since. */
-    var sending = Promise.resolve(), failed = '', fresh = {};
+    var sending = Promise.resolve(), failed = '', fresh = {}, FRESH_MS = 60000; /* how long "set just now" lasts: after it, a newer entry set elsewhere stands */
     var notice = el('p', { class: 'reg-note unsent', role: 'status', hidden: '' });
     function unsent() { return db ? Object.keys(mine).filter(function (item) { return !mine[item].sent; }) : []; }
     function tell() {
@@ -853,7 +862,10 @@
           found = found && typeof found === 'object' ? found : { id: item, updated_at: LCFG.no_record_at || '1970-01-01T00:00:00.000Z' };
           var ext = found.ext && typeof found.ext === 'object' ? found.ext : {}, theirs = ext.labels ? at(ext.labels.at) : 0;
           if (theirs >= at(entry.at)) {
-            if (fresh[item] !== entry) return 'theirs';
+            var same = theirs === at(entry.at) && Array.isArray(ext.labels.ids) && ext.labels.ids.join('\n') === entry.ids.join('\n');
+            if (same) return 'ours'; /* it was written, and the answer was lost */
+            var just = fresh[item] && fresh[item].entry === entry && Date.now() - fresh[item].made < FRESH_MS;
+            if (!just) return { ids: ext.labels.ids, rev: ext.labels.rev, at: ext.labels.at };
             entry.at = new Date(Math.max(Date.now(), theirs + 1)).toISOString();
           }
           var body = Object.assign({}, found, { id: item, ext: Object.assign({}, ext, { labels: { ids: entry.ids, rev: entry.rev, at: entry.at } }) });
@@ -865,16 +877,21 @@
       return next.then(function (won) {
         if (mine[item] !== entry) return;
         if (won === 'ours') { entry.sent = true; local.sync(); }
-        if (won === 'theirs') { local.sync([item]); if (info[item]) { rows.setLabels(item, held(item)); redraw(); } } /* the snapshot will bring what was set elsewhere */
+        else if (won && Array.isArray(won.ids)) { /* set elsewhere since: that one stands, and is shown */
+          mine[item] = { ids: won.ids.filter(function (l) { return typeof l === 'string'; }), rev: String(won.rev || ''), at: String(won.at || ''), sent: true };
+          local.sync();
+          if (info[item]) { rows.setLabels(item, held(item)); redraw(); }
+        }
         tell();
       }, function (err) { failed = err && err.code === 'signed-out' ? 'signed-out' : 'offline'; tell(); });
     }
     function flush() { unsent().forEach(function (item) { send(item, mine[item]); }); }
     function keep(item, ids) { /* this browser first, so the label holds at once and with no network; then the record */
-      var last = Math.max(at(mine[item] && mine[item].at), at(info[item].baked && info[item].baked.at));
+      /* After what it replaces and after what the session last said, whatever this device's clock reads. */
+      var last = Math.max(at(mine[item] && mine[item].at), at(info[item].baked && info[item].baked.at), /T/.test(info[item].said) ? at(info[item].said) : 0);
       var entry = { ids: ids, rev: info[item].rev, at: new Date(Math.max(Date.now(), last + 1)).toISOString(), sent: false };
       mine[item] = entry;
-      fresh[item] = entry;
+      fresh[item] = { entry: entry, made: Date.now() };
       taken(local.sync());
       if (db) send(item, entry);
     }
@@ -900,6 +917,7 @@
       var all = $('inbox').querySelectorAll('[data-labelled-id]'), same = $('inbox').querySelector('[data-labelled-id="' + item + '"]');
       if (was < 0 && !same) return;
       var to = same || all[Math.min(was, all.length - 1)], target = to && to.querySelector('button.row, summary');
+      if (!target) { target = $('inbox').querySelector('h2'); if (target) target.setAttribute('tabindex', '-1'); } /* the last row left: stay in the list, where the keys are heard */
       if (target) target.focus({ preventScroll: true });
     }
     function shown(item) { return isView(S.box) ? inView(item, S.box) : !hidden(item); }
@@ -907,7 +925,10 @@
       scheme: scheme,
       labels: start,
       icons: icon,
-      save: function (item, ids) { keep(item, ids); },
+      save: function (item, ids) { /* the record keeps so many labels on an item: one more is refused here, where it can be said */
+        if (ids.length > MAX) return Promise.reject(new Error('an item holds at most ' + MAX + ' labels'));
+        keep(item, ids);
+      },
       onChange: function (c) { /* one item or several: one message and one Undo, which takes back exactly this change */
         var first = c.changes[0].id, was = placeOfRow(first);
         var left = c.changes.some(function (x) { return !shown(x.id); }), del = c.changes.some(function (x) { return x.change.added.indexOf(GONE) >= 0; });
@@ -932,7 +953,7 @@
         copyText(action.id === 'copy-ref' ? reference(item) : words(item)).then(function (ok) {
           handle.setText(ok ? 'Copied' : 'Could not copy');
           say(ok ? 'Copied' : 'Could not copy');
-          if (ok && rows.labelsOf(item).indexOf(COPIED) < 0) { rows.setLabels(item, rows.labelsOf(item).concat([COPIED])); keep(item, rows.labelsOf(item)); }
+          if (ok && rows.labelsOf(item).indexOf(COPIED) < 0 && rows.labelsOf(item).length < MAX) { rows.setLabels(item, rows.labelsOf(item).concat([COPIED])); keep(item, rows.labelsOf(item)); }
           /* the menu shows the result where the finger is, then gives the list back with the row marked */
           setTimeout(function () { if (!ok) { handle.setText(action.name); return; } var was = placeOfRow(item); handle.close(); redraw(); refocus(was, item); }, ok ? 700 : 2000);
         });
@@ -987,7 +1008,7 @@
       });
       free.sort().forEach(function (l) { out.push([l, LOGIC.describeLabel(scheme, l).name]); });
       if (S.box === GONE) out.push([GONE, 'Deleted']); /* reached from the end of the archive, never a chip of its own otherwise */
-      return out.map(function (v) { return [v[0], v[1], count(v[0])]; }).filter(function (v) { return v[2] > 0 || (v[0] === S.box && v[0] !== GONE); });
+      return out.map(function (v) { return [v[0], v[1], count(v[0])]; }).filter(function (v) { return v[2] > 0 || (v[0] === S.box && v[0] !== GONE) || (hides[v[0]] && count(GONE) > 0); }); /* the archive is the way to what was deleted */
     }
     function wrap(item, content, kind, still) { /* the row as a card that swipes, with its menu and its labels; `still` while the list is being ticked */
       var chips = rows.chips(item);

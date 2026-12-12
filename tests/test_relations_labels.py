@@ -212,12 +212,9 @@ def test_an_archived_answer_leaves_the_unread_list_and_stays_on_the_page():
     found = inbox_answers(asked, labels=marks)
     assert found["unread"] == 2  # 1 and 3: 2 is archived, 4 deleted, 5 read
     rows = {row["id"]: row for row in found["rows"]}
-    assert set(rows) == {
-        ITEM[1],
-        ITEM[2],
-        ITEM[3],
-        ITEM[5],
-    }  # the deleted one is not carried
+    # the deleted one is carried too: the page lists it under Deleted, to be restored
+    assert set(rows) == {ITEM[1], ITEM[2], ITEM[3], ITEM[4], ITEM[5]}
+    assert rows[ITEM[4]]["labels"] == ["deleted", "archive"]
     assert rows[ITEM[2]]["labels"] == ["archive/done"]
     assert rows[ITEM[3]]["labels"] == [] and rows[ITEM[3]]["labelled"] == T2
     assert rows[ITEM[5]]["labels"] == ["saved/pinned"] and rows[ITEM[5]]["read"] is True
@@ -288,6 +285,16 @@ def test_the_page_is_built_from_the_record_end_to_end(tmp_path):
         "saved"
     ]  # archived at 10:00, asked again at 11:00
     assert asks["session:s1"]["said"] == "2026-01-01T11:00:00+00:00"
+    # a ledger's last write moves at every turn, whatever the session says: it is no
+    # sign that the session asked again, and an archived ask stays archived
+    for row_ in rows:
+        row_["verdict"]["said_at_basis"] = "ledger written"
+    made = tools.relations_page(
+        rows=rows, config=config, sources=[], store=store, as_of="2026-01-01T12:00:00Z"
+    )
+    asks = _config(made["html"])["labels"]["asks"]
+    assert asks["session:s1"]["ids"] == ["archive", "saved"]
+    assert asks["session:s1"]["said"] == ""
     assert asks["session:s2"]["ids"] == [] and asks["session:s2"]["at"] == ""
 
 
@@ -404,6 +411,7 @@ def _rows():
                 "why": "decision",
                 "reason": f"choose between the two ways of doing thing {i}",
                 "said_at": "2026-01-01T11:00:00+00:00",
+                "said_at_basis": "transcript",
             }
             if i < 4
             else {"group": "working", "reason": "Bash"},
@@ -916,6 +924,18 @@ def test_archived_items_are_selected_and_deleted_or_restored_together(served):
 def test_what_was_deleted_is_listed_and_comes_back_from_there(served):
     """Delete takes an item off every list, never out of reach: the archive ends with the
     way to what was deleted, long after the toast is gone."""
+    # the only archived item was deleted: the archive stays, as the way to it
+    only = served("#lens=inbox", marks={0: entry(["archive", "deleted"])})
+    assert chips(only) == ["All", "Asks 3", "Answers 1", "Archived 0"]
+    only.locator("#boxes .pick", has_text="Archived").tap()
+    expect(only.locator("#kept .to-all")).to_have_text("1 deleted")
+    # a deleted answer is carried by the snapshot, and listed
+    answers = inbox_answers(
+        [question(6), question(7)],
+        labels={ITEM[7]: entry(["archive", "deleted"], rev="r7")},
+    )
+    carried = served("#lens=inbox&box=deleted", answers=answers)
+    expect(row(carried, 7)).to_have_count(1)
     marks = {0: entry(["archive/done", "deleted"]), 1: entry(["archive"])}
     page = served("#lens=inbox&box=archive", marks=marks)
     assert chips(page) == ["All", "Asks 2", "Answers 1", "Archived 1"]
@@ -943,7 +963,9 @@ def test_a_labels_list_is_a_step_back_returns_from(served):
     page = served("#lens=inbox", marks=marks)
     pressed = page.locator('#boxes .pick[aria-pressed="true"]')
     entries = page.evaluate("history.length")
-    page.locator("#boxes .pick", has_text="Asks").tap()  # a lane: the same screen, filtered
+    page.locator(
+        "#boxes .pick", has_text="Asks"
+    ).tap()  # a lane: the same screen, filtered
     assert "box=asks" in page.url and page.evaluate("history.length") == entries
     page.locator("#boxes .pick", has_text="Archived").tap()  # a label's list: a place
     assert "box=archive" in page.url
@@ -1021,6 +1043,73 @@ def test_a_label_set_here_is_the_later_act_whatever_another_clock_stamped(served
     assert "state" not in served.store.docs[ITEM[2]]
 
 
+def test_two_tabs_with_a_store_agree_and_then_fall_silent(served):
+    """Both tabs hold the entry; one sends it. They must end with the same thing, marked
+    sent, and stop writing: two tabs answering each other's writes would never end."""
+    one, two = served(), served()
+    for tab in (one, two):
+        tab.evaluate(
+            "() => { window.__writes = 0; addEventListener('storage', () => { window.__writes += 1; }); }"
+        )
+    drag(one, row(one, 0), by=-330)
+    wrote(one, served.store, 0, ["archive"])
+    expect(row(two, 0)).to_have_count(0)
+    one.wait_for_timeout(600)
+    before = [tab.evaluate("window.__writes") for tab in (one, two)]
+    one.wait_for_timeout(1000)
+    assert [tab.evaluate("window.__writes") for tab in (one, two)] == before
+    assert max(before) < 10
+    kept = two.evaluate("() => JSON.parse(localStorage.getItem('crowsnest.labels.v1'))")
+    assert kept[ITEM[0]]["sent"] is True
+    assert len(served.store.puts) == 1
+
+
+def test_a_write_whose_answer_was_lost_and_one_made_elsewhere_since(served):
+    """Left unsent from an earlier visit. The record already holds the same entry: it was
+    written, and is marked sent. The record holds a newer one: that one stands, and shows."""
+    stored = entry(["archive"], rev="r0", at=T2)
+    newer = entry(["saved/pinned"], rev="r1", at="2099-01-01T00:00:00.000Z")
+    served.store.docs[ITEM[0]] = record(ITEM[0], labels=stored)
+    served.store.docs[ITEM[1]] = record(ITEM[1], labels=newer)
+    seed = served(console=None)
+    left = {
+        ITEM[0]: {**stored, "sent": False},
+        ITEM[1]: {**entry(["archive"], rev="r1", at=T2), "sent": False},
+    }
+    seed.evaluate(
+        "(v) => localStorage.setItem('crowsnest.labels.v1', JSON.stringify(v))", left
+    )
+    page = served()
+    expect(row(page, 0)).to_have_count(0)  # archived, as the record says
+    expect(row(page, 1).locator(".zodal-label-chip")).to_have_text("Saved · Pinned")
+    page.wait_for_timeout(300)
+    assert served.store.puts == []
+    kept = page.evaluate("() => JSON.parse(localStorage.getItem('crowsnest.labels.v1'))")
+    assert kept[ITEM[0]]["sent"] is True and kept[ITEM[1]]["ids"] == ["saved/pinned"]
+
+
+def test_the_undo_key_still_answers_when_the_last_row_has_left(served):
+    page = served("#lens=inbox&box=archive", marks={0: entry(["archive"])}, touch=False)
+    row(page, 0).locator("button.row").focus()
+    page.keyboard.press("e")  # out of the archive: the list is empty
+    expect(row(page, 0)).to_have_count(0)
+    page.keyboard.press("z")
+    expect(row(page, 0)).to_have_count(1)
+
+
+def test_one_label_more_than_the_record_keeps_is_refused(served):
+    many = [f"l{i}" for i in range(labels.MAX_LABELS)]
+    page = served(marks={1: entry(many)})
+    row(page, 1).locator(".zodal-row-more").tap()
+    page.locator("dialog.zodal-sheet [data-new]").tap()
+    field = page.locator("dialog.zodal-sheet input")
+    field.fill("One more")
+    field.press("Enter")
+    page.wait_for_timeout(400)
+    assert served.store.puts == []
+    assert row(page, 1).locator(".zodal-label-chip").count() == labels.MAX_LABELS
+
+
 def test_two_tabs_of_the_page_keep_one_set_of_labels(served):
     one, two = served(console=None), served(console=None)
     drag(one, row(one, 0), by=-330)
@@ -1039,6 +1128,13 @@ def test_an_archived_ask_is_back_when_its_session_asks_the_same_words_again(serv
     expect(row(same, 0)).to_have_count(0)
     again = served(console=None, marks={0: {"said": "2099-01-01T00:00:00Z"}})
     expect(row(again, 0)).to_have_count(1)
+    # this device's clock is behind the one that stamped what the session said: a label
+    # set after reading it still holds when the same snapshot is opened again
+    ahead = {1: {"said": "2099-06-01T00:00:00Z"}}
+    behind = served(console=None, marks=ahead)
+    drag(behind, row(behind, 1), by=-330)
+    expect(row(behind, 1)).to_have_count(0)
+    expect(row(served(console=None, marks=ahead), 1)).to_have_count(0)
 
 
 def test_the_count_in_the_sentence_is_the_count_on_the_chip(served):

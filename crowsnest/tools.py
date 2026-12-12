@@ -2941,6 +2941,30 @@ def _triaged_rows(
     )
 
 
+def _spoke_at(row: Mapping) -> str:
+    """When the session said what its row asks, when that is known as an instant: the
+    time a hiding label is measured against (:func:`crowsnest.labels.effective`).
+
+    Only a time taken from the words themselves or from the session entering its status
+    counts. A ledger's last write is an upper bound that moves at every turn of the
+    session, whatever it says: read as "spoke again" it would bring every archived ask
+    back after any turn.
+
+    >>> _spoke_at({"verdict": {"said_at": "2026-01-01T10:00:00Z", "said_at_basis": "transcript"}})
+    '2026-01-01T10:00:00Z'
+    >>> _spoke_at({"verdict": {"said_at": "2026-01-01T10:00:00Z", "said_at_basis": "ledger written"}})
+    ''
+    """
+    from crowsnest import said as _said
+
+    verdict = row.get("verdict")
+    if not isinstance(verdict, Mapping):
+        return ""
+    if verdict.get("said_at_basis") not in (_said.TRANSCRIPT, _said.REGISTRY):
+        return ""
+    return str(verdict.get("said_at") or "")
+
+
 def _ask_marks(
     rows: Sequence[Mapping],
     *,
@@ -2964,12 +2988,10 @@ def _ask_marks(
         if not row.get("session_id"):
             continue
         try:
-            verdict = row.get("verdict")
-            said = verdict.get("said_at") if isinstance(verdict, Mapping) else ""
             marks[_session_id_of(row)] = {
                 "item": ctx.item(row),
                 "rev": ctx.rev(row),
-                "said": str(said or ""),
+                "said": _spoke_at(row),
             }
         except (KeyError, TypeError, ValueError):
             continue
@@ -3067,6 +3089,7 @@ def item(
                 "why": str(verdict.get("why") or ""),
                 "status": str(verdict.get("group") or row.get("status") or ""),
                 "said_at": str(verdict.get("said_at") or row.get("said_at") or ""),
+                "spoke_at": _spoke_at(row),
                 "cwd": row.get("cwd") or "",
                 "url": row.get("session_url") or "",
             }
@@ -3082,7 +3105,7 @@ def item(
         )
     (one,) = found.values()
     entry = _labels.of_items([one["item"]], store=store).get(one["item"])
-    said = one.get("said_at") or one.get("answered_at") or ""
+    said = one.pop("spoke_at", "") or one.get("answered_at") or ""
     one["labels"] = (
         _labels.effective(entry, rev=one["rev"], said_at=said) if entry else []
     )
