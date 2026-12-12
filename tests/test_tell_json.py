@@ -227,6 +227,33 @@ def test_a_name_that_lived_in_the_callers_home_is_not_sent_to_its_namesake(
     assert sent == []
 
 
+def test_the_callers_home_is_known_by_every_label_the_hook_may_have_written(
+    tmp_path, monkeypatch
+):
+    """#604 review: the Stop hook labels a home by its configured name, else the folder's
+    name as given (spaces joined by '-'); a home reached through a link of another name
+    is still the caller's own."""
+    from crowsnest.ledger import record_session
+
+    config = _two_homes(tmp_path, monkeypatch)
+    alias = tmp_path / "my home"
+    alias.symlink_to(tmp_path / "main")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(alias))
+    # the folder as given, the configured name; never the other account's
+    for name, label in [("a", "my-home"), ("b", "main"), ("c", "iq")]:
+        record_session(name, f"s-{name}", home=label, at="2026-12-01T00:00Z")
+    assert [tools._lived_in_own_home(n, config=config) for n in "abc"] == [
+        True,
+        True,
+        False,
+    ]
+    record_session("lookout", "m0", home="my-home", at="2026-12-01T00:00Z")
+    sent = []
+    with pytest.raises(tools.NoSuchSession):
+        tools.tell("lookout", "x", config=config, deliver=lambda s, t: sent.append(s))
+    assert sent == []
+
+
 def test_an_unreadable_config_leaves_the_local_answer(tmp_path, monkeypatch):
     config = _two_homes(tmp_path, monkeypatch)
     config.write_text("[[homes]]\nname = 'broken'\n")  # no path
