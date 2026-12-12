@@ -1744,6 +1744,23 @@ def test_the_close_lines_finished_proposes_cover_the_homes_it_read(
     ]
 
 
+def test_the_digests_finished_list_covers_every_home_whoever_asks(
+    two_accounts, monkeypatch
+):
+    """#608 review: the digest's section 4 covers what its triage read; run by a session
+    it must not narrow to that session's own home."""
+    config, homes = two_accounts
+    asked = []
+    monkeypatch.setattr(
+        guard, "finished", lambda **kw: asked.append(kw["home"]) or {"command": ""}
+    )
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(homes["a"]))
+    monkeypatch.setenv("CLAUDECODE", "1")
+    tools.digest(all_homes=True, with_finished=True, config=config)
+    tools.digest(home="b", with_finished=True, config=config)
+    assert asked == [None, "b"]
+
+
 def test_the_cli_hands_all_homes_to_each_closing_verb(monkeypatch, capsys):
     """#608 review: the flag must reach `tools` from `reap`, `close` and `--finished`."""
     from crowsnest import __main__ as cli

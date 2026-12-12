@@ -287,10 +287,20 @@ def close_scope(home: str | Path | None) -> str:
     (#181): run by a session, a bare ``close`` looks only in that session's own home, so a
     line must name the homes its list was read from to close the same sessions anywhere.
 
+    A path is written absolute, so the line means the same home from any folder; a
+    ``[[homes]]`` name is written as it is.
+
     >>> close_scope(None), close_scope("iq"), close_scope("/h/my home")
     ('--all-homes', '--home iq', "--home '/h/my home'")
+    >>> close_scope("./x") == "--home " + shlex.quote(str(Path("x").resolve()))
+    True
     """
-    return "--all-homes" if home in (None, "") else "--home " + shlex.quote(str(home))
+    if home in (None, ""):
+        return "--all-homes"
+    text = str(home)
+    if isinstance(home, Path) or "/" in text or text.startswith("~"):
+        text = str(Path(text).expanduser().resolve())
+    return ("--home=" if text.startswith("-") else "--home ") + shlex.quote(text)
 
 
 def sweep_home(

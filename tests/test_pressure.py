@@ -42,10 +42,12 @@ def _check(tmp_path, read, found=None, *, now=1_000_000.0, sent=None):
 
 def test_strain_proposes_the_finished_sessions_oldest_idle_first(tmp_path):
     out, sent = _check(tmp_path, TIGHT, _found(("new", 1), ("old", 40), ("mid", 9)))
-    assert out["proposed"] == "crowsnest close -- old mid new"
+    assert out["proposed"] == "crowsnest close --all-homes -- old mid new"
     assert out["notified"] and len(sent) == 1
     title, body = sent[0]
-    assert "3 finished" in title and body.endswith("crowsnest close -- old mid new")
+    assert "3 finished" in title and body.endswith(
+        "crowsnest close --all-homes -- old mid new"
+    )
 
 
 def test_a_second_strain_within_the_period_cools_and_finds_nothing(tmp_path):
@@ -85,7 +87,7 @@ def test_strain_with_nothing_finished_pushes_nothing_and_looks_again_in_an_hour(
     later, sent = _check(
         tmp_path, TIGHT, _found(("a", 3)), now=1_000_000.0 + pressure.RECHECK_HOURS * 3600
     )
-    assert later["proposed"] == "crowsnest close -- a" and sent
+    assert later["proposed"] == "crowsnest close --all-homes -- a" and sent
 
 
 def test_a_failed_push_is_tried_again_soon_not_in_every_hours(tmp_path):
@@ -109,7 +111,7 @@ def test_a_bad_state_file_or_a_future_time_never_blocks_or_fails(tmp_path):
             finished=lambda: _found(("a", 3)), notify=lambda t, b: True,
             state_path=path, now=1000.0,
         )  # fmt: skip
-        assert out["proposed"] == "crowsnest close -- a", text
+        assert out["proposed"] == "crowsnest close --all-homes -- a", text
 
 
 def test_an_odd_reading_is_no_strain_and_never_raises(tmp_path):
@@ -175,7 +177,7 @@ def test_the_tick_proposes_from_its_own_reap_plan_after_the_reaper(tmp_path, mon
         )
     )
     assert order == ["reap"] and list(out)[-1] == "pressure"
-    assert out["pressure"]["proposed"] == "crowsnest close -- s1"
+    assert out["pressure"]["proposed"] == "crowsnest close --all-homes -- s1"
     assert sent == ["https://ntfy.example/t"]
 
 
@@ -307,13 +309,13 @@ def _with_archive(found, ids):
 def test_strain_also_proposes_the_archive_line_for_sessions_that_said_so(tmp_path):
     found = _with_archive(_found(("a", 3), ("b", 5), archivable=["b"]), ["b"])
     out, sent = _check(tmp_path, TIGHT, found)
-    assert out["proposed"] == "crowsnest close -- a"
+    assert out["proposed"] == "crowsnest close --all-homes -- a"
     assert out["archive"] == "crowsnest close --archivable -- b"
     assert out["archivable"] == ["b"]
     title, body = sent[0]
     assert "2 finished" in title
     assert "crowsnest close --archivable -- b" in body and body.endswith(
-        "crowsnest close -- a"
+        "crowsnest close --all-homes -- a"
     )
 
 

@@ -789,7 +789,12 @@ def digest(
                 f"{len(refreshed['failed'])} of {len(repos)} repositories could not be "
                 "listed; their issues read as not cached"
             )
-    done = finished(home=home, config=config) if with_finished else None
+    # the finished list covers what the triage read, whoever runs it (#181)
+    done = (
+        finished(home=home, all_homes=home in (None, ""), config=config)
+        if with_finished
+        else None
+    )
     kw = {"ref_state": ref_state} if ref_state is not None else {}
     found = _digest.collect(doc, **kw)
     made, card_of = None, None
