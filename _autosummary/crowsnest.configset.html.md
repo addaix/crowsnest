@@ -87,7 +87,7 @@ Bases: [`ConfigRefused`](#crowsnest.configset.ConfigRefused)
 
 A protected key, and no person confirmed it (the CLI exits 77 for it).
 
-### crowsnest.configset.SAFE *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= frozenset({'attention.evening_hour', 'attention.max_snoozes', 'attention.morning_hour', 'attention.stale_after', 'attention.stuck_after', 'dispatch_overlap.fetch', 'guard.alert_every_hours', 'guard.bin_above_gb', 'guard.disk_free_below_gb', 'guard.disk_free_below_percent', 'guard.load_per_core_above', 'guard.pressure_below_percent', 'guard.pressure_every_hours', 'guard.swap_above_gb', 'guard.watch_queues', 'guard.writers_window_hours', 'relations.entry', 'relations.since', 'relations.title'})*
+### crowsnest.configset.SAFE *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= frozenset({'attention.evening_hour', 'attention.max_snoozes', 'attention.morning_hour', 'attention.stale_after', 'attention.stuck_after', 'dispatch_overlap.budget', 'dispatch_overlap.fetch', 'guard.alert_every_hours', 'guard.bin_above_gb', 'guard.disk_free_below_gb', 'guard.disk_free_below_percent', 'guard.load_per_core_above', 'guard.pressure_below_percent', 'guard.pressure_every_hours', 'guard.swap_above_gb', 'guard.watch_queues', 'guard.writers_window_hours', 'questions.keep_days', 'relations.entry', 'relations.since', 'relations.title'})*
 
 their worst effect is an alert, a schedule or
 a display here. Everything else needs one, including a key added later (#581 review):
@@ -95,8 +95,9 @@ the spawn gate (`max_sessions`, `min_available`, `reserve`, `session_mb`), what
 decides the close pass (`resources`, `propose_every_hours`), the bin’s age in the
 proposed `agent-trash empty`, `spawn_model` (every spawn’s spend), `beacon` (whose
 history a copy writes into), `recent_days` (how long closed sessions can be found),
-`propose_idle_days` (which sessions the close proposal names), and the budgets a
-reader takes unbounded (`dispatch_overlap.budget`, `questions.keep_days`).
+and `propose_idle_days` (which sessions the close proposal names). The two budgets
+once read unbounded (`dispatch_overlap.budget`, `questions.keep_days`) are back now
+that their readers refuse a value past their cap (#587).
 
 * **Type:**
   The keys written without a person’s yes
@@ -105,7 +106,7 @@ reader takes unbounded (`dispatch_overlap.budget`, `questions.keep_days`).
 
 Environment variables a Claude Code session (or another agent) gives its commands.
 
-### crowsnest.configset.change(dotted, value=None, , remove=False, replace=False, dry_run=False, path=None, readers=None, safe=frozenset({'attention.evening_hour', 'attention.max_snoozes', 'attention.morning_hour', 'attention.stale_after', 'attention.stuck_after', 'dispatch_overlap.fetch', 'guard.alert_every_hours', 'guard.bin_above_gb', 'guard.disk_free_below_gb', 'guard.disk_free_below_percent', 'guard.load_per_core_above', 'guard.pressure_below_percent', 'guard.pressure_every_hours', 'guard.swap_above_gb', 'guard.watch_queues', 'guard.writers_window_hours', 'relations.entry', 'relations.since', 'relations.title'}), confirm=None)
+### crowsnest.configset.change(dotted, value=None, , remove=False, replace=False, dry_run=False, path=None, readers=None, safe=frozenset({'attention.evening_hour', 'attention.max_snoozes', 'attention.morning_hour', 'attention.stale_after', 'attention.stuck_after', 'dispatch_overlap.budget', 'dispatch_overlap.fetch', 'guard.alert_every_hours', 'guard.bin_above_gb', 'guard.disk_free_below_gb', 'guard.disk_free_below_percent', 'guard.load_per_core_above', 'guard.pressure_below_percent', 'guard.pressure_every_hours', 'guard.swap_above_gb', 'guard.watch_queues', 'guard.writers_window_hours', 'questions.keep_days', 'relations.entry', 'relations.since', 'relations.title'}), confirm=None)
 
 Set (or with `remove`, unset) one key; the result says what happened.
 
@@ -141,7 +142,7 @@ Whether a person may be asked ([`no_person()`](#crowsnest.configset.no_person) h
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.configset.protected(dotted, , safe=frozenset({'attention.evening_hour', 'attention.max_snoozes', 'attention.morning_hour', 'attention.stale_after', 'attention.stuck_after', 'dispatch_overlap.fetch', 'guard.alert_every_hours', 'guard.bin_above_gb', 'guard.disk_free_below_gb', 'guard.disk_free_below_percent', 'guard.load_per_core_above', 'guard.pressure_below_percent', 'guard.pressure_every_hours', 'guard.swap_above_gb', 'guard.watch_queues', 'guard.writers_window_hours', 'relations.entry', 'relations.since', 'relations.title'}))
+### crowsnest.configset.protected(dotted, , safe=frozenset({'attention.evening_hour', 'attention.max_snoozes', 'attention.morning_hour', 'attention.stale_after', 'attention.stuck_after', 'dispatch_overlap.budget', 'dispatch_overlap.fetch', 'guard.alert_every_hours', 'guard.bin_above_gb', 'guard.disk_free_below_gb', 'guard.disk_free_below_percent', 'guard.load_per_core_above', 'guard.pressure_below_percent', 'guard.pressure_every_hours', 'guard.swap_above_gb', 'guard.watch_queues', 'guard.writers_window_hours', 'questions.keep_days', 'relations.entry', 'relations.since', 'relations.title'}))
 
 Whether `dotted` (`section.key` or a top-level `key`) needs a person’s yes.
 
