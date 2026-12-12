@@ -43,25 +43,26 @@ True
 | [`NAV`](#crowsnest.local_app.NAV)                | The pages' links to each other, as the relations page's `nav` takes them.                              |
 | [`PRIVATE_HEADERS`](#crowsnest.local_app.PRIVATE_HEADERS)    | the pages hold the sessions' words, so no browser keeps them on disk and no other site may frame them. |
 | [`HEAD_LINKS`](#crowsnest.local_app.HEAD_LINKS)         | the manifest and the icon.                                                                             |
+| [`MAX_HUNG`](#crowsnest.local_app.MAX_HUNG)           | each holds a thread and maybe a `gh`; past this, a new try waits for one to end.                       |
 
 ### Functions
 
-| [`address`](#crowsnest.local_app.address)(host, port)                           | Where the app answers.                                                                                                  |
-|------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|
-| [`check_host`](#crowsnest.local_app.check_host)(host, \*[, beyond_loopback])       | `host` when it is a loopback address, or when `beyond_loopback` says so; a `ValueError` otherwise.                      |
-| [`dflt_annals`](#crowsnest.local_app.dflt_annals)()                                 | annals' own app, mounted at `/annals`, linking back to the other pages; `None` when annals is not installed.            |
-| [`dflt_loops`](#crowsnest.local_app.dflt_loops)()                                  | The openloops dashboard, made now (it asks GitHub through `gh`).                                                        |
-| [`dflt_relations`](#crowsnest.local_app.dflt_relations)()                              | The relations page, made now, its navigation pointing at this app's pages.                                              |
-| [`host_allowed`](#crowsnest.local_app.host_allowed)(header[, allowed])               | Whether a request naming `header` as its host is one this app answers: a loopback name or address, or one of `allowed`. |
-| [`host_of`](#crowsnest.local_app.host_of)(header)                               | The name in a `Host` header, without its port or brackets, lower-cased.                                                 |
-| [`making_page`](#crowsnest.local_app.making_page)(tool, \*[, every])                | A page saying `tool`'s page is being made; it reloads itself every `every` s.                                           |
-| [`manifest`](#crowsnest.local_app.manifest)(\*[, name])                          | The web-app manifest: what "Install as app" reads.                                                                      |
-| [`missing_page`](#crowsnest.local_app.missing_page)(tool, \*, extra[, why])          | A page for a route whose tool is not installed here, saying how to install it.                                          |
-| [`mk_app`](#crowsnest.local_app.mk_app)(\*[, relations, loops, annals, ...])   | The local app (#582).                                                                                                   |
-| [`png_icon`](#crowsnest.local_app.png_icon)(size)                                | A `size` square PNG of the app's icon, drawn with the standard library alone.                                           |
-| [`serve`](#crowsnest.local_app.serve)(\*[, host, port, beyond_loopback, ...]) | Run the app until interrupted; `announce` says where first.                                                             |
-| [`svg_icon`](#crowsnest.local_app.svg_icon)()                                    | The same icon as SVG, for a browser that takes any size.                                                                |
-| [`with_head_links`](#crowsnest.local_app.with_head_links)(page[, links])                | `page` with `links` just before its `</head>`, else after `<head>`, else first.                                         |
+| [`address`](#crowsnest.local_app.address)(host, port)                           | Where the app answers.                                                                                                                        |
+|------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| [`check_host`](#crowsnest.local_app.check_host)(host, \*[, beyond_loopback])       | `host` when it is a loopback address, or when `beyond_loopback` says so; a `ValueError` otherwise.                                            |
+| [`dflt_annals`](#crowsnest.local_app.dflt_annals)()                                 | annals' own app, mounted at `/annals`, linking back to the other pages; `None` when annals is not installed.                                  |
+| [`dflt_loops`](#crowsnest.local_app.dflt_loops)()                                  | The openloops dashboard, made now (it asks GitHub through `gh`).                                                                              |
+| [`dflt_relations`](#crowsnest.local_app.dflt_relations)()                              | The relations page, made now, its navigation pointing at this app's pages.                                                                    |
+| [`host_allowed`](#crowsnest.local_app.host_allowed)(header[, allowed])               | Whether a request naming `header` as its host is one this app answers: a loopback name or address, or one of `allowed`.                       |
+| [`host_of`](#crowsnest.local_app.host_of)(header)                               | The name in a `Host` header, without its port or brackets, lower-cased; `""` for a header holding a path, query, fragment, user or backslash. |
+| [`making_page`](#crowsnest.local_app.making_page)(tool, \*[, every])                | A page saying `tool`'s page is being made; it reloads itself every `every` s.                                                                 |
+| [`manifest`](#crowsnest.local_app.manifest)(\*[, name])                          | The web-app manifest: what "Install as app" reads.                                                                                            |
+| [`missing_page`](#crowsnest.local_app.missing_page)(tool, \*, extra[, why])          | A page for a route whose tool is not installed here, saying how to install it.                                                                |
+| [`mk_app`](#crowsnest.local_app.mk_app)(\*[, relations, loops, annals, ...])   | The local app (#582).                                                                                                                         |
+| [`png_icon`](#crowsnest.local_app.png_icon)(size)                                | A `size` square PNG of the app's icon, drawn with the standard library alone.                                                                 |
+| [`serve`](#crowsnest.local_app.serve)(\*[, host, port, beyond_loopback, ...]) | Run the app until interrupted; `announce` says where first.                                                                                   |
+| [`svg_icon`](#crowsnest.local_app.svg_icon)()                                    | The same icon as SVG, for a browser that takes any size.                                                                                      |
+| [`with_head_links`](#crowsnest.local_app.with_head_links)(page[, links])                | `page` with `links` just before its `</head>`, else after `<head>`, else first.                                                               |
 
 ### crowsnest.local_app.ANNALS_OFF *= 'annals is not served here: beyond loopback it needs its own login (annals serve)'*
 
@@ -97,17 +98,27 @@ How long a page may take to make before a new try starts beside it (a hung `gh`)
 
 How often a page that is being made reloads itself.
 
+### crowsnest.local_app.MAX_HUNG *= 3*
+
+each holds a
+thread and maybe a `gh`; past this, a new try waits for one to end. More than one,
+so two runs that never end (a `gh` hung for good) do not freeze the page: it takes
+this many before the kept page stays as it is until one ends or the app restarts.
+
+* **Type:**
+  The most given-up runs of one page that may still be running (#600)
+
 ### crowsnest.local_app.NAV *= (('annals', '/annals/'), ('open loops', '/loops/'), ('relations', '/'))*
 
 The pages’ links to each other, as the relations page’s `nav` takes them.
 
 ### crowsnest.local_app.PRIVATE_HEADERS *= {'Cache-Control': 'no-store', 'Content-Security-Policy': "frame-ancestors 'none'", 'X-Frame-Options': 'DENY'}*
 
-the pages hold the sessions’ words, so no browser keeps them
-on disk and no other site may frame them.
+the pages hold the
+sessions’ words, so no browser keeps them on disk and no other site may frame them.
 
 * **Type:**
-  Every answer’s headers
+  This app’s own answers’ headers (annals’ keep annals’ own)
 
 ### crowsnest.local_app.address(host, port)
 
@@ -175,11 +186,14 @@ True
 
 ### crowsnest.local_app.host_of(header)
 
-The name in a `Host` header, without its port or brackets, lower-cased.
+The name in a `Host` header, without its port or brackets, lower-cased; `""`
+for a header holding a path, query, fragment, user or backslash.
 
 ```pycon
 >>> host_of("[::1]:8765"), host_of("LocalHost:80"), host_of("a.example"), host_of("")
 ('::1', 'localhost', 'a.example', '')
+>>> host_of("127.0.0.1:8765/annals"), host_of("127.0.0.1:8765?"), host_of("u@localhost")
+('', '', '')
 ```
 
 * **Return type:**
@@ -220,7 +234,8 @@ raises answers its route with a 500 page naming the error, never a crash of the 
 
 Every request, annals’ included, must name a loopback host or one of
 `allowed_hosts` ([`host_allowed()`](#crowsnest.local_app.host_allowed): a page elsewhere that points its own name
-here gets 400), and every answer carries [`PRIVATE_HEADERS`](#crowsnest.local_app.PRIVATE_HEADERS).
+here gets 400), and this app’s own answers carry [`PRIVATE_HEADERS`](#crowsnest.local_app.PRIVATE_HEADERS) (annals’
+keep annals’ headers, decided on the request’s own path, never one the Host built).
 
 ### crowsnest.local_app.png_icon(size)
 

@@ -17,6 +17,7 @@ crowsnest.local\_app
       NAV
       PRIVATE_HEADERS
       HEAD_LINKS
+      MAX_HUNG
    
    .. rubric:: Functions
 

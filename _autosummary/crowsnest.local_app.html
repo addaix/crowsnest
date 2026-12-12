@@ -171,6 +171,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.local_app.LOOPS_FIRST_WAIT_S"><code class="docutils literal notranslate"><span class="pre">LOOPS_FIRST_WAIT_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.local_app.MAKE_DEADLINE_S"><code class="docutils literal notranslate"><span class="pre">MAKE_DEADLINE_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.local_app.MAKING_RELOAD_S"><code class="docutils literal notranslate"><span class="pre">MAKING_RELOAD_S</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.local_app.MAX_HUNG"><code class="docutils literal notranslate"><span class="pre">MAX_HUNG</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.local_app.NAV"><code class="docutils literal notranslate"><span class="pre">NAV</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.local_app.PRIVATE_HEADERS"><code class="docutils literal notranslate"><span class="pre">PRIVATE_HEADERS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.local_app.address"><code class="docutils literal notranslate"><span class="pre">address()</span></code></a></li>
@@ -287,6 +288,9 @@ owner’s sessions and nothing here asks who is reading. Needs the <code class="
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.local_app.HEAD_LINKS" title="crowsnest.local_app.HEAD_LINKS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HEAD_LINKS</span></code></a></p></td>
 <td><p>the manifest and the icon.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.local_app.MAX_HUNG" title="crowsnest.local_app.MAX_HUNG"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_HUNG</span></code></a></p></td>
+<td><p>each holds a thread and maybe a <code class="docutils literal notranslate"><span class="pre">gh</span></code>; past this, a new try waits for one to end.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -313,7 +317,7 @@ owner’s sessions and nothing here asks who is reading. Needs the <code class="
 <td><p>Whether a request naming <code class="docutils literal notranslate"><span class="pre">header</span></code> as its host is one this app answers: a loopback name or address, or one of <code class="docutils literal notranslate"><span class="pre">allowed</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.local_app.host_of" title="crowsnest.local_app.host_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">host_of</span></code></a>(header)</p></td>
-<td><p>The name in a <code class="docutils literal notranslate"><span class="pre">Host</span></code> header, without its port or brackets, lower-cased.</p></td>
+<td><p>The name in a <code class="docutils literal notranslate"><span class="pre">Host</span></code> header, without its port or brackets, lower-cased; <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for a header holding a path, query, fragment, user or backslash.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.local_app.making_page" title="crowsnest.local_app.making_page"><code class="xref py py-obj docutils literal notranslate"><span class="pre">making_page</span></code></a>(tool, *[, every])</p></td>
 <td><p>A page saying <code class="docutils literal notranslate"><span class="pre">tool</span></code>'s page is being made; it reloads itself every <code class="docutils literal notranslate"><span class="pre">every</span></code> s.</p></td>
@@ -395,6 +399,20 @@ owner’s sessions and nothing here asks who is reading. Needs the <code class="
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.local_app.MAX_HUNG">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.local_app.</span></span><span class="sig-name descname"><span class="pre">MAX_HUNG</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a class="headerlink" href="#crowsnest.local_app.MAX_HUNG" title="Link to this definition">#</a></dt>
+<dd><p>each holds a
+thread and maybe a <code class="docutils literal notranslate"><span class="pre">gh</span></code>; past this, a new try waits for one to end. More than one,
+so two runs that never end (a <code class="docutils literal notranslate"><span class="pre">gh</span></code> hung for good) do not freeze the page: it takes
+this many before the kept page stays as it is until one ends or the app restarts.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The most given-up runs of one page that may still be running (#600)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.local_app.NAV">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.local_app.</span></span><span class="sig-name descname"><span class="pre">NAV</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">(('annals',</span> <span class="pre">'/annals/'),</span> <span class="pre">('open</span> <span class="pre">loops',</span> <span class="pre">'/loops/'),</span> <span class="pre">('relations',</span> <span class="pre">'/'))</span></span><a class="headerlink" href="#crowsnest.local_app.NAV" title="Link to this definition">#</a></dt>
 <dd><p>The pages’ links to each other, as the relations page’s <code class="docutils literal notranslate"><span class="pre">nav</span></code> takes them.</p>
@@ -403,11 +421,11 @@ owner’s sessions and nothing here asks who is reading. Needs the <code class="
 <dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.local_app.PRIVATE_HEADERS">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.local_app.</span></span><span class="sig-name descname"><span class="pre">PRIVATE_HEADERS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'Cache-Control':</span> <span class="pre">'no-store',</span> <span class="pre">'Content-Security-Policy':</span> <span class="pre">&quot;frame-ancestors</span> <span class="pre">'none'&quot;,</span> <span class="pre">'X-Frame-Options':</span> <span class="pre">'DENY'}</span></span><a class="headerlink" href="#crowsnest.local_app.PRIVATE_HEADERS" title="Link to this definition">#</a></dt>
-<dd><p>the pages hold the sessions’ words, so no browser keeps them
-on disk and no other site may frame them.</p>
+<dd><p>the pages hold the
+sessions’ words, so no browser keeps them on disk and no other site may frame them.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Every answer’s headers</p>
+<dd class="field-odd"><p>This app’s own answers’ headers (annals’ keep annals’ own)</p>
 </dd>
 </dl>
 </dd></dl>
@@ -498,9 +516,12 @@ its own name point here (DNS rebinding) and would read the sessions’ words.</p
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.local_app.host_of">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.local_app.</span></span><span class="sig-name descname"><span class="pre">host_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">header</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/local_app.html#host_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.local_app.host_of" title="Link to this definition">#</a></dt>
-<dd><p>The name in a <code class="docutils literal notranslate"><span class="pre">Host</span></code> header, without its port or brackets, lower-cased.</p>
+<dd><p>The name in a <code class="docutils literal notranslate"><span class="pre">Host</span></code> header, without its port or brackets, lower-cased; <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>
+for a header holding a path, query, fragment, user or backslash.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">host_of</span><span class="p">(</span><span class="s2">"[::1]:8765"</span><span class="p">),</span> <span class="n">host_of</span><span class="p">(</span><span class="s2">"LocalHost:80"</span><span class="p">),</span> <span class="n">host_of</span><span class="p">(</span><span class="s2">"a.example"</span><span class="p">),</span> <span class="n">host_of</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
 </span><span data-line="2"><span class="go">('::1', 'localhost', 'a.example', '')</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">host_of</span><span class="p">(</span><span class="s2">"127.0.0.1:8765/annals"</span><span class="p">),</span> <span class="n">host_of</span><span class="p">(</span><span class="s2">"127.0.0.1:8765?"</span><span class="p">),</span> <span class="n">host_of</span><span class="p">(</span><span class="s2">"u@localhost"</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">('', '', '')</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -556,7 +577,8 @@ carry <code class="docutils literal notranslate"><span class="pre">/annals</span
 raises answers its route with a 500 page naming the error, never a crash of the app.</p>
 <p>Every request, annals’ included, must name a loopback host or one of
 <code class="docutils literal notranslate"><span class="pre">allowed_hosts</span></code> (<a class="reference internal" href="#crowsnest.local_app.host_allowed" title="crowsnest.local_app.host_allowed"><code class="xref py py-func docutils literal notranslate"><span class="pre">host_allowed()</span></code></a>: a page elsewhere that points its own name
-here gets 400), and every answer carries <a class="reference internal" href="#crowsnest.local_app.PRIVATE_HEADERS" title="crowsnest.local_app.PRIVATE_HEADERS"><code class="xref py py-data docutils literal notranslate"><span class="pre">PRIVATE_HEADERS</span></code></a>.</p>
+here gets 400), and this app’s own answers carry <a class="reference internal" href="#crowsnest.local_app.PRIVATE_HEADERS" title="crowsnest.local_app.PRIVATE_HEADERS"><code class="xref py py-data docutils literal notranslate"><span class="pre">PRIVATE_HEADERS</span></code></a> (annals’
+keep annals’ headers, decided on the request’s own path, never one the Host built).</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>
@@ -657,7 +679,7 @@ served open beyond loopback without its own login, and this app has none.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=0bc96e8a"></script>
+      <script src="../_static/documentation_options.js?v=afb1ea93"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
