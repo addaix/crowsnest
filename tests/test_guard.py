@@ -1375,6 +1375,50 @@ def test_only_an_edit_of_the_state_line_dates_it(tmp_path):
         assert "no time" in alone, (tool, given)
 
 
+def test_an_edit_of_another_state_line_dates_nothing(tmp_path):
+    """#583 fix check: the ledger's parser reads `state:` in the first column; an edit
+    of an indented `state:` in the notes, or a file holding a second `state:` line, must
+    not date the field."""
+    indented = _edit("  state: in review", "  " + DONE_LINE)
+    got = _verdict_with(
+        tmp_path / "a",
+        (DONE_EARLY, "Edit", _edit(WORKING, DONE_LINE)),
+        (DONE_LATE, "Edit", indented),
+    )
+    assert "older than its last prompt" in got
+    s, ctx, path = _hand_written_done(tmp_path / "b")
+    path.write_text(path.read_text() + "PR 12\nstate: in review\n")
+    from fixtures import assistant, tool_use
+
+    edit = _calls(path, (DONE_LATE, "Edit", _edit("PR 12\nstate: in review", DONE_LINE)))
+    at, tool, given = edit[0]
+    Path(s.transcript).write_text(
+        Path(s.transcript).read_text()
+        + json.dumps(assistant(at=at, blocks=[tool_use(tool, given, call_id="z")]))
+        + "\n"
+    )
+    assert "no time" in guard.check_ledger_done(s, ctx)
+
+
+def test_an_edit_that_was_refused_dates_nothing(tmp_path):
+    from fixtures import assistant, tool_result, tool_use
+
+    s, ctx, path = _hand_written_done(tmp_path)
+    ((_, tool, given),) = _calls(path, (DONE_LATE, "Edit", _edit(WORKING, DONE_LINE)))
+    refused = tool_result("e1", at=DONE_LATE, text="File has been modified since read")
+    refused["message"]["content"][0]["is_error"] = True
+    Path(s.transcript).write_text(
+        Path(s.transcript).read_text()
+        + json.dumps(
+            assistant(at=DONE_LATE, blocks=[tool_use(tool, given, call_id="e1")])
+        )
+        + "\n"
+        + json.dumps(refused)
+        + "\n"
+    )
+    assert "no time" in guard.check_ledger_done(s, ctx)
+
+
 def test_written_again_after_the_last_prompt_is_done(tmp_path):
     """done -> working -> done with the same words: the latest edit dates them."""
     got = _verdict_with(

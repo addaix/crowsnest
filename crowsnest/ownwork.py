@@ -345,10 +345,14 @@ class OwnWork:
         """:attr:`text` without the read-only parts of its commands (:data:`_READS`): a
         ``git show B:file`` or ``git log main..B`` reads a branch, it does not make it
         theirs (#583)."""
+        # a part acting under either split counts: quote-aware splitting keeps a quoted
+        # `&` from hiding `--head X`, the plain one keeps an unbalanced quote (an
+        # apostrophe in a comment, `$'it\\'s'`) from swallowing a push (#583 reviews)
         parts = (
             part
             for cmd in self.commands
-            for part in split_parts(cmd.text)
+            for split in (split_parts(cmd.text), _PARTS.split(cmd.text))
+            for part in split
             if not _READS.match(_QUIET.sub("", part))
         )
         return "\n".join((*parts, *self.names))
@@ -489,13 +493,13 @@ def _flat(text: str) -> str:
 
 def _holds_line(text, words: str) -> bool:
     """Does ``text`` hold ``words`` (whitespace-folded) as a whole line: from a line's
-    start (after spaces) to a line end, the end, or what closes a ``sed`` replacement or
+    first column (as the ledger's parser reads a field) to a line end, the end, or what closes a ``sed`` replacement or
     a quote? ``state: done`` is not held by ``state: done except #12``, nor by a note
     ``- still state: done``."""
     if not isinstance(text, str) or not words:
         return False
     pattern = (
-        r"(?m)^[ \t]*"
+        r"(?m)^"
         + r"\s+".join(map(re.escape, words.split()))
         + r"[ \t]*(?=$|\n|\\n|[/'\"|])"
     )
@@ -526,11 +530,18 @@ def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> floa
     label = needle.partition(":")[0].strip()
     if not needle or ":" not in needle or not label:
         return 0.0
-    line_of = re.compile(rf"(?m)^[ \t]*{re.escape(label)}[ \t]*:")
-    found = 0.0
+    # the field as the ledger's parser reads it: `label:` in the first column. A file
+    # with another such line (a note that quotes one) cannot say which an edit changed.
+    line_of = re.compile(rf"(?m)^{re.escape(label)}:")
+    if len(line_of.findall(Path(path).read_text(encoding="utf-8"))) != 1:
+        return 0.0
+    when: dict[str, float] = {}  # tool_use id -> time, for each edit of the line
+    refused: set[str] = set()  # tool_use ids whose result is an error
     with Path(transcript).open(encoding="utf-8", errors="replace") as f:
         for line in f:
-            if name not in line or '"tool_use"' not in line:
+            if '"is_error"' not in line and (
+                name not in line or '"tool_use"' not in line
+            ):
                 continue
             try:
                 record = json.loads(line)
@@ -542,7 +553,11 @@ def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> floa
             message = record.get("message")
             content = message.get("content") if isinstance(message, dict) else None
             for c in content if isinstance(content, list) else ():
-                if not isinstance(c, dict) or c.get("type") != "tool_use":
+                if not isinstance(c, dict):
+                    continue
+                if c.get("type") == "tool_result" and c.get("is_error"):
+                    refused.add(str(c.get("tool_use_id")))
+                if c.get("type") != "tool_use":
                     continue
                 if c.get("name") not in ("Edit", "MultiEdit"):
                     continue
@@ -553,8 +568,8 @@ def wrote_words_at(transcript: str | Path, path: str | Path, words: str) -> floa
                 if not isinstance(where, str) or _resolve(where, cwd) != target:
                     continue
                 if _edit_writes_line(given, needle, line_of):
-                    found = max(found, _stamp(record.get("timestamp")))
-    return found
+                    when[str(c.get("id"))] = _stamp(record.get("timestamp"))
+    return max((t for i, t in when.items() if i not in refused), default=0.0)
 
 
 def _edit_writes_line(given: Mapping, needle: str, line_of: re.Pattern) -> bool:

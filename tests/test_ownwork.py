@@ -468,6 +468,9 @@ def test_a_separator_inside_quotes_does_not_hide_a_branch():
         'gh pr create --title "docs & git status" --head feat-x',
         'gh pr create --body "see | git log" --head feat-x',
         "gh pr create --body 'a; git show' --head feat-x",
+        # an unbalanced quote must not swallow the rest (#583 fix check)
+        "git log --oneline -3  # what's new\ngit push -u origin feat-x",
+        "git log $'it\\'s' && git push origin feat-x",
     ):
         work = ownwork.OwnWork(commands=(ownwork.Command(line),))
         assert work.names_branch("feat-x"), line
