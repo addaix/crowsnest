@@ -2219,10 +2219,13 @@ def _tell_target(
     caller's (``""`` otherwise).
 
     A whole name or id first, in the home asked for. When no home was asked for and the
-    caller's own home has no such session, every configured home is asked (#602): a
-    worker started on one account reports to a dispatcher on the other by its bare name,
-    and cannot know which home that is. Exactly one session must match there; several
-    are named, and none leaves the first answer standing.
+    caller's own home has no such session, the other homes *on this machine* are asked
+    (#602): a worker started on one account reports to a dispatcher on the other by its
+    bare name, and cannot know which home that is. Exactly one session must match there;
+    several are named. The first answer stands, and nothing is sent, when the name has
+    lived in the caller's own home (its ledger says so: a session of that name exited or
+    being revived there is the one meant, not its namesake on another account), when
+    the config cannot be read, or when the one match is on another machine.
     """
     try:
         return (
@@ -2232,11 +2235,41 @@ def _tell_target(
     except NoSuchSession as missed:
         if all_homes or home is not None:
             raise
+        wanted = session.strip()
         try:
-            found = resolve(session, all_homes=True, config=config, exact=True)
-        except NoSuchSession:
+            lived_here = "@" in wanted or _lived_in_own_home(wanted, config=config)
+            found = [
+                s
+                for s in sessions(all_homes=True, config=config)
+                if wanted in (s.label, s.session_id) and not _elsewhere(s, config=config)
+            ]
+        except Exception:  # noqa: BLE001 -- doubt leaves the caller's own answer standing
             raise missed from None
-        return found, found.home
+        if lived_here:
+            raise
+        if len(found) > 1:
+            raise AmbiguousSession(
+                f"{session!r} is not live in your home, and is the whole name or id of "
+                f"more than one live session in the others: {', '.join(_candidates(found))}"
+            ) from None
+        if not found:
+            raise missed from None
+        return found[0], found[0].home
+
+
+def _lived_in_own_home(name: str, *, config: str | Path | None = None) -> bool:
+    """Whether the ledger of ``name`` records a session of that name in the caller's own
+    home: the Stop hook writes each as ``id@<home label>`` (``ledger.session_entries``),
+    the label being the configured name of the home, else its folder's name."""
+    from crowsnest.config import homes
+    from crowsnest.ledger import read_ledger, session_entries
+
+    root = claude_home(None).resolve()
+    labels = {root.name} | {
+        h.name for h in homes(path=config) if Path(h.path).expanduser().resolve() == root
+    }
+    entries = session_entries(read_ledger(name)["fields"]["sessions"])
+    return any(e["home"] in labels and e["name"] == name for e in entries)
 
 
 def _elsewhere(session: LiveSession, *, config: str | Path | None = None) -> bool:

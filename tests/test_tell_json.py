@@ -4,6 +4,7 @@ without reading English."""
 from __future__ import annotations
 
 import json
+import time
 from functools import partial
 from types import SimpleNamespace
 
@@ -187,3 +188,57 @@ def test_a_name_not_in_the_callers_home_is_found_in_another(tmp_path, monkeypatc
     monkeypatch.setattr(tools, "live_sessions", partial(live_sessions, is_alive=bool))
     with pytest.raises(tools.AmbiguousSession, match="i2, i3"):
         tools.tell("twin", "x", config=config, deliver=deliver)
+
+
+def _two_homes(tmp_path, monkeypatch, *, remote=False):
+    from crowsnest.registry import live_sessions
+
+    mine, theirs = tmp_path / "main", tmp_path / "iq"
+    write_registry(mine, registry_record(201, "m1", name="worker"))
+    now_ms = int(time.time() * 1000)  # a remote home's record lives while fresh
+    write_registry(
+        theirs, registry_record(202, "i1", name="lookout", status_at_ms=now_ms)
+    )
+    config = tmp_path / "config.toml"
+    config.write_text(
+        f"[[homes]]\nname = 'main'\npath = '{mine}'\n\n"
+        f"[[homes]]\nname = 'iq'\npath = '{theirs}'\n"
+        + ("remote = true\n" if remote else "")
+    )
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(mine))
+    monkeypatch.setattr(
+        tools, "live_sessions", partial(live_sessions, is_alive=lambda p: p in (201, 202))
+    )
+    return config
+
+
+def test_a_name_that_lived_in_the_callers_home_is_not_sent_to_its_namesake(
+    tmp_path, monkeypatch
+):
+    """#604 review: the caller's own `lookout` has just exited (or is being revived);
+    the other account's `lookout` is not the one meant, so nothing is sent."""
+    from crowsnest.ledger import record_session
+
+    config = _two_homes(tmp_path, monkeypatch)
+    record_session("lookout", "m0", home="main", at="2026-12-01T00:00Z")
+    sent = []
+    with pytest.raises(tools.NoSuchSession):
+        tools.tell("lookout", "x", config=config, deliver=lambda s, t: sent.append(s))
+    assert sent == []
+
+
+def test_an_unreadable_config_leaves_the_local_answer(tmp_path, monkeypatch):
+    config = _two_homes(tmp_path, monkeypatch)
+    config.write_text("[[homes]]\nname = 'broken'\n")  # no path
+    with pytest.raises(tools.NoSuchSession):
+        tools.tell("lookout", "x", config=config, deliver=lambda s, t: None)
+
+
+def test_a_session_on_another_machine_is_not_a_fallback(tmp_path, monkeypatch):
+    config = _two_homes(tmp_path, monkeypatch, remote=True)
+    assert [s.label for s in tools.sessions(all_homes=True, config=config)] == [
+        "worker",
+        "lookout",
+    ]  # it is live in the remote home: only the rule keeps it out
+    with pytest.raises(tools.NoSuchSession):
+        tools.tell("lookout", "x", config=config, deliver=lambda s, t: None)
