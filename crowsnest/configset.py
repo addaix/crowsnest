@@ -85,8 +85,9 @@ def _keys(section: str, *keys: str) -> set[str]:
 #: decides the close pass (``resources``, ``propose_every_hours``), the bin's age in the
 #: proposed ``agent-trash empty``, ``spawn_model`` (every spawn's spend), ``beacon`` (whose
 #: history a copy writes into), ``recent_days`` (how long closed sessions can be found),
-#: ``propose_idle_days`` (which sessions the close proposal names), and the budgets a
-#: reader takes unbounded (``dispatch_overlap.budget``, ``questions.keep_days``).
+#: and ``propose_idle_days`` (which sessions the close proposal names). The two budgets
+#: once read unbounded (``dispatch_overlap.budget``, ``questions.keep_days``) are back now
+#: that their readers refuse a value past their cap (#587).
 SAFE: frozenset[str] = frozenset(
     {
         *_keys(
@@ -98,7 +99,8 @@ SAFE: frozenset[str] = frozenset(
             "stuck_after",
         ),
         *_keys(_config.RELATIONS_KEY, "title", "since", "entry"),
-        *_keys(_config.DISPATCH_OVERLAP_KEY, "fetch"),
+        *_keys(_config.DISPATCH_OVERLAP_KEY, "fetch", "budget"),
+        *_keys(_config.QUESTIONS_KEY, "keep_days"),
         *_keys(
             _config.GUARD_KEY,
             "alert_every_hours",
