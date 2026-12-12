@@ -2044,6 +2044,7 @@ class GuardSettings:
     writers_window_hours: float = 3.0
     beacon: str = ""
     beacon_to: str = ""
+    history: bool = True
     oom: dict = field(default_factory=lambda: dict(DFLT_OOM_TIERS))
 
     def __post_init__(self) -> None:
@@ -2149,7 +2150,7 @@ class GuardSettings:
             )
         if self.beacon_to and not self.beacon:
             raise ValueError("beacon_to needs beacon: the source whose notices it copies")
-        for flag in ("resources", "watch_queues"):
+        for flag in ("resources", "watch_queues", "history"):
             if not isinstance(getattr(self, flag), bool):
                 raise ValueError(  # noqa: TRY004 -- see require_done below
                     f"{flag} must be true or false, not {getattr(self, flag)!r}"
@@ -2331,6 +2332,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         writers_window_hours = 3   # the report's biggest writers and free-space change cover this long
         beacon = "mac"             # record memory, swap and disk as beaconry notices of this source (needs resources)
         beacon_to = "user@host:/srv/beaconry/history"  # copy them to the machine that reads them
+        history = true             # keep one line of figures per tick under data_dir()/guard/history/ (needs resources)
 
         [guard.oom]
         protected = -300
@@ -2378,6 +2380,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "writers_window_hours",
         "beacon",
         "beacon_to",
+        "history",
         "oom",
     }
     unknown = sorted(set(table) - known)
