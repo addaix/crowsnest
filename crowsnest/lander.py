@@ -948,6 +948,11 @@ def land_in_order(
 REBASES = 2
 
 
+#: The reason :func:`rebased_tree` gives when the batch conflicts with the moved base:
+#: the one case where the next tick will likely send a change back.
+CONFLICTS_NOW = "it does not merge cleanly on the new default branch"
+
+
 def rebased_tree(
     checkout: str,
     *,
@@ -978,6 +983,9 @@ def rebased_tree(
     before = merge_sequence(checkout, old, heads)
     if not before.ok:
         return "", "the batch no longer merges on the base it was validated on"
+    after = merge_sequence(checkout, new, heads)
+    if not after.ok:
+        return "", CONFLICTS_NOW
     theirs = set(changed_files(checkout, old, new))
     shared = sorted(theirs & set(changed_files(checkout, old, before.commit)))
     if shared:
@@ -988,13 +996,10 @@ def rebased_tree(
             f"the commits that moved it change {listed}{more}, which this batch "
             "changes too",
         )
-    after = merge_sequence(checkout, new, heads)
-    if not after.ok:
-        return "", "it does not merge cleanly on the new default branch"
     try:
         with merged_worktree(checkout, new, heads, reuse=worktree) as (tree_dir, _):
             if tree_dir is None:
-                return "", "it does not merge cleanly on the new default branch"
+                return "", "its merged tree could not be built on the new default branch"
             outcome = validate(tree_dir)
     except Exception as exc:  # noqa: BLE001 -- nothing has landed: say so, never raise
         return "", f"its gate could not be run on the new default branch ({exc})"
@@ -1705,27 +1710,36 @@ def _land(
             still_ok=still_ok,
         )
 
+    def counted(tree_dir):
+        run["evaluations"] += 1  # a gate run, counted only when it runs
+        return recheck(tree_dir)
+
     outcome = land(base_sha, gated_tree)
     requeue_why, quiet = "", False
     for _ in range(REBASES if recheck is not None else 0):
         moved_to = outcome.get("moved_to")
         if not moved_to or outcome["landed"] or outcome["refused"]:
             break
-        # a change taken out, pushed, retargeted, or the switch turned off: no gate run
-        # for it (the next tick reads the queue again), and no reply
-        changed = next((why for t in tips if (why := still_ok(t))), "")
-        if changed:
-            requeue_why, quiet = changed, True
-            break
-        run["evaluations"] += 1
-        tree, requeue_why = rebased_tree(
-            checkout,
-            old=base_sha,
-            new=moved_to,
-            heads=heads,
-            validate=recheck,
-            worktree=worktree,
-        )
+        # Nothing has landed in this loop, so a failure here may stop it but never
+        # raise: the run is logged and every change keeps its place.
+        try:
+            # a change taken out, pushed, retargeted, or the switch turned off: no gate
+            # run for it (the next tick reads the queue again), and no reply
+            changed = next((why for t in tips if (why := still_ok(t))), "")
+            if changed:
+                requeue_why, quiet = changed, True
+                outcome["halted"] = f"{changed}: stopped landing"
+                break
+            tree, requeue_why = rebased_tree(
+                checkout,
+                old=base_sha,
+                new=moved_to,
+                heads=heads,
+                validate=counted,
+                worktree=worktree,
+            )
+        except Exception as exc:  # noqa: BLE001 -- see above
+            tree, requeue_why = "", f"it could not be checked again ({exc})"
         if not tree:
             break
         run["rebased"] = [*run.get("rebased", []), moved_to]
@@ -1760,16 +1774,21 @@ def _land(
                 continue
             if told.get(member.id) == member.head:
                 continue  # said once for this head: a busy branch must not pile them up
+            then = (
+                "The next tick will likely send it back: merge the default branch in "
+                "and hand it off again."
+                if why == CONFLICTS_NOW
+                else "It is validated again on the next tick; nothing to do."
+            )
             text = (
                 f"**Still queued**: `{default}` moved under this run to "
-                f"{outcome['moved_to'][:8]} before this change landed, and {why}. "
-                "It is validated again on the next tick; nothing to do."
+                f"{outcome['moved_to'][:8]} before this change landed, and {why}. " + then
             )
-            # a comment only: nothing for its session to do, so nothing wakes it
-            result.setdefault("requeued", []).append(
-                _reply(forge, member, text, tell=_no_tell, repo=repo)
-            )
-            told[member.id] = member.head
+            # a comment only: nothing for its session to do yet, so nothing wakes it
+            reply = _reply(forge, member, text, tell=_no_tell, repo=repo)
+            result.setdefault("requeued", []).append(reply)
+            if "comment_error" not in reply:
+                told[member.id] = member.head  # a failed comment is tried again
         _update_state(folder, requeued={i: h for i, h in told.items() if i in by_id})
     for tip_id, sha in outcome["landed"]:
         others = [i for i in landed_ids if i != tip_id and i not in riders[tip_id]]

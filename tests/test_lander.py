@@ -433,7 +433,7 @@ def test_main_moving_over_the_batchs_files_lands_nothing_and_says_so(world, tmp_
     assert out["state"] == "halted" and "moved" in out["note"]
     assert forge.squashed == [] and forge.labels[1] == {"lander"}
     said = forge.said(1)
-    assert "Still queued" in said and "`a.txt`" in said and "next tick" in said
+    assert "Still queued" in said and "next tick" in said
     assert [x["id"] for x in out["requeued"]] == ["#1"]
     assert told == []  # nothing for its session to do: nothing wakes it
 
@@ -462,12 +462,41 @@ def _moves_each_time(world, *changes):
 
 def test_still_queued_is_said_once_per_head(world, tmp_path):
     """Review of #592: a branch that moves under every run must not pile up comments."""
+    lines = [f"{k}\n" for k in range(1, 7)]
+    world.branch("prep", {"a.txt": "".join(lines)})
+    sh(
+        world.origin,
+        "update-ref",
+        "refs/heads/main",
+        sh(world.origin, "rev-parse", "prep"),
+    )
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "".join(["X\n", *lines[1:]])}))
+    # each move edits the file's last line: it still merges, but shares the batch's file
+    analyze = _moves_each_time(
+        world,
+        {"a.txt": "".join([*lines[:-1], "Y\n"])},
+        {"a.txt": "".join([*lines[:-1], "Z\n"])},
+    )
+    for _ in range(2):
+        out, _ = run_tick(world, forge, tmp_path, analyze=analyze)
+        assert out["state"] == "halted" and forge.labels[1] == {"lander"}
+    said = forge.said(1)
+    assert said.count("Still queued") == 1 and "nothing to do" in said
+    assert "change `a.txt`, which this batch changes too" in said
+
+
+def test_a_batch_that_conflicts_with_the_move_is_told_it_will_likely_come_back(
+    world, tmp_path
+):
     forge = FakeForge(world)
     forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
-    analyze = _moves_each_time(world, {"a.txt": "hot\n"}, {"a.txt": "hotter\n"})
-    run_tick(world, forge, tmp_path, analyze=analyze)
-    run_tick(world, forge, tmp_path, analyze=analyze)
-    assert forge.said(1).count("Still queued") == 1
+    out, _ = run_tick(
+        world, forge, tmp_path, analyze=_moving_main(world, {"a.txt": "hot\n"})
+    )
+    said = forge.said(1)
+    assert "does not merge cleanly" in said and "likely send it back" in said
+    assert "nothing to do" not in said
 
 
 def test_after_a_rebased_landing_nothing_dropped_is_sent_back(world, tmp_path):
