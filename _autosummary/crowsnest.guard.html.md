@@ -86,8 +86,8 @@ the free percentage. Without the extra the cap applies only when `max_sessions` 
 
 ### Exceptions
 
-| [`SpawnRefused`](#crowsnest.guard.SpawnRefused)   | The machine is at its session cap or memory floor; the spawn was not started.   |
-|-----------------------------------------------------------------|---------------------------------------------------------------------------------|
+| [`SpawnRefused`](#crowsnest.guard.SpawnRefused)   | The machine is at its session cap or memory floor, or serves apps and the session gave no reason to run there; the spawn was not started.   |
+|-----------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
 
 ### crowsnest.guard.ARCHIVE_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_prompt_empty>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>)*
 
@@ -151,7 +151,8 @@ the reaper’s by exclusion, so a check added there reaches them too.
 
 Bases: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
 
-The machine is at its session cap or memory floor; the spawn was not started.
+The machine is at its session cap or memory floor, or serves apps and the session
+gave no reason to run there; the spawn was not started.
 
 ### crowsnest.guard.archivable(sessions, \*, ctx, checks=(<function check_protected>, <function check_resting>, <function check_prompt_empty>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>))
 

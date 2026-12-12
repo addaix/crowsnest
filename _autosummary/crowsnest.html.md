@@ -397,7 +397,7 @@ every [`roster()`](#crowsnest.roster) row does – the two things a page naming 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.spawn(name, , cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None, reports_to='', auto_trust=None)
+### crowsnest.spawn(name, , cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None, reports_to='', auto_trust=None, for_app='', owner_asked='')
 
 Start a session named `name` in `cwd`, and wait for the registry to see it.
 
@@ -483,6 +483,13 @@ passes. Once the session registers, its process gets its OOM tier at once
 
 `resume` continues that session id instead of starting a new one: same transcript,
 same Remote Control link (measured, #171), `prompt` its next message.
+
+**A machine that serves apps.** With one of this module’s own spawners, whatever the
+`gate`, a new session on a machine whose `[guard] serves_apps` is true is refused
+unless `for_app` (what it services) or `owner_asked` (the owner’s words) says why
+it runs there: `crowsnest.guard.app_server_gate()`. A resume restores a session
+that already ran and is not asked. Each reason given is recorded on the `spawn`
+line’s `work`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
