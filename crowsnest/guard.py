@@ -2761,12 +2761,16 @@ def _resources(
 
 def _history_store(settings: GuardSettings) -> Callable[[Mapping], Any] | None:
     """The tick's metrics history (:func:`crowsnest.history.appender`) unless
-    ``[guard] history = false``."""
+    ``[guard] history = false``. Its folder is named by ``[guard] beacon`` when set (a
+    name the person chose, stable across a renamed host), else :func:`host_label`."""
     if not settings.history:
         return None
     from crowsnest import history
 
-    return history.appender()
+    append = history.appender()
+    if not settings.beacon:
+        return append
+    return lambda row: append({**row, "host": settings.beacon})
 
 
 def _beacon(settings: GuardSettings) -> Callable[..., dict] | None:

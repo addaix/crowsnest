@@ -52,7 +52,10 @@ def test_a_line_holds_figures_and_no_text():
     }
     assert row["disk"] == {"free_gb": 9.5, "free_percent": 25.0, "total_gb": 38.0}
     assert row["sessions"] == {"busy": 1, "idle": 1, "unknown": 1}
-    assert row["top"] == [["big", 700, "busy"], ["abcdef01", 200, "idle"]]
+    assert row["top"] == [
+        {"session_id": "s1", "name": "big", "rss_mb": 700, "status": "busy"},
+        {"session_id": "abcdef0123", "name": "", "rss_mb": 200, "status": "idle"},
+    ]
     assert row["crossed"] == ["swap"]
     assert "path" not in json.dumps(row["disk"]) and "program" not in json.dumps(row)
 
@@ -185,3 +188,17 @@ def test_the_tool_reads_the_history_back(tmp_path):
     got = tools.guard_history(since=DEC_12 + 3600, root=tmp_path)
     assert [r["t"] for r in got["rows"]] == [DEC_12 + 3600, DEC_12 + 7200]
     assert got["hosts"] == ["box"]
+
+
+def test_a_line_from_a_newer_writer_is_skipped_not_misread(tmp_path):
+    append = history.appender(tmp_path)
+    append(history.sample(READING, host="box", now=DEC_12))
+    newer = history.sample(READING, host="box", now=DEC_12 + 300)
+    append({**newer, "v": history.VERSION + 1})
+    append({**history.sample(READING, host="box", now=DEC_12 + 600), "v": "1"})
+    assert [r["t"] for r in history.rows(tmp_path)] == [DEC_12]
+
+
+def test_the_folder_is_named_by_the_beacon_source_when_one_is_set(monkeypatch):
+    _tick(monkeypatch, GuardSettings(resources=True, beacon="mac"))
+    assert [r["host"] for r in history.rows()] == ["mac"]

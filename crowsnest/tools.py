@@ -3604,7 +3604,7 @@ def guard_history(
     since}``, ``rows`` oldest first within each host.
     """
     from crowsnest import history
-    from crowsnest.config import _duration
+    from crowsnest.config import duration
 
     now = time.time() if now is None else now
     start = (
@@ -3612,7 +3612,7 @@ def guard_history(
         if since is None or since == ""
         else float(since)
         if isinstance(since, (int, float)) and not isinstance(since, bool)
-        else now - _duration(since, key="since").total_seconds()
+        else now - duration(since, key="since").total_seconds()
     )
     base = history.history_root(root)
     got = list(history.rows(base, since=start, host=host))

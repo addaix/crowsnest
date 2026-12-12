@@ -488,10 +488,10 @@ def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _duration(value: Any, *, key: str) -> timedelta:
+def duration(value: Any, *, key: str) -> timedelta:
     """A config duration: a number of hours, or text like ``"90m"``, ``"24h"``, ``"2d"``.
 
-    >>> _duration(24, key='x'), _duration('90m', key='x')
+    >>> duration(24, key='x'), duration('90m', key='x')
     (datetime.timedelta(days=1), datetime.timedelta(seconds=5400))
     """
     if isinstance(value, (int, float)) and not isinstance(value, bool):
@@ -511,6 +511,9 @@ def _duration(value: Any, *, key: str) -> timedelta:
         return timedelta(**{_DURATION_UNITS[unit]: amount})
     except OverflowError:
         raise ValueError(f"{key} must be a finite duration, not {value!r}") from None
+
+
+_duration = duration  # the older private name, kept for its callers
 
 
 def attention_settings(*, path: str | Path | None = None) -> AttentionSettings:

@@ -9,7 +9,8 @@ one :func:`sample` of its reading to::
     data_dir()/guard/history/<host>/<YYYY-MM>.jsonl
 
 A line holds figures only (load, memory, swap, disk, the bin, session counts by status,
-the largest sessions by memory with their names), never transcript text. It is about half
+the largest sessions by memory, each by session id, name, memory and status), never
+transcript text. It is about half
 a kilobyte; at one tick every five minutes that is under 60 MB a year per machine, so
 nothing is pruned. A month is one file, which makes copying the history to another
 machine (``rsync``) and dropping an old month both one-file operations.
@@ -27,8 +28,8 @@ reader for the old shape.
 ...        'claude': {'sessions': 2, 'rss_mb': 900, 'by_memory': [
 ...            {'name': 'a', 'session_id': 'x', 'status': 'busy', 'rss_mb': 600}]}}
 >>> row = sample(got, host='box', now=1797060000.0, statuses=['busy', 'idle'])
->>> row['mem']['swap_gb'], row['sessions'], row['top']
-(2.0, {'busy': 1, 'idle': 1}, [['a', 600, 'busy']])
+>>> row['mem']['swap_gb'], row['sessions'], row['top'][0]['name']
+(2.0, {'busy': 1, 'idle': 1}, 'a')
 >>> path = appender(root)(row)
 >>> path.name, [r['host'] for r in rows(root)]
 ('2026-12.jsonl', ['box'])
@@ -44,6 +45,9 @@ from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any
+
+# extraction candidate: beaconry (a figures series beside its notices). The sampler and
+# the monthly appender need nothing from crowsnest but the data folder.
 
 #: The shape of a line; a reader for an older one is kept when this changes.
 VERSION = 1
@@ -106,11 +110,7 @@ def sample(
             mem[out] = round(value / _GB, 2)
     claude = reading.get("claude") if isinstance(reading.get("claude"), Mapping) else {}
     largest = [
-        [
-            r.get("name") or str(r.get("session_id") or "")[:8],
-            r.get("rss_mb"),
-            r.get("status"),
-        ]
+        {k: r.get(k) for k in ("session_id", "name", "rss_mb", "status")}
         for r in (claude.get("by_memory") or ())[:top]
         if isinstance(r, Mapping)
     ]
@@ -147,8 +147,10 @@ def host_folder(host: str) -> str:
 
 def appender(root: str | Path | None = None) -> Callable[[Mapping], Path]:
     """The default history store: ``(row) -> path`` appends ``row`` as one line to its
-    host's file for its month, under :func:`history_root`. One ``O_APPEND`` write of a
-    line well under a pipe buffer, so two writers never interleave a line."""
+    host's file for its month, under :func:`history_root`. The line goes in one
+    ``write()`` on an ``O_APPEND`` descriptor (a short write is finished by more), which
+    on a local filesystem keeps two writers' lines whole; a synced or network data
+    folder does not promise that, and :func:`rows` skips a torn line."""
     base = history_root(root)
 
     def append(row: Mapping) -> Path:
@@ -159,7 +161,9 @@ def appender(root: str | Path | None = None) -> Callable[[Mapping], Path]:
         line = json.dumps(row, separators=(",", ":"), sort_keys=True) + "\n"
         fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
         try:
-            os.write(fd, line.encode("utf-8"))
+            data = memoryview(line.encode("utf-8"))
+            while data:
+                data = data[os.write(fd, data) :]
         finally:
             os.close(fd)
         return path
@@ -176,7 +180,9 @@ def rows(
     """The history's lines, host by host, oldest first, from ``since`` (epoch seconds) on.
 
     ``host`` keeps one host's folder. A line that does not parse, or is not a mapping, is
-    skipped: a torn last line after a crash must not hide the month.
+    skipped: a torn last line after a crash must not hide the month. This is the one
+    place a line's ``v`` is read: a line from a newer writer (``v`` above
+    :data:`VERSION`) is skipped, and a reader for an older shape goes here.
     """
     base = history_root(root)
     if not base.is_dir():
@@ -195,11 +201,17 @@ def rows(
                         row = json.loads(line)
                     except ValueError:
                         continue
-                    if not isinstance(row, dict):
+                    if not isinstance(row, dict) or not _readable(row):
                         continue
                     if since is not None and (_number(row.get("t")) or 0) < since:
                         continue
                     yield row
+
+
+def _readable(row: Mapping) -> bool:
+    """Whether this reader knows the line's shape (``v`` 1 up to :data:`VERSION`)."""
+    v = row.get("v")
+    return isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= VERSION
 
 
 #: The flat columns of :func:`flat`, in order: what a spreadsheet or a plot reads.
