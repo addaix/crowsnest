@@ -255,9 +255,7 @@ def test_the_bar_holds_the_destinations_and_sessions_holds_map_and_board(phone):
     assert lens_picks(phone) == [["Inbox", "false"], ["Sessions", "true"]]
     switch = phone.locator(".maphead .forms .pick")
     assert switch.all_inner_texts() == ["Map", "Board"]
-    assert all(
-        b["height"] >= TARGET for b in map(lambda e: e.bounding_box(), switch.all())
-    )
+    assert all(e.bounding_box()["height"] >= TARGET for e in switch.all())
     form(phone, "Board")
     assert (
         phone.get_attribute("body", "data-lens") == "board" and "lens=board" in phone.url
