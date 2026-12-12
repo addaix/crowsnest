@@ -943,6 +943,49 @@ def questions(
     return "\n".join(out)
 
 
+def item(item_id: str, *, home: str | None = None, json: bool = False):
+    """One inbox item by its id: a question you asked with its answer, or a session's ask.
+
+    ITEM_ID is what *Copy reference* on a row of the relations page gives (the id, or
+    its first eight characters or more). Prints who, when, the full question and answer
+    (or what the session asks), its labels and where to open it; `--json` gives the
+    record whole. Every home is searched unless `--home` names one.
+    """
+    import json as _json
+
+    try:
+        found = tools.item(item_id, home=home)
+    except (KeyError, ValueError) as exc:
+        raise SystemExit(f"crowsnest item: {exc.args[0] if exc.args else exc}") from None
+    if json:
+        return _json.dumps(found, indent=2)
+    lines = [f"{found['kind']} {found['item']}", f"session: {found['session']}"]
+    if found["kind"] == "answer":
+        lines += [
+            f"asked: {_when(found['asked_at'])}",
+            f"answered: {_when(found['answered_at']) if found['answered_at'] else '(' + (found['state'] or 'no answer yet') + ')'}",
+            "",
+            "Question:",
+            found["question"],
+            "",
+            "Answer:",
+            found["answer"] or f"({found['state'] or 'no answer yet'})",
+        ]
+    else:
+        lines += [
+            f"status: {found['status']}",
+            "",
+            "Asks:",
+            found["ask"] or "(nothing now)",
+        ]
+    lines.append("")
+    if found["labels"]:
+        lines.append("labels: " + ", ".join(found["labels"]))
+    if found["url"]:
+        lines.append(f"open: {found['url']}")
+    return "\n".join(lines).rstrip() + "\n"
+
+
 def report(
     *,
     out: str | None = None,
@@ -4159,6 +4202,7 @@ _commands = [
     synopsis,
     handoff,
     questions,
+    item,
     log,
     tell,
     mark_check,

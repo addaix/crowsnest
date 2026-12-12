@@ -75,6 +75,7 @@ crowsnest log --since 2h      # the event log: every stop, ask, message (and reg
 crowsnest triage              # what needs the user, one verdict per session, with its source's time
 crowsnest digest --refresh --cards   # what the user has to do, as Markdown: one card per open issue the asks name (--cards: what to do, the recommendation, the command copied from the issue), the blocked, the rest folded (--out FILE, then annals publish)
 crowsnest questions --all-homes   # the user's own questions and what each got back (--unanswered, --json)
+crowsnest item <id>               # one ask or answer whole, from a reference copied off the page (--json)
 ```
 
 **Who is working on an issue** ("is anyone on #12", "which session has that issue", a
