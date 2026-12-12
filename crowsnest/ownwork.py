@@ -35,7 +35,8 @@ same-named branch), is a draft or states its hold (a body line ``Held: <why>``, 
 title opening ``HELD``; thorwhalen/my_skills#224): the work has a pointer, which is the
 outcome the landing rules accept. A branch rebased here and not pushed again is held by
 that pull request too, when its own change (from where it leaves the default branch) is
-exactly the pull request's own change (:func:`_same_change`): closing loses no line. A checkout under an app's data directory
+exactly the pull request's own change replayed there (:func:`_same_change`, a tree
+compared, never diff text): closing loses nothing. A checkout under an app's data directory
 (``~/.local/share``) holds the app's runtime state, not a session's work.
 
 Every doubt keeps: a git call that fails raises (the reaper keeps the session), and a
@@ -752,15 +753,16 @@ def standing(
 def _same_change(
     repo: Path, rev: str, head: str, *, git: Callable, defaults: Iterable[str]
 ) -> bool:
-    """Do ``rev`` and ``head`` carry the same change, each from where it leaves the
-    default branch? What a branch rebased onto a newer default branch and not pushed
-    again looks like beside its pull request's head.
+    """Is ``rev`` exactly ``head``'s change, replayed where ``rev`` leaves the default
+    branch? What a branch rebased onto a newer default branch and not pushed again looks
+    like beside its pull request's head.
 
-    The change is ``git diff -U0`` from the merge base with the remote's default branch,
-    without the lines that name blobs or line numbers (they move with the base), so the
-    same edits on a newer base compare equal, and one line more or less does not. Any
-    doubt is ``False``, which keeps the session: no remote default branch, ``head`` not
-    in this repository, a merge commit on either side, a git call that fails.
+    Trees, never diff text: ``git merge-tree`` applies the pull request's own change
+    (from where ``head`` leaves the default branch) onto where ``rev`` leaves it, and
+    the result must be ``rev``'s tree to the byte. A line moved, a binary changed, one
+    edit more or less, all differ. Any doubt is ``False``, which keeps the session: no
+    single remote default branch, ``head`` not in this repository, a replay that
+    conflicts, a git too old for ``merge-tree --merge-base`` (2.40), any failing call.
     """
     names = set(defaults)
     try:
@@ -773,23 +775,15 @@ def _same_change(
         if len(bases) != 1:
             return False
         base = bases[0]
-
-        def change(tip: str) -> str:
-            if git(["rev-list", "--merges", tip, "--not", base], cwd=repo).strip():
-                raise ValueError("a merge commit")
-            fork = git(["merge-base", base, tip], cwd=repo).strip()
-            diff = git(
-                ["diff", "--no-color", "--no-ext-diff", "--no-renames", "-U0", fork, tip],
-                cwd=repo,
-            )
-            return "\n".join(
-                "@@" if line.startswith("@@") else line
-                for line in diff.splitlines()
-                if not line.startswith("index ")
-            )
-
         git(["cat-file", "-e", f"{head}^{{commit}}"], cwd=repo)
-        return change(rev) == change(head)
+        fork_rev = git(["merge-base", base, rev], cwd=repo).strip()
+        fork_head = git(["merge-base", base, head], cwd=repo).strip()
+        replayed = git(
+            ["merge-tree", "--write-tree", f"--merge-base={fork_head}", fork_rev, head],
+            cwd=repo,
+        ).split()
+        tree = git(["rev-parse", f"{rev}^{{tree}}"], cwd=repo).strip()
+        return bool(replayed) and replayed[0] == tree
     except Exception:  # noqa: BLE001 -- doubt keeps the session
         return False
 

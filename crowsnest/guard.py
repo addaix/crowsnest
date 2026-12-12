@@ -864,7 +864,9 @@ def check_resting_or_done_shell(session: LiveSession, ctx: ReapContext) -> str |
     # Triage's verdict for a session running a command is the registry's `working`,
     # whatever its ledger says, so the ledger's own verdict is read here (#532).
     verdict = ctx.ledger_verdicts.get(session.session_id)
-    why = _not_done(session, ctx, verdict=verdict)
+    # The all-clear must also be newer than the command it is running: one started after
+    # it is work the all-clear never covered (a deploy, a watch it will act on).
+    why = _not_done(session, ctx, verdict=verdict, not_before=session.status_since)
     return f"it is running a command and {why}" if why else None
 
 
@@ -882,14 +884,19 @@ def check_ledger_done(session: LiveSession, ctx: ReapContext) -> str | None:
 
 
 def _not_done(
-    session: LiveSession, ctx: ReapContext, *, verdict: Mapping | None = None
+    session: LiveSession,
+    ctx: ReapContext,
+    *,
+    verdict: Mapping | None = None,
+    not_before: float = 0.0,
 ) -> str | None:
     """Why the ledger does not say this session is done now, or ``None`` when it does.
 
     A session that made a claim (#303) is done only while :func:`check_claimed` holds:
     its ``state`` was written by the claim, and triage dates a state by the ledger
     file's time, which the Stop hook moves every turn. ``verdict`` is the one to judge
-    (default: triage's, ``ctx.verdicts``).
+    (default: triage's, ``ctx.verdicts``); ``not_before`` a time the all-clear must also
+    be newer than (``close --include-shell``: when the running command began).
     """
     if session.session_id in _claims(ctx):
         return check_claimed(session, ctx)
@@ -921,6 +928,8 @@ def _not_done(
     began = _first_stamp(Path(session.transcript)) or session.started_at
     if said < max(asked, began):
         return "its ledger's all-clear is older than its last prompt"
+    if not_before and said < not_before:
+        return "its ledger's all-clear is older than the command it is running"
     return None
 
 

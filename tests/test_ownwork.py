@@ -241,6 +241,62 @@ def test_a_rebased_branch_with_a_commit_of_its_own_keeps_it(repo, tmp_path):
     assert _found(work, repo, prs=lambda slug, b: [{**HELD, "headRefOid": old}])
 
 
+def _held_branch_and_rebased_twin(repo, *, pr_file, pr_text, here_text, binary=False):
+    """A held pull request's branch adding ``pr_text`` to ``pr_file``, and a local branch
+    on a newer main whose own change writes ``here_text`` there instead."""
+    write = (lambda f, t: f.write_bytes(t)) if binary else (lambda f, t: f.write_text(t))
+    _git("checkout", "-qb", "held-work", cwd=repo)
+    write(repo / pr_file, pr_text)
+    _git("add", ".", cwd=repo)
+    _git("commit", "-qm", "pr", cwd=repo)
+    old = _git("rev-parse", "HEAD", cwd=repo)
+    _git("checkout", "-q", "main", cwd=repo)
+    (repo / "later.txt").write_text("main moved on\n")
+    _git("add", ".", cwd=repo)
+    _git("commit", "-qm", "later", cwd=repo)
+    _git("push", "-q", "origin", "main", cwd=repo)
+    _git("branch", "-qf", "held-work", "main", cwd=repo)
+    _git("checkout", "-q", "held-work", cwd=repo)
+    write(repo / pr_file, here_text)
+    _git("add", ".", cwd=repo)
+    _git("commit", "-qm", "here", cwd=repo)
+    _git("checkout", "-q", "main", cwd=repo)
+    return old
+
+
+@pytest.mark.parametrize(
+    "pr_text, here_text, binary",
+    [
+        # the same line, at another position (adversarial review)
+        ("import os\nb\nc\nd\n", "b\nc\nd\nimport os\n", False),
+        # a binary file, different content (adversarial review)
+        (b"\x00\x01A", b"\x00\x01B", True),
+        # line endings
+        ("x\r\n", "x\n", False),
+    ],
+)
+def test_a_branch_that_only_looks_like_its_held_pull_request_keeps_it(
+    repo, tmp_path, pr_text, here_text, binary
+):
+    old = _held_branch_and_rebased_twin(
+        repo, pr_file="f.dat", pr_text=pr_text, here_text=here_text, binary=binary
+    )
+    work = _work(
+        tmp_path, _tool("Bash", command="git push -u origin held-work"), cwd=repo
+    )
+    assert _found(work, repo, prs=lambda slug, b: [{**HELD, "headRefOid": old}])
+
+
+def test_the_same_binary_change_rebased_is_held(repo, tmp_path):
+    old = _held_branch_and_rebased_twin(
+        repo, pr_file="f.dat", pr_text=b"\x00A", here_text=b"\x00A", binary=True
+    )
+    work = _work(
+        tmp_path, _tool("Bash", command="git push -u origin held-work"), cwd=repo
+    )
+    assert _found(work, repo, prs=lambda slug, b: [{**HELD, "headRefOid": old}]) == []
+
+
 def test_a_rebased_branch_whose_pull_request_is_not_held_keeps_it(repo, tmp_path):
     _branch(repo, "open-work")
     old, _ = _rebase_here(repo, "open-work")

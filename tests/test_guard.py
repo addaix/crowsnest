@@ -3177,6 +3177,29 @@ def test_include_shell_reads_the_ledgers_verdict_not_triages_working(repo, tmp_p
     assert closed == ["w101"] and got["plan"][0]["close"]
 
 
+def test_include_shell_keeps_a_command_started_after_the_all_clear(repo, tmp_path):
+    from datetime import datetime, timezone
+
+    """Adversarial review: the session wrote done, then started a command it will act
+    on (a deploy, a watch); the all-clear never covered it."""
+    s = _worker(repo, tmp_path, status="shell", status_since=NOW - 60)
+    said = datetime.fromtimestamp(NOW - 3600, timezone.utc).isoformat()
+    closed = []
+    got = guard.close(
+        ["w101"],
+        sessions=[s],
+        ctx=_ctx(
+            verdicts=_done(s),
+            ledger_verdicts=_done(s, said_at=said),
+            touched_cache=tmp_path / "c",
+        ),
+        include_shell=True,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == []
+    assert "older than the command it is running" in got["plan"][0]["keep_because"][0]
+
+
 def test_include_shell_keeps_a_shell_session_whose_ledger_alone_is_not_done(
     repo, tmp_path
 ):
