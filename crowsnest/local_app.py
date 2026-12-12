@@ -116,13 +116,23 @@ def _is_loopback(host: str) -> bool:
     return ip.is_loopback
 
 
+#: Characters no ``Host`` header holds. Starlette builds ``request.url`` from the Host,
+#: so ``Host: 127.0.0.1:P/annals`` would move the path a header rule reads (#600).
+_NOT_IN_A_HOST = frozenset("/?#@\\")
+
+
 def host_of(header: str) -> str:
-    """The name in a ``Host`` header, without its port or brackets, lower-cased.
+    """The name in a ``Host`` header, without its port or brackets, lower-cased; ``""``
+    for a header holding a path, query, fragment, user or backslash.
 
     >>> host_of("[::1]:8765"), host_of("LocalHost:80"), host_of("a.example"), host_of("")
     ('::1', 'localhost', 'a.example', '')
+    >>> host_of("127.0.0.1:8765/annals"), host_of("127.0.0.1:8765?"), host_of("u@localhost")
+    ('', '', '')
     """
     host = header.strip().lower()
+    if any(c in host for c in _NOT_IN_A_HOST):
+        return ""  # a path, query, fragment or user in the Host header: no host (#600)
     if host.startswith("["):
         return host[1 : host.find("]")] if "]" in host else ""
     return host.rpartition(":")[0] if host.count(":") == 1 else host
@@ -142,8 +152,8 @@ def host_allowed(header: str, allowed: tuple[str, ...] = ()) -> bool:
     return bool(host) and (_is_loopback(host) or host in {h.lower() for h in allowed})
 
 
-#: Every answer's headers: the pages hold the sessions' words, so no browser keeps them
-#: on disk and no other site may frame them.
+#: This app's own answers' headers (annals' keep annals' own): the pages hold the
+#: sessions' words, so no browser keeps them on disk and no other site may frame them.
 PRIVATE_HEADERS = {
     "Cache-Control": "no-store",
     "X-Frame-Options": "DENY",
@@ -282,6 +292,16 @@ def dflt_annals():
     return annals_app(base_path="/annals", links=links)
 
 
+def _under_annals(path: str) -> bool:
+    """Whether a request path is annals' (``/annals`` or below, never ``/annalsx``)."""
+    return path == ANNALS_PATH or path.startswith(ANNALS_PATH + "/")
+
+
+#: The most given-up runs of one page that may still be running (#600): each holds a
+#: thread and maybe a ``gh``; past this, a new try waits for one to end.
+MAX_HUNG = 1
+
+
 def _in_thread(work: Callable[[], None]) -> None:
     threading.Thread(target=work, daemon=True, name="crowsnest-serve-page").start()
 
@@ -310,10 +330,12 @@ def _kept(
         "error": None,
         "making": None,
         "since": 0.0,
-        "given_up": None,
+        "runs": 0,  # runs started so far: each run's number orders its page
+        "page_run": 0,  # the number of the run that made the kept page
     }
+    hung: set[threading.Event] = set()  # given-up runs still running
 
-    def refresh(done: threading.Event) -> None:
+    def refresh(done: threading.Event, run: int) -> None:
         try:
             page = make()
         except BaseException as exc:  # noqa: BLE001 -- a thread's SystemExit would vanish
@@ -326,26 +348,29 @@ def _kept(
                     )
         else:
             with lock:
-                # a run given up for a newer one must not put its older page back
-                if state["making"] is done or state["page"] is None:
-                    state.update(page=page, at=clock(), error=None)
+                # a run given up for a newer one must not put an older page back, and
+                # one that started after the kept page's run is newer (#600)
+                if run > state["page_run"]:
+                    state.update(page=page, at=clock(), error=None, page_run=run)
         finally:
             with lock:
                 if state["making"] is done:
                     state["making"] = None
+                hung.discard(done)
             done.set()
 
     def making() -> threading.Event:
         running = state["making"]
         if running is not None and clock() - state["since"] < deadline_s:
             return running
-        given_up = state.get("given_up")
-        if running is not None and given_up is not None and not given_up.is_set():
-            return running  # two hung tries at once is enough: no thread pile-up
-        state["given_up"] = running
+        if running is not None:
+            if len(hung) >= MAX_HUNG:
+                return running  # enough hung tries at once: no thread pile-up
+            hung.add(running)
         done = state["making"] = threading.Event()
         state["since"] = clock()
-        start(lambda: refresh(done))
+        state["runs"] = run = state["runs"] + 1
+        start(lambda: refresh(done, run))
         return done
 
     def failed() -> Exception | None:
@@ -389,7 +414,8 @@ def mk_app(
 
     Every request, annals' included, must name a loopback host or one of
     ``allowed_hosts`` (:func:`host_allowed`: a page elsewhere that points its own name
-    here gets 400), and every answer carries :data:`PRIVATE_HEADERS`."""
+    here gets 400), and this app's own answers carry :data:`PRIVATE_HEADERS` (annals'
+    keep annals' headers, decided on the request's own path, never one the Host built)."""
     from fastapi import FastAPI
     from fastapi.responses import (
         HTMLResponse,
@@ -410,7 +436,8 @@ def mk_app(
             answer = PlainTextResponse("not a host this app answers to", 400)
         else:
             answer = await call_next(request)
-        if not (mounted is not None and request.url.path.startswith(ANNALS_PATH)):
+        path = request.scope.get("path", "")
+        if not (mounted is not None and _under_annals(path)):
             # annals' answers keep annals' own headers: it frames its documents, and its
             # raw files carry a sandbox that must not be replaced (#582 review 2)
             answer.headers.update(PRIVATE_HEADERS)
