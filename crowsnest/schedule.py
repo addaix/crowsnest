@@ -169,6 +169,8 @@ def spawn_argv(
     effort: str = "",
     add_dirs: str = "",
     max_live: int = 0,
+    for_app: str = "",
+    owner_asked: str = "",
     binary: str = "crowsnest",
 ) -> list[str]:
     """The command one run executes. Values are joined to their flags. ``max_live`` (0:
@@ -192,6 +194,10 @@ def spawn_argv(
         argv.append(f"--add-dirs={add_dirs}")
     if max_live:
         argv.append(f"--max-live={max_live}")
+    if for_app.strip():
+        argv.append(f"--for-app={for_app.strip()}")
+    if owner_asked.strip():
+        argv.append(f"--owner-asked={owner_asked.strip()}")
     return [*argv, f"--prompt={prompt}"]
 
 
@@ -233,6 +239,8 @@ def add(
     add_dirs: str = "",
     confirmed_by: str = "",
     max_live: int = 0,
+    for_app: str = "",
+    owner_asked: str = "",
     replace: bool = False,
     dry_run: bool = False,
     scheduler=None,
@@ -267,6 +275,8 @@ def add(
         effort=effort,
         add_dirs=add_dirs,
         max_live=max_live,
+        for_app=for_app,
+        owner_asked=owner_asked,
         binary=binary,
     )
     job = job_name(name)

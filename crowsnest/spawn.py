@@ -1460,7 +1460,8 @@ def spawn(
     gate: Callable[..., object] | None = None,
     reports_to: str = "",
     auto_trust: Callable[[str | Path], str] | None = None,
-    purpose: str = "",
+    for_app: str = "",
+    owner_asked: str = "",
 ) -> dict:
     """Start a session named ``name`` in ``cwd``, and wait for the registry to see it.
 
@@ -1547,19 +1548,23 @@ def spawn(
     ``resume`` continues that session id instead of starting a new one: same transcript,
     same Remote Control link (measured, #171), ``prompt`` its next message.
 
-    **A machine that serves apps.** With the default gate, a new session on a machine
-    whose ``[guard] serves_apps`` is true is refused unless ``purpose`` says why it runs
-    there (it services an app, or the owner asked):
-    :func:`crowsnest.guard.app_server_gate`. A resume restores a session that already
-    ran and is not asked. ``purpose`` is recorded on the ``spawn`` line's ``work``.
+    **A machine that serves apps.** With one of this module's own spawners, whatever the
+    ``gate``, a new session on a machine whose ``[guard] serves_apps`` is true is refused
+    unless ``for_app`` (what it services) or ``owner_asked`` (the owner's words) says why
+    it runs there: :func:`crowsnest.guard.app_server_gate`. A resume restores a session
+    that already ran and is not asked. Each reason given is recorded on the ``spawn``
+    line's ``work``.
     """
     home = account_home(home=home, profile=profile, config=config)
     _refuse_taken_name(name, home=home, config=config)
-    if gate is None and spawner is None:
-        from crowsnest.guard import app_server_gate, gate
+    if spawner is None and not resume:
+        # The machine's role, apart from the memory gate: a caller's own gate= (revive's
+        # restart gate) must not skip it.
+        from crowsnest.guard import app_server_gate
 
-        if not resume:
-            app_server_gate(name, purpose=purpose, config=config)
+        app_server_gate(name, for_app=for_app, owner_asked=owner_asked, config=config)
+    if gate is None and spawner is None:
+        from crowsnest.guard import gate
     if gate is not None:
         gate(name, home=home, config=config)
     how = "custom"
@@ -1724,8 +1729,12 @@ def spawn(
                 for d in add_dirs
             ],
             "permission_mode": mode or "",
-            # Only when given: the field is stored data, and an old line has none.
-            **({"purpose": purpose.strip()} if purpose.strip() else {}),
+            # Only when given: these fields are stored data, and an old line has none.
+            **{
+                k: v.strip()
+                for k, v in (("for_app", for_app), ("owner_asked", owner_asked))
+                if v.strip()
+            },
         },
         reports_to=reports_to,
         reports_to_id=_session_id_named(reports_to, home=home) if reports_to else "",

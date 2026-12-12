@@ -436,18 +436,24 @@ def gate(
 def app_server_gate(
     name: str,
     *,
-    purpose: str = "",
+    for_app: str = "",
+    owner_asked: str = "",
     config: str | Path | None = None,
     settings: GuardSettings | None = None,
 ) -> None:
     """Refuse a new session on a machine that serves apps (``[guard] serves_apps``),
-    unless it states its ``purpose``: it services an app there, or the owner asked for it.
+    unless it says why it runs there: ``for_app`` (what app it services) or
+    ``owner_asked`` (the owner's words asking for it there).
 
     Such a machine's first job is to serve the apps, web services and connectors; work
-    that could run anywhere runs elsewhere. A name in ``protect`` (the lookout) passes.
+    that could run anywhere runs elsewhere. A name in ``protect`` (the lookout, which a
+    watchdog may have to start fresh) passes. ``owner_asked`` is the caller's claim, not
+    a proof: it is recorded on the ``spawn`` line, where it can be audited.
     """
     settings = guard_settings(path=config) if settings is None else settings
-    if not settings.serves_apps or name in settings.protect or purpose.strip():
+    if not settings.serves_apps or name in settings.protect:
+        return
+    if for_app.strip() or owner_asked.strip():
         return
     raise SpawnRefused(
         f"not spawning {name!r}: this machine serves apps ([guard] serves_apps), so a "

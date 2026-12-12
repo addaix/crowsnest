@@ -2709,11 +2709,7 @@ def spawn(
     """
     if not cwd:
         raise ValueError("spawn requires --cwd <dir>")
-    reasons = [
-        f"{label}: {text.strip()}"
-        for label, text in (("app", for_app), ("owner asked", owner_asked))
-        if text.strip()
-    ]
+
     if scheduled:
         from crowsnest import schedule as _schedule
         from crowsnest.account import account_home
@@ -2757,7 +2753,8 @@ def spawn(
         permission_mode=permission_mode,
         resume=resume,
         reports_to=reports_to,
-        purpose="; ".join(reasons),
+        for_app=for_app,
+        owner_asked=owner_asked,
     )
     # After the spawn, not before: a spawn the guard refuses costs nothing, and the
     # advice is for the dispatcher, who reads it under the row (#306).
@@ -4004,6 +4001,8 @@ def schedule_add(
     permission_mode: str | None = None,
     confirmed_by: str = "",
     max_live: int = 0,
+    for_app: str = "",
+    owner_asked: str = "",
     replace: bool = False,
     dry_run: bool = False,
     json: bool = False,
@@ -4018,6 +4017,8 @@ def schedule_add(
     `--prompt`, `--prompt-file`, or stdin. A schedule starts an agent unattended:
     `--confirmed-by WHO` says who asked for it (`-d` first to read the echo line).
     `--max-live N` lets N runs be open at once (default 2).
+    On a machine that serves apps, `--for-app` or `--owner-asked` says why its runs
+    belong there, as for `spawn`; without one, `add` refuses.
     `crowsnest schedule ls` lists them.
     """
     if not cwd:
@@ -4040,6 +4041,8 @@ def schedule_add(
         permission_mode=permission_mode,
         confirmed_by=confirmed_by,
         max_live=max_live,
+        for_app=for_app,
+        owner_asked=owner_asked,
         replace=replace,
         dry_run=dry_run,
     )

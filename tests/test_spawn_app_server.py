@@ -44,11 +44,12 @@ def test_the_gate_refuses_a_session_with_no_reason_only_on_an_app_server():
     on = GuardSettings(serves_apps=True, protect=frozenset({"lookout"}))
     with pytest.raises(SpawnRefused, match="serves apps"):
         app_server_gate("worker", settings=on)
-    app_server_gate("worker", settings=on, purpose="app: nightly import")
+    app_server_gate("worker", settings=on, for_app="nightly import")
+    app_server_gate("worker", settings=on, owner_asked="run it here")
     app_server_gate("lookout", settings=on)
     app_server_gate("worker", settings=GuardSettings())
     with pytest.raises(SpawnRefused):
-        app_server_gate("worker", settings=on, purpose="   ")
+        app_server_gate("worker", settings=on, for_app="   ", owner_asked=" ")
 
 
 def test_a_new_session_without_a_reason_is_refused_before_anything_starts(
@@ -62,7 +63,7 @@ def test_a_new_session_without_a_reason_is_refused_before_anything_starts(
 def test_a_session_that_says_why_it_runs_there_goes_ahead(tmp_path, monkeypatch):
     config = _app_server(tmp_path, monkeypatch)
     with pytest.raises(Started):
-        _spawn(config, tmp_path, purpose="owner asked: run it here")
+        _spawn(config, tmp_path, owner_asked="run it here")
 
 
 def test_a_resume_and_the_lookout_are_not_asked(tmp_path, monkeypatch):
@@ -109,6 +110,27 @@ def test_the_cli_passes_its_reasons_through(monkeypatch):
     monkeypatch.setattr(cli, "_spawn", fake)
     monkeypatch.setattr(cli.tools, "dispatch_overlap", lambda *a, **k: {})
     cli.spawn("n", cwd="/x", for_app="nightly import", owner_asked="yes, run it here")
-    assert got["purpose"] == "app: nightly import; owner asked: yes, run it here"
-    cli.spawn("n", cwd="/x")
-    assert got["purpose"] == ""
+    assert (got["for_app"], got["owner_asked"]) == ("nightly import", "yes, run it here")
+
+
+def test_a_callers_own_gate_does_not_skip_the_machines_role(tmp_path, monkeypatch):
+    """A restart gate (revive's) measures memory; it must not let a new session past."""
+    config = _app_server(tmp_path, monkeypatch)
+    with pytest.raises(SpawnRefused, match="serves apps"):
+        _spawn(config, tmp_path, gate=lambda *a, **k: None)
+
+
+def test_a_schedule_carries_its_reason_into_each_run():
+    from crowsnest.schedule import spawn_argv
+
+    argv = spawn_argv("w", cwd="/w", prompt="p", for_app="nightly import")
+    assert "--for-app=nightly import" in argv and argv[-1] == "--prompt=p"
+    assert not any(a.startswith("--owner-asked") for a in argv)
+
+
+def test_a_schedule_on_an_app_server_needs_a_reason_when_added(tmp_path, monkeypatch):
+    from crowsnest import tools
+
+    config = _app_server(tmp_path, monkeypatch)
+    with pytest.raises(SpawnRefused, match="serves apps"):
+        tools.schedule_add("w", cwd=str(tmp_path), prompt="p", every="1d", config=config)
