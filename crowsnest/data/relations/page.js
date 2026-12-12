@@ -1058,8 +1058,8 @@
     var where = a.node && N.get(a.node) ? placeOf(a.node) : '', said = a.state === 'unanswered' ? 'No answer yet.' : plain(a.gist || a.a);
     var turn = el('span', { class: 'turn' });
     turn.insertAdjacentHTML('beforeend', CHEVRON);
-    var row = el('details', { class: 'ans' + (a.state === 'unanswered' ? ' none' : ''), 'data-at': ANSWERS ? String(ANSWERS.rows.indexOf(a)) : null }, [el('summary', {}, [turn, el('span', { class: 'ans-text' }, [
-      el('span', { class: 'ans-q' }, [el('b', { text: 'You asked: ' }), plain(a.q)]),
+    var row = el('details', { class: 'ans' + (a.state === 'unanswered' ? ' none' : ''), 'data-at': ANSWERS ? String(ANSWERS.rows.indexOf(a)) : null }, [el('summary', {}, [el('span', { class: 'ans-text' }, [
+      el('span', { class: 'ans-q' }, [turn, el('b', { text: 'You asked: ' }), plain(a.q)]),
       el('span', { class: 'ans-a', text: said }),
       el('span', { class: 'row-meta' }, [el('b', { text: a.who }), where ? el('span', { class: 'row-place', text: label(where) }) : null, el('time', { text: clock(a.answered || a.asked) }), how ? el('span', { text: how }) : null])])])]);
     row.appendChild(a.state === 'unanswered' ? el('div', { class: 'ans-full' }, [el('p', { text: 'No session has answered this yet.' })]) : prose(a.a));
@@ -1116,7 +1116,7 @@
     if (PICK && (PICK.view !== view || !found.length || !acts.length)) PICK = null;
     var box = el('section', { class: 'reg lane', id: 'kept' });
     var tell = function () {};
-    function again(focus) { drawInbox(); var to = focus && $('inbox').querySelector(focus); if (to) to.focus({ preventScroll: true }); }
+    function again(focus) { drawInbox(); var to = focus && document.querySelector(focus); if (to) to.focus({ preventScroll: true }); }
     if (!PICK) {
       /* Several at once: the list is ticked, then one action takes them all, with one Undo. */
       box.appendChild(el('div', { class: 'lane-head' }, [title, found.length && acts.length ? el('button', { type: 'button', class: 'tool', id: 'pick-on', text: 'Select', on: { click: function () { PICK = { view: view, ids: {} }; again('.pick-row input'); } } }) : null]));
@@ -1136,12 +1136,14 @@
         tell();
       });
       acts.forEach(function (act) {
-        var b = el('button', { type: 'button', class: 'tool', 'data-batch': act.id, on: { click: function () { var items = ticked(); if (!items.length) return; press(this); PICK = null; act.run(items); var to = $('pick-on') || $('inbox').querySelector('h2'); if (to) { if (!to.hasAttribute('tabindex') && to.tagName === 'H2') to.setAttribute('tabindex', '-1'); to.focus({ preventScroll: true }); } } } }, [icon(act.icon) || null, act.name]);
+        var b = el('button', { type: 'button', class: 'tool', 'data-batch': act.id, on: { click: function () { var items = ticked(); if (!items.length) return; press(this); PICK = null; act.run(items); var to = $('pick-on') || $('inbox').querySelector('h2'); if (to) { if (!to.hasAttribute('tabindex') && to.tagName === 'H2') to.setAttribute('tabindex', '-1'); to.focus({ preventScroll: true }); } } } }, [act.name]);
         runs.push(b);
       });
-      /* Done sits where Select was: the same place turns the ticking on and off. */
-      box.appendChild(el('div', { class: 'lane-head' }, [title, el('button', { type: 'button', class: 'tool', id: 'pick-off', text: 'Done', on: { click: function () { PICK = null; again('#pick-on'); } } })]));
-      box.appendChild(el('div', { class: 'pickbar', role: 'toolbar', 'aria-label': 'What is selected' }, [count, all].concat(runs)));
+      /* The selection takes the place of the chips under the bar, where it stays in reach on a long list. */
+      box.appendChild(el('div', { class: 'lane-head' }, [title]));
+      var bar = $('pickbar');
+      bar.textContent = '';
+      [count, all].concat(runs, [el('button', { type: 'button', class: 'tool', id: 'pick-off', text: 'Cancel', on: { click: function () { PICK = null; again('#pick-on'); } } })]).forEach(function (part) { bar.appendChild(part); });
     }
     if (LAB.note(view)) box.appendChild(el('p', { class: 'reg-note', text: LAB.note(view) }));
     if (!found.length) box.appendChild(el('p', { class: 'calm', text: 'Nothing here now.' }));
@@ -1158,6 +1160,13 @@
     found.filter(function (it) { return it.kind === 'answer'; }).forEach(put);
     tell();
     return box;
+  }
+  function picking() { /* while a list is ticked, its bar stands where the chips were, held under the top bar */
+    var on = !!PICK, bar = $('pickbar'), top = document.querySelector('.top');
+    document.body.classList.toggle('picking', on);
+    bar.hidden = !on;
+    if (!on) { bar.textContent = ''; return; }
+    document.body.style.setProperty('--pick-top', (top && getComputedStyle(top).position === 'sticky' ? top.offsetHeight : 0) + 'px');
   }
   var CHIPS = { ids: null, box: null, left: 0 };
   function fades() { /* which ends of the chip row have more beyond them */
@@ -1192,7 +1201,8 @@
     fades();
     if (!(LAB && LAB.isView(S.box))) PICK = null;
     into.textContent = '';
-    if (LAB && LAB.isView(S.box)) { into.appendChild(keptLane(S.box)); return; }
+    if (LAB && LAB.isView(S.box)) { into.appendChild(keptLane(S.box)); picking(); return; }
+    picking();
     if (S.box !== 'answers') into.appendChild(asksLane(mine, S.box === 'all' ? 3 : Infinity));
     if (ANSWERS && S.box !== 'asks') into.appendChild(answersLane(theirs, S.box === 'all' ? 2 : Infinity, S.box === 'answers'));
     if (S.box !== 'all') return;
@@ -1706,7 +1716,7 @@
     var views = VIEWS.slice();
     if (S.view === 'focus') views = [['back', '‹ Back', 'Back to the view before'], ['focus', 'Focus on ' + label(S.focus), '']];
     chips($('views'), views, S.view, function (v) { if (v === 'back') { if (focusPushed) { focusPushed = false; history.back(); return; } v = 'all'; } S.view = v; if (v !== 'focus') S.focus = ''; writeHash(); render(); });
-    if (S.lens !== 'inbox') $('boxes').hidden = true; /* the inbox shows its own, when it has two lanes */
+    if (S.lens !== 'inbox') { $('boxes').hidden = true; PICK = null; picking(); } /* the inbox shows its own, when it has two lanes */
     sentence();
     layers();
     if (S.find !== null) showFind(false); else hideFind();

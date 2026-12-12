@@ -714,7 +714,13 @@ def test_archived_items_are_selected_and_deleted_or_restored_together(served):
     )  # no longer "waits on you"
     page.locator("#pick-on").tap()
     assert page.locator("#kept [data-labelled-id]").count() == 0  # ticked, not swiped
-    bar = page.locator("#kept .pickbar")
+    bar = page.locator("#pickbar")
+    assert page.locator("#boxes").is_hidden()  # the selection stands where the chips were
+    assert (
+        page.evaluate("getComputedStyle(document.querySelector('.under')).position")
+        == "sticky"
+    )
+    assert bar.locator("#pick-off").inner_text() == "Cancel"  # not a label's name
     expect(bar.locator(".pick-count")).to_have_text("0 selected")
     assert bar.locator('[data-batch="delete"]').is_disabled()
     cards = page.locator("#kept .pick-row")
@@ -737,9 +743,10 @@ def test_archived_items_are_selected_and_deleted_or_restored_together(served):
     # all of them back into the inbox
     page.locator("#pick-on").tap()
     page.locator("#pick-all").tap()
-    expect(page.locator("#kept .pick-count")).to_have_text("3 selected")
-    page.locator('#kept [data-batch="restore"]').tap()
+    expect(page.locator("#pickbar .pick-count")).to_have_text("3 selected")
+    page.locator('#pickbar [data-batch="restore"]').tap()
     expect(page.locator(".undo-toast")).to_contain_text("3 restored")
+    assert page.locator("#pickbar").is_hidden() and page.locator("#boxes").is_visible()
     assert chips(page) == ["All", "Asks 4", "Answers 1", "Archived 0"]
     wrote(page, served.store, 2, [])
     page.locator(".undo-toast").get_by_role("button", name="Undo").tap()
@@ -781,3 +788,25 @@ def test_the_chip_row_fades_where_more_lies_beyond_and_shows_a_new_chip(served):
         and chip["x"] + chip["width"] <= edge["x"] + edge["width"] + 1
     )
     assert "fade-start" in bar.get_attribute("class")
+
+
+def test_leaving_a_selection_gives_the_chips_back(served):
+    page = served(
+        "#lens=inbox&box=archive", marks={0: entry(["archive"]), 1: entry(["archive"])}
+    )
+    page.locator("#pick-on").tap()
+    expect(page.locator("#pickbar")).to_be_visible()
+    box = page.locator("#pickbar").bounding_box()
+    assert (
+        box["x"] >= 0 and box["x"] + box["width"] <= PHONE["width"]
+    )  # all of it on the phone
+    page.locator("#pick-off").tap()
+    expect(page.locator("#pickbar")).to_be_hidden()
+    expect(page.locator("#boxes")).to_be_visible()
+    expect(page.locator("#pick-on")).to_be_focused()
+    page.locator("#pick-on").tap()
+    page.locator(
+        "#lenses .pick", has_text="Sessions"
+    ).tap()  # another lens: the selection is over
+    expect(page.locator("#pickbar")).to_be_hidden()
+    assert "picking" not in (page.locator("body").get_attribute("class") or "")
