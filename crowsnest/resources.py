@@ -841,18 +841,22 @@ def command_of(prop: Mapping) -> str:
 
     >>> command_of({'sessions': [{'session_id': 'a b'}], 'archivable': [],
     ...             'bin': {'command': 'agent-trash empty --yes'}})
-    "crowsnest close -- 'a b'; agent-trash empty --yes"
+    "crowsnest close --all-homes -- 'a b'; agent-trash empty --yes"
     >>> command_of({})
     ''
     """
     parts = []
     picked = [e["session_id"] for e in prop.get("sessions") or ()]
     if picked:
-        parts.append("crowsnest close -- " + " ".join(map(shlex.quote, picked)))
+        # the tick reads every local home: the line must too, even run by a session (#181)
+        parts.append(
+            "crowsnest close --all-homes -- " + " ".join(map(shlex.quote, picked))
+        )
     archivable = [e["session_id"] for e in prop.get("archivable") or ()]
     if archivable:
         parts.append(
-            "crowsnest close --archivable -- " + " ".join(map(shlex.quote, archivable))
+            "crowsnest close --all-homes --archivable -- "
+            + " ".join(map(shlex.quote, archivable))
         )
     if (prop.get("bin") or {}).get("command"):
         parts.append(prop["bin"]["command"])

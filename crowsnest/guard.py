@@ -282,6 +282,17 @@ def scoped_home(
 IN_SESSION_VARS = ("CLAUDE_CODE_SESSION_ID", "CLAUDECODE")  # lineage.SESSION_ID_VAR first
 
 
+def close_scope(home: str | Path | None) -> str:
+    """The ``crowsnest close`` option that covers ``home``, as a proposed line carries it
+    (#181): run by a session, a bare ``close`` looks only in that session's own home, so a
+    line must name the homes its list was read from to close the same sessions anywhere.
+
+    >>> close_scope(None), close_scope("iq"), close_scope("/h/my home")
+    ('--all-homes', '--home iq', "--home '/h/my home'")
+    """
+    return "--all-homes" if home in (None, "") else "--home " + shlex.quote(str(home))
+
+
 def sweep_home(
     home: str | Path | None,
     *,
@@ -393,7 +404,8 @@ def gate(
         hint = "; idle longest: " + ", ".join(s.label for s in idle) if idle else ""
         raise SpawnRefused(
             f"not spawning {name!r}: {why}{hint}. Close a finished session "
-            "(`crowsnest reap` lists what is safe to close) and try again; the limits are "
+            "(`crowsnest close --finished --all-homes` lists what is safe to close) and try "
+            "again; the limits are "
             "[guard] in the crowsnest config file."
         )
     return {**measured, "gated": True}
@@ -2372,14 +2384,20 @@ def finished(
     archived.sort(key=lambda r: -r["session"]["idle_hours"])
     ids = [r["session"]["session_id"] for r in done if not r["archivable"]]
     archive_ids = [r["session"]["session_id"] for r in archived]
+    scope = close_scope(home)
     return {
         "idle_hours": ctx.settings.idle_hours,
         "archivable": archive_ids,
         "finished": [r["session"]["session_id"] for r in done],
         "review": [r["session"]["session_id"] for r in review],
-        "command": "crowsnest close -- " + " ".join(map(shlex.quote, ids)) if ids else "",
+        "command": (
+            f"crowsnest close {scope} -- " + " ".join(map(shlex.quote, ids))
+            if ids
+            else ""
+        ),
         "archive_command": (
-            "crowsnest close --archivable -- " + " ".join(map(shlex.quote, archive_ids))
+            f"crowsnest close {scope} --archivable -- "
+            + " ".join(map(shlex.quote, archive_ids))
             if archive_ids
             else ""
         ),

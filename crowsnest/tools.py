@@ -13,7 +13,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shlex
 import subprocess
 import warnings
 from collections import Counter
@@ -3781,18 +3780,7 @@ def finished(
         progress=progress,
         peek=peek,
     )
-    # the close lines it proposes cover the same home as the list, wherever they are run
-    flag = (
-        "--all-homes"
-        if home is None
-        else ""
-        if scope.startswith("your own home")
-        else "--home " + shlex.quote(str(home))
-    )
-    for key in ("command", "archive_command"):
-        if flag and out.get(key):
-            out[key] = out[key].replace("crowsnest close ", f"crowsnest close {flag} ", 1)
-    return {**out, "scope": scope}
+    return {**out, "scope": scope}  # its close lines carry the same scope (#181)
 
 
 def _url_of(

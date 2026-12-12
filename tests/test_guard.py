@@ -1528,7 +1528,7 @@ def test_finished_sorts_what_passes_by_what_the_ledger_says(repo, tmp_path):
     )
     assert got["finished"] == [done.session_id]
     assert got["review"] == [quiet.session_id, stale.session_id]
-    assert got["command"] == f"crowsnest close -- {done.session_id}"
+    assert got["command"] == f"crowsnest close --all-homes -- {done.session_id}"
     rows = {r["session"]["name"]: r for r in got["plan"]}
     assert rows["quiet"]["last_words"] == "Merged. Nothing needs you."
     assert rows["asks"]["keep_because"] == ["its ledger says needs_you"]
@@ -1568,7 +1568,7 @@ def test_a_proposal_names_ids_so_a_reused_name_closes_nothing(repo, tmp_path):
         settings=GuardSettings(),
         ctx=_ctx(verdicts=_done(old), touched_cache=tmp_path / "c"),
     )
-    assert got["command"] == "crowsnest close -- sid-1"
+    assert got["command"] == "crowsnest close --all-homes -- sid-1"
     # The old session exits and a fresh one takes its name before the person answers.
     new = _worker(repo, tmp_path, 2, name="w", status_since=NOW - 60)
     closed = []
@@ -1725,18 +1725,56 @@ def test_a_session_s_sweep_covers_its_own_home_unless_told_otherwise(
 def test_the_close_lines_finished_proposes_cover_the_homes_it_read(
     two_accounts, monkeypatch
 ):
-    config, _ = two_accounts
+    """#181 review: a proposed line run by a session would look in that session's home
+    only; it names the homes the list read, so it closes the same sessions anywhere."""
+    config, homes = two_accounts
+    asked = []
     monkeypatch.setattr(
-        guard,
-        "finished",
-        lambda **kw: {"command": "crowsnest close -- x", "archive_command": ""},
+        guard, "finished", lambda **kw: asked.append(kw["home"]) or {"command": ""}
     )
-    assert tools.finished(config=config)["command"] == "crowsnest close --all-homes -- x"
-    assert tools.finished(config=config, home="b")["command"] == (
-        "crowsnest close --home b -- x"
-    )
+    tools.finished(config=config)  # a shell: every home
+    tools.finished(config=config, home="b")
     monkeypatch.setenv("CLAUDECODE", "1")
-    assert tools.finished(config=config)["command"] == "crowsnest close -- x"
+    tools.finished(config=config)  # a session: its own home, by its path
+    assert asked == [None, "b", str(homes["a"])]
+    assert [guard.close_scope(h) for h in asked] == [
+        "--all-homes",
+        "--home b",
+        f"--home {homes['a']}",
+    ]
+
+
+def test_the_cli_hands_all_homes_to_each_closing_verb(monkeypatch, capsys):
+    """#608 review: the flag must reach `tools` from `reap`, `close` and `--finished`."""
+    from crowsnest import __main__ as cli
+
+    got = {}
+    plan = {"plan": [], "would_close": [], "closed": [], "scope": "every local home"}
+
+    def keep(name, answer):
+        return lambda *a, **kw: got.setdefault(name, kw) and answer
+
+    monkeypatch.setattr(cli.tools, "reap", keep("reap", plan))
+    monkeypatch.setattr(
+        cli.tools,
+        "close",
+        keep("close", {**plan, "unknown": {}, "applied": False, "children": []}),
+    )
+    monkeypatch.setattr(
+        cli.tools,
+        "finished",
+        keep(
+            "finished",
+            {**plan, "finished": [], "review": [], "archivable": [], "command": ""},
+        ),
+    )
+    cli.main(["reap", "--all-homes"])
+    cli.main(["close", "--all-homes", "--dry-run", "x"])
+    cli.main(["close", "--finished", "--all-homes"])
+    assert {k: v["all_homes"] for k, v in got.items()} == dict.fromkeys(
+        ("reap", "close", "finished"), True
+    )
+    assert "every local home" in capsys.readouterr().out
 
 
 def test_an_unknown_home_name_is_an_error_not_a_relative_directory(two_accounts):
@@ -1946,7 +1984,7 @@ def test_finished_lists_archivable_sessions_first_however_recent(repo, tmp_path)
     )
     assert got["archivable"] == [claimed.session_id]
     assert got["archive_command"] == (
-        f"crowsnest close --archivable -- {claimed.session_id}"
+        f"crowsnest close --all-homes --archivable -- {claimed.session_id}"
     )
     assert got["finished"] == [claimed.session_id]
     assert got["command"] == ""  # closed through --archivable, which re-verifies
