@@ -207,10 +207,16 @@ def test_a_host_that_holds_a_path_is_no_host_and_moves_no_header_rule():
     once put this app's headers on an annals raw file, and ``Host: 127.0.0.1:P/annals``
     took them off ``/``. Such a Host is refused, and the rule reads the request's path."""
     c = client()
-    for host in ("127.0.0.1:8765?", "127.0.0.1:8765/annals", "u@127.0.0.1", "a\\b"):
-        got = c.get("/", headers={"host": host})
-        assert got.status_code == 400, host
-        assert got.headers["x-frame-options"] == "DENY", host
+    for host in (
+        "127.0.0.1:8765?",
+        "127.0.0.1:8765/annals",
+        "u@localhost",
+        "localhost#x",
+    ):
+        for path in ("/", "/annals/d/1"):  # a refusal is ours, under annals' path too
+            got = c.get(path, headers={"host": host})
+            assert got.status_code == 400, (host, path)
+            assert got.headers["x-frame-options"] == "DENY", (host, path)
     assert c.get("/annalsx").headers["x-frame-options"] == "DENY"  # not annals'
     assert "x-frame-options" not in c.get("/annals/").headers
 
@@ -240,7 +246,8 @@ def test_a_given_up_run_that_started_after_the_kept_page_s_run_is_kept():
 
 def test_hung_runs_are_capped_across_successes():
     """#600: a hang, then a success, then a hang no longer leaks a thread each cycle:
-    the given-up run still running counts until it ends."""
+    given-up runs still running count until they end, up to ``MAX_HUNG``; below it, two
+    runs that hang for good do not freeze the page (#606 review)."""
     pending, now = [], [0.0]
     c = client(
         loops=lambda: PAGE.format("l", "x"),
@@ -251,18 +258,20 @@ def test_hung_runs_are_capped_across_successes():
     )
     deadline = local_app.MAKE_DEADLINE_S
     c.get("/loops/")  # run 1, which hangs for good
-    now[0] = deadline + 1
-    c.get("/loops/")  # run 1 given up, run 2 started
-    pending[1]()  # run 2 succeeds
-    now[0] += 2  # the page is stale: run 3 starts
-    c.get("/loops/")
-    assert len(pending) == 3
+    for k in range(local_app.MAX_HUNG):
+        now[0] += deadline + 1
+        c.get("/loops/")  # the running try is given up, a new one starts
+        pending[-1]()  # and succeeds
+        now[0] += 2  # stale again: the next try starts and hangs for good
+        c.get("/loops/")
+        assert len(pending) == 2 * k + 3, k  # each cycle still starts a try
     now[0] += deadline + 1
-    c.get("/loops/")  # run 3 hangs past its deadline while run 1 still hangs
-    assert len(pending) == 3  # no fourth thread
-    pending[0]()  # run 1 ends at last
+    started = len(pending)
+    c.get("/loops/")  # MAX_HUNG tries hang: no new thread
+    assert len(pending) == started
+    pending[0]()  # one ends at last
     c.get("/loops/")
-    assert len(pending) == 4
+    assert len(pending) == started + 1
 
 
 def test_allow_host_needs_a_bind_beyond_loopback():
@@ -339,7 +348,7 @@ def test_a_make_that_hangs_is_given_up_for_a_new_try():
     assert got.status_code == 200 and "<title>l</title>" in got.text  # not "being made"
 
 
-def test_a_given_up_run_never_puts_an_older_page_back_and_hung_tries_do_not_pile_up():
+def test_a_given_up_run_never_puts_an_older_page_back():
     pending, now, pages = [], [0.0], iter(["page1", "page2"])
     c = client(
         loops=lambda: PAGE.format("l", next(pages)),
@@ -350,9 +359,6 @@ def test_a_given_up_run_never_puts_an_older_page_back_and_hung_tries_do_not_pile
     c.get("/loops/")  # run 1 hangs
     now[0] = local_app.MAKE_DEADLINE_S + 1
     c.get("/loops/")  # run 2 starts beside it
-    now[0] = 2 * local_app.MAKE_DEADLINE_S + 2
-    c.get("/loops/")
-    assert len(pending) == 2  # run 1 still hung: no third thread
     run1, run2 = pending
     run2()  # makes page1 (the first page made)
     run1()  # the given-up run finishes later, with page2

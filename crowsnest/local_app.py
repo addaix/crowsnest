@@ -298,8 +298,10 @@ def _under_annals(path: str) -> bool:
 
 
 #: The most given-up runs of one page that may still be running (#600): each holds a
-#: thread and maybe a ``gh``; past this, a new try waits for one to end.
-MAX_HUNG = 1
+#: thread and maybe a ``gh``; past this, a new try waits for one to end. More than one,
+#: so two runs that never end (a ``gh`` hung for good) do not freeze the page: it takes
+#: this many before the kept page stays as it is until one ends or the app restarts.
+MAX_HUNG = 3
 
 
 def _in_thread(work: Callable[[], None]) -> None:
@@ -432,12 +434,13 @@ def mk_app(
 
     @app.middleware("http")
     async def private(request, call_next):
-        if not host_allowed(request.headers.get("host", ""), allowed):
+        refused = not host_allowed(request.headers.get("host", ""), allowed)
+        if refused:
             answer = PlainTextResponse("not a host this app answers to", 400)
         else:
             answer = await call_next(request)
         path = request.scope.get("path", "")
-        if not (mounted is not None and _under_annals(path)):
+        if refused or not (mounted is not None and _under_annals(path)):
             # annals' answers keep annals' own headers: it frames its documents, and its
             # raw files carry a sandbox that must not be replaced (#582 review 2)
             answer.headers.update(PRIVATE_HEADERS)
