@@ -1264,7 +1264,11 @@ def _hand_written_done(tmp_path, *calls, state="done — every PR merged, CI gre
         for i, (at, tool, given) in enumerate(calls)
     ]
     s = _session(transcript=str(_transcript(tmp_path, records)))
-    return s, _ctx(verdicts=_done(s, said_at=""), ledger_dir=ledgers), ledgers / "worker.md"
+    return (
+        s,
+        _ctx(verdicts=_done(s, said_at=""), ledger_dir=ledgers),
+        ledgers / "worker.md",
+    )
 
 
 def test_a_state_written_by_hand_after_the_last_prompt_is_done(tmp_path):
@@ -1298,7 +1302,9 @@ def test_a_hand_written_state_older_than_the_last_prompt_keeps(tmp_path):
     t = Path(s.transcript)
     early = assistant(
         at="2026-10-24T15:00:00Z",
-        blocks=[tool_use("Edit", {"file_path": str(path), "new_string": line}, call_id="e")],
+        blocks=[
+            tool_use("Edit", {"file_path": str(path), "new_string": line}, call_id="e")
+        ],
     )
     t.write_text(
         "".join(
@@ -1316,7 +1322,11 @@ def test_a_write_to_the_ledger_that_does_not_carry_the_state_dates_nothing(tmp_p
         tmp_path,
         (later, "Edit", {"file_path": str(path), "new_string": "- a note"}),
         (later, "Bash", {"command": f"grep 'state: done' {path}"}),  # a read
-        (later, "Edit", {"file_path": "/elsewhere/worker.md", "new_string": "state: done"}),
+        (
+            later,
+            "Edit",
+            {"file_path": "/elsewhere/worker.md", "new_string": "state: done"},
+        ),
     )
     assert "no time" in guard.check_ledger_done(s, ctx)
 

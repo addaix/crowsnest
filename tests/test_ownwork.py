@@ -422,7 +422,9 @@ def test_a_command_that_cds_into_its_worktree_writes_nothing_in_the_checkout(
     assert _found(work, repo) == []
     # A relative write after the cd is the worktree's file, not the checkout's.
     sed = _work(
-        tmp_path, _tool("Bash", command=f"cd {worktree}\nsed -i '' s/a/b/ a.txt"), cwd=repo
+        tmp_path,
+        _tool("Bash", command=f"cd {worktree}\nsed -i '' s/a/b/ a.txt"),
+        cwd=repo,
     )
     assert _found(sed, repo) == []
     # Without the cd, the same command still keeps it (a script may write anywhere).
