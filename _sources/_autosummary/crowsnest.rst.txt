@@ -66,6 +66,7 @@
    gists
    guard
    halves
+   history
    hook
    init
    intents

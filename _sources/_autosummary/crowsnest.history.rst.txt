@@ -1,0 +1,26 @@
+crowsnest.history
+=================
+
+.. automodule:: crowsnest.history
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      VERSION
+      HISTORY_DIR
+      TOP_SESSIONS
+      COLUMNS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      appender
+      flat
+      history_root
+      host_folder
+      rows
+      sample
+   

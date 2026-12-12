@@ -35,6 +35,7 @@
 - [crowsnest.gists](crowsnest.gists.html.md): Gists for &#42;Your questions&#42; (#129): each question in a few words, and the answer it got.
 - [crowsnest.guard](crowsnest.guard.html.md): Keep a machine’s sessions inside its memory: a spawn gate, a reaper, and OOM tiers (#171).
 - [crowsnest.halves](crowsnest.halves.html.md): The half-page answer of a question card (#234): the reply itself, or a condensed one.
+- [crowsnest.history](crowsnest.history.html.md): The guard’s metrics history: one JSON line per resource tick, kept for capacity planning.
 - [crowsnest.hook](crowsnest.hook.html.md): The push half of the stream: what Claude Code’s own hooks tell crowsnest.
 - [crowsnest.init](crowsnest.init.html.md): Everything a crowsnest session needs before it can be one, set up in one command.
 - [crowsnest.intents](crowsnest.intents.html.md): Queue a console intent from the command line, and read back what became of it (#192).

@@ -212,7 +212,7 @@ folders under `roots` (default [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.resources.check(settings, , sessions=(), read=None, finished=None, reap=None, notify=None, causes_of=None, beacon=None, state_path, host='', now=None)
+### crowsnest.resources.check(settings, , sessions=(), read=None, finished=None, reap=None, notify=None, causes_of=None, beacon=None, history=None, state_path, host='', now=None)
 
 One resource check: read, decide which figures crossed, run the close pass when it
 is due, push once per crossing, and keep the state the page renders.
@@ -225,6 +225,10 @@ the push. `causes_of(reading)` names a full disk’s causes, once per crossing.
 `beacon(reading, crossed, last=<its previous result>) -> result` hands the tick to
 another monitor ([`crowsnest.beacon.publish()`](crowsnest.beacon.html.md#crowsnest.beacon.publish), `[guard] beacon`); `None`
 (the default) hands it nowhere, and the state then carries no `beacon` key.
+`history(row)` keeps one line per tick ([`crowsnest.history.sample()`](crowsnest.history.html.md#crowsnest.history.sample) of the
+reading, the live sessions’ statuses and the crossed figures; default store
+[`crowsnest.history.appender()`](crowsnest.history.html.md#crowsnest.history.appender)); `None` keeps none. It runs after the state is
+saved, and a failure is `history_error` in the result, never the tick’s.
 
 The pass runs every `propose_every_hours` (`0`: never), waits while the load is
 over its threshold until it is twice overdue, and runs early when a memory, swap, disk
