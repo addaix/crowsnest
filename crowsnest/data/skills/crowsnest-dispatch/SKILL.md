@@ -249,6 +249,15 @@ guess). Or hand the work to a session that already exists.
 Never run `crowsnest close NAME...` or `crowsnest reap --apply` yourself: closing sessions
 belongs to the user or to the guard's timer.
 
+**A machine that serves apps is not for general work.** Where the config file says
+`[guard] serves_apps = true` (the machine that serves the user's site, apps, web services
+and connectors), a new session runs there only to service an app (processing its open
+loops, an import it needs) or because the user asked for it there; `crowsnest spawn`
+refuses any other with exit 75, before anything starts. Pick another machine for
+everything else, a mostly idle one first. When the work does belong there, say why with
+`--for-app "<what it services>"` or `--owner-asked "<the user's words>"`; the reason is
+recorded with the spawn. Never add a reason to get past the refusal.
+
 **A refusal that says the folder "is not trusted for this account"** means the `--cwd` (or an
 `--add-dirs` folder) was never opened with this account. `--trust` records trust, which is
 the user's act: under a permission classifier it may be denied, and a new repository made in

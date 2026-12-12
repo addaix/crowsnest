@@ -2623,6 +2623,8 @@ def spawn(
     scheduled: bool = False,
     max_live: int = 0,
     reports_to: str = "",
+    for_app: str = "",
+    owner_asked: str = "",
 ) -> str:
     """Start a named session in `--cwd`; waits for it to register, then prints its row.
 
@@ -2699,9 +2701,19 @@ def spawn(
     session is named `NAME-YYYYMMDD-HHMM`, and nothing starts (exit 79, `skipped: ...`)
     while an earlier run of NAME in that account is still at work or waiting, or while
     two runs of it are open at all (`--max-live N` raises that, as the schedule says).
+
+    On a machine that serves apps (`[guard] serves_apps = true`), a new session is
+    refused unless it says why it runs there: `--for-app "<what it services>"` (open
+    loops, an import) or `--owner-asked "<the owner's words>"`. The reason is recorded
+    with the spawn. Other work runs on another machine.
     """
     if not cwd:
         raise ValueError("spawn requires --cwd <dir>")
+    reasons = [
+        f"{label}: {text.strip()}"
+        for label, text in (("app", for_app), ("owner asked", owner_asked))
+        if text.strip()
+    ]
     if scheduled:
         from crowsnest import schedule as _schedule
         from crowsnest.account import account_home
@@ -2745,6 +2757,7 @@ def spawn(
         permission_mode=permission_mode,
         resume=resume,
         reports_to=reports_to,
+        purpose="; ".join(reasons),
     )
     # After the spawn, not before: a spawn the guard refuses costs nothing, and the
     # advice is for the dispatcher, who reads it under the row (#306).
