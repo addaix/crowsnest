@@ -3857,6 +3857,7 @@ def rewatch(
 
 def _rewatch_notifier(config) -> Callable[[str, str], bool]:
     from crowsnest import guard
+    from crowsnest.config import guard_settings
 
     def push(title: str, body: str) -> bool:
         try:
