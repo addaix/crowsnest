@@ -1263,3 +1263,89 @@ def test_a_dry_run_never_beats(world, tmp_path, monkeypatch):
         if w[0] == "set_variable" and w[1][0] == lander.HEARTBEAT_VARIABLE
     ]
     assert writes and stamps == []  # not even recorded: the dry run's beat is off
+
+
+# ------------------------------------------------------- pacing the gate runs of a tick
+
+
+def test_a_load_that_rises_during_the_tick_stops_it_before_its_next_gate_run(
+    world, tmp_path
+):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    loads = iter([10.0] + [100.0] * 50)  # under max_load when the tick starts, then not
+    runs = []
+    gate = files_ok()
+
+    def counted(worktree):
+        runs.append(worktree)
+        return gate(worktree)
+
+    out, told = run_tick(
+        world,
+        forge,
+        tmp_path,
+        validate=counted,
+        load=lambda: next(loads),
+        settings=settings(world, max_load=40.0),
+    )
+    assert out["state"] == "waiting", out
+    assert "load to fall under 40" in out["waiting_on"] and "rose to 100" in out["note"]
+    assert runs == [] and out["landed"] == [] and out["sent_back"] == [] and told == []
+    rows = [
+        json.loads(line)
+        for line in (tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()
+    ]
+    assert rows[-1]["outcome"] == "deferred" and rows[-1]["members"] == ["#1"]
+    with lander._one_at_a_time(tmp_path / "lander" / "o--app") as mine:
+        assert mine  # the stopped tick let go of its lock
+
+
+def test_a_tick_past_its_time_starts_no_more_gate_runs(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    out, _ = run_tick(
+        world, forge, tmp_path, settings=settings(world, tick_minutes=1e-9)
+    )
+    assert out["state"] == "waiting" and "used its time" in out["waiting_on"], out
+    assert out["landed"] == [] and forge.squashed == []
+
+
+def test_paced_checks_before_every_run_and_never_stops_one_under_way():
+    clock = [0.0]
+    loads = [0.0]
+    calls = []
+
+    class Gate:
+        validator_fingerprint = "g"
+
+        def __call__(self, worktree):
+            calls.append(worktree)
+            clock[0] += 50 * 60  # a run of 50 minutes is never cut short
+            return "ok"
+
+        def narrow(self, outcome):
+            return Gate()
+
+    paced = lander._paced(
+        Gate(),
+        settings=LanderSettings(timeout_minutes=120, max_load=40),
+        load=lambda: loads[0],
+        started=0.0,
+        clock=lambda: clock[0],
+    )
+    assert paced.validator_fingerprint == "g"  # mergeset still reuses cached results
+    assert paced("a") == "ok" and paced("b") == "ok" and paced("c") == "ok"
+    with pytest.raises(lander.GateDeferred, match="spent 150 of its 120"):
+        paced("d")  # 150 minutes spent: the fourth run is not started
+    assert calls == ["a", "b", "c"]
+    clock[0] = 0.0
+    loads[0] = 41.0
+    with pytest.raises(lander.GateDeferred, match="rose to 41"):
+        paced.narrow("outcome")("e")  # a narrowed check is paced too
+    assert calls == ["a", "b", "c"]
+
+
+def test_bad_pacing_settings_are_refused_before_anything_runs():
+    bad = LanderSettings(checkout="x", validate="y", tick_minutes=-1)
+    assert "tick_minutes" in lander._check_settings("o/app", bad)

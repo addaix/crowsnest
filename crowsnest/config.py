@@ -1633,7 +1633,10 @@ class LanderSettings:
     how often the tick is scheduled (the queue status reads as stopped after three);
     ``max_evaluations`` bounds the validation runs one tick may spend; ``max_load`` (0:
     off) holds a batch while the machine's one-minute load average is above it, since a
-    gate on a loaded machine fails on timing tests. ``worktree`` is the folder validation
+    gate on a loaded machine fails on timing tests. ``timeout_minutes`` bounds one gate
+    run and ``tick_minutes`` (0: ``timeout_minutes``) the time a tick may keep starting
+    them; both it and ``max_load`` are checked before every run, and a tick past either
+    stops before its next run, lands nothing and gates the batch again next tick. ``worktree`` is the folder validation
     reuses (default under the data directory), so dependencies install once.
     ``retries`` reruns a failing validation that many times before believing it: a
     gate with timing tests fails on a loaded machine, and a change sent back for a
@@ -1650,6 +1653,7 @@ class LanderSettings:
     validate: str = ""
     narrow: str = ""
     timeout_minutes: float = 120.0
+    tick_minutes: float = 0.0
     batch: int = 4
     min_batch: int = 2
     wait_minutes: float = 30.0
