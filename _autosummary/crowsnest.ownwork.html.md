@@ -39,7 +39,9 @@ outcome the landing rules accept. A branch rebased here and not pushed again is 
 that pull request too, when its own change (from where it leaves the default branch) is
 exactly the pull request’s own change replayed there (`_same_change()`, a tree
 compared, never diff text): closing loses nothing. A checkout under an app’s data directory
-(`~/.local/share`) holds the app’s runtime state, not a session’s work.
+(`~/.local/share`) holds the app’s runtime state, not a session’s work, and the
+uncommitted state of one a package manager keeps (`TOOL_HOMES`: Homebrew, pyenv)
+is the tool’s; a commit there is still checked.
 
 Every doubt keeps: a git call that fails raises (the reaper keeps the session), and a
 pull-request lookup that fails reads as “no pull request”, so nothing is credited.
@@ -163,7 +165,7 @@ Is this open pull request parked on purpose: a draft, or a stated hold?
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.ownwork.own_unlanded(work, checkouts, \*, since, git, is_landed, prs=<function gh_prs>, memo=None, not_work=None, step=None)
+### crowsnest.ownwork.own_unlanded(work, checkouts, \*, since, git, is_landed, prs=<function gh_prs>, memo=None, not_work=None, step=None, tool_homes=None)
 
 Why this session’s *own* work in these checkouts is not landed; `[]` when all of
 it is, or is held. `checkouts` is `{git common dir: worktree roots it touched}`.
@@ -173,7 +175,9 @@ the one a timeout caught, #558); git answers from `memo` call nothing else.
 `git(args, cwd=)` raises when git cannot answer, and so does this (the caller keeps
 the session). `memo` carries git and pull-request answers across sessions of one run,
 so a shared checkout is asked once. `not_work` are the folders whose checkouts’
-uncommitted state is an app’s data (default [`data_roots()`](#crowsnest.ownwork.data_roots)).
+uncommitted state is an app’s data (default [`data_roots()`](#crowsnest.ownwork.data_roots)); `tool_homes` those
+whose uncommitted state is a package manager’s (default `tool_roots()`), where
+only `git status` is skipped.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
