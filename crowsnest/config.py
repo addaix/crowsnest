@@ -1634,8 +1634,8 @@ class LanderSettings:
     ``max_evaluations`` bounds the validation runs one tick may spend; ``max_load`` (0:
     off) holds a batch while the machine's one-minute load average is above it, since a
     gate on a loaded machine fails on timing tests. ``timeout_minutes`` bounds one gate
-    run and ``tick_minutes`` (0: ``timeout_minutes``) the time a tick may keep starting
-    them; both it and ``max_load`` are checked before every run, and a tick past either
+    run and ``tick_minutes`` (0: ``timeout_minutes`` for each of its ``max_evaluations +
+    1`` runs) the time a tick may keep starting them; both it and ``max_load`` are checked before every run, and a tick past either
     stops before its next run, lands nothing and gates the batch again next tick. ``worktree`` is the folder validation
     reuses (default under the data directory), so dependencies install once.
     ``retries`` reruns a failing validation that many times before believing it: a

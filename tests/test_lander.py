@@ -1294,7 +1294,9 @@ def test_a_load_that_rises_during_the_tick_stops_it_before_its_next_gate_run(
     assert runs == [] and out["landed"] == [] and out["sent_back"] == [] and told == []
     rows = [
         json.loads(line)
-        for line in (tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()
+        for line in (tmp_path / "lander" / "o--app" / "runs.jsonl")
+        .read_text()
+        .splitlines()
     ]
     assert rows[-1]["outcome"] == "deferred" and rows[-1]["members"] == ["#1"]
     with lander._one_at_a_time(tmp_path / "lander" / "o--app") as mine:
@@ -1304,9 +1306,7 @@ def test_a_load_that_rises_during_the_tick_stops_it_before_its_next_gate_run(
 def test_a_tick_past_its_time_starts_no_more_gate_runs(world, tmp_path):
     forge = FakeForge(world)
     forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
-    out, _ = run_tick(
-        world, forge, tmp_path, settings=settings(world, tick_minutes=1e-9)
-    )
+    out, _ = run_tick(world, forge, tmp_path, settings=settings(world, tick_minutes=1e-9))
     assert out["state"] == "waiting" and "used its time" in out["waiting_on"], out
     assert out["landed"] == [] and forge.squashed == []
 
@@ -1329,7 +1329,7 @@ def test_paced_checks_before_every_run_and_never_stops_one_under_way():
 
     paced = lander._paced(
         Gate(),
-        settings=LanderSettings(timeout_minutes=120, max_load=40),
+        settings=LanderSettings(timeout_minutes=120, tick_minutes=120, max_load=40),
         load=lambda: loads[0],
         started=0.0,
         clock=lambda: clock[0],
@@ -1349,3 +1349,32 @@ def test_paced_checks_before_every_run_and_never_stops_one_under_way():
 def test_bad_pacing_settings_are_refused_before_anything_runs():
     bad = LanderSettings(checkout="x", validate="y", tick_minutes=-1)
     assert "tick_minutes" in lander._check_settings("o/app", bad)
+
+
+def test_the_landing_recheck_is_never_paced(world, tmp_path, monkeypatch):
+    load = {"now": 0.0}
+    seen = {}
+    real = lander._land
+
+    def spy(*a, **kw):
+        load["now"] = 100.0  # the load rises once the analysis is over
+        seen["outcome"] = kw["recheck"](str(world.work))  # must not be refused
+        return real(*a, **kw)
+
+    monkeypatch.setattr(lander, "_land", spy)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    out, _ = run_tick(
+        world,
+        forge,
+        tmp_path,
+        load=lambda: load["now"],
+        settings=settings(world, max_load=40.0),
+    )
+    assert "outcome" in seen, out
+    assert [r["id"] for r in out["landed"]] == ["#1"], out
+
+
+def test_by_default_a_tick_may_spend_every_evaluation_it_is_allowed():
+    s = LanderSettings(timeout_minutes=60, max_evaluations=4)
+    assert lander.tick_budget_s(s) == 60 * 5 * 60

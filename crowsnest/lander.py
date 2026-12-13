@@ -519,7 +519,9 @@ def quiet_limit_s(settings: LanderSettings) -> float:
 _GATE_ATTRS = ("validator_fingerprint", "component_local", "made_for")
 
 
-def _around(validate: Callable, *, before: Callable[[], None], after: Callable[[], None]) -> Callable:
+def _around(
+    validate: Callable, *, before: Callable[[], None], after: Callable[[], None]
+) -> Callable:
     """``validate`` with ``before()`` called as each run starts and ``after()`` as it
     ends (also when it raises), keeping the attributes mergeset reads (its fingerprint,
     so cached results are still reused). Its ``narrow`` is kept too, and every narrowed
@@ -567,15 +569,20 @@ class GateDeferred(Exception):
 
 
 def tick_budget_s(settings: LanderSettings) -> float:
-    """How long one tick may keep starting gate runs: ``tick_minutes``, else
-    ``timeout_minutes`` (one run's worth).
+    """How long one tick may keep starting gate runs: ``tick_minutes``, else every
+    evaluation it may spend at ``timeout_minutes`` each (``max_evaluations + 1`` runs),
+    so by default only the load defers a tick. A budget shorter than the runs a batch
+    needs would defer it every tick and start again from scratch (the red-base search
+    and narrowed runs keep no log between ticks).
 
     >>> tick_budget_s(LanderSettings()) / 60
-    120.0
+    840.0
     >>> tick_budget_s(LanderSettings(tick_minutes=45)) / 60
     45.0
     """
-    return (settings.tick_minutes or settings.timeout_minutes) * 60
+    return (
+        settings.tick_minutes or settings.timeout_minutes * (settings.max_evaluations + 1)
+    ) * 60
 
 
 def _paced(
@@ -592,7 +599,8 @@ def _paced(
     tick gates up to ``max_evaluations`` sets, each up to ``timeout_minutes``, and on a
     loaded machine one ran for hours while the load rose past 100. A run already
     started is never stopped here (its own timeout bounds it), so a tick ends within
-    its budget plus one run."""
+    its budget plus one run, a run being up to ``retries + 1`` attempts of
+    ``timeout_minutes``. The landing step's recheck is not paced."""
 
     def before() -> None:
         spent = clock() - started
@@ -1248,7 +1256,9 @@ def _check_settings(repo: str, settings: LanderSettings) -> str:
     if settings.batch < 1 or settings.max_evaluations < 1:
         return f'[lander."{repo}"] batch and max_evaluations must be at least 1'
     if settings.tick_minutes < 0 or settings.timeout_minutes <= 0:
-        return f'[lander."{repo}"] timeout_minutes must be above 0, tick_minutes 0 or more'
+        return (
+            f'[lander."{repo}"] timeout_minutes must be above 0, tick_minutes 0 or more'
+        )
     return ""
 
 
@@ -1563,11 +1573,13 @@ def _tick_locked(
     def paced(gate: Callable) -> Callable:
         return _paced(gate, settings=settings, load=load, started=started)
 
+    gate = validate or _default_validate(settings)
+    # The landing step's recheck of a rebased tree is not paced: by then the analysis
+    # has usually spent the budget, and a refused recheck would land nothing.
+    unpaced = _watched(gate, progress) if progress else gate
     common = {
         "base": base_sha,
-        "validate": _watched(paced(validate or _default_validate(settings)), progress)
-        if progress
-        else paced(validate or _default_validate(settings)),
+        "validate": _watched(paced(gate), progress) if progress else paced(gate),
         "base_failure": "report",
         "narrow_to_failing": bool(settings.narrow),
         "use_ci_status": False,
@@ -1704,7 +1716,7 @@ def _tick_locked(
             result=result,
             folder=folder,
             now=now,
-            recheck=common["validate"],
+            recheck=unpaced,
             worktree=worktree,
         )
     unproven_alone = False
