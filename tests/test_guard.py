@@ -2130,8 +2130,13 @@ def _rewatch(tmp_path, home, table, sent, **kw):
 
 def _rewatch_with(tmp_path, home, table, deliver):
     return tools.rewatch(
-        "cn-tw", home=home, table=table, deliver=deliver, now=0.0,
-        state_path=tmp_path / "rewatch.json", events_path=tmp_path / "events.jsonl",
+        "cn-tw",
+        home=home,
+        table=table,
+        deliver=deliver,
+        now=0.0,
+        state_path=tmp_path / "rewatch.json",
+        events_path=tmp_path / "events.jsonl",
     )
 
 
@@ -2174,7 +2179,9 @@ def test_rewatch_backs_off_then_gives_up_and_tells_the_owner_once(tmp_path, monk
         if got["action"] == "woken":
             woken.append(t)
         t += 300
-    assert woken == [0.0, 1800.0, 5400.0]  # then the last nudge gets its 2h gap before the push  # gaps 30 and 60 minutes: they double
+    assert (
+        woken == [0.0, 1800.0, 5400.0]
+    )  # then the last nudge gets its 2h gap before the push  # gaps 30 and 60 minutes: they double
     assert len(sent) == 3 and "rewatch-decline cn-tw" in sent[0]
     assert pushed == ["crowsnest: lookout not watching"]  # escalated exactly once
     assert got["action"] == "gave_up"
@@ -2214,7 +2221,8 @@ def test_rewatch_decline_cli_takes_the_flag_the_nudge_names(tmp_path):
 
     out = subprocess.run(
         [sys.executable, "-m", "crowsnest", "rewatch-decline", "--help"],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
     )
     assert "--reason" in out.stdout, out.stdout + out.stderr
 
@@ -2225,7 +2233,10 @@ def test_rewatch_gap_is_capped(tmp_path, monkeypatch):
     kw = dict(min_minutes=30, max_minutes=60, max_nudges=9, notify=lambda t, b: True)
     times = []
     for minute in range(0, 600, 10):
-        if _rewatch(tmp_path, home, table, sent, now=minute * 60.0, **kw)["action"] == "woken":
+        if (
+            _rewatch(tmp_path, home, table, sent, now=minute * 60.0, **kw)["action"]
+            == "woken"
+        ):
             times.append(minute)
     assert times[:4] == [0, 30, 90, 150]  # 30, 60, then capped at 60
 

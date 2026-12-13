@@ -3848,9 +3848,11 @@ def rewatch(
     _rewatch_update(
         path,
         name,
-        lambda e: e
-        if e.get("declined") is not None
-        else {"last": when, "count": count + 1, "pid": target.pid},
+        lambda e: (
+            e
+            if e.get("declined") is not None
+            else {"last": when, "count": count + 1, "pid": target.pid}
+        ),
     )
     return {"action": "woken", "name": name, "pid": target.pid, "nudges": count + 1}
 
