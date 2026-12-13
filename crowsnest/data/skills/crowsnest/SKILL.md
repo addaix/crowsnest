@@ -135,7 +135,8 @@ to "<your name>" in at most 5 lines: (1) what your user last asked, (2) what you
 doing now or last did, (3) anything you are waiting on the user for, (4) repo and
 branch, (5) anything the user should decide. Anything longer than five lines goes in
 your ledger (~/.local/share/crowsnest/ledger/<your name>.md) and your reply names the
-path. Do not change any files for this.
+path. Do not change any files for this. If SendMessage cannot reach "<your name>",
+reply with `crowsnest tell <your name> -t "..."`.
 ```
 
 The reply arrives as a `<cross-session-message>` in this conversation. Do not poll for

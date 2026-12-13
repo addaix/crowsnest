@@ -18,7 +18,7 @@ a status line, not for a conversation.
 
 ## Answering a status request
 
-Reply with `SendMessage`, to the name the request came from, in **at most five lines**:
+Reply with `SendMessage`, to the name the request came from, in **at most five lines**. When that name is not among the sessions `SendMessage` can reach (the asker runs under the machine's other account), reply with `crowsnest tell <name> -t "..."` instead, which reaches every account's sessions on this machine:
 
 1. what your user last asked you,
 2. what you are doing now, or what you last did,
