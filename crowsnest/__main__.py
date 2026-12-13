@@ -3539,17 +3539,34 @@ def rewatch(
     min_minutes: float = 30.0,
     text: str = tools.DFLT_REWATCH_TEXT,
     home: str | None = None,
+    max_nudges: int = tools.DFLT_MAX_NUDGES,
 ) -> str:
     """Wake the lookout NAME when no `crowsnest watch` runs under it (#177).
+
+    The gap doubles from `--min-minutes` (cap 12 h); after `--max-nudges` unanswered, the
+    owner is told once through `[guard] notify` and nobody is woken again until the watch
+    state changes. A lookout can end the nudges with `rewatch-decline` (#629).
 
     For a watchdog, beside `revive`. Without a watcher an `ask`, `tell` or `start` intent
     waits unread. A live, idle lookout with none is sent `--text` through its inbox, at most
     once per `--min-minutes`; a busy one is left alone and asked again next tick. Prints one
     line: the action and why.
     """
-    r = tools.rewatch(name, min_minutes=min_minutes, text=text, home=home)
+    r = tools.rewatch(
+        name, min_minutes=min_minutes, text=text, home=home, max_nudges=max_nudges
+    )
     extra = f": {r['reason']}" if r.get("reason") else ""
     return f"{r['name']}: {r['action']}{extra}"
+
+
+def rewatch_decline(name: str, reason: str = "", *, home: str | None = None) -> str:
+    """Tell the watchdog NAME will not restart its `crowsnest watch`, and why (#629).
+
+    Run by the lookout when a rewatch nudge arrives and restarting is not wanted or not
+    possible. Nudges stop until its watch runs again or the session restarts.
+    """
+    r = tools.rewatch_decline(name, reason, home=home)
+    return f"{r['name']}: declined: {r['reason']}"
 
 
 def keep(
@@ -4227,6 +4244,7 @@ _commands = [
     overlap,
     revive,
     rewatch,
+    rewatch_decline,
     keep,
     revive_killed,
     reap,

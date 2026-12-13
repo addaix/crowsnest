@@ -3663,8 +3663,14 @@ DFLT_RESUME_PROMPT = (
 
 DFLT_REWATCH_TEXT = (
     "Your `crowsnest watch` is not running, so intents and page buttons reach you only "
-    "when you look. Start it again under the Monitor tool, then carry on."
+    "when you look. Start it again under the Monitor tool, then carry on. If you were told "
+    "not to (or cannot), do not answer at length: run `crowsnest rewatch-decline {name} "
+    '--reason "<why>"` and the watchdog stops asking until your watch state changes.'
 )
+#: Nudges sent before the watchdog gives up and tells the owner instead; the gap doubles
+#: from ``min_minutes`` up to ``MAX_NUDGE_GAP_MIN`` (#629).
+DFLT_MAX_NUDGES = 4
+MAX_NUDGE_GAP_MIN = 12 * 60.0
 _WATCH_COMMAND = re.compile(r"(?:^|[\s/])(?:crowsnest|cw)(?:\s+\S+)*?\s+watch(?:\s|$)")
 
 
@@ -3695,15 +3701,65 @@ def watcher_pids(
     return found
 
 
+def _rewatch_entry(raw: Any) -> dict:
+    """One name's nudge record; the old format was just the last wake time (#177)."""
+    if isinstance(raw, dict):
+        return dict(raw)
+    try:
+        return {"last": float(raw), "count": 1}
+    except (TypeError, ValueError):
+        return {}
+
+
+def _rewatch_state(path: Path) -> dict:
+    import json
+
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _rewatch_save(path: Path, state: dict) -> None:
+    import json
+    import os
+
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f".{path.name}.{os.getpid()}")
+        tmp.write_text(json.dumps(state))
+        os.replace(tmp, path)  # atomic: a reader never sees half a file
+    except OSError:
+        pass
+
+
+def _rewatch_update(path: Path, name: str, change: Callable[[dict], dict]) -> None:
+    """Read the file afresh, change one name's entry, write it back (no stale copy)."""
+    state = _rewatch_state(path)
+    state[name] = change(_rewatch_entry(state.get(name)))
+    _rewatch_save(path, state)
+
+
+def _num(value: Any, kind: Callable[[Any], Any]) -> Any:
+    try:
+        return kind(value)
+    except (TypeError, ValueError):
+        return kind(0)
+
+
 def rewatch(
     name: str,
     *,
     text: str = DFLT_REWATCH_TEXT,
     min_minutes: float = 30.0,
+    max_nudges: int = DFLT_MAX_NUDGES,
+    max_minutes: float = MAX_NUDGE_GAP_MIN,
     home: str | Path | None = None,
     config: str | Path | None = None,
     table: Sequence[tuple[int, int, str]] | None = None,
     deliver: Callable[..., Any] | None = None,
+    notify: Callable[[str, str], bool] | None = None,
     now: float | None = None,
     state_path: str | Path | None = None,
     events_path: str | Path | None = None,
@@ -3711,15 +3767,20 @@ def rewatch(
     """For a watchdog: wake the lookout ``name`` when nothing runs its ``crowsnest watch``.
 
     ``{"action": ...}`` is ``"absent"`` (no live session of that name: :func:`revive`'s
-    business), ``"watching"``, ``"unknown"`` (the process table could not be read: never
-    a reason to wake anyone), ``"busy"`` (it is working or waiting on its human; a
-    message would derail it, and the next tick asks again), ``"waited"`` (woken less than
-    ``min_minutes`` ago), or ``"woken"`` (``text`` was sent through :func:`tell`; a
-    refusal comes back as ``"refused"`` with the ``reason``). Never raises on a session
-    that is simply not there. ``state_path`` holds the last wake time, in
-    ``data_dir()/rewatch.json`` by default (#177).
+    business), ``"watching"`` (and any nudge record is cleared), ``"unknown"`` (the
+    process table could not be read: never a reason to wake anyone), ``"busy"`` (it is
+    working or waiting on its human; the next tick asks again), ``"waited"`` (inside the
+    backoff gap), ``"declined"`` (the lookout ran :func:`rewatch_decline`), ``"gave_up"``
+    (``max_nudges`` went unanswered; the owner is told once through ``notify``, default
+    ``[guard] notify``, and nobody is woken again) or ``"woken"`` (``text`` was sent
+    through :func:`tell`; a refusal comes back as ``"refused"`` with the ``reason``).
+
+    The gap after the k-th nudge is ``min_minutes * 2**(k-1)``, capped at ``max_minutes``
+    (#629: a lookout that cannot restart its watch was nudged every 30 minutes for days).
+    A decline or a give-up lasts until the watch state changes: a watcher reappears, or
+    the session's pid changes (a restart). ``state_path`` holds the record per name, in
+    ``data_dir()/rewatch.json`` by default (#177); ``{name}`` in ``text`` is the name.
     """
-    import json
     import time
 
     from crowsnest import switchboard
@@ -3732,23 +3793,49 @@ def rewatch(
     rows = _process_table_rows(table)
     if not rows:
         return {"action": "unknown", "name": name, "pid": target.pid}
+    path = Path(state_path) if state_path else data_dir() / "rewatch.json"
+    state = _rewatch_state(path)
     pids = watcher_pids(target.pid, table=rows)
     if pids:
+        if name in state:  # the watch state changed: forget every nudge and decline
+            del state[name]
+            _rewatch_save(path, state)
         return {"action": "watching", "name": name, "pid": target.pid, "watchers": pids}
+    entry = _rewatch_entry(state.get(name))
+    if entry.get("pid") not in (None, target.pid):  # restarted: a fresh start
+        entry = {}
+    if entry.get("declined") is not None:
+        return {
+            "action": "declined",
+            "name": name,
+            "pid": target.pid,
+            "reason": entry["declined"],
+        }
+    count = _num(entry.get("count"), int)
+    when = time.time() if now is None else now
+    gap = min(min_minutes * 2 ** max(count - 1, 0), max_minutes) * 60
+    waiting = bool(count) and when - _num(entry.get("last"), float) < gap
+    if count >= max(max_nudges, 1):
+        if waiting:  # the last nudge gets its full gap to be answered first
+            return {"action": "waited", "name": name, "pid": target.pid}
+        if not entry.get("escalated"):
+            push = notify or _rewatch_notifier(config)
+            body = (
+                f"{name}'s `crowsnest watch` has been down through {count} nudges with no "
+                "answer; the watchdog has stopped nudging. Intents reach it only when "
+                "someone looks. Restart its watch, or run `crowsnest rewatch-decline`."
+            )
+            if push("crowsnest: lookout not watching", body):
+                _rewatch_update(path, name, lambda e: {**e, "escalated": True})
+        return {"action": "gave_up", "name": name, "pid": target.pid, "nudges": count}
     if target.status not in switchboard.TAKES:  # idle, or busy with a background task
         return {"action": "busy", "name": name, "pid": target.pid}
-    when = time.time() if now is None else now
-    path = Path(state_path) if state_path else data_dir() / "rewatch.json"
-    try:
-        last = float(json.loads(path.read_text()).get(name, 0))
-    except (OSError, ValueError, AttributeError):
-        last = 0.0
-    if when - last < min_minutes * 60:
+    if waiting:
         return {"action": "waited", "name": name, "pid": target.pid}
     try:
         tell(
             name,
-            text,
+            text.replace("{name}", name),
             sender="watchdog",
             home=home,
             config=config,
@@ -3757,12 +3844,66 @@ def rewatch(
         )
     except (switchboard.Refused, OSError) as e:
         return {"action": "refused", "name": name, "pid": target.pid, "reason": str(e)}
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({name: when}))
-    except OSError:
-        pass
-    return {"action": "woken", "name": name, "pid": target.pid}
+    # re-read: the lookout may have declined while the message was being delivered
+    _rewatch_update(
+        path,
+        name,
+        lambda e: e
+        if e.get("declined") is not None
+        else {"last": when, "count": count + 1, "pid": target.pid},
+    )
+    return {"action": "woken", "name": name, "pid": target.pid, "nudges": count + 1}
+
+
+def _rewatch_notifier(config) -> Callable[[str, str], bool]:
+    from crowsnest import guard
+    from crowsnest.config import guard_settings
+
+    def push(title: str, body: str) -> bool:
+        try:
+            url = guard_settings(path=config).notify
+        except ValueError:
+            return False
+        return guard.notify(url, title, body, priority="high")
+
+    return push
+
+
+def rewatch_decline(
+    name: str,
+    reason: str,
+    *,
+    home: str | Path | None = None,
+    config: str | Path | None = None,
+    state_path: str | Path | None = None,
+    now: float | None = None,
+) -> dict:
+    """The lookout's answer to a nudge: "I will not restart my watch, because ``reason``".
+
+    Silences :func:`rewatch` for ``name`` until its watch state changes (a watcher runs
+    again, or the session restarts) (#629). ``reason`` is required, so a decline is never
+    a reflex, and is returned by every later ``rewatch`` as ``"declined"``.
+    """
+    import time
+
+    from crowsnest.paths import data_dir
+
+    if not reason.strip():
+        raise ValueError("a decline needs a reason")
+    target = resolve(name, home=home, config=config, exact=True)
+    path = Path(state_path) if state_path else data_dir() / "rewatch.json"
+    why = reason.strip()
+    _rewatch_update(
+        path,
+        name,
+        lambda e: {
+            **e,
+            "declined": why,
+            "declined_at": time.time() if now is None else now,
+            "pid": target.pid,
+        },
+    )
+    return {"action": "declined", "name": name, "pid": target.pid, "reason": why}
 
 
 def _process_table_rows(table):
