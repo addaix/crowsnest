@@ -723,3 +723,49 @@ def test_each_checkout_is_named_as_it_is_begun_even_from_memo(repo, tmp_path):
         ]
         this_run, asked[:] = list(asked), []
     assert this_run == [] and memo  # the second run was answered from the memo
+
+
+def test_a_package_managers_checkout_is_a_tool_root_never_the_home(monkeypatch, tmp_path):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)  # HOME is not read on Windows
+    roots = ownwork.tool_roots()
+    assert os.path.realpath(tmp_path / ".pyenv") in roots
+    assert os.path.realpath(tmp_path) not in roots
+    monkeypatch.setattr(ownwork, "TOOL_HOMES", ("", "."))
+    assert ownwork.tool_roots() == ()
+
+
+def test_in_a_tool_home_an_uncommitted_change_keeps_nothing(repo, tmp_path):
+    (repo / "a.txt").write_text("a tool's own edit\n")
+    work = _work(tmp_path, _tool("Bash", command="echo x >> a.txt"), cwd=repo)
+    assert _found(work, repo)  # outside a tool home it is the session's
+    checkouts = guard._checkouts([str(repo)])
+    found = ownwork.own_unlanded(
+        work,
+        checkouts,
+        since=0.0,
+        git=guard._git,
+        is_landed=lambda r, rev: guard.on_default_branch(r, rev),
+        prs=lambda slug, b: [],
+        not_work=(),
+        tool_homes=[os.path.realpath(repo)],
+    )
+    assert found == []
+
+
+def test_in_a_tool_home_a_commit_of_its_own_still_keeps_the_session(repo, tmp_path):
+    (repo / "b.txt").write_text("a formula bump\n")
+    _git("add", "b.txt", cwd=repo)
+    _git("commit", "-qm", "bump", cwd=repo)
+    work = _work(tmp_path, _tool("Bash", command="git commit -am bump"), cwd=repo)
+    checkouts = guard._checkouts([str(repo)])
+    found = ownwork.own_unlanded(
+        work,
+        checkouts,
+        since=0.0,
+        git=guard._git,
+        is_landed=lambda r, rev: guard.on_default_branch(r, rev),
+        prs=lambda slug, b: [],
+        not_work=(),
+        tool_homes=[os.path.realpath(repo)],
+    )
+    assert found, "an unpushed commit in a tool home was not seen"

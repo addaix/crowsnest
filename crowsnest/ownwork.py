@@ -37,7 +37,9 @@ outcome the landing rules accept. A branch rebased here and not pushed again is 
 that pull request too, when its own change (from where it leaves the default branch) is
 exactly the pull request's own change replayed there (:func:`_same_change`, a tree
 compared, never diff text): closing loses nothing. A checkout under an app's data directory
-(``~/.local/share``) holds the app's runtime state, not a session's work.
+(``~/.local/share``) holds the app's runtime state, not a session's work, and the
+uncommitted state of one a package manager keeps (:data:`TOOL_HOMES`: Homebrew, pyenv)
+is the tool's; a commit there is still checked.
 
 Every doubt keeps: a git call that fails raises (the reaper keeps the session), and a
 pull-request lookup that fails reads as "no pull request", so nothing is credited.
@@ -208,6 +210,23 @@ LAST_WINDOW = 3600.0
 _TOKEN = re.compile(r"""[^\s'"`;|&()<>=]+""")
 
 
+#: Checkouts a package or version manager keeps for itself (Homebrew, pyenv, nvm, ...),
+#: relative to the home folder unless absolute. Their uncommitted state is the tool's,
+#: never a session's work, and ``git status`` over Homebrew's tree outlasted the
+#: reaper's two minutes at a load of 114. Only that status is skipped there: a commit
+#: a session made in one (a tap of its own) is still checked.
+TOOL_HOMES = (
+    "/opt/homebrew",
+    "/usr/local/Homebrew",
+    "/home/linuxbrew/.linuxbrew",
+    ".pyenv",
+    ".nvm",
+    ".rbenv",
+    ".oh-my-zsh",
+    ".rustup",
+)
+
+
 def data_roots() -> tuple[str, ...]:
     """Where apps keep their data: ``$XDG_DATA_HOME``, else ``~/.local/share``. Uncommitted
     state in a checkout under one is an app's store (equerry's verdicts, say), not a
@@ -219,6 +238,14 @@ def data_roots() -> tuple[str, ...]:
     if _under(home, root):
         root = os.path.realpath(Path.home() / ".local" / "share")
     return (root,)
+
+
+def tool_roots() -> tuple[str, ...]:
+    """:data:`TOOL_HOMES` resolved: folders whose checkouts' uncommitted state is a
+    package manager's, never the home folder itself."""
+    home = os.path.realpath(Path.home())
+    tools = (os.path.realpath(Path.home() / t) for t in TOOL_HOMES)
+    return tuple(dict.fromkeys(t for t in tools if t != home))
 
 
 # --------------------------------------------------------------------------------------
@@ -881,6 +908,7 @@ def own_unlanded(
     memo: MutableMapping | None = None,
     not_work: Sequence[str] | None = None,
     step: Callable[[str], None] | None = None,
+    tool_homes: Sequence[str] | None = None,
 ) -> list[str]:
     """Why this session's *own* work in these checkouts is not landed; ``[]`` when all of
     it is, or is held. ``checkouts`` is ``{git common dir: worktree roots it touched}``.
@@ -890,10 +918,13 @@ def own_unlanded(
     ``git(args, cwd=)`` raises when git cannot answer, and so does this (the caller keeps
     the session). ``memo`` carries git and pull-request answers across sessions of one run,
     so a shared checkout is asked once. ``not_work`` are the folders whose checkouts'
-    uncommitted state is an app's data (default :func:`data_roots`).
+    uncommitted state is an app's data (default :func:`data_roots`); ``tool_homes`` those
+    whose uncommitted state is a package manager's (default :func:`tool_roots`), where
+    only ``git status`` is skipped.
     """
     run = _Run(git=git, is_landed=is_landed, prs=prs, memo={} if memo is None else memo)
     roots = data_roots() if not_work is None else tuple(not_work)
+    tools = tool_roots() if tool_homes is None else tuple(tool_homes)
     reasons: list[str] = []
     for common, touched in sorted(checkouts.items()):
         repo = Path(common)
@@ -919,10 +950,11 @@ def own_unlanded(
                 reasons.append(f"{busy[0]} in progress in {wt}")
             if any(_under(wt, r) for r in roots):
                 continue  # an app's data: its state and commits are the app's
-            status = run.ask(["status", "--porcelain", "-z"], cwd=wt)
-            mine = [p for p in _porcelain_paths(status, wt) if work.wrote(p, root=wt)]
-            if mine:
-                reasons.append(f"its own uncommitted change in {wt}: {mine[0]}")
+            if not any(_under(wt, r) for r in tools):  # a package manager's state
+                status = run.ask(["status", "--porcelain", "-z"], cwd=wt)
+                mine = [p for p in _porcelain_paths(status, wt) if work.wrote(p, root=wt)]
+                if mine:
+                    reasons.append(f"its own uncommitted change in {wt}: {mine[0]}")
             branch = branch_of.get(wt, "")
             made = work.ran_in(wt) and (
                 work.committed_in(wt) or any(_under(w, wt) for w in work.written)

@@ -775,7 +775,9 @@ class ReapContext:
     this machine's homes (:func:`_live_parents`; ``live`` is those sessions'
     ``(label, id)`` pairs, which ``close --with-children`` recomputes from as it closes;
     ``live_error`` says why the other homes could not be read, and then every parent
-    an edge names is kept); ``callers`` the
+    an edge names is kept); ``settled`` the ``(label, id)`` of live sessions resting past
+    ``idle_hours`` (:func:`_settled`), which keep no parent: a child idle for a day
+    reports to nobody, and a parent of one stayed open as long as it did; ``callers`` the
     session ids of whoever runs this; ``is_landed`` is :func:`unlanded`'s (ancestry);
     ``prs(slug, branch)`` lists a branch's pull requests, by default
     :func:`crowsnest.ownwork.gh_prs` (squash merges and stated holds, #198); ``memo``
@@ -798,6 +800,7 @@ class ReapContext:
     ledger_verdicts: Mapping[str, Mapping] = field(default_factory=dict)
     parents: frozenset[str] = frozenset()
     live: frozenset[tuple[str, str]] = frozenset()
+    settled: frozenset[tuple[str, str]] = frozenset()
     live_error: str = ""
     callers: frozenset[str] = frozenset()
     argv_of: Callable[[int], list[str] | None] = lambda pid: None
@@ -1277,6 +1280,43 @@ def _live_parents(
     return frozenset(out - {""})
 
 
+def _settled(
+    sessions: Iterable[LiveSession],
+    *,
+    idle_hours: float,
+    now: float,
+    verdicts: Mapping[str, Mapping] | None = None,
+) -> frozenset[tuple[str, str]]:
+    """The ``(label, id)`` of the sessions in ``sessions`` that are resting (``idle``),
+    whose transcript shows a turn ``idle_hours`` or more before ``now``, and whose
+    verdict is not ``needs_you`` (an owner's answer would send it back to work, and its
+    report to its parent): children that keep no parent open. Anything less certain
+    still keeps its parent: a child in a home the run did not read, one busy, waiting or
+    running a command, active within the window, waiting on the owner, or whose
+    transcript shows no turn or cannot be read (:func:`_last_active`'s fallbacks to
+    registry and file times are not used here: a missing transcript would read as
+    idle since then)."""
+    from crowsnest.activity import read_activity
+
+    verdicts = verdicts or {}
+    out = set()
+    for s in sessions:
+        if s.status != "idle":
+            continue
+        if (verdicts.get(s.session_id) or {}).get("group") == "needs_you":
+            continue
+        try:
+            act = read_activity(
+                s.transcript, session_id=s.session_id, cache=_tail_cache()
+            )
+            turn = max(_epoch(act.last_prompt_at), _epoch(act.last_text_at))
+        except Exception:  # noqa: BLE001 -- no turn to date: doubt keeps the parent
+            turn = 0.0
+        if turn and now - turn >= idle_hours * 3600:
+            out.add((s.label, s.session_id))
+    return frozenset(out)
+
+
 def _every_parent(edges: Iterable[Any]) -> frozenset[str]:
     """Every parent an edge names, by name and by id: what is kept on doubt."""
     out: set[str] = set()
@@ -1325,13 +1365,19 @@ def _context(
         for row in rows
         if row.get("session_id") and row.get("status") == "shell"
     ]
+    settled = _settled(
+        sessions, idle_hours=settings.idle_hours, now=time.time(), verdicts=verdicts
+    )
     return ReapContext(
         settings=settings,
         verdicts=verdicts,
         ledger_verdicts=ledger_only_verdicts(shell_rows, ledger_dir=ledgers),
         ledger_dir=Path(ledgers) if ledgers else None,
-        parents=_every_parent(edges) if live_error else _live_parents(edges, live),
+        parents=_every_parent(edges)
+        if live_error
+        else _live_parents(edges, live - settled),
         live=live,
+        settled=settled,
         live_error=live_error,
         callers=frozenset({me["session_id"]} - {""}),
         argv_of=_process_argv,
@@ -2054,10 +2100,14 @@ def archive_context(
     live, live_error = _live_pairs(sessions, config=config)
     edges = list(from_records())
     me = current_session()
+    settled = _settled(sessions, idle_hours=settings.idle_hours, now=time.time())
     return ReapContext(
         settings=settings,
-        parents=_every_parent(edges) if live_error else _live_parents(edges, live),
+        parents=_every_parent(edges)
+        if live_error
+        else _live_parents(edges, live - settled),
         live=live,
+        settled=settled,
         live_error=live_error,
         callers=frozenset({me["session_id"]} - {""}),
         argv_of=_process_argv,
@@ -2343,7 +2393,11 @@ def _close_with_children(
         # has stays live. Unread homes (``live_error``): every parent stays.
         now = ctx
         if not ctx.live_error:
-            live = {(label, sid) for label, sid in started if sid not in shut}
+            live = {
+                (label, sid)
+                for label, sid in started
+                if sid not in shut and (label, sid) not in ctx.settled
+            }
             now = replace(
                 ctx,
                 parents=(ctx.parents - _every_parent(found)) | _live_parents(found, live),
