@@ -726,7 +726,7 @@ def test_each_checkout_is_named_as_it_is_begun_even_from_memo(repo, tmp_path):
 
 
 def test_a_package_managers_checkout_is_a_tool_root_never_the_home(monkeypatch, tmp_path):
-    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)  # HOME is not read on Windows
     roots = ownwork.tool_roots()
     assert os.path.realpath(tmp_path / ".pyenv") in roots
     assert os.path.realpath(tmp_path) not in roots
