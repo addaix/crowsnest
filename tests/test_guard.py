@@ -2128,6 +2128,13 @@ def _rewatch(tmp_path, home, table, sent, **kw):
     )
 
 
+def _rewatch_with(tmp_path, home, table, deliver):
+    return tools.rewatch(
+        "cn-tw", home=home, table=table, deliver=deliver, now=0.0,
+        state_path=tmp_path / "rewatch.json", events_path=tmp_path / "events.jsonl",
+    )
+
+
 def test_rewatch_leaves_a_watching_lookout_alone(tmp_path):
     home, sent = _lookout(tmp_path), []
     me = os.getpid()
@@ -2146,6 +2153,129 @@ def test_rewatch_wakes_an_idle_lookout_with_no_watcher_once(tmp_path, monkeypatc
     assert len(sent) == 1
     assert _rewatch(tmp_path, home, table, sent, now=10_060.0)["action"] == "waited"
     assert len(sent) == 1
+    assert _rewatch(tmp_path, home, table, sent, now=10_000.0 + 3600)["action"] == "woken"
+
+
+def _down(monkeypatch):
+    from crowsnest import switchboard
+
+    monkeypatch.setattr(switchboard, "same_process", lambda s: True)
+    return [(os.getpid(), 1, "claude")]
+
+
+def test_rewatch_backs_off_then_gives_up_and_tells_the_owner_once(tmp_path, monkeypatch):
+    """#629: 60 identical nudges in two days; now the gap doubles, then one push, then silence."""
+    home, sent, pushed = _lookout(tmp_path), [], []
+    table = _down(monkeypatch)
+    kw = dict(notify=lambda t, b: pushed.append(t) or True, min_minutes=30, max_nudges=3)
+    t, woken = 0.0, []
+    for _ in range(500):  # a day and a half of 5-minute ticks
+        got = _rewatch(tmp_path, home, table, sent, now=t, **kw)
+        if got["action"] == "woken":
+            woken.append(t)
+        t += 300
+    assert woken == [0.0, 1800.0, 5400.0]  # then the last nudge gets its 2h gap before the push  # gaps 30 and 60 minutes: they double
+    assert len(sent) == 3 and "rewatch-decline cn-tw" in sent[0]
+    assert pushed == ["crowsnest: lookout not watching"]  # escalated exactly once
+    assert got["action"] == "gave_up"
+
+
+def test_rewatch_last_nudge_gets_its_gap_before_the_push(tmp_path, monkeypatch):
+    home, sent, pushed = _lookout(tmp_path), [], []
+    table = _down(monkeypatch)
+    kw = dict(notify=lambda t, b: pushed.append(t) or True, min_minutes=30, max_nudges=1)
+    _rewatch(tmp_path, home, table, sent, now=0.0, **kw)
+    assert _rewatch(tmp_path, home, table, sent, now=300.0, **kw)["action"] == "waited"
+    assert pushed == []
+    assert _rewatch(tmp_path, home, table, sent, now=1800.0, **kw)["action"] == "gave_up"
+    assert len(pushed) == 1
+
+
+def test_rewatch_decline_during_delivery_is_not_overwritten(tmp_path, monkeypatch):
+    home = _lookout(tmp_path)
+    table = _down(monkeypatch)
+    state = tmp_path / "rewatch.json"
+    deliver = lambda session, text: tools.rewatch_decline(  # noqa: E731
+        "cn-tw", "no", home=home, state_path=state
+    )
+    _rewatch_with(tmp_path, home, table, deliver)
+    assert _rewatch(tmp_path, home, table, [], now=1e9)["action"] == "declined"
+
+
+def test_rewatch_malformed_state_does_not_crash(tmp_path, monkeypatch):
+    home, sent = _lookout(tmp_path), []
+    table = _down(monkeypatch)
+    (tmp_path / "rewatch.json").write_text('{"cn-tw": {"count": "x", "last": null}}')
+    assert _rewatch(tmp_path, home, table, sent, now=5.0)["action"] == "woken"
+
+
+def test_rewatch_decline_cli_takes_the_flag_the_nudge_names(tmp_path):
+    import subprocess, sys
+
+    out = subprocess.run(
+        [sys.executable, "-m", "crowsnest", "rewatch-decline", "--help"],
+        capture_output=True, text=True,
+    )
+    assert "--reason" in out.stdout, out.stdout + out.stderr
+
+
+def test_rewatch_gap_is_capped(tmp_path, monkeypatch):
+    home, sent = _lookout(tmp_path), []
+    table = _down(monkeypatch)
+    kw = dict(min_minutes=30, max_minutes=60, max_nudges=9, notify=lambda t, b: True)
+    times = []
+    for minute in range(0, 600, 10):
+        if _rewatch(tmp_path, home, table, sent, now=minute * 60.0, **kw)["action"] == "woken":
+            times.append(minute)
+    assert times[:4] == [0, 30, 90, 150]  # 30, 60, then capped at 60
+
+
+def test_rewatch_a_failed_push_is_retried_next_tick(tmp_path, monkeypatch):
+    home, sent, tries = _lookout(tmp_path), [], []
+    table = _down(monkeypatch)
+    kw = dict(max_nudges=1, notify=lambda t, b: tries.append(1) or len(tries) > 1)
+    _rewatch(tmp_path, home, table, sent, now=0.0, **kw)
+    for t in (1800.0, 1801.0, 1802.0):
+        _rewatch(tmp_path, home, table, sent, now=t, **kw)
+    assert len(tries) == 2 and len(sent) == 1
+
+
+def test_rewatch_decline_silences_until_the_watch_state_changes(tmp_path, monkeypatch):
+    home, sent = _lookout(tmp_path), []
+    table = _down(monkeypatch)
+    state = tmp_path / "rewatch.json"
+    assert _rewatch(tmp_path, home, table, sent, now=0.0)["action"] == "woken"
+    with pytest.raises(ValueError):
+        tools.rewatch_decline("cn-tw", "  ", home=home, state_path=state)
+    tools.rewatch_decline("cn-tw", "reaper: only if asked", home=home, state_path=state)
+    for t in (4000.0, 90_000.0):
+        got = _rewatch(tmp_path, home, table, sent, now=t)
+        assert got["action"] == "declined" and "only if asked" in got["reason"]
+    assert len(sent) == 1
+    me = os.getpid()  # the watch comes back: the record is cleared
+    up = [(me, 1, "claude"), (51, me, "crowsnest watch")]
+    assert _rewatch(tmp_path, home, up, sent)["action"] == "watching"
+    assert _rewatch(tmp_path, home, table, sent, now=100_000.0)["action"] == "woken"
+
+
+def test_rewatch_a_restarted_session_is_nudged_afresh(tmp_path, monkeypatch):
+    home, sent = _lookout(tmp_path), []
+    table = _down(monkeypatch)
+    state = tmp_path / "rewatch.json"
+    tools.rewatch_decline("cn-tw", "no", home=home, state_path=state)
+    import json
+
+    data = json.loads(state.read_text())
+    data["cn-tw"]["pid"] = 1  # recorded against another process
+    state.write_text(json.dumps(data))
+    assert _rewatch(tmp_path, home, table, sent, now=0.0)["action"] == "woken"
+
+
+def test_rewatch_reads_the_old_state_file(tmp_path, monkeypatch):
+    home, sent = _lookout(tmp_path), []
+    table = _down(monkeypatch)
+    (tmp_path / "rewatch.json").write_text('{"cn-tw": 10000.0}')
+    assert _rewatch(tmp_path, home, table, sent, now=10_060.0)["action"] == "waited"
     assert _rewatch(tmp_path, home, table, sent, now=10_000.0 + 3600)["action"] == "woken"
 
 
