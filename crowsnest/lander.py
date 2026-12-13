@@ -519,19 +519,22 @@ def quiet_limit_s(settings: LanderSettings) -> float:
 _GATE_ATTRS = ("validator_fingerprint", "component_local", "made_for")
 
 
-def _watched(validate: Callable, progress: _Progress) -> Callable:
-    """``validate``, noting progress as each run starts and ends, with the attributes
-    mergeset reads kept (its fingerprint, so cached results are still reused). Its
-    ``narrow`` is kept too, and every narrowed check it returns is watched in turn: a
-    shrink runs several of them back to back (#569 review 3)."""
+def _around(
+    validate: Callable, *, before: Callable[[], None], after: Callable[[], None]
+) -> Callable:
+    """``validate`` with ``before()`` called as each run starts and ``after()`` as it
+    ends (also when it raises), keeping the attributes mergeset reads (its fingerprint,
+    so cached results are still reused). Its ``narrow`` is kept too, and every narrowed
+    check it returns is wrapped in turn: a shrink runs several of them back to back
+    (#569 review 3)."""
     import functools
 
     def run(*args, **kwargs):
-        progress.touch()
+        before()
         try:
             return validate(*args, **kwargs)
         finally:
-            progress.touch()
+            after()
 
     functools.update_wrapper(run, validate)
     for name in _GATE_ATTRS:
@@ -542,11 +545,82 @@ def _watched(validate: Callable, progress: _Progress) -> Callable:
 
         def narrowed(*args, **kwargs):
             check = narrow(*args, **kwargs)
-            return check if check is None else _watched(check, progress)
+            return check if check is None else _around(check, before=before, after=after)
 
         functools.update_wrapper(narrowed, narrow)
         run.narrow = narrowed  # type: ignore[attr-defined]
     return run
+
+
+def _watched(validate: Callable, progress: _Progress) -> Callable:
+    """``validate``, noting progress as each run starts and ends (:func:`_around`)."""
+    return _around(validate, before=progress.touch, after=progress.touch)
+
+
+class GateDeferred(Exception):
+    """A gate run the tick will not start: the machine is loaded, or the tick's time is
+    spent. The tick ends ``waiting`` before anything lands, and the batch is gated again
+    on a later tick."""
+
+    def __init__(self, why: str, waiting_on: str):
+        super().__init__(why)
+        self.why = why
+        self.waiting_on = waiting_on
+
+
+def tick_budget_s(settings: LanderSettings) -> float:
+    """How long one tick may keep starting gate runs: ``tick_minutes``, else every
+    evaluation it may spend at ``timeout_minutes`` each (``max_evaluations + 1`` runs),
+    so by default only the load defers a tick. A budget shorter than the runs a batch
+    needs would defer it every tick and start again from scratch (the red-base search
+    and narrowed runs keep no log between ticks).
+
+    >>> tick_budget_s(LanderSettings()) / 60
+    840.0
+    >>> tick_budget_s(LanderSettings(tick_minutes=45)) / 60
+    45.0
+    """
+    return (
+        settings.tick_minutes or settings.timeout_minutes * (settings.max_evaluations + 1)
+    ) * 60
+
+
+def _paced(
+    validate: Callable,
+    *,
+    settings: LanderSettings,
+    load: Callable[[], float],
+    started: float,
+    clock: Callable[[], float] = time.monotonic,
+) -> Callable:
+    """``validate``, refusing to start a run (:class:`GateDeferred`) once the tick has
+    spent :func:`tick_budget_s` since ``started``, or while the load is above
+    ``max_load`` (0: off). Checked before *every* run, not only when the tick starts: a
+    tick gates up to ``max_evaluations`` sets, each up to ``timeout_minutes``, and on a
+    loaded machine one ran for hours while the load rose past 100. A run already
+    started is never stopped here (its own timeout bounds it), so a tick ends within
+    its budget plus one run, a run being up to ``retries + 1`` attempts of
+    ``timeout_minutes``. The landing step's recheck is not paced."""
+
+    def before() -> None:
+        spent = clock() - started
+        budget = tick_budget_s(settings)
+        if spent >= budget:
+            raise GateDeferred(
+                f"the tick spent {spent / 60:.0f} of its {budget / 60:.0f} minutes; "
+                "the batch is gated again next tick",
+                "the next tick (this one used its time)",
+            )
+        if settings.max_load:
+            now_load = load()
+            if now_load > settings.max_load:
+                raise GateDeferred(
+                    f"the load rose to {now_load:.0f} during the tick (above "
+                    f"{settings.max_load:.0f}); the batch is gated again next tick",
+                    f"the machine's load to fall under {settings.max_load:.0f}",
+                )
+
+    return _around(validate, before=before, after=lambda: None)
 
 
 @contextmanager
@@ -1181,6 +1255,10 @@ def _check_settings(repo: str, settings: LanderSettings) -> str:
         return f'[lander."{repo}"] retries must be 0 or more'
     if settings.batch < 1 or settings.max_evaluations < 1:
         return f'[lander."{repo}"] batch and max_evaluations must be at least 1'
+    if settings.tick_minutes < 0 or settings.timeout_minutes <= 0:
+        return (
+            f'[lander."{repo}"] timeout_minutes must be above 0, tick_minutes 0 or more'
+        )
     return ""
 
 
@@ -1312,7 +1390,22 @@ def tick(
                     publish=publish,
                     dry_run=dry_run,
                     progress=progress,
+                    started=started,
                 )
+    except GateDeferred as stop:
+        # Raised before anything landed; leaving the `with` released the tick lock.
+        _append_run(
+            folder,
+            {
+                "at": _iso(now),
+                "repo": repo,
+                "members": [c["id"] for c in result.get("batch", [])],
+                "outcome": "deferred",
+                "why": stop.why,
+                "dry_run": dry_run,
+            },
+        )
+        return finish("waiting", stop.waiting_on, note=stop.why)
     except Exception as exc:  # noqa: BLE001 -- a timer must survive one bad tick; the status says why
         return finish("error", note=f"{type(exc).__name__}: {exc}")
 
@@ -1414,7 +1507,9 @@ def _tick_locked(
     publish,
     dry_run=False,
     progress: _Progress | None = None,
+    started: float | None = None,
 ):
+    started = time.monotonic() if started is None else started
     checkout = os.path.expanduser(settings.checkout)
     default = forge.default_branch()
     ready = _collect(
@@ -1474,11 +1569,17 @@ def _tick_locked(
         persistent_worktree(checkout, base_sha, worktree)
     if analyze is None:
         from mergeset import analyze
+
+    def paced(gate: Callable) -> Callable:
+        return _paced(gate, settings=settings, load=load, started=started)
+
+    gate = validate or _default_validate(settings)
+    # The landing step's recheck of a rebased tree is not paced: by then the analysis
+    # has usually spent the budget, and a refused recheck would land nothing.
+    unpaced = _watched(gate, progress) if progress else gate
     common = {
         "base": base_sha,
-        "validate": _watched(validate or _default_validate(settings), progress)
-        if progress
-        else validate or _default_validate(settings),
+        "validate": _watched(paced(gate), progress) if progress else paced(gate),
         "base_failure": "report",
         "narrow_to_failing": bool(settings.narrow),
         "use_ci_status": False,
@@ -1519,7 +1620,7 @@ def _tick_locked(
         ]
         # A failing candidate proves nothing here, so a flake costs only a missed fix:
         # no reruns, which would double the cost of every candidate that fails.
-        once = validate or _default_validate(replace(settings, retries=0))
+        once = paced(validate or _default_validate(replace(settings, retries=0)))
         if progress:
             once = _watched(once, progress)
         mend = None
@@ -1615,7 +1716,7 @@ def _tick_locked(
             result=result,
             folder=folder,
             now=now,
-            recheck=common["validate"],
+            recheck=unpaced,
             worktree=worktree,
         )
     unproven_alone = False
