@@ -37,7 +37,8 @@ outcome the landing rules accept. A branch rebased here and not pushed again is 
 that pull request too, when its own change (from where it leaves the default branch) is
 exactly the pull request's own change replayed there (:func:`_same_change`, a tree
 compared, never diff text): closing loses nothing. A checkout under an app's data directory
-(``~/.local/share``) holds the app's runtime state, not a session's work.
+(``~/.local/share``) holds the app's runtime state, and one a package manager keeps
+(:data:`TOOL_HOMES`: Homebrew, pyenv) the tool's: neither is a session's work.
 
 Every doubt keeps: a git call that fails raises (the reaper keeps the session), and a
 pull-request lookup that fails reads as "no pull request", so nothing is credited.
@@ -208,17 +209,35 @@ LAST_WINDOW = 3600.0
 _TOKEN = re.compile(r"""[^\s'"`;|&()<>=]+""")
 
 
+#: Checkouts a package or version manager keeps for itself (Homebrew, pyenv, nvm, ...),
+#: relative to the home folder unless absolute. Their uncommitted state is the tool's,
+#: never a session's work, and ``git status`` over Homebrew's tree outlasted the
+#: reaper's two minutes at a load of 114.
+TOOL_HOMES = (
+    "/opt/homebrew",
+    "/usr/local/Homebrew",
+    "/home/linuxbrew/.linuxbrew",
+    ".pyenv",
+    ".nvm",
+    ".rbenv",
+    ".oh-my-zsh",
+    ".rustup",
+)
+
+
 def data_roots() -> tuple[str, ...]:
-    """Where apps keep their data: ``$XDG_DATA_HOME``, else ``~/.local/share``. Uncommitted
-    state in a checkout under one is an app's store (equerry's verdicts, say), not a
-    session's work. An ``$XDG_DATA_HOME`` that holds the home folder is ignored."""
+    """Folders whose checkouts' uncommitted state is not a session's work: where apps
+    keep their data (``$XDG_DATA_HOME``, else ``~/.local/share``: equerry's verdicts,
+    say) and the :data:`TOOL_HOMES` package managers keep. An ``$XDG_DATA_HOME`` that
+    holds the home folder is ignored."""
     home = os.path.realpath(Path.home())
     root = os.path.realpath(
         os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share"
     )
     if _under(home, root):
         root = os.path.realpath(Path.home() / ".local" / "share")
-    return (root,)
+    tools = tuple(os.path.realpath(Path.home() / t) for t in TOOL_HOMES)
+    return (root, *dict.fromkeys(t for t in tools if t != home))
 
 
 # --------------------------------------------------------------------------------------

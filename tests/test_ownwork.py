@@ -723,3 +723,18 @@ def test_each_checkout_is_named_as_it_is_begun_even_from_memo(repo, tmp_path):
         ]
         this_run, asked[:] = list(asked), []
     assert this_run == [] and memo  # the second run was answered from the memo
+
+
+def test_a_package_managers_checkout_is_never_a_sessions_work(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    roots = ownwork.data_roots()
+    assert os.path.realpath(tmp_path / ".pyenv") in roots
+    assert "/opt/homebrew" in roots or os.path.realpath("/opt/homebrew") in roots
+    assert os.path.realpath(tmp_path) not in roots  # the home folder never is
+
+
+def test_tool_homes_never_name_the_home_folder_itself(monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setattr(ownwork, "TOOL_HOMES", ("", "."))
+    assert os.path.realpath(tmp_path) not in ownwork.data_roots()

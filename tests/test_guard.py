@@ -3819,3 +3819,98 @@ def test_the_tick_line_names_two_runners(monkeypatch):
         cli.tools, "guard_tick", lambda **k: {**out, "double_runner_pushed": True}
     )
     assert "  two runners, pushed: two of them" in cli.guard_tick().splitlines()
+
+
+# --------------------------------------- a child resting past the window keeps no parent
+
+
+def _edge(parent, child):
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        parent=parent, parent_session_id=f"id-{parent}", child=child, child_session_id=""
+    )
+
+
+def _parents_seen(monkeypatch, tmp_path, sessions, edges):
+    from crowsnest import tools
+
+    monkeypatch.setattr(tools, "triage", lambda **kw: {"groups": {}})
+    monkeypatch.setattr(tools, "_configured_ledgers", lambda *a, **kw: tmp_path)
+    pairs = frozenset((s.label, s.session_id) for s in sessions)
+    monkeypatch.setattr(guard, "_live_pairs", lambda *a, **kw: (pairs, ""))
+    monkeypatch.setattr("crowsnest.lineage.from_records", lambda *a, **kw: edges)
+    return guard._context(
+        settings=GuardSettings(),
+        home=None,
+        config=None,
+        sessions=sessions,
+        peek=lambda s: None,
+    )
+
+
+def test_a_child_resting_past_the_window_no_longer_keeps_its_parent(
+    repo, tmp_path, monkeypatch
+):
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    child = _worker(repo, tmp_path, 2, name="kid")  # last active 2026-01-01
+    ctx = _parents_seen(monkeypatch, tmp_path, [mgr, child], [_edge("mgr", "kid")])
+    assert ("kid", child.session_id) in ctx.settled
+    assert guard.check_protected(mgr, ctx) is None
+
+
+@pytest.mark.parametrize("status", ["busy", "waiting", "shell"])
+def test_a_child_at_work_still_keeps_its_parent(repo, tmp_path, monkeypatch, status):
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    child = _worker(repo, tmp_path, 2, name="kid", status=status)
+    ctx = _parents_seen(monkeypatch, tmp_path, [mgr, child], [_edge("mgr", "kid")])
+    assert ("kid", child.session_id) not in ctx.settled
+    assert guard.check_protected(mgr, ctx) == "it spawned a session that is still alive"
+
+
+def test_a_child_active_within_the_window_still_keeps_its_parent(
+    repo, tmp_path, monkeypatch
+):
+    from datetime import datetime, timezone
+
+    from fixtures import assistant
+
+    recent = datetime.fromtimestamp(time.time() - 3600, timezone.utc).isoformat()
+    t = _transcript(tmp_path / "recent", [assistant("on it", at=recent)])
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    child = _session(2, name="kid", cwd=str(repo), transcript=str(t))
+    ctx = _parents_seen(monkeypatch, tmp_path, [mgr, child], [_edge("mgr", "kid")])
+    assert ("kid", child.session_id) not in ctx.settled
+    assert guard.check_protected(mgr, ctx) == "it spawned a session that is still alive"
+
+
+def test_a_child_whose_transcript_cannot_be_read_keeps_its_parent(
+    repo, tmp_path, monkeypatch
+):
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    child = _session(2, name="kid", transcript=str(tmp_path / "gone.jsonl"))
+    ctx = _parents_seen(monkeypatch, tmp_path, [mgr, child], [_edge("mgr", "kid")])
+    assert guard.check_protected(mgr, ctx) == "it spawned a session that is still alive"
+
+
+def test_a_child_in_a_home_the_run_did_not_read_keeps_its_parent(
+    repo, tmp_path, monkeypatch
+):
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    from crowsnest import tools
+
+    monkeypatch.setattr(tools, "triage", lambda **kw: {"groups": {}})
+    monkeypatch.setattr(tools, "_configured_ledgers", lambda *a, **kw: tmp_path)
+    live = frozenset({("mgr", mgr.session_id), ("kid", "far-id")})  # kid: another home
+    monkeypatch.setattr(guard, "_live_pairs", lambda *a, **kw: (live, ""))
+    monkeypatch.setattr(
+        "crowsnest.lineage.from_records", lambda *a, **kw: [_edge("mgr", "kid")]
+    )
+    ctx = guard._context(
+        settings=GuardSettings(),
+        home=None,
+        config=None,
+        sessions=[mgr],
+        peek=lambda s: None,
+    )
+    assert guard.check_protected(mgr, ctx) == "it spawned a session that is still alive"
