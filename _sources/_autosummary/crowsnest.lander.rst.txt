@@ -47,6 +47,7 @@ crowsnest.lander
       stacks_of
       switch
       tick
+      tick_budget_s
       tree_of
       why_dropped
    
@@ -62,6 +63,7 @@ crowsnest.lander
 
    .. autosummary::
    
+      GateDeferred
       LanderError
       Unreproducible
    

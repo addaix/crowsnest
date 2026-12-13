@@ -111,6 +111,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`stacks_of`](#crowsnest.lander.stacks_of)(ready, \*, default)                     | `ready` grouped into stacks, parents first; a change based on a branch that is neither `default` nor a ready change's is left out (it waits for its parent).                                           |
 | [`switch`](#crowsnest.lander.switch)(repo, on, \*[, forge, tell])               | Turn `repo`'s lander on or off: one variable on the repository.                                                                                                                                        |
 | [`tick`](#crowsnest.lander.tick)(repo, \*[, settings, forge, analyze, ...])   | One pass of the lander over `repo`: collect, validate one batch, land, reply.                                                                                                                          |
+| [`tick_budget_s`](#crowsnest.lander.tick_budget_s)(settings)                           | How long one tick may keep starting gate runs: `tick_minutes`, else every evaluation it may spend at `timeout_minutes` each (`max_evaluations + 1` runs), so by default only the load defers a tick.   |
 | [`tree_of`](#crowsnest.lander.tree_of)(checkout, ref)                            | The tree object id of `ref` in `checkout`.                                                                                                                                                             |
 | [`why_dropped`](#crowsnest.lander.why_dropped)(change_id, analysis, \*[, ...])       | Why mergeset kept `change_id` out, in one sentence, or `''` when it was not proven bad against what landed: then the change stays queued.                                                              |
 
@@ -123,9 +124,10 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 
 ### Exceptions
 
-| [`LanderError`](#crowsnest.lander.LanderError)                    | A forge or git call failed in a way the tick must not paper over.                                                          |
-|---------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| [`Unreproducible`](#crowsnest.lander.Unreproducible)(change_id, why) | Landing the tips one squash at a time would not give the validated tree; `change_id` is the change at which it goes wrong. |
+| [`GateDeferred`](#crowsnest.lander.GateDeferred)(why, waiting_on)   | A gate run the tick will not start: the machine is loaded, or the tick's time is spent.                                    |
+|----------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
+| [`LanderError`](#crowsnest.lander.LanderError)                     | A forge or git call failed in a way the tick must not paper over.                                                          |
+| [`Unreproducible`](#crowsnest.lander.Unreproducible)(change_id, why)  | Landing the tips one squash at a time would not give the validated tree; `change_id` is the change at which it goes wrong. |
 
 ### crowsnest.lander.BASE_TRUST_HOURS *= 12.0*
 
@@ -164,6 +166,14 @@ The pull requests in `only` if any, else the forge’s queue for `label`.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### *exception* crowsnest.lander.GateDeferred(why, waiting_on)
+
+Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
+
+A gate run the tick will not start: the machine is loaded, or the tick’s time is
+spent. The tick ends `waiting` before anything lands, and the batch is gated again
+on a later tick.
 
 ### *class* crowsnest.lander.GhForge(repo, run=<function \_run>)
 
@@ -602,6 +612,24 @@ alone; it also runs on a repository that is not enrolled, over the PRs in `only`
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.lander.tick_budget_s(settings)
+
+How long one tick may keep starting gate runs: `tick_minutes`, else every
+evaluation it may spend at `timeout_minutes` each (`max_evaluations + 1` runs),
+so by default only the load defers a tick. A budget shorter than the runs a batch
+needs would defer it every tick and start again from scratch (the red-base search
+and narrowed runs keep no log between ticks).
+
+```pycon
+>>> tick_budget_s(LanderSettings()) / 60
+840.0
+>>> tick_budget_s(LanderSettings(tick_minutes=45)) / 60
+45.0
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
 ### crowsnest.lander.tree_of(checkout, ref)
 
