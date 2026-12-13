@@ -3914,3 +3914,26 @@ def test_a_child_in_a_home_the_run_did_not_read_keeps_its_parent(
         peek=lambda s: None,
     )
     assert guard.check_protected(mgr, ctx) == "it spawned a session that is still alive"
+
+
+def test_a_child_whose_transcript_shows_no_turn_keeps_its_parent(
+    repo, tmp_path, monkeypatch
+):
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    t = _transcript(
+        tmp_path / "noturn",
+        [{"type": "system", "timestamp": "2026-01-01T00:00:00Z"}],
+        asked=False,
+    )
+    child = _session(2, name="kid", transcript=str(t), status_since=1.0)
+    ctx = _parents_seen(monkeypatch, tmp_path, [mgr, child], [_edge("mgr", "kid")])
+    assert ("kid", child.session_id) not in ctx.settled
+    assert guard.check_protected(mgr, ctx) == "it spawned a session that is still alive"
+
+
+def test_a_child_waiting_on_the_owner_keeps_its_parent(repo, tmp_path):
+    child = _worker(repo, tmp_path, 2, name="kid")
+    now = time.time()
+    assert guard._settled([child], idle_hours=24, now=now)
+    waiting = {child.session_id: {"group": "needs_you"}}
+    assert not guard._settled([child], idle_hours=24, now=now, verdicts=waiting)

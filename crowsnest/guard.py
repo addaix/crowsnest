@@ -1281,22 +1281,38 @@ def _live_parents(
 
 
 def _settled(
-    sessions: Iterable[LiveSession], *, idle_hours: float, now: float
+    sessions: Iterable[LiveSession],
+    *,
+    idle_hours: float,
+    now: float,
+    verdicts: Mapping[str, Mapping] | None = None,
 ) -> frozenset[tuple[str, str]]:
-    """The ``(label, id)`` of the sessions in ``sessions`` that are resting (``idle``)
-    and were last active ``idle_hours`` or more before ``now``: children that keep no
-    parent open. Only sessions the run can read count; a child in a home it did not
-    read, busy, waiting, running a command, active within the window, or whose
-    transcript cannot be read (it then reads as active now) still keeps its parent."""
+    """The ``(label, id)`` of the sessions in ``sessions`` that are resting (``idle``),
+    whose transcript shows a turn ``idle_hours`` or more before ``now``, and whose
+    verdict is not ``needs_you`` (an owner's answer would send it back to work, and its
+    report to its parent): children that keep no parent open. Anything less certain
+    still keeps its parent: a child in a home the run did not read, one busy, waiting or
+    running a command, active within the window, waiting on the owner, or whose
+    transcript shows no turn or cannot be read (:func:`_last_active`'s fallbacks to
+    registry and file times are not used here: a missing transcript would read as
+    idle since then)."""
+    from crowsnest.activity import read_activity
+
+    verdicts = verdicts or {}
     out = set()
     for s in sessions:
         if s.status != "idle":
             continue
+        if (verdicts.get(s.session_id) or {}).get("group") == "needs_you":
+            continue
         try:
-            quiet = now - _last_active(s)
-        except Exception:  # noqa: BLE001 -- read as active now: doubt keeps the parent
-            quiet = 0.0
-        if quiet >= idle_hours * 3600:
+            act = read_activity(
+                s.transcript, session_id=s.session_id, cache=_tail_cache()
+            )
+            turn = max(_epoch(act.last_prompt_at), _epoch(act.last_text_at))
+        except Exception:  # noqa: BLE001 -- no turn to date: doubt keeps the parent
+            turn = 0.0
+        if turn and now - turn >= idle_hours * 3600:
             out.add((s.label, s.session_id))
     return frozenset(out)
 
@@ -1349,7 +1365,9 @@ def _context(
         for row in rows
         if row.get("session_id") and row.get("status") == "shell"
     ]
-    settled = _settled(sessions, idle_hours=settings.idle_hours, now=time.time())
+    settled = _settled(
+        sessions, idle_hours=settings.idle_hours, now=time.time(), verdicts=verdicts
+    )
     return ReapContext(
         settings=settings,
         verdicts=verdicts,
