@@ -3937,3 +3937,17 @@ def test_a_child_waiting_on_the_owner_keeps_its_parent(repo, tmp_path):
     assert guard._settled([child], idle_hours=24, now=now)
     waiting = {child.session_id: {"group": "needs_you"}}
     assert not guard._settled([child], idle_hours=24, now=now, verdicts=waiting)
+
+
+def test_checkouts_skip_other_apps_data_without_touching_it(tmp_path, monkeypatch):
+    """A transcript that names a path in another app's container must not lead to a
+    ``git`` run (or a ``stat``) there: macOS answers with a consent prompt that blocks
+    the unattended job (the "python3.12 would like to access data from other apps" case)."""
+    home = tmp_path / "home"
+    container = home / "Library" / "Containers" / "com.example.app" / "Data"
+    container.mkdir(parents=True)
+    monkeypatch.setattr(guard.Path, "home", classmethod(lambda cls: home))
+    calls = []
+    monkeypatch.setattr(guard, "_git", lambda args, *, cwd: calls.append(cwd) or "")
+    assert guard._checkouts([str(container), str(container / "gone" / "file")]) == {}
+    assert calls == []
