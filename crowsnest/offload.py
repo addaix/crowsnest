@@ -20,12 +20,12 @@ machine to test.
 
 from __future__ import annotations
 
+import os
 import shlex
 import subprocess
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from pathlib import Path
 
 #: What a box runs to report its load: the 1-, 5- and 15-minute averages, then its cores.
 #: Python, so it reads the same on Linux and macOS (``/proc/loadavg`` is Linux only).
@@ -82,10 +82,14 @@ def box_path(path: str, paths: Sequence[tuple[str, str]]) -> str:
     >>> box_path('/a/b', [('/', '/srv')])
     '/srv/a/b'
     """
-    here = str(Path(path).expanduser())
+
+    def posix(p: str) -> str:  # a folder as a string of `/`-joined parts, ~ expanded
+        return os.path.expanduser(p).replace("\\", "/")
+
+    here = posix(path)
     best, found = None, ""
     for local, there in paths:
-        local = str(Path(local).expanduser()).rstrip("/") or "/"
+        local = posix(local).rstrip("/") or "/"
         inside = here == local or here.startswith(local.rstrip("/") + "/")
         if inside and (best is None or len(local) > len(best)):
             rest = here[len(local) :].lstrip("/")

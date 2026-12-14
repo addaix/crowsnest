@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json as _json
 import os as _os
+import posixpath
 import sys
 import warnings
 from collections.abc import Mapping, Sequence
@@ -2820,7 +2821,10 @@ def spawn(
             name,
             cwd=cwd,
             prompt=prompt,
-            add_dirs=[str(Path(cwd).expanduser() / d) for d in _dir_list(add_dirs)],
+            add_dirs=[  # against --cwd, as a local spawn reads them
+                posixpath.join(_os.path.expanduser(cwd), _os.path.expanduser(d))
+                for d in _dir_list(add_dirs)
+            ],
             wait=wait,
             options=[
                 f"--model={chosen}",
@@ -2926,6 +2930,7 @@ def _box_with_room(cwd: str = "", *, local_load=None, read=None) -> dict | None:
     except Exception:  # noqa: BLE001 -- advice, never a reason to fail a spawn
         return None
     folders = {
+        _os.path.expanduser(cwd),
         str(Path(cwd).expanduser().absolute()),
         str(Path(cwd).expanduser().resolve()),
     }
@@ -2959,7 +2964,11 @@ def _spawn_on_box(
     def mapped(folder: str) -> str:
         """``folder`` as a path ``box.where`` places (as given, else resolved), or ``''``."""
         here = Path(folder).expanduser()
-        for form in (str(here.absolute()), str(here.resolve())):
+        for form in (
+            _os.path.expanduser(folder),
+            str(here.absolute()),
+            str(here.resolve()),
+        ):
             if box.where(form):
                 return form
         return ""
