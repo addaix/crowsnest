@@ -91,6 +91,10 @@ FIGURES = ("load", "memory", "swap", "disk", "bin", "queues")
 #: How many closes the page lists.
 CLOSED_KEPT = 20
 
+#: Minutes between two tries of a load handover that did not reach its handler (#635):
+#: each try reads every box over ssh, on a box that is already overloaded.
+HANDOVER_RETRY_MINUTES = 15.0
+
 #: The figures whose pushed crossing runs the close pass early: closing sessions frees
 #: memory (and, slowly, swap) and the bin's and the disk's space.
 EARLY_PASS = ("memory", "swap", "disk", "bin")
@@ -989,6 +993,7 @@ _STATE_SHAPES = {
     "writes_window": list,
     "free_history": list,
     "beacon": dict,
+    "handover": dict,
 }
 
 
@@ -1230,6 +1235,7 @@ def check(
     causes_of: Callable[[Mapping], Mapping] | None = None,
     beacon: Callable[..., Mapping] | None = None,
     history: Callable[[Mapping], Any] | None = None,
+    handover: Callable[[Mapping, Mapping, float], Mapping] | None = None,
     state_path: str | Path,
     host: str = "",
     now: float | None = None,
@@ -1249,6 +1255,10 @@ def check(
     reading, the live sessions' statuses and the crossed figures; default store
     :func:`crowsnest.history.appender`); ``None`` keeps none. It runs after the state is
     saved, and a failure is ``history_error`` in the result, never the tick's.
+    ``handover(reading, crossed, minutes) -> {"delivered": bool, ...}`` hands a load
+    crossing that has lasted ``handover_after_minutes`` to an agent (#635,
+    ``[guard] handler``): once per crossing, tried again each tick until it is delivered.
+    Its result is ``handover`` in the result and the state; ``None`` hands nothing on.
 
     The pass runs every ``propose_every_hours`` (``0``: never), waits while the load is
     over its threshold until it is twice overdue, and runs early when a memory, swap, disk
@@ -1333,6 +1343,35 @@ def check(
         if sent or notify is None:
             for name in fresh:
                 alerts[name] = {**alerts[name], "pushed_at": now, "pending": False}
+    if handover is not None and "load" in over:
+        from crowsnest.pressure import number
+
+        held = alerts.get("load") or {}
+        since = number(held.get("since"))
+        lasted = (now - (now if since is None else since)) / 60
+        after = float(getattr(settings, "handover_after_minutes", 30.0))
+        last = state.get("handover") if isinstance(state.get("handover"), dict) else {}
+        # one handover per `alert_every_hours`, however often the load crosses and
+        # clears; a failed one is tried again every HANDOVER_RETRY_MINUTES, not each tick
+        quiet = (
+            settings.alert_every_hours
+            if last.get("delivered")
+            else HANDOVER_RETRY_MINUTES / 60
+        )
+        if (
+            held.get("handed_at") is None
+            and lasted >= after
+            and not _recent(number(last.get("at")), now, quiet)
+        ):
+            try:
+                handed = dict(handover(got, over, lasted))
+            except Exception as exc:  # noqa: BLE001 -- the tick goes on; tried next tick
+                handed = {"delivered": False, "error": f"{type(exc).__name__}: {exc}"}
+            handed["at"] = now
+            state["handover"] = handed
+            out["handover"] = handed
+            if handed.get("delivered"):
+                alerts["load"] = {**held, "handed_at": now}
     state["alerts"] = alerts
     state["reading"] = got
     state["crossed"] = over
@@ -1650,6 +1689,23 @@ def render(state: Mapping, *, host: str = "") -> str:
         if command
         else "<p class=meta>Nothing to propose.</p>",
     ]
+    handed = state.get("handover") or {}
+    if handed:
+        at = time.strftime("%Y-%m-%d %H:%M", time.localtime(float(handed.get("at") or 0)))
+        said = (
+            f"handed to {handed.get('to')}"
+            if handed.get("delivered")
+            else f"not delivered to {handed.get('to') or 'the handler'}: "
+            f"{handed.get('error') or handed.get('why') or 'unknown'}"
+        )
+        room = handed.get("room") or ""
+        parts += [
+            "<h2>Load handed on</h2>",
+            f"<p class=meta>{_e(at)}: {_e(said)}"
+            + (f"; box with room: {_e(room)}" if room else "; no box had room")
+            + "</p>",
+            *([f"<pre>{_e(handed['text'])}</pre>"] if handed.get("text") else []),
+        ]
     if prop.get("sessions") or prop.get("archivable"):
         parts.append(
             _table(

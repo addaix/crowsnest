@@ -2885,6 +2885,7 @@ def _resources(
         causes_of=lambda reading: resources.causes(reading, roots=settings.scratch_roots),
         beacon=_beacon(settings),
         history=_history_store(settings),
+        handover=_handover(settings, config=config),
         state_path=folder / RESOURCES_STATE,
         host=host_label(),
     )
@@ -2896,6 +2897,41 @@ def _resources(
     except (OSError, ValueError):
         pass
     return got
+
+
+def _handover(settings: GuardSettings, *, config: str | Path | None):
+    """The tick's load handover (#635): ``None`` unless ``[guard] handler`` names a
+    session; else :func:`crowsnest.offload.handover` over the config's ``[[boxes]]`` and
+    its standing landers, told through :func:`crowsnest.tools.tell` (busy or not)."""
+    if not settings.handler:
+        return None
+    from crowsnest import offload, tools
+    from crowsnest.config import boxes, lander_repos
+
+    def hand(reading: Mapping, crossed: Mapping, minutes: float) -> dict:
+        try:
+            landers = lander_repos(path=config)
+        except ValueError:
+            landers = []
+        try:
+            others = boxes(path=config)
+        except ValueError:  # a bad [[boxes]] entry: hand the case on without them
+            others = []
+        return offload.handover(
+            reading,
+            crossed,
+            minutes,
+            to=settings.handler,
+            host=host_label(),
+            per_core_above=settings.load_per_core_above,
+            boxes=others,
+            landers=landers,
+            tell=lambda to, text: tools.tell(
+                to, text, busy_ok=True, sender="crowsnest guard", config=config
+            ),
+        )
+
+    return hand
 
 
 def _history_store(settings: GuardSettings) -> Callable[[Mapping], Any] | None:

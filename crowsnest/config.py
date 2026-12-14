@@ -1834,6 +1834,71 @@ def configured_homes(*, path: str | Path | None = None) -> list[Home]:
     return found
 
 
+def boxes(*, path: str | Path | None = None) -> list:
+    """The other boxes work may move to (#635), the ``[[boxes]]`` entries; ``[]`` when none.
+
+    .. code-block:: toml
+
+        [[boxes]]
+        name = "iqb"
+        ssh = "iqb"                                  # an ssh destination or alias
+        command = "/root/.local/bin/crowsnest"       # crowsnest there (default: crowsnest)
+        paths = { "~/proj" = "/root/proj" }          # a folder here, and the same one there
+
+    >>> boxes(path='/nonexistent-config-for-doctest')
+    []
+    """
+    from crowsnest.offload import LOAD_PROBE, Box
+
+    file = config_path(path)
+    found = []
+    for entry in _loaded(path).get("boxes") or []:
+        if not isinstance(entry, dict):
+            raise ValueError(f"{file}: every [[boxes]] entry must be a table")  # noqa: TRY004
+        unknown = sorted(set(entry) - {"name", "ssh", "command", "probe", "paths"})
+        if unknown:
+            raise ValueError(
+                f"{file}: [[boxes]] has no {', '.join(unknown)}; "
+                "it knows command, name, paths, probe, ssh"
+            )
+        name, ssh = entry.get("name"), entry.get("ssh")
+        if not (isinstance(name, str) and name.strip()):
+            raise ValueError(f"{file}: every [[boxes]] entry needs a name")
+        if not (isinstance(ssh, str) and ssh.strip()) or ssh.strip().startswith("-"):
+            raise ValueError(f"{file}: [[boxes]] {name} needs an ssh destination")
+        command = entry.get("command", "crowsnest")
+        probe = entry.get("probe", LOAD_PROBE)
+        paths = entry.get("paths", {})
+        if not (isinstance(command, str) and command.strip()):
+            raise ValueError(f"{file}: [[boxes]] {name} command must be a command")
+        if not (isinstance(probe, str) and probe.strip()):
+            raise ValueError(f"{file}: [[boxes]] {name} probe must be a command")
+        if not isinstance(paths, dict) or not all(
+            isinstance(k, str)
+            and isinstance(v, str)
+            and k.startswith(("/", "~"))
+            and v.startswith("/")
+            for k, v in paths.items()
+        ):
+            raise ValueError(
+                f"{file}: [[boxes]] {name} paths must map an absolute (or ~) folder here "
+                "to an absolute folder there"
+            )
+        found.append(
+            Box(
+                name=name.strip(),
+                ssh=ssh.strip(),
+                command=command.strip(),
+                probe=probe.strip(),
+                paths=tuple(paths.items()),
+            )
+        )
+    names = [b.name for b in found]
+    if len(set(names)) != len(names):
+        raise ValueError(f"{file}: two [[boxes]] entries share a name")
+    return found
+
+
 def _link_scheme_of(entry: dict, file) -> str:
     """A ``[[homes]]`` entry's ``link_scheme``, else ``https``. One that is wrong is
     warned about and read as ``https``: a key that only changes how links print must not
@@ -2053,6 +2118,8 @@ class GuardSettings:
     beacon_to: str = ""
     history: bool = True
     serves_apps: bool = False
+    handler: str = ""
+    handover_after_minutes: float = 30.0
     oom: dict = field(default_factory=lambda: dict(DFLT_OOM_TIERS))
 
     def __post_init__(self) -> None:
@@ -2158,6 +2225,22 @@ class GuardSettings:
             )
         if self.beacon_to and not self.beacon:
             raise ValueError("beacon_to needs beacon: the source whose notices it copies")
+        if not isinstance(self.handler, str):
+            raise ValueError(f"handler must be a session name, not {self.handler!r}")  # noqa: TRY004
+        if self.handler and not self.resources:
+            raise ValueError(
+                "handler needs resources = true: the handover is its load alert"
+            )
+        h = self.handover_after_minutes
+        if (
+            isinstance(h, bool)
+            or not isinstance(h, (int, float))
+            or not math.isfinite(h)
+            or h < 0
+        ):
+            raise ValueError(
+                f"handover_after_minutes must be a number of minutes from 0, not {h!r}"
+            )
         for flag in ("resources", "watch_queues", "history", "serves_apps"):
             if not isinstance(getattr(self, flag), bool):
                 raise ValueError(  # noqa: TRY004 -- see require_done below
@@ -2341,6 +2424,8 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         beacon = "mac"             # record memory, swap and disk as beaconry notices of this source (needs resources)
         beacon_to = "user@host:/srv/beaconry/history"  # copy them to the machine that reads them
         history = true             # keep one line of figures per tick under data_dir()/guard/history/ (needs resources)
+        handler = "cn-mac"         # the session a sustained load crossing is handed to (#635; needs resources)
+        handover_after_minutes = 30  # how long the load stays over before the handover
         serves_apps = true         # this machine serves apps: a new session needs --for-app or --owner-asked (default false)
 
         [guard.oom]
@@ -2391,6 +2476,8 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "beacon_to",
         "history",
         "serves_apps",
+        "handler",
+        "handover_after_minutes",
         "oom",
     }
     unknown = sorted(set(table) - known)

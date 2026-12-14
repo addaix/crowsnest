@@ -29,6 +29,7 @@ def sh(cwd, *args) -> str:
 @pytest.fixture(autouse=True)
 def _mergeset_data(tmp_path, monkeypatch):
     monkeypatch.setenv("MERGESET_DATA_DIR", str(tmp_path / "mergeset"))
+    monkeypatch.setattr(lander, "CLAIM_SETTLE_S", 0)
 
 
 @dataclass
@@ -85,6 +86,7 @@ class FakeForge:
         self.vars = {
             lander.SWITCH_VARIABLE: lander.ON if on else lander.OFF,
             lander.HEARTBEAT_VARIABLE: "2999-01-01T00:00:00+00:00",
+            lander.HOST_VARIABLE: "thisbox 2999-01-01T00:00:00+00:00",
         }
         self.prs: dict[int, dict] = {}
         self.labels: dict[int, set] = {}
@@ -245,6 +247,7 @@ def run_tick(
     world, forge, tmp_path, *, validate=None, depends=no_depends, tell=None, **kw
 ):
     told, default_tell = told_list()
+    kw.setdefault("host", "thisbox")
     out = lander.tick(
         "o/app",
         settings=kw.pop("settings", None) or settings(world),
@@ -1378,3 +1381,162 @@ def test_the_landing_recheck_is_never_paced(world, tmp_path, monkeypatch):
 def test_by_default_a_tick_may_spend_every_evaluation_it_is_allowed():
     s = LanderSettings(timeout_minutes=60, max_evaluations=4)
     assert lander.tick_budget_s(s) == 60 * 5 * 60
+
+
+# --------------------------------------------------------------------------- one box (#635)
+
+
+def test_a_tick_refuses_while_another_box_carries_the_repository(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    now = lander._now()
+    forge.vars[lander.HOST_VARIABLE] = "otherbox"
+    forge.vars[lander.HEARTBEAT_VARIABLE] = lander._iso(now)
+    out, told = run_tick(world, forge, tmp_path, host="thisbox", now=now)
+    assert out["state"] == "elsewhere"
+    assert "otherbox carries this lander" in out["note"]
+    assert forge.squashed == [] and told == []
+    assert forge.vars[lander.HOST_VARIABLE] == "otherbox"  # never stamped over
+
+
+def test_a_dry_run_is_never_refused_for_another_box(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    now = lander._now()
+    forge.vars[lander.HOST_VARIABLE] = "otherbox"
+    forge.vars[lander.HEARTBEAT_VARIABLE] = lander._iso(now)
+    out, _ = run_tick(
+        world, forge, tmp_path, host="thisbox", now=now, dry_run=True, only=[1]
+    )
+    assert out["state"] == "dry-run", out
+
+
+def test_a_tick_takes_over_once_the_other_box_has_gone_quiet(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    forge.add_pr(2, "f2", world.branch("f2", {"b.txt": "two\n"}))
+    now = lander._now()
+    window = lander.other_box_window_s(settings(world))
+    forge.vars[lander.HOST_VARIABLE] = "otherbox"
+    forge.vars[lander.HEARTBEAT_VARIABLE] = lander._iso(
+        now - lander.timedelta(seconds=window + 60)
+    )
+    out, _ = run_tick(world, forge, tmp_path, host="thisbox", now=now)
+    assert out["state"] == "landed", out
+    assert lander.owner_of(forge) == "thisbox"
+
+
+def test_a_single_branch_checkout_is_refused_before_anything_runs(world, tmp_path):
+    sh(
+        world.checkout,
+        "config",
+        "--replace-all",
+        "remote.origin.fetch",
+        "+refs/heads/main:refs/remotes/origin/main",
+    )
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "error"
+    assert "fetches only some branches" in out["note"]
+    assert forge.vars[lander.HOST_VARIABLE] == "thisbox 2999-01-01T00:00:00+00:00"
+
+
+def test_a_missing_checkout_is_refused(tmp_path):
+    assert "does not exist" in lander.checkout_problem(str(tmp_path / "nowhere"))
+
+
+def test_the_default_analysis_needs_mergeset():
+    assert "mergeset is not installed" in lander.tooling_problem(find_spec=lambda _: None)
+    assert lander.tooling_problem(find_spec=lambda _: object()) == ""
+
+
+def test_a_heartbeat_newer_than_this_boxs_claim_means_an_unnamed_lander_ticks(
+    world, tmp_path
+):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    now = lander._now()
+    claimed = now - lander.timedelta(minutes=20)
+    forge.vars[lander.HOST_VARIABLE] = lander.host_stamp("thisbox", claimed)
+    forge.vars[lander.HEARTBEAT_VARIABLE] = lander._iso(now - lander.timedelta(minutes=5))
+    out, _ = run_tick(world, forge, tmp_path, host="thisbox", now=now)
+    assert out["state"] == "elsewhere"
+    assert "names no box" in out["note"]
+
+
+def test_this_boxs_own_claim_never_stops_it(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    now = lander._now()
+    at = now - lander.timedelta(minutes=5)
+    forge.vars[lander.HOST_VARIABLE] = lander.host_stamp("thisbox", at)
+    forge.vars[lander.HEARTBEAT_VARIABLE] = lander._iso(at)
+    out, _ = run_tick(world, forge, tmp_path, host="thisbox", now=now)
+    assert out["state"] == "landed", out
+
+
+def test_a_claim_made_at_the_same_time_by_another_box_wins(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    real = forge.set_variable
+
+    def racing(name, value):
+        real(name, value)
+        if name == lander.HEARTBEAT_VARIABLE:  # the other box writes right after us
+            real(lander.HOST_VARIABLE, lander.host_stamp("otherbox", lander._now()))
+
+    forge.set_variable = racing
+    out, _ = run_tick(world, forge, tmp_path, host="thisbox")
+    assert out["state"] == "elsewhere"
+    assert "otherbox claimed this lander" in out["note"]
+    assert forge.squashed == []
+
+
+def test_a_lander_taken_over_mid_run_lands_nothing_more(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+
+    def taken(_worktree):
+        forge.vars[lander.HOST_VARIABLE] = lander.host_stamp("otherbox", lander._now())
+        return True
+
+    taken.fingerprint = "taken"
+    out, _ = run_tick(
+        world, forge, tmp_path, host="thisbox", validate=callable_validation(taken)
+    )
+    assert forge.squashed == []
+    assert "otherbox took this lander over" in json.dumps(out)
+
+
+def test_git_that_cannot_read_the_checkout_is_named(tmp_path, monkeypatch):
+    folder = tmp_path / "plain"
+    folder.mkdir()
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "no-such-git-dir"))
+    assert lander.checkout_problem(str(folder)).startswith("git cannot read the checkout")
+
+
+def test_a_mirror_refspec_is_every_branch(world):
+    sh(world.checkout, "config", "--replace-all", "remote.origin.fetch", "+refs/*:refs/*")
+    assert lander.checkout_problem(str(world.checkout)) == ""
+
+
+def test_a_fresh_heartbeat_no_box_claimed_is_an_older_lander_ticking(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    del forge.vars[lander.HOST_VARIABLE]
+    now = lander._now()
+    forge.vars[lander.HEARTBEAT_VARIABLE] = lander._iso(now - lander.timedelta(minutes=5))
+    out, _ = run_tick(world, forge, tmp_path, now=now)
+    assert out["state"] == "elsewhere" and "names no box" in out["note"]
+
+
+def test_a_box_that_lost_the_lander_never_beats_it_back(world):
+    import time as _time
+
+    forge = FakeForge(world)
+    forge.vars[lander.HOST_VARIABLE] = lander.host_stamp("otherbox", lander._now())
+    before = dict(forge.vars)
+    with lander._beating(forge, every_s=0.01, host="thisbox"):
+        _time.sleep(0.1)
+    assert forge.vars == before
