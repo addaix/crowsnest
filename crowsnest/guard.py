@@ -583,15 +583,69 @@ def _git(args: Sequence[str], *, cwd: str | Path) -> str:
     return result.stdout
 
 
+#: Folders under the home directory that hold other apps' data, which macOS guards with a
+#: privacy prompt ("python3.12 would like to access data from other apps"). No checkout
+#: lives there, and a ``git`` run there -- or a mere ``stat`` -- asks the user for consent
+#: from an unattended job, and blocks it until someone answers. A transcript names such paths
+#: whenever a session diagnoses the Mac, so they must be dropped before any filesystem call.
+APP_DATA_DIRS = (
+    "Library/Containers",
+    "Library/Group Containers",
+    "Library/Daemon Containers",
+    "Library/Application Support/AddressBook",
+    "Library/Application Support/CallHistoryDB",
+    "Library/Application Support/com.apple.TCC",
+    "Library/Application Support/MobileSync",
+    "Library/Calendars",
+    "Library/Cookies",
+    "Library/HomeKit",
+    "Library/IdentityServices",
+    "Library/Mail",
+    "Library/Messages",
+    "Library/Metadata/CoreSpotlight",
+    "Library/Safari",
+    "Library/Suggestions",
+)
+
+
+def is_app_data(path: str | Path, *, home: str | Path | None = None) -> bool:
+    """Whether ``path`` lies in a folder that holds another app's data (:data:`APP_DATA_DIRS`).
+
+    Decided on the path's text alone, never by touching the filesystem.
+
+    >>> is_app_data('/Users/me/Library/Containers/com.apple.podcasts/Data', home='/Users/me')
+    True
+    >>> is_app_data('~/Library/Group Containers/x', home='/Users/me')
+    True
+    >>> is_app_data('/Users/me/Library/CloudStorage/Dropbox/repo', home='/Users/me')
+    False
+    >>> is_app_data('/Users/me/py/proj/Library/Containers', home='/Users/me')
+    False
+    """
+    home = os.path.normpath(str(Path.home() if home is None else home))
+    text = str(path)
+    if text.startswith("~"):
+        text = home + text[1:]
+    text = os.path.normpath(text)
+    for sub in APP_DATA_DIRS:
+        guarded = os.path.normpath(os.path.join(home, sub))
+        if text == guarded or text.startswith(guarded + os.sep):
+            return True
+    return False
+
+
 def _checkouts(dirs: Iterable[str]) -> dict[str, set[str]]:
     """``{git common dir: {worktree roots}}`` for every directory that is in a git checkout.
 
     A path that does not exist is walked up to the nearest folder that does. Git prints
     the common dir relative to the folder it ran in, so it is resolved against that one.
+    A path in another app's data (:func:`is_app_data`) is skipped untouched.
     """
     found: dict[str, set[str]] = {}
     seen: set[Path] = set()
     for d in dirs:
+        if is_app_data(d):
+            continue
         here = Path(d)
         while not here.is_dir() and here != here.parent:
             here = here.parent
