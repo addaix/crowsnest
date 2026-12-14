@@ -16,6 +16,7 @@ crowsnest.resources
       PROPOSE_RETRY_HOURS
       FIGURES
       CLOSED_KEPT
+      HANDOVER_RETRY_MINUTES
       EARLY_PASS
       INTERPRETERS
    

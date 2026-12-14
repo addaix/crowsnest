@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-14T10:28:08Z",
+  "built_at": "2026-12-14T10:51:53Z",
   "package": {
     "name": "crowsnest",
-    "version": "0.0.354",
+    "version": "0.0.355",
     "display_name": "crowsnest",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "8dc2a6e90686baf60fb4dd77f0e559b436f04107",
-    "short_commit": "8dc2a6e",
+    "commit": "8d4e4c32397cd28c266670c83cc01de06bcb13be",
+    "short_commit": "8d4e4c3",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/crowsnest",
-    "commit_url": "https://github.com/addaix/crowsnest/commit/8dc2a6e90686baf60fb4dd77f0e559b436f04107",
+    "commit_url": "https://github.com/addaix/crowsnest/commit/8d4e4c32397cd28c266670c83cc01de06bcb13be",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/crowsnest",
-    "sha": "8dc2a6e90686baf60fb4dd77f0e559b436f04107",
+    "sha": "8d4e4c32397cd28c266670c83cc01de06bcb13be",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "49264559016",
-    "run_url": "https://github.com/addaix/crowsnest/actions/runs/49264559016",
+    "run_id": "49268813787",
+    "run_url": "https://github.com/addaix/crowsnest/actions/runs/49268813787",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -55,16 +55,16 @@
     "docs_dir": "docsrc"
   },
   "site": {
-    "modules_documented": 84,
-    "objects_documented": 1155
+    "modules_documented": 85,
+    "objects_documented": 1182
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.354",
+    "latest": "0.0.355",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout 8dc2a6e90686baf60fb4dd77f0e559b436f04107\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout 8d4e4c32397cd28c266670c83cc01de06bcb13be\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

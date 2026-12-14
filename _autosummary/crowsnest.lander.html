@@ -113,6 +113,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.memory.html">crowsnest.memory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.modelscreen.html">crowsnest.modelscreen</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.offload.html">crowsnest.offload</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.overlap.html">crowsnest.overlap</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
@@ -169,6 +170,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.lander.BASE_TRUST_HOURS"><code class="docutils literal notranslate"><span class="pre">BASE_TRUST_HOURS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.BEAT_EVERY_S"><code class="docutils literal notranslate"><span class="pre">BEAT_EVERY_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.CALL_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">CALL_TIMEOUT</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.CLAIM_SETTLE_S"><code class="docutils literal notranslate"><span class="pre">CLAIM_SETTLE_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.CONFLICTS_NOW"><code class="docutils literal notranslate"><span class="pre">CONFLICTS_NOW</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.DryForge"><code class="docutils literal notranslate"><span class="pre">DryForge</span></code></a><ul>
 <li><a class="reference internal" href="#crowsnest.lander.DryForge.queued"><code class="docutils literal notranslate"><span class="pre">DryForge.queued()</span></code></a></li>
@@ -195,6 +197,7 @@ data-aria-dark="Switch to auto color mode">
 </li>
 <li><a class="reference internal" href="#crowsnest.lander.HANDOFF_MARK"><code class="docutils literal notranslate"><span class="pre">HANDOFF_MARK</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.HEARTBEAT_VARIABLE"><code class="docutils literal notranslate"><span class="pre">HEARTBEAT_VARIABLE</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.HOST_VARIABLE"><code class="docutils literal notranslate"><span class="pre">HOST_VARIABLE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.KEEP_BRANCHES"><code class="docutils literal notranslate"><span class="pre">KEEP_BRANCHES</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.LABEL"><code class="docutils literal notranslate"><span class="pre">LABEL</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.LANDINGS"><code class="docutils literal notranslate"><span class="pre">LANDINGS</span></code></a></li>
@@ -217,14 +220,20 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.lander.SWITCH_VARIABLE"><code class="docutils literal notranslate"><span class="pre">SWITCH_VARIABLE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.Unreproducible"><code class="docutils literal notranslate"><span class="pre">Unreproducible</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.accepting"><code class="docutils literal notranslate"><span class="pre">accepting()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.box_name"><code class="docutils literal notranslate"><span class="pre">box_name()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.checkout_problem"><code class="docutils literal notranslate"><span class="pre">checkout_problem()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.elsewhere"><code class="docutils literal notranslate"><span class="pre">elsewhere()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.enrolled"><code class="docutils literal notranslate"><span class="pre">enrolled()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.expected_trees"><code class="docutils literal notranslate"><span class="pre">expected_trees()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.failure_line"><code class="docutils literal notranslate"><span class="pre">failure_line()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.git"><code class="docutils literal notranslate"><span class="pre">git()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.hand_off"><code class="docutils literal notranslate"><span class="pre">hand_off()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.handoff_comment"><code class="docutils literal notranslate"><span class="pre">handoff_comment()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.host_stamp"><code class="docutils literal notranslate"><span class="pre">host_stamp()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.land_in_order"><code class="docutils literal notranslate"><span class="pre">land_in_order()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.merge_tree"><code class="docutils literal notranslate"><span class="pre">merge_tree()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.other_box_window_s"><code class="docutils literal notranslate"><span class="pre">other_box_window_s()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.owner_of"><code class="docutils literal notranslate"><span class="pre">owner_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.parse_handoff"><code class="docutils literal notranslate"><span class="pre">parse_handoff()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.pick_batch"><code class="docutils literal notranslate"><span class="pre">pick_batch()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.queue_name"><code class="docutils literal notranslate"><span class="pre">queue_name()</span></code></a></li>
@@ -236,6 +245,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.lander.switch"><code class="docutils literal notranslate"><span class="pre">switch()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.tick"><code class="docutils literal notranslate"><span class="pre">tick()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.tick_budget_s"><code class="docutils literal notranslate"><span class="pre">tick_budget_s()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.tooling_problem"><code class="docutils literal notranslate"><span class="pre">tooling_problem()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.tree_of"><code class="docutils literal notranslate"><span class="pre">tree_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.why_dropped"><code class="docutils literal notranslate"><span class="pre">why_dropped()</span></code></a></li>
 </ul>
@@ -351,38 +361,44 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.HEARTBEAT_VARIABLE" title="crowsnest.lander.HEARTBEAT_VARIABLE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HEARTBEAT_VARIABLE</span></code></a></p></td>
 <td><p>The repository variable every tick stamps with the time it started.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.STALE_AFTER_HOURS" title="crowsnest.lander.STALE_AFTER_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STALE_AFTER_HOURS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.HOST_VARIABLE" title="crowsnest.lander.HOST_VARIABLE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HOST_VARIABLE</span></code></a></p></td>
+<td><p>one box carries a repository's lander at a time, and a tick refuses while another box's heartbeat is recent (<a class="reference internal" href="#crowsnest.lander.elsewhere" title="crowsnest.lander.elsewhere"><code class="xref py py-func docutils literal notranslate"><span class="pre">elsewhere()</span></code></a>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.STALE_AFTER_HOURS" title="crowsnest.lander.STALE_AFTER_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STALE_AFTER_HOURS</span></code></a></p></td>
 <td><p>A lander whose last tick is older than this is treated as absent.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.BEAT_EVERY_S" title="crowsnest.lander.BEAT_EVERY_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BEAT_EVERY_S</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.BEAT_EVERY_S" title="crowsnest.lander.BEAT_EVERY_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BEAT_EVERY_S</span></code></a></p></td>
 <td><p>a gate can outrun <a class="reference internal" href="#crowsnest.lander.STALE_AFTER_HOURS" title="crowsnest.lander.STALE_AFTER_HOURS"><code class="xref py py-data docutils literal notranslate"><span class="pre">STALE_AFTER_HOURS</span></code></a>, and a lander that looks absent mid-run lets sessions merge under it and halt the run.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.BASE_TRUST_HOURS" title="crowsnest.lander.BASE_TRUST_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BASE_TRUST_HOURS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.BASE_TRUST_HOURS" title="crowsnest.lander.BASE_TRUST_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BASE_TRUST_HOURS</span></code></a></p></td>
 <td><p>How long a base tree gated by the last batch is trusted without checking it again.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.RED_RECHECK_HOURS" title="crowsnest.lander.RED_RECHECK_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RED_RECHECK_HOURS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.RED_RECHECK_HOURS" title="crowsnest.lander.RED_RECHECK_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RED_RECHECK_HOURS</span></code></a></p></td>
 <td><p>How long a red default branch, with no new change handed off, is left before it is checked again.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.LABEL" title="crowsnest.lander.LABEL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LABEL</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.LABEL" title="crowsnest.lander.LABEL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LABEL</span></code></a></p></td>
 <td><p>The label that hands a change to the lander.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.SENDER" title="crowsnest.lander.SENDER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SENDER</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.SENDER" title="crowsnest.lander.SENDER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SENDER</span></code></a></p></td>
 <td><p>The sender a told session sees, and the prefix of every comment the lander writes.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.HANDOFF_MARK" title="crowsnest.lander.HANDOFF_MARK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HANDOFF_MARK</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.HANDOFF_MARK" title="crowsnest.lander.HANDOFF_MARK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HANDOFF_MARK</span></code></a></p></td>
 <td><p>The hidden line a hand-off comment carries, read back by <a class="reference internal" href="#crowsnest.lander.parse_handoff" title="crowsnest.lander.parse_handoff"><code class="xref py py-func docutils literal notranslate"><span class="pre">parse_handoff()</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.CALL_TIMEOUT" title="crowsnest.lander.CALL_TIMEOUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CALL_TIMEOUT</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.CALL_TIMEOUT" title="crowsnest.lander.CALL_TIMEOUT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CALL_TIMEOUT</span></code></a></p></td>
 <td><p>Seconds one <code class="docutils literal notranslate"><span class="pre">gh</span></code> or <code class="docutils literal notranslate"><span class="pre">git</span></code> call may take.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.LANDINGS" title="crowsnest.lander.LANDINGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LANDINGS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.LANDINGS" title="crowsnest.lander.LANDINGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LANDINGS</span></code></a></p></td>
 <td><p>The landing strategies <a class="reference internal" href="#crowsnest.lander.land_in_order" title="crowsnest.lander.land_in_order"><code class="xref py py-func docutils literal notranslate"><span class="pre">land_in_order()</span></code></a> knows.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.KEEP_BRANCHES" title="crowsnest.lander.KEEP_BRANCHES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KEEP_BRANCHES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.KEEP_BRANCHES" title="crowsnest.lander.KEEP_BRANCHES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KEEP_BRANCHES</span></code></a></p></td>
 <td><p>Branch names never deleted after a landing, whatever a PR's head is called.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.PR_FIELDS" title="crowsnest.lander.PR_FIELDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PR_FIELDS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.PR_FIELDS" title="crowsnest.lander.PR_FIELDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PR_FIELDS</span></code></a></p></td>
 <td><p>The PR fields the lander reads.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.CLAIM_SETTLE_S" title="crowsnest.lander.CLAIM_SETTLE_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CLAIM_SETTLE_S</span></code></a></p></td>
+<td><p>two boxes that read &quot;nobody&quot; in the same minute both claim, and the later write wins.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.REBASES" title="crowsnest.lander.REBASES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REBASES</span></code></a></p></td>
 <td><p>How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592).</p></td>
@@ -400,29 +416,47 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.accepting" title="crowsnest.lander.accepting"><code class="xref py py-obj docutils literal notranslate"><span class="pre">accepting</span></code></a>(repo, *[, forge, now])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">(True,</span> <span class="pre">'')</span></code> when <code class="docutils literal notranslate"><span class="pre">repo</span></code> lands through a lander that is ticking, else <code class="docutils literal notranslate"><span class="pre">(False,</span> <span class="pre">why)</span></code>: switched off, or no tick for <a class="reference internal" href="#crowsnest.lander.STALE_AFTER_HOURS" title="crowsnest.lander.STALE_AFTER_HOURS"><code class="xref py py-data docutils literal notranslate"><span class="pre">STALE_AFTER_HOURS</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.enrolled" title="crowsnest.lander.enrolled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">enrolled</span></code></a>(repo, *[, forge])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.box_name" title="crowsnest.lander.box_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">box_name</span></code></a>()</p></td>
+<td><p>This box's short name, as the guard names it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.checkout_problem" title="crowsnest.lander.checkout_problem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">checkout_problem</span></code></a>(checkout)</p></td>
+<td><p>What stops <code class="docutils literal notranslate"><span class="pre">checkout</span></code> from serving a lander, or <code class="docutils literal notranslate"><span class="pre">''</span></code> (#635): it must exist, git must read it, and fetching <code class="docutils literal notranslate"><span class="pre">origin</span></code> must bring every branch, or a pull request's head is never seen (a single-branch clone fetches only its own).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.elsewhere" title="crowsnest.lander.elsewhere"><code class="xref py py-obj docutils literal notranslate"><span class="pre">elsewhere</span></code></a>(forge, settings, *, host, now)</p></td>
+<td><p>Why this box must not tick, or <code class="docutils literal notranslate"><span class="pre">''</span></code> (#635): the heartbeat is within <a class="reference internal" href="#crowsnest.lander.other_box_window_s" title="crowsnest.lander.other_box_window_s"><code class="xref py py-func docutils literal notranslate"><span class="pre">other_box_window_s()</span></code></a> and another box claimed the repository, or no box did (a crowsnest older than #635 ticks it), or this box's claim is older than the heartbeat (some writer that names no box ticked since).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.enrolled" title="crowsnest.lander.enrolled"><code class="xref py py-obj docutils literal notranslate"><span class="pre">enrolled</span></code></a>(repo, *[, forge])</p></td>
 <td><p>Whether <code class="docutils literal notranslate"><span class="pre">repo</span></code>'s switch is on (<a class="reference internal" href="#crowsnest.lander.SWITCH_VARIABLE" title="crowsnest.lander.SWITCH_VARIABLE"><code class="xref py py-data docutils literal notranslate"><span class="pre">SWITCH_VARIABLE</span></code></a>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.expected_trees" title="crowsnest.lander.expected_trees"><code class="xref py py-obj docutils literal notranslate"><span class="pre">expected_trees</span></code></a>(checkout, base, heads)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.expected_trees" title="crowsnest.lander.expected_trees"><code class="xref py py-obj docutils literal notranslate"><span class="pre">expected_trees</span></code></a>(checkout, base, heads)</p></td>
 <td><p>The tree after each <code class="docutils literal notranslate"><span class="pre">(id,</span> <span class="pre">head)</span></code> lands in turn as one squash commit.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.failure_line" title="crowsnest.lander.failure_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">failure_line</span></code></a>(tail)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.failure_line" title="crowsnest.lander.failure_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">failure_line</span></code></a>(tail)</p></td>
 <td><p>The line of a validation's output that says what failed: the first that starts with <code class="docutils literal notranslate"><span class="pre">FAIL</span></code> (or a test runner's cross), else the last that is not a package manager's warning; <code class="docutils literal notranslate"><span class="pre">''</span></code> when there is none.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.git" title="crowsnest.lander.git"><code class="xref py py-obj docutils literal notranslate"><span class="pre">git</span></code></a>(checkout, *args)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.git" title="crowsnest.lander.git"><code class="xref py py-obj docutils literal notranslate"><span class="pre">git</span></code></a>(checkout, *args)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">-C</span> <span class="pre">checkout</span> <span class="pre">args</span></code>, stdout stripped; <a class="reference internal" href="#crowsnest.lander.LanderError" title="crowsnest.lander.LanderError"><code class="xref py py-class docutils literal notranslate"><span class="pre">LanderError</span></code></a> on failure.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.hand_off" title="crowsnest.lander.hand_off"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hand_off</span></code></a>(number, repo, *[, forge, session, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.hand_off" title="crowsnest.lander.hand_off"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hand_off</span></code></a>(number, repo, *[, forge, session, ...])</p></td>
 <td><p>Hand PR <code class="docutils literal notranslate"><span class="pre">number</span></code> of <code class="docutils literal notranslate"><span class="pre">repo</span></code> to the lander; <code class="docutils literal notranslate"><span class="pre">{&quot;queued&quot;,</span> <span class="pre">&quot;why&quot;,</span> <span class="pre">...}</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.handoff_comment" title="crowsnest.lander.handoff_comment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">handoff_comment</span></code></a>(*, session, host, at)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.handoff_comment" title="crowsnest.lander.handoff_comment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">handoff_comment</span></code></a>(*, session, host, at)</p></td>
 <td><p>The comment a hand-off leaves: one line for people, one marker for the lander.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.host_stamp" title="crowsnest.lander.host_stamp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">host_stamp</span></code></a>(host, at)</p></td>
+<td><p>The <a class="reference internal" href="#crowsnest.lander.HOST_VARIABLE" title="crowsnest.lander.HOST_VARIABLE"><code class="xref py py-data docutils literal notranslate"><span class="pre">HOST_VARIABLE</span></code></a> value: the box, then the time it stamped the heartbeat with, so a heartbeat some other writer stamped is told apart.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.land_in_order" title="crowsnest.lander.land_in_order"><code class="xref py py-obj docutils literal notranslate"><span class="pre">land_in_order</span></code></a>(checkout, forge, *, default, ...)</p></td>
 <td><p>Land <code class="docutils literal notranslate"><span class="pre">tips</span></code> one at a time onto <code class="docutils literal notranslate"><span class="pre">default</span></code>, each as one squash commit.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.merge_tree" title="crowsnest.lander.merge_tree"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merge_tree</span></code></a>(checkout, ours, theirs)</p></td>
 <td><p>The tree of merging <code class="docutils literal notranslate"><span class="pre">theirs</span></code> into <code class="docutils literal notranslate"><span class="pre">ours</span></code> (what a squash merge commits), or <code class="docutils literal notranslate"><span class="pre">None</span></code> when they conflict.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.other_box_window_s" title="crowsnest.lander.other_box_window_s"><code class="xref py py-obj docutils literal notranslate"><span class="pre">other_box_window_s</span></code></a>(settings)</p></td>
+<td><p>How recent another box's heartbeat must be for a tick here to refuse: two of its intervals, and never less than three heartbeats of a running gate plus two forge calls, so one missed beat (a stamp that failed) never opens the door.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.owner_of" title="crowsnest.lander.owner_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">owner_of</span></code></a>(forge)</p></td>
+<td><p>The box that last claimed the repository, or <code class="docutils literal notranslate"><span class="pre">''</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.parse_handoff" title="crowsnest.lander.parse_handoff"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_handoff</span></code></a>(comments)</p></td>
 <td><p>The last hand-off marker among <code class="docutils literal notranslate"><span class="pre">comments</span></code>: <code class="docutils literal notranslate"><span class="pre">{session,</span> <span class="pre">name,</span> <span class="pre">host,</span> <span class="pre">at}</span></code>, or <code class="docutils literal notranslate"><span class="pre">{}</span></code>.</p></td>
@@ -457,10 +491,13 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.tick_budget_s" title="crowsnest.lander.tick_budget_s"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick_budget_s</span></code></a>(settings)</p></td>
 <td><p>How long one tick may keep starting gate runs: <code class="docutils literal notranslate"><span class="pre">tick_minutes</span></code>, else every evaluation it may spend at <code class="docutils literal notranslate"><span class="pre">timeout_minutes</span></code> each (<code class="docutils literal notranslate"><span class="pre">max_evaluations</span> <span class="pre">+</span> <span class="pre">1</span></code> runs), so by default only the load defers a tick.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.tree_of" title="crowsnest.lander.tree_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tree_of</span></code></a>(checkout, ref)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.tooling_problem" title="crowsnest.lander.tooling_problem"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tooling_problem</span></code></a>(*[, find_spec])</p></td>
+<td><p>What the default analysis lacks, or <code class="docutils literal notranslate"><span class="pre">''</span></code>: mergeset must be importable where crowsnest runs (the <code class="docutils literal notranslate"><span class="pre">integrate</span></code> extra), or every tick fails on import (#635).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.tree_of" title="crowsnest.lander.tree_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tree_of</span></code></a>(checkout, ref)</p></td>
 <td><p>The tree object id of <code class="docutils literal notranslate"><span class="pre">ref</span></code> in <code class="docutils literal notranslate"><span class="pre">checkout</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.why_dropped" title="crowsnest.lander.why_dropped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">why_dropped</span></code></a>(change_id, analysis, *[, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.why_dropped" title="crowsnest.lander.why_dropped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">why_dropped</span></code></a>(change_id, analysis, *[, ...])</p></td>
 <td><p>Why mergeset kept <code class="docutils literal notranslate"><span class="pre">change_id</span></code> out, in one sentence, or <code class="docutils literal notranslate"><span class="pre">''</span></code> when it was not proven bad against what landed: then the change stays queued.</p></td>
 </tr>
 </tbody>
@@ -521,6 +558,18 @@ lets sessions merge under it and halt the run. Well inside the stale window.</p>
 <dt class="sig sig-object py" id="crowsnest.lander.CALL_TIMEOUT">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">CALL_TIMEOUT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">60</span></span><a class="headerlink" href="#crowsnest.lander.CALL_TIMEOUT" title="Link to this definition">#</a></dt>
 <dd><p>Seconds one <code class="docutils literal notranslate"><span class="pre">gh</span></code> or <code class="docutils literal notranslate"><span class="pre">git</span></code> call may take.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.lander.CLAIM_SETTLE_S">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">CLAIM_SETTLE_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3.0</span></span><a class="headerlink" href="#crowsnest.lander.CLAIM_SETTLE_S" title="Link to this definition">#</a></dt>
+<dd><p>two
+boxes that read “nobody” in the same minute both claim, and the later write wins.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Seconds a tick waits after claiming a repository before reading the claim back</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py data">
@@ -752,6 +801,20 @@ exit 1 on the Projects (classic) deprecation and change nothing.</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.lander.HOST_VARIABLE">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">HOST_VARIABLE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'CROWSNEST_LANDER_HOST'</span></span><a class="headerlink" href="#crowsnest.lander.HOST_VARIABLE" title="Link to this definition">#</a></dt>
+<dd><p>one box
+carries a repository’s lander at a time, and a tick refuses while another box’s
+heartbeat is recent (<a class="reference internal" href="#crowsnest.lander.elsewhere" title="crowsnest.lander.elsewhere"><code class="xref py py-func docutils literal notranslate"><span class="pre">elsewhere()</span></code></a>). Kept apart from the heartbeat so a reader of
+the heartbeat alone (an older crowsnest) reads it as it always did.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The repository variable every tick stamps with the box it runs on (#635)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.lander.KEEP_BRANCHES">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">KEEP_BRANCHES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({'dev',</span> <span class="pre">'develop',</span> <span class="pre">'main',</span> <span class="pre">'master',</span> <span class="pre">'trunk'})</span></span><a class="headerlink" href="#crowsnest.lander.KEEP_BRANCHES" title="Link to this definition">#</a></dt>
 <dd><p>Branch names never deleted after a landing, whatever a PR’s head is called.</p>
@@ -897,6 +960,46 @@ while nothing changed spends a night of machine time to learn nothing.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.lander.box_name">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">box_name</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#box_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.box_name" title="Link to this definition">#</a></dt>
+<dd><p>This box’s short name, as the guard names it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.lander.checkout_problem">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">checkout_problem</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">checkout</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#checkout_problem"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.checkout_problem" title="Link to this definition">#</a></dt>
+<dd><p>What stops <code class="docutils literal notranslate"><span class="pre">checkout</span></code> from serving a lander, or <code class="docutils literal notranslate"><span class="pre">''</span></code> (#635): it must exist, git
+must read it, and fetching <code class="docutils literal notranslate"><span class="pre">origin</span></code> must bring every branch, or a pull request’s
+head is never seen (a single-branch clone fetches only its own).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.lander.elsewhere">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">elsewhere</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">forge</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">host</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#elsewhere"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.elsewhere" title="Link to this definition">#</a></dt>
+<dd><p>Why this box must not tick, or <code class="docutils literal notranslate"><span class="pre">''</span></code> (#635): the heartbeat is within
+<a class="reference internal" href="#crowsnest.lander.other_box_window_s" title="crowsnest.lander.other_box_window_s"><code class="xref py py-func docutils literal notranslate"><span class="pre">other_box_window_s()</span></code></a> and another box claimed the repository, or no box did
+(a crowsnest older than #635 ticks it), or this box’s claim is older than the
+heartbeat (some writer that names no box ticked since). A repository is claimed
+afresh once its heartbeat is older than the window, so moving to a new crowsnest
+costs one window at most.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.lander.enrolled">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">enrolled</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">forge</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#enrolled"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.enrolled" title="Link to this definition">#</a></dt>
 <dd><p>Whether <code class="docutils literal notranslate"><span class="pre">repo</span></code>’s switch is on (<a class="reference internal" href="#crowsnest.lander.SWITCH_VARIABLE" title="crowsnest.lander.SWITCH_VARIABLE"><code class="xref py py-data docutils literal notranslate"><span class="pre">SWITCH_VARIABLE</span></code></a>).</p>
@@ -976,6 +1079,22 @@ harmless: the label is already there and the marker is rewritten.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.lander.host_stamp">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">host_stamp</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">host</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#host_stamp"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.host_stamp" title="Link to this definition">#</a></dt>
+<dd><p>The <a class="reference internal" href="#crowsnest.lander.HOST_VARIABLE" title="crowsnest.lander.HOST_VARIABLE"><code class="xref py py-data docutils literal notranslate"><span class="pre">HOST_VARIABLE</span></code></a> value: the box, then the time it stamped the heartbeat
+with, so a heartbeat some other writer stamped is told apart.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">host_stamp</span><span class="p">(</span><span class="s1">'iqb'</span><span class="p">,</span> <span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
+</span><span data-line="2"><span class="go">'iqb 2026-01-02T00:00:00+00:00'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.lander.land_in_order">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">land_in_order</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">checkout</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">forge</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">default</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base_sha</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tips</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">gated_tree</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">landing</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'squash'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">still_ok</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">fetch</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#land_in_order"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.land_in_order" title="Link to this definition">#</a></dt>
 <dd><p>Land <code class="docutils literal notranslate"><span class="pre">tips</span></code> one at a time onto <code class="docutils literal notranslate"><span class="pre">default</span></code>, each as one squash commit.</p>
@@ -1004,6 +1123,34 @@ once a merge may have happened, so the caller always replies for what landed.</p
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.lander.other_box_window_s">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">other_box_window_s</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">settings</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#other_box_window_s"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.other_box_window_s" title="Link to this definition">#</a></dt>
+<dd><p>How recent another box’s heartbeat must be for a tick here to refuse: two of its
+intervals, and never less than three heartbeats of a running gate plus two forge
+calls, so one missed beat (a stamp that failed) never opens the door.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">other_box_window_s</span><span class="p">(</span><span class="n">LanderSettings</span><span class="p">(</span><span class="n">interval_minutes</span><span class="o">=</span><span class="mi">15</span><span class="p">))</span>
+</span><span data-line="2"><span class="go">2820.0</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.lander.owner_of">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">owner_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">forge</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#owner_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.owner_of" title="Link to this definition">#</a></dt>
+<dd><p>The box that last claimed the repository, or <code class="docutils literal notranslate"><span class="pre">''</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1150,7 +1297,7 @@ waits for a lander that will not come.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.lander.tick">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">tick</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">forge</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">analyze</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">validate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">depends</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tell</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">load</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_load&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">queues_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#tick"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.tick" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">tick</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">repo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">forge</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">analyze</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">validate</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">depends</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tell</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">load</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_load&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">queues_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">only</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">host</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#tick"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.tick" title="Link to this definition">#</a></dt>
 <dd><p>One pass of the lander over <code class="docutils literal notranslate"><span class="pre">repo</span></code>: collect, validate one batch, land, reply.</p>
 <p>Returns what it did, JSON-able: <code class="docutils literal notranslate"><span class="pre">state</span></code> (<code class="docutils literal notranslate"><span class="pre">off</span></code>, <code class="docutils literal notranslate"><span class="pre">busy</span></code>, <code class="docutils literal notranslate"><span class="pre">waiting</span></code>, <code class="docutils literal notranslate"><span class="pre">idle</span></code>,
 <code class="docutils literal notranslate"><span class="pre">base-red</span></code>, <code class="docutils literal notranslate"><span class="pre">landed</span></code>, <code class="docutils literal notranslate"><span class="pre">halted</span></code>, <code class="docutils literal notranslate"><span class="pre">error</span></code>, <code class="docutils literal notranslate"><span class="pre">dry-run</span></code>), and the ids landed,
@@ -1162,6 +1309,11 @@ back, writing nothing to the forge, telling no session and leaving the queue sta
 alone; it also runs on a repository that is not enrolled, over the PRs in <code class="docutils literal notranslate"><span class="pre">only</span></code>
 (labelled or not), which is how a repository is measured before it is enrolled. Its
 <code class="docutils literal notranslate"><span class="pre">runs.jsonl</span></code> line is marked <code class="docutils literal notranslate"><span class="pre">dry_run</span></code>.</p>
+<p>Before anything is paid for, a tick refuses (<code class="docutils literal notranslate"><span class="pre">error</span></code>) a checkout that does not
+exist or fetches only some branches, and a default analysis without mergeset; and a
+tick that is not a dry run refuses (<code class="docutils literal notranslate"><span class="pre">elsewhere</span></code>) while another box carries the
+repository (<a class="reference internal" href="#crowsnest.lander.elsewhere" title="crowsnest.lander.elsewhere"><code class="xref py py-func docutils literal notranslate"><span class="pre">elsewhere()</span></code></a>; <code class="docutils literal notranslate"><span class="pre">host</span></code> is this box, default <a class="reference internal" href="#crowsnest.lander.box_name" title="crowsnest.lander.box_name"><code class="xref py py-func docutils literal notranslate"><span class="pre">box_name()</span></code></a>). A dry
+run is never refused for that: it is how a lander is tried on the box it moves to.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -1186,6 +1338,18 @@ and narrowed runs keep no log between ticks).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.lander.tooling_problem">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">tooling_problem</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">find_spec</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#tooling_problem"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.tooling_problem" title="Link to this definition">#</a></dt>
+<dd><p>What the default analysis lacks, or <code class="docutils literal notranslate"><span class="pre">''</span></code>: mergeset must be importable where
+crowsnest runs (the <code class="docutils literal notranslate"><span class="pre">integrate</span></code> extra), or every tick fails on import (#635).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1257,7 +1421,7 @@ textual conflict) with other changes only when every one of them landed.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=9377a469"></script>
+      <script src="../_static/documentation_options.js?v=370f2070"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

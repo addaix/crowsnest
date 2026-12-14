@@ -54,17 +54,18 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 
 ### Module Attributes
 
-| [`GB`](#crowsnest.resources.GB)                  | Bytes in a gigabyte, as Finder and `df -H` count them.                                                                            |
-|----------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
-| [`READ_TIMEOUT_S`](#crowsnest.resources.READ_TIMEOUT_S)      | Seconds a `ps`, `osascript`, `agent-trash` or `tmutil` read may take.                                                             |
-| [`DU_BUDGET_S`](#crowsnest.resources.DU_BUDGET_S)         | Seconds all the `du` reads of one disk alert may take together.                                                                   |
-| [`TOP`](#crowsnest.resources.TOP)                 | How many sessions, processes and folders a reading, a push and the page name.                                                     |
-| [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_SCRATCH_ROOTS)  | Folders whose largest children a disk alert names when `[guard] scratch_roots` is empty: the caches every Mac and Linux user has. |
-| [`PROPOSE_RETRY_HOURS`](#crowsnest.resources.PROPOSE_RETRY_HOURS) | How long after a figure crossed the close pass may run again for it (a new crossing right after a pass does not start another).   |
-| [`FIGURES`](#crowsnest.resources.FIGURES)             | The figures, in the order a push and the page give them.                                                                          |
-| [`CLOSED_KEPT`](#crowsnest.resources.CLOSED_KEPT)         | How many closes the page lists.                                                                                                   |
-| [`EARLY_PASS`](#crowsnest.resources.EARLY_PASS)          | closing sessions frees memory (and, slowly, swap) and the bin's and the disk's space.                                             |
-| [`INTERPRETERS`](#crowsnest.resources.INTERPRETERS)        | `python` alone says nothing about the load.                                                                                       |
+| [`GB`](#crowsnest.resources.GB)                     | Bytes in a gigabyte, as Finder and `df -H` count them.                                                                                                      |
+|-------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`READ_TIMEOUT_S`](#crowsnest.resources.READ_TIMEOUT_S)         | Seconds a `ps`, `osascript`, `agent-trash` or `tmutil` read may take.                                                                                       |
+| [`DU_BUDGET_S`](#crowsnest.resources.DU_BUDGET_S)            | Seconds all the `du` reads of one disk alert may take together.                                                                                             |
+| [`TOP`](#crowsnest.resources.TOP)                    | How many sessions, processes and folders a reading, a push and the page name.                                                                               |
+| [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_SCRATCH_ROOTS)     | Folders whose largest children a disk alert names when `[guard] scratch_roots` is empty: the caches every Mac and Linux user has.                           |
+| [`PROPOSE_RETRY_HOURS`](#crowsnest.resources.PROPOSE_RETRY_HOURS)    | How long after a figure crossed the close pass may run again for it (a new crossing right after a pass does not start another).                             |
+| [`FIGURES`](#crowsnest.resources.FIGURES)                | The figures, in the order a push and the page give them.                                                                                                    |
+| [`CLOSED_KEPT`](#crowsnest.resources.CLOSED_KEPT)            | How many closes the page lists.                                                                                                                             |
+| [`HANDOVER_RETRY_MINUTES`](#crowsnest.resources.HANDOVER_RETRY_MINUTES) | Minutes between two tries of a load handover that did not reach its handler (#635): each try reads every box over ssh, on a box that is already overloaded. |
+| [`EARLY_PASS`](#crowsnest.resources.EARLY_PASS)             | closing sessions frees memory (and, slowly, swap) and the bin's and the disk's space.                                                                       |
+| [`INTERPRETERS`](#crowsnest.resources.INTERPRETERS)           | `python` alone says nothing about the load.                                                                                                                 |
 
 ### Functions
 
@@ -131,6 +132,11 @@ The figures, in the order a push and the page give them.
 ### crowsnest.resources.GB *= 1000000000*
 
 Bytes in a gigabyte, as Finder and `df -H` count them.
+
+### crowsnest.resources.HANDOVER_RETRY_MINUTES *= 15.0*
+
+Minutes between two tries of a load handover that did not reach its handler (#635):
+each try reads every box over ssh, on a box that is already overloaded.
 
 ### crowsnest.resources.INTERPRETERS *= ('python', 'node', 'ruby', 'perl', 'bash', 'sh', 'zsh', 'uv', 'deno', 'bun')*
 
@@ -212,7 +218,7 @@ folders under `roots` (default [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.resources.check(settings, , sessions=(), read=None, finished=None, reap=None, notify=None, causes_of=None, beacon=None, history=None, state_path, host='', now=None)
+### crowsnest.resources.check(settings, , sessions=(), read=None, finished=None, reap=None, notify=None, causes_of=None, beacon=None, history=None, handover=None, state_path, host='', now=None)
 
 One resource check: read, decide which figures crossed, run the close pass when it
 is due, push once per crossing, and keep the state the page renders.
@@ -229,6 +235,10 @@ another monitor ([`crowsnest.beacon.publish()`](crowsnest.beacon.html.md#crowsne
 reading, the live sessions’ statuses and the crossed figures; default store
 [`crowsnest.history.appender()`](crowsnest.history.html.md#crowsnest.history.appender)); `None` keeps none. It runs after the state is
 saved, and a failure is `history_error` in the result, never the tick’s.
+`handover(reading, crossed, minutes) -> {"delivered": bool, ...}` hands a load
+crossing that has lasted `handover_after_minutes` to an agent (#635,
+`[guard] handler`): once per crossing, tried again each tick until it is delivered.
+Its result is `handover` in the result and the state; `None` hands nothing on.
 
 The pass runs every `propose_every_hours` (`0`: never), waits while the load is
 over its threshold until it is twice overdue, and runs early when a memory, swap, disk

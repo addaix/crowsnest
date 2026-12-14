@@ -1,0 +1,42 @@
+crowsnest.offload
+=================
+
+.. automodule:: crowsnest.offload
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      LOAD_PROBE
+      CONNECT_TIMEOUT_S
+      ROOM_SHARE
+      MAX_FAR_PROMPT
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      box_path
+      handover
+      handover_text
+      parse_probe
+      read_box
+      read_boxes
+      spawn_there
+      ssh_call
+      ssh_run
+      with_room
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Box
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      FarTimeout
+   

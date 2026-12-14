@@ -10,6 +10,7 @@ crowsnest.lander
    
       SWITCH_VARIABLE
       HEARTBEAT_VARIABLE
+      HOST_VARIABLE
       STALE_AFTER_HOURS
       BEAT_EVERY_S
       BASE_TRUST_HOURS
@@ -21,6 +22,7 @@ crowsnest.lander
       LANDINGS
       KEEP_BRANCHES
       PR_FIELDS
+      CLAIM_SETTLE_S
       REBASES
       CONFLICTS_NOW
    
@@ -29,14 +31,20 @@ crowsnest.lander
    .. autosummary::
    
       accepting
+      box_name
+      checkout_problem
+      elsewhere
       enrolled
       expected_trees
       failure_line
       git
       hand_off
       handoff_comment
+      host_stamp
       land_in_order
       merge_tree
+      other_box_window_s
+      owner_of
       parse_handoff
       pick_batch
       queue_name
@@ -48,6 +56,7 @@ crowsnest.lander
       switch
       tick
       tick_budget_s
+      tooling_problem
       tree_of
       why_dropped
    
