@@ -3811,8 +3811,8 @@ def guard_tick(*, home: str | None = None) -> str:
 
     Runs niced, and only one at a time: while an earlier tick still runs, it says so and
     does nothing (#638)."""
-    try:
-        _os.nice(GUARD_TICK_NICE)
+    try:  # up to GUARD_TICK_NICE, not past it: a timer may already lower it
+        _os.nice(max(0, GUARD_TICK_NICE - _os.nice(0)))
     except (OSError, AttributeError):  # AttributeError: no os.nice on Windows
         pass
     out = tools.guard_tick(home=home, nice=GUARD_PASS_NICE)

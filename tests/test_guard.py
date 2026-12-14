@@ -2400,6 +2400,7 @@ def _no_transcript_reads(monkeypatch, seen):
         (ownwork, "own_work"),
         (guard, "_since_claim"),
         (guard, "_checkouts"),
+        (guard, "_first_stamp"),
     ):
         monkeypatch.setattr(module, name, noting(name, getattr(module, name)))
 
@@ -2431,6 +2432,14 @@ def test_archive_marks_reuse_what_unchanged_transcripts_and_checkouts_gave(
     seen.clear()
     assert marks() == first and seen == []
 
+    # An edit in the working tree, by anyone, moves no git metadata: a keep stays, a pass
+    # (what shows a session archivable) is read again.
+    (repo / "a.txt").write_text("someone else's edit\n")
+    marks()
+    assert seen.count("own_work") == 1
+    _git("checkout", "a.txt", cwd=repo)
+    seen.clear()
+
     # A commit moves the checkout's git metadata: the unlanded verdict is read again.
     _git("add", "wip2.py", cwd=repo)
     _git("commit", "-qm", "wip", cwd=repo)
@@ -2454,6 +2463,34 @@ def test_archive_marks_read_again_once_the_reuse_window_passed(
     guard.archivable([s], ctx=ctx)
     assert seen.count("own_work") == 1  # what no local file shows, seen in time
     assert "_since_claim" not in seen  # a reading of the transcript alone stays
+
+
+def test_a_pass_is_reused_for_minutes_only(repo, tmp_path, monkeypatch):
+    """What shows a session archivable is read again after PASS_REUSE_S: a pull request
+    marked ready on GitHub changes no local file."""
+    s = _worker(repo, tmp_path, 1, name="w")
+    ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c", derived={})
+    ctx.now = guard._epoch(LATER)
+    assert guard.archivable([s], ctx=ctx)[s.session_id]["archivable"] is True
+    seen: list = []
+    _no_transcript_reads(monkeypatch, seen)
+    ctx.now += guard.PASS_REUSE_S - 1
+    guard.archivable([s], ctx=ctx)
+    assert seen == []
+    ctx.now += 2
+    ctx.memo.clear()
+    guard.archivable([s], ctx=ctx)
+    assert seen.count("own_work") == 1
+
+
+def test_kept_answers_unwritten_for_days_are_pruned(tmp_path):
+    store = guard.derived_store(tmp_path)
+    store["unlanded-" + "a" * 40] = {"why": None}
+    store["claim-" + "b" * 40] = {"why": None}
+    old = time.time() - guard.DERIVED_KEEP_S - 60
+    os.utime(tmp_path / f"{'claim-' + 'b' * 40}.json", (old, old))
+    assert guard.prune_derived(tmp_path) == 1
+    assert sorted(store) == ["unlanded-" + "a" * 40]
 
 
 def test_the_reaper_reads_afresh_whatever_the_roster_kept(repo, tmp_path, monkeypatch):
@@ -3936,6 +3973,7 @@ def test_the_tick_line_names_two_runners(monkeypatch):
     monkeypatch.setattr(
         cli.tools, "guard_tick", lambda **k: {**out, "double_runner_pushed": True}
     )
+    monkeypatch.setattr(cli._os, "nice", lambda steps: 0)  # never renice the test run
     assert "  two runners, pushed: two of them" in cli.guard_tick().splitlines()
 
 

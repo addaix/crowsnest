@@ -519,7 +519,9 @@ def _archive_states(found, *, config: str | Path | None) -> dict[str, dict]:
             sessions=found, config=config, derived=guard.derived_store()
         )
         here = [s for s in found if is_local(s.pid_domain)]
-        return guard.archivable(here, ctx=ctx)
+        marks = guard.archivable(here, ctx=ctx)
+        guard.prune_derived()
+        return marks
     except Exception as exc:  # noqa: BLE001 -- decoration; reported, never raised
         return {"": {"error": f"{type(exc).__name__}: {exc}"}}
 
