@@ -3973,7 +3973,8 @@ def test_the_tick_line_names_two_runners(monkeypatch):
     monkeypatch.setattr(
         cli.tools, "guard_tick", lambda **k: {**out, "double_runner_pushed": True}
     )
-    monkeypatch.setattr(cli._os, "nice", lambda steps: 0)  # never renice the test run
+    # never renice the test run (and Windows has no os.nice to replace)
+    monkeypatch.setattr(cli._os, "nice", lambda steps: 0, raising=False)
     assert "  two runners, pushed: two of them" in cli.guard_tick().splitlines()
 
 
@@ -4111,6 +4112,7 @@ def test_checkouts_skip_other_apps_data_without_touching_it(tmp_path, monkeypatc
 
 def test_a_guard_tick_never_overlaps_the_one_still_running(tmp_path, monkeypatch):
     """#638: under load a tick can outlast its interval; the next one skips."""
+    pytest.importorskip("fcntl")  # no lock without it: a timer there runs one at a time
     from crowsnest import tools
     from crowsnest.locks import held
 
