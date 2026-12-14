@@ -2438,7 +2438,9 @@ def test_archive_marks_reuse_what_unchanged_transcripts_and_checkouts_gave(
     assert seen.count("own_work") == 2  # both sessions work in that checkout
 
 
-def test_archive_marks_read_again_once_the_reuse_window_passed(repo, tmp_path, monkeypatch):
+def test_archive_marks_read_again_once_the_reuse_window_passed(
+    repo, tmp_path, monkeypatch
+):
     s = _worker(repo, tmp_path, 1, name="w")
     claims = _claim(s, tmp_path)
     store: dict = {}
@@ -2447,7 +2449,7 @@ def test_archive_marks_read_again_once_the_reuse_window_passed(repo, tmp_path, m
     guard.archivable([s], ctx=ctx)
     seen: list = []
     _no_transcript_reads(monkeypatch, seen)
-    ctx.now += guard.UNLANDED_REUSE_S + 1
+    ctx.now += 2 * guard.UNLANDED_REUSE_S + 1
     ctx.memo.clear()
     guard.archivable([s], ctx=ctx)
     assert seen.count("own_work") == 1  # what no local file shows, seen in time

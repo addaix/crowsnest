@@ -849,7 +849,7 @@ class ReapContext:
     ``derived`` (#638, ``None`` by default) keeps answers read from a session's
     transcripts while those are unchanged (:func:`derived_store`): the claim's own turn
     for :func:`check_claimed`, and :func:`check_nothing_unlanded`'s verdict while its
-    checkouts' git metadata is unchanged too, for at most ``UNLANDED_REUSE_S``. Only the
+    checkouts' git metadata is unchanged too, for at most :func:`_reuse_window`. Only the
     roster's archive marks pass one (a decoration, re-checked by ``close --archivable``):
     the reaper and ``close`` always read afresh.
     """
@@ -1054,9 +1054,12 @@ def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
 
 
 #: How long the roster's archive marks reuse an unlanded verdict whose transcripts and
-#: git metadata are unchanged (#638): what no local file shows (a pull request merged on
-#: GitHub, an edit by another process in the working tree) is seen within this time.
-UNLANDED_REUSE_S = 600.0
+#: git metadata are unchanged (#638), at least: each session's window is spread up to
+#: twice this (:func:`_reuse_window`), so the marks do not all expire on one roster. What
+#: no local file shows is seen within it; that is mostly work landing on GitHub (a squash
+#: merge), so a stale mark keeps a session that could go, and ``close --archivable``
+#: checks afresh anyway.
+UNLANDED_REUSE_S = 1800.0
 
 #: The files of a git dir whose change says HEAD, the index, a ref, a stash or an
 #: operation in progress moved (a ref written loose moves its folder's time instead).
@@ -1091,6 +1094,15 @@ def _derived_key(kind: str, session: LiveSession) -> str:
 
     who = "\0".join((session.home or "", session.session_id, str(session.transcript)))
     return f"{kind}-{hashlib.sha1(who.encode('utf-8')).hexdigest()}"
+
+
+def _reuse_window(key: str) -> float:
+    """``UNLANDED_REUSE_S`` to twice that, fixed for ``key`` (its last hex digits).
+
+    >>> _reuse_window("unlanded-" + "0" * 40) == UNLANDED_REUSE_S
+    True
+    """
+    return UNLANDED_REUSE_S * (1 + int(key[-4:], 16) / 0x10000)
 
 
 def _stat_of(path: Path) -> list[int] | None:
@@ -1152,7 +1164,7 @@ def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None
         if (
             kept["files"] == files
             and kept["dirs"] == sorted(dirs)
-            and 0 <= ctx.now - float(kept["at"]) < UNLANDED_REUSE_S
+            and 0 <= ctx.now - float(kept["at"]) < _reuse_window(key)
             and kept["git"] == _git_stamp(kept["checkouts"])
         ):
             return kept["why"]
