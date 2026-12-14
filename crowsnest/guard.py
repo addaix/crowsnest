@@ -628,7 +628,7 @@ def is_app_data(path: str | Path, *, home: str | Path | None = None) -> bool:
         text = home + text[1:]
     text = os.path.normpath(text)
     for sub in APP_DATA_DIRS:
-        guarded = os.path.join(home, sub)
+        guarded = os.path.normpath(os.path.join(home, sub))
         if text == guarded or text.startswith(guarded + os.sep):
             return True
     return False
