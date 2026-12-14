@@ -3813,7 +3813,7 @@ def guard_tick(*, home: str | None = None) -> str:
     does nothing (#638)."""
     try:
         _os.nice(GUARD_TICK_NICE)
-    except OSError:
+    except (OSError, AttributeError):  # AttributeError: no os.nice on Windows
         pass
     out = tools.guard_tick(home=home, nice=GUARD_PASS_NICE)
     if out.get("skipped"):
