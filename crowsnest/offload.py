@@ -291,6 +291,7 @@ def spawn_there(
     cwd: str,
     prompt: str = "",
     options: Sequence[str] = (),
+    wait: float = 0,
     run: Callable[..., tuple[int, str, str]] = ssh_call,
 ) -> tuple[int, str, str]:
     """Start session ``name`` on ``box`` with its own ``crowsnest spawn``, in ``cwd``'s
@@ -316,7 +317,8 @@ def spawn_there(
         *((f"--prompt={prompt}",) if prompt else ()),
         *options,
     ]
-    return run(box.ssh, f"{box.command} {shlex.join(argv)}", timeout=SPAWN_TIMEOUT_S)
+    timeout = max(SPAWN_TIMEOUT_S, wait + 60)  # the far spawn waits `wait` to register
+    return run(box.ssh, f"{box.command} {shlex.join(argv)}", timeout=timeout)
 
 
 def handover(

@@ -2820,11 +2820,12 @@ def spawn(
             name,
             cwd=cwd,
             prompt=prompt,
-            add_dirs=_dir_list(add_dirs),
+            add_dirs=[str(Path(cwd).expanduser() / d) for d in _dir_list(add_dirs)],
+            wait=wait,
             options=[
                 f"--model={chosen}",
                 *((f"--effort={effort}",) if effort else ()),
-                *((f"--permission-mode={mode}",) if mode else ()),
+                f"--permission-mode={mode}",  # '' too: the far box's default may bypass
                 *(("--trust",) if trust else ()),
                 *(
                     () if remote_control else ("--remote-control",)
@@ -2893,6 +2894,8 @@ def spawn(
         f"{roomy['box'].name} has room ({roomy['there']} per core): `--anywhere` "
         "starts a session there"
         if roomy
+        else "note: --anywhere found no other box with room, so it started here"
+        if anywhere and not resume
         else ""
     )
     text = "\n".join(filter(None, (row, advice, elsewhere)))
@@ -2942,6 +2945,7 @@ def _spawn_on_box(
     prompt: str,
     add_dirs: Sequence[str] = (),
     options: Sequence[str] = (),
+    wait: float = 0,
     run=None,
 ) -> str:
     """Start ``name`` on the box with room (``spawn --anywhere``), and say so. The far
@@ -2981,17 +2985,20 @@ def _spawn_on_box(
             cwd=mapped(cwd) or cwd,
             prompt=prompt,
             options=[*options, *extra],
+            wait=wait,
             **({"run": run} if run else {}),
         )
     except offload.FarTimeout as exc:
         print(f"{name}: {exc}; the session may have started on {box.name}: {look}")
         raise SystemExit(EX_UNREGISTERED) from None
-    if code == EX_UNREGISTERED:
+    if code in (EX_UNREGISTERED, SSH_FAILED):
+        # 255 is ssh's own: the link may have dropped after the session started
         print(f"{head}\n{out.strip()}\n(not confirmed: {look})")
         raise SystemExit(EX_UNREGISTERED)
     if code != 0:
         why = "\n".join((err or out).strip().splitlines()[-5:])
-        raise ValueError(f"the spawn on {box.name} failed (exit {code}):\n{why}")
+        print(f"{name}: the spawn on {box.name} exited {code}:\n{why}", file=sys.stderr)
+        raise SystemExit(code)  # 75 still means try later, as it does here
     return f"{head}\n{out.strip()}"
 
 
@@ -4465,6 +4472,8 @@ EX_TEMPFAIL = 75
 
 #: The exit code of a spawn that started but has not registered yet (#227): do not retry.
 EX_UNREGISTERED = 76
+#: ssh's own exit code: the link failed, maybe after the far command started.
+SSH_FAILED = 255
 
 #: The exit code of a claim another session holds (``crowsnest claim``, ADR 0002).
 EX_HELD = 3

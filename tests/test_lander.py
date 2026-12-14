@@ -86,6 +86,7 @@ class FakeForge:
         self.vars = {
             lander.SWITCH_VARIABLE: lander.ON if on else lander.OFF,
             lander.HEARTBEAT_VARIABLE: "2999-01-01T00:00:00+00:00",
+            lander.HOST_VARIABLE: "thisbox 2999-01-01T00:00:00+00:00",
         }
         self.prs: dict[int, dict] = {}
         self.labels: dict[int, set] = {}
@@ -246,6 +247,7 @@ def run_tick(
     world, forge, tmp_path, *, validate=None, depends=no_depends, tell=None, **kw
 ):
     told, default_tell = told_list()
+    kw.setdefault("host", "thisbox")
     out = lander.tick(
         "o/app",
         settings=kw.pop("settings", None) or settings(world),
@@ -1437,7 +1439,7 @@ def test_a_single_branch_checkout_is_refused_before_anything_runs(world, tmp_pat
     out, _ = run_tick(world, forge, tmp_path)
     assert out["state"] == "error"
     assert "fetches only some branches" in out["note"]
-    assert lander.HOST_VARIABLE not in forge.vars
+    assert forge.vars[lander.HOST_VARIABLE] == "thisbox 2999-01-01T00:00:00+00:00"
 
 
 def test_a_missing_checkout_is_refused(tmp_path):
@@ -1517,3 +1519,24 @@ def test_git_that_cannot_read_the_checkout_is_named(tmp_path, monkeypatch):
 def test_a_mirror_refspec_is_every_branch(world):
     sh(world.checkout, "config", "--replace-all", "remote.origin.fetch", "+refs/*:refs/*")
     assert lander.checkout_problem(str(world.checkout)) == ""
+
+
+def test_a_fresh_heartbeat_no_box_claimed_is_an_older_lander_ticking(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    del forge.vars[lander.HOST_VARIABLE]
+    now = lander._now()
+    forge.vars[lander.HEARTBEAT_VARIABLE] = lander._iso(now - lander.timedelta(minutes=5))
+    out, _ = run_tick(world, forge, tmp_path, now=now)
+    assert out["state"] == "elsewhere" and "names no box" in out["note"]
+
+
+def test_a_box_that_lost_the_lander_never_beats_it_back(world):
+    import time as _time
+
+    forge = FakeForge(world)
+    forge.vars[lander.HOST_VARIABLE] = lander.host_stamp("otherbox", lander._now())
+    before = dict(forge.vars)
+    with lander._beating(forge, every_s=0.01, host="thisbox"):
+        _time.sleep(0.1)
+    assert forge.vars == before

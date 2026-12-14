@@ -459,7 +459,7 @@ def test_a_far_spawn_that_did_not_register_or_answer_is_never_a_plain_failure(ca
         cli._spawn_on_box(ROOMY, "s1", cwd="/Users/me/proj/a", prompt="go", run=slow)
     assert stop.value.code == cli.EX_UNREGISTERED
     assert "may have started on iqb" in capsys.readouterr().out
-    with pytest.raises(ValueError, match="exit 75"):
+    with pytest.raises(SystemExit) as stop:
         cli._spawn_on_box(
             ROOMY,
             "s1",
@@ -467,3 +467,30 @@ def test_a_far_spawn_that_did_not_register_or_answer_is_never_a_plain_failure(ca
             prompt="go",
             run=lambda *a, **k: (75, "", "the machine is full"),
         )
+    assert stop.value.code == 75  # still "try later"
+    with pytest.raises(SystemExit) as stop:
+        cli._spawn_on_box(
+            ROOMY,
+            "s1",
+            cwd="/Users/me/proj/a",
+            prompt="go",
+            run=lambda *a, **k: (255, "", "Connection reset"),
+        )
+    assert stop.value.code == cli.EX_UNREGISTERED
+
+
+def test_spawn_anywhere_always_states_the_permission_mode(over_config, monkeypatch):
+    from crowsnest import __main__ as cli
+
+    monkeypatch.setattr(cli, "_box_with_room", lambda cwd: ROOMY)
+    sent = {}
+    monkeypatch.setattr(
+        cli, "_spawn_on_box", lambda roomy, name, **kw: sent.update(kw) or "ok"
+    )
+    cli.spawn("s1", cwd="/Users/me/proj/a", anywhere=True, permission_mode="")
+    assert "--permission-mode=" in sent["options"]  # never left to the far box's default
+    assert sent["add_dirs"] == []
+    cli.spawn(
+        "s1", cwd="/Users/me/proj/a", anywhere=True, permission_mode="", add_dirs="../lib"
+    )
+    assert sent["add_dirs"] == ["/Users/me/proj/a/../lib"]  # against --cwd, not here

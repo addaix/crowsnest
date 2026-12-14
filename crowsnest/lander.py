@@ -658,6 +658,8 @@ def _beating(
                 return
             with contextlib.suppress(Exception):  # a missed beat fails nothing
                 if host:
+                    if owner_of(forge) not in ("", host):
+                        return  # another box took it over: never take it back
                     _stamp(forge, host, _now())
                 else:
                     forge.set_variable(HEARTBEAT_VARIABLE, _iso(_now()))
@@ -689,7 +691,9 @@ def other_box_window_s(settings: LanderSettings) -> float:
     >>> other_box_window_s(LanderSettings(interval_minutes=15))
     2820.0
     """
-    return max(2 * settings.interval_minutes * 60, 3 * BEAT_EVERY_S + 2 * CALL_TIMEOUT)
+    return float(
+        max(2 * settings.interval_minutes * 60, 3 * BEAT_EVERY_S + 2 * CALL_TIMEOUT)
+    )
 
 
 def host_stamp(host: str, at: datetime) -> str:
@@ -715,10 +719,11 @@ def owner_of(forge) -> str:
 
 def elsewhere(forge, settings: LanderSettings, *, host: str, now: datetime) -> str:
     """Why this box must not tick, or ``''`` (#635): the heartbeat is within
-    :func:`other_box_window_s` and either another box claimed the repository, or this
-    box claimed it and the heartbeat is newer than its claim (a writer that names no box,
-    such as a crowsnest older than #635, is ticking). A repository no box has claimed is
-    free: that is how the first claim is made."""
+    :func:`other_box_window_s` and another box claimed the repository, or no box did
+    (a crowsnest older than #635 ticks it), or this box's claim is older than the
+    heartbeat (some writer that names no box ticked since). A repository is claimed
+    afresh once its heartbeat is older than the window, so moving to a new crowsnest
+    costs one window at most."""
     last = _parse(forge.variable(HEARTBEAT_VARIABLE))
     if last is None:
         return ""
@@ -734,7 +739,7 @@ def elsewhere(forge, settings: LanderSettings, *, host: str, now: datetime) -> s
             f"lands a repository at a time; take the [lander] table out of {box}'s "
             f"config, and this box may tick after {clears}"
         )
-    if box and stamped is not None and (last - stamped).total_seconds() > 1:
+    if not box or (stamped is not None and (last - stamped).total_seconds() > 1):
         return (
             f"a lander that names no box ticked {age / 60:.0f} min ago (a crowsnest "
             "older than #635, on some box): update crowsnest there or take its [lander] "
@@ -1532,6 +1537,9 @@ def tick(
                         "elsewhere",
                         note=f"{owner_of(forge)} claimed this lander at the same time",
                     )
+                if _parse(forge.variable(HEARTBEAT_VARIABLE)) != _parse(_iso(now)):
+                    # writes interleaved with another claim: ours stands, so say so
+                    _stamp(forge, me, now)
             progress = _Progress()
             quiet = quiet_limit_s(settings)
             beat = _beating(
