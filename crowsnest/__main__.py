@@ -3801,10 +3801,23 @@ def keep(
 #: How much lower the one-shot `guard tick` runs the resource check's close pass.
 GUARD_PASS_NICE = 10
 
+#: How much lower the whole one-shot `guard tick` runs (#638): a monitor yields to the
+#: sessions it watches, most of all when the machine is busy.
+GUARD_TICK_NICE = 10
+
 
 def guard_tick(*, home: str | None = None) -> str:
-    """What the guard timer runs: OOM tiers, then the reaper in `[guard] reap`'s mode."""
+    """What the guard timer runs: OOM tiers, then the reaper in `[guard] reap`'s mode.
+
+    Runs niced, and only one at a time: while an earlier tick still runs, it says so and
+    does nothing (#638)."""
+    try:
+        _os.nice(GUARD_TICK_NICE)
+    except OSError:
+        pass
     out = tools.guard_tick(home=home, nice=GUARD_PASS_NICE)
+    if out.get("skipped"):
+        return f"{out['at']} skipped: {out['skipped']}"
     mem = out["memory"]
     lines = [
         f"{out['at']} sessions {out['sessions']}/{out['cap'] or '-'} "
