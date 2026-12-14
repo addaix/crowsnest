@@ -16,7 +16,7 @@ import json as _json
 import os as _os
 import sys
 import warnings
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -2671,6 +2671,7 @@ def spawn(
     reports_to: str = "",
     for_app: str = "",
     owner_asked: str = "",
+    anywhere: bool = False,
 ) -> str:
     """Start a named session in `--cwd`; waits for it to register, then prints its row.
 
@@ -2752,9 +2753,35 @@ def spawn(
     refused unless it says why it runs there: `--for-app "<what it services>"` (open
     loops, an import) or `--owner-asked "<the owner's words>"`. The reason is recorded
     with the spawn. Other work runs on another machine.
+
+    When this box's load is over `[guard] load_per_core_above` and a `[[boxes]]` entry
+    has room (#635), the row names that box; `--anywhere` starts the session there
+    instead, with that box's own `crowsnest spawn`, in the same folder translated through
+    the entry's `paths` (with the prompt, model, effort, permission mode, `--trust`,
+    `--for-app` and `--owner-asked`; the account is that box's own).
     """
     if not cwd:
         raise ValueError("spawn requires --cwd <dir>")
+    if anywhere:
+        kept = [
+            flag
+            for flag, given in (
+                ("--home", home),
+                ("--profile", profile),
+                ("--binary", binary),
+                ("--reports-to", reports_to),
+                ("--touches", touches),
+                ("--resume", resume),
+                ("--scheduled", scheduled),
+            )
+            if given
+        ]
+        if kept:
+            raise ValueError(
+                f"--anywhere cannot carry {', '.join(kept)} to another box: leave "
+                f"{'it' if len(kept) == 1 else 'them'} out, or spawn here"
+            )
+    roomy = None if (resume or scheduled) else _box_with_room(cwd=cwd)
 
     if scheduled:
         from crowsnest import schedule as _schedule
@@ -2783,6 +2810,31 @@ def spawn(
         if strict:
             raise ValueError(note + " (--strict)")
         warnings.warn(note, stacklevel=2)
+    if roomy and anywhere:
+        from crowsnest.spawn import pick_model, pick_permission_mode
+
+        mode = pick_permission_mode(permission_mode)  # this box's rule, not the far one's
+        chosen = pick_model(model)
+        return _spawn_on_box(
+            roomy,
+            name,
+            cwd=cwd,
+            prompt=prompt,
+            add_dirs=_dir_list(add_dirs),
+            options=[
+                f"--model={chosen}",
+                *((f"--effort={effort}",) if effort else ()),
+                *((f"--permission-mode={mode}",) if mode else ()),
+                *(("--trust",) if trust else ()),
+                *(
+                    () if remote_control else ("--remote-control",)
+                ),  # the flag turns it off
+                *(("--strict",) if strict else ()),
+                f"--wait={wait}",
+                *((f"--for-app={for_app}",) if for_app else ()),
+                *((f"--owner-asked={owner_asked}",) if owner_asked else ()),
+            ],
+        )
     result = _spawn(
         name,
         cwd=cwd,
@@ -2836,12 +2888,111 @@ def spawn(
                 else ""
             )
         )
-    text = "\n".join(filter(None, (row, advice)))
+    elsewhere = (
+        f"note: this box is over its load threshold ({roomy['here']} per core) and "
+        f"{roomy['box'].name} has room ({roomy['there']} per core): `--anywhere` "
+        "starts a session there"
+        if roomy
+        else ""
+    )
+    text = "\n".join(filter(None, (row, advice, elsewhere)))
     if result.get("started") and not result["pid"]:
         # Distinct from "nothing started": a caller must wait or look, never retry (#227).
         print(text)
         raise SystemExit(EX_UNREGISTERED)
     return text
+
+
+def _box_with_room(cwd: str = "", *, local_load=None, read=None) -> dict | None:
+    """``{"box", "here", "there"}`` when this box's load per core is over `[guard]
+    load_per_core_above` and a `[[boxes]]` entry has room (#635) and a place for ``cwd``
+    (its `paths`, the folder as given or resolved), emptiest first; else ``None``. Other
+    boxes are read only when this one is over; any failure is no box (advice only)."""
+    from crowsnest import offload, resources
+    from crowsnest.config import boxes, guard_settings
+
+    try:
+        limit = guard_settings().load_per_core_above
+        here = (local_load or resources.load_figure)().get("per_core")
+        if not limit or not isinstance(here, (int, float)) or here <= limit:
+            return None
+        known = boxes()
+        room = offload.with_room(
+            (read or offload.read_boxes)(known), per_core_above=limit
+        )
+    except Exception:  # noqa: BLE001 -- advice, never a reason to fail a spawn
+        return None
+    folders = {
+        str(Path(cwd).expanduser().absolute()),
+        str(Path(cwd).expanduser().resolve()),
+    }
+    by_name = {b.name: b for b in known}
+    for reading in room:
+        box = by_name.get(reading["box"])
+        if box and (not cwd or any(box.where(f) for f in folders)):
+            return {"box": box, "here": here, "there": reading["load"]["per_core"]}
+    return None
+
+
+def _spawn_on_box(
+    roomy: dict,
+    name: str,
+    *,
+    cwd: str,
+    prompt: str,
+    add_dirs: Sequence[str] = (),
+    options: Sequence[str] = (),
+    run=None,
+) -> str:
+    """Start ``name`` on the box with room (``spawn --anywhere``), and say so. The far
+    spawn's exit codes are this one's: a session that started but did not register exits
+    ``EX_UNREGISTERED`` here too (wait or look, never retry), and so does a box that did
+    not answer in time, since the session may have started there."""
+    from crowsnest import offload
+
+    box = roomy["box"]
+
+    def mapped(folder: str) -> str:
+        """``folder`` as a path ``box.where`` places (as given, else resolved), or ``''``."""
+        here = Path(folder).expanduser()
+        for form in (str(here.absolute()), str(here.resolve())):
+            if box.where(form):
+                return form
+        return ""
+
+    def there(folder: str) -> str:
+        return box.where(mapped(folder)) if mapped(folder) else ""
+
+    far_dirs = []
+    for folder in add_dirs:
+        if not there(folder):
+            raise ValueError(f"--add-dirs folder {folder} has no folder on {box.name}")
+        far_dirs.append(there(folder))
+    extra = [f"--add-dirs={','.join(far_dirs)}"] if far_dirs else []
+    head = (
+        f"started on {box.name}, not here: this box is at {roomy['here']} per core, "
+        f"{box.name} at {roomy['there']}"
+    )
+    look = f"look with `ssh {box.ssh} {box.command} show {name}` before trying again"
+    try:
+        code, out, err = offload.spawn_there(
+            box,
+            name,
+            cwd=mapped(cwd) or cwd,
+            prompt=prompt,
+            options=[*options, *extra],
+            **({"run": run} if run else {}),
+        )
+    except offload.FarTimeout as exc:
+        print(f"{name}: {exc}; the session may have started on {box.name}: {look}")
+        raise SystemExit(EX_UNREGISTERED) from None
+    if code == EX_UNREGISTERED:
+        print(f"{head}\n{out.strip()}\n(not confirmed: {look})")
+        raise SystemExit(EX_UNREGISTERED)
+    if code != 0:
+        why = "\n".join((err or out).strip().splitlines()[-5:])
+        raise ValueError(f"the spawn on {box.name} failed (exit {code}):\n{why}")
+    return f"{head}\n{out.strip()}"
 
 
 def _usage_note(account: str | None, resume: str = "") -> str:
@@ -3671,6 +3822,14 @@ def guard_tick(*, home: str | None = None) -> str:
 
         if said := beacon_line(checked):
             lines.append(f"  {said}")
+        handed = checked.get("handover")
+        if handed:
+            room = f", box with room: {handed['room']}" if handed.get("room") else ""
+            lines.append(
+                f"  load handed to {handed.get('to')}{room}"
+                if handed.get("delivered")
+                else f"  load not handed to {handed.get('to')}: {handed.get('why')}"
+            )
         command = (checked.get("proposal") or {}).get("command")
         if command:
             lines.append(f"  proposed: {command}")

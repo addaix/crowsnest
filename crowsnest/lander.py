@@ -85,6 +85,11 @@ from crowsnest.config import LanderSettings
 SWITCH_VARIABLE = "CROWSNEST_LANDER"
 #: The repository variable every tick stamps with the time it started.
 HEARTBEAT_VARIABLE = "CROWSNEST_LANDER_TICK"
+#: The repository variable every tick stamps with the box it runs on (#635): one box
+#: carries a repository's lander at a time, and a tick refuses while another box's
+#: heartbeat is recent (:func:`elsewhere`). Kept apart from the heartbeat so a reader of
+#: the heartbeat alone (an older crowsnest) reads it as it always did.
+HOST_VARIABLE = "CROWSNEST_LANDER_HOST"
 ON = "on"
 OFF = "off"
 
@@ -630,6 +635,7 @@ def _beating(
     every_s: float | None = None,
     alive: Callable[[], bool] | None = None,
     on: bool = True,
+    host: str = "",
 ):
     """Restamp :data:`HEARTBEAT_VARIABLE` every ``every_s`` (:data:`BEAT_EVERY_S`) while
     the block runs (#569), from a daemon thread that stops with it, and only while
@@ -651,7 +657,10 @@ def _beating(
             if stop.is_set():
                 return
             with contextlib.suppress(Exception):  # a missed beat fails nothing
-                forge.set_variable(HEARTBEAT_VARIABLE, _iso(_now()))
+                if host:
+                    _stamp(forge, host, _now())
+                else:
+                    forge.set_variable(HEARTBEAT_VARIABLE, _iso(_now()))
 
     thread = threading.Thread(target=beat, name="lander-heartbeat", daemon=True)
     thread.start()
@@ -660,6 +669,139 @@ def _beating(
     finally:
         stop.set()
         thread.join(timeout=5)
+
+
+def box_name() -> str:
+    """This box's short name, as the guard names it."""
+    return socket.gethostname().split(".")[0]
+
+
+#: Seconds a tick waits after claiming a repository before reading the claim back: two
+#: boxes that read "nobody" in the same minute both claim, and the later write wins.
+CLAIM_SETTLE_S = 3.0
+
+
+def other_box_window_s(settings: LanderSettings) -> float:
+    """How recent another box's heartbeat must be for a tick here to refuse: two of its
+    intervals, and never less than three heartbeats of a running gate plus two forge
+    calls, so one missed beat (a stamp that failed) never opens the door.
+
+    >>> other_box_window_s(LanderSettings(interval_minutes=15))
+    2820.0
+    """
+    return max(2 * settings.interval_minutes * 60, 3 * BEAT_EVERY_S + 2 * CALL_TIMEOUT)
+
+
+def host_stamp(host: str, at: datetime) -> str:
+    """The :data:`HOST_VARIABLE` value: the box, then the time it stamped the heartbeat
+    with, so a heartbeat some other writer stamped is told apart.
+
+    >>> host_stamp('iqb', datetime(2026, 1, 2, tzinfo=timezone.utc))
+    'iqb 2026-01-02T00:00:00+00:00'
+    """
+    return f"{host} {_iso(at)}"
+
+
+def _read_stamp(value) -> tuple[str, datetime | None]:
+    """``(box, time)`` from a :data:`HOST_VARIABLE` value; ``('', None)`` when unset."""
+    box, _, at = str(value or "").strip().partition(" ")
+    return box, _parse(at) if at else None
+
+
+def owner_of(forge) -> str:
+    """The box that last claimed the repository, or ``''``."""
+    return _read_stamp(forge.variable(HOST_VARIABLE))[0]
+
+
+def elsewhere(forge, settings: LanderSettings, *, host: str, now: datetime) -> str:
+    """Why this box must not tick, or ``''`` (#635): the heartbeat is within
+    :func:`other_box_window_s` and either another box claimed the repository, or this
+    box claimed it and the heartbeat is newer than its claim (a writer that names no box,
+    such as a crowsnest older than #635, is ticking). A repository no box has claimed is
+    free: that is how the first claim is made."""
+    last = _parse(forge.variable(HEARTBEAT_VARIABLE))
+    if last is None:
+        return ""
+    window = other_box_window_s(settings)
+    age = (now - last).total_seconds()
+    if age > window:
+        return ""
+    box, stamped = _read_stamp(forge.variable(HOST_VARIABLE))
+    clears = _iso(last + timedelta(seconds=window))
+    if box and box != host:
+        return (
+            f"{box} carries this lander: it ticked {age / 60:.0f} min ago. One box "
+            f"lands a repository at a time; take the [lander] table out of {box}'s "
+            f"config, and this box may tick after {clears}"
+        )
+    if box and stamped is not None and (last - stamped).total_seconds() > 1:
+        return (
+            f"a lander that names no box ticked {age / 60:.0f} min ago (a crowsnest "
+            "older than #635, on some box): update crowsnest there or take its [lander] "
+            f"table out; this box may tick after {clears}"
+        )
+    return ""
+
+
+def _stamp(forge, host: str, at: datetime) -> None:
+    """Stamp this box's claim, then the heartbeat it names: a failure between the two
+    leaves the claim newer than the heartbeat, which :func:`elsewhere` never refuses."""
+    forge.set_variable(HOST_VARIABLE, host_stamp(host, at))
+    forge.set_variable(HEARTBEAT_VARIABLE, _iso(at))
+
+
+def checkout_problem(checkout: str) -> str:
+    """What stops ``checkout`` from serving a lander, or ``''`` (#635): it must exist, git
+    must read it, and fetching ``origin`` must bring every branch, or a pull request's
+    head is never seen (a single-branch clone fetches only its own)."""
+    folder = Path(checkout).expanduser()
+    if not folder.is_dir():
+        return f"the checkout {checkout} does not exist on this box"
+
+    def git_says(*args: str) -> tuple[int, str]:
+        done = subprocess.run(
+            ["git", "-C", str(folder), *args],
+            capture_output=True,
+            text=True,
+            timeout=CALL_TIMEOUT,
+            check=False,
+        )
+        lines = (done.stderr or done.stdout).strip().splitlines()
+        return done.returncode, done.stdout if done.returncode == 0 else (
+            lines[-1] if lines else f"exit {done.returncode}"
+        )
+
+    try:
+        code, said = git_says("rev-parse", "--git-dir")
+        if code != 0:
+            return f"git cannot read the checkout {checkout}: {said}"
+        code, said = git_says("config", "--get-all", "remote.origin.fetch")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return f"git cannot read the checkout {checkout}: {exc}"
+    specs = said if code == 0 else ""  # 1: no such key, which is the case below
+    sources = {spec.strip().lstrip("+").split(":")[0] for spec in specs.splitlines()}
+    if not sources & {"refs/heads/*", "refs/*"}:
+        return (
+            f"the checkout {checkout} fetches only some branches from origin, so the "
+            "lander cannot see pull requests' heads: run `git -C "
+            f"{checkout} config --replace-all remote.origin.fetch "
+            "'+refs/heads/*:refs/remotes/origin/*'` and fetch"
+        )
+    return ""
+
+
+def tooling_problem(*, find_spec: Callable[[str], object] | None = None) -> str:
+    """What the default analysis lacks, or ``''``: mergeset must be importable where
+    crowsnest runs (the ``integrate`` extra), or every tick fails on import (#635)."""
+    import importlib.util
+
+    find = find_spec or importlib.util.find_spec
+    if find("mergeset") is None:
+        return (
+            "mergeset is not installed where crowsnest runs: install crowsnest with its "
+            "`integrate` extra (with uv: `--with mergeset`, or `--with-editable` a checkout)"
+        )
+    return ""
 
 
 def accepting(repo: str, *, forge=None, now: datetime | None = None) -> tuple[bool, str]:
@@ -1277,6 +1419,7 @@ def tick(
     queues_dir: str | Path | None = None,
     dry_run: bool = False,
     only: Sequence[int] = (),
+    host: str | None = None,
 ) -> dict:
     """One pass of the lander over ``repo``: collect, validate one batch, land, reply.
 
@@ -1291,6 +1434,12 @@ def tick(
     alone; it also runs on a repository that is not enrolled, over the PRs in ``only``
     (labelled or not), which is how a repository is measured before it is enrolled. Its
     ``runs.jsonl`` line is marked ``dry_run``.
+
+    Before anything is paid for, a tick refuses (``error``) a checkout that does not
+    exist or fetches only some branches, and a default analysis without mergeset; and a
+    tick that is not a dry run refuses (``elsewhere``) while another box carries the
+    repository (:func:`elsewhere`; ``host`` is this box, default :func:`box_name`). A dry
+    run is never refused for that: it is how a lander is tried on the box it moves to.
     """
     from crowsnest.queues import write_status
 
@@ -1362,16 +1511,34 @@ def tick(
     try:
         if not dry_run and not enrolled(repo, forge=forge):
             return finish("off")
+        problem = checkout_problem(settings.checkout) or (
+            tooling_problem() if analyze is None else ""
+        )
+        if problem:
+            return finish("error", note=problem)
         with _one_at_a_time(folder) as mine:
             if not mine:
                 result.update(state="busy", note="another tick of this lander is running")
                 return result
-            if not dry_run:
-                forge.set_variable(HEARTBEAT_VARIABLE, _iso(now))
+            me = "" if dry_run else (host or box_name())
+            if me:
+                taken = elsewhere(forge, settings, host=me, now=now)
+                if taken:
+                    return finish("elsewhere", note=taken)
+                _stamp(forge, me, now)
+                time.sleep(CLAIM_SETTLE_S)  # another box claiming at once: last wins
+                if owner_of(forge) != me:
+                    return finish(
+                        "elsewhere",
+                        note=f"{owner_of(forge)} claimed this lander at the same time",
+                    )
             progress = _Progress()
             quiet = quiet_limit_s(settings)
             beat = _beating(
-                forge, on=not dry_run, alive=lambda: progress.quiet_s() < quiet
+                forge,
+                on=not dry_run,
+                alive=lambda: progress.quiet_s() < quiet,
+                host=me,
             )
             with beat:  # alive while its gate runs move, for hours if they do (#569)
                 return _tick_locked(
@@ -1391,6 +1558,7 @@ def tick(
                     dry_run=dry_run,
                     progress=progress,
                     started=started,
+                    host=me,
                 )
     except GateDeferred as stop:
         # Raised before anything landed; leaving the `with` released the tick lock.
@@ -1508,6 +1676,7 @@ def _tick_locked(
     dry_run=False,
     progress: _Progress | None = None,
     started: float | None = None,
+    host: str = "",
 ):
     started = time.monotonic() if started is None else started
     checkout = os.path.expanduser(settings.checkout)
@@ -1718,6 +1887,7 @@ def _tick_locked(
             now=now,
             recheck=unpaced,
             worktree=worktree,
+            host=host,
         )
     unproven_alone = False
     # mergeset's evidence is against the base the run started on: after a landing on a
@@ -1767,6 +1937,7 @@ def _land(
     now,
     recheck=None,
     worktree=None,
+    host="",
 ):
     """Land ``plan``'s tips, reply for every change that landed (a stack's lower
     changes inside their tip's commit), send back what the forge refused.
@@ -1788,6 +1959,8 @@ def _land(
         """What this squash would land is still what was validated, and still queued."""
         if not enrolled(repo, forge=forge):
             return "the lander was switched off"
+        if host and (owner := owner_of(forge)) != host:
+            return f"{owner or 'another box'} took this lander over"
         carried = [member.id, *_ancestors(member.id, members, by_id)]
         for m in (by_id[i] for i in carried):
             pr = forge.pr(m.number)
