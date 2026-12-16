@@ -44,13 +44,14 @@ replaced whole by `done` / `the action failed (exit N)` when it holds a run of
 
 ### Functions
 
-| [`answer`](#crowsnest.courier.answer)(intent, text, \*[, status, mirror, now])   | Write a session's one-line answer to a handed intent; the next tick carries it.   |
-|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| [`dflt_copy`](#crowsnest.courier.dflt_copy)(remote)                                 | rsync over ssh for a `[user@]host:path`, a directory copy for anything else.      |
-| [`dflt_mirror`](#crowsnest.courier.dflt_mirror)()                                     | Where a tick keeps its copy of the store: `<data dir>/courier/mirror`.            |
-| [`dir_copy`](#crowsnest.courier.dir_copy)(src, dst, collection)                    | Copy `src/collection/*.json` into `dst/collection/`, each only when newer.        |
-| [`rsync_copy`](#crowsnest.courier.rsync_copy)(src, dst, collection)                  | Copy one collection between two roots, one of them `[user@]host:path`, by rsync.  |
-| [`tick`](#crowsnest.courier.tick)(remote, \*[, mirror, copy, home, ...])       | Carry the console store at `remote` both ways once; the summary of what moved.    |
+| [`all_mirrors`](#crowsnest.courier.all_mirrors)([config])                           | The mirrors of the stores this machine's config names (`[courier] remote` and `actions_store`): what a session's answer, or the approvals listing, looks through.   |
+|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`answer`](#crowsnest.courier.answer)(intent, text, \*[, status, mirror, now]) | Write a session's one-line answer to a handed intent; the next tick carries it.                                                                                     |
+| [`dflt_copy`](#crowsnest.courier.dflt_copy)(remote)                               | rsync over ssh for a `[user@]host:path`, a directory copy for anything else.                                                                                        |
+| [`dflt_mirror`](#crowsnest.courier.dflt_mirror)([store])                            | Where a tick keeps its copy of `store`: `<data dir>/courier/mirrors/<its key>` (`store_key()`).                                                                     |
+| [`dir_copy`](#crowsnest.courier.dir_copy)(src, dst, collection)                  | Copy `src/collection/*.json` into `dst/collection/`, each only when newer.                                                                                          |
+| [`rsync_copy`](#crowsnest.courier.rsync_copy)(src, dst, collection)                | Copy one collection between two roots, one of them `[user@]host:path`, by rsync.                                                                                    |
+| [`tick`](#crowsnest.courier.tick)(remote, \*[, mirror, copy, home, ...])     | Carry the console store at `remote` both ways once; the summary of what moved.                                                                                      |
 
 ### crowsnest.courier.COLLECTIONS *= ('attention', 'intents', 'live', 'console')*
 
@@ -60,6 +61,15 @@ Every collection a console store holds; the page reads all four.
 
 The ones the page writes, which a tick pulls. `live` and `console` are only ever
 written here.
+
+### crowsnest.courier.all_mirrors(config=None)
+
+The mirrors of the stores this machine’s config names (`[courier] remote` and
+`actions_store`): what a session’s answer, or the approvals listing, looks
+through.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
 
 ### crowsnest.courier.answer(intent, text, `*`, status='done', mirror=None, now=None)
 
@@ -80,9 +90,14 @@ rsync over ssh for a `[user@]host:path`, a directory copy for anything else.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-### crowsnest.courier.dflt_mirror()
+### crowsnest.courier.dflt_mirror(store=None)
 
-Where a tick keeps its copy of the store: `<data dir>/courier/mirror`.
+Where a tick keeps its copy of `store`: `<data dir>/courier/mirrors/<its
+key>` (`store_key()`). The mirror kept before mirrors were per store
+(`<data dir>/courier/mirror`) is moved there, state and all, by the first store
+that ticks with none of its own (the store it served, on a machine that has one
+courier). Without `store`,
+that old place (what [`all_mirrors()`](#crowsnest.courier.all_mirrors) still searches).
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
@@ -108,9 +123,35 @@ pull, and a push makes it, with every directory above it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.courier.tick(remote, `*`, mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), owner_keys=None, page_key='', mark_destination='', screen=None, burst=0, limiter=(), deliver_hosts=None, deliver_command='crowsnest', started=None, actions=None, run_action=None, action_timeout=60.0)
+### crowsnest.courier.tick(remote, `*`, mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), owner_keys=None, page_key='', mark_destination='', screen=None, burst=0, limiter=(), deliver_hosts=None, deliver_command='crowsnest', started=None, actions=None, run_action=None, action_timeout=60.0, only_actions=False, foreign_margin=None)
 
 Carry the console store at `remote` both ways once; the summary of what moved.
+
+`mirror` defaults to this store’s own ([`dflt_mirror()`](#crowsnest.courier.dflt_mirror)), and a push carries
+back only the documents this tick (or a session’s [`answer()`](#crowsnest.courier.answer)) wrote
+(`push_outbox()`), never a copy it only read, so two couriers may carry one
+store. `only_actions` makes this an **actions-only pass** (`[courier]
+actions_store`): it reads the intents only, takes up only the held actions this
+courier owns and the Approve, Decline and Withdraw documents that name them, and
+writes nothing else (no attention, no live status, no limits, no message).
+
+**Which actions are this courier’s.** An action names the courier that owns it
+(`action.courier`, `courier_id()`, written by `intent hold` from the
+marker). A tick leaves an action that names another courier out whole: it never
+writes it, never holds, fails, runs, expires or sweeps it, keeps no state for it,
+and leaves the Approve, Decline and Withdraw documents that name it untouched
+(still queued, for their courier). The one exception, in a normal tick only: such an
+action still waiting (never held, or held and pending) past its owner’s deadline (its
+`approval.expires_at`, else its `at` plus `MAX_APPROVE_HOURS`; with neither it
+is left) and `foreign_margin` (default `max(approve_hold,
+ACTION_FOREIGN_MARGIN_MIN_S)`) is expired with its taps, since its courier is gone
+or lost its id; nothing runs and no key is read, and its owner, still running,
+expired it first. A card failed here also settles its approval (state `failed`). An action that names
+no courier is carried as before, except by an actions-only pass. One that names
+this courier but has no command here (its actions moved to `actions_store`, or
+were taken out) is failed with its taps (`ACTION_MOVED`), and one whose
+courier is not a courier id belongs to nobody: a normal tick fails it
+(`NOT_AN_ACTION`).
 
 `started` (`(session, intent) -> bool`, default `started_in_transcript()`)
 says whether a session a message was delivered to has begun a turn on it: each tick

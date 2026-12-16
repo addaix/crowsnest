@@ -612,8 +612,10 @@ runs (<code class="xref py py-func docutils literal notranslate"><span class="pr
 thing it is about (1 to 200 of A-Z a-z 0-9 _ . : -, starting with a letter or a
 digit), and <code class="docutils literal notranslate"><span class="pre">text</span></code> what the owner reads on the card and the command gets on stdin
 once approved. Writes <code class="docutils literal notranslate"><span class="pre">{kind:</span> <span class="pre">&quot;action&quot;,</span> <span class="pre">session:</span> <span class="pre">&quot;&quot;,</span> <span class="pre">home:</span> <span class="pre">&quot;&quot;,</span> <span class="pre">text,</span>
-<span class="pre">action:</span> <span class="pre">{name},</span> <span class="pre">at,</span> <span class="pre">status:</span> <span class="pre">&quot;queued&quot;,</span> <span class="pre">source:</span> <span class="pre">&quot;action&quot;}</span></code> under <a class="reference internal" href="#crowsnest.intents.action_id" title="crowsnest.intents.action_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">action_id()</span></code></a>,
-created only if absent.</p>
+<span class="pre">action:</span> <span class="pre">{name,</span> <span class="pre">courier},</span> <span class="pre">at,</span> <span class="pre">status:</span> <span class="pre">&quot;queued&quot;,</span> <span class="pre">source:</span> <span class="pre">&quot;action&quot;}</span></code> under
+<a class="reference internal" href="#crowsnest.intents.action_id" title="crowsnest.intents.action_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">action_id()</span></code></a>, created only if absent; <code class="docutils literal notranslate"><span class="pre">courier</span></code> is the id of the courier that
+carries <code class="docutils literal notranslate"><span class="pre">store</span></code> here (read from its marker), the only courier that will hold, run
+or settle it: any other courier carrying the same store leaves it alone.</p>
 <p>Holding the same name and key again looks at the first one’s status before its
 text: settled (<code class="docutils literal notranslate"><span class="pre">done</span></code> or <code class="docutils literal notranslate"><span class="pre">failed</span></code>), its record is returned, whatever the text;
 waiting with the same text, it is returned <code class="docutils literal notranslate"><span class="pre">reused</span></code>; waiting with another text,
@@ -868,7 +870,7 @@ twice reuses the first document (its id is derived from the intent’s), whose
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=4c958dc1"></script>
+      <script src="../_static/documentation_options.js?v=e8ed09d8"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -15,6 +15,7 @@ crowsnest.courier
 
    .. autosummary::
    
+      all_mirrors
       answer
       dflt_copy
       dflt_mirror

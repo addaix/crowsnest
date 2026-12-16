@@ -281,8 +281,10 @@ runs (`crowsnest.courier.check_courier()`: it says so at each tick), `key` the
 thing it is about (1 to 200 of A-Z a-z 0-9 \_ . : -, starting with a letter or a
 digit), and `text` what the owner reads on the card and the command gets on stdin
 once approved. Writes `{kind: "action", session: "", home: "", text,
-action: {name}, at, status: "queued", source: "action"}` under [`action_id()`](#crowsnest.intents.action_id),
-created only if absent.
+action: {name, courier}, at, status: "queued", source: "action"}` under
+[`action_id()`](#crowsnest.intents.action_id), created only if absent; `courier` is the id of the courier that
+carries `store` here (read from its marker), the only courier that will hold, run
+or settle it: any other courier carrying the same store leaves it alone.
 
 Holding the same name and key again looks at the first one’s status before its
 text: settled (`done` or `failed`), its record is returned, whatever the text;
