@@ -1466,11 +1466,12 @@
   }
   function settledSays(d) { /* what became of a message that no longer waits, in words */
     var a = d.approval || {}, at = clock(a.decided_at || d.answered_at || a.expires_at || ''), when = at ? ' at ' + at : '';
+    var act = d.kind === 'action', none = act ? '; nothing was run' : '; nothing was sent'; /* a held action runs, a message is sent */
     var how = a.state === 'approved' ? 'approved' + when + (d.answer ? ' (' + d.answer + ')' : '')
-      : a.state === 'declined' ? 'declined' + when + '; nothing was sent'
-      : a.state === 'withdrawn' ? 'withdrawn by its sender' + when + '; nothing was sent'
+      : a.state === 'declined' ? 'declined' + when + none
+      : a.state === 'withdrawn' ? (act ? 'withdrawn on the page' : 'withdrawn by its sender') + when + none
       : a.state === 'superseded' ? 'replaced by a newer request' + when + '; nothing was applied'
-      : a.state === 'expired' ? 'it expired' + (a.expires_at ? ' at ' + clock(a.expires_at) : '') + ' without an answer; nothing was sent'
+      : a.state === 'expired' ? 'it expired' + (a.expires_at ? ' at ' + clock(a.expires_at) : '') + ' without an answer' + none
       : 'it no longer waits' + (d.answer ? ' (' + d.answer + ')' : '');
     return 'This approval is settled: ' + how + '. Nothing is left to do.';
   }

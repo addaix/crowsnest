@@ -26,7 +26,13 @@ collection moves between two roots, ``(src, dst, collection) -> None``, newer wi
 :mod:`crowsnest.publish` sends the page), :func:`dir_copy` for a directory.
 
 An ``answer`` is a line this module wrote or one a session wrote through :func:`answer`,
-never a command's output: the page shows it to whoever can open it.
+never a command's output: the page shows it to whoever can open it. One exception, held
+actions (:func:`tick`, ``actions``): the answer of a command the owner configured and
+approved carries one line of what it printed (the first of its stdout when it succeeded,
+the last of its stderr, else the first of its stdout, when it failed), stripped of
+control, format and private-use characters, sanitised and clipped as every answer is, and
+replaced whole by ``done`` / ``the action failed (exit N)`` when it holds a run of
+:data:`KEY_RUN` or more characters of the action's key, in any case.
 """
 
 from __future__ import annotations
@@ -443,31 +449,70 @@ ACTION = "action"
 #: The push's title for a held action. Its body never carries the action's text.
 ACTION_TITLE = "Something is waiting for your approval"
 
-#: How long an approved action's command may run before it is stopped and settled failed.
-ACTION_TIMEOUT_S = 120
+#: How long an approved action's command may run, by default (``[courier]
+#: action_timeout``), and the most it may be set to, in seconds.
+DFLT_ACTION_TIMEOUT_S = 60.0
+MAX_ACTION_TIMEOUT_S = 3600.0
+
+#: How long a timed-out command's process group has between SIGTERM and SIGKILL, and how
+#: long past its timeout a run another tick started may still be alive before it is
+#: killed.
+ACTION_GRACE_S = 5.0
+
+#: How many times the courier starts one approved action whose outcome it could not learn
+#: (a timeout, a courier that stopped mid-run, a command that could not start) before it
+#: settles it failed. A command's own non-zero exit is its answer, and final.
+ACTION_ATTEMPTS = 3
+
+#: Past this many seconds spent running actions in one tick, no further action is started
+#: in it: the rest stay approved for the next tick.
+ACTION_TICK_BUDGET_S = 120.0
+
+#: The most of a command's output read back: the head of its stdout, the tail of its stderr.
+ACTION_OUTPUT_BYTES = 64 * 1024
+
+#: The shortest run of a key's characters that, found in a command's output, keeps that
+#: output off the page.
+KEY_RUN = 8
 
 #: An action's name, as ``[courier.actions]`` spells it.
 ACTION_NAME = re.compile(r"^[a-z][a-z0-9_-]{0,31}\Z")
 
 #: An action's key, its command's last argument: it never starts with ``-``, so it can
-#: never read as an option.
+#: never read as an option. Whoever holds it can make the tool act, so it is a secret:
+#: it is kept in a file of the courier's own (:func:`action_keys_dir`), never in the store.
 ACTION_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}\Z")
+
+#: A held action's id, as :func:`crowsnest.intents.action_id` makes it: also its key
+#: file's name.
+ACTION_ID = re.compile(r"^action-[0-9a-f]{32}\Z")
+
+#: The answer of an action whose outcome stayed unknown :data:`ACTION_ATTEMPTS` times.
+ACTION_UNKNOWN = (
+    f"the action did not finish after {ACTION_ATTEMPTS} tries; it may have run: check "
+    "before sending it again"
+)
+
+#: The answer of an action whose key is not in this courier's key folder.
+KEY_GONE = "its key is no longer on this machine: nothing was run"
 
 Copy = Callable[[str, str, str], None]
 
-#: How an approved action's command is run: ``(argv, *, stdin, timeout)`` returning what
-#: :func:`subprocess.run` returns (``returncode``, ``stdout``, ``stderr``), raising
-#: :class:`subprocess.TimeoutExpired` or :class:`OSError` as it does.
+#: How an approved action's command is run: ``(argv, *, stdin, timeout, started)``,
+#: ``started(pgid)`` called as soon as its process group exists, returning an object
+#: with ``returncode``, ``stdout`` and ``stderr`` as :func:`subprocess.run` does, and
+#: raising :class:`subprocess.TimeoutExpired` (its group killed) or :class:`OSError`.
 RunAction = Callable[..., Any]
 
 
 def check_actions(table: Any) -> dict[str, tuple[str, ...]]:
-    """``[courier.actions]`` checked: each name (:data:`ACTION_NAME`) to its command and
-    arguments, a non-empty list of non-empty strings; a copy with tuples.
+    """``[courier.actions]`` checked: each name (:data:`ACTION_NAME`) to its command, an
+    absolute path (a courier under a timer has no shell's ``PATH``), and its arguments,
+    a non-empty list of non-empty strings; a copy with tuples.
 
-    >>> check_actions({'post': ['sometool', 'release']})
-    {'post': ('sometool', 'release')}
-    >>> check_actions({'Post': ['x']})
+    >>> check_actions({'post': ['/usr/local/bin/sometool', 'release']})
+    {'post': ('/usr/local/bin/sometool', 'release')}
+    >>> check_actions({'Post': ['/x']})
     Traceback (most recent call last):
     ...
     ValueError: actions has 'Post': a name is a-z, 0-9, _ or -, starts with a letter, at most 32
@@ -489,35 +534,197 @@ def check_actions(table: Any) -> dict[str, tuple[str, ...]]:
                 f"actions {name} is a non-empty list of non-empty strings (the command "
                 f"and its arguments), not {argv!r}"
             )
+        if not Path(argv[0]).is_absolute():
+            raise ValueError(
+                f"actions {name}: the command {argv[0]!r} must be an absolute path (the "
+                "courier runs under a timer, whose PATH is not a shell's)"
+            )
     return {name: tuple(argv) for name, argv in table.items()}
 
 
-def run_command(argv: Sequence[str], *, stdin: str, timeout: float):
-    """The default ``run_action``: ``argv`` run once, no shell, ``stdin`` as its input,
-    its output captured, the courier's environment inherited."""
-    import subprocess
+def action_keys_dir() -> Path:
+    """Where held actions' keys are kept, one file per action id: beside the courier's
+    mirror (``<data dir>/courier/action-keys``), never inside it, the store or anything
+    published. :func:`crowsnest.intents.hold_action` writes there, so the tool that
+    holds an action and the courier that runs it must be on one machine."""
+    return dflt_mirror().parent / "action-keys"
 
-    # argv comes from the owner's config only, never from a document
-    return subprocess.run(
-        list(argv),
-        input=stdin,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-        check=False,
+
+def _key_path(intent: str) -> Path:
+    if not ACTION_ID.match(intent):
+        raise ValueError("not a held action's id")
+    return action_keys_dir() / intent
+
+
+def save_action_key(intent: str, key: str) -> None:
+    """Keep ``key`` for the action ``intent``: folder 0700, file 0600, written whole."""
+    import os
+    import secrets
+
+    path = _key_path(intent)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path.parent.chmod(0o700)
+    tmp = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(key)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def read_action_key(intent: str) -> str | None:
+    """The key kept for ``intent``, or ``None`` when there is none (or not one a key
+    can be)."""
+    try:
+        key = _key_path(intent).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return None
+    return key if ACTION_KEY.match(key) else None
+
+
+def drop_action_key(intent: str) -> None:
+    """Forget ``intent``'s key: its action is settled for good."""
+    try:
+        _key_path(intent).unlink(missing_ok=True)
+    except (OSError, ValueError):
+        pass
+
+
+def _kill_group(pgid: int, *, grace: float = ACTION_GRACE_S) -> None:
+    """SIGTERM to the process group ``pgid``, then SIGKILL once ``grace`` has passed."""
+    import os
+    import signal
+
+    try:
+        os.killpg(pgid, signal.SIGTERM)
+    except OSError:
+        return
+    end = time.monotonic() + grace
+    while time.monotonic() < end and group_alive(pgid):
+        time.sleep(0.05)
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except OSError:
+        pass
+
+
+def group_alive(pgid: Any) -> bool:
+    """Whether a process group of this user's with id ``pgid`` still has a process."""
+    import os
+
+    if not isinstance(pgid, int) or isinstance(pgid, bool) or pgid <= 1:
+        return False
+    try:
+        os.killpg(pgid, 0)
+    except PermissionError:
+        return False  # another user's: never a command this courier started
+    except OSError:
+        return False
+    return True
+
+
+def run_command(
+    argv: Sequence[str],
+    *,
+    stdin: str,
+    timeout: float,
+    started: Callable[[int], None] | None = None,
+):
+    """The default ``run_action``: ``argv`` run once in a process group of its own, no
+    shell, ``stdin`` as its input, its output in temporary files (never pipes, so a
+    background child that keeps them open cannot hold the run up: the outcome is the
+    direct child's exit status), the courier's environment inherited. ``started(pgid)``
+    is called as soon as the group exists. Past ``timeout`` seconds the whole group gets
+    SIGTERM, then SIGKILL, and :class:`subprocess.TimeoutExpired` is raised (naming no
+    argument)."""
+    import subprocess
+    import tempfile
+    from types import SimpleNamespace
+
+    with (
+        tempfile.TemporaryFile() as given,
+        tempfile.TemporaryFile() as out,
+        tempfile.TemporaryFile() as err,
+    ):
+        given.write(stdin.encode("utf-8"))
+        given.seek(0)
+        # argv comes from the owner's config only, never from a document
+        child = subprocess.Popen(
+            list(argv), stdin=given, stdout=out, stderr=err, start_new_session=True
+        )
+        if started is not None:
+            started(child.pid)
+        try:
+            code = child.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            _kill_group(child.pid)
+            child.wait()
+            raise subprocess.TimeoutExpired("action", timeout) from None
+        out.seek(0)
+        head = out.read(ACTION_OUTPUT_BYTES)
+        size = err.seek(0, 2)
+        err.seek(max(0, size - ACTION_OUTPUT_BYTES))
+        tail = err.read()
+    return SimpleNamespace(
+        returncode=code,
+        stdout=head.decode("utf-8", errors="replace"),
+        stderr=tail.decode("utf-8", errors="replace"),
     )
 
 
-def _last_line(text: Any, *, first: bool = False) -> str:
+def printable(text: str) -> str:
+    """``text`` without control, format or private-use characters (Unicode Cc, Cf, Co);
+    a tab or a line break becomes a space.
+
+    >>> printable('ok\\x1b[31m \\u202egone\\u200b\\nnext')
+    'ok[31m gone next'
+    """
+    import unicodedata
+
+    return "".join(
+        " " if c in "\t\n\r" else c
+        for c in text
+        if c in "\t\n\r" or unicodedata.category(c) not in ("Cc", "Cf", "Co")
+    )
+
+
+def _line_of(text: Any, *, first: bool = False) -> str:
     """The first (or last) non-empty line of ``text``; ``""`` when there is none.
 
-    >>> _last_line('\\n a \\n b\\n'), _last_line('\\n a \\n b\\n', first=True), _last_line(None)
+    >>> _line_of('\\n a \\n b\\n'), _line_of('\\n a \\n b\\n', first=True), _line_of(None)
     ('b', 'a', '')
     """
     lines = [ln.strip() for ln in str(text or "").splitlines() if ln.strip()]
     return (lines[0] if first else lines[-1]) if lines else ""
+
+
+def leaks_key(text: str, key: str, *, run: int = KEY_RUN) -> bool:
+    """Whether ``text`` holds ``run`` or more consecutive characters of ``key`` (the
+    whole key when it is shorter), compared case-insensitively.
+
+    >>> leaks_key('released D7:ABABA', 'd7:abababab'), leaks_key('released 7', 'd7:abababab')
+    (True, False)
+    """
+    text, key = text.lower(), key.lower()
+    n = min(run, len(key))
+    return bool(n) and any(key[i : i + n] in text for i in range(len(key) - n + 1))
+
+
+def said_by_command(raw: Any, key: str) -> str:
+    """What a command printed, as the page may show it: one line, without control,
+    format or private-use characters, sanitised and clipped as every answer is; ``""``
+    when it holds a run of the key's characters (:func:`leaks_key`).
+
+    >>> said_by_command('posted \\x1b[1m7\\u202e', 'k-12345678'), said_by_command('k-12345678 ok', 'k-12345678')
+    ('posted [1m7', '')
+    """
+    line = printable(str(raw or "")).strip()
+    shown = publishable(line, limit=ANSWER_LIMIT)
+    return "" if leaks_key(line, key) or leaks_key(shown, key) else shown
 
 
 def action_result(
@@ -526,35 +733,40 @@ def action_result(
     key: str,
     text: str,
     *,
-    timeout: float = ACTION_TIMEOUT_S,
-) -> tuple[str, str]:
-    """Run one approved action: ``argv + [key]``, ``text`` on stdin; ``(status, line)``.
+    timeout: float = DFLT_ACTION_TIMEOUT_S,
+    started: Callable[[int], None] | None = None,
+) -> tuple[str, str] | None:
+    """Run one approved action: ``argv + [key]``, ``text`` on stdin; ``(status, line)``,
+    or ``None`` when its outcome is unknown (a timeout, a command that could not start,
+    a runner that failed): whether it acted cannot be told.
 
-    ``status`` is ``done`` (exit 0; the line is the first non-empty line of its output,
-    or ``done``) or ``failed`` (the line says why: the exit status and the last line of
-    its error output, a timeout, a command not found). The line is raw: the caller puts it
-    through the page's sanitiser.
+    ``status`` is ``done`` (exit 0; the line is what the first non-empty line of its
+    output says, :func:`said_by_command`, or ``""``) or ``failed`` (any other exit; the
+    line is ``the action failed (exit N)`` and what the last non-empty line of its error
+    output, else the first of its output, says). No line ever holds a run of the key.
 
     >>> from types import SimpleNamespace as NS
-    >>> action_result(lambda a, **k: NS(returncode=0, stdout='\\nposted 7\\n', stderr=''), ['t'], 'k', 'x')
+    >>> action_result(lambda a, **k: NS(returncode=0, stdout='\\nposted 7\\n', stderr=''), ['/t'], 'k', 'x')
     ('done', 'posted 7')
-    >>> action_result(lambda a, **k: NS(returncode=3, stdout='', stderr='no\\nbad key'), ['t'], 'k', 'x')
-    ('failed', 'the action failed (exit 3): bad key')
+    >>> action_result(lambda a, **k: NS(returncode=3, stdout='', stderr='no\\nbad draft'), ['/t'], 'k', 'x')
+    ('failed', 'the action failed (exit 3): bad draft')
     """
     import subprocess
 
     try:
-        got = run_action([*argv, key], stdin=text, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return "failed", f"the action failed: timed out after {timeout:g} s"
-    except FileNotFoundError:
-        return "failed", "the action failed: command not found"
-    except OSError as exc:
-        return "failed", f"the action failed: it could not start ({exc.strerror})"
+        got = run_action([*argv, key], stdin=text, timeout=timeout, started=started)
+    except (subprocess.TimeoutExpired, OSError):
+        return None
+    except Exception as exc:  # noqa: BLE001 -- unknown, never its text (it may hold the key)
+        from crowsnest.hook import log_failure
+
+        log_failure(f"courier: an action's runner failed: {type(exc).__name__}")
+        return None
     code = getattr(got, "returncode", None)
+    out, err = getattr(got, "stdout", ""), getattr(got, "stderr", "")
     if code == 0:
-        return "done", _last_line(getattr(got, "stdout", ""), first=True) or "done"
-    why = _last_line(getattr(got, "stderr", ""))
+        return "done", said_by_command(_line_of(out, first=True), key)
+    why = said_by_command(_line_of(err) or _line_of(out, first=True), key)
     return "failed", f"the action failed (exit {code})" + (f": {why}" if why else "")
 
 
@@ -891,6 +1103,7 @@ def tick(
     started: Callable[[object, str], bool] | None = None,
     actions: Mapping[str, Sequence[str]] | None = None,
     run_action: RunAction | None = None,
+    action_timeout: float = DFLT_ACTION_TIMEOUT_S,
 ) -> dict:
     """Carry the console store at ``remote`` both ways once; the summary of what moved.
 
@@ -997,30 +1210,50 @@ def tick(
       and what was meant for it goes to the watching session. Only this machine's
       configuration names a host; no document can.
     - ``actions`` (``[courier.actions]``, :func:`check_actions`) maps a name to a command
-      and its arguments: **held actions**. A ``kind: action`` document
-      (:func:`crowsnest.intents.hold_action`) names one and a key, and is always held
-      for the owner's tap at the next tick, with its text as written (through
-      :func:`shown_text`, which keeps line breaks), the push titled
-      :data:`ACTION_TITLE` and never carrying the text, whatever ``approve_reveal``
-      says. It meets no screen, limiter or rate limit and counts against no source's
-      hour. An action whose name this courier has no command for, or whose id is not
-      the one its name and key give, is settled ``failed`` and never held. On an
-      approve that passes every proof a message's does (the page's source, its mark
-      with ``page_key``, pending, not expired, the same text), the courier runs
-      ``run_action`` (default :func:`run_command`) once: the command with the key as
-      its last argument and the approved text on stdin, no shell, at most
-      :data:`ACTION_TIMEOUT_S` seconds. Exit 0 settles it ``done`` with the first line
-      of its output; anything else ``failed`` with one line saying why, and a failed
-      run is final (queueing the same name and key again finds the settled one). A
+      and its arguments: **held actions**. They need ``page_key``: without the page's
+      mark an approve is taken on its ``source`` field, which any local process can
+      write. A ``kind: action`` document (:func:`crowsnest.intents.hold_action`) names
+      one of these names, never a command, and is always held for the owner's tap at
+      the next tick, with its text as written (through :func:`shown_text`, which keeps
+      line breaks), the push titled :data:`ACTION_TITLE` and never carrying the text,
+      whatever ``approve_reveal`` says. It meets no screen, limiter or rate limit and
+      counts against no source's hour. Its **key** is a secret (whoever holds it can make
+      the tool act): it is never in a document, the mirror, this state, a log line or a
+      push, only in the courier's key folder (:func:`action_keys_dir`), read when the
+      command runs and removed once the action is settled for good. An action whose name
+      this courier has no command for, whose key is not in that folder, or whose id is
+      not the one its name and key give, is settled ``failed`` and never held. Only the
+      page may withdraw one. On an approve that passes every proof a message's does
+      (the page's mark, pending, not expired, the same text), the courier runs
+      ``run_action`` (default :func:`run_command`) after the tick's messages, while the
+      tick has spent less than :data:`ACTION_TICK_BUDGET_S` seconds on actions: the
+      command with the key as its last argument and the approved text on stdin, no shell,
+      in a process group of its own killed after ``action_timeout`` seconds. Exit 0
+      settles it ``done``; any other exit ``failed``: that is the tool's answer, and final.
+      A run whose outcome cannot be known (a timeout, a command that could not start, a
+      courier that stopped mid-run) is started again on a later tick, at most
+      :data:`ACTION_ATTEMPTS` times in all, then settled failed (:data:`ACTION_UNKNOWN`).
+      A run is recorded as ``running`` in this state (its start, then its process group)
+      before it starts, so no tick starts a second while the first one's group lives;
+      one older than ``action_timeout`` plus :data:`ACTION_GRACE_S` is killed. A
       decline, an expiry or a withdrawal runs nothing.
-      **The command's contract**: the key is its last argument and the approved text
-      its stdin; exit 0 means done, and its first output line becomes the answer; it
-      runs as the courier's user with the courier's environment; it must be idempotent
-      for a key, because a tick that dies after the approval is recorded and before the
-      run's result is runs it again on the next tick (as a limit is applied again). A
-      run whose result was recorded is never run again. A name maps to a command only
-      in this machine's config, never in a document, so a document can never name a
-      command; :func:`crowsnest.intents.put` (what a confined connector calls) can write
+      **What a command printed** is the one exception to "an answer is never a command's
+      output": the first non-empty line of its stdout (done), or the last non-empty line
+      of its stderr, else the first of its stdout (failed), stripped of control, format
+      and private-use characters, sanitised and clipped as every answer is, and dropped
+      whole (the answer reads ``done`` / ``the action failed (exit N)``) when it holds
+      :data:`KEY_RUN` or more consecutive characters of the key, in any case.
+      **The command's contract**: the key is its last argument; the text on stdin is
+      the text the owner approved, as the card showed it (normalised by
+      :func:`shown_text`), so a tool must not compare it byte for byte with its own copy;
+      exit 0 means done, and its first output line is shown on the page; it runs as the
+      courier's user, with the courier's environment and no shell; it must be idempotent
+      for a key, and safe under two calls at once with one key (its own lock), because a
+      run whose outcome was not recorded is started again. A run whose outcome was
+      recorded is never started again. Losing the courier's state allows a replay of an
+      approve inside its mark's day, as for messages; the command's idempotence is what
+      bounds it. A name maps to a command only in this machine's config, never in a
+      document; :func:`crowsnest.intents.put` (what a confined connector calls) can write
       neither an ``action`` nor an ``approve``; nothing runs without an approve.
     """
     from crowsnest import intents as _intents
@@ -1047,6 +1280,15 @@ def tick(
         raise TypeError("limiter holds rules: callables (source, queue, ledger)")
     burst_table = _burst_table(burst)
     actions = check_actions(actions or {})
+    if actions and not page_key:
+        raise ValueError(
+            "held actions need page_key: without the page's mark an approve is taken on "
+            "its source field, which any local process can write"
+        )
+    if not 0 < action_timeout <= MAX_ACTION_TIMEOUT_S:
+        raise ValueError(
+            f"action_timeout is above 0 and at most {MAX_ACTION_TIMEOUT_S:g} seconds"
+        )
     run_action = run_command if run_action is None else run_action
 
     def burst_of(source: str) -> int:
@@ -1159,6 +1401,12 @@ def tick(
         wrote = index.write(path, doc)
         if (
             isinstance(doc, dict)
+            and doc.get("kind") == ACTION
+            and doc.get("status") in ("done", "failed")
+        ):
+            drop_action_key(Path(path).stem)  # settled for good: its key is not kept
+        if (
+            isinstance(doc, dict)
             and keyed(doc)
             and (
                 doc.get("status") in ("failed", "done")
@@ -1267,6 +1515,19 @@ def tick(
         for k, v in list((state.get("ran") or {}).items())[-POSTED_KEPT:]
         if isinstance(v, list) and len(v) == 2
     }
+    # Held actions started and not yet ended: each id to ``{"at", "pgid", "tries"}``,
+    # saved before the command starts and again once its process group exists, so no
+    # tick starts a second run while the first one's group lives, and a run whose
+    # outcome was lost is counted against ACTION_ATTEMPTS.
+    running: dict[str, dict] = {
+        str(k): {
+            "at": str(v.get("at") or ""),
+            "pgid": v.get("pgid") if isinstance(v.get("pgid"), int) else None,
+            "tries": v["tries"] if isinstance(v.get("tries"), int) else ACTION_ATTEMPTS,
+        }
+        for k, v in (state.get("running") or {}).items()
+        if isinstance(v, dict)
+    }
     released: dict[str, list[str]] = {}
     for src, stamps in (state.get("released") or {}).items():
         kept = _recent(stamps, now, _intents.RATE_WINDOW)
@@ -1341,6 +1602,7 @@ def tick(
                 if ran or "ran" in state
                 else {}
             ),
+            **({"running": running} if running or "running" in state else {}),
             **(
                 {"approved": approved[-POSTED_KEPT:]}
                 if approved or "approved" in state
@@ -1856,25 +2118,30 @@ def tick(
                 intent, doc, path
             )  # a raise: only the owner's tap applies it
 
-    def action_problem(intent: str, doc: Mapping) -> str:
-        # Why a document is not an action this courier may hold or run ("" when it is):
-        # its id must be the one its name and key give, so a key rewritten while it waits
-        # is another action, and its name must have a command in this machine's config.
+    def action_problem(intent: str, doc: Mapping) -> tuple[str, str, str]:
+        # ``(why, name, key)``: why a document is not an action this courier may hold or
+        # run (``""`` when it is), its name and its key, read from the key folder (never
+        # from the document). Its id must be the one its name and key give, so a document
+        # renamed while it waits is another action.
         want = doc.get("action") if isinstance(doc.get("action"), dict) else {}
-        name, key = want.get("name"), want.get("key")
+        name = want.get("name")
         if (
-            not isinstance(name, str)
+            set(want) != {"name"}
+            or not isinstance(name, str)
             or not ACTION_NAME.match(name)
-            or not isinstance(key, str)
-            or not ACTION_KEY.match(key)
-            or intent != _intents.action_id(name, key)
+            or not ACTION_ID.match(intent)
             or doc.get("session")
             or doc.get("home")
         ):
-            return "not an action: its name, key and id do not match: nothing was run"
+            return "not an action: its name and id do not match: nothing was run", "", ""
         if name not in actions:
-            return f"no action {name} is configured here: nothing was run"
-        return ""
+            return f"no action {name} is configured here: nothing was run", name, ""
+        key = read_action_key(intent)
+        if key is None:
+            return KEY_GONE, name, ""
+        if intent != _intents.action_id(name, key):
+            return "not an action: its name and id do not match: nothing was run", "", ""
+        return "", name, key
 
     def fail(path: Path, doc: dict, reply: str) -> None:
         save(
@@ -1888,42 +2155,93 @@ def tick(
         )
         summary["answered"] += 1
 
+    def write_outcome(intent: str, doc: dict, path: Path, *, push: bool) -> None:
+        # The outcome kept for a run, written to its document (again, for one rewritten).
+        status_, line = ran[intent]
+        if running.pop(intent, None) is not None:
+            remember()
+        save(path, {**doc, "status": status_, "answer": line, "answered_at": stamp})
+        summary["answered"] += 1
+        if push and announce is not None:  # content-free: its output may repeat its text
+            title = "An approved action ran" if status_ == "done" else "An action failed"
+            outcomes.append((title, title, ""))
+
+    def finish(intent: str, doc: dict, path: Path, status_: str, line: str) -> None:
+        # A run's last word: kept in this state before the document says it, so a tick
+        # that dies in between writes it next time and never starts the command again.
+        ran[intent] = [status_, publishable(line, limit=ANSWER_LIMIT)]
+        running.pop(intent, None)
+        remember()
+        write_outcome(intent, doc, path, push=True)
+
     def hold_action(intent: str, doc: dict, path: Path) -> None:
         # A queued action: always held for the owner's tap, and nothing else decides it.
+        # One that already ran (a document rewritten as queued) gets its outcome back.
         if intent in ran:
-            return fail(path, doc, "already ran once: nothing was run again")
-        why = action_problem(intent, doc)
+            return write_outcome(intent, doc, path, push=False)
+        why, _, _ = action_problem(intent, doc)
         if why:
             return fail(path, doc, why)
         hold_for_approval(intent, doc, path)
 
-    def run_held_action(intent: str, doc: dict, path: Path) -> bool:
-        # An approved action's command, run once: its result is kept in this machine's
-        # state before the document says it, so a tick that dies in between writes it
-        # next time; one that dies before the result is kept runs it again (the contract
-        # asks a command to be idempotent for its key). Whether it ended done.
-        if intent not in ran:
-            why = action_problem(intent, doc)
-            if why:
-                fail(path, doc, why)
-                return False
-            want = doc["action"]
-            status_, line = action_result(
-                run_action,
-                actions[want["name"]],
-                want["key"],
-                str(doc.get("text") or ""),
-            )
-            line = f"approved {intent}: {line}" if status_ == "done" else line
-            ran[intent] = [status_, publishable(line, limit=ANSWER_LIMIT)]
+    spent_on_actions = [0.0]  # seconds this tick spent running actions
+
+    def run_held_action(intent: str, doc: dict, path: Path) -> None:
+        # An approved action's command, started at most once at a time and at most
+        # ACTION_ATTEMPTS times in all: a run is recorded as running before it starts,
+        # and its outcome before the document says it. A run whose outcome is unknown
+        # (timeout, could not start, a courier that stopped) is started again on a later
+        # tick: the contract asks a command to be idempotent for its key.
+        if intent in ran:
+            return write_outcome(intent, doc, path, push=False)
+        why, name, key = action_problem(intent, doc)
+        if why:
+            if running.pop(intent, None) is not None:
+                remember()
+            return fail(path, doc, why)
+        entry = running.get(intent)
+        if entry is not None and group_alive(entry["pgid"]):
+            began = _moment(entry["at"])
+            limit = timedelta(seconds=action_timeout + ACTION_GRACE_S)
+            if began is None or now - began > limit:
+                _kill_group(entry["pgid"])
+                entry["pgid"] = None
+                remember()
+            return  # never two runs at once; a killed one is started again later
+        tries = entry["tries"] if entry is not None else 0
+        if tries >= ACTION_ATTEMPTS:
+            return finish(intent, doc, path, "failed", ACTION_UNKNOWN)
+        if spent_on_actions[0] >= ACTION_TICK_BUDGET_S:
+            return  # this tick's time for actions is spent: it stays approved
+        running[intent] = {"at": stamp, "pgid": None, "tries": tries + 1}
+        remember()
+
+        def started(pgid: int) -> None:
+            running[intent]["pgid"] = pgid
             remember()
-        status_, line = ran[intent]
-        save(path, {**doc, "status": status_, "answer": line, "answered_at": stamp})
-        summary["answered"] += 1
-        if announce is not None:  # content-free: its output may repeat its text
-            title = "An approved action ran" if status_ == "done" else "An action failed"
-            outcomes.append((title, title, ""))
-        return status_ == "done"
+
+        began_at = time.monotonic()
+        try:
+            got = action_result(
+                run_action,
+                actions[name],
+                key,
+                str(doc.get("text") or ""),
+                timeout=action_timeout,
+                started=started,
+            )
+        finally:
+            spent_on_actions[0] += time.monotonic() - began_at
+        if got is None:  # unknown: the group is gone (killed, or never started)
+            running[intent]["pgid"] = None
+            remember()
+            if tries + 1 >= ACTION_ATTEMPTS:
+                finish(intent, doc, path, "failed", ACTION_UNKNOWN)
+            return
+        status_, line = got
+        if status_ == "done":
+            line = f"approved {intent}: {line or 'done'}"
+        finish(intent, doc, path, status_, line)
 
     def nothing(doc: Mapping) -> str:
         # What a decline, an expiry or a withdrawal did not do.
@@ -1953,6 +2271,8 @@ def tick(
         by = source_of(doc)
         if not by or (by != CONSOLE_SOURCE and by != source_of(target)):
             return close("failed", "only its sender or the page can withdraw a message")
+        if target.get("kind") == ACTION and by != CONSOLE_SOURCE:
+            return close("failed", "only the page can withdraw a held action")
         approval = (
             target.get("approval") if isinstance(target.get("approval"), dict) else {}
         )
@@ -1968,7 +2288,8 @@ def tick(
             target_path,
             target,
             "withdrawn",
-            f"withdrawn by its sender at {stamp[11:16]} UTC: {nothing(target)}",
+            f"withdrawn {'on the page' if by == CONSOLE_SOURCE else 'by its sender'} "
+            f"at {stamp[11:16]} UTC: {nothing(target)}",
         )
         summary["answered"] += 1
         close("done", f"withdrew {of}: {nothing(target)}")
@@ -2062,11 +2383,9 @@ def tick(
                 )
             return close("done", f"approved {of}: the new limit applies now")
         if str(target.get("kind") or "") == ACTION:
-            routed_now.add(of)
-            if run_held_action(of, newest, target_path):
-                return close("done", f"approved {of}: the action ran")
+            # run after this tick's messages, with the tick's time for actions
             return close(
-                "failed", f"approved {of}, but the action failed: see its status"
+                "done", f"approved {of}: the action runs next; its status says how"
             )
         close(
             "done",
@@ -2226,7 +2545,9 @@ def tick(
         except Exception as exc:  # noqa: BLE001 -- one bad request holds up no other
             from crowsnest.hook import log_failure
 
-            log_failure(f"courier: action {intent} could not be held: {exc!r}")
+            log_failure(  # its type only: no text that could carry its key
+                f"courier: action {intent} could not be held: {type(exc).__name__}"
+            )
             summary["skipped"] += 1
 
     # The hourly limit (#288): which waiting messages each source may release now, oldest
@@ -2418,8 +2739,7 @@ def tick(
                 elif str(doc.get("kind") or "") == _intents.LIMIT:
                     set_limit(intent, doc, path, how="approved on the page")
                 elif str(doc.get("kind") or "") == ACTION:
-                    # approved, not yet run, or run and not yet written: a tick died
-                    run_held_action(intent, doc, path)
+                    pass  # run after the messages, below
                 else:
                     sent = route(intent, doc, path)  # approved, not yet sent: a tick died
                     if sent["counted"] == "delivered":
@@ -2559,6 +2879,30 @@ def tick(
             reply, status = UNKNOWN_KIND, "failed"
             summary["answered"] += 1
         save(path, {**doc, "status": status, "answer": reply, "answered_at": stamp})
+
+    # Held actions approved and not yet run (or whose run's outcome was lost): after the
+    # messages, so a slow command never holds one up, oldest first, within the tick's
+    # time for actions; the rest stay approved for the next tick.
+    for intent, doc, path in sorted(index, key=lambda t: _order(t[0], t[1])):
+        approval = doc.get("approval") if isinstance(doc.get("approval"), dict) else {}
+        if (
+            str(doc.get("kind") or "") != ACTION
+            or doc.get("delivery") != APPROVAL
+            or doc.get("status", "queued") != "handed"
+            or approval.get("state") != "approved"
+        ):
+            continue
+        if intent not in ran and not owner_approved(intent, doc):
+            continue  # asked again above, when it was approved here
+        try:
+            run_held_action(intent, doc, path)
+        except Exception as exc:  # noqa: BLE001 -- one action holds up no other
+            from crowsnest.hook import log_failure
+
+            log_failure(
+                f"courier: action {intent} could not be run: {type(exc).__name__}"
+            )
+            summary["skipped"] += 1
 
     if record is not None:
         try:
@@ -3465,7 +3809,7 @@ def _digest(doc: Mapping) -> str:
     covered = [doc.get("kind"), doc.get("session"), doc.get("home"), doc.get("text")]
     if doc.get("kind") == "limit":  # what a limit sets, as well as what its card says
         covered.append(doc.get("limit"))
-    if doc.get("kind") == ACTION:  # which command runs, and on what key
+    if doc.get("kind") == ACTION:  # which command runs (its name: the key is never here)
         covered.append(doc.get("action"))
     body = json.dumps(covered, ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(body.encode("utf-8")).hexdigest()[:24]

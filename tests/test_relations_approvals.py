@@ -443,7 +443,7 @@ def test_a_held_action_is_a_card_named_for_its_action_and_approved_as_any(served
         session="",
         home="",
         source="action",
-        action={"name": "post", "key": "draft-12"},
+        action={"name": "post"},
     )
     page = served("#lens=approvals")
     card = page.locator(f"[id='approval-{name}']")
@@ -463,3 +463,29 @@ def test_a_held_action_is_a_card_named_for_its_action_and_approved_as_any(served
             "source": "console",
         }
     ]
+
+
+def test_a_settled_action_says_nothing_was_run(served):
+    name = "action-0123456789abcdef0123456789abcdef"
+    for state in ("declined", "withdrawn", "expired"):
+        served.store.docs[name] = held(
+            "Publish the draft about tides.",
+            kind="action",
+            session="",
+            home="",
+            source="action",
+            action={"name": "post"},
+            status="failed",
+            delivery=state,
+            approval={
+                "state": state,
+                "asked_at": "2026-01-01T11:14:00Z",
+                "expires_at": "2026-01-01T12:14:00Z",
+                "decided_at": "2026-01-01T11:20:00Z",
+            },
+        )
+        page = served("#approvals/" + name)
+        note = page.locator(".ap-note")
+        expect(note).to_contain_text("nothing was run")
+        assert "nothing was sent" not in note.inner_text()
+        page.close()

@@ -2089,6 +2089,7 @@ def courier(
         deliver_hosts=settings.deliver_hosts,
         deliver_command=settings.deliver_command,
         actions=settings.actions,
+        action_timeout=settings.action_timeout,
     )
     # The tick runs on its own schedule, so it is what can say that the publisher is
     # late: one line in the event log when the page goes stale, one when it is current
@@ -2406,22 +2407,28 @@ def intent_hold(
     text: str,
     *,
     store: str | Path | None = None,
-    source: str | None = None,
     config: str | Path | None = None,
 ) -> dict:
     """Hold the action ``name`` for ``key`` for the owner's Approve on the page
-    (:func:`crowsnest.intents.hold_action`), against this machine's ``[courier.actions]``;
-    ``link`` is that card's address on the page ``[courier] approve_url`` names."""
+    (:func:`crowsnest.intents.hold_action`), against this machine's ``[courier.actions]``,
+    whose command must be an executable file here; ``link`` is that card's address on
+    the page ``[courier] approve_url`` names."""
+    import os
+
     from crowsnest import intents
     from crowsnest.config import courier_settings
 
     settings = courier_settings(path=config)
+    command = settings.actions.get(name, ("",))[0]
+    if command and not (os.path.isfile(command) and os.access(command, os.X_OK)):
+        raise ValueError(
+            f"action {name}'s command {command} is not an executable file on this machine"
+        )
     return intents.hold_action(
         name,
         key,
         text,
         store=_console_root(store, config),
-        source=source or intents.ACTION_SOURCE,
         actions=settings.actions,
         approve_url=settings.approve_url,
     )

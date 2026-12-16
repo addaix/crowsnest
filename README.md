@@ -677,18 +677,26 @@ The page's own messages (`console`) are never limited. Until you set one, a sour
 
 ### Held actions: another tool's hold, approved on the page
 
-Another tool on the machine sometimes holds something for you, for example a post it will not publish until you say yes. Name the command it runs once you approve, in your config file:
+Another tool on the machine sometimes holds something for you, for example a post it will not publish until you say yes. Name the command it runs once you approve, by absolute path, in your config file:
 
 ```toml
+[courier]
+page_key = "<the page server's public key>"   # required: see below
+action_timeout = 60                           # seconds a command may run (at most 3600)
+
 [courier.actions]
-post = ["sometool", "release"]    # a name = the command and its arguments; empty by default
+post = ["/usr/local/bin/sometool", "release"]  # a name = the command and its arguments; empty by default
 ```
 
-The tool then holds it with `crowsnest intent hold post KEY`, the text you should read on stdin. It prints the approval's link, then its id (`--json` for `{"id", "link", "reused"}`). Holding the same name and key again returns the first one; with another text it is refused. The courier holds it for your tap at its next tick, with a push titled "Something is waiting for your approval" that never carries the text, and the card shows it under Approvals as "Held action: post". It goes through no screen and no limit, and counts against no source's hourly limit. Approve runs `sometool release KEY` once, with the approved text on stdin; Decline, expiry and `crowsnest intent withdraw ID` run nothing, and `crowsnest intent status ID` says what became of it.
+The tool then holds it with `crowsnest intent hold post KEY`, the text you should read on stdin. It prints the approval's link, then its id (`--json` for `{"id", "link", "reused", "status"}`), and exits 0 while a card waits. Holding the same name and key again returns the first one while it waits; with another text it is refused; once it is settled it prints `already done: ...` or `already failed: ...` and exits 3. The courier holds it for your tap at its next tick, with a push titled "Something is waiting for your approval" that never carries the text, and the card shows it under Approvals as "Held action: post". It goes through no screen and no limit, and counts against no source's hourly limit. Approve runs `/usr/local/bin/sometool release KEY` with the approved text on stdin, after that tick's messages; Decline, expiry and a withdrawal from the page run nothing, and `crowsnest intent status ID` says what became of it.
 
-The command's contract: the key is its last argument and the approved text its stdin; exit status 0 means done, and the first line it prints becomes the answer on the page (so print a short status line, not data); anything else settles the card failed with the exit status and the last line of its error output, and a failed run is final (holding the same key again finds the failed one, so retry under a new key). It runs with no shell, as the courier's user and with its environment, for at most 120 seconds. It must be idempotent for a key: if the courier stops after your approval was recorded and before the run's result was, it runs the command again on its next tick.
+**The key is a secret**: whoever holds it can make the tool act. It never enters the store, so it is never mirrored, pushed or shown: `intent hold` keeps it in a folder of the courier's own on this machine (beside its mirror, mode 0700, one 0600 file per action), the courier reads it when the command runs and removes it once the action is settled. This is why `intent hold` needs the courier's store, and the courier, on this machine.
 
-What can and cannot: a document names an action only by one of these names, never a command, so only your config file decides what runs. `crowsnest intent put`, which a confined connector calls, can never write an action or an approve, and nothing runs without an approve that passes every proof a held message's does (the page's own source, its mark when `page_key` is set, the same text, before it expires). An action whose name the courier's own config does not have is settled failed and never shown.
+The command's contract: the key is its last argument and the approved text its stdin. That text is what you saw on the card (normalised: control and invisible characters removed), so a tool must not compare it byte for byte with its own copy. Exit status 0 means done, and the first line it prints is shown on the page (so print a short status line, never the key or data); any other exit settles the card failed with the exit status and the last line of its error output, and that is final. It runs with no shell, as the courier's user and with its environment, in a process group of its own that is killed after `action_timeout`. A run whose outcome cannot be known (a timeout, a command that could not start, a courier that stopped mid-run) is started again on a later tick, at most 3 times, then settled failed with "it may have run: check before sending it again". So the command must be idempotent for a key, and safe under two calls at once with one key (its own lock).
+
+What a command printed is shown only after its control, format and direction characters are removed, sanitised and clipped like every answer, and dropped whole when it holds 8 or more consecutive characters of the key, in any case.
+
+What can and cannot: a document names an action only by one of these names, never a command, so only your config file decides what runs. Actions need `page_key`: without the page's mark an approve would be taken on its `source` field, which any local process can write. `crowsnest intent put`, which a confined connector calls, can never write an action or an approve, nor use the source `action`, and only the page can withdraw an action. Nothing runs without an approve that passes every proof a held message's does (the page's mark, the same text, before it expires). An action whose name the courier's own config does not have, or whose key is not on its machine, is settled failed and never shown. Losing the courier's state would allow an approve to be replayed within its mark's day, as for a message; the command's idempotence is what bounds that.
 
 ## One walk, end to end
 

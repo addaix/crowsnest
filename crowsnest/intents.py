@@ -46,10 +46,12 @@ offer to batch further requests into one message to the lookout.
 **Held actions.** :func:`hold_action` lets another tool on this machine put something it
 holds for the owner (a post it will not publish unasked, say) on the page's Approvals:
 a ``kind: action`` document naming one of the commands the owner configured
-(``[courier.actions]``) and a key. Approve makes the courier run that command once with
+(``[courier.actions]``). Its key is a secret and never enters the store: it waits in the
+courier's own key folder on this machine. Approve makes the courier run that command with
 the key and the text (:func:`crowsnest.courier.tick` states the contract); Decline,
-expiry and withdrawal run nothing. :func:`put` never writes one (``action`` is not in
-:data:`KINDS`), so a confined surface that offers only :func:`put` cannot queue an action.
+expiry and the page's withdrawal run nothing. :func:`put` never writes one (``action`` is
+not in :data:`KINDS`), and neither it nor :func:`limit` takes the source ``action``, so a
+confined surface that offers only :func:`put` cannot queue an action or pass for one.
 """
 
 from __future__ import annotations
@@ -59,7 +61,6 @@ import json
 import os
 import re
 import secrets
-import unicodedata
 from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -76,6 +77,7 @@ from crowsnest.courier import (
     PENDING,
     SOURCE,
     WITHDRAW,
+    printable,
     shown_text,
     source_of,
 )
@@ -235,7 +237,6 @@ def hold_action(
     text: str,
     *,
     store: str | Path,
-    source: str = ACTION_SOURCE,
     actions: Iterable[str] = (),
     now: datetime | None = None,
     approve_url: str = "",
@@ -246,13 +247,24 @@ def hold_action(
     ``key`` the thing it is about (1 to 200 of A-Z a-z 0-9 _ . : -, starting with a letter
     or a digit), and ``text`` what the owner reads on the card and the command gets on
     stdin once approved. Writes ``{kind: "action", session: "", home: "", text,
-    action: {name, key}, at, status: "queued", source}`` under :func:`action_id`, created
-    only if absent: queueing the same name and key again returns the first, ``reused``,
-    and with another text (or source) is refused. Returns ``{"id", "doc", "reused",
-    "link"}``; ``link`` is the card's address on ``approve_url`` (:func:`approval_link`),
-    ``""`` without one. A document names a command only through ``name``: which command
-    runs is the courier's config's to say, never the document's.
+    action: {name}, at, status: "queued", source: "action"}`` under :func:`action_id`,
+    created only if absent: holding the same name and key again returns the first,
+    ``reused``, and with another text is refused.
+
+    **The key is a secret** (whoever holds it can make the tool act): it never enters the
+    store. It is kept in the courier's own key folder
+    (:func:`crowsnest.courier.action_keys_dir`), on this machine, which is why the store
+    and the courier must be here; the courier removes it once the action is settled for
+    good. No message this function raises carries it.
+
+    Returns ``{"id", "doc", "reused", "link", "status"}``: ``status`` is the document's
+    (``queued``, ``handed`` while it waits for the tap or its run, ``done`` or ``failed``
+    once settled); ``link`` is the card's address on ``approve_url``
+    (:func:`approval_link`), ``""`` without one. A document names a command only through
+    ``name``: which command runs is the courier's config's to say, never the document's.
     """
+    from crowsnest import courier as _courier
+
     actions = tuple(actions)
     if not isinstance(name, str) or not ACTION_NAME.match(name):
         raise ValueError(
@@ -269,21 +281,13 @@ def hold_action(
             )
         )
     if not isinstance(key, str) or not ACTION_KEY.match(key):
-        raise ValueError(
+        raise ValueError(  # never the key itself: it is a secret
             "an action's key is 1 to 200 of A-Z a-z 0-9 _ . : -, starting with a letter "
-            f"or a digit, not {key!r}"
+            "or a digit"
         )
     text = shown_text(str(text or ""))  # as the card shows it, so a retry compares equal
     if not text:
         raise ValueError("an action needs its text on stdin")
-    if not SOURCE.match(str(source or "")):
-        raise ValueError(
-            f"a source is a short lowercase name ([a-z][a-z0-9-]*), not {source!r}"
-        )
-    if source == CONSOLE_SOURCE:
-        raise ValueError(
-            f"{CONSOLE_SOURCE!r} is the crowsnest page's own source; it is not given here"
-        )
     folder = _intents(store, create=True)
     moment = datetime.now(timezone.utc) if now is None else now
     intent = action_id(name, key)
@@ -292,24 +296,28 @@ def hold_action(
         "session": "",
         "home": "",
         "text": text,
-        "action": {"name": name, "key": key},
+        "action": {"name": name},
         "at": moment.astimezone(timezone.utc)
         .isoformat(timespec="milliseconds")
         .replace("+00:00", "Z"),
         "status": "queued",
-        "source": source,
+        "source": ACTION_SOURCE,
     }
     link = approval_link(approve_url, intent)
 
     def again(was: dict) -> dict:
-        # The action already queued under this name and key, if it asks for the same.
+        # The action already held under this name and key, if it asks for the same; its
+        # key is kept again while it still waits (never once it is settled).
         differs = [f for f in SAME_ACTION if was.get(f, "") != doc.get(f, "")]
         if differs:
             raise ValueError(
-                f"action {name} {key} was already queued as {intent}, with another "
+                f"action {name} was already held for that key as {intent}, with another "
                 f"{' and '.join(f for f in differs if f != 'kind') or 'kind'}"
             )
-        return {"id": intent, "doc": was, "reused": True, "link": link}
+        status_ = str(was.get("status") or "queued")
+        if status_ not in ("done", "failed"):
+            _courier.save_action_key(intent, key)
+        return {"id": intent, "doc": was, "reused": True, "link": link, "status": status_}
 
     was = _read(folder / f"{intent}.json")
     if was is not None:
@@ -322,6 +330,10 @@ def hold_action(
     if sum(1 for _ in folder.glob("*.json")) >= MAX_DOCS:
         raise ValueError(f"the store's intents are full ({MAX_DOCS}); nothing was queued")
     try:
+        _courier.save_action_key(intent, key)  # first, so no card waits without its key
+    except OSError as exc:
+        raise ValueError(f"could not keep the action's key ({exc.strerror})") from None
+    try:
         _create(folder / f"{intent}.json", body)
     except FileExistsError:
         was = _read(folder / f"{intent}.json")
@@ -329,8 +341,9 @@ def hold_action(
             raise ValueError("could not queue the action: try again") from None
         return again(was)
     except OSError as exc:
+        _courier.drop_action_key(intent)
         raise ValueError(f"could not queue the action ({exc.strerror})") from None
-    return {"id": intent, "doc": doc, "reused": False, "link": link}
+    return {"id": intent, "doc": doc, "reused": False, "link": link, "status": "queued"}
 
 
 #: What a mark looks like (:mod:`crowsnest.ownermark`), checked before it is stored.
@@ -424,6 +437,8 @@ def put(
         raise ValueError(
             f"{CONSOLE_SOURCE!r} is the crowsnest page's own source; it is not given here"
         )
+    if source == ACTION_SOURCE:
+        raise ValueError(f"{ACTION_SOURCE!r} is held actions' own source; not a sender's")
     if mark is not None and (source is None or not MARK.match(mark)):
         raise ValueError(
             "--mark needs a --source and a mark as `crowsnest intent mark` prints one"
@@ -557,6 +572,8 @@ def limit(
         raise ValueError(
             f"{CONSOLE_SOURCE!r} is the crowsnest page's own source; it is not given here"
         )
+    if ACTION_SOURCE in (source, by):
+        raise ValueError(f"{ACTION_SOURCE!r} is held actions' own source; not a sender's")
     try:
         per_hour = int(per_hour)
     except (TypeError, ValueError):
@@ -1034,7 +1051,9 @@ def withdraw(
     target = _read(folder / f"{intent}.json")
     if target is None:
         raise ValueError(f"no intent {intent} in the store")
-    if str(target.get("kind") or "") not in (*HANDED, LIMIT, ACTION):
+    if str(target.get("kind") or "") == ACTION:
+        raise ValueError(f"{intent} is a held action: only the page withdraws one")
+    if str(target.get("kind") or "") not in (*HANDED, LIMIT):
         raise ValueError(f"{intent} is not a message that can be withdrawn")
     if source is not None and source_of(target) != source:
         raise ValueError(
@@ -1091,12 +1110,9 @@ def _action_name(doc: dict) -> str:
 
 
 def _printable(text: str) -> str:
-    """``text`` without control, format or private-use characters; a control becomes a space."""
-    return "".join(
-        " " if c in "\t\n\r" else c
-        for c in text
-        if c in "\t\n\r" or unicodedata.category(c) not in ("Cc", "Cf", "Co")
-    )
+    """``text`` without control, format or private-use characters; a control becomes a
+    space (:func:`crowsnest.courier.printable`, the one spelling of the rule)."""
+    return printable(text)
 
 
 def _read(path: Path) -> dict | None:

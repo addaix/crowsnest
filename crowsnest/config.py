@@ -1101,6 +1101,9 @@ class CourierSettings:
     #: Only this table names a command; a document names only one of its names. Empty
     #: (the default): no action can be held or run.
     actions: dict = field(default_factory=dict)
+    #: Seconds an approved action's command may run before its process group is killed
+    #: (and its outcome, unknown, is tried again on a later tick).
+    action_timeout: float = 60.0
 
 
 #: The config table holding ``crowsnest watch``'s selection (#141).
@@ -1189,8 +1192,10 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         deliver_command = "crowsnest"   # the far side's, a bare name or an absolute path
         every = 10               # seconds: run `crowsnest courier` as one long job (#328)
 
-        [courier.actions]        # held actions: run only on the owner's Approve
-        post = ["sometool", "release"]   # runs `sometool release KEY`, the text on stdin
+        action_timeout = 60      # seconds a held action's command may run (#652)
+
+        [courier.actions]        # held actions: run only on the owner's Approve; needs page_key
+        post = ["/usr/local/bin/sometool", "release"]   # runs it with KEY last, text on stdin
 
     Delivery and recording are off by default, so a table that says only ``remote``
     behaves as it did before they existed. ``deliver_sources`` names sources as
@@ -1340,6 +1345,19 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         actions = check_actions(got.actions)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{config_path(path)}: [{COURIER_KEY}] {exc}") from None
+    if actions and not got.page_key:
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}.actions] needs [{COURIER_KEY}] page_key: "
+            "without the page's mark an approve is taken on its source field, which any "
+            "local process can write"
+        )
+    from crowsnest.courier import MAX_ACTION_TIMEOUT_S
+
+    if not got.action_timeout <= MAX_ACTION_TIMEOUT_S:
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}] action_timeout is above 0 and at most "
+            f"{MAX_ACTION_TIMEOUT_S:g} seconds, not {got.action_timeout}"
+        )
     blank = [w for w in got.watcher if not w.strip()]
     if blank:
         raise ValueError(

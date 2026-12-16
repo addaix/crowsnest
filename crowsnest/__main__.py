@@ -1847,38 +1847,48 @@ def intent_put(
     return put["id"] + tail
 
 
-def intent_hold(
-    name: str,
-    key: str,
-    *,
-    store: str | None = None,
-    source: str | None = None,
-    json: bool = False,
-):
+#: The exit code of ``intent hold`` for an action already settled: no card waits.
+EX_SETTLED = 3
+
+
+def intent_hold(name: str, key: str, *, store: str | None = None, json: bool = False):
     """Hold an action for the owner's Approve on the crowsnest page; prints its link.
 
     NAME is one of the actions this machine's config names (`[courier.actions]`, each a
     name and the command the courier runs once the owner approves); KEY is what it is
-    about, the command's last argument. The text the owner reads, and the command gets
-    on stdin, is read from stdin, never from the command line. The first line printed is
-    the approval's link (`[courier] approve_url`), or the id when no page is named; the
-    second is the id. Holding the same NAME and KEY again prints the first one's; with
-    another text it is refused. `--source NAME` says who asked (default `action`), and
-    `--json` prints `{"id", "link", "reused"}`. `intent status ID` says what became of
-    it: Decline, expiry and `intent withdraw ID` run nothing.
+    about, the command's last argument, and a secret: it is kept in the courier's own
+    folder on this machine, never in the store (so the store and the courier must be on
+    this machine). The text the owner reads, and the command gets on stdin, is read from
+    stdin, never from the command line. The first line printed is the approval's link
+    (`[courier] approve_url`), or the id when no page is named; the second is the id.
+    Holding the same NAME and KEY again prints the first one's while a card still
+    waits; with another text it is refused. When that action is already settled, it
+    prints one line, `already STATUS: ANSWER`, and exits 3. `--json` prints `{"id",
+    "link", "reused", "status"}`. `intent status ID` says what became of it.
     """
-    got = tools.intent_hold(name, key, _intent_text(), store=store, source=source)
+    got = tools.intent_hold(name, key, _intent_text(), store=store)
+    status = got["status"]
     if json:
-        return _json.dumps(
-            {"id": got["id"], "link": got["link"], "reused": got["reused"]},
-            ensure_ascii=False,
-        )
-    if got["reused"]:
         print(
-            f"crowsnest: action {name} {key} was already held as {got['id']}; nothing new",
-            file=sys.stderr,
+            _json.dumps(
+                {
+                    "id": got["id"],
+                    "link": got["link"],
+                    "reused": got["reused"],
+                    "status": status,
+                },
+                ensure_ascii=False,
+            )
         )
-    return f"{got['link'] or got['id']}\n{got['id']}"
+    elif status in ("done", "failed"):
+        said = tools.intent_status(got["id"], store=store)["answer"]
+        print(f"already {status}: {said}")
+    else:
+        if got["reused"]:
+            print(f"crowsnest: already held as {got['id']}; nothing new", file=sys.stderr)
+        print(f"{got['link'] or got['id']}\n{got['id']}")
+    if status in ("done", "failed"):
+        raise SystemExit(EX_SETTLED)
 
 
 def _held_here(source: str, store: str | None = None) -> bool:
