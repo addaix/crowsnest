@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.360] - 2026-12-16
+
+- courier: a store's held actions may be carried by another machine's courier (actions_store) ([#653](https://github.com/addaix/crowsnest/pull/653))
+
 ## [0.0.359] - 2026-12-16
 
 - courier: held actions, a tool's hold approved on the page and run by the courier ([#652](https://github.com/addaix/crowsnest/pull/652))
