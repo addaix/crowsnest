@@ -1104,6 +1104,11 @@ class CourierSettings:
     #: Seconds an approved action's command may run before its process group is killed
     #: (and its outcome, unknown, is tried again on a later tick).
     action_timeout: float = 60.0
+    #: A local store whose held actions this machine's courier carries, after its tick
+    #: on ``remote``, in an actions-only pass (``""``: it carries them in ``remote``):
+    #: the store the owner's Approvals reads, when this machine is where its files live
+    #: and another machine's courier carries its messages.
+    actions_store: str = ""
 
 
 #: The config table holding ``crowsnest watch``'s selection (#141).
@@ -1193,6 +1198,8 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         every = 10               # seconds: run `crowsnest courier` as one long job (#328)
 
         action_timeout = 60      # seconds a held action's command may run, at most 120
+        actions_store = "/srv/console-db"   # a local store whose held actions this courier
+                                 # carries (another machine's courier carries its messages)
 
         [courier.actions]        # held actions: run only on the owner's Approve; needs page_key
         post = ["/usr/local/bin/sometool", "release"]   # runs it with KEY last, text on stdin
@@ -1349,6 +1356,23 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         raise ValueError(
             f"{config_path(path)}: [{COURIER_KEY}.actions]: {_courier.ACTIONS_POSIX_ONLY}"
         )
+    if got.actions_store:
+        if not _courier.actions_supported():
+            raise ValueError(
+                f"{config_path(path)}: [{COURIER_KEY}] actions_store: "
+                f"{_courier.ACTIONS_POSIX_ONLY}"
+            )
+        if _courier.is_remote(got.actions_store) or "://" in got.actions_store:
+            raise ValueError(
+                f"{config_path(path)}: [{COURIER_KEY}] actions_store is a local path, not "
+                f"{got.actions_store!r}: an action's key and its command are on this "
+                "machine"
+            )
+        if not got.page_key:
+            raise ValueError(
+                f"{config_path(path)}: [{COURIER_KEY}] actions_store needs "
+                f"[{COURIER_KEY}] page_key, as [{COURIER_KEY}.actions] does"
+            )
     if actions and not got.page_key:
         raise ValueError(
             f"{config_path(path)}: [{COURIER_KEY}.actions] needs [{COURIER_KEY}] page_key: "

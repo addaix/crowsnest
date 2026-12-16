@@ -78,6 +78,7 @@ if TYPE_CHECKING:
 __all__ = [
     "COLLECTIONS",
     "PULLED",
+    "all_mirrors",
     "answer",
     "dflt_copy",
     "dflt_mirror",
@@ -484,6 +485,14 @@ ACTION_KEYS_HOME = Path(".local", "share", "crowsnest", "action-keys")
 #: (not secret): the action names it runs and when it last ran.
 ACTION_MARKER = "courier.json"
 
+#: The file, in a store's key folder, that names this machine's courier for that store
+#: (:func:`courier_id`): not a secret, made once.
+ACTION_COURIER_FILE = "courier-id"
+
+#: What a courier id looks like: an action document names the courier that owns it
+#: (``action.courier``), and every other courier leaves it alone.
+ACTION_COURIER = re.compile(r"^[0-9a-f]{16}\Z")
+
 #: How old that file may be before ``intent hold`` takes it that no courier carries the
 #: store.
 ACTION_MARKER_MAX_AGE_S = 180.0
@@ -597,11 +606,23 @@ def action_keys_dir(store: str | Path, *, home: Path | None = None) -> Path:
     environment variable), so ``intent hold`` and the courier always agree; never inside
     the store, the mirror or anything published. Tests point it elsewhere by replacing
     this function (or ``HOME``)."""
-    import hashlib
+    return (Path.home() if home is None else home) / ACTION_KEYS_HOME / store_key(store)
 
-    where = str(Path(store).expanduser().resolve())
-    name = hashlib.sha256(where.encode("utf-8")).hexdigest()[:16]
-    return (Path.home() if home is None else home) / ACTION_KEYS_HOME / name
+
+def store_key(store: str | Path) -> str:
+    """The first 16 hex of the sha256 of a store's name: a local store's resolved path,
+    a ``[user@]host:path`` as written (without a trailing ``/``). Names the store's
+    key folder and its mirror, so two stores never share either.
+
+    >>> store_key('box:/srv/db/') == store_key('box:/srv/db'), len(store_key('/srv/db'))
+    (True, 16)
+    """
+    text = str(store)
+    if is_remote(text):
+        where = text.rstrip("/") or text
+    else:
+        where = str(Path(text).expanduser().resolve())
+    return hashlib.sha256(where.encode("utf-8")).hexdigest()[:16]
 
 
 def _keys_folder(store: str | Path) -> Path:
@@ -698,14 +719,42 @@ def _runnable(command: str) -> bool:
     return os.path.isfile(command) and os.access(command, os.X_OK)
 
 
+def courier_id(store: str | Path) -> str:
+    """This machine's courier id for ``store``: random, made once (the first caller's
+    wins), kept in the store's key folder; an action document held here names it, and
+    every other courier that carries the store leaves that document alone."""
+    import os
+    import secrets
+
+    path = _keys_folder(store) / ACTION_COURIER_FILE
+    for _ in range(2):
+        try:
+            said = path.read_text(encoding="utf-8").strip()
+        except OSError:
+            said = ""
+        if ACTION_COURIER.match(said):
+            return said
+        tmp = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
+        _write_whole(tmp, secrets.token_hex(8))
+        try:
+            os.link(tmp, path)  # made only if absent: two first callers agree
+        except FileExistsError:
+            pass
+        finally:
+            tmp.unlink(missing_ok=True)
+    raise ValueError(f"no courier id could be kept in {path.parent}")
+
+
 def mark_courier(
     store: str | Path, actions: Mapping[str, Sequence[str]], *, now: datetime
 ) -> None:
     """Say, in ``store``'s key folder, that a courier carries it with ``actions``: each
-    name to whether its command is an executable file here, and the time (not secret)."""
+    name to whether its command is an executable file here, its courier id
+    (:func:`courier_id`) and the time (not secret)."""
     body = {
         "at": _iso(now),
         "actions": {name: _runnable(argv[0]) for name, argv in actions.items()},
+        "courier": courier_id(store),
     }
     _write_whole(_keys_folder(store) / ACTION_MARKER, json.dumps(body, sort_keys=True))
 
@@ -715,18 +764,25 @@ def forget_courier(store: str | Path) -> None:
     (action_keys_dir(store) / ACTION_MARKER).unlink(missing_ok=True)
 
 
-def check_courier(store: str | Path, name: str, *, now: datetime) -> None:
-    """Raise :class:`ValueError` unless a courier carries ``store`` with the action
-    ``name`` and can run its command: what ``intent hold`` asks before it queues."""
+def check_courier(store: str | Path, name: str, *, now: datetime) -> str:
+    """The id of the courier that carries ``store`` with the action ``name`` and can run
+    its command (what ``intent hold`` writes in the action); :class:`ValueError` when
+    none does: what ``intent hold`` asks before it queues."""
     try:
         said = json.loads(
             (action_keys_dir(store) / ACTION_MARKER).read_text(encoding="utf-8")
         )
         at = _moment(said.get("at"))
         names = said.get("actions")
+        courier = said.get("courier")
     except (OSError, ValueError, AttributeError):
         raise ValueError(NO_COURIER) from None
-    if at is None or not isinstance(names, dict):
+    if (
+        at is None
+        or not isinstance(names, dict)
+        or not isinstance(courier, str)
+        or not ACTION_COURIER.match(courier)
+    ):
         raise ValueError(NO_COURIER)
     seen = (now - at).total_seconds()
     if seen > ACTION_MARKER_MAX_AGE_S:
@@ -740,6 +796,7 @@ def check_courier(store: str | Path, name: str, *, now: datetime) -> None:
             f"the courier carrying this store cannot run action {name}: its command is "
             "not an executable file on this machine: nothing was queued"
         )
+    return courier
 
 
 def run_alive(pid: Any, start: Any) -> bool:
@@ -955,11 +1012,93 @@ def action_result(
     return "failed", f"the action failed (exit {code})" + (f": {why}" if why else "")
 
 
-def dflt_mirror() -> Path:
-    """Where a tick keeps its copy of the store: ``<data dir>/courier/mirror``."""
+#: Where each store's mirror is kept, under ``<data dir>/courier``: one per store
+#: (:func:`store_key`), so two stores never share cards or state.
+MIRRORS = "mirrors"
+
+#: The mirror of the courier before mirrors were kept per store; the first store to tick
+#: without a mirror of its own takes it over (with its state), and it is not used after.
+LEGACY_MIRROR = "mirror"
+
+#: The folder, in a mirror, of the documents a tick wrote and has not yet pushed back.
+OUTBOX = ".outbox"
+
+
+def dflt_mirror(store: str | Path | None = None) -> Path:
+    """Where a tick keeps its copy of ``store``: ``<data dir>/courier/mirrors/<its
+    key>`` (:func:`store_key`). The mirror kept before mirrors were per store
+    (``<data dir>/courier/mirror``) is moved there, state and all, by the first store
+    that ticks with none of its own (the store it served, on a machine that has one
+    courier). Without ``store``,
+    that old place (what :func:`all_mirrors` still searches)."""
+    import os
+
     from crowsnest.paths import data_dir
 
-    return data_dir() / "courier" / "mirror"
+    base = data_dir() / "courier"
+    if store is None:
+        return base / LEGACY_MIRROR
+    key = store_key(store)
+    mine, legacy = base / MIRRORS / key, base / LEGACY_MIRROR
+    if not mine.exists() and (legacy / STATE_FILE).is_file():
+        mine.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.rename(legacy, mine)
+        except OSError:
+            pass  # another tick took it first, or another disk: a fresh mirror
+    return mine
+
+
+def all_mirrors() -> list[Path]:
+    """Every mirror on this machine: each store's, then the old shared one if it is
+    still there (what a session's answer, or the approvals listing, looks through)."""
+    from crowsnest.paths import data_dir
+
+    base = data_dir() / "courier"
+    found = sorted(p for p in (base / MIRRORS).glob("*") if p.is_dir())
+    return found + ([base / LEGACY_MIRROR] if (base / LEGACY_MIRROR).is_dir() else [])
+
+
+def _stage(mirror: Path, path: Path) -> None:
+    """Put a copy of ``path``, a document of one of ``mirror``'s collections the tick has
+    just written, in its outbox: the only documents a push carries back (so a document
+    another courier wrote in the store meanwhile is never overwritten by a copy this one
+    only read). Its time is kept, so the store's copy still wins when it is newer."""
+    path, mirror = Path(path), Path(mirror)
+    if path.parent.parent != mirror or path.parent.name not in COLLECTIONS:
+        return
+    if not DOC_ID.match(path.stem) or path.suffix != ".json":
+        return
+    box = mirror / OUTBOX / path.parent.name
+    box.mkdir(parents=True, exist_ok=True)
+    tmp = box / f".{path.name}.tmp"
+    shutil.copy2(path, tmp)
+    tmp.replace(box / path.name)
+
+
+def push_outbox(mirror: Path, remote: str, copy: Copy) -> int:
+    """Push the outbox's documents to ``remote`` with ``copy`` (newer only, as ever), one
+    collection at a time, then empty what was pushed; how many. A push that fails leaves
+    the outbox for the next tick."""
+    pushed = 0
+    for collection in COLLECTIONS:
+        box = Path(mirror) / OUTBOX / collection
+        staged = {
+            p: p.stat().st_mtime_ns
+            for p in (box.glob("*.json") if box.is_dir() else ())
+            if DOC_ID.match(p.stem)
+        }
+        if not staged:
+            continue
+        copy(str(Path(mirror) / OUTBOX), remote, collection)
+        for path, when in staged.items():
+            try:
+                if path.stat().st_mtime_ns == when:  # not staged again meanwhile
+                    path.unlink()
+                    pushed += 1
+            except OSError:
+                continue
+    return pushed
 
 
 # --------------------------------------------------------------------------------------
@@ -1117,7 +1256,7 @@ def run(
     """
     if every < MIN_EVERY:
         raise ValueError(f"--every is at least {MIN_EVERY:g} seconds, not {every:g}")
-    where = Path(mirror).expanduser() if mirror else dflt_mirror()
+    where = Path(mirror).expanduser() if mirror else dflt_mirror(remote)
     probe = dflt_probe(remote) if probe is None else probe
     ticks, last = 0, None
     while not stop():
@@ -1226,7 +1365,7 @@ def _one_at_a_time(func):
 
     @wraps(func)
     def run(remote: str, *, mirror: str | Path | None = None, **options) -> dict:
-        where = Path(mirror).expanduser() if mirror else dflt_mirror()
+        where = Path(mirror).expanduser() if mirror else dflt_mirror(remote)
         where.mkdir(parents=True, exist_ok=True)
         with _locked(where) as taken:
             if not taken:
@@ -1289,8 +1428,25 @@ def tick(
     actions: Mapping[str, Sequence[str]] | None = None,
     run_action: RunAction | None = None,
     action_timeout: float = DFLT_ACTION_TIMEOUT_S,
+    only_actions: bool = False,
 ) -> dict:
     """Carry the console store at ``remote`` both ways once; the summary of what moved.
+
+    ``mirror`` defaults to this store's own (:func:`dflt_mirror`), and a push carries
+    back only the documents this tick (or a session's :func:`answer`) wrote
+    (:func:`push_outbox`), never a copy it only read, so two couriers may carry one
+    store. ``only_actions`` makes this an **actions-only pass** (``[courier]
+    actions_store``): it reads the intents only, takes up only the held actions this
+    courier owns and the Approve, Decline and Withdraw documents that name them, and
+    writes nothing else (no attention, no live status, no limits, no message).
+
+    **Which actions are this courier's.** An action names the courier that owns it
+    (``action.courier``, :func:`courier_id`, written by ``intent hold`` from the
+    marker). A tick leaves an action that names another courier out whole: it never
+    writes it, never holds, fails, runs, expires or sweeps it, keeps no state for it,
+    and leaves the Approve, Decline and Withdraw documents that name it untouched
+    (still queued, for their courier). An action that names no courier is carried as
+    before, except by an actions-only pass. A courier with no actions owns none.
 
     ``started`` (``(session, intent) -> bool``, default :func:`started_in_transcript`)
     says whether a session a message was delivered to has begun a turn on it: each tick
@@ -1515,7 +1671,7 @@ def tick(
     deliver_sources = tuple(deliver_sources)
     approve_sources = tuple(approve_sources)
     watcher = tuple(watcher)
-    mirror = Path(mirror).expanduser() if mirror else dflt_mirror()
+    mirror = Path(mirror).expanduser() if mirror else dflt_mirror(remote)
     mirror.mkdir(parents=True, exist_ok=True)
     copy = dflt_copy(remote) if copy is None else copy
     recap = tools.recap if recap is None else recap
@@ -1525,11 +1681,45 @@ def tick(
     state = _state(mirror)
     summary = dict.fromkeys(SUMMARY_KEYS, 0)
 
-    for collection in PULLED:
+    for collection in ("intents",) if only_actions else PULLED:
         copy(remote, str(mirror), collection)
     # The intents, read once (#435): every write of this tick goes through ``save``,
     # which keeps this copy current, so no later step reads the folder again.
     index = _Collection(mirror, "intents")
+
+    # Held actions name the courier that owns them (``action.courier``): one another
+    # courier owns, and every Approve, Decline or Withdraw that names one, are left out of
+    # this tick whole: never written, held, failed, run, expired or swept here, and their
+    # taps stay queued for their courier. An action that names no courier is this one's
+    # (one held before couriers were named), except in an actions-only pass, which takes
+    # only those that name it.
+    mine = courier_id(remote) if actions else ""
+
+    def own_action(doc: Mapping) -> bool:
+        want = doc.get("action") if isinstance(doc.get("action"), dict) else {}
+        if "courier" in want:
+            return want.get("courier") == mine and bool(mine)
+        return not only_actions
+
+    left_out = []  # decided on the whole collection first, then left out
+    for intent, doc, _ in list(index):
+        kind = str(doc.get("kind") or "")
+        if kind in (*DECISIONS, WITHDRAW):
+            target = index.get(str(doc.get("of") or ""))
+            is_action = isinstance(target, dict) and target.get("kind") == ACTION
+            keep = (
+                is_action and own_action(target)
+                if only_actions
+                else (not is_action or own_action(target))
+            )
+        elif kind == ACTION:
+            keep = own_action(doc)
+        else:
+            keep = not only_actions
+        if not keep:
+            left_out.append(intent)
+    for intent in left_out:
+        index.drop(intent)
 
     # Owner marks (#486): each mark's nonce -> [the intent it was first seen on ("" when
     # two intents showed it at once), when, whether that intent is settled]. Kept while a
@@ -1628,7 +1818,7 @@ def tick(
         return wrote
 
     # Attention in: one document at a time, so one the page wrote badly holds up no other.
-    for item, doc, _ in _docs(mirror, "attention"):
+    for item, doc, _ in () if only_actions else _docs(mirror, "attention"):
         if doc.get("id", item) != item:
             summary["skipped"] += 1
             continue
@@ -1643,7 +1833,7 @@ def tick(
     since = state.get("exported")
     if since:
         since = _iso(datetime.fromisoformat(since.replace("Z", "+00:00")) - EXPORT_MARGIN)
-    for doc in tools.attention_export(since=since, store=store):
+    for doc in () if only_actions else tools.attention_export(since=since, store=store):
         item = str(doc.get("id") or "")
         if DOC_ID.match(item) and save(mirror / "attention" / f"{item}.json", doc):
             summary["exported"] += 1
@@ -2337,7 +2527,8 @@ def tick(
         want = doc.get("action") if isinstance(doc.get("action"), dict) else {}
         name = want.get("name")
         if (
-            set(want) != {"name"}
+            set(want) not in ({"name"}, {"name", "courier"})
+            or ("courier" in want and not ACTION_COURIER.match(str(want["courier"])))
             or not isinstance(name, str)
             or not ACTION_NAME.match(name)
             or not ACTION_ID.match(intent)
@@ -3150,7 +3341,7 @@ def tick(
 
         log_failure(f"courier: the action keys' folder: {type(exc).__name__}")
 
-    if record is not None:
+    if record is not None and not only_actions:
         try:
             summary["recorded"] = record(
                 home=home, all_homes=all_homes, config=config, events_path=events_path
@@ -3196,35 +3387,35 @@ def tick(
             )
             summary["started"] = summary.get("started", 0) + 1
 
-    # What the page paints between publishes.
-    save(
-        mirror / "live" / "roster.json",
-        live(home=home, all_homes=all_homes, config=config),
-    )
-    save(mirror / "console" / "heartbeat.json", {"at": stamp})
-    # The limits the owner set, for senders on the store's machine to count against
-    # (tw_platform#742); this machine's state stays the one the releases obey.
-    save(
-        mirror / "console" / f"{_intents.LIMITS_DOC}.json",
-        {
-            "limits": {
-                src: {"per_hour": v["per_hour"], "at": v.get("at", "")}
-                for src, v in sorted(limits.items())
+    if not only_actions:  # an actions-only pass writes only its own actions
+        # What the page paints between publishes.
+        save(
+            mirror / "live" / "roster.json",
+            live(home=home, all_homes=all_homes, config=config),
+        )
+        save(mirror / "console" / "heartbeat.json", {"at": stamp})
+        # The limits the owner set, for senders on the store's machine to count against
+        # (tw_platform#742); this machine's state stays the one the releases obey.
+        save(
+            mirror / "console" / f"{_intents.LIMITS_DOC}.json",
+            {
+                "limits": {
+                    src: {"per_hour": v["per_hour"], "at": v.get("at", "")}
+                    for src, v in sorted(limits.items())
+                },
+                # So a sender can say how fast messages go out (``budget_line``).
+                **(
+                    {"bursts": dict(sorted(burst_table.items()))}  # a 0 entry too (#454)
+                    if any(burst_table.values())
+                    else {}
+                ),
+                # So a sender says "waiting for your approval" only when this courier
+                # holds that source for a tap, never by guessing from its own config (#561).
+                "approve_sources": sorted(approve_sources),
             },
-            # So a sender can say how fast messages go out (``budget_line``).
-            **(
-                {"bursts": dict(sorted(burst_table.items()))}  # a 0 entry too (#454)
-                if any(burst_table.values())
-                else {}
-            ),
-            # So a sender says "waiting for your approval" only when this courier
-            # holds that source for a tap, never by guessing from its own config (#561).
-            "approve_sources": sorted(approve_sources),
-        },
-    )
+        )
 
-    for collection in COLLECTIONS:
-        copy(str(mirror), remote, collection)
+    push_outbox(mirror, remote, copy)  # only what this tick (or an answer) wrote
     # The store has this tick's answers now: say what became of the ones decided.
     for title, body, link in outcomes:
         try:
@@ -3760,11 +3951,18 @@ class _Collection:
         return self.docs.get(doc_id, (None, None))[0]
 
     def write(self, path: Path, doc: Mapping) -> bool:
-        """:func:`_write`, keeping this collection's copy current."""
+        """:func:`_write`, keeping this collection's copy current, and staging what it
+        changed for the push (:func:`_stage`)."""
         changed = _write(path, doc)
+        if changed:
+            _stage(self.folder.parent, Path(path))
         if path.parent == self.folder and DOC_ID.match(path.stem):
             self.docs[path.stem] = (dict(doc), path)
         return changed
+
+    def drop(self, doc_id: str) -> None:
+        """Leave the document ``doc_id`` out of this tick: it is another courier's."""
+        self.docs.pop(doc_id, None)
 
 
 #: What an ``ask`` with no text of its own asks: the status request the watcher used to
@@ -4536,7 +4734,7 @@ def hand(
     moment = datetime.now(timezone.utc) if now is None else now
     stamp = _iso(moment)
     intent = f"{moment:%Y%m%d%H%M%S}-{uuid.uuid4().hex[:8]}"
-    mirror = Path(mirror).expanduser() if mirror else dflt_mirror()
+    mirror = Path(mirror).expanduser() if mirror else _configured_mirror()
     doc = {
         "id": intent,
         "kind": kind,
@@ -4549,6 +4747,7 @@ def hand(
     }
     (mirror / "intents").mkdir(parents=True, exist_ok=True)
     _write(mirror / "intents" / f"{intent}.json", doc)
+    _stage(mirror, mirror / "intents" / f"{intent}.json")
     append_event(
         {
             "event": "intent",
@@ -4581,7 +4780,11 @@ def answer(
         raise ValueError(f"an answer's status is done or failed, not {status!r}")
     if not DOC_ID.match(intent):
         raise ValueError(f"{intent!r} is not an intent id")
-    mirror = Path(mirror).expanduser() if mirror else dflt_mirror()
+    if mirror:
+        mirror = Path(mirror).expanduser()
+    else:  # the mirror that holds it: each store has its own
+        held = [m for m in all_mirrors() if (m / "intents" / f"{intent}.json").is_file()]
+        mirror = held[0] if held else dflt_mirror()
     path = mirror / "intents" / f"{intent}.json"
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
@@ -4595,4 +4798,17 @@ def answer(
     moment = datetime.now(timezone.utc) if now is None else now
     doc = {**doc, "status": status, "answer": line, "answered_at": _iso(moment)}
     _write(path, doc)
+    _stage(mirror, path)
     return doc
+
+
+def _configured_mirror() -> Path:
+    """The mirror of the store this machine's config names (``[courier] remote``), else
+    the old shared place."""
+    from crowsnest.config import courier_settings
+
+    try:
+        remote = courier_settings().remote
+    except (OSError, ValueError):
+        remote = ""
+    return dflt_mirror(remote or None)

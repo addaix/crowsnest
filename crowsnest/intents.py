@@ -206,7 +206,7 @@ ACTION_SOURCE = "action"
 ACTION_PREFIX = "action-"
 
 #: The fields queueing an action again must repeat to find the first one.
-SAME_ACTION = (*SAME_REQUEST, "action")
+SAME_ACTION = SAME_REQUEST  # its name is in its id; the courier is the marker's to say
 
 
 def keyed_id(key: str) -> str:
@@ -256,8 +256,10 @@ def hold_action(
     thing it is about (1 to 200 of A-Z a-z 0-9 _ . : -, starting with a letter or a
     digit), and ``text`` what the owner reads on the card and the command gets on stdin
     once approved. Writes ``{kind: "action", session: "", home: "", text,
-    action: {name}, at, status: "queued", source: "action"}`` under :func:`action_id`,
-    created only if absent.
+    action: {name, courier}, at, status: "queued", source: "action"}`` under
+    :func:`action_id`, created only if absent; ``courier`` is the id of the courier that
+    carries ``store`` here (read from its marker), the only courier that will hold, run
+    or settle it: any other courier carrying the same store leaves it alone.
 
     Holding the same name and key again looks at the first one's status before its
     text: settled (``done`` or ``failed``), its record is returned, whatever the text;
@@ -331,7 +333,7 @@ def hold_action(
     was = _read(folder / f"{intent}.json")
     if was is not None:
         return again(was)
-    _courier.check_courier(store, name, now=moment)
+    doc["action"]["courier"] = _courier.check_courier(store, name, now=moment)
     body = json.dumps(doc, ensure_ascii=False)
     if len(body.encode("utf-8")) > MAX_DOC_BYTES:
         raise ValueError(
