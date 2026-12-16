@@ -70,7 +70,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 The `[themes]` table, parsed: `((theme, ((kind, value), ...)), ...)`.
 
-#### named(, owner='', repo='', cwd='')
+#### named(`*`, owner='', repo='', cwd='')
 
 The theme the table gives a repository or a directory, `None` when none.
 
@@ -88,7 +88,7 @@ From the config file’s shape, `{theme: [value, ...]}`.
 
 The theme of a row nothing placed.
 
-### crowsnest.themes.infer(rows, , themes=None, parents=None)
+### crowsnest.themes.infer(rows, `*`, themes=None, parents=None)
 
 A function giving each row its [`Theme`](#crowsnest.themes.Theme), by the rules in the module docstring.
 

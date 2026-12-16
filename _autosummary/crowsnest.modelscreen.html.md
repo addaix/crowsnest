@@ -70,7 +70,7 @@ answer is `hold`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.modelscreen.model_screen(inner, , ask=None, record=None, budget=None)
+### crowsnest.modelscreen.model_screen(inner, `*`, ask=None, record=None, budget=None)
 
 A screen that runs `inner` first and only then asks the model.
 

@@ -44,7 +44,7 @@ a synopsis is for scanning.
 
 The verdict groups summarised in one line each, after the asks, and how a line says it.
 
-### crowsnest.synopsis.synopsis(rows, , limit=5, text_limit=160)
+### crowsnest.synopsis.synopsis(rows, `*`, limit=5, text_limit=160)
 
 At most `limit` lines `{text, said_at, sessions}` about triaged `rows`.
 

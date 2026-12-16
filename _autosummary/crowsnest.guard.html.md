@@ -165,7 +165,7 @@ Only claims are verified, so git runs for those few sessions alone.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.guard.archive_context(, sessions, settings=None, config=None)
+### crowsnest.guard.archive_context(`*`, sessions, settings=None, config=None)
 
 A context for [`archive_state()`](#crowsnest.guard.archive_state) alone: no triage, which it does not read.
 
@@ -188,7 +188,7 @@ of its own is never archivable, whatever it said. Returns
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.guard.claude_alive(pid, , proc=None)
+### crowsnest.guard.claude_alive(pid, `*`, proc=None)
 
 Is `pid` a running `claude`? With `/proc`, its command line must say so.
 
@@ -199,7 +199,7 @@ A registry file outlives a session that was OOM-killed, and its pid is reused; s
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.guard.close(names, , apply=True, home=None, config=None, settings=None, sessions=None, ctx=None, checks=None, archivable=False, closer=None, log_path=None, recent_store=None, with_children=False, edges=None, peek=None, include_shell=False)
+### crowsnest.guard.close(names, `*`, apply=True, home=None, config=None, settings=None, sessions=None, ctx=None, checks=None, archivable=False, closer=None, log_path=None, recent_store=None, with_children=False, edges=None, peek=None, include_shell=False)
 
 Close the sessions a person names, through the reaper’s own checks and closer.
 
@@ -275,7 +275,7 @@ ledger checks. Every `plan` row carries `archivable` and `name`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.gate(name, , home=None, config=None, settings=None, mem=None, is_alive=None)
+### crowsnest.guard.gate(name, `*`, home=None, config=None, settings=None, mem=None, is_alive=None)
 
 Refuse a spawn of `name` when the machine is full; else say what was measured.
 
@@ -289,7 +289,7 @@ the spawn that is turned away.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.last_session(name, , home=None, names=None)
+### crowsnest.guard.last_session(name, `*`, home=None, names=None)
 
 The most recent session that went by `name`: `{session_id, cwd, transcript,
 active_at, bridge_session_id}`, or `None`.
@@ -316,7 +316,7 @@ The opening and the end of the session’s last reply, on one line; `""` if none
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### crowsnest.guard.memory_now(, path=None, read=None)
+### crowsnest.guard.memory_now(`*`, path=None, read=None)
 
 This machine’s memory in the [`meminfo()`](#crowsnest.guard.meminfo) shape: `MemTotal` and `MemAvailable`.
 
@@ -337,7 +337,7 @@ floor trips later than on Linux’s stricter `MemAvailable`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### crowsnest.guard.notify(url, title, body, , timeout=10.0, click='', priority='', actions='')
+### crowsnest.guard.notify(url, title, body, `*`, timeout=10.0, click='', priority='', actions='')
 
 POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.
 
@@ -353,7 +353,7 @@ Under pytest it returns `False` without sending, unless the test sets
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.guard.oom_pass(, home=None, config=None, settings=None, sessions=None, proc=None)
+### crowsnest.guard.oom_pass(`*`, home=None, config=None, settings=None, sessions=None, proc=None)
 
 Write each registered session’s tier into its process and every descendant.
 
@@ -401,7 +401,7 @@ close appends `{name, session_id, cwd, resume, result}` to
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.resume_line(session, , settings=None)
+### crowsnest.guard.resume_line(session, `*`, settings=None)
 
 The shell line that brings a closed session back, in its own account and on its own model.
 
@@ -425,7 +425,7 @@ would start on the account’s default.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.guard.scoped_home(home, , config=None)
+### crowsnest.guard.scoped_home(home, `*`, config=None)
 
 The one home `home` names, or `None` for “this machine’s homes”.
 
@@ -455,7 +455,7 @@ left for sessions after everything else and the headroom a tool call’s spike n
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.guard.tick(, home=None, config=None, settings=None, nice=0, double_runner_of=None)
+### crowsnest.guard.tick(`*`, home=None, config=None, settings=None, nice=0, double_runner_of=None)
 
 What the timer runs: the OOM pass, the reaper in `[guard] reap`’s mode, then the
 memory-pressure proposal when `[guard] pressure_below_percent` is set
@@ -482,7 +482,7 @@ The `oom_score_adj` a session’s processes get, by what it is doing.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### crowsnest.guard.units(, python='', home='', path='')
+### crowsnest.guard.units(`*`, python='', home='', path='')
 
 The systemd units that run [`tick()`](#crowsnest.guard.tick), rendered for this machine.
 
@@ -493,7 +493,7 @@ the whole deploy, since the unit runs `python -m crowsnest` from the checkout.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.guard.unlanded(dirs, , since, is_landed=None)
+### crowsnest.guard.unlanded(dirs, `*`, since, is_landed=None)
 
 Why work in these directories is not landed; `[]` when all of it is.
 

@@ -77,7 +77,7 @@ the watching session’s own `<directory>/.claude/settings.json`, so that only a
 session started there is handed a roster on start. In the user file it would print the
 roster into every session on the machine, which is the opposite of what a watcher is for.
 
-### crowsnest.init.init(, directory=None, home=None, store=None, hooks=False, force=False, dry_run=False, now=None)
+### crowsnest.init.init(`*`, directory=None, home=None, store=None, hooks=False, force=False, dry_run=False, now=None)
 
 Set a directory up as a watching session’s home. Idempotent; safe to re-run.
 
@@ -124,7 +124,7 @@ the desktop notifier already on their `Stop` hook has to keep working.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
 
-### crowsnest.init.repos_beneath(directory, , max_depth=3)
+### crowsnest.init.repos_beneath(directory, `*`, max_depth=3)
 
 How many git repositories lie strictly beneath `directory`, `max_depth` levels down.
 

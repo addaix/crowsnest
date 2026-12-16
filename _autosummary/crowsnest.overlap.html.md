@@ -217,7 +217,7 @@ is kept as it is (a file the work will create is not tracked yet).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.overlap.files_named(text, tracked, , markers=(), skip=('CLAUDE.md', 'AGENTS.md', 'SKILL.md', 'README\*', 'CHANGELOG\*'))
+### crowsnest.overlap.files_named(text, tracked, `*`, markers=(), skip=('CLAUDE.md', 'AGENTS.md', 'SKILL.md', 'README\*', 'CHANGELOG\*'))
 
 The tracked files `text` names, in the order it names them.
 

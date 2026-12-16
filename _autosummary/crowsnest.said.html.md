@@ -179,7 +179,7 @@ True
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`date`](https://docs.python.org/3/library/datetime.html#datetime.date) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.said.when_said(said_at, , now, zone=None)
+### crowsnest.said.when_said(said_at, `*`, now, zone=None)
 
 Where an item’s age counts from: `(epoch, day)`. `day` is the bare date when
 only a day is known. `None` means the time is unknown, or cannot be when anything

@@ -106,7 +106,7 @@ two often, and neither flip is news; a move in or out of the pair still is.
 * **Type:**
   Statuses that mean the same thing to a watcher
 
-### crowsnest.watch.attention_wakes(, store=None, row_of=None, home=None, all_homes=False, config=None, announced=None, now=None, row_context=None)
+### crowsnest.watch.attention_wakes(`*`, store=None, row_of=None, home=None, all_homes=False, config=None, announced=None, now=None, row_context=None)
 
 One `woke` event per attention item that just left `later`.
 
@@ -206,7 +206,7 @@ True
 * **Return type:**
   [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.watch.line(event, , plain=False)
+### crowsnest.watch.line(event, `*`, plain=False)
 
 One event as the line a watcher relays.
 
@@ -229,7 +229,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.watch.local_time(stamp, , now=None)
+### crowsnest.watch.local_time(stamp, `*`, now=None)
 
 An ISO timestamp as local `HH:MM`, with the date in front when it is not today’s,
 or the raw value when it cannot be read.
@@ -242,7 +242,7 @@ or the raw value when it cannot be read.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.watch.selected(stream, , kinds=None, mute=(), skip_ids=(), mute_lookouts=())
+### crowsnest.watch.selected(stream, `*`, kinds=None, mute=(), skip_ids=(), mute_lookouts=())
 
 The events of `stream` whose kind is in `kinds` (`None`: all) and whose
 session is not muted.

@@ -192,7 +192,7 @@ The issue and pull request URLs `text` names, once each.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.digest.render(found, , finished=None, made_at='', title='What waits for you', notes=(), card_of=None)
+### crowsnest.digest.render(found, `*`, finished=None, made_at='', title='What waits for you', notes=(), card_of=None)
 
 The digest as Markdown, one line per paragraph.
 

@@ -54,7 +54,7 @@ Every skill and subagent this package ships, discovered from the directories.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Asset`](#crowsnest.skills.Asset)]
 
-### crowsnest.skills.install_skills(, target=None, only=None, force=False, dry_run=False)
+### crowsnest.skills.install_skills(`*`, target=None, only=None, force=False, dry_run=False)
 
 Make the bundled skills and the subagent visible to Claude Code. Idempotent.
 

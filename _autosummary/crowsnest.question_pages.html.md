@@ -43,7 +43,7 @@ Three seams, one keyword each: `render` (`transcript path, focus -> html`; defau
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### crowsnest.question_pages.link(rows, pages, , href)
+### crowsnest.question_pages.link(rows, pages, `*`, href)
 
 `rows` with `read_url` on each whose session has a page (`pages` are the page
 names that exist): `<href><name>.html#` the turn’s anchor. A row of any other session
@@ -65,7 +65,7 @@ home, so two homes holding the same session id never share a page.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.question_pages.wanted(rows, marks, , locate)
+### crowsnest.question_pages.wanted(rows, marks, `*`, locate)
 
 The sessions that get a page, `{page name: {"focus", "transcript"}}`.
 
@@ -77,7 +77,7 @@ says. `focus` is the prompt id of its newest such question.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.question_pages.write(pages, , root=None, render=None)
+### crowsnest.question_pages.write(pages, `*`, root=None, render=None)
 
 Render each wanted session into `root` and remove every other page there.
 

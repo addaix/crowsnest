@@ -96,14 +96,14 @@ Where the documents live: `root`, else `data_dir()/keep`.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### crowsnest.keep.reset(name, , store=None, now=None)
+### crowsnest.keep.reset(name, `*`, store=None, now=None)
 
 Forget the tries, so the next tick tries again at once (after `gave_up`).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.keep.set_aside_pane(name, , now=None, grace=300.0, claude_in=None)
+### crowsnest.keep.set_aside_pane(name, `*`, now=None, grace=300.0, claude_in=None)
 
 Rename a leftover tmux session called `name` out of a restart’s way.
 
@@ -115,7 +115,7 @@ is younger than `grace` seconds (a start may still be registering), or a
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.keep.switch(name, , on, store=None, now=None)
+### crowsnest.keep.switch(name, `*`, on, store=None, now=None)
 
 Turn keeping `name` off (a session closed on purpose stays closed) or back on.
 
@@ -140,7 +140,7 @@ still runs in it), which counts as a failed try. `notify(title, body)` pushes.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.keep.wait_after(tries, , first=60.0, most=1800.0)
+### crowsnest.keep.wait_after(tries, `*`, first=60.0, most=1800.0)
 
 Seconds to wait after the `tries`-th try.
 

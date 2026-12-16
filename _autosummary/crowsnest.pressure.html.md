@@ -70,7 +70,7 @@ macOS pressure levels (`kern.memorystatus_vm_pressure_level`) that count as stra
 
 Seconds before a `sysctl` read is given up on.
 
-### crowsnest.pressure.check(, below_percent, every_hours, read=None, finished, notify=None, state_path, now=None)
+### crowsnest.pressure.check(`*`, below_percent, every_hours, read=None, finished, notify=None, state_path, now=None)
 
 One pressure check, for `guard tick`: the reading, the strain, and any proposal.
 
@@ -100,7 +100,7 @@ claim is checked again when the person runs it.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
-### crowsnest.pressure.dflt_read(, sysctl=None)
+### crowsnest.pressure.dflt_read(`*`, sysctl=None)
 
 This machine’s reading: `ps.memory` when it imports and reads, else
 `/proc/meminfo`, else on a Mac `sysctl` (`kern.memorystatus_level`, which needs
@@ -117,7 +117,7 @@ none gives a figure.
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.pressure.reading(, read=None)
+### crowsnest.pressure.reading(`*`, read=None)
 
 One reading, never an exception: `{"error": ...}` when it cannot be read.
 
@@ -131,7 +131,7 @@ True
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.pressure.strained(got, , below_percent)
+### crowsnest.pressure.strained(got, `*`, below_percent)
 
 Why the machine is short of memory, or `None`. `below_percent <= 0` is off.
 

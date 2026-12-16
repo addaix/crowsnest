@@ -71,7 +71,7 @@ One line for a person: name, state, what it waits on, counts.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.queues.read_all(name='', , queues_dir=None, now=None)
+### crowsnest.queues.read_all(name='', `*`, queues_dir=None, now=None)
 
 Every queue’s document (or only `name`’s), each with `stopped` set, by name.
 
@@ -88,7 +88,7 @@ Where the status files live: `path`, else `<data dir>/queues`.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### crowsnest.queues.stopped(doc, , now=None)
+### crowsnest.queues.stopped(doc, `*`, now=None)
 
 True when the queue says it is not running, or its last tick is too old.
 
@@ -104,7 +104,7 @@ True
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.queues.write_status(name, status, , queues_dir=None, now=None)
+### crowsnest.queues.write_status(name, status, `*`, queues_dir=None, now=None)
 
 Write `status` as queue `name`’s document, atomically; the file written.
 

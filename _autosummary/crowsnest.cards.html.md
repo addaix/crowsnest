@@ -122,7 +122,7 @@ and cut at a whole line (so a fenced block keeps its lines and no command is cut
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.cards.card_for(url, , store=None)
+### crowsnest.cards.card_for(url, `*`, store=None)
 
 The stored card for `url`, whatever its revision, or `None`. Read only: a page
 shows a card only when [`refresh()`](#crowsnest.cards.refresh) returned its key in `fresh`.
@@ -222,6 +222,10 @@ card gives the owner that line, never the raw block below it.
 'cd ~ && ol runbook-issue o/r#3 --page'
 >>> managed_command({'ISSUE': {'author': 'NONE', 'body': body}}) is None
 True
+>>> block = ('**Run it:** this one command checks ...:\n\n```text\n'
+...          'cd ~ && ol runbook-issue o/r#3\n```\n\nOr paste the command below.\n')
+>>> managed_command({'ISSUE': {'author': 'OWNER', 'body': block}})
+'cd ~ && ol runbook-issue o/r#3'
 ```
 
 * **Return type:**

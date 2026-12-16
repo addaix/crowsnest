@@ -138,7 +138,7 @@ room, compose [`handover_text()`](#crowsnest.offload.handover_text) and `tell` i
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.offload.handover_text(, host, figures, crossed, minutes, boxes, room, landers, top=())
+### crowsnest.offload.handover_text(`*`, host, figures, crossed, minutes, boxes, room, landers, top=())
 
 The guard’s message to its handler: what is wrong, every box’s load, and the work
 that may move, by rule, with how to move it back.
@@ -192,7 +192,7 @@ may have started. `options` are further `crowsnest spawn` arguments; the box’s
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.offload.ssh_call(dest, command, , timeout=15.0)
+### crowsnest.offload.ssh_call(dest, command, `*`, timeout=15.0)
 
 `(exit code, stdout, stderr)` of `command` on `dest`; [`FarTimeout`](#crowsnest.offload.FarTimeout)
 past `timeout`, `RuntimeError` when ssh cannot run at all.
@@ -200,14 +200,14 @@ past `timeout`, `RuntimeError` when ssh cannot run at all.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.offload.ssh_run(dest, command, , timeout=15.0)
+### crowsnest.offload.ssh_run(dest, command, `*`, timeout=15.0)
 
 `command`’s output on `dest`; `RuntimeError` naming why when it fails.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.offload.with_room(readings, , per_core_above, share=0.5)
+### crowsnest.offload.with_room(readings, `*`, per_core_above, share=0.5)
 
 The readings of boxes with room, emptiest first: per-core load under `share` of
 the threshold. An unreadable box never has room.

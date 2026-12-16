@@ -56,7 +56,7 @@ What a paused lane is told when the account has room again.
 
 A reading older than this many minutes is reported but never acted on.
 
-### crowsnest.pace.assess(reading, now, , settings)
+### crowsnest.pace.assess(reading, now, `*`, settings)
 
 One account against its line: `{profile, pct, line, over, state, stale}`.
 
@@ -73,7 +73,7 @@ Where the paused-lane list is kept: `<data dir>/pace`.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### crowsnest.pace.even_line(resets_at, now, , settings)
+### crowsnest.pace.even_line(resets_at, now, `*`, settings)
 
 Usage the even line asks for at `now`: 0 at the week’s start, `target - reserve` at the reset.
 
@@ -88,7 +88,7 @@ Usage the even line asks for at `now`: 0 at the week’s start, `target - reserv
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### crowsnest.pace.lanes_of(profile, , patterns, config=None)
+### crowsnest.pace.lanes_of(profile, `*`, patterns, config=None)
 
 The live sessions of `profile`’s home whose name matches one of `patterns`.
 
@@ -102,7 +102,7 @@ One account’s line: `tw  62% against a line of 50% (+12): over; paused 2, resu
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.pace.tick(, settings=None, readings=None, lanes_for=None, tell=None, store_dir=None, now=None, config=None)
+### crowsnest.pace.tick(`*`, settings=None, readings=None, lanes_for=None, tell=None, store_dir=None, now=None, config=None)
 
 Assess every account once, and act on it when `settings.act == "apply"`.
 

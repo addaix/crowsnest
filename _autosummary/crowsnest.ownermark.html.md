@@ -82,7 +82,7 @@ How far in the future a mark’s time may be, for clocks that differ a little.
 
 The mark’s format; a mark of another version never checks.
 
-### crowsnest.ownermark.check(doc, public, , now=None, dest='')
+### crowsnest.ownermark.check(doc, public, `*`, now=None, dest='')
 
 Whether `doc`’s `mark` was made for exactly these fields with the private key
 of `public`, at most [`MAX_AGE`](#crowsnest.ownermark.MAX_AGE) before `now`, for the courier `dest` names
@@ -128,7 +128,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.ownermark.payload(doc, , at, nonce, dest='')
+### crowsnest.ownermark.payload(doc, `*`, at, nonce, dest='')
 
 The bytes a mark signs: the intent’s fields that say what it asks of whom, and from
 which source, with the mark’s time and nonce, as one canonical JSON line.
@@ -152,7 +152,7 @@ The public key that checks what `private` signs.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.ownermark.sign(doc, private, , now=None, dest='')
+### crowsnest.ownermark.sign(doc, private, `*`, now=None, dest='')
 
 The mark for `doc` (its fields as [`crowsnest.intents.put()`](crowsnest.intents.html.md#crowsnest.intents.put) stores them),
 made with `private`: what the source’s own writer adds, never the courier.

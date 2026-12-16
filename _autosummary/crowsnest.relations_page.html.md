@@ -109,7 +109,7 @@ inlined like the drawing library; `VENDORED.md` beside them says where each is f
 
 The drawing library inlined into the page, and where its licence is kept.
 
-### crowsnest.relations_page.inbox_answers(questions, , shown=50, answer_limit=3000, question_limit=400, labels=None, kept=100)
+### crowsnest.relations_page.inbox_answers(questions, `*`, shown=50, answer_limit=3000, question_limit=400, labels=None, kept=100)
 
 The owner’s unread answers, as the page’s inbox lists them.
 
@@ -156,7 +156,7 @@ The unread rows come first, the newest first; then the labelled ones.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.relations_page.render_relations_page(doc, , title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None, asks=None, reference='')
+### crowsnest.relations_page.render_relations_page(doc, `*`, title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None, asks=None, reference='')
 
 `doc` ([`crowsnest.relations.relations()`](crowsnest.relations.html.md#crowsnest.relations.relations)’s document) as one self-contained
 HTML page.

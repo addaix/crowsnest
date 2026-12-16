@@ -24,7 +24,7 @@ browser) can replace it behind the same one-argument seam.
 | [`render`](#crowsnest.mdlite.render)(text, \*[, clean])   | `text` (markdown) as a fragment of HTML that carries no script and no attribute   |
 |------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
 
-### crowsnest.mdlite.render(text, , clean=None)
+### crowsnest.mdlite.render(text, `*`, clean=None)
 
 `text` (markdown) as a fragment of HTML that carries no script and no attribute
 : but a link’s `href`.

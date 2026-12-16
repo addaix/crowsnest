@@ -89,7 +89,7 @@ is 0) is still listed, ok, with its value: the notice then shows it beside the o
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.beacon.publish(got, over, , source, settings, to='', last=None, tick=None, test=None, send=None, copy=None, root=None)
+### crowsnest.beacon.publish(got, over, `*`, source, settings, to='', last=None, tick=None, test=None, send=None, copy=None, root=None)
 
 Record this reading as beaconry notices for `source` and copy them to `to`.
 

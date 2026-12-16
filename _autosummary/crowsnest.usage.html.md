@@ -131,7 +131,7 @@ Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 The current weekly usage of one account, with how fresh and how trustworthy it is.
 
-#### headroom_per_day(, now=None)
+#### headroom_per_day(`*`, now=None)
 
 Points left under 100 per remaining day: the account with more takes the work (#298).
 
@@ -140,28 +140,28 @@ Points left under 100 per remaining day: the account with more takes the work (#
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### hours_to_reset(, now=None)
+#### hours_to_reset(`*`, now=None)
 
 Hours from `now` (default: now) to the weekly reset, `None` when unknown.
 
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-#### line(, now=None)
+#### line(`*`, now=None)
 
 The one-line form ([`format_line()`](#crowsnest.usage.format_line)).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-#### to_dict(, now=None)
+#### to_dict(`*`, now=None)
 
 The window as JSON-ready data: times as `YYYY-MM-DD HH:MM` text, with `hours_to_reset` and `headroom_per_day` as of `now`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.usage.current(rows, , reset_drop=30.0, reset_floor=20.0, reset_confirm=3, stale_margin=3)
+### crowsnest.usage.current(rows, `*`, reset_drop=30.0, reset_floor=20.0, reset_confirm=3, stale_margin=3)
 
 `(pct, reset_suspected, resets_at)` from parsed rows, oldest first (see the module docstring).
 
@@ -182,7 +182,7 @@ a reset the value is the max of the later readings that are not old-week stale h
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`float`](https://docs.python.org/3/builtins/functions.html#float), [`bool`](https://docs.python.org/3/builtins/functions.html#bool), [`int`](https://docs.python.org/3/builtins/functions.html#int) | [`None`](https://docs.python.org/3/builtins/constants.html#None)]
 
-### crowsnest.usage.default_profile(, usage_dir_=None, config=None, strict=False)
+### crowsnest.usage.default_profile(`*`, usage_dir_=None, config=None, strict=False)
 
 The current account’s profile: `$CLAUDE_PROFILE`, else the `[[homes]]` name of the
 running home, else the only log there is. `ValueError` names the choices when none fits.
@@ -240,7 +240,7 @@ The newest `rate_limit_event` that carries a `seven_day` window wins.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.usage.probe(profile, , home=None, usage_dir_=None, model='haiku', binary=None, timeout=90.0, runner=None, now=None, record=True)
+### crowsnest.usage.probe(profile, `*`, home=None, usage_dir_=None, model='haiku', binary=None, timeout=90.0, runner=None, now=None, record=True)
 
 Measure the weekly usage with a headless call, and (`record`) append it to the log (#350).
 
@@ -252,7 +252,7 @@ point, so a small run reads as an upper bound: no change means under one point.
 * **Return type:**
   [`Reading`](#crowsnest.usage.Reading)
 
-### crowsnest.usage.profiles(, usage_dir_=None)
+### crowsnest.usage.profiles(`*`, usage_dir_=None)
 
 The accounts this machine logs usage for.
 
@@ -266,7 +266,7 @@ Every logged profile’s reading, or the reason it has none (a string).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Reading`](#crowsnest.usage.Reading) | [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.usage.read_usage(profile, , usage_dir_=None, window=20, max_age_h=6.0, reset_drop=30.0, reset_floor=20.0, reset_confirm=3, now=None, home=None, config=None)
+### crowsnest.usage.read_usage(profile, `*`, usage_dir_=None, window=20, max_age_h=6.0, reset_drop=30.0, reset_floor=20.0, reset_confirm=3, now=None, home=None, config=None)
 
 The current reading for `profile` from the last `window` log lines, at most `max_age_h` older than the newest.
 
@@ -277,7 +277,7 @@ rendered the status line on this machine, or the logger is not installed
 * **Return type:**
   [`Reading`](#crowsnest.usage.Reading)
 
-### crowsnest.usage.spawn_note(readings, , target=None, warn_pct=75.0, warn_hours=48.0)
+### crowsnest.usage.spawn_note(readings, `*`, target=None, warn_pct=75.0, warn_hours=48.0)
 
 `(line, warning)` for a spawn: every account’s usage, and a warning on `target` (#298).
 

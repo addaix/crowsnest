@@ -177,7 +177,7 @@ relation has no direction, so each pair is given once.
 ('works_in', 'in_repo')
 ```
 
-### crowsnest.relations.dflt_interest(found, , as_of=None)
+### crowsnest.relations.dflt_interest(found, `*`, as_of=None)
 
 How much the owner would want to see one session node now, in `[0, 1]`.
 
@@ -212,7 +212,7 @@ its status never raises it:
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### crowsnest.relations.dflt_sources(, lineage=None, events=None, spawns=None, owner='you')
+### crowsnest.relations.dflt_sources(`*`, lineage=None, events=None, spawns=None, owner='you')
 
 The readers [`relations()`](#crowsnest.relations.relations) runs when given none: the rows themselves, their
 verdicts and references, and (when given) the spawn forest, the event log and the
@@ -307,7 +307,7 @@ refresh gave it (`open`, `closed`, `merged`), when the row has one.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.relations.from_sessions(rows, , owner='you')
+### crowsnest.relations.from_sessions(rows, `*`, owner='you')
 
 Every session, with the machine it runs on, the folder it works in and that
 folder’s repository.
@@ -382,7 +382,7 @@ graph. A verdict read from the session’s own ledger or from the registry is
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.relations.infer(links, , rules=(Rule(name='works_on', path=('works_in', 'in_repo'), closure=False, symmetric=False), Rule(name='refers_to_repo', path=('mentions', 'of_repo'), closure=False, symmetric=False), Rule(name='same_repo', path=('works_on', '~works_on'), closure=False, symmetric=True), Rule(name='same_folder', path=('works_in', '~works_in'), closure=False, symmetric=True), Rule(name='same_reference', path=('mentions', '~mentions'), closure=False, symmetric=True), Rule(name='descends_from', path=('~spawned',), closure=True, symmetric=False), Rule(name='reaches', path=('messaged',), closure=True, symmetric=False)), max_fanout=12)
+### crowsnest.relations.infer(links, `*`, rules=(Rule(name='works_on', path=('works_in', 'in_repo'), closure=False, symmetric=False), Rule(name='refers_to_repo', path=('mentions', 'of_repo'), closure=False, symmetric=False), Rule(name='same_repo', path=('works_on', '~works_on'), closure=False, symmetric=True), Rule(name='same_folder', path=('works_in', '~works_in'), closure=False, symmetric=True), Rule(name='same_reference', path=('mentions', '~mentions'), closure=False, symmetric=True), Rule(name='descends_from', path=('~spawned',), closure=True, symmetric=False), Rule(name='reaches', path=('messaged',), closure=True, symmetric=False)), max_fanout=12)
 
 The links `rules` derive from `links`, and what was left out.
 
@@ -409,7 +409,7 @@ messaged a hundred sessions is one hub, not ten thousand chains.
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
 
-### crowsnest.relations.link(type, source, target, , , confidence='observed', by='', at='', \*\*data)
+### crowsnest.relations.link(type, source, target, `/`, `*`, confidence='observed', by='', at='', \*\*data)
 
 One link from `source` to `target`, saying how it is known and by which reader.
 
@@ -421,7 +421,7 @@ One link from `source` to `target`, saying how it is known and by which reader.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.relations.neighbourhood(graph, start, , hops=1, types=None)
+### crowsnest.relations.neighbourhood(graph, start, `*`, hops=1, types=None)
 
 The part of `graph` within `hops` links of `start`, as the same kind of
 document: what a view shows when a node is opened.
@@ -438,7 +438,7 @@ document: what a view shows when a node is opened.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.relations.node(type, key, label='', , \*\*data)
+### crowsnest.relations.node(type, key, label='', `/`, \*\*data)
 
 One node: `{"id": "<type>:<key>", "kind": "entity", "type", "data"}`.
 
@@ -453,7 +453,7 @@ never blanks what another reader found.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.relations.relations(rows, , sources=None, rules=(Rule(name='works_on', path=('works_in', 'in_repo'), closure=False, symmetric=False), Rule(name='refers_to_repo', path=('mentions', 'of_repo'), closure=False, symmetric=False), Rule(name='same_repo', path=('works_on', '~works_on'), closure=False, symmetric=True), Rule(name='same_folder', path=('works_in', '~works_in'), closure=False, symmetric=True), Rule(name='same_reference', path=('mentions', '~mentions'), closure=False, symmetric=True), Rule(name='descends_from', path=('~spawned',), closure=True, symmetric=False), Rule(name='reaches', path=('messaged',), closure=True, symmetric=False)), interest=None, max_fanout=12, as_of=None)
+### crowsnest.relations.relations(rows, `*`, sources=None, rules=(Rule(name='works_on', path=('works_in', 'in_repo'), closure=False, symmetric=False), Rule(name='refers_to_repo', path=('mentions', 'of_repo'), closure=False, symmetric=False), Rule(name='same_repo', path=('works_on', '~works_on'), closure=False, symmetric=True), Rule(name='same_folder', path=('works_in', '~works_in'), closure=False, symmetric=True), Rule(name='same_reference', path=('mentions', '~mentions'), closure=False, symmetric=True), Rule(name='descends_from', path=('~spawned',), closure=True, symmetric=False), Rule(name='reaches', path=('messaged',), closure=True, symmetric=False)), interest=None, max_fanout=12, as_of=None)
 
 The sessions in `rows` and everything they relate to, as one nodes-and-links
 document (see the module docstring for its shape).

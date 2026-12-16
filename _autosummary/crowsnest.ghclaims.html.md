@@ -175,7 +175,7 @@ post on cannot be read or written.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.ghclaims.claims_in(comments, , author=None)
+### crowsnest.ghclaims.claims_in(comments, `*`, author=None)
 
 Each session’s latest claim among `comments` (GitHub’s issue-comment dicts),
 oldest comment first. With `author`, only that login’s comments count.
@@ -201,7 +201,7 @@ This machine’s claims, one JSON file per session id under `data_dir()/gh_claim
 `gh api` as JSON. Raises [`ForgeError`](#crowsnest.ghclaims.ForgeError) with gh’s last line when it fails,
 times out or prints something that is not JSON. A `GET` of comments is read whole.
 
-### crowsnest.ghclaims.holders(claims, , status=None, category=None, state='open', updated_at='', stale_after=24.0, now=None)
+### crowsnest.ghclaims.holders(claims, `*`, status=None, category=None, state='open', updated_at='', stale_after=24.0, now=None)
 
 Who holds the issue, first-come first: each live claim; else, when the status
 says someone has it (`category` `started`, or by name), no claim still marked
@@ -224,7 +224,7 @@ claimed explains it, and the issue changed within `stale_after` hours, one
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Any`](https://docs.python.org/3/library/typing.html#typing.Any)]]
 
-### crowsnest.ghclaims.local_claims(store=None, , now=None)
+### crowsnest.ghclaims.local_claims(store=None, `*`, now=None)
 
 Every claim this machine’s sessions made, newest first: each entry with its
 session’s `session_id`, `name`, `account`, `link`, its `target` (URL) and
@@ -233,7 +233,7 @@ session’s `session_id`, `name`, `account`, `link`, its `target` (URL) and
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.ghclaims.may_post(repo, , repos=(), never=())
+### crowsnest.ghclaims.may_post(repo, `*`, repos=(), never=())
 
 Whether a claim may be posted on `repo`: a `repos` pattern matches it and no
 `never` pattern does (`fnmatch`, case-insensitive). No `repos`: nowhere.
@@ -281,7 +281,7 @@ An issue or PR from its URL or `owner/name#N`.
 * **Return type:**
   [`Target`](#crowsnest.ghclaims.Target)
 
-### crowsnest.ghclaims.recover(session_id, , homes)
+### crowsnest.ghclaims.recover(session_id, `*`, homes)
 
 The session a public claim names: its transcript under one of `homes` and its
 claude.ai link (`''` when it ran without Remote Control). Raises `KeyError` when
@@ -311,7 +311,7 @@ are reported as skipped. Never raises.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.ghclaims.render(doc, , private, who=None, resolver='')
+### crowsnest.ghclaims.render(doc, `*`, private, who=None, resolver='')
 
 The comment for `doc` (`session`, `state`, `at`, `until`).
 
@@ -354,7 +354,7 @@ URL with `{session}` (and nothing that could break out of a markdown link).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.ghclaims.session_cards(store=None, , status=None, now=None)
+### crowsnest.ghclaims.session_cards(store=None, `*`, status=None, now=None)
 
 One card per session in this machine’s claim record, keyed by session id: what the
 resolver page (`page_server`’s `/claims/<id>`) shows when someone follows a claim

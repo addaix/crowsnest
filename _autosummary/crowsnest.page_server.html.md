@@ -60,7 +60,7 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 |------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
 | [`render_card`](#crowsnest.page_server.render_card)(card, \*, host)                   | The resolver page for one session's card (`crowsnest.ghclaims.session_cards`). |
 
-### crowsnest.page_server.mk_app(, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None, mark_destination=None)
+### crowsnest.page_server.mk_app(`*`, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None, mark_destination=None)
 
 The page server, as a FastAPI app.
 
@@ -93,7 +93,7 @@ request, so a test or a running process may change the environment.
     that courier’s `[courier] mark_destination`: a mark made for it counts nowhere
     else (#510). Empty: made for none, as before.
 
-### crowsnest.page_server.render_card(card, , host)
+### crowsnest.page_server.render_card(card, `*`, host)
 
 The resolver page for one session’s card (`crowsnest.ghclaims.session_cards`).
 

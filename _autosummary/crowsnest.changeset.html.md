@@ -216,7 +216,7 @@ its landing order; `dependents=None` walks one way only. `owners` defaults to
 * **Return type:**
   [`ChangeSet`](#crowsnest.changeset.ChangeSet)
 
-### crowsnest.changeset.dflt_gate_of(repo, , path=None)
+### crowsnest.changeset.dflt_gate_of(repo, `*`, path=None)
 
 `[changeset.gates] "<repo>"` from the config file, else [`DFLT_GATE`](#crowsnest.changeset.DFLT_GATE).
 
@@ -296,7 +296,7 @@ of its test dependency groups, then `pytest`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.changeset.trusted_owners(repo, , path=None)
+### crowsnest.changeset.trusted_owners(repo, `*`, path=None)
 
 The owners whose repositories a set may reach from a change in `repo`: its own
 owner, the owners of `[lander."owner/name"]` repositories, `[changeset] owners`.

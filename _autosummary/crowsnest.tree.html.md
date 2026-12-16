@@ -158,7 +158,7 @@ function as `text=`, which escapes as well as scrubbing. See [`render()`](#crows
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.tree.layout(found, , fleet_min=6, fleet_shown=3, max_rows=120)
+### crowsnest.tree.layout(found, `*`, fleet_min=6, fleet_shown=3, max_rows=120)
 
 The forest as an ordered list of rows: depth-first, roots in order.
 

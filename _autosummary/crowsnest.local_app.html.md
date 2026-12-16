@@ -132,7 +132,7 @@ Where the app answers.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.local_app.check_host(host, , beyond_loopback=False)
+### crowsnest.local_app.check_host(host, `*`, beyond_loopback=False)
 
 `host` when it is a loopback address, or when `beyond_loopback` says so; a
 `ValueError` otherwise.
@@ -199,14 +199,14 @@ for a header holding a path, query, fragment, user or backslash.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.local_app.making_page(tool, , every=10)
+### crowsnest.local_app.making_page(tool, `*`, every=10)
 
 A page saying `tool`’s page is being made; it reloads itself every `every` s.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.local_app.manifest(, name="crow's nest")
+### crowsnest.local_app.manifest(`*`, name="crow's nest")
 
 The web-app manifest: what “Install as app” reads.
 
@@ -218,7 +218,7 @@ The web-app manifest: what “Install as app” reads.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.local_app.missing_page(tool, , extra, why='')
+### crowsnest.local_app.missing_page(tool, `*`, extra, why='')
 
 A page for a route whose tool is not installed here, saying how to install it.
 

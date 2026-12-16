@@ -126,7 +126,7 @@ A path is repo-relative, or `repo:path` across repositories; a glob is allowed.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.ledger.find_ledgers(session_id, , ledger_dir=None)
+### crowsnest.ledger.find_ledgers(session_id, `*`, ledger_dir=None)
 
 The names of the ledgers a session has written to; `session_id` may be a prefix.
 
@@ -136,7 +136,7 @@ shards that would cost: grep the `sessions` fields.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.ledger.ledger_conflicts(page, , live_ids=frozenset({}))
+### crowsnest.ledger.ledger_conflicts(page, `*`, live_ids=frozenset({}))
 
 What is wrong with who writes this ledger, one sentence each; `[]` when nothing.
 
@@ -165,7 +165,7 @@ The directory is not created here; [`update_ledger()`](#crowsnest.ledger.update_
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### crowsnest.ledger.ledger_path(name, , ledger_dir=None)
+### crowsnest.ledger.ledger_path(name, `*`, ledger_dir=None)
 
 The file one session’s ledger lives in, whether or not it exists yet.
 
@@ -177,7 +177,7 @@ The file one session’s ledger lives in, whether or not it exists yet.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### crowsnest.ledger.list_ledgers(, ledger_dir=None)
+### crowsnest.ledger.list_ledgers(`*`, ledger_dir=None)
 
 Every ledger, most recently written first: name, path, state, and how old it is.
 
@@ -187,7 +187,7 @@ and reads only the ledgers that matter.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.ledger.read_ledger(name, , ledger_dir=None)
+### crowsnest.ledger.read_ledger(name, `*`, ledger_dir=None)
 
 One session’s ledger as a JSON-able dict; a shaped empty one when there is none.
 
@@ -198,7 +198,7 @@ never has to test for a key. `free` is the part below the first heading, and
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.ledger.record_session(name, session_id, , home='', at='', ledger_dir=None)
+### crowsnest.ledger.record_session(name, session_id, `*`, home='', at='', ledger_dir=None)
 
 Append `session_id` to the ledger’s `sessions` unless it is already there.
 
@@ -270,7 +270,7 @@ A one-line field value carrying its time: `<when> · <what>`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.ledger.update_ledger(name, , ledger_dir=None, restamp=False, \*\*fields)
+### crowsnest.ledger.update_ledger(name, `*`, ledger_dir=None, restamp=False, \*\*fields)
 
 Rewrite the named fields of one ledger and leave every other byte of it alone.
 

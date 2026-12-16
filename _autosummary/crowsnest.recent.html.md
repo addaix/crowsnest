@@ -49,7 +49,7 @@ The records on this machine: one JSON file per session id under [`recent_dir()`]
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.recent.find(query='', , days=30, store=None, now=None, limit=None)
+### crowsnest.recent.find(query='', `*`, days=30, store=None, now=None, limit=None)
 
 The records closed within `days`, newest first; with a `query`, only those
 holding at least one of its words, most words first, each with its `match` count.
@@ -60,7 +60,7 @@ with no word of two letters or more matches nothing (it never lists everything).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.recent.prune(store, , days, now=None)
+### crowsnest.recent.prune(store, `*`, days, now=None)
 
 Drop the records closed more than `days` ago; the keys dropped. A record whose
 time cannot be read is kept: it is never guessed old.
@@ -82,7 +82,7 @@ The record for `session`, closed as `closed` says (an entry of `reaped.jsonl`).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.recent.remember(session, closed, , store=None, \*\*record_kwargs)
+### crowsnest.recent.remember(session, closed, `*`, store=None, \*\*record_kwargs)
 
 Write `session`’s record ([`record_of()`](#crowsnest.recent.record_of)); the record. [`prune()`](#crowsnest.recent.prune) is the
 caller’s, once per run.

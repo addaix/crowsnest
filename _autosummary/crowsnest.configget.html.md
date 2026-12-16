@@ -53,7 +53,7 @@ section reaches `config get` by one line here.
 
 The keys above every table, by their reader (`crowsnest config get spawn_model`).
 
-### crowsnest.configget.get(dotted, , path=None, sections=None)
+### crowsnest.configget.get(dotted, `*`, path=None, sections=None)
 
 The value at `SECTION.KEY[.SUBKEY...]`; `KeyError` for a path that does not exist.
 
@@ -73,7 +73,7 @@ Whether a value counts as set: not `None`, `""` or an empty container.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.configget.render(value, , as_json=False)
+### crowsnest.configget.render(value, `*`, as_json=False)
 
 A scalar as its text, anything else as JSON; `as_json` makes every value JSON.
 

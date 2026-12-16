@@ -46,7 +46,7 @@ here prints, exits, or knows which surface called it.
 | [`undo`](#crowsnest.tools.undo)(session, \*[, home, all_homes, config, ...])  | Restore `session`'s attention record to before its last change.                                                                                                                                                                           |
 | [`unseen`](#crowsnest.tools.unseen)(session, \*[, home, all_homes, ...])        | Mark `session`'s item unread: it shows as new again.                                                                                                                                                                                      |
 
-### crowsnest.tools.attention_export(, since=None, store=None)
+### crowsnest.tools.attention_export(`*`, since=None, store=None)
 
 Every attention record as its document, oldest change first; `since` (an ISO time
 or date) keeps only those changed after it. The shape [`attention_import()`](#crowsnest.tools.attention_import) reads.
@@ -54,7 +54,7 @@ or date) keeps only those changed after it. The shape [`attention_import()`](#cr
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.tools.attention_import(docs, , store=None)
+### crowsnest.tools.attention_import(docs, `*`, store=None)
 
 Take attention documents into the store, last write winning by `updated_at`.
 
@@ -63,7 +63,7 @@ All are checked before any is written. Returns `{"written", "kept", "total"}`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.backfill_lineage(, home=None, all_homes=False, config=None, lineage_path=None, events_path=None, ledger_dir=None, write=True)
+### crowsnest.tools.backfill_lineage(`*`, home=None, all_homes=False, config=None, lineage_path=None, events_path=None, ledger_dir=None, write=True)
 
 Recover parentage from transcripts, once, and write it into the lineage log.
 
@@ -87,7 +87,7 @@ different question from the one that was asked. Returns
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.brief(session, , home=None, all_homes=False, config=None, digests_store=None)
+### crowsnest.tools.brief(session, `*`, home=None, all_homes=False, config=None, digests_store=None)
 
 openloops’ digest for one live session: what it has been doing, dated, in its words.
 
@@ -102,7 +102,7 @@ state for a session started minutes ago – and `why` says so.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.close(names, , apply=True, archivable=False, home=None, config=None, with_children=False, peek=None, include_shell=False, all_homes=False)
+### crowsnest.tools.close(names, `*`, apply=True, archivable=False, home=None, config=None, with_children=False, peek=None, include_shell=False, all_homes=False)
 
 Close the named sessions (whole name or id), each through the reaper’s checks.
 
@@ -124,14 +124,14 @@ session running a command whose ledger says it is done. See [`crowsnest.guard.cl
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.done(session, , home=None, all_homes=False, config=None, row_context=None, store=None)
+### crowsnest.tools.done(session, `*`, home=None, all_homes=False, config=None, row_context=None, store=None)
 
 Mark `session`’s item handled: hidden until what it asks for changes.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.finished(, idle_hours=None, home=None, config=None, progress=None, peek=None, all_homes=False)
+### crowsnest.tools.finished(`*`, idle_hours=None, home=None, config=None, progress=None, peek=None, all_homes=False)
 
 Which sessions look finished (ledger says done) and which to review (it says
 nothing), with the `crowsnest close` line for the finished. Closes nothing.
@@ -145,7 +145,7 @@ See [`crowsnest.guard.finished()`](crowsnest.guard.html.md#crowsnest.guard.finis
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.guard_tick(, home=None, config=None, nice=0)
+### crowsnest.tools.guard_tick(`*`, home=None, config=None, nice=0)
 
 The OOM pass, then the reaper in the mode `[guard] reap` names (report by default).
 `nice` lowers the resource check’s close pass that many steps (for good: only a
@@ -154,7 +154,7 @@ one-shot process should ask).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.guard_units(, to='', force=False, running=None)
+### crowsnest.tools.guard_units(`*`, to='', force=False, running=None)
 
 The systemd units that run the guard, rendered for this machine; written to `to`
 (a directory, e.g. `/etc/systemd/system`) when given.
@@ -168,7 +168,7 @@ user’s who ran `guard schedule`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.later(session, preset='', , until=None, plan='', on_change=True, home=None, all_homes=False, config=None, row_context=None, store=None)
+### crowsnest.tools.later(session, preset='', `*`, until=None, plan='', on_change=True, home=None, all_homes=False, config=None, row_context=None, store=None)
 
 Put `session`’s item off until a preset time, or until it changes, whichever first.
 
@@ -185,7 +185,7 @@ once. Give a preset or `until`, not both.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.lineage(, home=None, all_homes=False, config=None, lineage_path=None, sources=None, extra_edges=(), sessions_read=None)
+### crowsnest.tools.lineage(`*`, home=None, all_homes=False, config=None, lineage_path=None, sources=None, extra_edges=(), sessions_read=None)
 
 Who started whom: the live sessions as a forest of `parent -> child` edges.
 
@@ -206,7 +206,7 @@ before crowsnest recorded parents, or this answers with the edges of today only.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.live(, home=None, all_homes=False, config=None, activity=True, as_of=None)
+### crowsnest.tools.live(`*`, home=None, all_homes=False, config=None, activity=True, as_of=None)
 
 What every live session is doing now, as the page’s `live/roster` document.
 
@@ -224,7 +224,7 @@ read, so the document never claims to be fresher than what it holds.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.log(, since='1h', sessions=None, events=None, limit=None, events_path=None)
+### crowsnest.tools.log(`*`, since='1h', sessions=None, events=None, limit=None, events_path=None)
 
 The event log’s records, oldest first: `{"path", "files", "records"}`.
 
@@ -235,7 +235,7 @@ The event log’s records, oldest first: `{"path", "files", "records"}`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.note(session, text, , home=None, all_homes=False, config=None, row_context=None, store=None)
+### crowsnest.tools.note(session, text, `*`, home=None, all_homes=False, config=None, row_context=None, store=None)
 
 Set the note on `session`’s item; empty text removes it. Nothing reads a note as an
 instruction.
@@ -243,7 +243,7 @@ instruction.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.publish(, to=None, command=None, publisher=None, home=None, all_homes=False, config=None, tz=None, plain=False, row_context=None, page_path=None, console=None, refs=None, actions=None, owed=None, owed_check=None, blocked=None, questions=None, pages_root=None, generation_budget=None)
+### crowsnest.tools.publish(`*`, to=None, command=None, publisher=None, home=None, all_homes=False, config=None, tz=None, plain=False, row_context=None, page_path=None, console=None, refs=None, actions=None, owed=None, owed_check=None, blocked=None, questions=None, pages_root=None, generation_budget=None)
 
 Render the report as a whole page and deliver it where its owner reads it.
 
@@ -279,7 +279,7 @@ so the last one sent can be looked at locally.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.reap(, apply=False, home=None, config=None, why='', peek=None, all_homes=False)
+### crowsnest.tools.reap(`*`, apply=False, home=None, config=None, why='', peek=None, all_homes=False)
 
 Which sessions the reaper would close, and why every other one is kept.
 
@@ -297,7 +297,7 @@ logged with each close. See [`crowsnest.guard`](crowsnest.guard.html.md#module-c
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.recap(session, , home=None, all_homes=False, config=None, digests_store=None, text_limit=None)
+### crowsnest.tools.recap(session, `*`, home=None, all_homes=False, config=None, digests_store=None, text_limit=None)
 
 Five lines about one live session, read from disk: the answer to a `recap` intent.
 
@@ -327,7 +327,7 @@ them the same few repositories.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.tools.report(, home=None, all_homes=False, config=None, made_at=None, title='crowsnest', fragment=False, interactive=False, links=True, lineage_path=None, triage=True, with_lineage=True, tz=None, stale_after=None, store=None, plain=False, row_context=None, open_helper=False, console=None, refs=False, ref_store=None, actions=False, action_store=None, synthesiser=None, owed=False, owed_path=None, owed_check=False, blocked=False, blocked_path=None, themes=None, questions=False, question_cache=None, questions_page=False, pages=False, pages_root=None)
+### crowsnest.tools.report(`*`, home=None, all_homes=False, config=None, made_at=None, title='crowsnest', fragment=False, interactive=False, links=True, lineage_path=None, triage=True, with_lineage=True, tz=None, stale_after=None, store=None, plain=False, row_context=None, open_helper=False, console=None, refs=False, ref_store=None, actions=False, action_store=None, synthesiser=None, owed=False, owed_path=None, owed_check=False, blocked=False, blocked_path=None, themes=None, questions=False, question_cache=None, questions_page=False, pages=False, pages_root=None)
 
 The roster as one self-contained HTML page: [`crowsnest.report.render_report()`](crowsnest.report.html.md#crowsnest.report.render_report)
 over what [`roster()`](#crowsnest.tools.roster) returns. `fragment` drops the document wrapper for a host
@@ -411,7 +411,7 @@ also what lets a test of this function not read the ledgers of whoever runs it.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.resolve(session, , home=None, all_homes=False, config=None, exact=False)
+### crowsnest.tools.resolve(session, `*`, home=None, all_homes=False, config=None, exact=False)
 
 The live session a human means by `session`.
 
@@ -432,7 +432,7 @@ prefix: an id that happens to begin another session’s id would otherwise be am
 * **Return type:**
   [`LiveSession`](crowsnest.registry.html.md#crowsnest.registry.LiveSession)
 
-### crowsnest.tools.revive(name, , cwd, prompt='', model=None, effort='', resume_within_hours=168.0, resume_prompt='You were restarted (your process had exited, probably killed). Anything you were watching died with it: re-arm your watchers, then carry on.', home=None, config=None, spawner=None, confirm=0.0, alive=None, trust=False)
+### crowsnest.tools.revive(name, `*`, cwd, prompt='', model=None, effort='', resume_within_hours=168.0, resume_prompt='You were restarted (your process had exited, probably killed). Anything you were watching died with it: re-arm your watchers, then carry on.', home=None, config=None, spawner=None, confirm=0.0, alive=None, trust=False)
 
 Make sure a session named `name` runs – the one it was, when that is possible.
 
@@ -461,7 +461,7 @@ on its second try and `how` for a failure.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.revive_killed(, home=None, config=None, statuses=('busy', 'waiting', 'shell'), dry_run=False, model=None, effort='', resume_prompt='You were restarted (your process had exited, probably killed). Anything you were watching died with it: re-arm your watchers, then carry on.', spawner=None, is_alive=None, armed=False, armed_of=None, confirm=0.0, alive=None, trust=False)
+### crowsnest.tools.revive_killed(`*`, home=None, config=None, statuses=('busy', 'waiting', 'shell'), dry_run=False, model=None, effort='', resume_prompt='You were restarted (your process had exited, probably killed). Anything you were watching died with it: re-arm your watchers, then carry on.', spawner=None, is_alive=None, armed=False, armed_of=None, confirm=0.0, alive=None, trust=False)
 
 Resume every unfinished session a reboot killed, each on its own model and effort.
 
@@ -480,7 +480,7 @@ as on [`revive()`](#crowsnest.tools.revive).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, background=None, memory=False, watches=False, scheduler=None, \_pages=None)
+### crowsnest.tools.roster(`*`, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, background=None, memory=False, watches=False, scheduler=None, \_pages=None)
 
 Every live session, most urgent first, each with a clipped view of its activity.
 
@@ -539,14 +539,14 @@ fetched, and a row with none has no such field.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.seen(session, , home=None, all_homes=False, config=None, row_context=None, store=None)
+### crowsnest.tools.seen(session, `*`, home=None, all_homes=False, config=None, row_context=None, store=None)
 
 Mark `session`’s item seen at its current revision: it dims until it changes.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.sessions(, home=None, all_homes=False, config=None)
+### crowsnest.tools.sessions(`*`, home=None, all_homes=False, config=None)
 
 The live sessions of one home, or of every configured home when `all_homes`.
 
@@ -557,7 +557,7 @@ Rows keep the roster order within each home; homes come in config order.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`LiveSession`](crowsnest.registry.html.md#crowsnest.registry.LiveSession)]
 
-### crowsnest.tools.show(session, , home=None, all_homes=False, config=None, recent=6, links=True, ledger_dir=None, resolvers=None)
+### crowsnest.tools.show(session, `*`, home=None, all_homes=False, config=None, recent=6, links=True, ledger_dir=None, resolvers=None)
 
 One session in full: its registry record, its activity unclipped, and its links.
 
@@ -573,7 +573,7 @@ every [`roster()`](#crowsnest.tools.roster) row does – the two things a page n
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.tell(session, text, , busy_ok=False, sender=None, home=None, all_homes=False, config=None, deliver=None, events_path=None, exact=False, expects_reply=False, mark='', source='')
+### crowsnest.tools.tell(session, text, `*`, busy_ok=False, sender=None, home=None, all_homes=False, config=None, deliver=None, events_path=None, exact=False, expects_reply=False, mark='', source='')
 
 Message a live session through its inbox socket, from any session or process.
 
@@ -597,7 +597,7 @@ receiver’s own (`mark_check()`), since any process here can write a note.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.triage(, home=None, all_homes=False, config=None, ledger_dir=None, verdicts=None, owner='', activity=True)
+### crowsnest.tools.triage(`*`, home=None, all_homes=False, config=None, ledger_dir=None, verdicts=None, owner='', activity=True)
 
 Every live session grouped by what it needs: the three-line answer to “where are we”.
 
@@ -613,14 +613,14 @@ them.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.turns(session, , last=5, before=None, home=None, all_homes=False, config=None)
+### crowsnest.tools.turns(session, `*`, last=5, before=None, home=None, all_homes=False, config=None)
 
 The last `last` turns of a session, oldest first; `before=N` pages back from turn N.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.undo(session, , home=None, all_homes=False, config=None, row_context=None, store=None)
+### crowsnest.tools.undo(session, `*`, home=None, all_homes=False, config=None, row_context=None, store=None)
 
 Restore `session`’s attention record to before its last change. One level deep;
 raises `ValueError` when there is nothing to undo.
@@ -628,7 +628,7 @@ raises `ValueError` when there is nothing to undo.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.unseen(session, , home=None, all_homes=False, config=None, row_context=None, store=None)
+### crowsnest.tools.unseen(session, `*`, home=None, all_homes=False, config=None, row_context=None, store=None)
 
 Mark `session`’s item unread: it shows as new again.
 

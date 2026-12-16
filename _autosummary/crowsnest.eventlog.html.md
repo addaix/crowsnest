@@ -87,7 +87,7 @@ The log’s files, oldest first: the retired ones by their time, then the curren
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
 
-### crowsnest.eventlog.line(record, , width=160)
+### crowsnest.eventlog.line(record, `*`, width=160)
 
 One record as one plain line: local time, event, session, then the detail, cut to
 `width` characters.
@@ -113,7 +113,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.eventlog.read(, since=None, sessions=None, events=None, events_path=None)
+### crowsnest.eventlog.read(`*`, since=None, sessions=None, events=None, events_path=None)
 
 The log’s records, oldest first, across its retired files.
 
@@ -125,7 +125,7 @@ that is not a JSON object is skipped.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.eventlog.record_changes(, home=None, all_homes=False, config=None, snapshot=None, diff=None, state_path=None, events_path=None)
+### crowsnest.eventlog.record_changes(`*`, home=None, all_homes=False, config=None, snapshot=None, diff=None, state_path=None, events_path=None)
 
 Append the registry’s changes since the last call to the log; how many were written.
 
@@ -142,7 +142,7 @@ need not read real sessions.
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
-### crowsnest.eventlog.since_of(spec, , now=None)
+### crowsnest.eventlog.since_of(spec, `*`, now=None)
 
 A lower time bound from `spec`: a span back from now (`90m`, `2h`, `3d`),
 an ISO time, a datetime, or `None` for no bound.

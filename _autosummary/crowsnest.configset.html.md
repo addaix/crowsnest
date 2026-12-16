@@ -106,7 +106,7 @@ that their readers refuse a value past their cap (#587).
 
 Environment variables a Claude Code session (or another agent) gives its commands.
 
-### crowsnest.configset.change(dotted, value=None, , remove=False, replace=False, dry_run=False, path=None, readers=None, safe=frozenset({'attention.evening_hour', 'attention.max_snoozes', 'attention.morning_hour', 'attention.stale_after', 'attention.stuck_after', 'dispatch_overlap.budget', 'dispatch_overlap.fetch', 'guard.alert_every_hours', 'guard.bin_above_gb', 'guard.disk_free_below_gb', 'guard.disk_free_below_percent', 'guard.load_per_core_above', 'guard.pressure_below_percent', 'guard.pressure_every_hours', 'guard.swap_above_gb', 'guard.watch_queues', 'guard.writers_window_hours', 'questions.keep_days', 'relations.entry', 'relations.since', 'relations.title'}), confirm=None)
+### crowsnest.configset.change(dotted, value=None, `*`, remove=False, replace=False, dry_run=False, path=None, readers=None, safe=frozenset({'attention.evening_hour', 'attention.max_snoozes', 'attention.morning_hour', 'attention.stale_after', 'attention.stuck_after', 'dispatch_overlap.budget', 'dispatch_overlap.fetch', 'guard.alert_every_hours', 'guard.bin_above_gb', 'guard.disk_free_below_gb', 'guard.disk_free_below_percent', 'guard.load_per_core_above', 'guard.pressure_below_percent', 'guard.pressure_every_hours', 'guard.swap_above_gb', 'guard.watch_queues', 'guard.writers_window_hours', 'questions.keep_days', 'relations.entry', 'relations.since', 'relations.title'}), confirm=None)
 
 Set (or with `remove`, unset) one key; the result says what happened.
 
@@ -120,7 +120,7 @@ not write, [`NeedsPerson`](#crowsnest.configset.NeedsPerson) for a protected key
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.configset.no_person(, environ=None, stdin=None, under_claude=None)
+### crowsnest.configset.no_person(`*`, environ=None, stdin=None, under_claude=None)
 
 Why no person may be asked (`""` when one may): stdin must be a terminal, and no
 agent in sight (none of [`SESSION_VARS`](#crowsnest.configset.SESSION_VARS) set, no `claude` process an ancestor).
@@ -142,7 +142,7 @@ Whether a person may be asked ([`no_person()`](#crowsnest.configset.no_person) h
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.configset.protected(dotted, , safe=frozenset({'attention.evening_hour', 'attention.max_snoozes', 'attention.morning_hour', 'attention.stale_after', 'attention.stuck_after', 'dispatch_overlap.budget', 'dispatch_overlap.fetch', 'guard.alert_every_hours', 'guard.bin_above_gb', 'guard.disk_free_below_gb', 'guard.disk_free_below_percent', 'guard.load_per_core_above', 'guard.pressure_below_percent', 'guard.pressure_every_hours', 'guard.swap_above_gb', 'guard.watch_queues', 'guard.writers_window_hours', 'questions.keep_days', 'relations.entry', 'relations.since', 'relations.title'}))
+### crowsnest.configset.protected(dotted, `*`, safe=frozenset({'attention.evening_hour', 'attention.max_snoozes', 'attention.morning_hour', 'attention.stale_after', 'attention.stuck_after', 'dispatch_overlap.budget', 'dispatch_overlap.fetch', 'guard.alert_every_hours', 'guard.bin_above_gb', 'guard.disk_free_below_gb', 'guard.disk_free_below_percent', 'guard.load_per_core_above', 'guard.pressure_below_percent', 'guard.pressure_every_hours', 'guard.swap_above_gb', 'guard.watch_queues', 'guard.writers_window_hours', 'questions.keep_days', 'relations.entry', 'relations.since', 'relations.title'}))
 
 Whether `dotted` (`section.key` or a top-level `key`) needs a person’s yes.
 

@@ -218,7 +218,7 @@ are placed directly: the figure down the first column, the heading and the rule 
 the second. Without this the rule falls below the head’s hairline, at the page’s left
 edge, on every register that folds.
 
-### crowsnest.report.question_marks(questions, , made_at=None, now=None, store=None, plain=False, row_context=None)
+### crowsnest.report.question_marks(questions, `*`, made_at=None, now=None, store=None, plain=False, row_context=None)
 
 What the person’s record says of each question, in the order given.
 
@@ -235,7 +235,7 @@ what they mean there.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.report.render_report(roster, , made_at, title='crowsnest', fragment=False, interactive=False, tz=None, stale_after=None, store=None, plain=False, row_context=None, links=True, attention_settings=None, open_helper=False, console=None, ref_state=None, action_line=None, owed=None, owed_check=False, blocked=None, themes=None, questions=None, only=None, down=())
+### crowsnest.report.render_report(roster, `*`, made_at, title='crowsnest', fragment=False, interactive=False, tz=None, stale_after=None, store=None, plain=False, row_context=None, links=True, attention_settings=None, open_helper=False, console=None, ref_state=None, action_line=None, owed=None, owed_check=False, blocked=None, themes=None, questions=None, only=None, down=())
 
 The roster [`crowsnest.tools.roster()`](crowsnest.tools.html.md#crowsnest.tools.roster) returns as one self-contained HTML page.
 

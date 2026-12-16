@@ -263,7 +263,7 @@ The `[watch]` table, validated: which kinds `crowsnest watch` prints
 True
 ```
 
-### crowsnest.config.attention_settings(, path=None)
+### crowsnest.config.attention_settings(`*`, path=None)
 
 The config file’s `[attention]` table, or the defaults when it has none.
 
@@ -274,7 +274,7 @@ starts at six.
 * **Return type:**
   [`AttentionSettings`](#crowsnest.config.AttentionSettings)
 
-### crowsnest.config.claude_bin_setting(, path=None)
+### crowsnest.config.claude_bin_setting(`*`, path=None)
 
 The `claude_bin` the config file names, or `''` when it names none.
 
@@ -296,7 +296,7 @@ the one that fails needs to say so in terms of the command.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### crowsnest.config.configured_homes(, path=None)
+### crowsnest.config.configured_homes(`*`, path=None)
 
 The homes the config file’s `[[homes]]` entries name; `[]` when it names none.
 
@@ -313,7 +313,7 @@ command printed for later pasting ([`crowsnest.lineage.open_command()`](crowsnes
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Home`](#crowsnest.config.Home)]
 
-### crowsnest.config.guard_settings(, path=None)
+### crowsnest.config.guard_settings(`*`, path=None)
 
 The config file’s `[guard]` table, or the defaults when it has none.
 
@@ -366,7 +366,7 @@ A key the table does not know is an error, as in `[attention]`.
 * **Return type:**
   [`GuardSettings`](#crowsnest.config.GuardSettings)
 
-### crowsnest.config.homes(, path=None)
+### crowsnest.config.homes(`*`, path=None)
 
 The configured homes, or the default one when the config file names none.
 
@@ -376,7 +376,7 @@ a person who wrote one meant it.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Home`](#crowsnest.config.Home)]
 
-### crowsnest.config.publish_settings(, path=None)
+### crowsnest.config.publish_settings(`*`, path=None)
 
 The config file’s `[publish]` table, or the defaults when it has none.
 
@@ -398,7 +398,7 @@ both: which one wins would be a guess.
 * **Return type:**
   [`PublishSettings`](#crowsnest.config.PublishSettings)
 
-### crowsnest.config.report_settings(, path=None)
+### crowsnest.config.report_settings(`*`, path=None)
 
 The config file’s `[report]` table, or the defaults when it has none.
 
@@ -415,7 +415,7 @@ end. A key the table does not know is an error, as in `[attention]`.
 * **Return type:**
   [`ReportSettings`](#crowsnest.config.ReportSettings)
 
-### crowsnest.config.root_bypass_ok_setting(, path=None)
+### crowsnest.config.root_bypass_ok_setting(`*`, path=None)
 
 Whether the config file says the bypass flag works as root here (default `False`).
 
@@ -432,7 +432,7 @@ here, and this key is how a person says so (#161).
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.config.spawn_model_setting(, path=None)
+### crowsnest.config.spawn_model_setting(`*`, path=None)
 
 The `spawn_model` the config file names, or `None` when it names none.
 
@@ -447,7 +447,7 @@ the account’s settings say, which is the expensive model exactly when nobody c
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.config.spawn_permission_mode_setting(, path=None)
+### crowsnest.config.spawn_permission_mode_setting(`*`, path=None)
 
 The `spawn_permission_mode` the config file names, or `None` when it names none.
 
@@ -462,7 +462,7 @@ shell; a session spawning another passes on its own mode instead
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.config.watch_settings(, path=None)
+### crowsnest.config.watch_settings(`*`, path=None)
 
 The config file’s `[watch]` table, or the defaults (everything) when it has none.
 

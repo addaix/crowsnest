@@ -37,7 +37,7 @@ stands for the command, so tests and another host’s reader replace it.
 
 The states of a background session that wait on the person.
 
-### crowsnest.agents.blocked(entries, , home=None)
+### crowsnest.agents.blocked(entries, `*`, home=None)
 
 The background sessions waiting on the person, as `{name, session_id, cwd, state,
 started_at, attach}` (`started_at` in epoch seconds), longest waiting first.

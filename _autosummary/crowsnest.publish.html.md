@@ -126,7 +126,7 @@ tried once more after `RETRY_PAUSE` seconds.
 * **Type:**
   Exits that mean the connection dropped rather than that the command was wrong
 
-### crowsnest.publish.attempt(argv, , retries=1, pause=None, sleep=None)
+### crowsnest.publish.attempt(argv, `*`, retries=1, pause=None, sleep=None)
 
 Run `argv`, again after `pause` seconds (`RETRY_PAUSE`) while it exits with
 a dropped connection ([`TRANSIENT_EXITS`](#crowsnest.publish.TRANSIENT_EXITS)), at most `retries` more times; the
@@ -166,7 +166,7 @@ Whether `to` names a file on another machine (`[user@]host:path`).
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.publish.record_run(folder, , made_at, started_at, finished_at=None, to='', size=0)
+### crowsnest.publish.record_run(folder, `*`, made_at, started_at, finished_at=None, to='', size=0)
 
 Write what one publish run did into `folder` ([`STATUS_NAME`](#crowsnest.publish.STATUS_NAME)), and return it.
 
@@ -176,14 +176,14 @@ Write what one publish run did into `folder` ([`STATUS_NAME`](#crowsnest.publish
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.publish.rsync_argv(page, to, , timeout=20, connect_timeout=10)
+### crowsnest.publish.rsync_argv(page, to, `*`, timeout=20, connect_timeout=10)
 
 The rsync command [`to_rsync()`](#crowsnest.publish.to_rsync) runs: quiet, bounded, and never asking for input.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.publish.rsync_dir_argv(folder, to, , pattern='\*.html', timeout=20, connect_timeout=10)
+### crowsnest.publish.rsync_dir_argv(folder, to, `*`, pattern='\*.html', timeout=20, connect_timeout=10)
 
 The rsync command [`sync_dir()`](#crowsnest.publish.sync_dir) runs for a remote directory.
 
@@ -206,7 +206,7 @@ A length of time as a person says it: `42 s`, `7 min`, `3 h 18 min`.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.publish.ssh_command(, connect_timeout=10, control_dir=None, control_persist=120)
+### crowsnest.publish.ssh_command(`*`, connect_timeout=10, control_dir=None, control_persist=120)
 
 The ssh rsync runs (its `-e`): never prompting, bounded, and sharing a connection.
 
@@ -225,7 +225,7 @@ which rsync’s `-e` would split.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.publish.staleness_event(folder, , now=None, stale_after=datetime.timedelta(seconds=900))
+### crowsnest.publish.staleness_event(folder, `*`, now=None, stale_after=datetime.timedelta(seconds=900))
 
 The event-log line to write now about the page’s age, or `None`.
 
@@ -262,7 +262,7 @@ True
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.publish.state(folder, , now=None, stale_after=datetime.timedelta(seconds=900))
+### crowsnest.publish.state(folder, `*`, now=None, stale_after=datetime.timedelta(seconds=900))
 
 How old the published page is: `{"known", "made_at", "seconds", "age", "stale"}`.
 
@@ -294,7 +294,7 @@ False
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.publish.sync_dir(folder, to, , pattern='\*.html')
+### crowsnest.publish.sync_dir(folder, to, `*`, pattern='\*.html')
 
 Make the directory `to` hold exactly the files of `folder` that match `pattern`.
 

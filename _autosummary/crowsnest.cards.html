@@ -535,6 +535,10 @@ card gives the owner that line, never the raw block below it.</p>
 </span><span data-line="4"><span class="go">'cd ~ &amp;&amp; ol runbook-issue o/r#3 --page'</span>
 </span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">managed_command</span><span class="p">({</span><span class="s1">'ISSUE'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'author'</span><span class="p">:</span> <span class="s1">'NONE'</span><span class="p">,</span> <span class="s1">'body'</span><span class="p">:</span> <span class="n">body</span><span class="p">}})</span> <span class="ow">is</span> <span class="kc">None</span>
 </span><span data-line="6"><span class="go">True</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">block</span> <span class="o">=</span> <span class="p">(</span><span class="s1">'**Run it:** this one command checks ...:</span><span class="se">\n\n</span><span class="s1">```text</span><span class="se">\n</span><span class="s1">'</span>
+</span><span data-line="8"><span class="gp">... </span>         <span class="s1">'cd ~ &amp;&amp; ol runbook-issue o/r#3</span><span class="se">\n</span><span class="s1">```</span><span class="se">\n\n</span><span class="s1">Or paste the command below.</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
+</span><span data-line="9"><span class="gp">&gt;&gt;&gt; </span><span class="n">managed_command</span><span class="p">({</span><span class="s1">'ISSUE'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'author'</span><span class="p">:</span> <span class="s1">'OWNER'</span><span class="p">,</span> <span class="s1">'body'</span><span class="p">:</span> <span class="n">block</span><span class="p">}})</span>
+</span><span data-line="10"><span class="go">'cd ~ &amp;&amp; ol runbook-issue o/r#3'</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -655,7 +659,7 @@ whatever blocks follow it. The answer still goes through <a class="reference int
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=370f2070"></script>
+      <script src="../_static/documentation_options.js?v=00f7aa1a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

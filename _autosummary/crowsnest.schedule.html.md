@@ -80,7 +80,7 @@ spawn waits for the session to register.
 * **Type:**
   How long a run’s command may take
 
-### crowsnest.schedule.add(name, , cwd, prompt, every='', cron='', home='', permission_mode=None, model=None, effort='', add_dirs='', confirmed_by='', max_live=0, for_app='', owner_asked='', replace=False, dry_run=False, scheduler=None, binary='crowsnest')
+### crowsnest.schedule.add(name, `*`, cwd, prompt, every='', cron='', home='', permission_mode=None, model=None, effort='', add_dirs='', confirmed_by='', max_live=0, for_app='', owner_asked='', replace=False, dry_run=False, scheduler=None, binary='crowsnest')
 
 Start session `name` in `cwd` with `prompt` every `every` (or on `cron`).
 `max_live` (0: [`MAX_LIVE`](#crowsnest.schedule.MAX_LIVE)) caps the runs open at once.
@@ -92,7 +92,7 @@ A schedule starts an agent unattended, so a real one (not `dry_run`) needs
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.schedule.blocked(name, sessions, , max_live=2)
+### crowsnest.schedule.blocked(name, sessions, `*`, max_live=2)
 
 Why no new run of `name` should start now, or `None`.
 
@@ -160,14 +160,14 @@ The live sessions that are runs of `name`: `[{label, status}]`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.schedule.remove(name, , scheduler=None)
+### crowsnest.schedule.remove(name, `*`, scheduler=None)
 
 Stop schedule `name` (or its job, `schedule-NAME`); whenthen keeps it aside.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.schedule.run_name(name, , now=None)
+### crowsnest.schedule.run_name(name, `*`, now=None)
 
 The name of one run of schedule `name`, stamped with the local time.
 
@@ -196,7 +196,7 @@ Every scheduled session whenthen keeps on this machine, by name.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.schedule.spawn_argv(name, , cwd, prompt, home='', permission_mode=None, model=None, effort='', add_dirs='', max_live=0, for_app='', owner_asked='', binary='crowsnest')
+### crowsnest.schedule.spawn_argv(name, `*`, cwd, prompt, home='', permission_mode=None, model=None, effort='', add_dirs='', max_live=0, for_app='', owner_asked='', binary='crowsnest')
 
 The command one run executes. Values are joined to their flags. `max_live` (0:
 [`MAX_LIVE`](#crowsnest.schedule.MAX_LIVE)) is how many runs may be open at once (#375).

@@ -89,7 +89,7 @@ not know.
 The default profile a watching session sets once, instead of passing `--profile`
 to every spawn.
 
-### crowsnest.account.account_home(, home=None, profile='', config=None, resolver=None, environ=None)
+### crowsnest.account.account_home(`*`, home=None, profile='', config=None, resolver=None, environ=None)
 
 The home a new session should run under: `home`, else `profile`, else the default.
 
@@ -112,7 +112,7 @@ picker.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.account.claude_bin(environ=None, , config=None)
+### crowsnest.account.claude_bin(environ=None, `*`, config=None)
 
 The `claude` a new session should be started with.
 
@@ -139,7 +139,7 @@ who names a launcher is usually saying “not the one you would have picked”.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.account.configured_claude_bin(environ=None, , config=None)
+### crowsnest.account.configured_claude_bin(environ=None, `*`, config=None)
 
 The launcher a *person* chose, resolved to a runnable path, or `''` for none.
 
@@ -162,7 +162,7 @@ only reports that the registry never saw the session.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.account.profile_home(name, , config=None, resolver=None)
+### crowsnest.account.profile_home(name, `*`, config=None, resolver=None)
 
 The home a profile name means, or `ValueError` naming what is known.
 
@@ -181,7 +181,7 @@ write session records into a directory the next sync overwrites.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### crowsnest.account.shell_profile_home(name, , cmd='claude-profile')
+### crowsnest.account.shell_profile_home(name, `*`, cmd='claude-profile')
 
 The home `cmd dir <name>` reports, raising `KeyError` when it does not know it.
 

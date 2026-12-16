@@ -93,7 +93,7 @@ a session, or what it asks, is `<page>/#sel=<node id>`, which opens its details.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.records.records(, page=None, config=None, doc=None, approvals=None, all_homes=True, kinds=None)
+### crowsnest.records.records(`*`, page=None, config=None, doc=None, approvals=None, all_homes=True, kinds=None)
 
 One record per session and per approval, for a retrieval index (see the module).
 

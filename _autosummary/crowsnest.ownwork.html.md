@@ -117,7 +117,7 @@ Whether the session pushed a stash.
 
 Every command the session ran in the checkout, and the names it used, as one text.
 
-#### wrote(path, , root)
+#### wrote(path, `*`, root)
 
 Did the session write `path` (absolute, real), in a checkout at `root`?
 
@@ -190,7 +190,7 @@ one and its subagents’). Raises `OSError` when the first cannot be read.
 * **Return type:**
   [`OwnWork`](#crowsnest.ownwork.OwnWork)
 
-### crowsnest.ownwork.standing(repo, rev, branch, , is_landed, prs, git, memo=None, defaults=('main', 'master'))
+### crowsnest.ownwork.standing(repo, rev, branch, `*`, is_landed, prs, git, memo=None, defaults=('main', 'master'))
 
 `"landed"`, `"held"`, or `None` (unlanded) for `rev`, the tip of `branch`
 (`""` for a detached HEAD, which only ancestry can land).
@@ -207,7 +207,7 @@ head is another commit holds this tip only when the two carry the same change
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.ownwork.wrote_words_at(transcript, path, words, , field_of=None)
+### crowsnest.ownwork.wrote_words_at(transcript, path, words, `*`, field_of=None)
 
 When the session last *wrote* `words` (`label: value`) as the file’s
 `label` field: the time of its latest `Edit` or `MultiEdit` of the file that

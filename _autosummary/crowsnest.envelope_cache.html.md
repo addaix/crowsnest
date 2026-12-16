@@ -35,21 +35,21 @@ GitHub that hangs must not cost each run a timeout.
 
 How old a cached envelope may get before [`refresh()`](#crowsnest.envelope_cache.refresh) asks openloops again.
 
-### crowsnest.envelope_cache.cache_path(path, , name)
+### crowsnest.envelope_cache.cache_path(path, `*`, name)
 
 Where an envelope is kept: `path`, else `<data dir>/<name>`.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### crowsnest.envelope_cache.load(path, , name)
+### crowsnest.envelope_cache.load(path, `*`, name)
 
 The cached envelope, or `None` when there is none (or it cannot be read).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.envelope_cache.refresh(, name, ask, path=None, now=None, every=datetime.timedelta(seconds=600))
+### crowsnest.envelope_cache.refresh(`*`, name, ask, path=None, now=None, every=datetime.timedelta(seconds=600))
 
 The envelope the page will read: the cache while it is fresh, else `ask()`’s.
 

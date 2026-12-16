@@ -165,7 +165,7 @@ JSON-ready form.
 
 Position in [`CONFIDENCE`](#crowsnest.lineage.CONFIDENCE); anything unknown sorts last.
 
-### crowsnest.lineage.append_edge(edge, , lineage_path=None)
+### crowsnest.lineage.append_edge(edge, `*`, lineage_path=None)
 
 Write one recovered edge into the lineage log, keeping its provenance.
 
@@ -177,7 +177,7 @@ what stops a recovered guess from ageing into an apparent record.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.lineage.current_session(, environ=None, home=None)
+### crowsnest.lineage.current_session(`*`, environ=None, home=None)
 
 The session this process is running inside: `{'name', 'session_id', 'pid'}`.
 
@@ -192,7 +192,7 @@ a session at all, which is the honest answer for a person at a shell prompt.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.lineage.dflt_sources(, home=None, lineage_path=None, sessions=None)
+### crowsnest.lineage.dflt_sources(`*`, home=None, lineage_path=None, sessions=None)
 
 The readers [`graph()`](#crowsnest.lineage.graph) uses when the caller names none, strongest first.
 
@@ -203,7 +203,7 @@ into the event log so that this list picks them up on the next run.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SpawnEdge`](#crowsnest.lineage.SpawnEdge)]]]
 
-### crowsnest.lineage.from_processes(, home=None, sessions=None, run=None)
+### crowsnest.lineage.from_processes(`*`, home=None, sessions=None, run=None)
 
 Edges visible in the process table right now, for sessions crowsnest did not start.
 
@@ -233,7 +233,7 @@ sessions. Returns `[]` on a machine with no usable `ps`, which is not an error.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SpawnEdge`](#crowsnest.lineage.SpawnEdge)]
 
-### crowsnest.lineage.from_records(, lineage_path=None)
+### crowsnest.lineage.from_records(`*`, lineage_path=None)
 
 Every edge crowsnest recorded for itself, oldest first.
 
@@ -276,7 +276,7 @@ event log so the cheap reader has it from then on.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`SpawnEdge`](#crowsnest.lineage.SpawnEdge)]
 
-### crowsnest.lineage.graph(, sessions=None, sources=None, home=None, lineage_path=None, all_homes=False, config=None)
+### crowsnest.lineage.graph(`*`, sessions=None, sources=None, home=None, lineage_path=None, all_homes=False, config=None)
 
 The spawn forest: every live session as a node, every parent link as an edge.
 
@@ -321,7 +321,7 @@ a kind of data owns where that kind of data goes; `paths` owns only the root.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### crowsnest.lineage.names_by_session_id(, events_path=None, lineage_path=None)
+### crowsnest.lineage.names_by_session_id(`*`, events_path=None, lineage_path=None)
 
 Every session id these two logs have ever named, mapped to that name.
 
@@ -342,7 +342,7 @@ was last called – which is what a person reading a graph today expects to see.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.lineage.open_command(row, , home_dir=None)
+### crowsnest.lineage.open_command(row, `*`, home_dir=None)
 
 What to type in a terminal to reach one session: `crowsnest open ... <session>`.
 
@@ -385,7 +385,7 @@ any of the user’s terminals on this machine, whichever account a terminal is s
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.lineage.record_spawn(child, , child_session_id='', project='', home=None, environ=None, lineage_path=None, at='', brief='', model=None, effort=None, work=None, reports_to='', reports_to_id='')
+### crowsnest.lineage.record_spawn(child, `*`, child_session_id='', project='', home=None, environ=None, lineage_path=None, at='', brief='', model=None, effort=None, work=None, reports_to='', reports_to_id='')
 
 Write the `spawn` line for a session just created. **Never raises.**
 
@@ -406,7 +406,7 @@ Returns the record written, or `{}` when nothing could be written.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.lineage.spawn_briefs(, lineage_path=None)
+### crowsnest.lineage.spawn_briefs(`*`, lineage_path=None)
 
 The brief each spawned session was started with, as its `spawn` line kept it.
 
@@ -418,7 +418,7 @@ is skipped, as in [`from_records()`](#crowsnest.lineage.from_records).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.lineage.spawn_event(child, , child_session_id='', project='', parent=None, at='', source='event', confidence='recorded', brief='', model=None, effort=None, work=None, reports_to='', reports_to_id='')
+### crowsnest.lineage.spawn_event(child, `*`, child_session_id='', project='', parent=None, at='', source='event', confidence='recorded', brief='', model=None, effort=None, work=None, reports_to='', reports_to_id='')
 
 One `spawn` line for the event log, shaped like every other line in it.
 

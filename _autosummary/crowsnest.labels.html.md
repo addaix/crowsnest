@@ -108,7 +108,7 @@ The same shape as `TRIAGE_LABEL_SCHEME` of `@zodal/ui` (`LabelScheme`).
 
 The separator between a family and its specific label.
 
-### crowsnest.labels.effective(entry, , rev='', said_at='')
+### crowsnest.labels.effective(entry, `*`, rev='', said_at='')
 
 The labels an item holds now: a hiding label lapses once the item says something new.
 
@@ -185,7 +185,7 @@ letter or a digit and made of letters (with their combining marks), digits and `
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.labels.of_items(items, , store=None)
+### crowsnest.labels.of_items(items, `*`, store=None)
 
 The labels entry of each of `items` that has one, read from the attention store.
 

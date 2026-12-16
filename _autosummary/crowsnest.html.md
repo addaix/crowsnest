@@ -181,7 +181,7 @@ The turn as a plain dict.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.backfill_lineage(, home=None, all_homes=False, config=None, lineage_path=None, events_path=None, ledger_dir=None, write=True)
+### crowsnest.backfill_lineage(`*`, home=None, all_homes=False, config=None, lineage_path=None, events_path=None, ledger_dir=None, write=True)
 
 Recover parentage from transcripts, once, and write it into the lineage log.
 
@@ -205,7 +205,7 @@ different question from the one that was asked. Returns
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.brief(session, , home=None, all_homes=False, config=None, digests_store=None)
+### crowsnest.brief(session, `*`, home=None, all_homes=False, config=None, digests_store=None)
 
 openloops’ digest for one live session: what it has been doing, dated, in its words.
 
@@ -238,7 +238,7 @@ the loop; nothing else should pass them.
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.list_ledgers(, ledger_dir=None)
+### crowsnest.list_ledgers(`*`, ledger_dir=None)
 
 Every ledger, most recently written first: name, path, state, and how old it is.
 
@@ -266,7 +266,7 @@ several homes can say where each row came from.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`LiveSession`](crowsnest.registry.html.md#crowsnest.registry.LiveSession)]
 
-### crowsnest.read_activity(path, , session_id='', tail_bytes=262144, recent=6, cache=None)
+### crowsnest.read_activity(path, `*`, session_id='', tail_bytes=262144, recent=6, cache=None)
 
 Read the tail of a transcript into an [`Activity`](#crowsnest.Activity).
 
@@ -280,7 +280,7 @@ from an earlier reading while the file is unchanged, and keeps each new one; `No
 * **Return type:**
   [`Activity`](crowsnest.activity.html.md#crowsnest.activity.Activity)
 
-### crowsnest.read_ledger(name, , ledger_dir=None)
+### crowsnest.read_ledger(name, `*`, ledger_dir=None)
 
 One session’s ledger as a JSON-able dict; a shaped empty one when there is none.
 
@@ -291,7 +291,7 @@ never has to test for a key. `free` is the part below the first heading, and
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.read_turns(path, , last=5, before=None)
+### crowsnest.read_turns(path, `*`, last=5, before=None)
 
 The last `last` turns of a transcript, oldest first; `before=N` pages back.
 
@@ -301,7 +301,7 @@ carry enough context – still cheaper than a turn of the watched session’s ow
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Turn`](crowsnest.activity.html.md#crowsnest.activity.Turn)]
 
-### crowsnest.resolve(session, , home=None, all_homes=False, config=None, exact=False)
+### crowsnest.resolve(session, `*`, home=None, all_homes=False, config=None, exact=False)
 
 The live session a human means by `session`.
 
@@ -322,7 +322,7 @@ prefix: an id that happens to begin another session’s id would otherwise be am
 * **Return type:**
   [`LiveSession`](crowsnest.registry.html.md#crowsnest.registry.LiveSession)
 
-### crowsnest.roster(, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, background=None, memory=False, watches=False, scheduler=None, \_pages=None)
+### crowsnest.roster(`*`, home=None, all_homes=False, config=None, activity=True, links=None, ledger_dir=None, resolvers=None, text_limit=240, archive=False, claims_store=None, background=None, memory=False, watches=False, scheduler=None, \_pages=None)
 
 Every live session, most urgent first, each with a clipped view of its activity.
 
@@ -381,7 +381,7 @@ fetched, and a row with none has no such field.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.show(session, , home=None, all_homes=False, config=None, recent=6, links=True, ledger_dir=None, resolvers=None)
+### crowsnest.show(session, `*`, home=None, all_homes=False, config=None, recent=6, links=True, ledger_dir=None, resolvers=None)
 
 One session in full: its registry record, its activity unclipped, and its links.
 
@@ -397,7 +397,7 @@ every [`roster()`](#crowsnest.roster) row does – the two things a page naming 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.spawn(name, , cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None, reports_to='', auto_trust=None, for_app='', owner_asked='')
+### crowsnest.spawn(name, `*`, cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None, reports_to='', auto_trust=None, for_app='', owner_asked='')
 
 Start a session named `name` in `cwd`, and wait for the registry to see it.
 
@@ -494,14 +494,14 @@ line’s `work`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.turns(session, , last=5, before=None, home=None, all_homes=False, config=None)
+### crowsnest.turns(session, `*`, last=5, before=None, home=None, all_homes=False, config=None)
 
 The last `last` turns of a session, oldest first; `before=N` pages back from turn N.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.update_ledger(name, , ledger_dir=None, restamp=False, \*\*fields)
+### crowsnest.update_ledger(name, `*`, ledger_dir=None, restamp=False, \*\*fields)
 
 Rewrite the named fields of one ledger and leave every other byte of it alone.
 

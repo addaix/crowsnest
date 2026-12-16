@@ -61,7 +61,7 @@ How a row is built and hashed. Build one once; hand the same one to every surfac
 `resolvers` and `verdicts` are kept as tuples: a generator handed in would be spent
 on the first row of a page, and every row after it would be built without them.
 
-#### *classmethod* from_config(, path=None, \*\*changes)
+#### *classmethod* from_config(`*`, path=None, \*\*changes)
 
 The context the config file describes, with `changes` on top.
 
@@ -92,7 +92,7 @@ The row’s revision ([`crowsnest.attention.fingerprint()`](crowsnest.attention.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-#### row(session, , home=None, all_homes=False, config=None)
+#### row(session, `*`, home=None, all_homes=False, config=None)
 
 The row the report shows for `session`, a reference as
 [`crowsnest.tools.resolve()`](crowsnest.tools.html.md#crowsnest.tools.resolve) takes one. Raises `KeyError` when none matches.
@@ -100,7 +100,7 @@ The row the report shows for `session`, a reference as
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-#### rows(found, , home_dir=None, pages=None, triage=True)
+#### rows(found, `*`, home_dir=None, pages=None, triage=True)
 
 The rows the report shows for the live sessions `found`, in their order.
 
@@ -115,7 +115,7 @@ never applies the store.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.rows.dflt_row_context(, config=None)
+### crowsnest.rows.dflt_row_context(`*`, config=None)
 
 The context a surface uses when it is given none: the config file’s.
 

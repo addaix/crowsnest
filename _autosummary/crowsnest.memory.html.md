@@ -62,7 +62,7 @@ Empty text when `ps` is missing or fails: a measure never raises.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.memory.measure(, ps=None, sessions=None, machine=None, top=3)
+### crowsnest.memory.measure(`*`, ps=None, sessions=None, machine=None, top=3)
 
 The memory each live session of this machine holds, largest first.
 
@@ -88,7 +88,7 @@ that could not be read at all says so in `error` and lists no sizes.
 * **Return type:**
   [`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.memory.orphans(, ps=None, env=None, names=None, me=None, command=None, started=None)
+### crowsnest.memory.orphans(`*`, ps=None, env=None, names=None, me=None, command=None, started=None)
 
 The processes a session left running after it exited, largest first (#518).
 
@@ -135,7 +135,7 @@ The name is the command’s last path part, so `/usr/bin/node` and `node` are on
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.memory.tree_of(root, procs, , top=3)
+### crowsnest.memory.tree_of(root, procs, `*`, top=3)
 
 A process and its descendants: `{rss_kb, self_kb, children_kb, children}`.
 

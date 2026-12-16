@@ -119,7 +119,7 @@ When the event log passes this, it is renamed with the time and a new one is sta
 
 The same, for the error log, which should never come near it.
 
-### crowsnest.hook.append_event(record, , events_path=None, max_bytes=4194304)
+### crowsnest.hook.append_event(record, `*`, events_path=None, max_bytes=4194304)
 
 Append one JSON line to the event log, rotating it first if it has outgrown `max_bytes`.
 
@@ -142,7 +142,7 @@ a kind of data owns where that kind of data goes; `paths` owns only the root.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### crowsnest.hook.handle(event, payload, , home=None, ledger_dir=None, events_path=None)
+### crowsnest.hook.handle(event, payload, `*`, home=None, ledger_dir=None, events_path=None)
 
 Record one hook event: an event line always, a ledger update on `stop`.
 
@@ -157,7 +157,7 @@ back as `ok=False` with the reason, and is also one line in the hook log.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.hook.log_failure(message, , path=None)
+### crowsnest.hook.log_failure(message, `*`, path=None)
 
 The public name of `_log()`, for the other modules that swallow an error the same
 way (the switchboard, the courier): one line in `hook.log`, never a raise.
@@ -172,7 +172,7 @@ The hook’s own error log: `path` when given, else `<data dir>/hook.log`.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### crowsnest.hook.rotate(path, , max_bytes=4194304)
+### crowsnest.hook.rotate(path, `*`, max_bytes=4194304)
 
 Rename an oversized log out of the way; return where it went, or `None`.
 

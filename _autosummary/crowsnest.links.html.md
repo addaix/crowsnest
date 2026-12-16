@@ -147,7 +147,7 @@ which the other resolvers never do.
 * **Return type:**
   [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Link`](#crowsnest.links.Link)]]
 
-### crowsnest.links.cards_from_annals(, run=None)
+### crowsnest.links.cards_from_annals(`*`, run=None)
 
 `{skill or agent name: URL of its published card}` from one `annals ls` call.
 
@@ -339,7 +339,7 @@ False
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.links.resolve(text, , context=None, resolvers=None, limit=12)
+### crowsnest.links.resolve(text, `*`, context=None, resolvers=None, limit=12)
 
 Every reference in `text`, as JSON-able links, best first and de-duplicated.
 

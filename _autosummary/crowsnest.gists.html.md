@@ -114,7 +114,7 @@ The stored pairing of a question, when it was made from these candidates.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.gists.refresh(sessions, , store=None, synthesiser=None, limit=4, workers=4, now=None)
+### crowsnest.gists.refresh(sessions, `*`, store=None, synthesiser=None, limit=4, workers=4, now=None)
 
 Ask about each message whose stored gist was made from another revision, the
 freshest first, at most `limit`, `workers` at a time. A finished turn only: a running one’s reply is not
@@ -126,7 +126,7 @@ its answer yet. A synthesiser that fails leaves the store as it was.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.gists.refresh_pairs(wanted, , store=None, synthesiser=None, limit=2, workers=4, now=None)
+### crowsnest.gists.refresh_pairs(wanted, `*`, store=None, synthesiser=None, limit=2, workers=4, now=None)
 
 Ask, for each `(item, question, candidates)` whose stored pairing is for other
 candidates, which reply answers it; at most `limit`, `workers` at a time.

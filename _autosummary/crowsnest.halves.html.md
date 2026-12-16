@@ -59,7 +59,7 @@ What the model is shown: the reply, sanitised whole and clipped.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.halves.cut(reply, , limit=1800)
+### crowsnest.halves.cut(reply, `*`, limit=1800)
 
 The first half page of `reply`: whole, if it fits, else cut at the last paragraph,
 line or sentence that keeps at least half of the limit, else at a word.
@@ -142,7 +142,7 @@ something longer.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.halves.refresh(replies, , store=None, synthesiser=None, limit=4, workers=4, now=None)
+### crowsnest.halves.refresh(replies, `*`, store=None, synthesiser=None, limit=4, workers=4, now=None)
 
 Condense each reply (newest first, as given) that has no document yet, at most
 `limit`, `workers` at a time. A reply the model fails on is asked again next time;

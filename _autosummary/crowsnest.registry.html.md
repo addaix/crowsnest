@@ -224,7 +224,7 @@ to a search when the guess misses.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.registry.shown_status(status, , short=False)
+### crowsnest.registry.shown_status(status, `*`, short=False)
 
 `status` as a person reads it: Claude Code’s word, except where that misleads.
 
@@ -236,7 +236,7 @@ to a search when the guess misses.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.registry.transcript_path(cwd, session_id, , home=None)
+### crowsnest.registry.transcript_path(cwd, session_id, `*`, home=None)
 
 Where the transcript for `(cwd, session_id)` is, or should be.
 

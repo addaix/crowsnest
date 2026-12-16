@@ -98,7 +98,7 @@ no address for one message (the spike of #237).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.questions.candidates(row, sessions, , limit=3)
+### crowsnest.questions.candidates(row, sessions, `*`, limit=3)
 
 Where an answer to `row` may have been given, within `ELSEWHERE_SECONDS`
 after it was asked, earliest first:
@@ -144,7 +144,7 @@ False
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.questions.question_rows(sessions, , now, keep_days=14, live=None, spawned=(), answer_hash=None, gist=None, pair=None, half=None)
+### crowsnest.questions.question_rows(sessions, `*`, now, keep_days=14, live=None, spawned=(), answer_hash=None, gist=None, pair=None, half=None)
 
 One row per question, newest first, for the page and the attention store.
 
@@ -173,7 +173,7 @@ reply fits; `generated`; `raw`) and `half_text` (#234). Without it, neither.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.questions.scan(homes, , now, keep_days=14, cache_dir=None)
+### crowsnest.questions.scan(homes, `*`, now, keep_days=14, cache_dir=None)
 
 Every recent transcript of every home, read (from the cache where it can be).
 

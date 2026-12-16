@@ -99,21 +99,21 @@ End a run’s whole process group: SIGTERM, then SIGKILL after a grace period
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.cadence.is_on(name, , state_dir=None)
+### crowsnest.cadence.is_on(name, `*`, state_dir=None)
 
 Whether cadence `name` is switched on (no switch file: off).
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.cadence.pending(name, , state_dir=None)
+### crowsnest.cadence.pending(name, `*`, state_dir=None)
 
 The requests not yet covered by a successful run, oldest first.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.cadence.request(name, items, , by='', state_dir=None, settings=None, now=None)
+### crowsnest.cadence.request(name, items, `*`, by='', state_dir=None, settings=None, now=None)
 
 Ask cadence `name` to run for `items`; `{"accepted", "why", "due"}`.
 
@@ -123,7 +123,7 @@ then the requester runs its own command.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.cadence.switch(name, on, , state_dir=None)
+### crowsnest.cadence.switch(name, on, `*`, state_dir=None)
 
 Switch cadence `name` on or off. Off leaves pending requests where they are,
 and says how many: their owners deploy themselves from now on.

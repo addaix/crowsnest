@@ -177,7 +177,7 @@ Why a session needs a person, when it does. `question` is one it actually asked;
 `decision` is a choice only a person can make; `action` is something only a person
 can do – attach a file to an issue, run a command, approve a spend.
 
-### crowsnest.triage.asks_in(text, , owner='')
+### crowsnest.triage.asks_in(text, `*`, owner='')
 
 What free `text` – a turn’s final message, say – asks of a person, each whole.
 
@@ -197,7 +197,7 @@ about where a ledger’s asks are bounded, so no stored revision moves (#141).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.triage.classify(rows, , ledgers=None, verdicts=None, owner='')
+### crowsnest.triage.classify(rows, `*`, ledgers=None, verdicts=None, owner='')
 
 Every session, grouped by what it needs. The three-line answer to “where are we”.
 
@@ -219,7 +219,7 @@ their own.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.triage.classify_row(row, , ledger=None, verdicts=None, owner='')
+### crowsnest.triage.classify_row(row, `*`, ledger=None, verdicts=None, owner='')
 
 One session’s verdict, as a JSON-able dict. Never guesses.
 
@@ -262,7 +262,7 @@ True
 * **Return type:**
   [`Verdict`](#crowsnest.triage.Verdict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.triage.from_ledger(row, ledger, , owner='')
+### crowsnest.triage.from_ledger(row, ledger, `*`, owner='')
 
 What the session wrote down for a person to read.
 

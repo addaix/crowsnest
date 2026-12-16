@@ -2,13 +2,12 @@
 
 > One session that watches your other Claude Code sessions: who is busy, who is waiting on you, what each one just said, and how to ask one directly
 
-
 ## Pages
 
-- [crowsnest](index.html.md): &#42;&#42;One session that watches your other Claude Code sessions.&#42;&#42;
-- [API reference](api.html.md): | &#96;crowsnest&#96;   | One session that watches the others.   |
+- [crowsnest](index.html.md): One session that watches your other Claude Code sessions.
+- [API reference](api.html.md): | crowsnest | One session that watches the others. |
 - [crowsnest](_autosummary/crowsnest.html.md): One session that watches the others.
-- [crowsnest.account](_autosummary/crowsnest.account.html.md): Which account a new session runs under, and which &#96;claude&#96; binary starts it.
+- [crowsnest.account](_autosummary/crowsnest.account.html.md): Which account a new session runs under, and which claude binary starts it.
 - [crowsnest.actions](_autosummary/crowsnest.actions.html.md): One generated line per Needs-you item: what the person must do, in at most eight words.
 - [crowsnest.activity](_autosummary/crowsnest.activity.html.md): What a session is doing right now, read from the tail of its transcript.
 - [crowsnest.agents](_autosummary/crowsnest.agents.html.md): Background sessions that wait on the person but hold no process (#187).
@@ -16,13 +15,13 @@
 - [crowsnest.attention](_autosummary/crowsnest.attention.html.md): What the person did about each item the report shows: seen, put off, done, a note.
 - [crowsnest.autotrust](_autosummary/crowsnest.autotrust.html.md): Opt-in trust roots (#559): a spawn or revive trusts the person’s own repositories.
 - [crowsnest.beacon](_autosummary/crowsnest.beacon.html.md): The resource guard’s figures as beaconry notices, copied to where they are read.
-- [crowsnest.blocked](_autosummary/crowsnest.blocked.html.md): What is free to proceed (crowsnest#85): openloops’ &#96;blocked_by&#96; edges, cached.
+- [crowsnest.blocked](_autosummary/crowsnest.blocked.html.md): What is free to proceed (crowsnest#85): openloops’ blocked_by edges, cached.
 - [crowsnest.cadence](_autosummary/crowsnest.cadence.html.md): A cadence: requests gathered, then one command run for all of them at most once a window.
 - [crowsnest.canary](_autosummary/crowsnest.canary.html.md): The canary: one synthetic message, end to end, through the gate a connector uses.
 - [crowsnest.cards](_autosummary/crowsnest.cards.html.md): A card per issue in the digest: what to do, the recommendation, the command (#379).
 - [crowsnest.changeset](_autosummary/crowsnest.changeset.html.md): Cross-repository change sets: validate the set together before any of it lands (#314).
 - [crowsnest.claims](_autosummary/crowsnest.claims.html.md): A session’s own “I can be archived” signal, kept by session id (#303).
-- [crowsnest.config](_autosummary/crowsnest.config.html.md): The homes a roster covers, and the &#96;claude&#96; a spawn starts – what a config file says.
+- [crowsnest.config](_autosummary/crowsnest.config.html.md): The homes a roster covers, and the claude a spawn starts – what a config file says.
 - [crowsnest.configget](_autosummary/crowsnest.configget.html.md): Read one value from the config file, from a shell, read-only (#526).
 - [crowsnest.configset](_autosummary/crowsnest.configset.html.md): Write one setting into the config file, checked by the real reader (#581, #565).
 - [crowsnest.conflictwarn](_autosummary/crowsnest.conflictwarn.html.md): Early conflict warning: when a change opens as a PR, say what it will collide with (#305).
@@ -31,17 +30,17 @@
 - [crowsnest.digest](_autosummary/crowsnest.digest.html.md): The digest: what the person has to do, one card per ask, as Markdown (#213).
 - [crowsnest.diskio](_autosummary/crowsnest.diskio.html.md): How much each process has written to disk, and how much disk swap takes (#381).
 - [crowsnest.egress](_autosummary/crowsnest.egress.html.md): The page’s sanitiser, made safe against text that an earlier clip has already cut (#83).
-- [crowsnest.envelope_cache](_autosummary/crowsnest.envelope_cache.html.md): A cached openloops envelope: asked for at most once per &#96;every&#96;, read by the page.
+- [crowsnest.envelope_cache](_autosummary/crowsnest.envelope_cache.html.md): A cached openloops envelope: asked for at most once per every, read by the page.
 - [crowsnest.eventlog](_autosummary/crowsnest.eventlog.html.md): The event log: one append-only plain file that says what happened across the fleet.
 - [crowsnest.ghclaims](_autosummary/crowsnest.ghclaims.html.md): A session says on GitHub which issue or PR it is working on (ADR 0002).
-- [crowsnest.gists](_autosummary/crowsnest.gists.html.md): Gists for &#42;Your questions&#42; (#129): each question in a few words, and the answer it got.
+- [crowsnest.gists](_autosummary/crowsnest.gists.html.md): Gists for Your questions (#129): each question in a few words, and the answer it got.
 - [crowsnest.guard](_autosummary/crowsnest.guard.html.md): Keep a machine’s sessions inside its memory: a spawn gate, a reaper, and OOM tiers (#171).
 - [crowsnest.halves](_autosummary/crowsnest.halves.html.md): The half-page answer of a question card (#234): the reply itself, or a condensed one.
 - [crowsnest.history](_autosummary/crowsnest.history.html.md): The guard’s metrics history: one JSON line per resource tick, kept for capacity planning.
 - [crowsnest.hook](_autosummary/crowsnest.hook.html.md): The push half of the stream: what Claude Code’s own hooks tell crowsnest.
 - [crowsnest.init](_autosummary/crowsnest.init.html.md): Everything a crowsnest session needs before it can be one, set up in one command.
 - [crowsnest.intents](_autosummary/crowsnest.intents.html.md): Queue a console intent from the command line, and read back what became of it (#192).
-- [crowsnest.jsonl](_autosummary/crowsnest.jsonl.html.md): Decode one line of a JSONL file: orjson where it provably agrees with &#96;json.loads&#96;.
+- [crowsnest.jsonl](_autosummary/crowsnest.jsonl.html.md): Decode one line of a JSONL file: orjson where it provably agrees with json.loads.
 - [crowsnest.keep](_autosummary/crowsnest.keep.html.md): Keep a session running: the lookout’s supervisor, one cheap tick at a time (#561).
 - [crowsnest.labels](_autosummary/crowsnest.labels.html.md): Labels on inbox items: put an ask or an answer out of view, or keep it close, without deleting it.
 - [crowsnest.lander](_autosummary/crowsnest.lander.html.md): The standing lander: one per repository, it batches the changes handed to it, validates
@@ -49,7 +48,7 @@
 - [crowsnest.ledger_mirror](_autosummary/crowsnest.ledger_mirror.html.md): Carry this machine’s ledgers to the page that shows them, with no session remembering to.
 - [crowsnest.lineage](_autosummary/crowsnest.lineage.html.md): Who started whom: the spawn graph, as data.
 - [crowsnest.links](_autosummary/crowsnest.links.html.md): References in a session’s own words, turned into links you can click.
-- [crowsnest.live](_autosummary/crowsnest.live.html.md): What a published page may know about the sessions &#42;now&#42;: one small document, and a recap.
+- [crowsnest.live](_autosummary/crowsnest.live.html.md): What a published page may know about the sessions now: one small document, and a recap.
 - [crowsnest.local_app](_autosummary/crowsnest.local_app.html.md): One local web app for the fleet’s pages, live, installable as an app (#582).
 - [crowsnest.locks](_autosummary/crowsnest.locks.html.md): One process at a time: a non-blocking file lock for a tick (the lander, a cadence).
 - [crowsnest.mdlite](_autosummary/crowsnest.mdlite.html.md): A small, safe markdown to HTML renderer for a session’s reply (#234).
@@ -58,7 +57,7 @@
 - [crowsnest.offload](_autosummary/crowsnest.offload.html.md): Moving work off an overloaded box (#635).
 - [crowsnest.open](_autosummary/crowsnest.open.html.md): Bring a live session’s terminal to the front, or say where it runs.
 - [crowsnest.overlap](_autosummary/crowsnest.overlap.html.md): Overlap check at dispatch: before work is handed out, say what in flight it will run into (#306).
-- [crowsnest.owed](_autosummary/crowsnest.owed.html.md): What the person owes their sessions: the open &#96;manual-task&#96; issues openloops lists.
+- [crowsnest.owed](_autosummary/crowsnest.owed.html.md): What the person owes their sessions: the open manual-task issues openloops lists.
 - [crowsnest.ownermark](_autosummary/crowsnest.ownermark.html.md): The owner’s mark: a signature that says an intent came by its source’s own path (#486).
 - [crowsnest.ownwork](_autosummary/crowsnest.ownwork.html.md): What work a session made itself, and whether that work has landed (#198).
 - [crowsnest.pace](_autosummary/crowsnest.pace.html.md): Hold the weekly usage to an even line, pausing and resuming lanes (#249).
@@ -69,7 +68,7 @@
 - [crowsnest.publish](_autosummary/crowsnest.publish.html.md): Deliver the report page to a place its owner can open from anywhere – by their route, not ours.
 - [crowsnest.question_pages](_autosummary/crowsnest.question_pages.html.md): Read-only pages of the sessions that hold an answer you have not read (#235).
 - [crowsnest.questions](_autosummary/crowsnest.questions.html.md): Your questions: what the person asked their sessions, and what each answered (#129).
-- [crowsnest.queues](_autosummary/crowsnest.queues.html.md): Queue status: one small JSON file per lander, and the reader behind &#96;crowsnest queue&#96; (#201).
+- [crowsnest.queues](_autosummary/crowsnest.queues.html.md): Queue status: one small JSON file per lander, and the reader behind crowsnest queue (#201).
 - [crowsnest.recent](_autosummary/crowsnest.recent.html.md): Recent sessions (#514): one record per closed session, to find it again and go back.
 - [crowsnest.records](_autosummary/crowsnest.records.html.md): crowsnest’s items as records for a retrieval index, so a search across tools finds them.
 - [crowsnest.refstate](_autosummary/crowsnest.refstate.html.md): What a referenced issue or pull request is now: open or closed, and its title.
@@ -85,15 +84,15 @@
 - [crowsnest.standing](_autosummary/crowsnest.standing.html.md): Standing watches: a session’s recurring prompt, kept by whenthen instead of the session.
 - [crowsnest.switchboard](_autosummary/crowsnest.switchboard.html.md): The switchboard: any session or plain process messages a live session, with no model turn.
 - [crowsnest.synopsis](_autosummary/crowsnest.synopsis.html.md): A group’s synopsis: a few lines on what needs the person, what is working, what finished.
-- [crowsnest.themes](_autosummary/crowsnest.themes.html.md): Which theme each session belongs to: the person’s &#96;&#91;themes&#93;&#96; table first, then what
+- [crowsnest.themes](_autosummary/crowsnest.themes.html.md): Which theme each session belongs to: the person’s &#91;themes&#93; table first, then what
 - [crowsnest.tools](_autosummary/crowsnest.tools.html.md): The operations, as plain functions: JSON-able arguments in, JSON-able dicts out.
 - [crowsnest.tree](_autosummary/crowsnest.tree.html.md): The spawn forest as a picture: laid out in Python, drawn as inline SVG.
 - [crowsnest.triage](_autosummary/crowsnest.triage.html.md): Which sessions need you, which are safe to close, and which are still going.
 - [crowsnest.usage](_autosummary/crowsnest.usage.html.md): Read the weekly usage a token burn paces on, from the status-line log (#207).
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
-- [For AI agents](ai-agents.html.md): &#96;crowsnest&#96; ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on &#42;&#42;2026-12-14 10:51 UTC&#42;&#42; from commit &lt;a href="https://github.com/add...
+- [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-16 10:10 UTC from commit 2523c7d on branch main, for crowsne...
 
 ## Optional
 

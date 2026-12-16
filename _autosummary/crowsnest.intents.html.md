@@ -122,7 +122,7 @@ The address of one approval: `page` (the page people open) followed by
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.intents.approvals(, store, page='')
+### crowsnest.intents.approvals(`*`, store, page='')
 
 Every intent that has an approval record, waiting or settled, oldest first.
 
@@ -159,7 +159,7 @@ True
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.intents.budget(source, , store, pinned, now=None)
+### crowsnest.intents.budget(source, `*`, store, pinned, now=None)
 
 How much of `source`’s hourly limit is left: `{source, per_hour, used, left,
 frees_at}`, and `per_minute` (the burst limit) when there is one.
@@ -173,7 +173,7 @@ next one frees up: an hour after the oldest message that still holds a place.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.intents.budget_line(budget, , warn_left=None, batch_left=2)
+### crowsnest.intents.budget_line(budget, `*`, warn_left=None, batch_left=2)
 
 The one line a sender’s answer ends with: what is left this hour, and what the
 assistant should do about it, worded to be said aloud in one short sentence.
@@ -210,7 +210,7 @@ source has none, whatever `"*"` says) to `MAX_LIMIT` is ignored.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### crowsnest.intents.held(, store, page='')
+### crowsnest.intents.held(`*`, store, page='')
 
 The intents waiting for the owner’s tap on the page, oldest first (#137).
 
@@ -239,7 +239,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.intents.limit(source, per_hour, , store, by=None, now=None)
+### crowsnest.intents.limit(source, per_hour, `*`, store, by=None, now=None)
 
 Ask the courier to set `source`’s hourly limit to `per_hour`; the record.
 
@@ -278,7 +278,7 @@ A value that is not a whole number from 0 to `MAX_LIMIT` is ignored.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### crowsnest.intents.mark(kind, session, text='', , source, private, now=None, dest='')
+### crowsnest.intents.mark(kind, session, text='', `*`, source, private, now=None, dest='')
 
 The owner’s mark for the intent [`put()`](#crowsnest.intents.put) would store from the same arguments,
 signed with `private` (#486): what an owner source’s own writer adds as `--mark`.
@@ -306,7 +306,7 @@ home, the text stripped), so a mark made here checks for the document put writes
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.intents.put(kind, session, text='', , store, idempotency_key=None, source=None, max_per_hour=None, mark=None, now=None)
+### crowsnest.intents.put(kind, session, text='', `*`, store, idempotency_key=None, source=None, max_per_hour=None, mark=None, now=None)
 
 Queue one intent in the console store at `store`, as the page would; its record.
 
@@ -330,7 +330,7 @@ its keyed intent is never refused.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.intents.queued(, store, source=None)
+### crowsnest.intents.queued(`*`, store, source=None)
 
 The messages waiting behind their source’s hourly or burst limit, oldest first
 (#435): what [`held()`](#crowsnest.intents.held) is for the ones waiting for a tap, so a sender that lost an
@@ -358,7 +358,7 @@ random tail (ids begin with a time, which many share).
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.intents.status(intent, , store, now=None)
+### crowsnest.intents.status(intent, `*`, store, now=None)
 
 What became of one intent: `{"id", "status", "answer"}`, a fixed shape.
 
@@ -371,7 +371,7 @@ than `COURIER_LATE` ago (#561): nothing moves while it does not run.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.intents.withdraw(intent, , store, source=None, now=None)
+### crowsnest.intents.withdraw(intent, `*`, store, source=None, now=None)
 
 Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.
 

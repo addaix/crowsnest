@@ -53,7 +53,7 @@ The claims under `data_dir()/claims/`.
 * **Return type:**
   [`ClaimStore`](#crowsnest.claims.ClaimStore)
 
-### crowsnest.claims.record(session, , ledger, state, at='', store=None)
+### crowsnest.claims.record(session, `*`, ledger, state, at='', store=None)
 
 Keep `session`’s claim (`session_id` and `name`) and return it.
 

@@ -257,7 +257,7 @@ the first whose rule it meets, in this order.
 
 What [`present()`](#crowsnest.attention.present) returns besides the two hidden states, which share the state names.
 
-### crowsnest.attention.as_doc(item, record, , extras=None)
+### crowsnest.attention.as_doc(item, record, `*`, extras=None)
 
 The stored document: `extras`, then the record’s fields and its `id`.
 
@@ -349,14 +349,14 @@ documents – a temporary write, a stray note – are not keys.
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.attention.done(record, rev, , seen_as=None, now=None)
+### crowsnest.attention.done(record, rev, `*`, seen_as=None, now=None)
 
 The person did their part at `rev`: hidden until the item’s revision changes.
 
 * **Return type:**
   [`Record`](#crowsnest.attention.Record)
 
-### crowsnest.attention.export_docs(, since=None, store=None)
+### crowsnest.attention.export_docs(`*`, since=None, store=None)
 
 Every record as its document, oldest change first; with `since`, only later changes.
 
@@ -371,7 +371,7 @@ stopping every other record from moving.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.attention.fingerprint(row, , material=None)
+### crowsnest.attention.fingerprint(row, `*`, material=None)
 
 The item’s revision: a short hash over `material(row)`.
 
@@ -402,7 +402,7 @@ it did before attention existed.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.attention.import_docs(docs, , store=None)
+### crowsnest.attention.import_docs(docs, `*`, store=None)
 
 Take documents into the store, last write winning by `updated_at`.
 
@@ -453,7 +453,7 @@ Is `key` an item id as [`item_id()`](#crowsnest.attention.item_id) spells one? A
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.attention.item_id(row, , identity=None)
+### crowsnest.attention.item_id(row, `*`, identity=None)
 
 The item’s stable id: `uuid5(NAMESPACE, ":".join(identity(row)))`, kind first.
 
@@ -470,7 +470,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.attention.later(record, rev, , until, on_change=True, plan='', seen_as=None, now=None)
+### crowsnest.attention.later(record, rev, `*`, until, on_change=True, plan='', seen_as=None, now=None)
 
 Put the item off until `until`, or until it changes when `on_change`, whichever first.
 
@@ -482,7 +482,7 @@ Put the item off until `until`, or until it changes when `on_change`, whichever 
 * **Return type:**
   [`Record`](#crowsnest.attention.Record)
 
-### crowsnest.attention.later_until(preset, , now=None, config=None)
+### crowsnest.attention.later_until(preset, `*`, now=None, config=None)
 
 When a Later preset wakes: `1h`, `evening`, `tomorrow`, or `None` for `change`.
 
@@ -501,14 +501,14 @@ day at `morning_hour`. Hours are the wall clock of `now`’s timezone, local whe
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.attention.note(record, text, , now=None)
+### crowsnest.attention.note(record, text, `*`, now=None)
 
 Set the item’s note; empty text removes it. The state and presentation are untouched.
 
 * **Return type:**
   [`Record`](#crowsnest.attention.Record)
 
-### crowsnest.attention.present(rev, record, , now=None)
+### crowsnest.attention.present(rev, record, `*`, now=None)
 
 What the person sees of one item. Pure: reads nothing, writes nothing.
 
@@ -536,21 +536,21 @@ item shows what the restored snapshot shows.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.attention.read_doc(item, , store=None)
+### crowsnest.attention.read_doc(item, `*`, store=None)
 
 `item`’s stored document as it is, or `None` when there is none.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.attention.read_record(item, , store=None)
+### crowsnest.attention.read_record(item, `*`, store=None)
 
 The record for `item`, or `None` when the person has never acted on it.
 
 * **Return type:**
   [`Record`](#crowsnest.attention.Record) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.attention.review(rows, , store=None, now=None, config=None, row_context=None)
+### crowsnest.attention.review(rows, `*`, store=None, now=None, config=None, row_context=None)
 
 The review band: every row of `rows` that [`review_of()`](#crowsnest.attention.review_of) places, grouped by kind.
 
@@ -574,7 +574,7 @@ It answers for any store. The page draws the band only once the store holds a re
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.attention.review_entries(named, , now=None, config=None)
+### crowsnest.attention.review_entries(named, `*`, now=None, config=None)
 
 [`review()`](#crowsnest.attention.review) over rows already named: `(row, item, rev, record)` each.
 
@@ -585,7 +585,7 @@ so the band and the rows above it read one item, one revision and one record. A 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.attention.review_of(row, rev, record, , now=None, config=None)
+### crowsnest.attention.review_of(row, rev, record, `*`, now=None, config=None)
 
 Which review row `row` is: `{"kind", "since", "count"}`, or `None`. Pure.
 
@@ -630,7 +630,7 @@ True
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.attention.seen(record, rev, , seen_as=None, now=None)
+### crowsnest.attention.seen(record, rev, `*`, seen_as=None, now=None)
 
 The person has looked at the item at `rev`: it dims until it changes.
 
@@ -663,21 +663,21 @@ True
 * **Return type:**
   [`SeenAs`](#crowsnest.attention.SeenAs) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.attention.undo(record, , now=None)
+### crowsnest.attention.undo(record, `*`, now=None)
 
 Restore the record before the last transition. One level: a second undo has nothing.
 
 * **Return type:**
   [`Record`](#crowsnest.attention.Record)
 
-### crowsnest.attention.unseen(record, , now=None)
+### crowsnest.attention.unseen(record, `*`, now=None)
 
 Mark unread: the item shows as `new` again, wherever it is not hidden.
 
 * **Return type:**
   [`Record`](#crowsnest.attention.Record)
 
-### crowsnest.attention.update(item, step, , store=None, ext=None)
+### crowsnest.attention.update(item, step, `*`, store=None, ext=None)
 
 Apply `step` to `item`’s record and store the result; return the document.
 
@@ -690,7 +690,7 @@ overwrite a broken file would leave that item stuck for good.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.attention.write_record(item, record, , store=None, extras=None)
+### crowsnest.attention.write_record(item, record, `*`, store=None, extras=None)
 
 Store `record` as `item`’s document, with `extras` carried along; return it.
 

@@ -218,7 +218,7 @@ folders under `roots` (default [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.resources.check(settings, , sessions=(), read=None, finished=None, reap=None, notify=None, causes_of=None, beacon=None, history=None, handover=None, state_path, host='', now=None)
+### crowsnest.resources.check(settings, `*`, sessions=(), read=None, finished=None, reap=None, notify=None, causes_of=None, beacon=None, history=None, handover=None, state_path, host='', now=None)
 
 One resource check: read, decide which figures crossed, run the close pass when it
 is due, push once per crossing, and keep the state the page renders.
@@ -358,7 +358,7 @@ The folder whose volume holds the person’s data: `/System/Volumes/Data` on a M
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.resources.dflt_du(root, , timeout)
+### crowsnest.resources.dflt_du(root, `*`, timeout)
 
 `root`’s children and their sizes in bytes (`du -sk` one level down), largest
 first; `[]` when `du` fails or outlasts `timeout`.
@@ -468,7 +468,7 @@ A command line’s program, and for an interpreter the script or module it runs.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.resources.proposal(found, got, settings, , sessions=(), closed=())
+### crowsnest.resources.proposal(found, got, settings, `*`, sessions=(), closed=())
 
 The proposal for the person: close the sessions the reaper did not, and empty what
 has been in the bin `bin_keep_days` ([`command_of()`](#crowsnest.resources.command_of) makes it one line).
@@ -513,7 +513,7 @@ carries an `error` (or is `None` for a missing bin tool); a reading never raises
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.resources.render(state, , host='')
+### crowsnest.resources.render(state, `*`, host='')
 
 The guard’s page: the figures, the sessions and processes by memory and CPU, what
 was closed and what is proposed. Self-contained: no script, no request anywhere.
@@ -542,7 +542,7 @@ The queues that stopped ticking on their own: `stopped`, and not switched off.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.resources.still_proposed(prop, got, settings, , sessions)
+### crowsnest.resources.still_proposed(prop, got, settings, `*`, sessions)
 
 A stored proposal brought up to date without a pass: a session is kept only while
 it is live with the registry status time it had at the pass (one that has done
@@ -562,7 +562,7 @@ anything since, or is gone, drops out), and the bin’s part follows the figures
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.resources.top_processes(procs, , top=5)
+### crowsnest.resources.top_processes(procs, `*`, top=5)
 
 The busiest and largest processes of all, by program name only.
 
@@ -575,7 +575,7 @@ The busiest and largest processes of all, by program name only.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.resources.writers(state, got, , now, hours)
+### crowsnest.resources.writers(state, got, `*`, now, hours)
 
 The biggest writers since the last tick and over the last `hours`, and how free
 space and swap changed over those hours; it moves the reading’s raw counters into

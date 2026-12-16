@@ -120,7 +120,7 @@ A host name made safe as one folder name.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.history.rows(root=None, , since=None, host=None)
+### crowsnest.history.rows(root=None, `*`, since=None, host=None)
 
 The history’s lines, host by host, oldest first, from `since` (epoch seconds) on.
 
@@ -132,7 +132,7 @@ place a line’s `v` is read: a line from a newer writer (`v` above
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.history.sample(reading, , host, now=None, statuses=(), crossed=(), top=5)
+### crowsnest.history.sample(reading, `*`, host, now=None, statuses=(), crossed=(), top=5)
 
 One history line from a resource reading ([`crowsnest.resources.reading()`](crowsnest.resources.html.md#crowsnest.resources.reading)).
 

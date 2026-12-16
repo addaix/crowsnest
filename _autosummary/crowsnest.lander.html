@@ -215,6 +215,7 @@ data-aria-dark="Switch to auto color mode">
 </li>
 <li><a class="reference internal" href="#crowsnest.lander.REBASES"><code class="docutils literal notranslate"><span class="pre">REBASES</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.RED_RECHECK_HOURS"><code class="docutils literal notranslate"><span class="pre">RED_RECHECK_HOURS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.RISKS"><code class="docutils literal notranslate"><span class="pre">RISKS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.SENDER"><code class="docutils literal notranslate"><span class="pre">SENDER</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.STALE_AFTER_HOURS"><code class="docutils literal notranslate"><span class="pre">STALE_AFTER_HOURS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.SWITCH_VARIABLE"><code class="docutils literal notranslate"><span class="pre">SWITCH_VARIABLE</span></code></a></li>
@@ -391,19 +392,22 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.LANDINGS" title="crowsnest.lander.LANDINGS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LANDINGS</span></code></a></p></td>
 <td><p>The landing strategies <a class="reference internal" href="#crowsnest.lander.land_in_order" title="crowsnest.lander.land_in_order"><code class="xref py py-func docutils literal notranslate"><span class="pre">land_in_order()</span></code></a> knows.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.KEEP_BRANCHES" title="crowsnest.lander.KEEP_BRANCHES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KEEP_BRANCHES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.RISKS" title="crowsnest.lander.RISKS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RISKS</span></code></a></p></td>
+<td><p>no change is singled out).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.KEEP_BRANCHES" title="crowsnest.lander.KEEP_BRANCHES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">KEEP_BRANCHES</span></code></a></p></td>
 <td><p>Branch names never deleted after a landing, whatever a PR's head is called.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.PR_FIELDS" title="crowsnest.lander.PR_FIELDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PR_FIELDS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.PR_FIELDS" title="crowsnest.lander.PR_FIELDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PR_FIELDS</span></code></a></p></td>
 <td><p>The PR fields the lander reads.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.CLAIM_SETTLE_S" title="crowsnest.lander.CLAIM_SETTLE_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CLAIM_SETTLE_S</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.CLAIM_SETTLE_S" title="crowsnest.lander.CLAIM_SETTLE_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CLAIM_SETTLE_S</span></code></a></p></td>
 <td><p>two boxes that read &quot;nobody&quot; in the same minute both claim, and the later write wins.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.REBASES" title="crowsnest.lander.REBASES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REBASES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.REBASES" title="crowsnest.lander.REBASES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REBASES</span></code></a></p></td>
 <td><p>How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.CONFLICTS_NOW" title="crowsnest.lander.CONFLICTS_NOW"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONFLICTS_NOW</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.CONFLICTS_NOW" title="crowsnest.lander.CONFLICTS_NOW"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONFLICTS_NOW</span></code></a></p></td>
 <td><p>The reason <a class="reference internal" href="#crowsnest.lander.rebased_tree" title="crowsnest.lander.rebased_tree"><code class="xref py py-func docutils literal notranslate"><span class="pre">rebased_tree()</span></code></a> gives when the batch conflicts with the moved base: the one case where the next tick will likely send a change back.</p></td>
 </tr>
 </tbody>
@@ -915,6 +919,17 @@ while nothing changed spends a night of machine time to learn nothing.</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.lander.RISKS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">RISKS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('',</span> <span class="pre">'history')</span></span><a class="headerlink" href="#crowsnest.lander.RISKS" title="Link to this definition">#</a></dt>
+<dd><p>no change is singled out).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">risk</span></code> values a lander table may give (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.lander.SENDER">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">SENDER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'crowsnest</span> <span class="pre">lander'</span></span><a class="headerlink" href="#crowsnest.lander.SENDER" title="Link to this definition">#</a></dt>
 <dd><p>The sender a told session sees, and the prefix of every comment the lander writes.</p>
@@ -1174,7 +1189,9 @@ calls, so one missed beat (a stamp that failed) never opens the door.</p>
 <dt class="sig sig-object py" id="crowsnest.lander.pick_batch">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">pick_batch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ready</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">size</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">default</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#pick_batch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.pick_batch" title="Link to this definition">#</a></dt>
 <dd><p>Up to <code class="docutils literal notranslate"><span class="pre">size</span></code> changes, whole stacks only, the stack holding the oldest hand-off
-first. A stack bigger than <code class="docutils literal notranslate"><span class="pre">size</span></code> rides alone when it comes first.</p>
+first. A stack bigger than <code class="docutils literal notranslate"><span class="pre">size</span></code> rides alone when it comes first. <code class="docutils literal notranslate"><span class="pre">size</span></code> 0
+takes every ready change: the whole pending set is validated first, and mergeset
+searches inside it only when it fails.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">q</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">n</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="s1">'main'</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s1">''</span><span class="p">:</span> <span class="n">Queued</span><span class="p">({</span><span class="s1">'number'</span><span class="p">:</span> <span class="n">n</span><span class="p">,</span> <span class="s1">'baseRefName'</span><span class="p">:</span> <span class="n">base</span><span class="p">,</span>
 </span><span data-line="2"><span class="gp">... </span>    <span class="s1">'headRefName'</span><span class="p">:</span> <span class="sa">f</span><span class="s1">'b</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s1">'</span><span class="p">},</span> <span class="p">{</span><span class="s1">'at'</span><span class="p">:</span> <span class="n">at</span><span class="p">})</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">number</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">pick_batch</span><span class="p">([</span><span class="n">q</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s1">'2026-01-02'</span><span class="p">),</span> <span class="n">q</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s1">'2026-01-03'</span><span class="p">),</span>
@@ -1182,6 +1199,8 @@ first. A stack bigger than <code class="docutils literal notranslate"><span clas
 </span><span data-line="5"><span class="go">[1, 2]</span>
 </span><span data-line="6"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">c</span><span class="o">.</span><span class="n">number</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">pick_batch</span><span class="p">([</span><span class="n">q</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s1">'2026-01-01'</span><span class="p">),</span> <span class="n">q</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="s1">'2026-01-02'</span><span class="p">)],</span> <span class="mi">1</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="s1">'main'</span><span class="p">)]</span>
 </span><span data-line="7"><span class="go">[1]</span>
+</span><span data-line="8"><span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">pick_batch</span><span class="p">([</span><span class="n">q</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="sa">f</span><span class="s1">'2026-01-</span><span class="si">{</span><span class="n">n</span><span class="si">:</span><span class="s1">02</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">21</span><span class="p">)],</span> <span class="mi">0</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="s1">'main'</span><span class="p">))</span>
+</span><span data-line="9"><span class="go">20</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -1421,7 +1440,7 @@ textual conflict) with other changes only when every one of them landed.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=370f2070"></script>
+      <script src="../_static/documentation_options.js?v=00f7aa1a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

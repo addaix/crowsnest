@@ -100,7 +100,7 @@ terminal that prints it.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.switchboard.deliverable(session, , busy_ok=False)
+### crowsnest.switchboard.deliverable(session, `*`, busy_ok=False)
 
 Why `session`’s status keeps a message from it now, or `''` when it can take one.
 
@@ -122,7 +122,7 @@ Why `session`’s status keeps a message from it now, or `''` when it can take o
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.switchboard.envelope(text, , sender, reply='', note='', own=())
+### crowsnest.switchboard.envelope(text, `*`, sender, reply='', note='', own=())
 
 The text as the receiving session reads it, in Claude Code’s own wrapper
 (`TAG`, with the sender as `from-name`), so the Claude apps show it as one
@@ -161,7 +161,7 @@ unreadable). The home is where the registry put the session’s transcript,
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.switchboard.post_here(session_id, text, , sessions=None, deliver=None, posted_path=None, events_path=None, now=None, busy_ok=False)
+### crowsnest.switchboard.post_here(session_id, text, `*`, sessions=None, deliver=None, posted_path=None, events_path=None, now=None, busy_ok=False)
 
 The far side of [`via_hosts()`](#crowsnest.switchboard.via_hosts): post `text`, exactly, to a session of this
 machine; `{"to", "posted"}`.
@@ -228,7 +228,7 @@ closed right after.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.switchboard.tell(session, text, , sender=None, reply='', busy_ok=False, deliver=None, events_path=None, extra=None, note='', expects_reply=False, own=())
+### crowsnest.switchboard.tell(session, text, `*`, sender=None, reply='', busy_ok=False, deliver=None, events_path=None, extra=None, note='', expects_reply=False, own=())
 
 Post `text` to `session`; `{"to", "status", "sender", "at", "inbound"}`.
 
@@ -253,7 +253,7 @@ a failure would deliver the message again.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.switchboard.via_hosts(hosts, , local=None, command='crowsnest', run=None, timeout=15.0)
+### crowsnest.switchboard.via_hosts(hosts, `*`, local=None, command='crowsnest', run=None, timeout=15.0)
 
 A transport that also reaches sessions on other machines: `(session, text)`.
 

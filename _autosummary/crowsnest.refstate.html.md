@@ -60,7 +60,7 @@ A repository’s issues and pull requests by number, from the `gh` CLI.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.refstate.refresh(repos, , store=None, fetch=None, now=None, every=datetime.timedelta(seconds=1800), limit=6)
+### crowsnest.refstate.refresh(repos, `*`, store=None, fetch=None, now=None, every=datetime.timedelta(seconds=1800), limit=6)
 
 Ask again about the repositories whose state is older than `every`, oldest first,
 at most `limit` of them. One that cannot be listed keeps what the store had.
@@ -84,7 +84,7 @@ Every `"owner/repo"` a row’s references point into, issues and pull requests o
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.refstate.state_of(url, , store=None, now=None, stale_after=datetime.timedelta(seconds=21600))
+### crowsnest.refstate.state_of(url, `*`, store=None, now=None, stale_after=datetime.timedelta(seconds=21600))
 
 `{"state", "title", "closed_at"}` for an issue or pull request URL, or `None` when
 it is not one, the store has not seen it, or what it knows is older than `stale_after`.

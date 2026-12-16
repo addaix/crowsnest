@@ -47,7 +47,7 @@ The place `word` names, by its label, its counted noun or one of its aliases;
 * **Return type:**
   [`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.words.waiting(n, , place=mappingproxy({'label': 'Approvals', 'one': 'approval', 'many': 'approvals', 'slug': 'approvals', 'says': 'Messages that go out only when you approve them.', 'empty': 'No approvals waiting. A message that needs your approval appears here, and your phone gets one notification.', 'aliases': ('held', 'held message', 'held messages', 'held intent', 'held intents', 'waiting for your yes', 'card', 'approval card', 'to approve')}))
+### crowsnest.words.waiting(n, `*`, place=mappingproxy({'label': 'Approvals', 'one': 'approval', 'many': 'approvals', 'slug': 'approvals', 'says': 'Messages that go out only when you approve them.', 'empty': 'No approvals waiting. A message that needs your approval appears here, and your phone gets one notification.', 'aliases': ('held', 'held message', 'held messages', 'held intent', 'held intents', 'waiting for your yes', 'card', 'approval card', 'to approve')}))
 
 How many wait in `place`, as a notification title or a heading says it.
 

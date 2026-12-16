@@ -40,7 +40,7 @@ no watcher and reads no project’s instructions.
 
 The most words a line may have; a reference counts as one.
 
-### crowsnest.actions.claude_synthesiser(, model='haiku', binary=None, timeout=90, prompt='You write ONE line that tells a busy person what they must do next, for a\\ndashboard of their coding sessions. Read the session\\'s request below and answer with JSON\\nonly, no prose, exactly: {"line": "...", "cites": ["repo#N", ...], "verdict": "ok"}.\\n\\nRules for "line":\\n- Start with an imperative verb (Say, Decide, Approve, Set, Log in, Reply, Confirm, Close,\\n  Run, Review, Merge, Answer). Never a noun phrase, never "the user", never "awaiting".\\n- At most 8 words, a reference like repo#12 counts as one word. No trailing period. No\\n  hedges. Do not name the session.\\n- Name the object: the thing to decide or the artefact to touch. Every noun must come from\\n  the request, the references\\' titles, or the kind. Invent nothing.\\n- Cite a reference in "cites" only when the instruction lives in it.\\nIf the request names no object you could act on, answer {"line": null, "cites": [], "verdict": "null"}.\\nIf the request asks for nothing ("none", "nothing yet", a status table), answer\\n{"line": null, "cites": [], "verdict": "no_ask"}.\\n\\nThe session\\'s request, as JSON:\\n')
+### crowsnest.actions.claude_synthesiser(`*`, model='haiku', binary=None, timeout=90, prompt='You write ONE line that tells a busy person what they must do next, for a\\ndashboard of their coding sessions. Read the session\\'s request below and answer with JSON\\nonly, no prose, exactly: {"line": "...", "cites": ["repo#N", ...], "verdict": "ok"}.\\n\\nRules for "line":\\n- Start with an imperative verb (Say, Decide, Approve, Set, Log in, Reply, Confirm, Close,\\n  Run, Review, Merge, Answer). Never a noun phrase, never "the user", never "awaiting".\\n- At most 8 words, a reference like repo#12 counts as one word. No trailing period. No\\n  hedges. Do not name the session.\\n- Name the object: the thing to decide or the artefact to touch. Every noun must come from\\n  the request, the references\\' titles, or the kind. Invent nothing.\\n- Cite a reference in "cites" only when the instruction lives in it.\\nIf the request names no object you could act on, answer {"line": null, "cites": [], "verdict": "null"}.\\nIf the request asks for nothing ("none", "nothing yet", a status table), answer\\n{"line": null, "cites": [], "verdict": "no_ask"}.\\n\\nThe session\\'s request, as JSON:\\n')
 
 A synthesiser that asks `claude -p` (`model`, JSON out, no session kept), run in
 an empty directory with its hooks quiet, so it reads no project’s instructions and
@@ -57,7 +57,7 @@ One JSON file per item under `root` (default `<data dir>/actions`).
 * **Return type:**
   [`MutableMapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.MutableMapping)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.actions.line_for(row, , item, rev, store=None)
+### crowsnest.actions.line_for(row, `*`, item, rev, store=None)
 
 The stored line for this row’s revision (`{"line", "cites", "verdict", ...}`), or
 `None` when there is none for it yet.
@@ -65,7 +65,7 @@ The stored line for this row’s revision (`{"line", "cites", "verdict", ...}`),
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.actions.refresh(rows, , item, rev, store=None, synthesiser=None, ref_state=None, limit=3, now=None)
+### crowsnest.actions.refresh(rows, `*`, item, rev, store=None, synthesiser=None, ref_state=None, limit=3, now=None)
 
 Write a line for each Needs-you row whose stored line is for another revision, the
 freshest ask first, at most `limit` of them.

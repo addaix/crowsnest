@@ -142,7 +142,7 @@ says what each was, by its description.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.activity.describe_tool(name, inputs, , limit=80)
+### crowsnest.activity.describe_tool(name, inputs, `*`, limit=80)
 
 One line naming a tool call: the tool, and the argument that says what it did.
 
@@ -174,7 +174,7 @@ Every record in a transcript, tolerating blank and malformed lines.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.activity.read_activity(path, , session_id='', tail_bytes=262144, recent=6, cache=None)
+### crowsnest.activity.read_activity(path, `*`, session_id='', tail_bytes=262144, recent=6, cache=None)
 
 Read the tail of a transcript into an [`Activity`](#crowsnest.activity.Activity).
 
@@ -188,7 +188,7 @@ from an earlier reading while the file is unchanged, and keeps each new one; `No
 * **Return type:**
   [`Activity`](#crowsnest.activity.Activity)
 
-### crowsnest.activity.read_turns(path, , last=5, before=None)
+### crowsnest.activity.read_turns(path, `*`, last=5, before=None)
 
 The last `last` turns of a transcript, oldest first; `before=N` pages back.
 

@@ -82,7 +82,7 @@ How many lines a recap has.
 
 How long one recap line may be. About the roster’s clip of a reply, less the line’s head.
 
-### crowsnest.live.live_roster(rows, , as_of, text_limit=60)
+### crowsnest.live.live_roster(rows, `*`, as_of, text_limit=60)
 
 The `live/roster` document for `rows`, stamped `as_of` (an ISO instant).
 
@@ -92,7 +92,7 @@ never claims to be fresher than what it holds.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.live.live_row(row, , text_limit=60)
+### crowsnest.live.live_row(row, `*`, text_limit=60)
 
 One session’s entry in `live/roster`: [`LIVE_FIELDS`](#crowsnest.live.LIVE_FIELDS), each sanitised.
 
@@ -103,7 +103,7 @@ entered its status, `''` when it does not say.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.live.publishable(value, , limit=None)
+### crowsnest.live.publishable(value, `*`, limit=None)
 
 `value` as the page’s sanitiser puts it on the page, as text rather than markup.
 
@@ -138,7 +138,7 @@ Whether a session in `status` has its tail read for the call in flight.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.live.recap_lines(session, activity, digest, , text_limit=200)
+### crowsnest.live.recap_lines(session, activity, digest, `*`, text_limit=200)
 
 Five sanitised lines about one session, each item with the time of its own source.
 

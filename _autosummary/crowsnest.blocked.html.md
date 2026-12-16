@@ -52,7 +52,7 @@ The cached envelope, or `None` when there is none (or it cannot be read).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.blocked.refresh(, path=None, lister=None, now=None, every=datetime.timedelta(seconds=600), limit=50)
+### crowsnest.blocked.refresh(`*`, path=None, lister=None, now=None, every=datetime.timedelta(seconds=600), limit=50)
 
 Ask openloops what is free to proceed when the cache is older than `every`; the
 envelope the page will read.

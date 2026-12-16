@@ -120,7 +120,7 @@ come after the message went out, so it is not retried: a retry would send it twi
 * **Type:**
   The exit code a tick is retried on
 
-### crowsnest.standing.add(session, text, , every, label='', home='', replace=False, dry_run=False, scheduler=None, binary='crowsnest')
+### crowsnest.standing.add(session, text, `*`, every, label='', home='', replace=False, dry_run=False, scheduler=None, binary='crowsnest')
 
 Keep a standing watch: tell `session` `text` every `every` (`30m`, `2h`).
 
@@ -135,7 +135,7 @@ failure is not, since the message may have gone ([`TICK_RETRY_ON`](#crowsnest.st
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.standing.compact_note(session, , scheduler=None, now=None)
+### crowsnest.standing.compact_note(session, `*`, scheduler=None, now=None)
 
 What a `SessionStart` hook on `compact` tells `session`: its standing watches
 (which survive a compaction) and [`COMPACT_REMINDER`](#crowsnest.standing.COMPACT_REMINDER); `""` when it has none
@@ -224,7 +224,7 @@ When the newest successful run started (whenthen’s runs come newest first).
 * **Return type:**
   [`datetime`](https://docs.python.org/3/library/datetime.html#datetime.datetime) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.standing.listed_watches(, session=None, scheduler=None, now=None)
+### crowsnest.standing.listed_watches(`*`, session=None, scheduler=None, now=None)
 
 [`watches()`](#crowsnest.standing.watches), read the cheap way: one `ls` (it carries each job’s command),
 then `show` and `runs` only for the jobs that tell `session` (any session when
@@ -233,7 +233,7 @@ then `show` and `runs` only for the jobs that tell `session` (any session when
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.standing.overdue(job, runs, , now=None)
+### crowsnest.standing.overdue(job, runs, `*`, now=None)
 
 By how much a watch has gone without a good run past its period and grace.
 
@@ -256,7 +256,7 @@ True
 * **Return type:**
   [`timedelta`](https://docs.python.org/3/library/datetime.html#datetime.timedelta) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.standing.overdue_by_session(, scheduler=None, now=None)
+### crowsnest.standing.overdue_by_session(`*`, scheduler=None, now=None)
 
 `{session: [overdue watch names]}` for the roster’s mark (#373); `{}` when
 whenthen is not installed or cannot be read, since a mark must never cost the roster.
@@ -278,7 +278,7 @@ True
 * **Return type:**
   [`timedelta`](https://docs.python.org/3/library/datetime.html#datetime.timedelta) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.standing.remove(name, , scheduler=None)
+### crowsnest.standing.remove(name, `*`, scheduler=None)
 
 Stop a standing watch (whenthen keeps its definition aside).
 
@@ -333,7 +333,7 @@ True
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.standing.tell_argv(session, text, , home='', binary='crowsnest')
+### crowsnest.standing.tell_argv(session, text, `*`, home='', binary='crowsnest')
 
 The command a watch runs at each tick.
 
@@ -349,7 +349,7 @@ account the session lives in: a scheduled run gets no `CLAUDE_CONFIG_DIR`.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
-### crowsnest.standing.watch_of(shown, , runs=None, now=None)
+### crowsnest.standing.watch_of(shown, `*`, runs=None, now=None)
 
 A watch’s row from whenthen’s `show` of one job, or `None` if not a watch.
 
@@ -358,7 +358,7 @@ A watch’s row from whenthen’s `show` of one job, or `None` if not a watch.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.standing.watches(, session=None, scheduler=None, now=None)
+### crowsnest.standing.watches(`*`, session=None, scheduler=None, now=None)
 
 Every standing watch whenthen keeps on this machine, overdue first.
 
