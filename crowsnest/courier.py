@@ -486,9 +486,10 @@ ACTION_MARKER = "courier.json"
 
 #: How old that file may be before ``intent hold`` takes it that no courier carries the
 #: store.
-ACTION_MARKER_MAX_AGE_S = 600.0
+ACTION_MARKER_MAX_AGE_S = 180.0
 
-#: How old a key file must be before a tick removes it for having no card waiting.
+#: How old a key file (or a temp file left by an interrupted write) must be before a
+#: tick may remove it.
 ACTION_KEY_SWEEP_AGE_S = 300.0
 
 #: An approved action's answer until its command has finished.
@@ -646,23 +647,32 @@ def drop_action_key(store: str | Path, intent: str) -> None:
 
 def sweep_action_keys(
     store: str | Path,
-    waits: Callable[[str], bool],
+    settled: Callable[[str], bool],
     *,
     age: float = ACTION_KEY_SWEEP_AGE_S,
+    stale: float,
 ) -> int:
-    """Remove the key files of ``store`` older than ``age`` seconds whose action
-    ``waits(id)`` says is not waiting (or approved and not yet finished); how many."""
+    """Remove from ``store``'s key folder the key files older than ``age`` seconds whose
+    action ``settled(id)`` says is settled (its document present, readable and done or
+    failed), the key files older than ``stale`` seconds whatever their document says
+    (a missing or unreadable document alone never removes a key), and the temp files
+    of interrupted writes older than ``age``; how many."""
     folder = action_keys_dir(store)
     if not folder.is_dir():
         return 0
     gone = 0
     for path in folder.iterdir():
         try:
-            old = time.time() - path.stat().st_mtime > age
+            old = time.time() - path.stat().st_mtime
         except OSError:
             continue
-        if ACTION_ID.match(path.name) and old and not waits(path.name):
-            drop_action_key(store, path.name)
+        name = path.name
+        if ACTION_ID.match(name):
+            if old > age and (old > stale or settled(name)):
+                drop_action_key(store, name)
+                gone += 1
+        elif name.startswith(".") and name.endswith(".tmp") and old > age:
+            path.unlink(missing_ok=True)
             gone += 1
     return gone
 
@@ -685,6 +695,11 @@ def mark_courier(
     _write_whole(_keys_folder(store) / ACTION_MARKER, json.dumps(body, sort_keys=True))
 
 
+def forget_courier(store: str | Path) -> None:
+    """Say no courier carries ``store`` with actions any more (its config has none)."""
+    (action_keys_dir(store) / ACTION_MARKER).unlink(missing_ok=True)
+
+
 def check_courier(store: str | Path, name: str, *, now: datetime) -> None:
     """Raise :class:`ValueError` unless a courier carries ``store`` with the action
     ``name`` and can run its command: what ``intent hold`` asks before it queues."""
@@ -698,8 +713,11 @@ def check_courier(store: str | Path, name: str, *, now: datetime) -> None:
         raise ValueError(NO_COURIER) from None
     if at is None or not isinstance(names, dict):
         raise ValueError(NO_COURIER)
-    if (now - at).total_seconds() > ACTION_MARKER_MAX_AGE_S:
-        raise ValueError(NO_COURIER)
+    seen = (now - at).total_seconds()
+    if seen > ACTION_MARKER_MAX_AGE_S:
+        raise ValueError(
+            NO_COURIER.replace(":", f" (last seen {round(seen / 60)} min ago):", 1)
+        )
     if name not in names:
         raise ValueError(f"the courier carrying this store has no action {name}")
     if names[name] is not True:
@@ -712,12 +730,24 @@ def check_courier(store: str | Path, name: str, *, now: datetime) -> None:
 def run_alive(pid: Any, start: Any) -> bool:
     """Whether the process ``pid`` that started at ``start``
     (:func:`crowsnest.memory.dflt_started`) is still alive: a pid the system has since
-    given to another process has another start, and is not it."""
+    given to another process has another start, and is not it. When its start could
+    not be read (``start`` empty), whether the pid exists: in doubt a run is waited for
+    (up to :data:`ACTION_ORPHAN_WAIT_S`), never run beside."""
+    import os
+
     from crowsnest.memory import dflt_started
 
-    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 1 or not start:
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 1:
         return False
-    return dflt_started(pid) == start
+    if start:
+        return dflt_started(pid) == start
+    try:
+        os.kill(pid, 0)
+    except PermissionError:
+        return True  # it exists, another user's
+    except OSError:
+        return False
+    return True
 
 
 def _kill_group(pgid: int, *, grace: float = ACTION_GRACE_S) -> None:
@@ -829,20 +859,24 @@ def _line_of(text: Any, *, first: bool = False) -> str:
 
 
 def leaks_key(text: str, key: str, *, run: int = KEY_RUN) -> bool:
-    """Whether ``text`` holds ``run`` or more consecutive characters of ``key`` (the
-    whole key when it is shorter), compared case-insensitively on letters and digits
-    only, so a key printed in spaced or dashed groups is caught too.
+    """Whether ``text`` holds ``run`` or more consecutive characters of the secret part
+    of ``key`` (what follows its last ``:``, or the whole key without one; all of it
+    when it is shorter), compared case-insensitively on letters and digits only, so a
+    key printed in spaced or dashed groups is caught too, and an id or a date shared
+    with the key's first part is not.
 
-    >>> leaks_key('released D7:ABABAB', 'd7:abababab'), leaks_key('released 7', 'd7:abababab')
+    >>> leaks_key('released ABABABAB', 'd7:abababab'), leaks_key('released 7', 'd7:abababab')
     (True, False)
     >>> leaks_key('key: ab12 ab12-ab12', 'd7:ab12ab12ab12')
     True
+    >>> leaks_key('posted for 2026-02-01', '2026-02-01:9f8e7d6c5b4a')
+    False
     """
 
     def bare(s: str) -> str:
         return "".join(c for c in s if c.isalnum()).casefold()
 
-    text, key = bare(text), bare(key)
+    text, key = bare(text), bare(key.rsplit(":", 1)[-1])
     n = min(run, len(key))
     return bool(n) and any(key[i : i + n] in text for i in range(len(key) - n + 1))
 
@@ -1360,7 +1394,8 @@ def tick(
       document, the mirror, this state, a log line or a push, only in the store's key
       folder (:func:`action_keys_dir`, under the home folder), read when the command runs
       and removed once the action is settled for good; each tick removes any key file
-      older than :data:`ACTION_KEY_SWEEP_AGE_S` whose action is not waiting. An action
+      older than :data:`ACTION_KEY_SWEEP_AGE_S` whose document is here and settled, or
+      older than the approval window plus :data:`ACTION_ORPHAN_WAIT_S` whatever it says. An action
       whose name this courier has no command for, whose key is not in that folder, or
       whose id is not the one its name and key give, is settled ``failed`` and never
       held. Only the page may withdraw one. On an approve that passes every proof a
@@ -1374,11 +1409,13 @@ def tick(
       :data:`EX_TEMPFAIL` (75) means busy or temporary, outcome unknown; any other exit
       settles it ``failed``: that is the tool's answer, and final. A run whose outcome
       cannot be known (a timeout, exit 75, a command that could not start, a courier
-      that stopped mid-run) is started again on a later tick, at most
+      that stopped mid-run) is started again on a later tick, no sooner than
+      ``action_timeout`` after the previous start, at most
       :data:`ACTION_ATTEMPTS` times in all, then settled failed (:data:`ACTION_UNKNOWN`).
       A run is recorded as ``running`` in this state before it starts, then with its
       process's pid and start time: while that process lives (that pid with that start,
-      so a reused pid is never taken for it) no tick starts another, however old it is,
+      so a reused pid is never taken for it; that pid at all when its start could not be
+      read) no tick starts another, however old it is,
       up to :data:`ACTION_ORPHAN_WAIT_S`, after which the action is settled failed
       (:data:`ACTION_UNKNOWN`). A tick signals only the process group it started itself
       in that call (on its own timeout), never one recorded by an earlier tick. A
@@ -2371,6 +2408,9 @@ def tick(
         tries = entry["tries"] if entry is not None else 0
         if tries >= ACTION_ATTEMPTS:
             return finish(intent, doc, path, "failed", ACTION_UNKNOWN)
+        last = _moment(entry["at"]) if entry is not None else None
+        if last is not None and (now - last).total_seconds() < action_timeout:
+            return approved_says(doc, path, ACTION_SOON)  # a retry waits its turn
         if spent_on_actions[0] >= ACTION_TICK_BUDGET_S:
             return approved_says(doc, path, ACTION_SOON)  # this tick's time is spent
         running[intent] = {"at": stamp, "pid": None, "start": "", "tries": tries + 1}
@@ -3070,21 +3110,23 @@ def tick(
             )
             summary["skipped"] += 1
 
-    def key_waits(intent: str) -> bool:
-        # Whether the action ``intent`` still waits for a tap, or for its run.
+    def key_settled(intent: str) -> bool:
+        # Whether the action ``intent``'s document is here, readable, and settled.
         doc = index.get(intent)
         return (
             isinstance(doc, dict)
             and doc.get("kind") == ACTION
-            and doc.get("status", "queued") in ("queued", "handed")
+            and doc.get("status") in ("done", "failed")
         )
 
     try:
-        if (
-            actions
-        ):  # so ``intent hold`` knows a courier carries this store, and with what
+        # so ``intent hold`` knows whether a courier carries this store, and with what
+        if actions:
             mark_courier(remote, actions, now=now)
-        sweep_action_keys(remote, key_waits)  # no key outlives its card
+        else:
+            forget_courier(remote)
+        stale = approve_hold.total_seconds() + ACTION_ORPHAN_WAIT_S
+        sweep_action_keys(remote, key_settled, stale=stale)  # no key outlives its card
     except OSError as exc:
         from crowsnest.hook import log_failure
 

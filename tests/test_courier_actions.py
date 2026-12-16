@@ -290,9 +290,9 @@ def test_hold_needs_a_courier_here_that_carries_the_store_with_that_action(remot
     with pytest.raises(ValueError, match="no courier on this machine is carrying"):
         intents.hold_action("post", KEY, TEXT, store=remote, now=NOW)  # no marker
     courier.mark_courier(remote, ACTIONS, now=NOW - timedelta(minutes=11))
-    with pytest.raises(ValueError, match="no courier on this machine is carrying"):
+    with pytest.raises(ValueError, match=r"carrying .* \(last seen 11 min ago\)"):
         intents.hold_action("post", KEY, TEXT, store=remote, now=NOW)  # stale
-    courier.mark_courier(remote, ACTIONS, now=NOW - timedelta(minutes=9))
+    courier.mark_courier(remote, ACTIONS, now=NOW - timedelta(minutes=2))
     with pytest.raises(
         ValueError, match="the courier carrying this store has no action mail"
     ):
@@ -302,7 +302,7 @@ def test_hold_needs_a_courier_here_that_carries_the_store_with_that_action(remot
         intents.hold_action("post", KEY, TEXT, store=remote, now=NOW)
     assert not (remote / "intents").exists() or not list((remote / "intents").iterdir())
     assert [p.name for p in _keys(remote).iterdir()] == [courier.ACTION_MARKER]
-    courier.mark_courier(remote, ACTIONS, now=NOW - timedelta(minutes=9))
+    courier.mark_courier(remote, ACTIONS, now=NOW - timedelta(minutes=2))
     assert (
         intents.hold_action("post", KEY, TEXT, store=remote, now=NOW)["status"]
         == "queued"
@@ -411,7 +411,7 @@ def test_the_cli_without_a_page_prints_the_id_twice(
     "marker, args, said",
     [
         (None, ("post", KEY), "no courier on this machine is carrying this store"),
-        (11, ("post", KEY), "no courier on this machine is carrying this store"),
+        (4, ("post", KEY), "with actions (last seen 4 min ago): nothing was queued"),
         (0, ("mail", KEY), "the courier carrying this store has no action mail"),
         (0, ("post", "a b"), "an action's key is"),
     ],
@@ -1027,19 +1027,46 @@ def test_exit_75_is_retried_then_settled_as_unknown(remote, tmp_path):
     assert doc["status"] == "failed" and doc["answer"] == courier.ACTION_UNKNOWN
 
 
-def test_each_tick_removes_the_key_files_no_card_waits_for(remote, tmp_path):
+def _age(path, seconds):
+    then = time.time() - seconds
+    os.utime(path, (then, then))
+
+
+def test_the_sweep_never_takes_a_waiting_cards_key(remote, tmp_path):
     waiting, _ = _held(remote, tmp_path)
-    stray = intents.action_id("post", "never-queued")
-    fresh = intents.action_id("post", "just-written")
-    for intent in (stray, fresh):
+    settled = _hold(remote, key="draft-9")["id"]
+    _tick(remote, tmp_path)
+    _tap(remote, "tap9", settled, kind="decline")
+    _tick(remote, tmp_path)
+    assert read(remote, "intents", settled)["status"] == "failed"
+    courier.save_action_key(remote, settled, "draft-9")  # as if left behind
+    missing = intents.action_id("post", "its-document-is-gone")
+    unreadable = intents.action_id("post", "its-document-is-garbled")
+    lost = intents.action_id("post", "a-day-and-more-ago")
+    for intent in (missing, unreadable, lost):
         courier.save_action_key(remote, intent, "k-1")
-    old = time.time() - courier.ACTION_KEY_SWEEP_AGE_S - 60
-    for intent in (waiting, stray):
-        os.utime(_keys(remote) / intent, (old, old))
+    put(remote, "intents", unreadable, {"kind": "action"})
+    (remote / "intents" / f"{unreadable}.json").write_text("{not json")
+    tmp = _keys(remote) / f".{missing}.0a1b2c3d.tmp"
+    tmp.write_text("k-1")
+    for intent in (waiting, settled, missing, unreadable):
+        _age(_keys(remote) / intent, courier.ACTION_KEY_SWEEP_AGE_S + 60)
+    _age(tmp, courier.ACTION_KEY_SWEEP_AGE_S + 60)
+    window = courier.DFLT_APPROVE_HOLD.total_seconds() + courier.ACTION_ORPHAN_WAIT_S
+    _age(_keys(remote) / lost, window + 60)
     _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
-    assert (_keys(remote) / waiting).exists()  # its card waits
-    assert (_keys(remote) / fresh).exists()  # too fresh to tell
-    assert not (_keys(remote) / stray).exists()  # no card: gone
+    names = {p.name for p in _keys(remote).iterdir()}
+    assert {waiting, missing, unreadable} <= names  # a card waits, or may: kept
+    assert settled not in names and lost not in names and tmp.name not in names
+
+
+def test_a_tick_without_actions_says_no_courier_carries_the_store(remote, tmp_path):
+    _tick(remote, tmp_path)
+    assert (_keys(remote) / courier.ACTION_MARKER).exists()
+    _tick(remote, tmp_path, actions={}, page_key="")
+    assert not (_keys(remote) / courier.ACTION_MARKER).exists()
+    with pytest.raises(ValueError, match="no courier on this machine is carrying"):
+        intents.hold_action("post", KEY, TEXT, store=remote, now=NOW)
 
 
 def test_hold_removes_the_key_it_wrote_when_the_document_cannot_be_saved(
@@ -1057,3 +1084,45 @@ def test_hold_removes_the_key_it_wrote_when_the_document_cannot_be_saved(
 def test_action_timeout_is_capped_at_the_ticks_time_for_actions(remote, tmp_path):
     with pytest.raises(ValueError, match="at most 120 seconds"):
         _tick(remote, tmp_path, action_timeout=courier.ACTION_TICK_BUDGET_S + 1)
+
+
+def test_a_retry_waits_action_timeout_after_the_previous_start(remote, tmp_path):
+    runner = Runner(code=courier.EX_TEMPFAIL, err="busy")
+    intent = _approved(remote, tmp_path, runner)  # first start at NOW
+    _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(seconds=30))
+    assert len(runner.calls) == 1  # too soon: not started again
+    assert read(remote, "intents", intent)["answer"] == courier.ACTION_SOON
+    _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(seconds=60))
+    assert len(runner.calls) == 2
+
+
+@needs_posix
+def test_a_run_whose_start_time_could_not_be_read_is_still_waited_for(remote, tmp_path):
+    alive = subprocess.Popen(["sleep", "30"], start_new_session=True)
+    try:
+        intent = _died_mid_run(remote, tmp_path, alive.pid, start="")
+        runner = Runner()
+        _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(minutes=5))
+        assert runner.calls == [] and alive.poll() is None
+        assert read(remote, "intents", intent)["answer"] == courier.ACTION_RUNNING
+        _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(minutes=61))
+        doc = read(remote, "intents", intent)
+        assert doc["status"] == "failed" and doc["answer"] == courier.ACTION_UNKNOWN
+        assert runner.calls == [] and alive.poll() is None
+    finally:
+        alive.kill()
+        alive.wait()
+
+
+@pytest.mark.parametrize(
+    "line, key, leaks",
+    [
+        ("posted for 2026-02-01", "2026-02-01:9f8e7d6c5b4a", False),
+        ("posted draft d7-1234567890", "d7-1234567890:9f8e7d6c5b4a", False),
+        ("bad 9F8E 7D6C 5B4A", "2026-02-01:9f8e7d6c5b4a", True),
+        ("bad 9f8e7d6c5b4a", "9f8e7d6c5b4a", True),
+    ],
+)
+def test_redaction_compares_against_the_secret_part_of_the_key(line, key, leaks):
+    assert courier.leaks_key(line, key) is leaks
+    assert (courier.said_by_command(line, key) == "") is leaks
