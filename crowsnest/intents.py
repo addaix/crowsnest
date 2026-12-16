@@ -279,6 +279,8 @@ def hold_action(
     """
     from crowsnest import courier as _courier
 
+    if not _courier.actions_supported():
+        raise ValueError(_courier.ACTIONS_POSIX_ONLY)
     if not isinstance(name, str) or not ACTION_NAME.match(name):
         raise ValueError(
             f"an action's name is a-z, 0-9, _ or -, starting with a letter, not {name!r}"

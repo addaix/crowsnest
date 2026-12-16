@@ -677,7 +677,7 @@ The page's own messages (`console`) are never limited. Until you set one, a sour
 
 ### Held actions: another tool's hold, approved on the page
 
-Another tool on the machine sometimes holds something for you, for example a post it will not publish until you say yes. Name the command it runs once you approve, by absolute path, in your config file:
+Another tool on the machine sometimes holds something for you, for example a post it will not publish until you say yes. Held actions run on Linux and macOS only: on Windows `[courier.actions]` is a config error and `intent hold` refuses. Name the command it runs once you approve, by absolute path, in your config file:
 
 ```toml
 [courier]

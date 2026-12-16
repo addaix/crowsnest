@@ -1339,12 +1339,16 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
                 f"{config_path(path)}: [{COURIER_KEY}] deliver_command "
                 f"{got.deliver_command!r} is not a command: a bare name or an absolute path"
             )
-    from crowsnest.courier import check_actions
+    from crowsnest import courier as _courier
 
     try:
-        actions = check_actions(got.actions)
+        actions = _courier.check_actions(got.actions)
     except (TypeError, ValueError) as exc:
         raise ValueError(f"{config_path(path)}: [{COURIER_KEY}] {exc}") from None
+    if actions and not _courier.actions_supported():
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}.actions]: {_courier.ACTIONS_POSIX_ONLY}"
+        )
     if actions and not got.page_key:
         raise ValueError(
             f"{config_path(path)}: [{COURIER_KEY}.actions] needs [{COURIER_KEY}] page_key: "

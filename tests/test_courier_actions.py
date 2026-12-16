@@ -40,6 +40,11 @@ from crowsnest.config import courier_settings
 
 pytest.importorskip("cryptography")
 
+# Held actions are POSIX-only (refused on Windows: tests/test_courier_actions_windows.py)
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32", reason="held actions are POSIX-only"
+)
+
 from crowsnest import ownermark  # after the skip: it needs cryptography
 
 PRIVATE, PUBLIC = ownermark.new_key()

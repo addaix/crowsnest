@@ -49,7 +49,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from functools import wraps
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
@@ -538,6 +538,21 @@ Copy = Callable[[str, str, str], None]
 RunAction = Callable[..., Any]
 
 
+#: Why held actions are refused on Windows: they rest on POSIX process groups, process
+#: start times and file modes.
+ACTIONS_POSIX_ONLY = (
+    "held actions run on Linux and macOS only (they rest on POSIX process groups and "
+    "file modes), not on Windows"
+)
+
+
+def actions_supported() -> bool:
+    """Whether held actions can run here: not on Windows (:data:`ACTIONS_POSIX_ONLY`)."""
+    import sys
+
+    return sys.platform != "win32"
+
+
 def check_actions(table: Any) -> dict[str, tuple[str, ...]]:
     """``[courier.actions]`` checked: each name (:data:`ACTION_NAME`) to its command, an
     absolute path (a courier under a timer has no shell's ``PATH``), and its arguments,
@@ -567,7 +582,7 @@ def check_actions(table: Any) -> dict[str, tuple[str, ...]]:
                 f"actions {name} is a non-empty list of non-empty strings (the command "
                 f"and its arguments), not {argv!r}"
             )
-        if not Path(argv[0]).is_absolute():
+        if not PurePosixPath(argv[0]).is_absolute():
             raise ValueError(
                 f"actions {name}: the command {argv[0]!r} must be an absolute path (the "
                 "courier runs under a timer, whose PATH is not a shell's)"
@@ -1380,7 +1395,8 @@ def tick(
       and what was meant for it goes to the watching session. Only this machine's
       configuration names a host; no document can.
     - ``actions`` (``[courier.actions]``, :func:`check_actions`) maps a name to a command
-      and its arguments: **held actions**. They need ``page_key``: without the page's
+      and its arguments: **held actions**, on Linux and macOS only (refused on Windows,
+      :data:`ACTIONS_POSIX_ONLY`). They need ``page_key``: without the page's
       mark an approve is taken on its ``source`` field, which any local process can
       write. At each tick the courier says, in the store's key folder
       (:func:`mark_courier`), which actions it carries, so ``intent hold`` refuses when no
@@ -1470,6 +1486,8 @@ def tick(
         raise TypeError("limiter holds rules: callables (source, queue, ledger)")
     burst_table = _burst_table(burst)
     actions = check_actions(actions or {})
+    if actions and not actions_supported():
+        raise ValueError(ACTIONS_POSIX_ONLY)
     if actions and not page_key:
         raise ValueError(
             "held actions need page_key: without the page's mark an approve is taken on "
