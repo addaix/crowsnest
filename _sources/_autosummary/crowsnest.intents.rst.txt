@@ -12,6 +12,7 @@ crowsnest.intents
       STATUSES
       LIMITS_DOC
       BATCH_LEFT
+      ACTION_SOURCE
       MARK
       HELD_FIELDS
    
@@ -19,6 +20,7 @@ crowsnest.intents
 
    .. autosummary::
    
+      action_id
       approval_link
       approvals
       approvals_in_force
@@ -26,6 +28,7 @@ crowsnest.intents
       budget_line
       bursts_in_force
       held
+      hold_action
       keyed_id
       limit
       limit_text
@@ -37,4 +40,10 @@ crowsnest.intents
       short_id
       status
       withdraw
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+   
+      ActionTextDiffers
    

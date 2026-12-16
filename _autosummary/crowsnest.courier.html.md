@@ -28,7 +28,13 @@ collection moves between two roots, `(src, dst, collection) -> None`, newer wins
 [`crowsnest.publish`](crowsnest.publish.html.md#module-crowsnest.publish) sends the page), [`dir_copy()`](#crowsnest.courier.dir_copy) for a directory.
 
 An `answer` is a line this module wrote or one a session wrote through [`answer()`](#crowsnest.courier.answer),
-never a command’s output: the page shows it to whoever can open it.
+never a command’s output: the page shows it to whoever can open it. One exception, held
+actions ([`tick()`](#crowsnest.courier.tick), `actions`): the answer of a command the owner configured and
+approved carries one line of what it printed (the first of its stdout when it succeeded,
+the last of its stderr, else the first of its stdout, when it failed), stripped of
+control, format and private-use characters, sanitised and clipped as every answer is, and
+replaced whole by `done` / `the action failed (exit N)` when it holds a run of
+`KEY_RUN` or more characters of the action’s key, in any case.
 
 ### Module Attributes
 
@@ -102,7 +108,7 @@ pull, and a push makes it, with every directory above it.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.courier.tick(remote, `*`, mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), owner_keys=None, page_key='', mark_destination='', screen=None, burst=0, limiter=(), deliver_hosts=None, deliver_command='crowsnest', started=None)
+### crowsnest.courier.tick(remote, `*`, mirror=None, copy=None, home=None, all_homes=False, config=None, store=None, events_path=None, now=None, recap=None, live=None, deliver_intents=False, deliver_sources=('console',), watcher=(), lookouts=None, hold=datetime.timedelta(seconds=3600), find=None, deliver=None, record=None, approve_sources=(), approve_hold=datetime.timedelta(seconds=43200), announce=None, approve_url='', approve_reveal=False, owner_sources=(), owner_keys=None, page_key='', mark_destination='', screen=None, burst=0, limiter=(), deliver_hosts=None, deliver_command='crowsnest', started=None, actions=None, run_action=None, action_timeout=60.0)
 
 Carry the console store at `remote` both ways once; the summary of what moved.
 
@@ -209,6 +215,77 @@ unless the config file’s `[courier]` table turns them on (read by
   records. Empty (the default): a session on another machine is refused, as before,
   and what was meant for it goes to the watching session. Only this machine’s
   configuration names a host; no document can.
+- `actions` (`[courier.actions]`, `check_actions()`) maps a name to a command
+  and its arguments: **held actions**, on Linux and macOS only (refused on Windows,
+  `ACTIONS_POSIX_ONLY`). They need `page_key`: without the page’s
+  > mark an approve is taken on its `source` field, which any local process can
+  > write. At each tick the courier says, in the store’s key folder
+  > (`mark_courier()`), which actions it carries, so `intent hold` refuses when no
+  > courier here carries the store with that action. A `kind: action` document
+  > ([`crowsnest.intents.hold_action()`](crowsnest.intents.html.md#crowsnest.intents.hold_action)) names one of these names, never a command,
+  > and is always held for the owner’s tap at the next tick, with its text as written
+  > (through `shown_text()`, which keeps line breaks), the push titled
+
+  `ACTION_TITLE` and never carrying the text, whatever `approve_reveal` says.
+
+  It meets no screen, limiter or rate limit and counts against no source’s hour.
+  Its **key** is a secret (whoever holds it can make the tool act): it is never in a
+  document, the mirror, this state, a log line or a push, only in the store’s key
+  folder (`action_keys_dir()`, under the home folder), read when the command runs
+  and removed once the action is settled for good; each tick removes any key file
+  older than `ACTION_KEY_SWEEP_AGE_S` whose document is here and settled, or
+  older than the approval window plus `ACTION_ORPHAN_WAIT_S` whatever it says. An action
+  whose name this courier has no command for, whose key is not in that folder, or
+  whose id is not the one its name and key give, is settled `failed` and never
+  held. Only the page may withdraw one. On an approve that passes every proof a
+  message’s does (the page’s mark, pending, not expired, the same text), its answer
+  reads `ACTION_SOON` (then `ACTION_RUNNING` while an earlier run lives)
+  and the courier runs `run_action` (default `run_command()`) after the tick’s
+  messages, while the tick has spent less than `ACTION_TICK_BUDGET_S` seconds
+  on actions: the command with the key as its last argument and the approved text on
+  stdin, no shell, in a process group of its own killed after `action_timeout`
+  seconds (at most `ACTION_TICK_BUDGET_S`). Exit 0 settles it `done`; exit
+  `EX_TEMPFAIL` (75) means busy or temporary, outcome unknown; any other exit
+  > settles it `failed`: that is the tool’s answer, and final. A run whose outcome
+  > cannot be known (a timeout, exit 75, a command that could not start, a courier
+  > that stopped mid-run) is started again on a later tick, no sooner than
+  > `action_timeout` after the previous start, at most
+
+  `ACTION_ATTEMPTS` times in all, then settled failed (`ACTION_UNKNOWN`).
+
+  A run is recorded as `running` in this state before it starts, then with its
+  process’s pid and start time: while that process lives (that pid with that start,
+  so a reused pid is never taken for it; that pid at all when its start could not be
+  read) no tick starts another, however old it is,
+  up to `ACTION_ORPHAN_WAIT_S`, after which the action is settled failed
+  (`ACTION_UNKNOWN`). A tick signals only the process group it started itself
+  in that call (on its own timeout), never one recorded by an earlier tick. A
+  decline, an expiry or a withdrawal runs nothing.
+  **What a command printed** is the one exception to “an answer is never a command’s
+  output”: the first non-empty line of its stdout (done), or the last non-empty line
+  of its stderr, else the first of its stdout (failed), stripped of control, format
+  and private-use characters, sanitised and clipped as every answer is, and dropped
+  whole (the answer reads `done` / `the action failed (exit N)`) when, compared on
+  letters and digits only and in any case, it holds `KEY_RUN` or more
+  consecutive characters of the key.
+  **The command’s contract**: the key is its last argument; the text on stdin is
+  the text the owner approved, as the card showed it (normalised by
+  `shown_text()`), so a tool must not compare it byte for byte with its own copy;
+  > exit 0 means done, and its first output line is shown on the page; exit 75 means
+  > “busy or temporary”: a tool that finds its own per-key lock held either waits or
+  > exits 75, and any other non-zero exit is its final answer; it runs as the courier’s
+  > user, with the courier’s environment and no shell; it must be idempotent for a
+  > key, and safe under two calls at once with one key (its own per-key lock), because
+  > a run whose outcome was not recorded is started again once the earlier process is
+  > gone. A run whose outcome was recorded is never started again. Losing the courier’s
+  > state allows a replay of an approve inside its mark’s day, as for messages; the
+  > command’s idempotence is what bounds it. The key is an argument of `intent hold`
+  > and of the command, so other processes of the same user can see it while those
+  > run: this protects against callers confined to a tool surface, not against local
+  > processes of the same user (as for marks). A name maps to a command only in this
+  > machine’s config, never in a document; [`crowsnest.intents.put()`](crowsnest.intents.html.md#crowsnest.intents.put) (what a
+  > confined connector calls) can write neither an `action` nor an `approve`;
+  > nothing runs without an approve.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
