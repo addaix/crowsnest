@@ -1847,6 +1847,61 @@ def intent_put(
     return put["id"] + tail
 
 
+#: The exit codes of ``intent hold`` besides 0 (a card waits for this key with this text)
+#: and 2 (refused, no card): already settled, whatever the text; a card waits for this
+#: key with another text, and nothing was changed.
+EX_SETTLED = 3
+EX_OTHER_TEXT = 4
+
+
+def intent_hold(name: str, key: str, *, store: str | None = None, json: bool = False):
+    """Hold an action for the owner's Approve on the crowsnest page; prints its link.
+
+    NAME is one of the actions the courier carrying the store on this machine runs (it
+    says which at each tick; `[courier.actions]` in its config, each a name and a
+    command); KEY is what it is about, the command's last argument, and a secret: it is
+    kept in a folder under your home folder, never in the store (so the store and the
+    courier must be on this machine). The text the owner reads, and the command gets on
+    stdin, is read from stdin. The first line printed is the approval's link
+    (`[courier] approve_url`), or the id when no page is named; the second is the id.
+    Exit 0: a card waits for this key with this text (new, or the one already held).
+    Exit 3: that action is already settled, whatever the text: one line, `already
+    STATUS: ANSWER`. Exit 4: a card waits for this key with another text; nothing was
+    changed. Exit 2: refused (no courier here carries the store with that action, a bad
+    name or key, no text); no card. `--json` prints `{"id", "link", "reused",
+    "status"}`. `intent status ID` says what became of it.
+    """
+    from crowsnest.intents import ActionTextDiffers
+
+    try:
+        got = tools.intent_hold(name, key, _intent_text(), store=store)
+    except ActionTextDiffers as exc:
+        print(f"crowsnest: {exc}", file=sys.stderr)
+        raise SystemExit(EX_OTHER_TEXT) from None
+    status = got["status"]
+    if json:
+        print(
+            _json.dumps(
+                {
+                    "id": got["id"],
+                    "link": got["link"],
+                    "reused": got["reused"],
+                    "status": status,
+                },
+                ensure_ascii=False,
+            )
+        )
+    elif status in ("done", "failed"):
+        said = tools.intent_status(got["id"], store=store)["answer"]
+        print(f"already {status}: {said}")
+    else:
+        if got["reused"]:
+            print(f"crowsnest: already held as {got['id']}; nothing new", file=sys.stderr)
+        print(f"{got['link'] or got['id']}\n{got['id']}")
+    if status in ("done", "failed"):
+        raise SystemExit(EX_SETTLED)
+
+
 def _held_here(source: str, store: str | None = None) -> bool:
     """Whether ``source``'s messages wait for the owner's tap: what the courier carrying
     the store last published (``approve_sources``), else this machine's own ``[courier]
@@ -1895,10 +1950,12 @@ def intent_held(*, store: str | None = None, json: bool = False):
     """The approvals waiting: messages held for the owner's Approve or Decline on the page.
 
     Newest first, one line each: `ID  HH:MM UTC  to SESSION  (KIND, from SOURCE): TEXT`
-    (the text on one line, its first 100 characters), and under it, when the config
+    (the text on one line, its first 100 characters; a held action says `action NAME`
+    where a message says `to SESSION`), and under it, when the config
     names the page (`[courier] approve_url`), that approval's link, to show and never to
     read aloud. `--json` prints the list, each `{id, short, kind, session, home, text,
-    source, asked_at, expires_at, link}`. `no approvals waiting` when there are none.
+    source, asked_at, expires_at, link, action}`. `no approvals waiting` when there are
+    none.
     Nothing is sent or changed: only the owner's tap in Approvals on the page, behind
     their login, decides. `crowsnest intent approvals` is the same command.
     """
@@ -1908,8 +1965,9 @@ def intent_held(*, store: str | None = None, json: bool = False):
     if not rows:
         return _words.waiting(0).lower()
     return "\n".join(
-        f"{r['id']}  {r['asked_at'][11:16]} UTC  to {r['session']}  "
-        f"({r['kind']}, from {r['source'] or 'unknown'}): "
+        f"{r['id']}  {r['asked_at'][11:16]} UTC  "
+        + (f"action {r['action']}" if r.get("action") else f"to {r['session']}")
+        + f"  ({r['kind']}, from {r['source'] or 'unknown'}): "
         f"{' '.join(r['text'].split())[:100]}" + (f"\n  {r['link']}" if r["link"] else "")
         for r in reversed(rows)
     )
@@ -4449,6 +4507,7 @@ _groups = {
         "approvals": intent_held,
         "queued": intent_queued,
         "limit": intent_limit,
+        "hold": intent_hold,
         "put": intent_put,
         "mark": intent_mark,
         "mark-key": intent_mark_key,

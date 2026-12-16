@@ -431,3 +431,61 @@ def test_copy_link_gives_the_address_of_that_approval(served):
     page.get_by_role("button", name="Copy link").tap()
     expect(page.get_by_role("button", name="Link copied")).to_have_count(1)
     assert page.evaluate("window.copied") == f"{ORIGIN}/#approvals/{name}"
+
+
+def test_a_held_action_is_a_card_named_for_its_action_and_approved_as_any(served):
+    """A held action (``crowsnest intent hold``) reaches no session: its card says which
+    action it is, shows its text, and Approve writes the same tap as for a message."""
+    name = "action-8f468501e3428eb7b447db66d4a673c2"
+    served.store.docs[name] = held(
+        "Publish the draft about tides.",
+        kind="action",
+        session="",
+        home="",
+        source="action",
+        action={"name": "post"},
+    )
+    page = served("#lens=approvals")
+    card = page.locator(f"[id='approval-{name}']")
+    expect(card).to_contain_text("Held action: post")
+    expect(card).to_contain_text("Publish the draft about tides.")
+    card.get_by_role("button", name="Approve").tap()
+    expect(card).to_contain_text("Approved. It runs within a minute.")
+    assert served.store.added == [
+        {
+            "kind": "approve",
+            "of": name,
+            "session": "",
+            "home": "",
+            "text": "Publish the draft about tides.",
+            "at": served.store.added[0]["at"],
+            "status": "queued",
+            "source": "console",
+        }
+    ]
+
+
+def test_a_settled_action_says_nothing_was_run(served):
+    name = "action-0123456789abcdef0123456789abcdef"
+    for state in ("declined", "withdrawn", "expired"):
+        served.store.docs[name] = held(
+            "Publish the draft about tides.",
+            kind="action",
+            session="",
+            home="",
+            source="action",
+            action={"name": "post"},
+            status="failed",
+            delivery=state,
+            approval={
+                "state": state,
+                "asked_at": "2026-01-01T11:14:00Z",
+                "expires_at": "2026-01-01T12:14:00Z",
+                "decided_at": "2026-01-01T11:20:00Z",
+            },
+        )
+        page = served("#approvals/" + name)
+        note = page.locator(".ap-note")
+        expect(note).to_contain_text("nothing was run")
+        assert "nothing was sent" not in note.inner_text()
+        page.close()

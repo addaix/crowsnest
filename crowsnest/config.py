@@ -1095,6 +1095,15 @@ class CourierSettings:
     #: when the store holds something new, else about once a minute. ``0``: off, one tick
     #: per call, as a scheduler runs it.
     every: float = 0.0
+    #: Held actions (``[courier.actions]``): a name to the command and arguments the
+    #: courier runs, with the key added last and the text on stdin, when the owner
+    #: approves an ``action`` held under that name (:func:`crowsnest.intents.hold_action`).
+    #: Only this table names a command; a document names only one of its names. Empty
+    #: (the default): no action can be held or run.
+    actions: dict = field(default_factory=dict)
+    #: Seconds an approved action's command may run before its process group is killed
+    #: (and its outcome, unknown, is tried again on a later tick).
+    action_timeout: float = 60.0
 
 
 #: The config table holding ``crowsnest watch``'s selection (#141).
@@ -1182,6 +1191,11 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         deliver_hosts = {}       # e.g. {server = "ssh-alias"}: remote homes reached (#284)
         deliver_command = "crowsnest"   # the far side's, a bare name or an absolute path
         every = 10               # seconds: run `crowsnest courier` as one long job (#328)
+
+        action_timeout = 60      # seconds a held action's command may run, at most 120
+
+        [courier.actions]        # held actions: run only on the owner's Approve; needs page_key
+        post = ["/usr/local/bin/sometool", "release"]   # runs it with KEY last, text on stdin
 
     Delivery and recording are off by default, so a table that says only ``remote``
     behaves as it did before they existed. ``deliver_sources`` names sources as
@@ -1325,6 +1339,30 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
                 f"{config_path(path)}: [{COURIER_KEY}] deliver_command "
                 f"{got.deliver_command!r} is not a command: a bare name or an absolute path"
             )
+    from crowsnest import courier as _courier
+
+    try:
+        actions = _courier.check_actions(got.actions)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{config_path(path)}: [{COURIER_KEY}] {exc}") from None
+    if actions and not _courier.actions_supported():
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}.actions]: {_courier.ACTIONS_POSIX_ONLY}"
+        )
+    if actions and not got.page_key:
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}.actions] needs [{COURIER_KEY}] page_key: "
+            "without the page's mark an approve is taken on its source field, which any "
+            "local process can write"
+        )
+    from crowsnest.courier import MAX_ACTION_TIMEOUT_S
+
+    if not got.action_timeout <= MAX_ACTION_TIMEOUT_S:
+        raise ValueError(
+            f"{config_path(path)}: [{COURIER_KEY}] action_timeout is above 0 and at most "
+            f"{MAX_ACTION_TIMEOUT_S:g} seconds (the tick's time for actions), not "
+            f"{got.action_timeout}"
+        )
     blank = [w for w in got.watcher if not w.strip()]
     if blank:
         raise ValueError(
@@ -1336,6 +1374,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         watcher=tuple(w.strip() for w in got.watcher),
         approve_url=got.approve_url.strip(),
         approve_notify=got.approve_notify.strip(),
+        actions=actions,
     )
 
 

@@ -69,3 +69,19 @@ def _no_reading_the_developers_memory(monkeypatch):
     monkeypatch.setattr(
         guard, "memory_now", functools.partial(guard.memory_now, read=lambda: {})
     )
+
+
+@pytest.fixture(autouse=True)
+def _no_real_action_keys(monkeypatch, tmp_path):
+    """Held actions' keys are secrets kept in the courier's own folder: every test keeps
+    them in a folder of its own, never the machine's."""
+    from crowsnest import courier
+
+    real = courier.action_keys_dir
+    home = tmp_path / "home"
+
+    def keys_dir(store, *, home_=None):
+        return real(store, home=home)
+
+    keys_dir.__wrapped__ = real  # the real one, for the test of its default
+    monkeypatch.setattr(courier, "action_keys_dir", keys_dir)
