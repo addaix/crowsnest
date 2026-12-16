@@ -1368,6 +1368,19 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
                 f"{got.actions_store!r}: an action's key and its command are on this "
                 "machine"
             )
+        if not Path(got.actions_store).expanduser().is_absolute():
+            raise ValueError(
+                f"{config_path(path)}: [{COURIER_KEY}] actions_store is an absolute "
+                f"path, not {got.actions_store!r}"
+            )
+        if got.remote and _courier.store_key(got.remote) == _courier.store_key(
+            got.actions_store
+        ):
+            raise ValueError(
+                f"{config_path(path)}: [{COURIER_KEY}] actions_store is the store "
+                "remote already names: leave actions_store out to carry its actions "
+                "with its messages"
+            )
         if not got.page_key:
             raise ValueError(
                 f"{config_path(path)}: [{COURIER_KEY}] actions_store needs "

@@ -1442,27 +1442,202 @@ def test_each_store_has_its_own_mirror(remote, tmp_path, monkeypatch):
     assert not (courier.dflt_mirror(other) / "intents" / "n0.json").exists()
 
 
-def test_the_old_shared_mirror_goes_to_the_first_store_that_ticks(tmp_path, monkeypatch):
+def _legacy(tmp_path, monkeypatch, state=None):
+    """The mirror the courier kept before mirrors were per store, with its state."""
     monkeypatch.setenv("CROWSNEST_DATA_DIR", str(tmp_path / "data"))
     legacy = tmp_path / "data" / "courier" / "mirror"
     (legacy / "intents").mkdir(parents=True)
-    (legacy / courier.STATE_FILE).write_text(json.dumps({"posted": ["n1"]}))
+    (legacy / courier.STATE_FILE).write_text(json.dumps(state or {"posted": ["n1"]}))
+    return legacy
+
+
+def test_the_old_shared_mirror_goes_to_the_first_store_that_ticks(tmp_path, monkeypatch):
+    legacy = _legacy(tmp_path, monkeypatch)
     first = courier.dflt_mirror("box:/srv/db")
     assert json.loads((first / courier.STATE_FILE).read_text()) == {"posted": ["n1"]}
-    assert not legacy.exists()
-    second = courier.dflt_mirror("box:/srv/other")
+    assert legacy.is_symlink() and legacy.resolve() == first.resolve()
+    second = courier.dflt_mirror("box:/srv/other")  # a link is never taken over
     assert second != first and not (second / courier.STATE_FILE).exists()
-    assert courier.all_mirrors() == [first] or set(courier.all_mirrors()) == {first}
+    assert legacy.resolve() == first.resolve()
 
 
-def test_a_sessions_answer_finds_the_mirror_that_holds_its_intent(tmp_path, monkeypatch):
+@needs_posix
+def test_the_old_mirror_is_not_taken_while_a_tick_holds_it(tmp_path, monkeypatch):
+    # A courier of the old code ticks in the old mirror: the new one waits for it.
+    legacy = _legacy(tmp_path, monkeypatch)
+    with courier._locked(legacy) as old_tick:
+        assert old_tick
+        assert courier.dflt_mirror("box:/srv/db") == legacy  # its lock decides
+        assert not legacy.is_symlink()
+        got = courier.tick("box:/srv/db", copy=lambda *a: None, now=NOW)
+        assert got["locked"] == 1  # no second tick on the same store
+    mine = courier.dflt_mirror("box:/srv/db")  # free: taken over now
+    assert mine != legacy and legacy.is_symlink()
+
+
+@needs_posix
+def test_an_old_courier_still_running_shares_the_new_mirrors_lock(tmp_path, monkeypatch):
+    legacy = _legacy(tmp_path, monkeypatch)
+    mine = courier.dflt_mirror("box:/srv/db")
+    with courier._locked(mine) as new_tick, courier._locked(legacy) as old_tick:
+        assert new_tick and not old_tick  # one lock: never two ticks on one store
+
+
+def test_a_write_the_old_code_could_not_push_is_pushed_after_the_move(
+    remote, tmp_path, monkeypatch
+):
+    legacy = _legacy(tmp_path, monkeypatch, state={})
+    put(
+        remote, "intents", "n0", {"kind": "recap", "session": "fixer", "status": "queued"}
+    )
+    os.utime(remote / "intents" / "n0.json", (1_000_000, 1_000_000))
+    (legacy / "intents" / "n0.json").write_text(  # answered, then the push failed
+        json.dumps({"kind": "recap", "session": "fixer", "status": "done", "answer": "x"})
+    )
+    courier.tick(
+        str(remote),
+        copy=courier.dir_copy,
+        recap=fake_recap,
+        live=fake_live,
+        events_path=tmp_path / "e.jsonl",
+        now=NOW,
+    )
+    assert read(remote, "intents", "n0")["status"] == "done"
+
+
+def test_a_page_document_the_store_lost_is_put_back(remote, tmp_path):
+    _tick(remote, tmp_path, actions={})
+    limits = remote / "console" / "limits.json"
+    assert limits.exists()
+    os.rename(limits, tmp_path / "gone-limits.json")  # the store was restored
+    _tick(remote, tmp_path, actions={}, at=NOW + timedelta(minutes=1))
+    assert limits.exists()
+
+
+def test_answers_and_approvals_look_only_in_the_configured_stores_mirrors(
+    remote, tmp_path, monkeypatch
+):
+    from crowsnest import records
+
     monkeypatch.setenv("CROWSNEST_DATA_DIR", str(tmp_path / "data"))
+    config = tmp_path / "config.toml"
+    config.write_text("[courier]\nremote = 'box:/srv/db2'\n")
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(config))
+    for store in ("box:/srv/db2", "box:/srv/elsewhere"):
+        mirror = courier.dflt_mirror(store)
+        (mirror / "intents").mkdir(parents=True)
     mirror = courier.dflt_mirror("box:/srv/db2")
-    (mirror / "intents").mkdir(parents=True)
     (mirror / "intents" / "n7.json").write_text(json.dumps({"kind": "ask"}))
-    courier.answer("n7", "green", mirror=None)
+    other = courier.dflt_mirror("box:/srv/elsewhere")
+    (other / "intents" / "n8.json").write_text(json.dumps({"kind": "ask"}))
+    assert courier.all_mirrors() == [mirror]
+    courier.answer("n7", "green")
     assert json.loads((mirror / "intents" / "n7.json").read_text())["answer"] == "green"
     assert (mirror / courier.OUTBOX / "intents" / "n7.json").exists()  # to be pushed
+    with pytest.raises(KeyError):
+        courier.answer("n8", "green")  # a store this machine no longer carries
+    assert records._approvals("x") == []
+
+
+# --- what no courier will run is settled, never left waiting ------------------------
+
+
+def test_a_card_held_here_before_the_actions_moved_is_failed_with_its_taps(
+    remote, tmp_path
+):
+    intent, _ = _held(remote, tmp_path)  # held, pending, for this courier
+    _tap(remote, "tap1", intent)
+    queued = _hold(remote, key="d7:" + "cd34" * 8)["id"]  # held, never ticked
+    runner = Runner()
+    _tick(remote, tmp_path, actions={}, runner=runner, at=NOW + timedelta(minutes=1))
+    for doc_id in (intent, queued):
+        doc = read(remote, "intents", doc_id)
+        assert doc["status"] == "failed" and doc["answer"] == courier.ACTION_MOVED
+    assert read(remote, "intents", "tap1")["status"] == "failed"
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize("bad", ["../../x", "F" * 16, 7, ""])
+def test_an_action_whose_courier_is_not_a_courier_id_is_nobodys(remote, tmp_path, bad):
+    intent = intents.action_id("post", KEY)
+    doc = {
+        "kind": "action",
+        "session": "",
+        "home": "",
+        "text": TEXT,
+        "action": {"name": "post", "courier": bad},
+        "at": "2026-02-01T12:00:00.000Z",
+        "status": "handed",
+        "delivery": "approval",
+        "approval": {"state": "pending", "expires_at": "2026-02-02T00:00:00Z"},
+        "source": "action",
+    }
+    put(remote, "intents", intent, doc)
+    courier.save_action_key(remote, intent, KEY)
+    _tap(remote, "tap1", intent)
+    before = _bytes(remote, intent)
+    _pass_b(remote, tmp_path)  # an actions-only pass takes only its own
+    assert _bytes(remote, intent) == before
+    runner = Runner()
+    _tick(remote, tmp_path, runner=runner)  # a normal tick fails it at once
+    got = read(remote, "intents", intent)
+    assert got["status"] == "failed" and got["answer"] == courier.NOT_AN_ACTION
+    assert read(remote, "intents", "tap1")["status"] == "failed"
+    assert runner.calls == []
+
+
+def test_another_couriers_card_left_waiting_expires_past_its_window_and_a_margin(
+    remote, tmp_path
+):
+    _pass_b(remote, tmp_path)
+    intent = _hold_b(remote, tmp_path)["id"]
+    _pass_b(remote, tmp_path)  # held: pending from NOW; then B is gone
+    _tap(remote, "tap1", intent)
+    pending, tap = _bytes(remote, intent), _bytes(remote, "tap1")
+    hold = timedelta(hours=2)  # and a margin as long, at least an hour
+    _tick_a(remote, tmp_path, at=NOW + 2 * hold - timedelta(minutes=1), approve_hold=hold)
+    assert _bytes(remote, intent) == pending and _bytes(remote, "tap1") == tap
+    _tick_a(remote, tmp_path, at=NOW + 2 * hold + timedelta(minutes=1), approve_hold=hold)
+    doc = read(remote, "intents", intent)
+    assert doc["status"] == "failed" and doc["approval"]["state"] == "expired"
+    assert read(remote, "intents", "tap1")["answer"] == f"{intent} was already expired"
+
+
+def test_an_owner_alive_expires_its_own_card_first(remote, tmp_path):
+    _pass_b(remote, tmp_path)
+    intent = _hold_b(remote, tmp_path)["id"]
+    _pass_b(remote, tmp_path)
+    late = NOW + courier.DFLT_APPROVE_HOLD + timedelta(minutes=1)
+    _tick_a(remote, tmp_path, at=late)
+    assert read(remote, "intents", intent)["approval"]["state"] == "pending"
+    _pass_b(remote, tmp_path, at=late)  # its owner's window: it expires it
+    expired = _bytes(remote, intent)
+    assert read(remote, "intents", intent)["approval"]["state"] == "expired"
+    _tick_a(remote, tmp_path, at=late + 2 * courier.DFLT_APPROVE_HOLD)
+    assert _bytes(remote, intent) == expired
+
+
+def test_a_card_whose_courier_lost_its_id_expires_and_never_runs(remote, tmp_path):
+    intent = _hold(remote)["id"]
+    _tick(remote, tmp_path)
+    idf = courier.action_keys_dir(remote) / courier.ACTION_COURIER_FILE
+    os.rename(idf, tmp_path / "moved-courier-id")  # a home restored without it
+    _tap(remote, "tap1", intent)
+    runner = Runner()
+    for hours in (0, 30):
+        _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(hours=hours, minutes=1))
+    assert runner.calls == []
+    assert read(remote, "intents", intent)["approval"]["state"] == "expired"
+    assert read(remote, "intents", "tap1")["status"] == "failed"
+
+
+def test_hold_never_reuses_a_card_another_courier_holds(remote, tmp_path):
+    _pass_b(remote, tmp_path)
+    _hold_b(remote, tmp_path)  # B's card waits for this key
+    with _on(tmp_path, "a"):
+        courier.mark_courier(remote, ACTIONS, now=NOW)  # A carries it with post too
+        with pytest.raises(intents.ActionTextDiffers, match="another courier"):
+            intents.hold_action("post", KEY, TEXT, store=remote, now=NOW)
 
 
 def _store_config(tmp_path, remote, store):
@@ -1527,3 +1702,36 @@ def test_the_courier_carries_actions_in_the_actions_store_and_none_in_remote(
     tools.courier(config=config, events_path=tmp_path / "events.jsonl")
     assert read(store, "intents", intent)["approval"]["state"] == "pending"
     assert not (store / "live").exists() and not (store / "console").exists()
+
+
+def test_the_actions_pass_runs_when_the_main_tick_fails(remote, tmp_path, monkeypatch):
+    from datetime import datetime, timezone
+
+    from crowsnest import ownermark, tools
+
+    monkeypatch.setenv("CROWSNEST_DATA_DIR", str(tmp_path / "data"))
+    store = tmp_path / "approvals-db"
+    store.mkdir()
+    ran = tmp_path / "ran"
+    tool = _script(tmp_path, "tool", f"open({str(ran)!r}, 'w').write('yes')\n")
+    config = tmp_path / "config.toml"
+    config.write_text(
+        f"[courier]\nremote = '{remote}'\npage_key = '{PUBLIC}'\n"
+        f"actions_store = '{store}'\n\n[courier.actions]\npost = ['{tool}']\n"
+    )
+
+    def down(src, dst, collection):
+        raise ValueError("the remote store is out of reach")
+
+    events = tmp_path / "events.jsonl"
+    tools.courier(config=config, events_path=events)
+    intent = intents.hold_action("post", KEY, TEXT, store=store)["id"]
+    tools.courier(config=config, events_path=events)
+    approve = {**_the_pages_approve(intent, read(store, "intents", intent))}
+    approve["mark"] = ownermark.sign(approve, PRIVATE, now=datetime.now(timezone.utc))
+    put(store, "intents", "tap1", approve)
+    with pytest.raises(ValueError, match="out of reach"):
+        tools.courier(config=config, copy=down, events_path=events)
+    courier.check_courier(store, "post", now=datetime.now(timezone.utc))  # fresh
+    assert read(store, "intents", intent)["status"] == "done"
+    assert ran.read_text() == "yes"

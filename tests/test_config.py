@@ -273,3 +273,23 @@ def test_actions_store_is_refused_where_held_actions_cannot_run(tmp_path, monkey
     cfg = _actions_store_config(tmp_path, f"actions_store = '{store}'\n")
     with pytest.raises(ValueError, match="held actions run on Linux and macOS only"):
         courier_settings(path=cfg)
+
+
+@pytest.mark.parametrize(
+    "store, said",
+    [
+        ("rel/db", "actions_store is an absolute path"),
+        ("box:/srv/db", "actions_store is the store remote already names"),
+    ],
+)
+def test_actions_store_is_absolute_and_not_remote(tmp_path, monkeypatch, store, said):
+    from crowsnest import courier
+    from crowsnest.config import courier_settings
+
+    monkeypatch.setattr(courier, "actions_supported", lambda: True)
+    cfg = _actions_store_config(tmp_path, f"actions_store = '{store}'\n")
+    if store == "box:/srv/db":  # the same store, local on both sides
+        local = (tmp_path / "db").as_posix()
+        cfg.write_text(cfg.read_text().replace("'box:/srv/db'", f"'{local}'"))
+    with pytest.raises(ValueError, match=said):
+        courier_settings(path=cfg)

@@ -2042,62 +2042,26 @@ def courier(
                 else "",
             )
 
-    done = _courier.tick(
-        remote,
-        mirror=mirror,
-        copy=copy,
-        home=home,
-        all_homes=all_homes,
-        config=config,
-        store=store,
-        events_path=events_path,
-        deliver_intents=settings.deliver_intents,
-        deliver_sources=settings.deliver_sources,
-        watcher=settings.watcher,
-        lookouts=lookouts,
-        hold=timedelta(minutes=settings.hold_minutes),
-        record=record_changes if settings.record_registry else None,
-        find=find,
-        deliver=deliver,
-        approve_sources=settings.approve_sources,
-        approve_hold=timedelta(hours=settings.approve_hours),
-        announce=announce,
-        approve_url=(
-            f"{settings.approve_url.rstrip('/')}/#approvals"
-            if settings.approve_url
-            else ""
-        ),
-        approve_reveal=settings.approve_reveal,
-        owner_sources=settings.owner_sources,
-        owner_keys=settings.owner_keys,
-        page_key=settings.page_key,
-        mark_destination=settings.mark_destination,
-        screen=_courier_screen(settings),
-        burst=settings.burst_per_minute,
-        limiter=(
-            (
-                _courier.per_session(
-                    settings.per_session,
-                    minutes=settings.per_session_minutes,
-                    new_per_minute=settings.new_sessions_per_minute,
-                    tap_new=settings.new_sessions_tap,
-                ),
-            )
-            if settings.per_session or settings.new_sessions_per_minute
-            else ()
-        ),
-        deliver_hosts=settings.deliver_hosts,
-        deliver_command=settings.deliver_command,
-        # with an actions_store, its own pass carries the actions, below
-        actions={} if settings.actions_store else settings.actions,
-        action_timeout=settings.action_timeout,
-    )
-    if settings.actions_store:
-        passed = _courier.tick(
-            str(Path(settings.actions_store).expanduser()),
-            copy=_courier.dir_copy,
+    done = None
+    try:
+        done = _courier.tick(
+            remote,
+            mirror=mirror,
+            copy=copy,
+            home=home,
+            all_homes=all_homes,
             config=config,
+            store=store,
             events_path=events_path,
+            deliver_intents=settings.deliver_intents,
+            deliver_sources=settings.deliver_sources,
+            watcher=settings.watcher,
+            lookouts=lookouts,
+            hold=timedelta(minutes=settings.hold_minutes),
+            record=record_changes if settings.record_registry else None,
+            find=find,
+            deliver=deliver,
+            approve_sources=settings.approve_sources,
             approve_hold=timedelta(hours=settings.approve_hours),
             announce=announce,
             approve_url=(
@@ -2105,15 +2069,55 @@ def courier(
                 if settings.approve_url
                 else ""
             ),
+            approve_reveal=settings.approve_reveal,
+            owner_sources=settings.owner_sources,
+            owner_keys=settings.owner_keys,
             page_key=settings.page_key,
             mark_destination=settings.mark_destination,
-            actions=settings.actions,
+            screen=_courier_screen(settings),
+            burst=settings.burst_per_minute,
+            limiter=(
+                (
+                    _courier.per_session(
+                        settings.per_session,
+                        minutes=settings.per_session_minutes,
+                        new_per_minute=settings.new_sessions_per_minute,
+                        tap_new=settings.new_sessions_tap,
+                    ),
+                )
+                if settings.per_session or settings.new_sessions_per_minute
+                else ()
+            ),
+            deliver_hosts=settings.deliver_hosts,
+            deliver_command=settings.deliver_command,
+            # with an actions_store, its own pass carries the actions, below
+            actions={} if settings.actions_store else settings.actions,
             action_timeout=settings.action_timeout,
-            only_actions=True,
         )
-        for key, n in passed.items():  # one run, one summary
-            if isinstance(n, int) and not isinstance(n, bool):
-                done[key] = done.get(key, 0) + n
+    finally:  # the actions pass runs even when the main tick fails (its store is
+        # out of reach), and the main tick's error is raised after it
+        if settings.actions_store:
+            passed = _courier.tick(
+                str(Path(settings.actions_store).expanduser()),
+                copy=_courier.dir_copy,
+                config=config,
+                events_path=events_path,
+                approve_hold=timedelta(hours=settings.approve_hours),
+                announce=announce,
+                approve_url=(
+                    f"{settings.approve_url.rstrip('/')}/#approvals"
+                    if settings.approve_url
+                    else ""
+                ),
+                page_key=settings.page_key,
+                mark_destination=settings.mark_destination,
+                actions=settings.actions,
+                action_timeout=settings.action_timeout,
+                only_actions=True,
+            )
+            for key, n in passed.items():  # one run, one summary
+                if isinstance(done, dict) and type(n) is int:
+                    done[key] = done.get(key, 0) + n
     # The tick runs on its own schedule, so it is what can say that the publisher is
     # late: one line in the event log when the page goes stale, one when it is current
     # again. Never a reason for the tick to fail.

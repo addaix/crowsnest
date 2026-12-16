@@ -320,6 +320,13 @@ def hold_action(
         if status_ in SETTLED:
             _courier.drop_action_key(store, intent)
             return {**record, "status": status_}
+        held = was.get("action") if isinstance(was.get("action"), dict) else {}
+        if "courier" in held and held["courier"] != _courier.known_courier_id(store):
+            raise ActionTextDiffers(  # it would wait for a courier that is not this one
+                f"action {name} already waits for that key as {intent}, held for another "
+                "courier of this store, which this machine's courier does not run: "
+                "nothing was changed"
+            )
         differs = [f for f in SAME_ACTION if was.get(f, "") != doc.get(f, "")]
         if differs:
             raise ActionTextDiffers(
