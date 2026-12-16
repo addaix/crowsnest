@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.357] - 2026-12-16
+
+- Cards read the Run it command from its own block too ([#648](https://github.com/addaix/crowsnest/pull/648))
+
 ## [0.0.356] - 2026-12-14
 
 - guard: hand a sustained load crossing to an agent; one box per lander; spawn --anywhere ([#637](https://github.com/addaix/crowsnest/pull/637))
