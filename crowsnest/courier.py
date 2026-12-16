@@ -455,8 +455,9 @@ DFLT_ACTION_TIMEOUT_S = 60.0
 MAX_ACTION_TIMEOUT_S = 3600.0
 
 #: How long a timed-out command's process group has between SIGTERM and SIGKILL, and how
-#: long past its timeout a run another tick started may still be alive before it is
-#: killed.
+#: long past its timeout a run another tick started may still look alive before its
+#: outcome counts as unknown (it is never signalled: its group id may name another
+#: process by then).
 ACTION_GRACE_S = 5.0
 
 #: How many times the courier starts one approved action whose outcome it could not learn
@@ -1234,9 +1235,12 @@ def tick(
       courier that stopped mid-run) is started again on a later tick, at most
       :data:`ACTION_ATTEMPTS` times in all, then settled failed (:data:`ACTION_UNKNOWN`).
       A run is recorded as ``running`` in this state (its start, then its process group)
-      before it starts, so no tick starts a second while the first one's group lives;
-      one older than ``action_timeout`` plus :data:`ACTION_GRACE_S` is killed. A
-      decline, an expiry or a withdrawal runs nothing.
+      before it starts, so no tick starts a second while the first one's group looks
+      alive and is younger than ``action_timeout`` plus :data:`ACTION_GRACE_S`; once
+      older, its outcome is unknown and it is started again (within the attempts). A tick
+      signals only the process group it started itself in that call (on its own
+      timeout), never one recorded by an earlier tick, whose id the system may since
+      have given to another process. A decline, an expiry or a withdrawal runs nothing.
       **What a command printed** is the one exception to "an answer is never a command's
       output": the first non-empty line of its stdout (done), or the last non-empty line
       of its stderr, else the first of its stdout (failed), stripped of control, format
@@ -1248,8 +1252,10 @@ def tick(
       :func:`shown_text`), so a tool must not compare it byte for byte with its own copy;
       exit 0 means done, and its first output line is shown on the page; it runs as the
       courier's user, with the courier's environment and no shell; it must be idempotent
-      for a key, and safe under two calls at once with one key (its own lock), because a
-      run whose outcome was not recorded is started again. A run whose outcome was
+      for a key, and safe under two calls at once with one key (its own per-key lock),
+      because a run whose outcome was not recorded is started again, and an earlier call
+      may then still be running: the courier never kills it, so the tool's lock is what
+      covers it. A run whose outcome was
       recorded is never started again. Losing the courier's state allows a replay of an
       approve inside its mark's day, as for messages; the command's idempotence is what
       bounds it. A name maps to a command only in this machine's config, never in a
@@ -2201,13 +2207,14 @@ def tick(
             return fail(path, doc, why)
         entry = running.get(intent)
         if entry is not None and group_alive(entry["pgid"]):
+            # Started by an earlier tick: only ever read, never signalled (its group id
+            # may name another process by now). Young, it may still be running: wait.
+            # Older than its timeout and grace, its outcome is unknown: start it again
+            # (the tool's own per-key lock covers a call still running).
             began = _moment(entry["at"])
             limit = timedelta(seconds=action_timeout + ACTION_GRACE_S)
-            if began is None or now - began > limit:
-                _kill_group(entry["pgid"])
-                entry["pgid"] = None
-                remember()
-            return  # never two runs at once; a killed one is started again later
+            if began is not None and now - began <= limit:
+                return  # never two runs at once; it stays approved
         tries = entry["tries"] if entry is not None else 0
         if tries >= ACTION_ATTEMPTS:
             return finish(intent, doc, path, "failed", ACTION_UNKNOWN)

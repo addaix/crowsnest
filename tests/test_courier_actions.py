@@ -798,18 +798,21 @@ def _died_mid_run(remote, tmp_path, pgid):
 
 
 @needs_posix
-def test_a_run_whose_group_still_lives_is_never_started_twice(remote, tmp_path):
+def test_a_run_whose_group_still_lives_is_never_started_twice_nor_signalled(
+    remote, tmp_path
+):
     alive = subprocess.Popen(["sleep", "30"], start_new_session=True)
     try:
         intent = _died_mid_run(remote, tmp_path, alive.pid)
         runner = Runner()
         _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(seconds=30))
-        assert runner.calls == [] and alive.poll() is None  # left alone: still young
+        assert runner.calls == [] and alive.poll() is None  # young: wait for it
+        doc = read(remote, "intents", intent)
+        assert doc["status"] == "handed" and doc["approval"]["state"] == "approved"
+        # past its timeout and grace: an unknown outcome, started again, never killed
+        # (its group id may name another process by now)
         _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(minutes=5))
-        assert runner.calls == []  # past its timeout and grace: killed, not restarted
-        assert alive.wait(timeout=10) is not None
-        _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(minutes=6))
-        assert len(runner.calls) == 1
+        assert len(runner.calls) == 1 and alive.poll() is None
         assert read(remote, "intents", intent)["status"] == "done"
     finally:
         if alive.poll() is None:
