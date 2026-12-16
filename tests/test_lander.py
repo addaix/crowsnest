@@ -1540,3 +1540,73 @@ def test_a_box_that_lost_the_lander_never_beats_it_back(world):
     with lander._beating(forge, every_s=0.01, host="thisbox"):
         _time.sleep(0.1)
     assert forge.vars == before
+
+
+# --------------------------------------------------------------------------- fail-first
+
+
+def test_batch_zero_takes_every_ready_change_and_is_accepted():
+    assert lander._check_settings("o/app", LanderSettings(checkout=".", validate="x", batch=0)) == ""
+    assert "batch must be 0" in lander._check_settings(
+        "o/app", LanderSettings(checkout=".", validate="x", batch=-1)
+    )
+    assert "risk must be one of" in lander._check_settings(
+        "o/app", LanderSettings(checkout=".", validate="x", risk="ci")
+    )
+
+
+def test_fail_first_settings_reach_mergeset_only_when_set(world, tmp_path):
+    from mergeset import analyze as real_analyze
+
+    seen = []
+
+    def analyze(*args, **kwargs):
+        seen.append(kwargs)
+        return real_analyze(*args, **kwargs)
+
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    run_tick(world, forge, tmp_path, analyze=analyze)
+    assert not {"fail_first", "risk", "decompose"} & set(seen[0])
+
+    forge2 = FakeForge(world)
+    forge2.add_pr(2, "f2", world.branch("f2", {"b.txt": "two\n"}))
+    on = settings(world, fail_first=True, risk="history", decompose=False, batch=0)
+    seen.clear()
+    out, _ = run_tick(world, forge2, tmp_path / "2", analyze=analyze, settings=on)
+    assert seen[0]["fail_first"] is True and seen[0]["risk"] == "history"
+    assert seen[0]["decompose"] is False
+    assert out["state"] == "landed"
+
+
+def test_a_setup_command_makes_the_gate_two_stages_with_the_install_fingerprinted(tmp_path):
+    count = tmp_path / "installs"
+    (tmp_path / "lock").write_text("v1")
+    s = LanderSettings(
+        checkout=".",
+        validate="true",
+        setup=f"echo i >> {count}",
+        setup_fingerprint="lock",
+        narrow="echo {files}",
+        retries=0,
+    )
+    validate = lander._default_validate(s)
+    assert validate(str(tmp_path)).ok and validate(str(tmp_path)).ok
+    assert count.read_text().splitlines() == ["i"]  # installed once, then skipped
+    assert [r.name for r in validate(str(tmp_path)).stages] == ["setup", "gate"]
+    from mergeset.validation import rerun_validation
+
+    assert rerun_validation(validate, files=["t/a.test.ts"]) is not None
+
+
+def test_a_watched_gate_keeps_its_rerun_and_watches_the_probe(tmp_path):
+    from mergeset.validation import command_validation, rerun_validation
+
+    touched = []
+    gate = command_validation("true", narrow="true {files}")
+    watched = lander._around(
+        gate, before=lambda: touched.append("start"), after=lambda: touched.append("end")
+    )
+    probe = rerun_validation(watched, files=["t/a.test.ts"])
+    assert probe is not None and probe(str(tmp_path)).ok
+    assert touched == ["start", "end"]
