@@ -152,12 +152,13 @@ def _session(node: Mapping, page: str) -> dict:
 
 
 def _approval(row: Mapping, page: str) -> dict:
-    limit = row.get("kind") == "limit"
-    title = (
-        f"Limit raise for {row.get('source') or 'a source'}"
-        if limit
-        else f"Message to {row.get('session') or 'a session'}"
-    )
+    kind = row.get("kind")
+    if kind == "limit":
+        title = f"Limit raise for {row.get('source') or 'a source'}"
+    elif kind == "action":
+        title = f"Held action: {row.get('action') or 'an action'}"
+    else:
+        title = f"Message to {row.get('session') or 'a session'}"
     from crowsnest.live import publishable
 
     words = publishable(str(row.get("text") or ""))

@@ -1430,11 +1430,18 @@
     press(btn);
     copyText(link).then(done);
   }
+  function apTitle(d) { /* what an approval is, in a few words: a limit raise, a held action, a message */
+    if (d.kind === 'limit') return 'Limit raise for ' + String((d.limit || {}).source || d.source || '?');
+    if (d.kind === 'action') return 'Held action: ' + String((d.action || {}).name || '?');
+    return 'Message to ' + String(d.session || '?');
+  }
   function apCard(x) {
     var d = x.d, a = d.approval || {}, tap = tapOf(x.id), sent = answered(x.id), busy = AP.busy[x.id] || '';
     var head = el('p', { class: 'ap-to' }, d.kind === 'limit'
       ? [el('b', { text: 'Limit raise' }), ' for ', el('b', { text: String((d.limit || {}).source || d.source || '?') })]
-      : [el('b', { text: d.kind === 'ask' ? 'Question' : 'Message' }), ' to ', el('b', { text: String(d.session || '?') + (d.home ? '@' + d.home : '') })]);
+      : d.kind === 'action'
+        ? [el('b', { text: 'Held action' }), ': ', el('b', { text: String((d.action || {}).name || '?') })]
+        : [el('b', { text: d.kind === 'ask' ? 'Question' : 'Message' }), ' to ', el('b', { text: String(d.session || '?') + (d.home ? '@' + d.home : '') })]);
     head.appendChild(el('span', { class: 'ap-id', text: shortId(x.id) }));
     var card = el('article', { class: 'ap-card' + (S.approval === x.id ? ' is-target' : ''), id: 'approval-' + x.id, 'aria-busy': busy ? 'true' : null }, [
       head,
@@ -1443,7 +1450,7 @@
       el('p', { class: 'ap-meta', text: Date.parse(a.expires_at || '') <= Date.now() ? 'Expired at ' + clock(a.expires_at) + ' by this device’s clock; the courier settles it within a minute.' : 'Expires ' + clock(a.expires_at) + (a.expires_at ? ', ' + until(a.expires_at) : '') + '.' })
     ]);
     var said = '';
-    if (sent) said = tap.kind === 'approve' ? 'Approved. It goes out within a minute.' : 'Declined. Nothing will be sent.';
+    if (sent) said = tap.kind === 'approve' ? (d.kind === 'action' ? 'Approved. It runs within a minute.' : 'Approved. It goes out within a minute.') : (d.kind === 'action' ? 'Declined. Nothing will be run.' : 'Declined. Nothing will be sent.');
     else if (AP.failed[x.id]) said = AP.failed[x.id];
     else if (tap && (tap.status || 'queued') === 'queued') said = 'No answer from the courier yet; the message still waits. You can tap again.';
     else if (tap) said = 'The courier did not take that' + (tap.answer ? ': ' + tap.answer : '') + '. The message still waits.';
@@ -1503,7 +1510,7 @@
       var fold = el('details', { class: 'more ap-done' }, [el('summary', { text: 'Settled today (' + done.length + ')' })]);
       done.forEach(function (x) {
         var d = x.d;
-        fold.appendChild(el('p', { class: 'ap-was' }, [el('b', { text: d.kind === 'limit' ? 'Limit raise for ' + String((d.limit || {}).source || d.source || '?') : 'Message to ' + String(d.session || '?') }), ' ' + settledSays(d).replace('This approval is settled: ', '').replace(' Nothing is left to do.', '')]));
+        fold.appendChild(el('p', { class: 'ap-was' }, [el('b', { text: apTitle(d) }), ' ' + settledSays(d).replace('This approval is settled: ', '').replace(' Nothing is left to do.', '')]));
       });
       into.appendChild(fold);
     }
@@ -1594,7 +1601,7 @@
   function liveRecs() { /* what waits for a yes is read live, so it is found live too */
     return apRows().map(function (x) {
       var d = x.d;
-      return rec('approval', x.id, d.kind === 'limit' ? 'Limit raise for ' + String((d.limit || {}).source || d.source || '?') : 'Message to ' + String(d.session || '?'),
+      return rec('approval', x.id, apTitle(d),
         String(d.session || '') + ' ' + String(d.source || ''), d.text, (d.approval || {}).asked_at, true, function () { goApproval(x.id); }, shortId(x.id) + ' · from ' + String(d.source || '?'), [x.id, String(x.id).split('-').pop()]);
     });
   }

@@ -1847,6 +1847,40 @@ def intent_put(
     return put["id"] + tail
 
 
+def intent_hold(
+    name: str,
+    key: str,
+    *,
+    store: str | None = None,
+    source: str | None = None,
+    json: bool = False,
+):
+    """Hold an action for the owner's Approve on the crowsnest page; prints its link.
+
+    NAME is one of the actions this machine's config names (`[courier.actions]`, each a
+    name and the command the courier runs once the owner approves); KEY is what it is
+    about, the command's last argument. The text the owner reads, and the command gets
+    on stdin, is read from stdin, never from the command line. The first line printed is
+    the approval's link (`[courier] approve_url`), or the id when no page is named; the
+    second is the id. Holding the same NAME and KEY again prints the first one's; with
+    another text it is refused. `--source NAME` says who asked (default `action`), and
+    `--json` prints `{"id", "link", "reused"}`. `intent status ID` says what became of
+    it: Decline, expiry and `intent withdraw ID` run nothing.
+    """
+    got = tools.intent_hold(name, key, _intent_text(), store=store, source=source)
+    if json:
+        return _json.dumps(
+            {"id": got["id"], "link": got["link"], "reused": got["reused"]},
+            ensure_ascii=False,
+        )
+    if got["reused"]:
+        print(
+            f"crowsnest: action {name} {key} was already held as {got['id']}; nothing new",
+            file=sys.stderr,
+        )
+    return f"{got['link'] or got['id']}\n{got['id']}"
+
+
 def _held_here(source: str, store: str | None = None) -> bool:
     """Whether ``source``'s messages wait for the owner's tap: what the courier carrying
     the store last published (``approve_sources``), else this machine's own ``[courier]
@@ -1895,10 +1929,12 @@ def intent_held(*, store: str | None = None, json: bool = False):
     """The approvals waiting: messages held for the owner's Approve or Decline on the page.
 
     Newest first, one line each: `ID  HH:MM UTC  to SESSION  (KIND, from SOURCE): TEXT`
-    (the text on one line, its first 100 characters), and under it, when the config
+    (the text on one line, its first 100 characters; a held action says `action NAME`
+    where a message says `to SESSION`), and under it, when the config
     names the page (`[courier] approve_url`), that approval's link, to show and never to
     read aloud. `--json` prints the list, each `{id, short, kind, session, home, text,
-    source, asked_at, expires_at, link}`. `no approvals waiting` when there are none.
+    source, asked_at, expires_at, link, action}`. `no approvals waiting` when there are
+    none.
     Nothing is sent or changed: only the owner's tap in Approvals on the page, behind
     their login, decides. `crowsnest intent approvals` is the same command.
     """
@@ -1908,8 +1944,9 @@ def intent_held(*, store: str | None = None, json: bool = False):
     if not rows:
         return _words.waiting(0).lower()
     return "\n".join(
-        f"{r['id']}  {r['asked_at'][11:16]} UTC  to {r['session']}  "
-        f"({r['kind']}, from {r['source'] or 'unknown'}): "
+        f"{r['id']}  {r['asked_at'][11:16]} UTC  "
+        + (f"action {r['action']}" if r.get("action") else f"to {r['session']}")
+        + f"  ({r['kind']}, from {r['source'] or 'unknown'}): "
         f"{' '.join(r['text'].split())[:100]}" + (f"\n  {r['link']}" if r["link"] else "")
         for r in reversed(rows)
     )
@@ -4449,6 +4486,7 @@ _groups = {
         "approvals": intent_held,
         "queued": intent_queued,
         "limit": intent_limit,
+        "hold": intent_hold,
         "put": intent_put,
         "mark": intent_mark,
         "mark-key": intent_mark_key,

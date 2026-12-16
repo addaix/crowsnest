@@ -434,7 +434,128 @@ APPROVAL_TITLE = "A message is waiting for your approval"
 #: The push's title for a raise of a source's hourly limit, held for the same tap (#288).
 LIMIT_TITLE = "A higher message limit is waiting for your approval"
 
+#: The kind of a held action (:func:`crowsnest.intents.hold_action`): like a limit, the
+#: courier applies it itself on the owner's Approve (it runs the command the owner
+#: configured for its name) and delivers it to no session. Not one of the page's kinds,
+#: so :func:`crowsnest.intents.put` can never write one.
+ACTION = "action"
+
+#: The push's title for a held action. Its body never carries the action's text.
+ACTION_TITLE = "Something is waiting for your approval"
+
+#: How long an approved action's command may run before it is stopped and settled failed.
+ACTION_TIMEOUT_S = 120
+
+#: An action's name, as ``[courier.actions]`` spells it.
+ACTION_NAME = re.compile(r"^[a-z][a-z0-9_-]{0,31}\Z")
+
+#: An action's key, its command's last argument: it never starts with ``-``, so it can
+#: never read as an option.
+ACTION_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}\Z")
+
 Copy = Callable[[str, str, str], None]
+
+#: How an approved action's command is run: ``(argv, *, stdin, timeout)`` returning what
+#: :func:`subprocess.run` returns (``returncode``, ``stdout``, ``stderr``), raising
+#: :class:`subprocess.TimeoutExpired` or :class:`OSError` as it does.
+RunAction = Callable[..., Any]
+
+
+def check_actions(table: Any) -> dict[str, tuple[str, ...]]:
+    """``[courier.actions]`` checked: each name (:data:`ACTION_NAME`) to its command and
+    arguments, a non-empty list of non-empty strings; a copy with tuples.
+
+    >>> check_actions({'post': ['sometool', 'release']})
+    {'post': ('sometool', 'release')}
+    >>> check_actions({'Post': ['x']})
+    Traceback (most recent call last):
+    ...
+    ValueError: actions has 'Post': a name is a-z, 0-9, _ or -, starts with a letter, at most 32
+    """
+    if not isinstance(table, Mapping):
+        raise TypeError("actions is a table of name = [command, arguments...]")
+    for name, argv in table.items():
+        if not isinstance(name, str) or not ACTION_NAME.match(name):
+            raise ValueError(
+                f"actions has {name!r}: a name is a-z, 0-9, _ or -, starts with a "
+                "letter, at most 32"
+            )
+        if (
+            not isinstance(argv, (list, tuple))
+            or not argv
+            or not all(isinstance(a, str) and a for a in argv)
+        ):
+            raise ValueError(
+                f"actions {name} is a non-empty list of non-empty strings (the command "
+                f"and its arguments), not {argv!r}"
+            )
+    return {name: tuple(argv) for name, argv in table.items()}
+
+
+def run_command(argv: Sequence[str], *, stdin: str, timeout: float):
+    """The default ``run_action``: ``argv`` run once, no shell, ``stdin`` as its input,
+    its output captured, the courier's environment inherited."""
+    import subprocess
+
+    # argv comes from the owner's config only, never from a document
+    return subprocess.run(
+        list(argv),
+        input=stdin,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=timeout,
+        check=False,
+    )
+
+
+def _last_line(text: Any, *, first: bool = False) -> str:
+    """The first (or last) non-empty line of ``text``; ``""`` when there is none.
+
+    >>> _last_line('\\n a \\n b\\n'), _last_line('\\n a \\n b\\n', first=True), _last_line(None)
+    ('b', 'a', '')
+    """
+    lines = [ln.strip() for ln in str(text or "").splitlines() if ln.strip()]
+    return (lines[0] if first else lines[-1]) if lines else ""
+
+
+def action_result(
+    run_action: RunAction,
+    argv: Sequence[str],
+    key: str,
+    text: str,
+    *,
+    timeout: float = ACTION_TIMEOUT_S,
+) -> tuple[str, str]:
+    """Run one approved action: ``argv + [key]``, ``text`` on stdin; ``(status, line)``.
+
+    ``status`` is ``done`` (exit 0; the line is the first non-empty line of its output,
+    or ``done``) or ``failed`` (the line says why: the exit status and the last line of
+    its error output, a timeout, a command not found). The line is raw: the caller puts it
+    through the page's sanitiser.
+
+    >>> from types import SimpleNamespace as NS
+    >>> action_result(lambda a, **k: NS(returncode=0, stdout='\\nposted 7\\n', stderr=''), ['t'], 'k', 'x')
+    ('done', 'posted 7')
+    >>> action_result(lambda a, **k: NS(returncode=3, stdout='', stderr='no\\nbad key'), ['t'], 'k', 'x')
+    ('failed', 'the action failed (exit 3): bad key')
+    """
+    import subprocess
+
+    try:
+        got = run_action([*argv, key], stdin=text, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return "failed", f"the action failed: timed out after {timeout:g} s"
+    except FileNotFoundError:
+        return "failed", "the action failed: command not found"
+    except OSError as exc:
+        return "failed", f"the action failed: it could not start ({exc.strerror})"
+    code = getattr(got, "returncode", None)
+    if code == 0:
+        return "done", _last_line(getattr(got, "stdout", ""), first=True) or "done"
+    why = _last_line(getattr(got, "stderr", ""))
+    return "failed", f"the action failed (exit {code})" + (f": {why}" if why else "")
 
 
 def dflt_mirror() -> Path:
@@ -768,6 +889,8 @@ def tick(
     deliver_hosts: Mapping[str, str] | None = None,
     deliver_command: str = "crowsnest",
     started: Callable[[object, str], bool] | None = None,
+    actions: Mapping[str, Sequence[str]] | None = None,
+    run_action: RunAction | None = None,
 ) -> dict:
     """Carry the console store at ``remote`` both ways once; the summary of what moved.
 
@@ -873,6 +996,32 @@ def tick(
       records. Empty (the default): a session on another machine is refused, as before,
       and what was meant for it goes to the watching session. Only this machine's
       configuration names a host; no document can.
+    - ``actions`` (``[courier.actions]``, :func:`check_actions`) maps a name to a command
+      and its arguments: **held actions**. A ``kind: action`` document
+      (:func:`crowsnest.intents.hold_action`) names one and a key, and is always held
+      for the owner's tap at the next tick, with its text as written (through
+      :func:`shown_text`, which keeps line breaks), the push titled
+      :data:`ACTION_TITLE` and never carrying the text, whatever ``approve_reveal``
+      says. It meets no screen, limiter or rate limit and counts against no source's
+      hour. An action whose name this courier has no command for, or whose id is not
+      the one its name and key give, is settled ``failed`` and never held. On an
+      approve that passes every proof a message's does (the page's source, its mark
+      with ``page_key``, pending, not expired, the same text), the courier runs
+      ``run_action`` (default :func:`run_command`) once: the command with the key as
+      its last argument and the approved text on stdin, no shell, at most
+      :data:`ACTION_TIMEOUT_S` seconds. Exit 0 settles it ``done`` with the first line
+      of its output; anything else ``failed`` with one line saying why, and a failed
+      run is final (queueing the same name and key again finds the settled one). A
+      decline, an expiry or a withdrawal runs nothing.
+      **The command's contract**: the key is its last argument and the approved text
+      its stdin; exit 0 means done, and its first output line becomes the answer; it
+      runs as the courier's user with the courier's environment; it must be idempotent
+      for a key, because a tick that dies after the approval is recorded and before the
+      run's result is runs it again on the next tick (as a limit is applied again). A
+      run whose result was recorded is never run again. A name maps to a command only
+      in this machine's config, never in a document, so a document can never name a
+      command; :func:`crowsnest.intents.put` (what a confined connector calls) can write
+      neither an ``action`` nor an ``approve``; nothing runs without an approve.
     """
     from crowsnest import intents as _intents
     from crowsnest import tools
@@ -897,6 +1046,8 @@ def tick(
     if not all(callable(rule) for rule in limiter):
         raise TypeError("limiter holds rules: callables (source, queue, ledger)")
     burst_table = _burst_table(burst)
+    actions = check_actions(actions or {})
+    run_action = run_command if run_action is None else run_action
 
     def burst_of(source: str) -> int:
         # This source's messages a minute: its own entry, else the ``*`` one, else off.
@@ -1108,6 +1259,14 @@ def tick(
     # kept): a document can only lower it, so it can never make a raise look like a lower.
     floor: dict[str, int] = {}
     applied: list[str] = list(state.get("applied") or [])[-POSTED_KEPT:]
+    # Held actions whose command ran: each id to the ``[status, line]`` it ended with, kept
+    # here so no document can make a command run twice, and so a tick that died before
+    # writing the result writes it next time instead of running it again.
+    ran: dict[str, list[str]] = {
+        str(k): [str(v[0]), str(v[1])]
+        for k, v in list((state.get("ran") or {}).items())[-POSTED_KEPT:]
+        if isinstance(v, list) and len(v) == 2
+    }
     released: dict[str, list[str]] = {}
     for src, stamps in (state.get("released") or {}).items():
         kept = _recent(stamps, now, _intents.RATE_WINDOW)
@@ -1177,6 +1336,11 @@ def tick(
                 else {}
             ),
             **({"released": released} if released or "released" in state else {}),
+            **(
+                {"ran": dict(list(ran.items())[-POSTED_KEPT:])}
+                if ran or "ran" in state
+                else {}
+            ),
             **(
                 {"approved": approved[-POSTED_KEPT:]}
                 if approved or "approved" in state
@@ -1450,10 +1614,12 @@ def tick(
         before = _moment(tried.get(intent))
         if before is not None and now - before < PUSH_RETRY:
             return
+        kind = str(doc.get("kind") or "")
         try:
             sent = announce(
-                LIMIT_TITLE if doc.get("kind") == "limit" else APPROVAL_TITLE,
-                push_body(doc) if approve_reveal else PUSH_BODY,
+                {"limit": LIMIT_TITLE, ACTION: ACTION_TITLE}.get(kind, APPROVAL_TITLE),
+                # an action's text is never in a push, whatever approve_reveal says
+                push_body(doc) if approve_reveal and kind != ACTION else PUSH_BODY,
                 link=approval_link(approve_url, intent) if approve_url else "",
             )
         except Exception as exc:  # noqa: BLE001 -- the page still shows it
@@ -1690,6 +1856,83 @@ def tick(
                 intent, doc, path
             )  # a raise: only the owner's tap applies it
 
+    def action_problem(intent: str, doc: Mapping) -> str:
+        # Why a document is not an action this courier may hold or run ("" when it is):
+        # its id must be the one its name and key give, so a key rewritten while it waits
+        # is another action, and its name must have a command in this machine's config.
+        want = doc.get("action") if isinstance(doc.get("action"), dict) else {}
+        name, key = want.get("name"), want.get("key")
+        if (
+            not isinstance(name, str)
+            or not ACTION_NAME.match(name)
+            or not isinstance(key, str)
+            or not ACTION_KEY.match(key)
+            or intent != _intents.action_id(name, key)
+            or doc.get("session")
+            or doc.get("home")
+        ):
+            return "not an action: its name, key and id do not match: nothing was run"
+        if name not in actions:
+            return f"no action {name} is configured here: nothing was run"
+        return ""
+
+    def fail(path: Path, doc: dict, reply: str) -> None:
+        save(
+            path,
+            {
+                **doc,
+                "status": "failed",
+                "answer": publishable(reply, limit=ANSWER_LIMIT),
+                "answered_at": stamp,
+            },
+        )
+        summary["answered"] += 1
+
+    def hold_action(intent: str, doc: dict, path: Path) -> None:
+        # A queued action: always held for the owner's tap, and nothing else decides it.
+        if intent in ran:
+            return fail(path, doc, "already ran once: nothing was run again")
+        why = action_problem(intent, doc)
+        if why:
+            return fail(path, doc, why)
+        hold_for_approval(intent, doc, path)
+
+    def run_held_action(intent: str, doc: dict, path: Path) -> bool:
+        # An approved action's command, run once: its result is kept in this machine's
+        # state before the document says it, so a tick that dies in between writes it
+        # next time; one that dies before the result is kept runs it again (the contract
+        # asks a command to be idempotent for its key). Whether it ended done.
+        if intent not in ran:
+            why = action_problem(intent, doc)
+            if why:
+                fail(path, doc, why)
+                return False
+            want = doc["action"]
+            status_, line = action_result(
+                run_action,
+                actions[want["name"]],
+                want["key"],
+                str(doc.get("text") or ""),
+            )
+            line = f"approved {intent}: {line}" if status_ == "done" else line
+            ran[intent] = [status_, publishable(line, limit=ANSWER_LIMIT)]
+            remember()
+        status_, line = ran[intent]
+        save(path, {**doc, "status": status_, "answer": line, "answered_at": stamp})
+        summary["answered"] += 1
+        if announce is not None:  # content-free: its output may repeat its text
+            title = "An approved action ran" if status_ == "done" else "An action failed"
+            outcomes.append((title, title, ""))
+        return status_ == "done"
+
+    def nothing(doc: Mapping) -> str:
+        # What a decline, an expiry or a withdrawal did not do.
+        return (
+            "nothing was run"
+            if str(doc.get("kind") or "") == ACTION
+            else "nothing was sent"
+        )
+
     def withdraw(of: str, doc: dict, close: Callable[[str, str], None]) -> None:
         # A sender taking back its own message: only ever stops one, so the source that
         # queued it may ask (the page may withdraw anything). Never sends anything.
@@ -1704,6 +1947,7 @@ def tick(
         if not isinstance(target, dict) or str(target.get("kind") or "") not in (
             *HANDED,
             _intents.LIMIT,
+            ACTION,
         ):
             return close("failed", f"{of} is not a message that can be withdrawn")
         by = source_of(doc)
@@ -1724,10 +1968,10 @@ def tick(
             target_path,
             target,
             "withdrawn",
-            f"withdrawn by its sender at {stamp[11:16]} UTC: nothing was sent",
+            f"withdrawn by its sender at {stamp[11:16]} UTC: {nothing(target)}",
         )
         summary["answered"] += 1
-        close("done", f"withdrew {of}: nothing was sent")
+        close("done", f"withdrew {of}: {nothing(target)}")
 
     def decide(intent: str, doc: dict, path: Path) -> None:
         # The page's Approve or Decline: a document of source ``console`` that names a held
@@ -1780,18 +2024,21 @@ def tick(
         until = _moment(approval.get("expires_at"))
         if until is None or now >= until:
             settle(
-                target_path, target, "expired", "not approved in time: nothing was sent"
+                target_path,
+                target,
+                "expired",
+                f"not approved in time: {nothing(target)}",
             )
-            return close("failed", f"{of} had expired: nothing was sent")
+            return close("failed", f"{of} had expired: {nothing(target)}")
         if kind == "decline":
             done = settle(
                 target_path,
                 target,
                 "declined",
-                f"declined on the page at {stamp[11:16]} UTC: nothing was sent",
+                f"declined on the page at {stamp[11:16]} UTC: {nothing(target)}",
             )
             outcome(of, done)
-            return close("done", f"declined {of}: nothing was sent")
+            return close("done", f"declined {of}: {nothing(target)}")
         if any((doc.get(f) or "") != (target.get(f) or "") for f in _APPROVED):
             return close(
                 "failed", "the text shown on the page is not the text held: reload it"
@@ -1814,6 +2061,13 @@ def tick(
                     "failed", f"approved {of}, but it was not applied: see its status"
                 )
             return close("done", f"approved {of}: the new limit applies now")
+        if str(target.get("kind") or "") == ACTION:
+            routed_now.add(of)
+            if run_held_action(of, newest, target_path):
+                return close("done", f"approved {of}: the action ran")
+            return close(
+                "failed", f"approved {of}, but the action failed: see its status"
+            )
         close(
             "done",
             f"approved {of}: delivered as written (signed by its source), if its session can take it",
@@ -1956,6 +2210,23 @@ def tick(
             from crowsnest.hook import log_failure
 
             log_failure(f"courier: limit {intent} could not be applied: {exc!r}")
+            summary["skipped"] += 1
+
+    # Held actions: each queued one is held for the owner's tap, past every screen, rule
+    # and limit, which are for messages to sessions (an action reaches none).
+    queued_actions = [
+        (_order(intent, doc), intent, doc, path)
+        for intent, doc, path in index
+        if str(doc.get("kind") or "") == ACTION
+        and doc.get("status", "queued") == "queued"
+    ]
+    for _, intent, doc, path in sorted(queued_actions, key=lambda t: t[0]):
+        try:
+            hold_action(intent, doc, path)
+        except Exception as exc:  # noqa: BLE001 -- one bad request holds up no other
+            from crowsnest.hook import log_failure
+
+            log_failure(f"courier: action {intent} could not be held: {exc!r}")
             summary["skipped"] += 1
 
     # The hourly limit (#288): which waiting messages each source may release now, oldest
@@ -2146,6 +2417,9 @@ def tick(
                         hold_for_approval(intent, doc, path)
                 elif str(doc.get("kind") or "") == _intents.LIMIT:
                     set_limit(intent, doc, path, how="approved on the page")
+                elif str(doc.get("kind") or "") == ACTION:
+                    # approved, not yet run, or run and not yet written: a tick died
+                    run_held_action(intent, doc, path)
                 else:
                     sent = route(intent, doc, path)  # approved, not yet sent: a tick died
                     if sent["counted"] == "delivered":
@@ -2156,7 +2430,7 @@ def tick(
                     outcome(
                         intent,
                         settle(
-                            path, doc, "expired", "not approved in time: nothing was sent"
+                            path, doc, "expired", f"not approved in time: {nothing(doc)}"
                         ),
                     )
                     summary["answered"] += 1
@@ -2245,8 +2519,8 @@ def tick(
                 log_failure(f"courier: intent {intent} could not be held: {exc!r}")
                 summary["skipped"] += 1
             continue
-        if kind in (*DECISIONS, WITHDRAW):
-            continue  # decided above; one that is still queued here failed to apply
+        if kind in (*DECISIONS, WITHDRAW, ACTION):
+            continue  # handled above; one that is still queued here failed to apply
         if kind == "recap":
             wanted = f"{session}@{where}" if where and all_homes else session
             try:
@@ -3191,6 +3465,8 @@ def _digest(doc: Mapping) -> str:
     covered = [doc.get("kind"), doc.get("session"), doc.get("home"), doc.get("text")]
     if doc.get("kind") == "limit":  # what a limit sets, as well as what its card says
         covered.append(doc.get("limit"))
+    if doc.get("kind") == ACTION:  # which command runs, and on what key
+        covered.append(doc.get("action"))
     body = json.dumps(covered, ensure_ascii=False, sort_keys=True)
     return hashlib.sha256(body.encode("utf-8")).hexdigest()[:24]
 

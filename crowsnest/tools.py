@@ -2017,7 +2017,8 @@ def courier(
             _courier.lookout_sessions, home=home, all_homes=all_homes, config=config
         )
     announce = None
-    if settings.approve_sources or settings.owner_sources:  # a screen may hold too
+    # a screen may hold too, and so may a held action
+    if settings.approve_sources or settings.owner_sources or settings.actions:
         from crowsnest import guard as _guard
         from crowsnest.config import guard_settings
 
@@ -2087,6 +2088,7 @@ def courier(
         ),
         deliver_hosts=settings.deliver_hosts,
         deliver_command=settings.deliver_command,
+        actions=settings.actions,
     )
     # The tick runs on its own schedule, so it is what can say that the publisher is
     # late: one line in the event log when the page goes stale, one when it is current
@@ -2395,6 +2397,33 @@ def intent_put(
         source=source,
         max_per_hour=max_per_hour,
         mark=mark,
+    )
+
+
+def intent_hold(
+    name: str,
+    key: str,
+    text: str,
+    *,
+    store: str | Path | None = None,
+    source: str | None = None,
+    config: str | Path | None = None,
+) -> dict:
+    """Hold the action ``name`` for ``key`` for the owner's Approve on the page
+    (:func:`crowsnest.intents.hold_action`), against this machine's ``[courier.actions]``;
+    ``link`` is that card's address on the page ``[courier] approve_url`` names."""
+    from crowsnest import intents
+    from crowsnest.config import courier_settings
+
+    settings = courier_settings(path=config)
+    return intents.hold_action(
+        name,
+        key,
+        text,
+        store=_console_root(store, config),
+        source=source or intents.ACTION_SOURCE,
+        actions=settings.actions,
+        approve_url=settings.approve_url,
     )
 
 

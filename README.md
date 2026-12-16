@@ -675,6 +675,21 @@ The page's own messages (`console`) are never limited. Until you set one, a sour
 
 **A model screen (#434)** can look at an owner source's text after the deterministic screen let it through: `model_screen = true` in the `[courier]` table (off by default; ignored with `owner_screen = false`, since a hold must be tappable). A fresh, stateless `claude -p` (no tools, no MCP, no session kept, a fixed system prompt, an empty folder, hooks quiet) reads the normalised text fenced as data and answers one label, `ok` or `hold`. Only `ok` lets the message through; another answer, a timeout, a failure or a spent time budget holds it for the page's Approve. It can only tighten: it is not asked when the deterministic screen already holds, a guess never refuses, and the label is kept in `data_dir()/courier/model_screen.jsonl` beside a hash of the text, never in the document or the answer the sender reads.
 
+### Held actions: another tool's hold, approved on the page
+
+Another tool on the machine sometimes holds something for you, for example a post it will not publish until you say yes. Name the command it runs once you approve, in your config file:
+
+```toml
+[courier.actions]
+post = ["sometool", "release"]    # a name = the command and its arguments; empty by default
+```
+
+The tool then holds it with `crowsnest intent hold post KEY`, the text you should read on stdin. It prints the approval's link, then its id (`--json` for `{"id", "link", "reused"}`). Holding the same name and key again returns the first one; with another text it is refused. The courier holds it for your tap at its next tick, with a push titled "Something is waiting for your approval" that never carries the text, and the card shows it under Approvals as "Held action: post". It goes through no screen and no limit, and counts against no source's hourly limit. Approve runs `sometool release KEY` once, with the approved text on stdin; Decline, expiry and `crowsnest intent withdraw ID` run nothing, and `crowsnest intent status ID` says what became of it.
+
+The command's contract: the key is its last argument and the approved text its stdin; exit status 0 means done, and the first line it prints becomes the answer on the page (so print a short status line, not data); anything else settles the card failed with the exit status and the last line of its error output, and a failed run is final (holding the same key again finds the failed one, so retry under a new key). It runs with no shell, as the courier's user and with its environment, for at most 120 seconds. It must be idempotent for a key: if the courier stops after your approval was recorded and before the run's result was, it runs the command again on its next tick.
+
+What can and cannot: a document names an action only by one of these names, never a command, so only your config file decides what runs. `crowsnest intent put`, which a confined connector calls, can never write an action or an approve, and nothing runs without an approve that passes every proof a held message's does (the page's own source, its mark when `page_key` is set, the same text, before it expires). An action whose name the courier's own config does not have is settled failed and never shown.
+
 ## One walk, end to end
 
 A morning with a fleet, from the lookout session. Everything in italics is something you say; everything else it does.

@@ -1030,7 +1030,9 @@ CONSOLE_SCRIPT = r"""
     if (old) return;
     const li = document.createElement("li"); li.id = id;
     const to = document.createElement("p"); to.className = "to";
-    to.textContent = "from " + (d.source || "?") + " to \u201c" + (d.session || "?") + (d.home ? "@" + d.home : "") + "\u201d"
+    // A held action reaches no session: its card names the action where a message's names its target.
+    const target = d.kind === "action" && d.action ? "action " + String(d.action.name || "?") : "to \u201c" + (d.session || "?") + (d.home ? "@" + d.home : "") + "\u201d";
+    to.textContent = "from " + (d.source || "?") + " " + target
       + " · " + (d.kind || "tell") + " · asked " + String((d.approval && d.approval.asked_at) || "").slice(11, 16)
       + " UTC · expires " + String((d.approval && d.approval.expires_at) || "").slice(11, 16) + " UTC";
     const words = document.createElement("p"); words.className = "words"; words.textContent = String(d.text || "");
