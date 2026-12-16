@@ -490,6 +490,13 @@ TEMPLATE = "template"
 #: The runbook line a manual-task body opens with:
 #: ``**Run it:** `cd ~ && ol runbook-issue OWNER/REPO#N` (checks it is still needed...)``.
 _RUN_IT = re.compile(r"^\s*\*\*Run it:\*\*\s*`(?P<command>[^`\n]+)`", re.MULTILINE)
+#: The same command alone in the fenced block right after the field (openloops writes
+#: it so, for one tap to copy): ``**Run it:** ...`` then a ```text block holding one line.
+_RUN_IT_BLOCK = re.compile(
+    r"^[ \t]*\*\*Run it:\*\*[^\n]*\n(?:[ \t]*\n)*[ \t]*(?:`{3,}|~{3,})[ \t]*(?:text)?[ \t]*\n"
+    r"[ \t]*(?P<command>[^`\n]+?)[ \t]*\n",
+    re.MULTILINE,
+)
 
 
 def managed_command(brief: Mapping) -> str | None:
@@ -505,11 +512,15 @@ def managed_command(brief: Mapping) -> str | None:
     'cd ~ && ol runbook-issue o/r#3 --page'
     >>> managed_command({'ISSUE': {'author': 'NONE', 'body': body}}) is None
     True
+    >>> block = ('**Run it:** this one command checks ...:\\n\\n```text\\n'
+    ...          'cd ~ && ol runbook-issue o/r#3\\n```\\n\\nOr paste the command below.\\n')
+    >>> managed_command({'ISSUE': {'author': 'OWNER', 'body': block}})
+    'cd ~ && ol runbook-issue o/r#3'
     """
     if not _trusted(brief):
         return None
     body = _DETAILS.sub("", str((brief.get("ISSUE") or {}).get("body") or ""))
-    m = _RUN_IT.search(body)
+    m = _RUN_IT.search(body) or _RUN_IT_BLOCK.search(body)
     return m.group("command").strip() if m else None
 
 
