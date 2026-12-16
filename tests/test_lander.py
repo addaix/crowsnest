@@ -1546,7 +1546,12 @@ def test_a_box_that_lost_the_lander_never_beats_it_back(world):
 
 
 def test_batch_zero_takes_every_ready_change_and_is_accepted():
-    assert lander._check_settings("o/app", LanderSettings(checkout=".", validate="x", batch=0)) == ""
+    assert (
+        lander._check_settings(
+            "o/app", LanderSettings(checkout=".", validate="x", batch=0)
+        )
+        == ""
+    )
     assert "batch must be 0" in lander._check_settings(
         "o/app", LanderSettings(checkout=".", validate="x", batch=-1)
     )
@@ -1579,7 +1584,9 @@ def test_fail_first_settings_reach_mergeset_only_when_set(world, tmp_path):
     assert out["state"] == "landed"
 
 
-def test_a_setup_command_makes_the_gate_two_stages_with_the_install_fingerprinted(tmp_path):
+def test_a_setup_command_makes_the_gate_two_stages_with_the_install_fingerprinted(
+    tmp_path,
+):
     count = tmp_path / "installs"
     (tmp_path / "lock").write_text("v1")
     s = LanderSettings(

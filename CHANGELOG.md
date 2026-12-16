@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.358] - 2026-12-16
+
+- lander: batch 0 takes every ready change; fail_first, risk, decompose and a fingerprinted setup stage ([#647](https://github.com/addaix/crowsnest/pull/647))
+
 ## [0.0.356] - 2026-12-14
 
 - guard: hand a sustained load crossing to an agent; one box per lander; spawn --anywhere ([#637](https://github.com/addaix/crowsnest/pull/637))
