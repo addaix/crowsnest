@@ -1627,8 +1627,19 @@ class LanderSettings:
     it); ``validate`` the command that gates a merged tree, run in a worktree;
     ``narrow`` a command template rerunning only what failed (``{tests}``, ``{files}``),
     which lets a failed batch be narrowed to its failing tests (i2mint/mergeset#72).
-    ``batch`` is how many changes one run validates together: about 1/sqrt(p) for a
-    failure rate p, so 4 at p = 6-10%. A batch smaller than ``min_batch`` waits, up to
+    ``batch`` is how many changes one run validates together; ``0`` takes every ready
+    change, so the whole pending set is validated first and mergeset searches inside it
+    only when it fails (its search is recursive halving). A cap of about 1/sqrt(p) for a
+    failure rate p (4 at p = 6-10%) pays only when failing runs cost as much as passing
+    ones; with ``fail_first`` a failing set ends in minutes. ``fail_first`` runs, before
+    each set's full gate, the tests mergeset's failure history predicts for it
+    (``narrow`` is the template it runs them with); ``risk = "history"`` runs changes
+    with a bad record alone first and splits a failing set riskiest first;
+    ``decompose = false`` validates the whole batch before any file-overlap component
+    (i2mint/mergeset fail-first). ``setup`` (with ``setup_fingerprint``, files such as
+    ``package-lock.json``) makes the gate two stages, the install skipped while those
+    files are unchanged, so a probe never runs on stale dependencies.
+    A batch smaller than ``min_batch`` waits, up to
     ``wait_minutes`` for its oldest change, for others to join. ``interval_minutes`` is
     how often the tick is scheduled (the queue status reads as stopped after three);
     ``max_evaluations`` bounds the validation runs one tick may spend; ``max_load`` (0:
@@ -1663,6 +1674,11 @@ class LanderSettings:
     retries: int = 1
     worktree: str = ""
     landing: str = "squash"
+    fail_first: bool = False
+    risk: str = ""
+    decompose: bool = True
+    setup: str = ""
+    setup_fingerprint: str = ""
 
 
 def lander_repos(*, path: str | Path | None = None) -> list[str]:

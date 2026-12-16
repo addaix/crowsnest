@@ -126,6 +126,19 @@ CALL_TIMEOUT = 60
 #: The landing strategies :func:`land_in_order` knows.
 LANDINGS = ("squash",)
 
+#: ``risk`` values a lander table may give (``""``: no change is singled out).
+RISKS = ("", "history")
+
+
+def _mergeset_has_fail_first() -> bool:
+    """Whether the installed mergeset has the failure history (``fail_first``, ``risk``)."""
+    import importlib.util
+
+    try:
+        return importlib.util.find_spec("mergeset.history") is not None
+    except ModuleNotFoundError:
+        return False
+
 #: Branch names never deleted after a landing, whatever a PR's head is called.
 KEEP_BRANCHES = frozenset({"main", "master", "develop", "dev", "trunk"})
 
@@ -554,6 +567,16 @@ def _around(
 
         functools.update_wrapper(narrowed, narrow)
         run.narrow = narrowed  # type: ignore[attr-defined]
+    rerun = getattr(validate, "rerun", None)
+    if callable(rerun):
+        # The fail-first probe (i2mint/mergeset fail_first) runs through it.
+
+        def rerunning(*args, **kwargs):
+            check = rerun(*args, **kwargs)
+            return check if check is None else _around(check, before=before, after=after)
+
+        functools.update_wrapper(rerunning, rerun)
+        run.rerun = rerunning  # type: ignore[attr-defined]
     return run
 
 
@@ -958,7 +981,9 @@ def stacks_of(ready: Sequence[Queued], *, default: str) -> list[list[Queued]]:
 
 def pick_batch(ready: Sequence[Queued], size: int, *, default: str) -> list[Queued]:
     """Up to ``size`` changes, whole stacks only, the stack holding the oldest hand-off
-    first. A stack bigger than ``size`` rides alone when it comes first.
+    first. A stack bigger than ``size`` rides alone when it comes first. ``size`` 0
+    takes every ready change: the whole pending set is validated first, and mergeset
+    searches inside it only when it fails.
 
     >>> q = lambda n, base='main', at='': Queued({'number': n, 'baseRefName': base,
     ...     'headRefName': f'b{n}'}, {'at': at})
@@ -967,16 +992,18 @@ def pick_batch(ready: Sequence[Queued], size: int, *, default: str) -> list[Queu
     [1, 2]
     >>> [c.number for c in pick_batch([q(1, at='2026-01-01'), q(5, at='2026-01-02')], 1, default='main')]
     [1]
+    >>> len(pick_batch([q(n, at=f'2026-01-{n:02}') for n in range(1, 21)], 0, default='main'))
+    20
     """
     stacks = sorted(
         stacks_of(ready, default=default), key=lambda s: min(map(_sort_key, s))
     )
     chosen: list[Queued] = []
     for stack in stacks:
-        if chosen and len(chosen) + len(stack) > size:
+        if size and chosen and len(chosen) + len(stack) > size:
             continue
         chosen += stack
-        if len(chosen) >= size:
+        if size and len(chosen) >= size:
             break
     return chosen
 
@@ -1282,15 +1309,41 @@ def _load() -> float:
 
 
 def _default_validate(settings: LanderSettings):
-    """The settings' command, its narrowing, and ``retries`` reruns of a failure."""
-    from mergeset import command_validation
-    from mergeset.validation import flake_tolerant
+    """The settings' command, its narrowing, and ``retries`` reruns of a failure.
 
-    validate = command_validation(
-        settings.validate,
-        timeout=settings.timeout_minutes * 60,
-        narrow=settings.narrow or None,
+    With a ``setup`` command, two stages: ``setup`` (skipped in the reused worktree
+    while the ``setup_fingerprint`` files are unchanged), then ``gate``, the
+    ``validate`` command, narrowed by ``narrow``. A probe or a narrowed check then
+    installs first when the dependencies changed, instead of running on stale ones.
+    """
+    from mergeset import command_validation
+    from mergeset.validation import (
+        ValidationStage,
+        file_fingerprint,
+        flake_tolerant,
+        staged_validation,
     )
+
+    timeout = settings.timeout_minutes * 60
+    if settings.setup:
+        watched = settings.setup_fingerprint.split()
+        validate = staged_validation(
+            [
+                ValidationStage(
+                    "setup",
+                    settings.setup,
+                    fingerprint=file_fingerprint(*watched) if watched else None,
+                    timeout=timeout,
+                ),
+                ValidationStage(
+                    "gate", settings.validate, timeout=timeout, narrow=settings.narrow or None
+                ),
+            ]
+        )
+    else:
+        validate = command_validation(
+            settings.validate, timeout=timeout, narrow=settings.narrow or None
+        )
     return (
         flake_tolerant(validate, retries=settings.retries)
         if settings.retries
@@ -1400,8 +1453,18 @@ def _check_settings(repo: str, settings: LanderSettings) -> str:
         return f'[lander."{repo}"] landing must be one of {LANDINGS}'
     if settings.retries < 0:
         return f'[lander."{repo}"] retries must be 0 or more'
-    if settings.batch < 1 or settings.max_evaluations < 1:
-        return f'[lander."{repo}"] batch and max_evaluations must be at least 1'
+    if settings.batch < 0 or settings.max_evaluations < 1:
+        return (
+            f'[lander."{repo}"] batch must be 0 (every ready change) or more, '
+            "max_evaluations at least 1"
+        )
+    if settings.risk not in RISKS:
+        return f'[lander."{repo}"] risk must be one of {RISKS}'
+    if (settings.fail_first or settings.risk) and not _mergeset_has_fail_first():
+        return (
+            f'[lander."{repo}"] fail_first and risk need a mergeset with fail-first '
+            "(mergeset.history); upgrade it"
+        )
     if settings.tick_minutes < 0 or settings.timeout_minutes <= 0:
         return (
             f'[lander."{repo}"] timeout_minutes must be above 0, tick_minutes 0 or more'
@@ -1761,6 +1824,10 @@ def _tick_locked(
         "narrow_to_failing": bool(settings.narrow),
         "use_ci_status": False,
         "reuse_worktree": worktree,
+        # Passed only when set, so a lander on an older mergeset runs as it did.
+        **({"fail_first": True} if settings.fail_first else {}),
+        **({"risk": settings.risk} if settings.risk else {}),
+        **({} if settings.decompose else {"decompose": False}),
     }
     longest = settings.timeout_minutes * (settings.max_evaluations + 1)
     publish(
