@@ -54,7 +54,12 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Any
 
 from crowsnest import ownermark, switchboard
-from crowsnest.config import CONSOLE_SOURCE, DFLT_DELIVER_SOURCES, SOURCE
+from crowsnest.config import (
+    CONSOLE_SOURCE,
+    DFLT_DELIVER_SOURCES,
+    MAX_APPROVE_HOURS,
+    SOURCE,
+)
 from crowsnest.live import publishable
 from crowsnest.publish import (
     DFLT_CONNECT_TIMEOUT,
@@ -260,7 +265,7 @@ APPROVAL = "approval"
 
 #: What an intent's ``approval.state`` can be: waiting, tapped Approve, tapped Decline,
 #: not decided in time, or taken back by whoever sent it (:data:`WITHDRAW`).
-APPROVAL_STATES = ("pending", "approved", "declined", "expired", "withdrawn")
+APPROVAL_STATES = ("pending", "approved", "declined", "expired", "withdrawn", "failed")
 
 #: The documents the page writes when its owner taps Approve or Decline on a held intent:
 #: ``{kind, of: <intent id>, session, text, source: "console"}``. Not in ``intents.KINDS``,
@@ -1070,7 +1075,57 @@ def dflt_mirror(store: str | Path | None = None) -> Path:
         and not _take_over(legacy, mine)
     ):
         return legacy  # a tick of the old code holds it: that tick's lock decides
+    if mine.exists() and legacy.is_dir() and not legacy.is_symlink():
+        _link_legacy(legacy, mine)  # made again since the move: the link, again
     return mine
+
+
+def _link_legacy(legacy: Path, mine: Path) -> bool:
+    """Put the link to ``mine`` at the old shared mirror's place: made at once where
+    nothing is there; where a folder is (a courier of the old code made it again), only
+    when it is empty or holds only its lock file, and that lock is free. Otherwise one
+    log line, and the next tick tries again; never silent. Not on Windows, where ticks
+    take no lock to share and a link needs a privilege."""
+    import os
+
+    from crowsnest.hook import log_failure
+
+    def made() -> bool:
+        try:
+            legacy.symlink_to(mine, target_is_directory=True)
+        except OSError as exc:
+            log_failure(
+                "courier: the old shared mirror could not be linked to its store's "
+                f"mirror ({type(exc).__name__}): tried again at the next tick"
+            )
+            return False
+        return True
+
+    if os.name == "nt":  # no tick lock to share there, and links need a privilege
+        return False
+    if not legacy.exists() and not legacy.is_symlink():
+        return made()
+    if legacy.is_symlink():
+        return True
+    if {p.name for p in legacy.iterdir()} - {LOCK_FILE}:
+        log_failure(
+            "courier: the old shared mirror is in use again (a courier of an older "
+            "version runs beside this one): stop it; tried again at the next tick"
+        )
+        return False
+    with _locked(legacy) as taken:
+        if not taken:
+            log_failure(
+                "courier: the old shared mirror is in use by a running tick: linked at "
+                "a later tick"
+            )
+            return False
+        (legacy / LOCK_FILE).unlink(missing_ok=True)  # its own lock file, held here
+        try:
+            legacy.rmdir()
+        except OSError:
+            return made()  # filled meanwhile: said, and tried again
+    return made()
 
 
 def _take_over(legacy: Path, mine: Path) -> bool:
@@ -1100,10 +1155,7 @@ def _take_over(legacy: Path, mine: Path) -> bool:
     for collection in COLLECTIONS:
         for path in sorted((mine / collection).glob("*.json")):
             _stage(mine, path)
-    try:
-        legacy.symlink_to(mine, target_is_directory=True)
-    except OSError:
-        pass
+    _link_legacy(legacy, mine)
     return True
 
 
@@ -1512,10 +1564,12 @@ def tick(
     writes it, never holds, fails, runs, expires or sweeps it, keeps no state for it,
     and leaves the Approve, Decline and Withdraw documents that name it untouched
     (still queued, for their courier). The one exception, in a normal tick only: such an
-    action still waiting (never held, or held and pending) past ``approve_hold`` and
-    ``foreign_margin`` (default ``max(approve_hold, ACTION_FOREIGN_MARGIN_MIN_S)``) is
-    expired with its taps, since its courier is gone or lost its id; nothing runs and no
-    key is read, and its owner, still running, expired it first. An action that names
+    action still waiting (never held, or held and pending) past its owner's deadline (its
+    ``approval.expires_at``, else its ``at`` plus ``MAX_APPROVE_HOURS``; with neither it
+    is left) and ``foreign_margin`` (default ``max(approve_hold,
+    ACTION_FOREIGN_MARGIN_MIN_S)``) is expired with its taps, since its courier is gone
+    or lost its id; nothing runs and no key is read, and its owner, still running,
+    expired it first. A card failed here also settles its approval (state ``failed``). An action that names
     no courier is carried as before, except by an actions-only pass. One that names
     this courier but has no command here (its actions moved to ``actions_store``, or
     were taken out) is failed with its taps (:data:`ACTION_MOVED`), and one whose
@@ -2986,6 +3040,17 @@ def tick(
             if str(d.get("kind") or "") in (*DECISIONS, WITHDRAW) and d.get("of") == of
         ]
 
+    def fail_held(path: Path, doc: dict, reply: str) -> None:
+        # :func:`fail`, and a card waiting for a tap stops waiting: its approval settled
+        # too, so it leaves the page's Approvals and :func:`crowsnest.intents.held`.
+        approval = doc.get("approval")
+        if isinstance(approval, dict) and approval.get("state") == "pending":
+            doc = {
+                **doc,
+                "approval": {**approval, "state": "failed", "decided_at": stamp},
+            }
+        fail(path, doc, reply)
+
     # Actions this courier will never hold or run, settled with their taps before any
     # tap is read: its own with no command here (held for it before its actions moved to
     # ``actions_store``, or were taken out of the config), and, in a normal tick, one
@@ -3000,7 +3065,7 @@ def tick(
             continue
         want = doc.get("action") if isinstance(doc.get("action"), dict) else {}
         if held_by(doc) == "mine" and want.get("name") not in actions:
-            fail(  # none at all here: they moved (``actions_store``) or were taken out
+            fail_held(  # none at all here: they moved (``actions_store``) or were taken out
                 path,
                 doc,
                 f"no action {want.get('name')} is configured here: nothing was run"
@@ -3009,12 +3074,14 @@ def tick(
             )
             close_taps(intent, "failed", taps_on(intent))
         elif held_by(doc) == "bad" and not only_actions:
-            fail(path, doc, NOT_AN_ACTION)
+            fail_held(path, doc, NOT_AN_ACTION)
             close_taps(intent, "failed", taps_on(intent))
 
     # The one exception to leaving another courier's action alone (normal ticks only):
-    # still waiting (never held, or held and pending) past its approval window and
-    # ``foreign_margin``, it is expired with its taps. Its owner, alive, expired it first.
+    # still waiting (never held, or held and pending) past its OWNER's deadline and
+    # ``foreign_margin``, it is expired with its taps. The deadline is the document's own:
+    # its ``approval.expires_at``, else (never held) its ``at`` plus the longest window any
+    # courier may set; a document with neither is left. Its owner, alive, expired it first.
     margin = (
         max(approve_hold, timedelta(seconds=ACTION_FOREIGN_MARGIN_MIN_S))
         if foreign_margin is None
@@ -3028,8 +3095,10 @@ def tick(
             and doc.get("delivery") == APPROVAL
             and approval.get("state") == "pending"
         )
-        since = _moment(approval.get("asked_at")) or _moment(doc.get("at"))
-        if not waits or (since is not None and now < since + approve_hold + margin):
+        deadline = _moment(approval.get("expires_at"))
+        if deadline is None and _moment(doc.get("at")) is not None:
+            deadline = _moment(doc.get("at")) + timedelta(hours=MAX_APPROVE_HOURS)
+        if not waits or deadline is None or now < deadline + margin:
             continue
         settle(path, doc, "expired", f"not approved in time: {nothing(doc)}")
         summary["answered"] += 1

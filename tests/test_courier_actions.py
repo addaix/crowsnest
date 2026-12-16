@@ -20,7 +20,7 @@ import os
 import subprocess
 import sys
 import time
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import timedelta
 from pathlib import Path
 
@@ -1184,7 +1184,7 @@ def _tick_a(remote, tmp_path, *, at=NOW, actions=None, copy=None, **options):
         )
 
 
-def _pass_b(remote, tmp_path, *, runner=None, at=NOW, pushes=None):
+def _pass_b(remote, tmp_path, *, runner=None, at=NOW, pushes=None, hold=None):
     """Machine B: the actions-only pass over the same store, with ``ACTIONS``."""
     sent = [] if pushes is None else pushes
     with _on(tmp_path, "b"):
@@ -1199,6 +1199,7 @@ def _pass_b(remote, tmp_path, *, runner=None, at=NOW, pushes=None):
             run_action=runner or Runner(),
             announce=lambda title, body, **_: sent.append((title, body)) or True,
             only_actions=True,
+            **({"approve_hold": hold} if hold else {}),
         )
 
 
@@ -1555,6 +1556,8 @@ def test_a_card_held_here_before_the_actions_moved_is_failed_with_its_taps(
         assert doc["status"] == "failed" and doc["answer"] == courier.ACTION_MOVED
     assert read(remote, "intents", "tap1")["status"] == "failed"
     assert runner.calls == []
+    assert read(remote, "intents", intent)["approval"]["state"] == "failed"
+    assert intents.held(store=remote) == []  # no longer waits in Approvals
 
 
 @pytest.mark.parametrize("bad", ["../../x", "F" * 16, 7, ""])
@@ -1582,25 +1585,88 @@ def test_an_action_whose_courier_is_not_a_courier_id_is_nobodys(remote, tmp_path
     _tick(remote, tmp_path, runner=runner)  # a normal tick fails it at once
     got = read(remote, "intents", intent)
     assert got["status"] == "failed" and got["answer"] == courier.NOT_AN_ACTION
+    assert intents.held(store=remote) == []  # no longer waits in Approvals
     assert read(remote, "intents", "tap1")["status"] == "failed"
     assert runner.calls == []
 
 
-def test_another_couriers_card_left_waiting_expires_past_its_window_and_a_margin(
+def test_another_couriers_card_expires_only_past_its_owners_deadline_and_a_margin(
     remote, tmp_path
 ):
-    _pass_b(remote, tmp_path)
+    # The owner (B) holds for 72 h; A, carrying the same store, holds for 1 h: A's own
+    # window never decides B's card, only B's deadline (in the document) and a margin.
+    owners = timedelta(hours=72)
+    _pass_b(remote, tmp_path, hold=owners)
     intent = _hold_b(remote, tmp_path)["id"]
-    _pass_b(remote, tmp_path)  # held: pending from NOW; then B is gone
+    _pass_b(remote, tmp_path, hold=owners)  # held: pending until NOW + 72 h; B is gone
     _tap(remote, "tap1", intent)
     pending, tap = _bytes(remote, intent), _bytes(remote, "tap1")
-    hold = timedelta(hours=2)  # and a margin as long, at least an hour
-    _tick_a(remote, tmp_path, at=NOW + 2 * hold - timedelta(minutes=1), approve_hold=hold)
-    assert _bytes(remote, intent) == pending and _bytes(remote, "tap1") == tap
-    _tick_a(remote, tmp_path, at=NOW + 2 * hold + timedelta(minutes=1), approve_hold=hold)
+    a_hold = timedelta(hours=1)  # and A's margin: max(1 h, 1 h)
+    for at in (NOW + timedelta(hours=2), NOW + owners + a_hold - timedelta(minutes=1)):
+        _tick_a(remote, tmp_path, at=at, approve_hold=a_hold)
+        assert _bytes(remote, intent) == pending and _bytes(remote, "tap1") == tap
+    _tick_a(
+        remote,
+        tmp_path,
+        at=NOW + owners + a_hold + timedelta(minutes=1),
+        approve_hold=a_hold,
+    )
     doc = read(remote, "intents", intent)
     assert doc["status"] == "failed" and doc["approval"]["state"] == "expired"
     assert read(remote, "intents", "tap1")["answer"] == f"{intent} was already expired"
+
+
+def _foreign(remote, **fields):
+    """An action another courier holds, written as its ``intent hold`` would."""
+    intent = intents.action_id("post", KEY)
+    put(
+        remote,
+        "intents",
+        intent,
+        {
+            "kind": "action",
+            "session": "",
+            "home": "",
+            "text": TEXT,
+            "action": {"name": "post", "courier": "0123456789abcdef"},
+            "at": "2026-02-01T12:00:00.000Z",
+            "status": "queued",
+            "source": "action",
+            **fields,
+        },
+    )
+    return intent
+
+
+def test_another_couriers_card_with_no_time_is_left(remote, tmp_path):
+    intent = _foreign(remote, at="soon")
+    before = _bytes(remote, intent)
+    _tick_a(remote, tmp_path, at=NOW + timedelta(days=400))
+    assert _bytes(remote, intent) == before
+
+
+def test_another_couriers_card_never_held_waits_the_longest_window(remote, tmp_path):
+    intent = _foreign(remote)
+    before = _bytes(remote, intent)
+    longest = timedelta(hours=courier.MAX_APPROVE_HOURS)
+    margin = courier.DFLT_APPROVE_HOLD  # A's: max(12 h, 1 h)
+    _tick_a(remote, tmp_path, at=NOW + longest + margin - timedelta(minutes=1))
+    assert _bytes(remote, intent) == before
+    _tick_a(remote, tmp_path, at=NOW + longest + margin + timedelta(minutes=1))
+    assert read(remote, "intents", intent)["approval"]["state"] == "expired"
+
+
+@pytest.mark.parametrize("state", ["approved", "declined", "expired"])
+def test_another_couriers_card_no_longer_pending_is_left(remote, tmp_path, state):
+    intent = _foreign(
+        remote,
+        status="handed",
+        delivery="approval",
+        approval={"state": state, "expires_at": "2026-02-01T13:00:00Z"},
+    )
+    before = _bytes(remote, intent)
+    _tick_a(remote, tmp_path, at=NOW + timedelta(days=30))
+    assert _bytes(remote, intent) == before
 
 
 def test_an_owner_alive_expires_its_own_card_first(remote, tmp_path):
@@ -1735,3 +1801,83 @@ def test_the_actions_pass_runs_when_the_main_tick_fails(remote, tmp_path, monkey
     courier.check_courier(store, "post", now=datetime.now(timezone.utc))  # fresh
     assert read(store, "intents", intent)["status"] == "done"
     assert ran.read_text() == "yes"
+
+
+def _two_stores(tmp_path, remote):
+    store = tmp_path / "approvals-db"
+    store.mkdir()
+    config = tmp_path / "config.toml"
+    config.write_text(
+        f"[courier]\nremote = '{remote}'\npage_key = '{PUBLIC}'\n"
+        f"actions_store = '{store}'\n\n[courier.actions]\npost = ['{TOOL}']\n"
+    )
+    return config
+
+
+@pytest.mark.parametrize(
+    "fails, raised", [({"main", "pass"}, "main"), ({"pass"}, "pass"), ({"main"}, "main")]
+)
+def test_the_main_ticks_error_is_raised_and_the_passs_logged(
+    remote, tmp_path, monkeypatch, fails, raised
+):
+    from crowsnest import hook, tools
+
+    logged: list = []
+    monkeypatch.setattr(hook, "log_failure", logged.append)
+    calls = []
+
+    def tick(where, **options):
+        which = "pass" if options.get("only_actions") else "main"
+        calls.append(which)
+        if which in fails:
+            raise RuntimeError(which)
+        return {"answered": 1}
+
+    monkeypatch.setattr(courier, "tick", tick)
+    with pytest.raises(RuntimeError) as err:
+        tools.courier(config=_two_stores(tmp_path, remote))
+    assert str(err.value) == raised and calls == ["main", "pass"]
+    assert [line for line in logged if "actions pass" in line] == (
+        ["courier: the actions pass failed too: RuntimeError"]
+        if fails == {"main", "pass"}
+        else []
+    )
+
+
+def test_a_link_that_could_not_be_made_is_said_and_made_at_a_later_tick(
+    tmp_path, monkeypatch
+):
+    from crowsnest import hook
+
+    legacy = _legacy(tmp_path, monkeypatch)
+    logged: list = []
+    monkeypatch.setattr(hook, "log_failure", logged.append)
+    real = os.rename
+    old_tick = ExitStack()
+
+    def rename(src, dst):  # a courier of the old code makes its folder again, and ticks
+        real(src, dst)
+        os.makedirs(src)
+        assert old_tick.enter_context(courier._locked(Path(src)))
+
+    monkeypatch.setattr(os, "rename", rename)
+    with old_tick:
+        mine = courier.dflt_mirror("box:/srv/db")
+    monkeypatch.setattr(os, "rename", real)
+    assert not legacy.is_symlink() and any("linked at" in line for line in logged)
+    assert courier.dflt_mirror("box:/srv/db") == mine  # the next tick
+    assert legacy.is_symlink() and legacy.resolve() == mine.resolve()
+
+
+def test_an_old_mirror_in_use_again_is_said_not_replaced(tmp_path, monkeypatch):
+    from crowsnest import hook
+
+    legacy = _legacy(tmp_path, monkeypatch)
+    mine = courier.dflt_mirror("box:/srv/db")
+    os.rename(legacy, tmp_path / "old-link")  # an older courier made it again, and ticks
+    (legacy / "intents").mkdir(parents=True)
+    logged: list = []
+    monkeypatch.setattr(hook, "log_failure", logged.append)
+    assert courier.dflt_mirror("box:/srv/db") == mine
+    assert not legacy.is_symlink() and (legacy / "intents").is_dir()
+    assert any("in use again" in line for line in logged)

@@ -2094,9 +2094,14 @@ def courier(
             actions={} if settings.actions_store else settings.actions,
             action_timeout=settings.action_timeout,
         )
-    finally:  # the actions pass runs even when the main tick fails (its store is
-        # out of reach), and the main tick's error is raised after it
-        if settings.actions_store:
+    except Exception as exc:  # noqa: BLE001 -- raised after the actions pass
+        failed = exc
+    else:
+        failed = None
+    # The actions pass runs even when the main tick failed (its store out of reach);
+    # the main tick's error is the one raised, the pass's logged beside it.
+    if settings.actions_store:
+        try:
             passed = _courier.tick(
                 str(Path(settings.actions_store).expanduser()),
                 copy=_courier.dir_copy,
@@ -2115,9 +2120,20 @@ def courier(
                 action_timeout=settings.action_timeout,
                 only_actions=True,
             )
+        except Exception as exc:
+            if failed is None:
+                raise
+            from crowsnest.hook import log_failure
+
+            log_failure(  # its type only: no text that could carry a key
+                f"courier: the actions pass failed too: {type(exc).__name__}"
+            )
+        else:
             for key, n in passed.items():  # one run, one summary
                 if isinstance(done, dict) and type(n) is int:
                     done[key] = done.get(key, 0) + n
+    if failed is not None:
+        raise failed
     # The tick runs on its own schedule, so it is what can say that the publisher is
     # late: one line in the event log when the page goes stale, one when it is current
     # again. Never a reason for the tick to fail.
