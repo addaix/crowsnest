@@ -139,6 +139,7 @@ def _mergeset_has_fail_first() -> bool:
     except ModuleNotFoundError:
         return False
 
+
 #: Branch names never deleted after a landing, whatever a PR's head is called.
 KEEP_BRANCHES = frozenset({"main", "master", "develop", "dev", "trunk"})
 
@@ -1336,7 +1337,10 @@ def _default_validate(settings: LanderSettings):
                     timeout=timeout,
                 ),
                 ValidationStage(
-                    "gate", settings.validate, timeout=timeout, narrow=settings.narrow or None
+                    "gate",
+                    settings.validate,
+                    timeout=timeout,
+                    narrow=settings.narrow or None,
                 ),
             ]
         )
