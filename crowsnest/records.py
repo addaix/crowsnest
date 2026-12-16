@@ -115,12 +115,14 @@ def _approvals(page: str) -> list[dict]:
     """Every message the courier's copy of the store holds an approval record for; none
     on a machine that keeps no such copy."""
     from crowsnest import intents
-    from crowsnest.courier import dflt_mirror
+    from crowsnest.courier import all_mirrors
 
-    mirror: Path = dflt_mirror()
-    if not (mirror / "intents").is_dir():
-        return []
-    return intents.approvals(store=mirror, page=page)
+    return [
+        row
+        for mirror in all_mirrors()  # one per store the courier here carries
+        if (mirror / "intents").is_dir()
+        for row in intents.approvals(store=mirror, page=page)
+    ]
 
 
 def _session(node: Mapping, page: str) -> dict:

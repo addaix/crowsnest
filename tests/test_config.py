@@ -211,3 +211,85 @@ def test_a_drop_zone_whose_submodule_points_into_its_own_git_is_accepted(tmp_pat
     (site / "vendor" / "lib" / ".git").write_text(f"gitdir: {tmp_path}/elsewhere/.git\n")
     with pytest.raises(ValueError, match="other git checkouts"):
         guard_settings(path=cfg)
+
+
+# --- [courier] actions_store: a local store whose held actions this courier carries ---
+
+
+_PAGE_KEY = "A" * 43 + "="  # 32 bytes in base64: any public key will do
+
+
+def _actions_store_config(tmp_path, line, *, page_key=True):
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(
+        "[courier]\nremote = 'box:/srv/db'\n"
+        + (f"page_key = '{_PAGE_KEY}'\n" if page_key else "")
+        + line
+    )
+    return cfg
+
+
+def test_actions_store_is_unset_by_default_and_read_when_set(tmp_path, monkeypatch):
+    from crowsnest import courier
+    from crowsnest.config import courier_settings
+
+    monkeypatch.setattr(courier, "actions_supported", lambda: True)
+    assert courier_settings(path=_actions_store_config(tmp_path, "")).actions_store == ""
+    store = (tmp_path / "db").as_posix()
+    cfg = _actions_store_config(tmp_path, f"actions_store = '{store}'\n")
+    assert courier_settings(path=cfg).actions_store == store
+
+
+@pytest.mark.parametrize(
+    "where", ["box:/srv/db", "me@box:/srv/db", "https://example.com/db", "s3://bucket/db"]
+)
+def test_actions_store_must_be_a_local_path(tmp_path, monkeypatch, where):
+    from crowsnest import courier
+    from crowsnest.config import courier_settings
+
+    monkeypatch.setattr(courier, "actions_supported", lambda: True)
+    cfg = _actions_store_config(tmp_path, f"actions_store = '{where}'\n")
+    with pytest.raises(ValueError, match=r"\[courier\] actions_store is a local path"):
+        courier_settings(path=cfg)
+
+
+def test_actions_store_needs_the_pages_key(tmp_path, monkeypatch):
+    from crowsnest import courier
+    from crowsnest.config import courier_settings
+
+    monkeypatch.setattr(courier, "actions_supported", lambda: True)
+    store = (tmp_path / "db").as_posix()
+    cfg = _actions_store_config(tmp_path, f"actions_store = '{store}'\n", page_key=False)
+    with pytest.raises(ValueError, match=r"actions_store needs \[courier\] page_key"):
+        courier_settings(path=cfg)
+
+
+def test_actions_store_is_refused_where_held_actions_cannot_run(tmp_path, monkeypatch):
+    from crowsnest import courier
+    from crowsnest.config import courier_settings
+
+    monkeypatch.setattr(courier, "actions_supported", lambda: False)
+    store = (tmp_path / "db").as_posix()
+    cfg = _actions_store_config(tmp_path, f"actions_store = '{store}'\n")
+    with pytest.raises(ValueError, match="held actions run on Linux and macOS only"):
+        courier_settings(path=cfg)
+
+
+@pytest.mark.parametrize(
+    "store, said",
+    [
+        ("rel/db", "actions_store is an absolute path"),
+        ("box:/srv/db", "actions_store is the store remote already names"),
+    ],
+)
+def test_actions_store_is_absolute_and_not_remote(tmp_path, monkeypatch, store, said):
+    from crowsnest import courier
+    from crowsnest.config import courier_settings
+
+    monkeypatch.setattr(courier, "actions_supported", lambda: True)
+    cfg = _actions_store_config(tmp_path, f"actions_store = '{store}'\n")
+    if store == "box:/srv/db":  # the same store, local on both sides
+        local = (tmp_path / "db").as_posix()
+        cfg.write_text(cfg.read_text().replace("'box:/srv/db'", f"'{local}'"))
+    with pytest.raises(ValueError, match=said):
+        courier_settings(path=cfg)

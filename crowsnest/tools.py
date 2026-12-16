@@ -2042,55 +2042,98 @@ def courier(
                 else "",
             )
 
-    done = _courier.tick(
-        remote,
-        mirror=mirror,
-        copy=copy,
-        home=home,
-        all_homes=all_homes,
-        config=config,
-        store=store,
-        events_path=events_path,
-        deliver_intents=settings.deliver_intents,
-        deliver_sources=settings.deliver_sources,
-        watcher=settings.watcher,
-        lookouts=lookouts,
-        hold=timedelta(minutes=settings.hold_minutes),
-        record=record_changes if settings.record_registry else None,
-        find=find,
-        deliver=deliver,
-        approve_sources=settings.approve_sources,
-        approve_hold=timedelta(hours=settings.approve_hours),
-        announce=announce,
-        approve_url=(
-            f"{settings.approve_url.rstrip('/')}/#approvals"
-            if settings.approve_url
-            else ""
-        ),
-        approve_reveal=settings.approve_reveal,
-        owner_sources=settings.owner_sources,
-        owner_keys=settings.owner_keys,
-        page_key=settings.page_key,
-        mark_destination=settings.mark_destination,
-        screen=_courier_screen(settings),
-        burst=settings.burst_per_minute,
-        limiter=(
-            (
-                _courier.per_session(
-                    settings.per_session,
-                    minutes=settings.per_session_minutes,
-                    new_per_minute=settings.new_sessions_per_minute,
-                    tap_new=settings.new_sessions_tap,
+    done = None
+    try:
+        done = _courier.tick(
+            remote,
+            mirror=mirror,
+            copy=copy,
+            home=home,
+            all_homes=all_homes,
+            config=config,
+            store=store,
+            events_path=events_path,
+            deliver_intents=settings.deliver_intents,
+            deliver_sources=settings.deliver_sources,
+            watcher=settings.watcher,
+            lookouts=lookouts,
+            hold=timedelta(minutes=settings.hold_minutes),
+            record=record_changes if settings.record_registry else None,
+            find=find,
+            deliver=deliver,
+            approve_sources=settings.approve_sources,
+            approve_hold=timedelta(hours=settings.approve_hours),
+            announce=announce,
+            approve_url=(
+                f"{settings.approve_url.rstrip('/')}/#approvals"
+                if settings.approve_url
+                else ""
+            ),
+            approve_reveal=settings.approve_reveal,
+            owner_sources=settings.owner_sources,
+            owner_keys=settings.owner_keys,
+            page_key=settings.page_key,
+            mark_destination=settings.mark_destination,
+            screen=_courier_screen(settings),
+            burst=settings.burst_per_minute,
+            limiter=(
+                (
+                    _courier.per_session(
+                        settings.per_session,
+                        minutes=settings.per_session_minutes,
+                        new_per_minute=settings.new_sessions_per_minute,
+                        tap_new=settings.new_sessions_tap,
+                    ),
+                )
+                if settings.per_session or settings.new_sessions_per_minute
+                else ()
+            ),
+            deliver_hosts=settings.deliver_hosts,
+            deliver_command=settings.deliver_command,
+            # with an actions_store, its own pass carries the actions, below
+            actions={} if settings.actions_store else settings.actions,
+            action_timeout=settings.action_timeout,
+        )
+    except Exception as exc:  # noqa: BLE001 -- raised after the actions pass
+        failed = exc
+    else:
+        failed = None
+    # The actions pass runs even when the main tick failed (its store out of reach);
+    # the main tick's error is the one raised, the pass's logged beside it.
+    if settings.actions_store:
+        try:
+            passed = _courier.tick(
+                str(Path(settings.actions_store).expanduser()),
+                copy=_courier.dir_copy,
+                config=config,
+                events_path=events_path,
+                approve_hold=timedelta(hours=settings.approve_hours),
+                announce=announce,
+                approve_url=(
+                    f"{settings.approve_url.rstrip('/')}/#approvals"
+                    if settings.approve_url
+                    else ""
                 ),
+                page_key=settings.page_key,
+                mark_destination=settings.mark_destination,
+                actions=settings.actions,
+                action_timeout=settings.action_timeout,
+                only_actions=True,
             )
-            if settings.per_session or settings.new_sessions_per_minute
-            else ()
-        ),
-        deliver_hosts=settings.deliver_hosts,
-        deliver_command=settings.deliver_command,
-        actions=settings.actions,
-        action_timeout=settings.action_timeout,
-    )
+        except Exception as exc:
+            if failed is None:
+                raise
+            from crowsnest.hook import log_failure
+
+            log_failure(  # its type only: no text that could carry a key
+                f"courier: the actions pass failed too: {type(exc).__name__}"
+            )
+        else:
+            for key, n in passed.items():  # one run, one summary
+                if isinstance(done, dict) and type(n) is int:
+                    done[key] = done.get(key, 0) + n
+    if failed is not None:
+        raise failed
     # The tick runs on its own schedule, so it is what can say that the publisher is
     # late: one line in the event log when the page goes stale, one when it is current
     # again. Never a reason for the tick to fail.
@@ -2412,7 +2455,8 @@ def intent_hold(
     """Hold the action ``name`` for ``key`` for the owner's Approve on the page
     (:func:`crowsnest.intents.hold_action`): refused unless the courier carrying the
     store on this machine says, at its last tick, that it runs ``name``; ``link`` is the
-    card's address on the page ``[courier] approve_url`` names."""
+    card's address on the page ``[courier] approve_url`` names. ``store`` defaults to
+    ``[courier] actions_store`` when set, else ``[courier] remote``."""
     from crowsnest import intents
     from crowsnest.config import courier_settings
 
@@ -2421,7 +2465,7 @@ def intent_hold(
         name,
         key,
         text,
-        store=_console_root(store, config),
+        store=store or settings.actions_store or _console_root(None, config),
         approve_url=settings.approve_url,
     )
 

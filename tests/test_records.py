@@ -88,7 +88,7 @@ def test_an_approval_is_found_after_it_was_settled_and_held_lists_only_what_wait
         ("pending", "approval"),
     ]
     # the export reads the courier's own copy of the store on this machine
-    monkeypatch.setattr(courier, "dflt_mirror", lambda: store)
+    monkeypatch.setattr(courier, "all_mirrors", lambda: [store])
     rows = [r for r in records(page=PAGE, doc={"nodes": []})]
     assert [(r["kind"], r["state"], r["short_id"]) for r in rows] == [
         ("approval", "declined", "aaaa"),
@@ -101,7 +101,7 @@ def test_an_approval_is_found_after_it_was_settled_and_held_lists_only_what_wait
         and rows[1]["title"] == "Message to parser"
     )
     # a machine that keeps no copy of the store has no approvals to export, and says nothing
-    monkeypatch.setattr(courier, "dflt_mirror", lambda: tmp_path / "nowhere")
+    monkeypatch.setattr(courier, "all_mirrors", lambda: [tmp_path / "nowhere"])
     assert list(records(page=PAGE, doc={"nodes": []})) == []
 
 
