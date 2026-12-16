@@ -77,5 +77,11 @@ def _no_real_action_keys(monkeypatch, tmp_path):
     them in a folder of its own, never the machine's."""
     from crowsnest import courier
 
-    keys = tmp_path / "action-keys"
-    monkeypatch.setattr(courier, "action_keys_dir", lambda: keys)
+    real = courier.action_keys_dir
+    home = tmp_path / "home"
+
+    def keys_dir(store, *, home_=None):
+        return real(store, home=home)
+
+    keys_dir.__wrapped__ = real  # the real one, for the test of its default
+    monkeypatch.setattr(courier, "action_keys_dir", keys_dir)

@@ -1192,7 +1192,7 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
         deliver_command = "crowsnest"   # the far side's, a bare name or an absolute path
         every = 10               # seconds: run `crowsnest courier` as one long job (#328)
 
-        action_timeout = 60      # seconds a held action's command may run (#652)
+        action_timeout = 60      # seconds a held action's command may run, at most 120
 
         [courier.actions]        # held actions: run only on the owner's Approve; needs page_key
         post = ["/usr/local/bin/sometool", "release"]   # runs it with KEY last, text on stdin
@@ -1356,7 +1356,8 @@ def courier_settings(*, path: str | Path | None = None) -> CourierSettings:
     if not got.action_timeout <= MAX_ACTION_TIMEOUT_S:
         raise ValueError(
             f"{config_path(path)}: [{COURIER_KEY}] action_timeout is above 0 and at most "
-            f"{MAX_ACTION_TIMEOUT_S:g} seconds, not {got.action_timeout}"
+            f"{MAX_ACTION_TIMEOUT_S:g} seconds (the tick's time for actions), not "
+            f"{got.action_timeout}"
         )
     blank = [w for w in got.watcher if not w.strip()]
     if blank:

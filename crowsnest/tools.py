@@ -2410,26 +2410,18 @@ def intent_hold(
     config: str | Path | None = None,
 ) -> dict:
     """Hold the action ``name`` for ``key`` for the owner's Approve on the page
-    (:func:`crowsnest.intents.hold_action`), against this machine's ``[courier.actions]``,
-    whose command must be an executable file here; ``link`` is that card's address on
-    the page ``[courier] approve_url`` names."""
-    import os
-
+    (:func:`crowsnest.intents.hold_action`): refused unless the courier carrying the
+    store on this machine says, at its last tick, that it runs ``name``; ``link`` is the
+    card's address on the page ``[courier] approve_url`` names."""
     from crowsnest import intents
     from crowsnest.config import courier_settings
 
     settings = courier_settings(path=config)
-    command = settings.actions.get(name, ("",))[0]
-    if command and not (os.path.isfile(command) and os.access(command, os.X_OK)):
-        raise ValueError(
-            f"action {name}'s command {command} is not an executable file on this machine"
-        )
     return intents.hold_action(
         name,
         key,
         text,
         store=_console_root(store, config),
-        actions=settings.actions,
         approve_url=settings.approve_url,
     )
 

@@ -450,15 +450,20 @@ ACTION = "action"
 ACTION_TITLE = "Something is waiting for your approval"
 
 #: How long an approved action's command may run, by default (``[courier]
-#: action_timeout``), and the most it may be set to, in seconds.
+#: action_timeout``), in seconds; it may be set to at most :data:`ACTION_TICK_BUDGET_S`.
 DFLT_ACTION_TIMEOUT_S = 60.0
-MAX_ACTION_TIMEOUT_S = 3600.0
 
-#: How long a timed-out command's process group has between SIGTERM and SIGKILL, and how
-#: long past its timeout a run another tick started may still look alive before its
-#: outcome counts as unknown (it is never signalled: its group id may name another
-#: process by then).
+#: How long a timed-out command's process group has between SIGTERM and SIGKILL.
 ACTION_GRACE_S = 5.0
+
+#: How long a run an earlier tick started, and whose process is still alive, is waited
+#: for before the action is settled failed (:data:`ACTION_UNKNOWN`): it is never signalled
+#: and never run a second time while it lives.
+ACTION_ORPHAN_WAIT_S = 3600.0
+
+#: The exit status by which a command says "busy or temporary, outcome unknown" (BSD's
+#: ``EX_TEMPFAIL``): never final, the action is started again within its attempts.
+EX_TEMPFAIL = 75
 
 #: How many times the courier starts one approved action whose outcome it could not learn
 #: (a timeout, a courier that stopped mid-run, a command that could not start) before it
@@ -466,8 +471,34 @@ ACTION_GRACE_S = 5.0
 ACTION_ATTEMPTS = 3
 
 #: Past this many seconds spent running actions in one tick, no further action is started
-#: in it: the rest stay approved for the next tick.
+#: in it: the rest stay approved for the next tick. Also the most ``action_timeout`` may
+#: be, so one action never holds a tick longer than this.
 ACTION_TICK_BUDGET_S = 120.0
+MAX_ACTION_TIMEOUT_S = ACTION_TICK_BUDGET_S
+
+#: Where held actions' keys are kept, under the home folder (never the data dir, which a
+#: timer's environment may name otherwise than a shell's): one folder per store.
+ACTION_KEYS_HOME = Path(".local", "share", "crowsnest", "action-keys")
+
+#: The file a courier carrying held actions writes in a store's key folder at each tick
+#: (not secret): the action names it runs and when it last ran.
+ACTION_MARKER = "courier.json"
+
+#: How old that file may be before ``intent hold`` takes it that no courier carries the
+#: store.
+ACTION_MARKER_MAX_AGE_S = 600.0
+
+#: How old a key file must be before a tick removes it for having no card waiting.
+ACTION_KEY_SWEEP_AGE_S = 300.0
+
+#: An approved action's answer until its command has finished.
+ACTION_SOON = "approved: runs within a minute"
+ACTION_RUNNING = "approved: running"
+
+#: ``intent hold``'s refusals when no courier here carries the store with actions.
+NO_COURIER = (
+    "no courier on this machine is carrying this store with actions: nothing was queued"
+)
 
 #: The most of a command's output read back: the head of its stdout, the tail of its stderr.
 ACTION_OUTPUT_BYTES = 64 * 1024
@@ -500,7 +531,7 @@ KEY_GONE = "its key is no longer on this machine: nothing was run"
 Copy = Callable[[str, str, str], None]
 
 #: How an approved action's command is run: ``(argv, *, stdin, timeout, started)``,
-#: ``started(pgid)`` called as soon as its process group exists, returning an object
+#: ``started(pid)`` called as soon as its process (its group's leader) exists, returning an object
 #: with ``returncode``, ``stdout`` and ``stderr`` as :func:`subprocess.run` does, and
 #: raising :class:`subprocess.TimeoutExpired` (its group killed) or :class:`OSError`.
 RunAction = Callable[..., Any]
@@ -543,33 +574,45 @@ def check_actions(table: Any) -> dict[str, tuple[str, ...]]:
     return {name: tuple(argv) for name, argv in table.items()}
 
 
-def action_keys_dir() -> Path:
-    """Where held actions' keys are kept, one file per action id: beside the courier's
-    mirror (``<data dir>/courier/action-keys``), never inside it, the store or anything
-    published. :func:`crowsnest.intents.hold_action` writes there, so the tool that
-    holds an action and the courier that runs it must be on one machine."""
-    return dflt_mirror().parent / "action-keys"
+def action_keys_dir(store: str | Path, *, home: Path | None = None) -> Path:
+    """The folder where the held actions of the store ``store`` keep their keys, one file
+    per action id: ``~/.local/share/crowsnest/action-keys/<first 16 hex of the sha256 of
+    the store's resolved path>``. It depends on the home folder and the store only (no
+    environment variable), so ``intent hold`` and the courier always agree; never inside
+    the store, the mirror or anything published. Tests point it elsewhere by replacing
+    this function (or ``HOME``)."""
+    import hashlib
+
+    where = str(Path(store).expanduser().resolve())
+    name = hashlib.sha256(where.encode("utf-8")).hexdigest()[:16]
+    return (Path.home() if home is None else home) / ACTION_KEYS_HOME / name
 
 
-def _key_path(intent: str) -> Path:
+def _keys_folder(store: str | Path) -> Path:
+    """:func:`action_keys_dir`, made: it and its parent 0700 whatever the umask."""
+    folder = action_keys_dir(store)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folder.parent.chmod(0o700)
+    folder.chmod(0o700)
+    return folder
+
+
+def _key_path(store: str | Path, intent: str) -> Path:
     if not ACTION_ID.match(intent):
         raise ValueError("not a held action's id")
-    return action_keys_dir() / intent
+    return action_keys_dir(store) / intent
 
 
-def save_action_key(intent: str, key: str) -> None:
-    """Keep ``key`` for the action ``intent``: folder 0700, file 0600, written whole."""
+def _write_whole(path: Path, text: str) -> None:
+    """``text`` to ``path``, mode 0600, written whole (a temp file renamed over it)."""
     import os
     import secrets
 
-    path = _key_path(intent)
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    path.parent.chmod(0o700)
     tmp = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(key)
+            fh.write(text)
             fh.flush()
             os.fsync(fh.fileno())
         os.replace(tmp, path)
@@ -577,22 +620,104 @@ def save_action_key(intent: str, key: str) -> None:
         tmp.unlink(missing_ok=True)
 
 
-def read_action_key(intent: str) -> str | None:
+def save_action_key(store: str | Path, intent: str, key: str) -> None:
+    """Keep ``key`` for the action ``intent`` of ``store``: folder 0700, file 0600."""
+    _keys_folder(store)
+    _write_whole(_key_path(store, intent), key)
+
+
+def read_action_key(store: str | Path, intent: str) -> str | None:
     """The key kept for ``intent``, or ``None`` when there is none (or not one a key
     can be)."""
     try:
-        key = _key_path(intent).read_text(encoding="utf-8")
+        key = _key_path(store, intent).read_text(encoding="utf-8")
     except (OSError, ValueError):
         return None
     return key if ACTION_KEY.match(key) else None
 
 
-def drop_action_key(intent: str) -> None:
-    """Forget ``intent``'s key: its action is settled for good."""
+def drop_action_key(store: str | Path, intent: str) -> None:
+    """Forget ``intent``'s key: its action is settled for good, or was never queued."""
     try:
-        _key_path(intent).unlink(missing_ok=True)
+        _key_path(store, intent).unlink(missing_ok=True)
     except (OSError, ValueError):
         pass
+
+
+def sweep_action_keys(
+    store: str | Path,
+    waits: Callable[[str], bool],
+    *,
+    age: float = ACTION_KEY_SWEEP_AGE_S,
+) -> int:
+    """Remove the key files of ``store`` older than ``age`` seconds whose action
+    ``waits(id)`` says is not waiting (or approved and not yet finished); how many."""
+    folder = action_keys_dir(store)
+    if not folder.is_dir():
+        return 0
+    gone = 0
+    for path in folder.iterdir():
+        try:
+            old = time.time() - path.stat().st_mtime > age
+        except OSError:
+            continue
+        if ACTION_ID.match(path.name) and old and not waits(path.name):
+            drop_action_key(store, path.name)
+            gone += 1
+    return gone
+
+
+def _runnable(command: str) -> bool:
+    import os
+
+    return os.path.isfile(command) and os.access(command, os.X_OK)
+
+
+def mark_courier(
+    store: str | Path, actions: Mapping[str, Sequence[str]], *, now: datetime
+) -> None:
+    """Say, in ``store``'s key folder, that a courier carries it with ``actions``: each
+    name to whether its command is an executable file here, and the time (not secret)."""
+    body = {
+        "at": _iso(now),
+        "actions": {name: _runnable(argv[0]) for name, argv in actions.items()},
+    }
+    _write_whole(_keys_folder(store) / ACTION_MARKER, json.dumps(body, sort_keys=True))
+
+
+def check_courier(store: str | Path, name: str, *, now: datetime) -> None:
+    """Raise :class:`ValueError` unless a courier carries ``store`` with the action
+    ``name`` and can run its command: what ``intent hold`` asks before it queues."""
+    try:
+        said = json.loads(
+            (action_keys_dir(store) / ACTION_MARKER).read_text(encoding="utf-8")
+        )
+        at = _moment(said.get("at"))
+        names = said.get("actions")
+    except (OSError, ValueError, AttributeError):
+        raise ValueError(NO_COURIER) from None
+    if at is None or not isinstance(names, dict):
+        raise ValueError(NO_COURIER)
+    if (now - at).total_seconds() > ACTION_MARKER_MAX_AGE_S:
+        raise ValueError(NO_COURIER)
+    if name not in names:
+        raise ValueError(f"the courier carrying this store has no action {name}")
+    if names[name] is not True:
+        raise ValueError(
+            f"the courier carrying this store cannot run action {name}: its command is "
+            "not an executable file on this machine: nothing was queued"
+        )
+
+
+def run_alive(pid: Any, start: Any) -> bool:
+    """Whether the process ``pid`` that started at ``start``
+    (:func:`crowsnest.memory.dflt_started`) is still alive: a pid the system has since
+    given to another process has another start, and is not it."""
+    from crowsnest.memory import dflt_started
+
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 1 or not start:
+        return False
+    return dflt_started(pid) == start
 
 
 def _kill_group(pgid: int, *, grace: float = ACTION_GRACE_S) -> None:
@@ -638,8 +763,8 @@ def run_command(
     """The default ``run_action``: ``argv`` run once in a process group of its own, no
     shell, ``stdin`` as its input, its output in temporary files (never pipes, so a
     background child that keeps them open cannot hold the run up: the outcome is the
-    direct child's exit status), the courier's environment inherited. ``started(pgid)``
-    is called as soon as the group exists. Past ``timeout`` seconds the whole group gets
+    direct child's exit status), the courier's environment inherited. ``started(pid)``
+    is called as soon as the process (the group's leader) exists. Past ``timeout`` seconds the whole group gets
     SIGTERM, then SIGKILL, and :class:`subprocess.TimeoutExpired` is raised (naming no
     argument)."""
     import subprocess
@@ -705,12 +830,19 @@ def _line_of(text: Any, *, first: bool = False) -> str:
 
 def leaks_key(text: str, key: str, *, run: int = KEY_RUN) -> bool:
     """Whether ``text`` holds ``run`` or more consecutive characters of ``key`` (the
-    whole key when it is shorter), compared case-insensitively.
+    whole key when it is shorter), compared case-insensitively on letters and digits
+    only, so a key printed in spaced or dashed groups is caught too.
 
-    >>> leaks_key('released D7:ABABA', 'd7:abababab'), leaks_key('released 7', 'd7:abababab')
+    >>> leaks_key('released D7:ABABAB', 'd7:abababab'), leaks_key('released 7', 'd7:abababab')
     (True, False)
+    >>> leaks_key('key: ab12 ab12-ab12', 'd7:ab12ab12ab12')
+    True
     """
-    text, key = text.lower(), key.lower()
+
+    def bare(s: str) -> str:
+        return "".join(c for c in s if c.isalnum()).casefold()
+
+    text, key = bare(text), bare(key)
     n = min(run, len(key))
     return bool(n) and any(key[i : i + n] in text for i in range(len(key) - n + 1))
 
@@ -739,7 +871,8 @@ def action_result(
 ) -> tuple[str, str] | None:
     """Run one approved action: ``argv + [key]``, ``text`` on stdin; ``(status, line)``,
     or ``None`` when its outcome is unknown (a timeout, a command that could not start,
-    a runner that failed): whether it acted cannot be told.
+    a runner that failed, an exit with :data:`EX_TEMPFAIL`): whether it acted cannot be
+    told.
 
     ``status`` is ``done`` (exit 0; the line is what the first non-empty line of its
     output says, :func:`said_by_command`, or ``""``) or ``failed`` (any other exit; the
@@ -764,6 +897,8 @@ def action_result(
         log_failure(f"courier: an action's runner failed: {type(exc).__name__}")
         return None
     code = getattr(got, "returncode", None)
+    if code == EX_TEMPFAIL:  # busy (its own lock held) or temporary: not its answer
+        return None
     out, err = getattr(got, "stdout", ""), getattr(got, "stderr", "")
     if code == 0:
         return "done", said_by_command(_line_of(out, first=True), key)
@@ -1213,54 +1348,66 @@ def tick(
     - ``actions`` (``[courier.actions]``, :func:`check_actions`) maps a name to a command
       and its arguments: **held actions**. They need ``page_key``: without the page's
       mark an approve is taken on its ``source`` field, which any local process can
-      write. A ``kind: action`` document (:func:`crowsnest.intents.hold_action`) names
-      one of these names, never a command, and is always held for the owner's tap at
-      the next tick, with its text as written (through :func:`shown_text`, which keeps
-      line breaks), the push titled :data:`ACTION_TITLE` and never carrying the text,
-      whatever ``approve_reveal`` says. It meets no screen, limiter or rate limit and
-      counts against no source's hour. Its **key** is a secret (whoever holds it can make
-      the tool act): it is never in a document, the mirror, this state, a log line or a
-      push, only in the courier's key folder (:func:`action_keys_dir`), read when the
-      command runs and removed once the action is settled for good. An action whose name
-      this courier has no command for, whose key is not in that folder, or whose id is
-      not the one its name and key give, is settled ``failed`` and never held. Only the
-      page may withdraw one. On an approve that passes every proof a message's does
-      (the page's mark, pending, not expired, the same text), the courier runs
-      ``run_action`` (default :func:`run_command`) after the tick's messages, while the
-      tick has spent less than :data:`ACTION_TICK_BUDGET_S` seconds on actions: the
-      command with the key as its last argument and the approved text on stdin, no shell,
-      in a process group of its own killed after ``action_timeout`` seconds. Exit 0
-      settles it ``done``; any other exit ``failed``: that is the tool's answer, and final.
-      A run whose outcome cannot be known (a timeout, a command that could not start, a
-      courier that stopped mid-run) is started again on a later tick, at most
+      write. At each tick the courier says, in the store's key folder
+      (:func:`mark_courier`), which actions it carries, so ``intent hold`` refuses when no
+      courier here carries the store with that action. A ``kind: action`` document
+      (:func:`crowsnest.intents.hold_action`) names one of these names, never a command,
+      and is always held for the owner's tap at the next tick, with its text as written
+      (through :func:`shown_text`, which keeps line breaks), the push titled
+      :data:`ACTION_TITLE` and never carrying the text, whatever ``approve_reveal`` says.
+      It meets no screen, limiter or rate limit and counts against no source's hour.
+      Its **key** is a secret (whoever holds it can make the tool act): it is never in a
+      document, the mirror, this state, a log line or a push, only in the store's key
+      folder (:func:`action_keys_dir`, under the home folder), read when the command runs
+      and removed once the action is settled for good; each tick removes any key file
+      older than :data:`ACTION_KEY_SWEEP_AGE_S` whose action is not waiting. An action
+      whose name this courier has no command for, whose key is not in that folder, or
+      whose id is not the one its name and key give, is settled ``failed`` and never
+      held. Only the page may withdraw one. On an approve that passes every proof a
+      message's does (the page's mark, pending, not expired, the same text), its answer
+      reads :data:`ACTION_SOON` (then :data:`ACTION_RUNNING` while an earlier run lives)
+      and the courier runs ``run_action`` (default :func:`run_command`) after the tick's
+      messages, while the tick has spent less than :data:`ACTION_TICK_BUDGET_S` seconds
+      on actions: the command with the key as its last argument and the approved text on
+      stdin, no shell, in a process group of its own killed after ``action_timeout``
+      seconds (at most :data:`ACTION_TICK_BUDGET_S`). Exit 0 settles it ``done``; exit
+      :data:`EX_TEMPFAIL` (75) means busy or temporary, outcome unknown; any other exit
+      settles it ``failed``: that is the tool's answer, and final. A run whose outcome
+      cannot be known (a timeout, exit 75, a command that could not start, a courier
+      that stopped mid-run) is started again on a later tick, at most
       :data:`ACTION_ATTEMPTS` times in all, then settled failed (:data:`ACTION_UNKNOWN`).
-      A run is recorded as ``running`` in this state (its start, then its process group)
-      before it starts, so no tick starts a second while the first one's group looks
-      alive and is younger than ``action_timeout`` plus :data:`ACTION_GRACE_S`; once
-      older, its outcome is unknown and it is started again (within the attempts). A tick
-      signals only the process group it started itself in that call (on its own
-      timeout), never one recorded by an earlier tick, whose id the system may since
-      have given to another process. A decline, an expiry or a withdrawal runs nothing.
+      A run is recorded as ``running`` in this state before it starts, then with its
+      process's pid and start time: while that process lives (that pid with that start,
+      so a reused pid is never taken for it) no tick starts another, however old it is,
+      up to :data:`ACTION_ORPHAN_WAIT_S`, after which the action is settled failed
+      (:data:`ACTION_UNKNOWN`). A tick signals only the process group it started itself
+      in that call (on its own timeout), never one recorded by an earlier tick. A
+      decline, an expiry or a withdrawal runs nothing.
       **What a command printed** is the one exception to "an answer is never a command's
       output": the first non-empty line of its stdout (done), or the last non-empty line
       of its stderr, else the first of its stdout (failed), stripped of control, format
       and private-use characters, sanitised and clipped as every answer is, and dropped
-      whole (the answer reads ``done`` / ``the action failed (exit N)``) when it holds
-      :data:`KEY_RUN` or more consecutive characters of the key, in any case.
+      whole (the answer reads ``done`` / ``the action failed (exit N)``) when, compared on
+      letters and digits only and in any case, it holds :data:`KEY_RUN` or more
+      consecutive characters of the key.
       **The command's contract**: the key is its last argument; the text on stdin is
       the text the owner approved, as the card showed it (normalised by
       :func:`shown_text`), so a tool must not compare it byte for byte with its own copy;
-      exit 0 means done, and its first output line is shown on the page; it runs as the
-      courier's user, with the courier's environment and no shell; it must be idempotent
-      for a key, and safe under two calls at once with one key (its own per-key lock),
-      because a run whose outcome was not recorded is started again, and an earlier call
-      may then still be running: the courier never kills it, so the tool's lock is what
-      covers it. A run whose outcome was
-      recorded is never started again. Losing the courier's state allows a replay of an
-      approve inside its mark's day, as for messages; the command's idempotence is what
-      bounds it. A name maps to a command only in this machine's config, never in a
-      document; :func:`crowsnest.intents.put` (what a confined connector calls) can write
-      neither an ``action`` nor an ``approve``; nothing runs without an approve.
+      exit 0 means done, and its first output line is shown on the page; exit 75 means
+      "busy or temporary": a tool that finds its own per-key lock held either waits or
+      exits 75, and any other non-zero exit is its final answer; it runs as the courier's
+      user, with the courier's environment and no shell; it must be idempotent for a
+      key, and safe under two calls at once with one key (its own per-key lock), because
+      a run whose outcome was not recorded is started again once the earlier process is
+      gone. A run whose outcome was recorded is never started again. Losing the courier's
+      state allows a replay of an approve inside its mark's day, as for messages; the
+      command's idempotence is what bounds it. The key is an argument of ``intent hold``
+      and of the command, so other processes of the same user can see it while those
+      run: this protects against callers confined to a tool surface, not against local
+      processes of the same user (as for marks). A name maps to a command only in this
+      machine's config, never in a document; :func:`crowsnest.intents.put` (what a
+      confined connector calls) can write neither an ``action`` nor an ``approve``;
+      nothing runs without an approve.
     """
     from crowsnest import intents as _intents
     from crowsnest import tools
@@ -1293,7 +1440,8 @@ def tick(
         )
     if not 0 < action_timeout <= MAX_ACTION_TIMEOUT_S:
         raise ValueError(
-            f"action_timeout is above 0 and at most {MAX_ACTION_TIMEOUT_S:g} seconds"
+            f"action_timeout is above 0 and at most {MAX_ACTION_TIMEOUT_S:g} seconds "
+            "(the tick's time for actions)"
         )
     run_action = run_command if run_action is None else run_action
 
@@ -1410,7 +1558,7 @@ def tick(
             and doc.get("kind") == ACTION
             and doc.get("status") in ("done", "failed")
         ):
-            drop_action_key(Path(path).stem)  # settled for good: its key is not kept
+            drop_action_key(remote, Path(path).stem)  # settled for good: not kept
         if (
             isinstance(doc, dict)
             and keyed(doc)
@@ -1521,14 +1669,16 @@ def tick(
         for k, v in list((state.get("ran") or {}).items())[-POSTED_KEPT:]
         if isinstance(v, list) and len(v) == 2
     }
-    # Held actions started and not yet ended: each id to ``{"at", "pgid", "tries"}``,
-    # saved before the command starts and again once its process group exists, so no
-    # tick starts a second run while the first one's group lives, and a run whose
-    # outcome was lost is counted against ACTION_ATTEMPTS.
+    # Held actions started and not yet ended: each id to ``{"at", "pid", "start",
+    # "tries"}``, saved before the command starts and again once its process exists (its
+    # pid and start time, so a pid reused by another process is never taken for it): no
+    # tick starts a second run while that process lives, none ever signals it, and a run
+    # whose outcome was lost is counted against ACTION_ATTEMPTS.
     running: dict[str, dict] = {
         str(k): {
             "at": str(v.get("at") or ""),
-            "pgid": v.get("pgid") if isinstance(v.get("pgid"), int) else None,
+            "pid": v.get("pid") if isinstance(v.get("pid"), int) else None,
+            "start": str(v.get("start") or ""),
             "tries": v["tries"] if isinstance(v.get("tries"), int) else ACTION_ATTEMPTS,
         }
         for k, v in (state.get("running") or {}).items()
@@ -2142,7 +2292,7 @@ def tick(
             return "not an action: its name and id do not match: nothing was run", "", ""
         if name not in actions:
             return f"no action {name} is configured here: nothing was run", name, ""
-        key = read_action_key(intent)
+        key = read_action_key(remote, intent)
         if key is None:
             return KEY_GONE, name, ""
         if intent != _intents.action_id(name, key):
@@ -2192,12 +2342,17 @@ def tick(
 
     spent_on_actions = [0.0]  # seconds this tick spent running actions
 
+    def approved_says(doc: dict, path: Path, line: str) -> None:
+        # An approved action's answer until its command has finished.
+        if doc.get("answer") != line:
+            save(path, {**doc, "answer": line})
+
     def run_held_action(intent: str, doc: dict, path: Path) -> None:
-        # An approved action's command, started at most once at a time and at most
-        # ACTION_ATTEMPTS times in all: a run is recorded as running before it starts,
-        # and its outcome before the document says it. A run whose outcome is unknown
-        # (timeout, could not start, a courier that stopped) is started again on a later
-        # tick: the contract asks a command to be idempotent for its key.
+        # An approved action's command, never started while an earlier run of it lives,
+        # and at most ACTION_ATTEMPTS times in all: a run is recorded as running before it
+        # starts, and its outcome before the document says it. A run whose outcome is
+        # unknown (timeout, could not start, exit 75, a courier that stopped) is started
+        # again on a later tick: the contract asks a command to be idempotent for its key.
         if intent in ran:
             return write_outcome(intent, doc, path, push=False)
         why, name, key = action_problem(intent, doc)
@@ -2206,25 +2361,25 @@ def tick(
                 remember()
             return fail(path, doc, why)
         entry = running.get(intent)
-        if entry is not None and group_alive(entry["pgid"]):
-            # Started by an earlier tick: only ever read, never signalled (its group id
-            # may name another process by now). Young, it may still be running: wait.
-            # Older than its timeout and grace, its outcome is unknown: start it again
-            # (the tool's own per-key lock covers a call still running).
+        if entry is not None and run_alive(entry["pid"], entry["start"]):
+            # Started by an earlier tick and still alive: only ever read, never
+            # signalled, never run beside. Waited for, up to ACTION_ORPHAN_WAIT_S.
             began = _moment(entry["at"])
-            limit = timedelta(seconds=action_timeout + ACTION_GRACE_S)
-            if began is not None and now - began <= limit:
-                return  # never two runs at once; it stays approved
+            if began is None or (now - began).total_seconds() > ACTION_ORPHAN_WAIT_S:
+                return finish(intent, doc, path, "failed", ACTION_UNKNOWN)
+            return approved_says(doc, path, ACTION_RUNNING)
         tries = entry["tries"] if entry is not None else 0
         if tries >= ACTION_ATTEMPTS:
             return finish(intent, doc, path, "failed", ACTION_UNKNOWN)
         if spent_on_actions[0] >= ACTION_TICK_BUDGET_S:
-            return  # this tick's time for actions is spent: it stays approved
-        running[intent] = {"at": stamp, "pgid": None, "tries": tries + 1}
+            return approved_says(doc, path, ACTION_SOON)  # this tick's time is spent
+        running[intent] = {"at": stamp, "pid": None, "start": "", "tries": tries + 1}
         remember()
 
-        def started(pgid: int) -> None:
-            running[intent]["pgid"] = pgid
+        def started(pid: int) -> None:
+            from crowsnest.memory import dflt_started
+
+            running[intent].update(pid=pid, start=dflt_started(pid))
             remember()
 
         began_at = time.monotonic()
@@ -2239,11 +2394,13 @@ def tick(
             )
         finally:
             spent_on_actions[0] += time.monotonic() - began_at
-        if got is None:  # unknown: the group is gone (killed, or never started)
-            running[intent]["pgid"] = None
+        if got is None:  # unknown, and its process is gone (ended, killed, never begun)
+            running[intent].update(pid=None, start="")
             remember()
             if tries + 1 >= ACTION_ATTEMPTS:
                 finish(intent, doc, path, "failed", ACTION_UNKNOWN)
+            else:
+                approved_says(doc, path, ACTION_SOON)
             return
         status_, line = got
         if status_ == "done":
@@ -2378,6 +2535,8 @@ def tick(
         remember()
         was = {**approval, "state": "approved", "decided_at": stamp}
         newest = {**target, "approval": was}
+        if str(target.get("kind") or "") == ACTION:  # never "tap Approve" once approved
+            newest["answer"] = ACTION_SOON
         save(target_path, newest)
         if str(target.get("kind") or "") == _intents.LIMIT:
             done = set_limit(
@@ -2910,6 +3069,26 @@ def tick(
                 f"courier: action {intent} could not be run: {type(exc).__name__}"
             )
             summary["skipped"] += 1
+
+    def key_waits(intent: str) -> bool:
+        # Whether the action ``intent`` still waits for a tap, or for its run.
+        doc = index.get(intent)
+        return (
+            isinstance(doc, dict)
+            and doc.get("kind") == ACTION
+            and doc.get("status", "queued") in ("queued", "handed")
+        )
+
+    try:
+        if (
+            actions
+        ):  # so ``intent hold`` knows a courier carries this store, and with what
+            mark_courier(remote, actions, now=now)
+        sweep_action_keys(remote, key_waits)  # no key outlives its card
+    except OSError as exc:
+        from crowsnest.hook import log_failure
+
+        log_failure(f"courier: the action keys' folder: {type(exc).__name__}")
 
     if record is not None:
         try:

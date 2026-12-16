@@ -43,7 +43,9 @@ pytest.importorskip("cryptography")
 from crowsnest import ownermark  # after the skip: it needs cryptography
 
 PRIVATE, PUBLIC = ownermark.new_key()
-ACTIONS = {"post": ("/usr/local/bin/sometool", "release")}
+#: A command that exists everywhere: the stand-in runner never starts it.
+TOOL = "/bin/sh"
+ACTIONS = {"post": (TOOL, "release")}
 #: A key shaped as a tool's would be: whoever holds it can make the tool act.
 KEY = "d7:" + "ab12" * 8
 TEXT = "Publish the draft about tides.\nIt links to the chart."
@@ -63,10 +65,15 @@ class Runner:
         return subprocess.CompletedProcess(argv, self.code, self.out, self.err)
 
 
+def _keys(remote):
+    return courier.action_keys_dir(remote)
+
+
 def _hold(remote, *, name="post", key=KEY, text=TEXT, **kw):
-    return intents.hold_action(
-        name, key, text, store=remote, actions=ACTIONS, now=NOW, **kw
-    )
+    """Hold, as a tool does once the courier carrying ``remote`` has said it runs
+    ``ACTIONS``."""
+    courier.mark_courier(remote, ACTIONS, now=NOW)
+    return intents.hold_action(name, key, text, store=remote, now=NOW, **kw)
 
 
 def _tick(remote, tmp_path, *, runner=None, pushes=None, at=NOW, **options):
@@ -185,7 +192,7 @@ def test_the_actions_table_is_read_and_checked(tmp_path):
         ("\n[courier.actions]\npost = ['/x', 3]\n", "non-empty list"),
         ("\n[courier.actions]\npost = ['sometool']\n", "absolute path"),
         ("action_timeout = 0\n", "positive"),
-        ("action_timeout = 7200\n", "at most 3600"),
+        ("action_timeout = 121\n", "at most 120 seconds .the tick"),
     ],
 )
 def test_a_bad_action_is_a_config_error(tmp_path, lines, said):
@@ -228,28 +235,91 @@ def test_hold_action_writes_one_document_and_keeps_the_key_out_of_it(remote, tmp
         "status": "queued",
         "source": intents.ACTION_SOURCE,
     }
-    kept = courier.action_keys_dir() / got["id"]
+    kept = _keys(remote) / got["id"]
     assert kept.read_text() == KEY
     assert kept.stat().st_mode & 0o777 == 0o600
     assert kept.parent.stat().st_mode & 0o777 == 0o700
+    assert kept.parent.parent.stat().st_mode & 0o777 == 0o700
     _nowhere_but_its_file(remote, tmp_path)
+
+
+def test_the_key_folder_is_under_home_whatever_the_data_dir_and_private_whatever_the_umask(
+    remote, tmp_path, monkeypatch
+):
+    import hashlib
+
+    folder = courier.action_keys_dir(remote)
+    want = hashlib.sha256(str(Path(remote).resolve()).encode()).hexdigest()[:16]
+    assert folder.name == want and folder.parent.parts[-4:] == (
+        ".local",
+        "share",
+        "crowsnest",
+        "action-keys",
+    )
+    monkeypatch.setenv("CROWSNEST_DATA_DIR", str(tmp_path / "elsewhere"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "elsewhere2"))
+    assert courier.action_keys_dir(remote) == folder  # no environment moves it
+    old = os.umask(0)
+    try:
+        got = _hold(remote)
+    finally:
+        os.umask(old)
+    assert (folder / got["id"]).stat().st_mode & 0o777 == 0o600
+    assert folder.stat().st_mode & 0o777 == 0o700
+    assert folder.parent.stat().st_mode & 0o777 == 0o700
+
+
+def test_the_key_folder_is_the_home_folders_by_default(remote, monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path / "h"))
+    real = courier.action_keys_dir.__wrapped__  # the conftest keeps every test's apart
+    assert real(remote).parent == tmp_path / "h/.local/share/crowsnest/action-keys"
 
 
 def test_holding_it_again_finds_the_first_and_another_text_is_refused(remote):
     first = _hold(remote)
     again = _hold(remote)
     assert again["reused"] is True and again["id"] == first["id"]
-    with pytest.raises(ValueError, match="already held .* with another text") as err:
+    with pytest.raises(intents.ActionTextDiffers, match="with another text") as err:
         _hold(remote, text="Something else entirely.")
     assert KEY not in str(err.value)
+    assert read(remote, "intents", first["id"])["text"] == TEXT  # nothing changed
     assert _hold(remote, key="draft-13")["id"] != first["id"]
 
 
-def test_only_a_configured_name_with_a_fair_key_and_some_text_is_held(remote):
-    with pytest.raises(ValueError, match="no action mail .* configured ones are post"):
-        _hold(remote, name="mail")
-    with pytest.raises(ValueError, match=r"none is \(\[courier.actions\]"):
-        intents.hold_action("post", "k", "x", store=remote, actions=())
+def test_hold_needs_a_courier_here_that_carries_the_store_with_that_action(remote):
+    with pytest.raises(ValueError, match="no courier on this machine is carrying"):
+        intents.hold_action("post", KEY, TEXT, store=remote, now=NOW)  # no marker
+    courier.mark_courier(remote, ACTIONS, now=NOW - timedelta(minutes=11))
+    with pytest.raises(ValueError, match="no courier on this machine is carrying"):
+        intents.hold_action("post", KEY, TEXT, store=remote, now=NOW)  # stale
+    courier.mark_courier(remote, ACTIONS, now=NOW - timedelta(minutes=9))
+    with pytest.raises(
+        ValueError, match="the courier carrying this store has no action mail"
+    ):
+        intents.hold_action("mail", KEY, TEXT, store=remote, now=NOW)
+    courier.mark_courier(remote, {"post": ("/no/such/tool",)}, now=NOW)
+    with pytest.raises(ValueError, match="not an executable file on this machine"):
+        intents.hold_action("post", KEY, TEXT, store=remote, now=NOW)
+    assert not (remote / "intents").exists() or not list((remote / "intents").iterdir())
+    assert [p.name for p in _keys(remote).iterdir()] == [courier.ACTION_MARKER]
+    courier.mark_courier(remote, ACTIONS, now=NOW - timedelta(minutes=9))
+    assert (
+        intents.hold_action("post", KEY, TEXT, store=remote, now=NOW)["status"]
+        == "queued"
+    )
+
+
+def test_the_courier_says_which_actions_it_carries_at_each_tick(remote, tmp_path):
+    _tick(remote, tmp_path, actions={**ACTIONS, "gone": ("/no/such/tool",)})
+    said = json.loads((_keys(remote) / courier.ACTION_MARKER).read_text())
+    assert said == {
+        "at": "2026-02-01T12:00:00Z",
+        "actions": {"post": True, "gone": False},
+    }
+    assert (_keys(remote) / courier.ACTION_MARKER).stat().st_mode & 0o777 == 0o600
+
+
+def test_only_a_fair_key_and_some_text_is_held(remote):
     for key in ("-rf", "", "a b", "x" * 201, "k;rm"):
         with pytest.raises(ValueError, match="key") as err:
             _hold(remote, key=key)
@@ -257,9 +327,7 @@ def test_only_a_configured_name_with_a_fair_key_and_some_text_is_held(remote):
     with pytest.raises(ValueError, match="text on stdin"):
         _hold(remote, text="  ")
     assert not list((remote / "intents").glob("*.json"))
-    assert not courier.action_keys_dir().exists() or not any(
-        courier.action_keys_dir().iterdir()
-    )
+    assert [p.name for p in _keys(remote).iterdir()] == [courier.ACTION_MARKER]
 
 
 def test_put_and_limit_can_never_write_an_action_or_pass_for_one(remote):
@@ -274,35 +342,45 @@ def test_put_and_limit_can_never_write_an_action_or_pass_for_one(remote):
         intents.limit("action", 5, store=remote)
 
 
-def _tool(tmp_path):
-    tool = tmp_path / "bin" / "sometool"
-    tool.parent.mkdir(exist_ok=True)
-    tool.write_text("#!/bin/sh\necho posted\n")
-    tool.chmod(0o755)
-    return tool
-
-
-def _config(tmp_path, remote, *, url=True, command=None):
+def _config(tmp_path, remote, *, url=True):
     config = tmp_path / "config.toml"
     config.write_text(
         f"[courier]\nremote = '{remote}'\npage_key = '{PUBLIC}'\n"
         + ("approve_url = 'https://example.com/crowsnest/'\n" if url else "")
-        + f"\n[courier.actions]\npost = ['{command or _tool(tmp_path)}', 'release']\n"
+        + f"\n[courier.actions]\npost = ['{TOOL}', 'release']\n"
     )
     return config
 
 
-def test_the_cli_prints_the_link_then_the_id(remote, tmp_path, monkeypatch, capsys):
+def _cli_hold(monkeypatch, *args, text=TEXT):
+    """``crowsnest intent hold ARGS``, ``text`` on stdin; its exit code."""
+    monkeypatch.setattr("sys.stdin", io.StringIO(text))
+    try:
+        main(["intent", "hold", *args])
+    except SystemExit as exc:
+        return exc.code
+    return 0
+
+
+@pytest.fixture
+def carried(remote, tmp_path, monkeypatch):
+    """A config naming ``remote``, and a courier that carried it with ``ACTIONS`` a
+    moment ago."""
+    from datetime import datetime, timezone
+
     monkeypatch.setenv("CROWSNEST_CONFIG", str(_config(tmp_path, remote)))
-    monkeypatch.setattr("sys.stdin", io.StringIO(TEXT))
-    main(["intent", "hold", "post", KEY])
+    courier.mark_courier(remote, ACTIONS, now=datetime.now(timezone.utc))
+    return remote
+
+
+def test_the_cli_prints_the_link_then_the_id(carried, monkeypatch, capsys):
+    assert _cli_hold(monkeypatch, "post", KEY) == 0
     out = capsys.readouterr().out
     link, intent = out.strip().splitlines()
     assert intent == intents.action_id("post", KEY)
     assert link == f"https://example.com/crowsnest/#approvals/{intent}"
-    assert KEY not in out and read(remote, "intents", intent)["text"] == TEXT
-    monkeypatch.setattr("sys.stdin", io.StringIO(TEXT))
-    main(["intent", "hold", "post", KEY, "--json"])
+    assert KEY not in out and read(carried, "intents", intent)["text"] == TEXT
+    assert _cli_hold(monkeypatch, "post", KEY, "--json") == 0
     said = capsys.readouterr()
     assert json.loads(said.out) == {
         "id": intent,
@@ -313,61 +391,71 @@ def test_the_cli_prints_the_link_then_the_id(remote, tmp_path, monkeypatch, caps
     assert KEY not in said.out + said.err
 
 
-def test_the_cli_takes_no_source(remote, tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("CROWSNEST_CONFIG", str(_config(tmp_path, remote)))
-    monkeypatch.setattr("sys.stdin", io.StringIO(TEXT))
-    with pytest.raises(SystemExit) as code:
-        main(["intent", "hold", "post", "k1", "--source", "claude-ai"])
-    assert code.value.code != 0
+def test_the_cli_takes_no_source(carried, monkeypatch):
+    assert _cli_hold(monkeypatch, "post", "k1", "--source", "claude-ai") != 0
 
 
-def test_the_cli_without_a_page_prints_the_id_twice_and_refuses_in_one_line(
+def test_the_cli_without_a_page_prints_the_id_twice(
     remote, tmp_path, monkeypatch, capsys
 ):
+    from datetime import datetime, timezone
+
     monkeypatch.setenv("CROWSNEST_CONFIG", str(_config(tmp_path, remote, url=False)))
-    monkeypatch.setattr("sys.stdin", io.StringIO(TEXT))
-    main(["intent", "hold", "post", KEY, "--store", str(remote)])
+    courier.mark_courier(remote, ACTIONS, now=datetime.now(timezone.utc))
+    assert _cli_hold(monkeypatch, "post", KEY, "--store", str(remote)) == 0
     first, second = capsys.readouterr().out.strip().splitlines()
     assert first == second == intents.action_id("post", KEY)
-    monkeypatch.setattr("sys.stdin", io.StringIO(TEXT))
-    with pytest.raises(SystemExit) as code:
-        main(["intent", "hold", "mail", KEY])
-    assert code.value.code != 0
-    err = capsys.readouterr().err.strip()
-    assert len(err.splitlines()) == 1 and "no action mail" in err and KEY not in err
 
 
-def test_the_cli_refuses_a_command_that_is_not_executable_here(
-    remote, tmp_path, monkeypatch, capsys
+@pytest.mark.parametrize(
+    "marker, args, said",
+    [
+        (None, ("post", KEY), "no courier on this machine is carrying this store"),
+        (11, ("post", KEY), "no courier on this machine is carrying this store"),
+        (0, ("mail", KEY), "the courier carrying this store has no action mail"),
+        (0, ("post", "a b"), "an action's key is"),
+    ],
+)
+def test_the_cli_refuses_with_exit_2_in_one_line_and_holds_nothing(
+    remote, tmp_path, monkeypatch, capsys, marker, args, said
 ):
-    config = _config(tmp_path, remote, command=tmp_path / "missing-tool")
-    monkeypatch.setenv("CROWSNEST_CONFIG", str(config))
-    monkeypatch.setattr("sys.stdin", io.StringIO(TEXT))
-    with pytest.raises(SystemExit) as code:
-        main(["intent", "hold", "post", KEY])
-    assert code.value.code != 0
-    assert "not an executable file" in capsys.readouterr().err
+    from datetime import datetime, timezone
+
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(_config(tmp_path, remote)))
+    if marker is not None:
+        at = datetime.now(timezone.utc) - timedelta(minutes=marker)
+        courier.mark_courier(remote, ACTIONS, now=at)
+    assert _cli_hold(monkeypatch, *args) == 2
+    err = capsys.readouterr().err.strip()
+    assert len(err.splitlines()) == 1 and said in err and KEY not in err
     assert not (remote / "intents").exists() or not list((remote / "intents").iterdir())
 
 
-def test_the_cli_says_when_the_action_is_already_settled_and_exits_3(
-    remote, tmp_path, monkeypatch, capsys
+def test_the_cli_exits_4_when_a_card_waits_with_another_text(
+    carried, monkeypatch, capsys
 ):
-    monkeypatch.setenv("CROWSNEST_CONFIG", str(_config(tmp_path, remote)))
-    intent = _approved(remote, tmp_path, Runner())
-    assert read(remote, "intents", intent)["status"] == "done"
-    monkeypatch.setattr("sys.stdin", io.StringIO(TEXT))
-    with pytest.raises(SystemExit) as code:
-        main(["intent", "hold", "post", KEY])
-    assert code.value.code == 3
-    (line,) = capsys.readouterr().out.strip().splitlines()
-    assert line == f"already done: approved {intent}: posted as 7"
-    monkeypatch.setattr("sys.stdin", io.StringIO(TEXT))
-    with pytest.raises(SystemExit) as code:
-        main(["intent", "hold", "post", KEY, "--json"])
-    assert code.value.code == 3
+    assert _cli_hold(monkeypatch, "post", KEY) == 0
+    capsys.readouterr()
+    assert _cli_hold(monkeypatch, "post", KEY, text="Something else.") == 4
+    said = capsys.readouterr()
+    assert said.out == "" and "with another text: nothing was changed" in said.err
+    assert KEY not in said.err
+    intent = intents.action_id("post", KEY)
+    assert read(carried, "intents", intent)["text"] == TEXT
+
+
+def test_the_cli_says_when_the_action_is_already_settled_and_exits_3(
+    carried, tmp_path, monkeypatch, capsys
+):
+    intent = _approved(carried, tmp_path, Runner())
+    assert read(carried, "intents", intent)["status"] == "done"
+    for text in (TEXT, "Another text altogether."):  # settled first, whatever the text
+        assert _cli_hold(monkeypatch, "post", KEY, text=text) == 3
+        (line,) = capsys.readouterr().out.strip().splitlines()
+        assert line == f"already done: approved {intent}: posted as 7"
+    assert _cli_hold(monkeypatch, "post", KEY, "--json") == 3
     assert json.loads(capsys.readouterr().out)["status"] == "done"
-    assert not (courier.action_keys_dir() / intent).exists()  # not kept again
+    assert not (_keys(carried) / intent).exists()  # not kept again
 
 
 # --- the courier --------------------------------------------------------------------
@@ -406,14 +494,14 @@ def test_approve_runs_the_command_once_with_the_key_and_the_text(remote, tmp_pat
     _tap(remote, "tap1", intent)
     runner, pushes = Runner(), []
     _tick(remote, tmp_path, runner=runner, pushes=pushes)
-    assert runner.calls == [(["/usr/local/bin/sometool", "release", KEY], TEXT, 60.0)]
+    assert runner.calls == [([TOOL, "release", KEY], TEXT, 60.0)]
     doc = read(remote, "intents", intent)
     assert doc["status"] == "done" and doc["approval"]["state"] == "approved"
     assert doc["answer"] == f"approved {intent}: posted as 7"
     assert read(remote, "intents", "tap1")["status"] == "done"
     assert intents.status(intent, store=remote)["status"] == "done"
     assert pushes == [("An approved action ran", "An approved action ran")]
-    assert not (courier.action_keys_dir() / intent).exists()  # settled: key forgotten
+    assert not (_keys(remote) / intent).exists()  # settled: key forgotten
     _nowhere_but_its_file(remote, tmp_path)
     # the next tick, and a second tap, never run it again
     _tap(remote, "tap2", intent)
@@ -449,7 +537,7 @@ def test_a_non_zero_exit_is_the_tools_answer_and_final(remote, tmp_path):
     assert _hold(remote)["status"] == "failed"  # holding it again finds the failed one
     _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(minutes=1))
     assert len(runner.calls) == 1
-    assert not (courier.action_keys_dir() / intent).exists()
+    assert not (_keys(remote) / intent).exists()
 
 
 def test_a_failure_with_no_error_output_says_its_first_output_line(remote, tmp_path):
@@ -466,6 +554,8 @@ def test_a_failure_with_no_error_output_says_its_first_output_line(remote, tmp_p
         (f"released {KEY[5:17]} ok", "", 0),
         ("", f"Traceback\nValueError: no draft for key {KEY}", 1),
         ("", f"bad {KEY.split(':')[1][:12].upper()}", 4),
+        (" ".join(KEY.split(":")[1][i : i + 4] for i in range(0, 32, 4)), "", 0),
+        ("key " + "-".join(KEY.split(":")[1][i : i + 4] for i in range(0, 16, 4)), "", 0),
     ],
 )
 def test_a_command_that_prints_its_key_gets_a_generic_answer(
@@ -497,7 +587,7 @@ def test_an_unknown_outcome_is_tried_again_then_failed_after_three(remote, tmp_p
     assert len(runner.calls) == courier.ACTION_ATTEMPTS
     doc = read(remote, "intents", intent)
     assert doc["status"] == "failed" and doc["answer"] == courier.ACTION_UNKNOWN
-    assert not (courier.action_keys_dir() / intent).exists()
+    assert not (_keys(remote) / intent).exists()
 
 
 def test_decline_runs_nothing_and_forgets_the_key(remote, tmp_path):
@@ -508,7 +598,7 @@ def test_decline_runs_nothing_and_forgets_the_key(remote, tmp_path):
     doc = read(remote, "intents", intent)
     assert runner.calls == [] and doc["status"] == "failed"
     assert doc["delivery"] == "declined" and "nothing was run" in doc["answer"]
-    assert not (courier.action_keys_dir() / intent).exists()
+    assert not (_keys(remote) / intent).exists()
     _nowhere_but_its_file(remote, tmp_path)
 
 
@@ -518,7 +608,7 @@ def test_expiry_runs_nothing(remote, tmp_path):
     _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(hours=13))
     doc = read(remote, "intents", intent)
     assert runner.calls == [] and doc["delivery"] == "expired"
-    assert not (courier.action_keys_dir() / intent).exists()
+    assert not (_keys(remote) / intent).exists()
     _tap(remote, "tap1", intent)  # a tap after it expired runs nothing either
     _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(hours=14))
     assert runner.calls == []
@@ -573,7 +663,7 @@ def test_a_name_this_courier_has_no_command_for_is_failed_not_held(remote, tmp_p
 
 def test_an_action_whose_key_is_not_on_this_machine_is_failed_not_held(remote, tmp_path):
     got = _hold(remote)
-    (courier.action_keys_dir() / got["id"]).unlink()  # held where another courier runs
+    (_keys(remote) / got["id"]).unlink()  # held where another courier runs
     pushes: list = []
     _tick(remote, tmp_path, pushes=pushes)
     doc = read(remote, "intents", got["id"])
@@ -584,7 +674,7 @@ def test_an_action_whose_key_is_not_on_this_machine_is_failed_not_held(remote, t
 def test_a_key_gone_by_run_time_runs_nothing(remote, tmp_path):
     intent, _ = _held(remote, tmp_path)
     _tap(remote, "tap1", intent)
-    (courier.action_keys_dir() / intent).unlink()
+    (_keys(remote) / intent).unlink()
     runner = Runner()
     _tick(remote, tmp_path, runner=runner)
     doc = read(remote, "intents", intent)
@@ -626,7 +716,10 @@ def test_no_action_starts_once_the_ticks_time_for_actions_is_spent(
     runner = Runner()
     intent = _approved(remote, tmp_path, runner)
     assert runner.calls == []
-    assert read(remote, "intents", intent)["approval"]["state"] == "approved"
+    doc = read(remote, "intents", intent)
+    assert doc["approval"]["state"] == "approved"
+    assert doc["answer"] == courier.ACTION_SOON  # never "tap Approve or Decline"
+    assert intents.status(intent, store=remote)["answer"] == courier.ACTION_SOON
     monkeypatch.setattr(courier, "ACTION_TICK_BUDGET_S", 120.0)
     _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(minutes=1))
     assert len(runner.calls) == 1
@@ -662,7 +755,7 @@ def test_a_tick_that_dies_mid_run_runs_it_again_as_commands_are_idempotent_per_k
     assert state["running"][intent]["tries"] == 1
     runner = Runner()
     _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(minutes=1))
-    assert runner.calls == [(["/usr/local/bin/sometool", "release", KEY], TEXT, 60.0)]
+    assert runner.calls == [([TOOL, "release", KEY], TEXT, 60.0)]
     assert read(remote, "intents", intent)["status"] == "done"
     _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(minutes=2))
     assert len(runner.calls) == 1
@@ -782,50 +875,185 @@ def test_a_command_that_cannot_start_is_tried_again_then_failed(remote, tmp_path
     assert doc["status"] == "failed" and doc["answer"] == courier.ACTION_UNKNOWN
 
 
-def _died_mid_run(remote, tmp_path, pgid):
+def _died_mid_run(remote, tmp_path, pid, *, start=None, actions=ACTIONS):
     """An approved action whose run was started by a courier that then stopped, its
-    process group ``pgid``: what the next tick finds."""
-    intent, _ = _held(remote, tmp_path)
+    process ``pid`` (started at ``start``, by default as the system says): what the next
+    tick finds."""
+    from crowsnest.memory import dflt_started
+
+    intent, _ = _held(remote, tmp_path, actions=actions)
     _tap(remote, "tap1", intent)
     with pytest.raises(Died):
-        _tick(remote, tmp_path, runner=Runner(raises=Died()))
+        _tick(remote, tmp_path, runner=Runner(raises=Died()), actions=actions)
     path = tmp_path / "mirror" / courier.STATE_FILE
     state = json.loads(path.read_text())
     assert state["running"][intent]["tries"] == 1
-    state["running"][intent]["pgid"] = pgid
+    state["running"][intent].update(
+        pid=pid, start=dflt_started(pid) if start is None else start
+    )
     path.write_text(json.dumps(state))
     return intent
 
 
 @needs_posix
-def test_a_run_whose_group_still_lives_is_never_started_twice_nor_signalled(
+def test_an_earlier_run_still_alive_is_waited_for_never_signalled_nor_run_beside(
     remote, tmp_path
 ):
     alive = subprocess.Popen(["sleep", "30"], start_new_session=True)
     try:
         intent = _died_mid_run(remote, tmp_path, alive.pid)
         runner = Runner()
-        _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(seconds=30))
-        assert runner.calls == [] and alive.poll() is None  # young: wait for it
+        for later in (timedelta(seconds=30), timedelta(minutes=59)):  # however old
+            _tick(remote, tmp_path, runner=runner, at=NOW + later)
+            assert runner.calls == [] and alive.poll() is None
+            doc = read(remote, "intents", intent)
+            assert doc["status"] == "handed" and doc["approval"]["state"] == "approved"
+            assert doc["answer"] == courier.ACTION_RUNNING
+        # past ACTION_ORPHAN_WAIT_S: settled as it may have run, still without a signal
+        _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(minutes=61))
         doc = read(remote, "intents", intent)
-        assert doc["status"] == "handed" and doc["approval"]["state"] == "approved"
-        # past its timeout and grace: an unknown outcome, started again, never killed
-        # (its group id may name another process by now)
-        _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(minutes=5))
-        assert len(runner.calls) == 1 and alive.poll() is None
-        assert read(remote, "intents", intent)["status"] == "done"
+        assert doc["status"] == "failed" and doc["answer"] == courier.ACTION_UNKNOWN
+        assert runner.calls == [] and alive.poll() is None
     finally:
-        if alive.poll() is None:
-            alive.kill()
-            alive.wait()
+        alive.kill()
+        alive.wait()
 
 
 @needs_posix
 def test_an_orphaned_run_is_tried_again(remote, tmp_path):
     gone = subprocess.Popen(["true"], start_new_session=True)
-    gone.wait()  # its group no longer exists
+    gone.wait()  # it no longer exists
     intent = _died_mid_run(remote, tmp_path, gone.pid)
     runner = Runner()
     _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(minutes=1))
     assert len(runner.calls) == 1
     assert read(remote, "intents", intent)["status"] == "done"
+
+
+def _locking_tool(tmp_path):
+    """A stand-in for a tool's ``release KEY``: a per-key lock, exit 75 when it is held,
+    idempotent for a key (a second release says so and does nothing)."""
+    return _script(
+        tmp_path,
+        "release-tool",
+        "import fcntl, os, sys, time\n"
+        "folder, wait, key = sys.argv[1], float(sys.argv[3]), sys.argv[-1]\n"
+        "with open(os.path.join(folder, 'lock-' + key.replace(':', '_')), 'a') as fh:\n"
+        "    try:\n"
+        "        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+        "    except OSError:\n"
+        "        print('another release of this draft is running', file=sys.stderr)\n"
+        "        sys.exit(75)\n"
+        "    if wait:\n"
+        "        open(os.path.join(folder, 'holding'), 'w').write('lock held')\n"
+        "    time.sleep(wait)\n"
+        "    done = os.path.join(folder, 'published')\n"
+        "    if os.path.exists(done):\n"
+        "        print('already published')\n"
+        "        sys.exit(0)\n"
+        "    open(done, 'w').write('published once')\n"
+        "    print('published')\n",
+    )
+
+
+@needs_posix
+def test_a_courier_killed_mid_run_never_reads_failed_for_what_ran(remote, tmp_path):
+    # The sequence: the courier dies during run 1, which lives on holding the tool's
+    # lock; the next tick must neither start beside it nor take a busy exit as final.
+    tool, folder = _locking_tool(tmp_path), tmp_path / "tool"
+    folder.mkdir()
+    actions = {"post": (str(tool), str(folder), "release", "0")}
+    run1 = subprocess.Popen(
+        [str(tool), str(folder), "release", "2", KEY], start_new_session=True
+    )
+    try:
+        assert _wait_for((folder / "holding").exists)  # run 1 holds the tool's lock
+        intent = _died_mid_run(remote, tmp_path, run1.pid, actions=actions)
+        tick = {"runner": courier.run_command, "actions": actions}
+        _tick(remote, tmp_path, at=NOW + timedelta(minutes=1), **tick)
+        doc = read(remote, "intents", intent)
+        assert doc["status"] == "handed" and doc["answer"] == courier.ACTION_RUNNING
+        assert run1.wait(timeout=20) == 0  # run 1 ran, unseen by any courier
+        _tick(remote, tmp_path, at=NOW + timedelta(minutes=2), **tick)
+        doc = read(remote, "intents", intent)
+        assert doc["status"] == "done"
+        assert doc["answer"] == f"approved {intent}: already published"
+        assert (folder / "published").read_text() == "published once"
+    finally:
+        if run1.poll() is None:
+            run1.kill()
+            run1.wait()
+
+
+@needs_posix
+def test_a_reused_pid_is_not_waited_for_and_a_busy_exit_is_never_final(remote, tmp_path):
+    tool, folder = _locking_tool(tmp_path), tmp_path / "tool"
+    folder.mkdir()
+    actions = {"post": (str(tool), str(folder), "release", "0")}
+    run1 = subprocess.Popen(
+        [str(tool), str(folder), "release", "2", KEY], start_new_session=True
+    )
+    try:
+        assert _wait_for((folder / "holding").exists)  # run 1 holds the tool's lock
+        # the state names run 1's pid with another start: some other process's, once
+        intent = _died_mid_run(
+            remote, tmp_path, run1.pid, start="another-start", actions=actions
+        )
+        tick = {"runner": courier.run_command, "actions": actions}
+        _tick(remote, tmp_path, at=NOW + timedelta(minutes=1), **tick)
+        doc = read(remote, "intents", intent)  # run 2 met run 1's lock: exit 75
+        assert doc["status"] == "handed" and doc["answer"] == courier.ACTION_SOON
+        assert run1.poll() is None  # never signalled
+        assert run1.wait(timeout=20) == 0
+        _tick(remote, tmp_path, at=NOW + timedelta(minutes=2), **tick)
+        doc = read(remote, "intents", intent)
+        assert doc["status"] == "done"  # run 3, the last of the attempts
+        assert (folder / "published").read_text() == "published once"
+    finally:
+        if run1.poll() is None:
+            run1.kill()
+            run1.wait()
+
+
+def test_exit_75_is_retried_then_settled_as_unknown(remote, tmp_path):
+    runner = Runner(code=courier.EX_TEMPFAIL, err="busy")
+    intent = _approved(remote, tmp_path, runner)
+    doc = read(remote, "intents", intent)
+    assert doc["status"] == "handed" and doc["answer"] == courier.ACTION_SOON
+    for minute in (1, 2):
+        _tick(remote, tmp_path, runner=runner, at=NOW + timedelta(minutes=minute))
+    assert len(runner.calls) == courier.ACTION_ATTEMPTS
+    doc = read(remote, "intents", intent)
+    assert doc["status"] == "failed" and doc["answer"] == courier.ACTION_UNKNOWN
+
+
+def test_each_tick_removes_the_key_files_no_card_waits_for(remote, tmp_path):
+    waiting, _ = _held(remote, tmp_path)
+    stray = intents.action_id("post", "never-queued")
+    fresh = intents.action_id("post", "just-written")
+    for intent in (stray, fresh):
+        courier.save_action_key(remote, intent, "k-1")
+    old = time.time() - courier.ACTION_KEY_SWEEP_AGE_S - 60
+    for intent in (waiting, stray):
+        os.utime(_keys(remote) / intent, (old, old))
+    _tick(remote, tmp_path, at=NOW + timedelta(minutes=1))
+    assert (_keys(remote) / waiting).exists()  # its card waits
+    assert (_keys(remote) / fresh).exists()  # too fresh to tell
+    assert not (_keys(remote) / stray).exists()  # no card: gone
+
+
+def test_hold_removes_the_key_it_wrote_when_the_document_cannot_be_saved(
+    remote, monkeypatch
+):
+    def cannot(path, body):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(intents, "_create", cannot)
+    with pytest.raises(ValueError, match="could not queue the action"):
+        _hold(remote)
+    assert [p.name for p in _keys(remote).iterdir()] == [courier.ACTION_MARKER]
+
+
+def test_action_timeout_is_capped_at_the_ticks_time_for_actions(remote, tmp_path):
+    with pytest.raises(ValueError, match="at most 120 seconds"):
+        _tick(remote, tmp_path, action_timeout=courier.ACTION_TICK_BUDGET_S + 1)

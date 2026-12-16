@@ -1847,26 +1847,37 @@ def intent_put(
     return put["id"] + tail
 
 
-#: The exit code of ``intent hold`` for an action already settled: no card waits.
+#: The exit codes of ``intent hold`` besides 0 (a card waits for this key with this text)
+#: and 2 (refused, no card): already settled, whatever the text; a card waits for this
+#: key with another text, and nothing was changed.
 EX_SETTLED = 3
+EX_OTHER_TEXT = 4
 
 
 def intent_hold(name: str, key: str, *, store: str | None = None, json: bool = False):
     """Hold an action for the owner's Approve on the crowsnest page; prints its link.
 
-    NAME is one of the actions this machine's config names (`[courier.actions]`, each a
-    name and the command the courier runs once the owner approves); KEY is what it is
-    about, the command's last argument, and a secret: it is kept in the courier's own
-    folder on this machine, never in the store (so the store and the courier must be on
-    this machine). The text the owner reads, and the command gets on stdin, is read from
-    stdin, never from the command line. The first line printed is the approval's link
+    NAME is one of the actions the courier carrying the store on this machine runs (it
+    says which at each tick; `[courier.actions]` in its config, each a name and a
+    command); KEY is what it is about, the command's last argument, and a secret: it is
+    kept in a folder under your home folder, never in the store (so the store and the
+    courier must be on this machine). The text the owner reads, and the command gets on
+    stdin, is read from stdin. The first line printed is the approval's link
     (`[courier] approve_url`), or the id when no page is named; the second is the id.
-    Holding the same NAME and KEY again prints the first one's while a card still
-    waits; with another text it is refused. When that action is already settled, it
-    prints one line, `already STATUS: ANSWER`, and exits 3. `--json` prints `{"id",
-    "link", "reused", "status"}`. `intent status ID` says what became of it.
+    Exit 0: a card waits for this key with this text (new, or the one already held).
+    Exit 3: that action is already settled, whatever the text: one line, `already
+    STATUS: ANSWER`. Exit 4: a card waits for this key with another text; nothing was
+    changed. Exit 2: refused (no courier here carries the store with that action, a bad
+    name or key, no text); no card. `--json` prints `{"id", "link", "reused",
+    "status"}`. `intent status ID` says what became of it.
     """
-    got = tools.intent_hold(name, key, _intent_text(), store=store)
+    from crowsnest.intents import ActionTextDiffers
+
+    try:
+        got = tools.intent_hold(name, key, _intent_text(), store=store)
+    except ActionTextDiffers as exc:
+        print(f"crowsnest: {exc}", file=sys.stderr)
+        raise SystemExit(EX_OTHER_TEXT) from None
     status = got["status"]
     if json:
         print(

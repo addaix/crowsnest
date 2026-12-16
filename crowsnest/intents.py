@@ -61,7 +61,6 @@ import json
 import os
 import re
 import secrets
-from collections.abc import Iterable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -91,6 +90,7 @@ __all__ = [
     "LIMITS_DOC",
     "MARK",
     "STATUSES",
+    "ActionTextDiffers",
     "action_id",
     "approval_link",
     "approvals",
@@ -231,31 +231,45 @@ def action_id(name: str, key: str) -> str:
     return ACTION_PREFIX + digest[:32]
 
 
+class ActionTextDiffers(ValueError):
+    """A card already waits for this action and key, with another text: nothing was
+    changed (``intent hold`` exits 4)."""
+
+
+#: The statuses of a held action that is settled for good.
+SETTLED = ("done", "failed")
+
+
 def hold_action(
     name: str,
     key: str,
     text: str,
     *,
     store: str | Path,
-    actions: Iterable[str] = (),
     now: datetime | None = None,
     approve_url: str = "",
 ) -> dict:
     """Hold the action ``name`` for the owner's Approve on the page; its record.
 
-    ``name`` must be one of ``actions`` (the names in this machine's ``[courier.actions]``),
-    ``key`` the thing it is about (1 to 200 of A-Z a-z 0-9 _ . : -, starting with a letter
-    or a digit), and ``text`` what the owner reads on the card and the command gets on
-    stdin once approved. Writes ``{kind: "action", session: "", home: "", text,
+    ``name`` must be one of the actions the courier carrying ``store`` on this machine
+    runs (:func:`crowsnest.courier.check_courier`: it says so at each tick), ``key`` the
+    thing it is about (1 to 200 of A-Z a-z 0-9 _ . : -, starting with a letter or a
+    digit), and ``text`` what the owner reads on the card and the command gets on stdin
+    once approved. Writes ``{kind: "action", session: "", home: "", text,
     action: {name}, at, status: "queued", source: "action"}`` under :func:`action_id`,
-    created only if absent: holding the same name and key again returns the first,
-    ``reused``, and with another text is refused.
+    created only if absent.
+
+    Holding the same name and key again looks at the first one's status before its
+    text: settled (``done`` or ``failed``), its record is returned, whatever the text;
+    waiting with the same text, it is returned ``reused``; waiting with another text,
+    :class:`ActionTextDiffers` is raised and nothing is changed.
 
     **The key is a secret** (whoever holds it can make the tool act): it never enters the
-    store. It is kept in the courier's own key folder
+    store. It is kept in the store's key folder
     (:func:`crowsnest.courier.action_keys_dir`), on this machine, which is why the store
     and the courier must be here; the courier removes it once the action is settled for
-    good. No message this function raises carries it.
+    good, and this function removes the one it wrote when the document could not be.
+    No message this function raises carries it.
 
     Returns ``{"id", "doc", "reused", "link", "status"}``: ``status`` is the document's
     (``queued``, ``handed`` while it waits for the tap or its run, ``done`` or ``failed``
@@ -265,20 +279,9 @@ def hold_action(
     """
     from crowsnest import courier as _courier
 
-    actions = tuple(actions)
     if not isinstance(name, str) or not ACTION_NAME.match(name):
         raise ValueError(
             f"an action's name is a-z, 0-9, _ or -, starting with a letter, not {name!r}"
-        )
-    if name not in actions:
-        configured = ", ".join(sorted(actions))
-        raise ValueError(
-            f"no action {name} is configured here; "
-            + (
-                f"the configured ones are {configured}"
-                if configured
-                else "none is ([courier.actions] in the config file)"
-            )
         )
     if not isinstance(key, str) or not ACTION_KEY.match(key):
         raise ValueError(  # never the key itself: it is a secret
@@ -306,22 +309,27 @@ def hold_action(
     link = approval_link(approve_url, intent)
 
     def again(was: dict) -> dict:
-        # The action already held under this name and key, if it asks for the same; its
-        # key is kept again while it still waits (never once it is settled).
+        # The action already held under this name and key: its status first, then its
+        # text. Its key is kept again only while it still waits.
+        status_ = str(was.get("status") or "queued")
+        record = {"id": intent, "doc": was, "reused": True, "link": link}
+        if status_ in SETTLED:
+            _courier.drop_action_key(store, intent)
+            return {**record, "status": status_}
         differs = [f for f in SAME_ACTION if was.get(f, "") != doc.get(f, "")]
         if differs:
-            raise ValueError(
-                f"action {name} was already held for that key as {intent}, with another "
-                f"{' and '.join(f for f in differs if f != 'kind') or 'kind'}"
+            raise ActionTextDiffers(
+                f"action {name} already waits for that key as {intent}, with another "
+                f"{' and '.join(f for f in differs if f != 'kind') or 'kind'}: nothing "
+                "was changed"
             )
-        status_ = str(was.get("status") or "queued")
-        if status_ not in ("done", "failed"):
-            _courier.save_action_key(intent, key)
-        return {"id": intent, "doc": was, "reused": True, "link": link, "status": status_}
+        _courier.save_action_key(store, intent, key)
+        return {**record, "status": status_}
 
     was = _read(folder / f"{intent}.json")
     if was is not None:
         return again(was)
+    _courier.check_courier(store, name, now=moment)
     body = json.dumps(doc, ensure_ascii=False)
     if len(body.encode("utf-8")) > MAX_DOC_BYTES:
         raise ValueError(
@@ -330,7 +338,7 @@ def hold_action(
     if sum(1 for _ in folder.glob("*.json")) >= MAX_DOCS:
         raise ValueError(f"the store's intents are full ({MAX_DOCS}); nothing was queued")
     try:
-        _courier.save_action_key(intent, key)  # first, so no card waits without its key
+        _courier.save_action_key(store, intent, key)  # first: no card waits without it
     except OSError as exc:
         raise ValueError(f"could not keep the action's key ({exc.strerror})") from None
     try:
@@ -338,11 +346,15 @@ def hold_action(
     except FileExistsError:
         was = _read(folder / f"{intent}.json")
         if was is None:
+            _courier.drop_action_key(store, intent)
             raise ValueError("could not queue the action: try again") from None
         return again(was)
     except OSError as exc:
-        _courier.drop_action_key(intent)
+        _courier.drop_action_key(store, intent)
         raise ValueError(f"could not queue the action ({exc.strerror})") from None
+    except BaseException:
+        _courier.drop_action_key(store, intent)
+        raise
     return {"id": intent, "doc": doc, "reused": False, "link": link, "status": "queued"}
 
 
