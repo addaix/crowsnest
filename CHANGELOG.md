@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.361] - 2026-12-17
+
+- roster: reuse archive-mark answers from unchanged transcripts; one guard tick at a time, niced ([#640](https://github.com/addaix/crowsnest/pull/640))
+
 ## [0.0.360] - 2026-12-16
 
 - courier: a store's held actions may be carried by another machine's courier (actions_store) ([#653](https://github.com/addaix/crowsnest/pull/653))
