@@ -47,6 +47,7 @@ pull-request lookup that fails reads as "no pull request", so nothing is credite
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -366,16 +367,20 @@ class OwnWork:
     cwds: frozenset[str] = frozenset()
     names: tuple[str, ...] = ()
 
-    @property
+    @functools.cached_property
     def text(self) -> str:
         """Every command the session ran in the checkout, and the names it used, as one text."""
         return "\n".join((*(c.text for c in self.commands), *self.names))
 
-    @property
+    @functools.cached_property
     def acting_text(self) -> str:
         """:attr:`text` without the read-only parts of its commands (:data:`_READS`): a
         ``git show B:file`` or ``git log main..B`` reads a branch, it does not make it
-        theirs (#583)."""
+        theirs (#583).
+
+        Made once per instance (#638): :meth:`names_branch` asks it once per branch of
+        every checkout, and rebuilding it each time was 70% of a full roster's CPU (1,843
+        rebuilds of 17 sessions' commands, 1.25M quote-aware splits)."""
         # a part acting under either split counts: quote-aware splitting keeps a quoted
         # `&` from hiding `--head X`, the plain one keeps an unbalanced quote (an
         # apostrophe in a comment, `$'it\\'s'`) from swallowing a push (#583 reviews)
@@ -391,7 +396,10 @@ class OwnWork:
     def names_branch(self, branch: str) -> bool:
         """Whether a command that may act on it (not a read, :data:`_READS`), or a name,
         mentions ``branch`` as a whole word."""
-        return bool(branch) and bool(_word(branch).search(self.acting_text))
+        text = self.acting_text
+        # The substring test first: a hundred times faster than the word pattern, whose
+        # look-behind keeps the regex engine from scanning for the literal (#638).
+        return bool(branch) and branch in text and bool(_word(branch).search(text))
 
     def wrote(self, path: str, *, root: str) -> bool:
         """Did the session write ``path`` (absolute, real), in a checkout at ``root``?

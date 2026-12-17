@@ -846,6 +846,12 @@ class ReapContext:
     verdict its ledger alone gives (:func:`ledger_only_verdicts`): triage's own verdict
     for it is the registry's ``working``, which outranks the ledger, so ``close
     --include-shell`` reads this one instead (#532).
+    ``derived`` (#638, ``None`` by default) keeps answers read from a session's
+    transcripts while those are unchanged (:func:`derived_store`): the claim's own turn
+    for :func:`check_claimed`, and :func:`check_nothing_unlanded`'s verdict while its
+    checkouts are unchanged too, for at most :func:`_reuse_window`. Only the roster's
+    archive marks pass one (a decoration, re-checked by ``close --archivable``): the
+    reaper and ``close`` always read afresh.
     """
 
     settings: GuardSettings
@@ -865,6 +871,7 @@ class ReapContext:
     claims: Mapping[str, Mapping] | None = None
     peek: Callable[[LiveSession], str | None] = lambda session: None
     ledger_dir: Path | None = None
+    derived: MutableMapping[str, Any] | None = None
 
 
 def _add_dirs(argv: Sequence[str] | None) -> list[str]:
@@ -1046,20 +1053,225 @@ def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
         return 0.0
 
 
+#: Bump when what a :attr:`ReapContext.derived` answer means changes (a rule of
+#: :func:`_since_claim` or of :mod:`crowsnest.ownwork`): every kept answer is then read
+#: again (#638).
+DERIVED_VERSION = 1
+
+#: How long the roster's archive marks reuse a verdict that *keeps* a session, while its
+#: transcripts and its checkouts' git metadata are unchanged (#638), at least: each
+#: session's window is spread up to twice this (:func:`_reuse_window`), so the marks do
+#: not all expire on one roster. A stale keep only shows a session archivable late.
+UNLANDED_REUSE_S = 1800.0
+
+#: How long they reuse a verdict that *passes* (nothing unlanded): it is what shows a
+#: session archivable, so it also needs every checkout's ``git status`` unchanged (an
+#: edit by anyone in the working tree), and this short bound covers what no local file
+#: shows (a pull request marked ready or closed on GitHub). ``close --archivable`` checks
+#: afresh whatever the mark said.
+PASS_REUSE_S = 300.0
+
+#: How long a kept answer lives unread before :func:`prune_derived` removes it.
+DERIVED_KEEP_S = 2 * 86400.0
+
+#: The files and folders of a git dir whose change says HEAD, the index, a ref, a stash
+#: or an operation in progress moved (a ref written loose moves its folder's time).
+_GIT_FILES = (
+    "HEAD",
+    "index",
+    "packed-refs",
+    "FETCH_HEAD",
+    "ORIG_HEAD",
+    "logs/HEAD",
+    "logs/refs/stash",
+    "worktrees",
+    "reftable",
+    "reftable/tables.list",
+    *_IN_PROGRESS,
+)
+
+_DERIVED_KEY = re.compile(r"[a-z]+-[0-9a-f]{40}")
+
+
+def derived_store(folder: Path | None = None) -> MutableMapping[str, Any]:
+    """Where :attr:`ReapContext.derived` keeps its answers: one JSON file per session and
+    kind under ``data_dir()/guard/derived/`` (#638)."""
+    from crowsnest.recent import JsonFiles
+
+    return JsonFiles(_derived_folder(folder), key=_DERIVED_KEY)
+
+
+def _derived_folder(folder: Path | None = None) -> Path:
+    return data_dir() / "guard" / "derived" if folder is None else Path(folder)
+
+
+def prune_derived(
+    folder: Path | None = None,
+    *,
+    older_than: float = DERIVED_KEEP_S,
+    now: float | None = None,
+) -> int:
+    """Remove the kept answers not written for ``older_than`` seconds; how many went.
+
+    A session gone, or one whose answer was simply never needed again, leaves its file:
+    this is what keeps the folder from growing for good. A failure removes nothing."""
+    now = time.time() if now is None else now
+    gone = 0
+    try:
+        entries = list(_derived_folder(folder).glob("*.json"))
+    except OSError:
+        return 0
+    for path in entries:
+        with contextlib.suppress(OSError):
+            if now - path.stat().st_mtime > older_than:
+                path.unlink()
+                gone += 1
+    return gone
+
+
+def _derived_key(kind: str, session: LiveSession) -> str:
+    import hashlib
+
+    who = "\0".join((session.home or "", session.session_id, str(session.transcript)))
+    return f"{kind}-{hashlib.sha1(who.encode('utf-8')).hexdigest()}"
+
+
+def _digest(value: Any) -> str:
+    import hashlib
+
+    text = json.dumps(value, sort_keys=True, default=str)
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()
+
+
+def _reuse_window(key: str, why: str | None) -> float:
+    """How long a kept verdict for ``key`` may be reused: :data:`PASS_REUSE_S` for a pass,
+    else :data:`UNLANDED_REUSE_S` to twice that, fixed for ``key`` (its last hex digits).
+
+    >>> _reuse_window("unlanded-" + "0" * 40, "kept") == UNLANDED_REUSE_S
+    True
+    >>> _reuse_window("unlanded-" + "f" * 40, None) == PASS_REUSE_S
+    True
+    """
+    if why is None:
+        return PASS_REUSE_S
+    return UNLANDED_REUSE_S * (1 + int(key[-4:], 16) / 0x10000)
+
+
+def _stat_of(path: Path) -> list[int] | None:
+    try:
+        st = os.stat(path)
+    except FileNotFoundError:
+        return None
+    return [st.st_size, st.st_mtime_ns, st.st_ino]
+
+
+def _files_stamp(files: Iterable[Path]) -> list | None:
+    """``[[name, size, mtime_ns, inode], ...]`` of ``files`` with :data:`DERIVED_VERSION`;
+    ``None`` when one cannot be read."""
+    try:
+        return [DERIVED_VERSION, *([str(f), _stat_of(f)] for f in files)]
+    except OSError:
+        return None
+
+
+def _git_stamp(checkouts: Mapping[str, Iterable[str]]) -> str | None:
+    """A digest of the git metadata of ``checkouts`` (``{common dir: worktree roots}``,
+    as :func:`_checkouts` gives): each git dir's :data:`_GIT_FILES` and every folder under
+    its ``refs``, a linked worktree's own included, and whether each root is still there.
+    Stats only, no git; ``None`` when a folder cannot be read."""
+    out: list = []
+    try:
+        for common in sorted(checkouts):
+            base = Path(common)
+            spread = base / "worktrees"
+            gitdirs = [base, *(sorted(spread.iterdir()) if spread.is_dir() else ())]
+            for g in gitdirs:
+                out.append([str(g), *(_stat_of(g / f) for f in _GIT_FILES)])
+                out.extend(
+                    sorted([d, os.stat(d).st_mtime_ns] for d, _, _ in os.walk(g / "refs"))
+                )
+            out.extend([r, os.path.isdir(r)] for r in sorted(checkouts[common]))
+    except OSError:
+        return None
+    return _digest(out)
+
+
+def _tree_stamp(checkouts: Mapping[str, Iterable[str]]) -> str | None:
+    """A digest of every root's ``git status`` (untracked files listed one by one): what
+    the git metadata does not show, an edit in the working tree. ``None`` on a failure."""
+    try:
+        return _digest(
+            [
+                [root, _git(["status", "--porcelain=v1", "-z", "-uall"], cwd=root)]
+                for common in sorted(checkouts)
+                for root in sorted(checkouts[common])
+            ]
+        )
+    except Exception:  # noqa: BLE001 -- no stamp, no reuse
+        return None
+
+
 def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None:
     """Keep the session while work *it made* is unlanded (#198): its own uncommitted
     changes, branches it named, the HEAD of a worktree it ran in, an operation in
     progress, a stash it pushed. Another session's leftovers in a shared checkout, a
     squash-merged branch, a held pull request, a gone worktree and an app's data checkout
-    keep nothing. See :mod:`crowsnest.ownwork`."""
-    from crowsnest import ownwork
+    keep nothing. See :mod:`crowsnest.ownwork`.
 
+    With :attr:`ReapContext.derived` (the roster's marks only, #638) a verdict is reused
+    while the session's transcripts, the folders they touched and the checkouts' git
+    metadata are unchanged: a keep for :func:`_reuse_window`, a pass for
+    :data:`PASS_REUSE_S` and only while every checkout's ``git status`` is unchanged too."""
     transcript = Path(session.transcript)
     at_stage("reading which folders its transcript touched")
     dirs = {session.cwd, *_add_dirs(ctx.argv_of(session.pid))}
     dirs.update(_touched_dirs(transcript, cache_dir=ctx.touched_cache))
+    store = ctx.derived
+    if store is None:
+        return _nothing_unlanded(session, ctx, transcript, _checkouts(dirs))
+    # Stamped before anything is read, so a change while it runs is a miss next time.
+    key = _derived_key("unlanded", session)
+    files = _files_stamp(_transcripts(transcript))
+    touched = _digest(sorted(dirs))
+    with contextlib.suppress(KeyError, TypeError, ValueError, OSError):
+        kept = store[key]
+        why = kept["why"]
+        if (
+            files is not None
+            and kept["files"] == files
+            and kept["dirs"] == touched
+            and 0 <= ctx.now - float(kept["at"]) < _reuse_window(key, why)
+            and kept["git"] == _git_stamp(kept["checkouts"])
+            and (why is not None or kept["tree"] == _tree_stamp(kept["checkouts"]))
+        ):
+            return why
     at_stage("finding the checkouts it touched")
     checkouts = _checkouts(dirs)
+    git_seen, tree_seen = _git_stamp(checkouts), _tree_stamp(checkouts)
+    why = _nothing_unlanded(session, ctx, transcript, checkouts)
+    if None not in (files, git_seen) and (why is not None or tree_seen is not None):
+        with contextlib.suppress(Exception):  # a cache never fails its reader
+            store[key] = {
+                "files": files,
+                "dirs": touched,
+                "checkouts": {c: sorted(r) for c, r in checkouts.items()},
+                "git": git_seen,
+                "tree": tree_seen,
+                "at": ctx.now,
+                "why": why,
+            }
+    return why
+
+
+def _nothing_unlanded(
+    session: LiveSession,
+    ctx: ReapContext,
+    transcript: Path,
+    checkouts: dict[str, set[str]],
+) -> str | None:
+    """:func:`check_nothing_unlanded` once its checkouts are found."""
+    from crowsnest import ownwork
+
     if not checkouts:
         return "it touched no git checkout, so whether its work landed cannot be told"
     at_stage(f"reading its transcript ({len(checkouts)} checkouts)")
@@ -2085,13 +2297,29 @@ def check_claimed(session: LiveSession, ctx: ReapContext) -> str | None:
         return "its ledger's state has changed since it said it can be archived"
     said = _epoch(str(claim.get("at") or ""))
     asked = _epoch(
-        read_activity(session.transcript, session_id=session.session_id).last_prompt_at
+        read_activity(
+            session.transcript, session_id=session.session_id, cache=_tail_cache()
+        ).last_prompt_at
     )
     if not asked:
         return "its last prompt is out of view, so its claim may predate it"
     if not said or said < asked:
         return "it was prompted after it said it can be archived"
-    return _since_claim(session.transcript, said=said, asked=asked)
+    store = ctx.derived
+    if store is None:
+        return _since_claim(session.transcript, said=said, asked=asked)
+    # A reading of the transcript alone: kept while the file and the two times are the same.
+    key = _derived_key("claim", session)
+    stamp = [_files_stamp([Path(session.transcript)]), said, asked]
+    with contextlib.suppress(KeyError, TypeError, ValueError, OSError):
+        kept = store[key]
+        if stamp[0] is not None and kept["stamp"] == stamp:
+            return kept["why"]
+    why = _since_claim(session.transcript, said=said, asked=asked)
+    if stamp[0] is not None:
+        with contextlib.suppress(Exception):  # a cache never fails its reader
+            store[key] = {"stamp": stamp, "why": why}
+    return why
 
 
 def check_quiet(session: LiveSession, ctx: ReapContext) -> str | None:
@@ -2141,11 +2369,13 @@ def archive_context(
     sessions: Sequence[LiveSession],
     settings: GuardSettings | None = None,
     config: str | Path | None = None,
+    derived: MutableMapping[str, Any] | None = None,
 ) -> ReapContext:
     """A context for :func:`archive_state` alone: no triage, which it does not read.
 
     ``sessions`` should be every session the caller can see, other machines' included,
-    so that a parent of a live session anywhere is known as one.
+    so that a parent of a live session anywhere is known as one. ``derived`` is
+    :attr:`ReapContext.derived` (#638): the roster passes :func:`derived_store`.
     """
     from crowsnest.lineage import current_session, from_records
     from crowsnest.spawn import _process_argv
@@ -2166,6 +2396,7 @@ def archive_context(
         callers=frozenset({me["session_id"]} - {""}),
         argv_of=_process_argv,
         peek=peek_tmux(),
+        derived=derived,
     )
 
 

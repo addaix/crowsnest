@@ -2383,6 +2383,161 @@ def test_a_claim_is_archivable_only_when_the_closing_check_agrees(repo, tmp_path
     assert quiet.session_id not in got  # it said nothing, so nothing is judged
 
 
+def _no_transcript_reads(monkeypatch, seen):
+    """Make every reader of a transcript's contents note its call in ``seen`` (#638)."""
+    from crowsnest import activity, ownwork
+
+    def noting(name, real):
+        def read(*a, **k):
+            seen.append(name)
+            return real(*a, **k)
+
+        return read
+
+    for module, name in (
+        (activity, "_read_activity"),
+        (activity, "tail_records"),
+        (ownwork, "own_work"),
+        (guard, "_since_claim"),
+        (guard, "_checkouts"),
+        (guard, "_first_stamp"),
+    ):
+        monkeypatch.setattr(module, name, noting(name, getattr(module, name)))
+
+
+def test_archive_marks_reuse_what_unchanged_transcripts_and_checkouts_gave(
+    repo, tmp_path, monkeypatch
+):
+    clean = _worker(repo, tmp_path, 1, name="clean")
+    dirty = _worker(repo, tmp_path, 2, name="dirty")
+    _own_dirt(repo, dirty, 2)
+    claims = {**_claim(clean, tmp_path), **_claim(dirty, tmp_path)}
+    store: dict = {}
+
+    def marks():
+        ctx = _ctx(claims=claims, touched_cache=tmp_path / "c", derived=store)
+        ctx.now = guard._epoch(LATER)
+        return guard.archivable([clean, dirty], ctx=ctx)
+
+    first = marks()
+    assert first[clean.session_id]["archivable"] is True
+    assert "unlanded" in first[dirty.session_id]["why"]
+    seen: list = []
+    _no_transcript_reads(monkeypatch, seen)
+    assert marks() == first and seen == []  # nothing changed: stats only
+
+    _append(clean, {"timestamp": "2026-01-01T00:06:00Z", "type": "system"})
+    assert marks() == first
+    assert "own_work" in seen and "_since_claim" in seen  # its transcript moved
+    seen.clear()
+    assert marks() == first and seen == []
+
+    # An edit in the working tree, by anyone, moves no git metadata: a keep stays, a pass
+    # (what shows a session archivable) is read again.
+    (repo / "a.txt").write_text("someone else's edit\n")
+    marks()
+    assert seen.count("own_work") == 1
+    _git("checkout", "a.txt", cwd=repo)
+    seen.clear()
+
+    # A commit moves the checkout's git metadata: the unlanded verdict is read again.
+    _git("add", "wip2.py", cwd=repo)
+    _git("commit", "-qm", "wip", cwd=repo)
+    marks()
+    assert seen.count("own_work") == 2  # both sessions work in that checkout
+
+
+def test_archive_marks_read_again_once_the_reuse_window_passed(
+    repo, tmp_path, monkeypatch
+):
+    s = _worker(repo, tmp_path, 1, name="w")
+    claims = _claim(s, tmp_path)
+    store: dict = {}
+    ctx = _ctx(claims=claims, touched_cache=tmp_path / "c", derived=store)
+    ctx.now = guard._epoch(LATER)
+    guard.archivable([s], ctx=ctx)
+    seen: list = []
+    _no_transcript_reads(monkeypatch, seen)
+    ctx.now += 2 * guard.UNLANDED_REUSE_S + 1
+    ctx.memo.clear()
+    guard.archivable([s], ctx=ctx)
+    assert seen.count("own_work") == 1  # what no local file shows, seen in time
+    assert "_since_claim" not in seen  # a reading of the transcript alone stays
+
+
+def test_a_pass_is_reused_for_minutes_only(repo, tmp_path, monkeypatch):
+    """What shows a session archivable is read again after PASS_REUSE_S: a pull request
+    marked ready on GitHub changes no local file."""
+    s = _worker(repo, tmp_path, 1, name="w")
+    ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c", derived={})
+    ctx.now = guard._epoch(LATER)
+    assert guard.archivable([s], ctx=ctx)[s.session_id]["archivable"] is True
+    seen: list = []
+    _no_transcript_reads(monkeypatch, seen)
+    ctx.now += guard.PASS_REUSE_S - 1
+    guard.archivable([s], ctx=ctx)
+    assert seen == []
+    ctx.now += 2
+    ctx.memo.clear()
+    guard.archivable([s], ctx=ctx)
+    assert seen.count("own_work") == 1
+
+
+def test_kept_answers_unwritten_for_days_are_pruned(tmp_path):
+    store = guard.derived_store(tmp_path)
+    store["unlanded-" + "a" * 40] = {"why": None}
+    store["claim-" + "b" * 40] = {"why": None}
+    old = time.time() - guard.DERIVED_KEEP_S - 60
+    os.utime(tmp_path / f"{'claim-' + 'b' * 40}.json", (old, old))
+    assert guard.prune_derived(tmp_path) == 1
+    assert sorted(store) == ["unlanded-" + "a" * 40]
+
+
+def test_the_reaper_reads_afresh_whatever_the_roster_kept(repo, tmp_path, monkeypatch):
+    s = _worker(repo, tmp_path, 1, name="w")
+    claims = _claim(s, tmp_path)
+    ctx = _ctx(claims=claims, touched_cache=tmp_path / "c", derived={})
+    ctx.now = guard._epoch(LATER)
+    guard.archivable([s], ctx=ctx)
+    seen: list = []
+    _no_transcript_reads(monkeypatch, seen)
+    fresh = _ctx(claims=claims, touched_cache=tmp_path / "c")  # derived=None
+    fresh.now = ctx.now
+    guard.archivable([s], ctx=fresh)
+    assert "own_work" in seen and "_since_claim" in seen
+
+
+def test_a_roster_with_nothing_changed_reads_no_transcript(repo, tmp_path, monkeypatch):
+    """#638: a full roster (tails, archive marks) whose sessions' transcripts did not
+    change costs stats, never a parse."""
+    from crowsnest import tools
+
+    clean = _worker(repo, tmp_path, 1, name="clean")
+    dirty = _worker(repo, tmp_path, 2, name="dirty")
+    _own_dirt(repo, dirty, 2)
+    claims = {**_claim(clean, tmp_path), **_claim(dirty, tmp_path)}
+    given = []
+
+    def context(**k):
+        given.append(k.get("derived"))
+        ctx = _ctx(claims=claims, touched_cache=tmp_path / "c", derived=k["derived"])
+        ctx.now = guard._epoch(LATER)
+        return ctx
+
+    monkeypatch.setattr(tools, "sessions", lambda **k: [clean, dirty])
+    monkeypatch.setattr(guard, "archive_context", context)
+    monkeypatch.setattr(tools, "_session_model", lambda pid, **k: ("", ""))
+    first = tools.roster(archive=True, home=tmp_path)
+    assert given[0] is not None  # the roster hands its archive marks a store
+    seen: list = []
+    _no_transcript_reads(monkeypatch, seen)
+    again = tools.roster(archive=True, home=tmp_path)
+    assert seen == []
+    marks = [r.get("archive") for r in again["sessions"]]
+    assert marks == [r.get("archive") for r in first["sessions"]]
+    assert marks[0]["archivable"] is True and marks[1]["archivable"] is False
+
+
 def test_a_claim_is_withdrawn_by_a_later_prompt_a_new_state_or_another_writer(
     repo, tmp_path
 ):
@@ -3818,6 +3973,8 @@ def test_the_tick_line_names_two_runners(monkeypatch):
     monkeypatch.setattr(
         cli.tools, "guard_tick", lambda **k: {**out, "double_runner_pushed": True}
     )
+    # never renice the test run (and Windows has no os.nice to replace)
+    monkeypatch.setattr(cli._os, "nice", lambda steps: 0, raising=False)
     assert "  two runners, pushed: two of them" in cli.guard_tick().splitlines()
 
 
@@ -3951,3 +4108,19 @@ def test_checkouts_skip_other_apps_data_without_touching_it(tmp_path, monkeypatc
     monkeypatch.setattr(guard, "_git", lambda args, *, cwd: calls.append(cwd) or "")
     assert guard._checkouts([str(container), str(container / "gone" / "file")]) == {}
     assert calls == []
+
+
+def test_a_guard_tick_never_overlaps_the_one_still_running(tmp_path, monkeypatch):
+    """#638: under load a tick can outlast its interval; the next one skips."""
+    pytest.importorskip("fcntl")  # no lock without it: a timer there runs one at a time
+    from crowsnest import tools
+    from crowsnest.locks import held
+
+    ran = []
+    monkeypatch.setattr(guard, "tick", lambda **k: ran.append(k) or {"at": "now"})
+    lock = tmp_path / "tick.lock"
+    with held(lock) as mine:
+        assert mine
+        got = tools.guard_tick(lock=lock)
+    assert got["skipped"] and ran == []
+    assert tools.guard_tick(lock=lock) == {"at": "now"} and len(ran) == 1

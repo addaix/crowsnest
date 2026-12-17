@@ -514,9 +514,14 @@ def _archive_states(found, *, config: str | Path | None) -> dict[str, dict]:
     from crowsnest.registry import is_local
 
     try:
-        ctx = guard.archive_context(sessions=found, config=config)
+        # A mark, not a close: answers read from unchanged transcripts are reused (#638).
+        ctx = guard.archive_context(
+            sessions=found, config=config, derived=guard.derived_store()
+        )
         here = [s for s in found if is_local(s.pid_domain)]
-        return guard.archivable(here, ctx=ctx)
+        marks = guard.archivable(here, ctx=ctx)
+        guard.prune_derived()
+        return marks
     except Exception as exc:  # noqa: BLE001 -- decoration; reported, never raised
         return {"": {"error": f"{type(exc).__name__}: {exc}"}}
 
@@ -3991,13 +3996,29 @@ def guard_tick(
     home: str | Path | None = None,
     config: str | Path | None = None,
     nice: int = 0,
+    lock: str | Path | None = None,
 ) -> dict:
     """The OOM pass, then the reaper in the mode ``[guard] reap`` names (report by default).
     ``nice`` lowers the resource check's close pass that many steps (for good: only a
-    one-shot process should ask)."""
-    from crowsnest import guard
+    one-shot process should ask).
 
-    return guard.tick(home=home, config=config, nice=nice)
+    One tick at a time (#638): while another holds ``lock`` (default
+    ``data_dir()/guard/tick.lock``), this one does nothing and answers ``{"skipped":
+    why, "at": ...}``, so a slow tick under load is never joined by the next one."""
+    import time as _time
+
+    from crowsnest import guard
+    from crowsnest.locks import held
+    from crowsnest.paths import data_dir
+
+    where = data_dir() / "guard" / "tick.lock" if lock is None else Path(lock)
+    with held(where) as mine:
+        if not mine:
+            return {
+                "skipped": "another guard tick is still running",
+                "at": _time.strftime("%Y-%m-%dT%H:%M:%SZ", _time.gmtime()),
+            }
+        return guard.tick(home=home, config=config, nice=nice)
 
 
 #: The guard page's file name in a destination that is a folder.
