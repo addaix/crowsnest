@@ -57,7 +57,7 @@ the free percentage. Without the extra the cap applies only when `max_sessions` 
 
 | [`archivable`](#crowsnest.guard.archivable)(sessions, \*, ctx[, checks])            | [`archive_state()`](#crowsnest.guard.archive_state) of every session in `sessions` that made a claim, by id.                                                                                                                                                           |
 |-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`archive_context`](#crowsnest.guard.archive_context)(\*, sessions[, settings, config])  | A context for [`archive_state()`](#crowsnest.guard.archive_state) alone: no triage, which it does not read.                                                                                                                                                            |
+| [`archive_context`](#crowsnest.guard.archive_context)(\*, sessions[, settings, ...])     | A context for [`archive_state()`](#crowsnest.guard.archive_state) alone: no triage, which it does not read.                                                                                                                                                            |
 | [`archive_state`](#crowsnest.guard.archive_state)(session, ctx, \*[, checks])          | Whether a session that said it can be archived can be; `None` when it never said.                                                                                                                                                                                                   |
 | [`claude_alive`](#crowsnest.guard.claude_alive)(pid, \*[, proc])                      | Is `pid` a running `claude`? With `/proc`, its command line must say so.                                                                                                                                                                                                            |
 | [`close`](#crowsnest.guard.close)(names, \*[, apply, home, config, ...])       | Close the sessions a person names, through the reaper's own checks and closer.                                                                                                                                                                                                      |
@@ -111,7 +111,7 @@ reaper’s checks – how long it has been idle, and whether its ledger says it 
 (most ledgers say nothing) – and for nothing else: a protected session, one at work,
 the parent of a live session, or one with unlanded work is still kept.
 
-### *class* crowsnest.guard.ReapContext(settings, now=time(), verdicts=dict(), ledger_verdicts=dict(), parents=frozenset({}), live=frozenset({}), settled=frozenset({}), live_error='', callers=frozenset({}), argv_of=<function ReapContext.<lambda>>, touched_cache=None, is_landed=None, prs=None, memo=dict(), claims=None, peek=<function ReapContext.<lambda>>, ledger_dir=None)
+### *class* crowsnest.guard.ReapContext(settings, now=time(), verdicts=dict(), ledger_verdicts=dict(), parents=frozenset({}), live=frozenset({}), settled=frozenset({}), live_error='', callers=frozenset({}), argv_of=<function ReapContext.<lambda>>, touched_cache=None, is_landed=None, prs=None, memo=dict(), claims=None, peek=<function ReapContext.<lambda>>, ledger_dir=None, derived=None)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -139,6 +139,12 @@ a `state` written by hand is dated from the session’s own write to it (#583).
 verdict its ledger alone gives (`ledger_only_verdicts()`): triage’s own verdict
 for it is the registry’s `working`, which outranks the ledger, so `close
 --include-shell` reads this one instead (#532).
+`derived` (#638, `None` by default) keeps answers read from a session’s
+transcripts while those are unchanged (`derived_store()`): the claim’s own turn
+for `check_claimed()`, and `check_nothing_unlanded()`’s verdict while its
+checkouts are unchanged too, for at most `_reuse_window()`. Only the roster’s
+archive marks pass one (a decoration, re-checked by `close --archivable`): the
+reaper and `close` always read afresh.
 
 ### crowsnest.guard.SELECT_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_prompt_empty>, <function check_nothing_unlanded>)*
 
@@ -165,12 +171,13 @@ Only claims are verified, so git runs for those few sessions alone.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.guard.archive_context(`*`, sessions, settings=None, config=None)
+### crowsnest.guard.archive_context(`*`, sessions, settings=None, config=None, derived=None)
 
 A context for [`archive_state()`](#crowsnest.guard.archive_state) alone: no triage, which it does not read.
 
 `sessions` should be every session the caller can see, other machines’ included,
-so that a parent of a live session anywhere is known as one.
+so that a parent of a live session anywhere is known as one. `derived` is
+`ReapContext.derived` (#638): the roster passes `derived_store()`.
 
 * **Return type:**
   [`ReapContext`](#crowsnest.guard.ReapContext)

@@ -21,7 +21,7 @@ here prints, exits, or knows which surface called it.
 | [`close`](#crowsnest.tools.close)(names, \*[, apply, archivable, home, ...])   | Close the named sessions (whole name or id), each through the reaper's checks.                                                                                                                                                            |
 | [`done`](#crowsnest.tools.done)(session, \*[, home, all_homes, config, ...])  | Mark `session`'s item handled: hidden until what it asks for changes.                                                                                                                                                                     |
 | [`finished`](#crowsnest.tools.finished)(\*[, idle_hours, home, config, ...])      | Which sessions look finished (ledger says done) and which to review (it says nothing), with the `crowsnest close` line for the finished.                                                                                                  |
-| [`guard_tick`](#crowsnest.tools.guard_tick)(\*[, home, config, nice])               | The OOM pass, then the reaper in the mode `[guard] reap` names (report by default).                                                                                                                                                       |
+| [`guard_tick`](#crowsnest.tools.guard_tick)(\*[, home, config, nice, lock])         | The OOM pass, then the reaper in the mode `[guard] reap` names (report by default).                                                                                                                                                       |
 | [`guard_units`](#crowsnest.tools.guard_units)(\*[, to, force, running])              | The systemd units that run the guard, rendered for this machine; written to `to` (a directory, e.g. `/etc/systemd/system`) when given.                                                                                                    |
 | [`later`](#crowsnest.tools.later)(session[, preset, until, plan, ...])         | Put `session`'s item off until a preset time, or until it changes, whichever first.                                                                                                                                                       |
 | [`lineage`](#crowsnest.tools.lineage)(\*[, home, all_homes, config, ...])        | Who started whom: the live sessions as a forest of `parent -> child` edges.                                                                                                                                                               |
@@ -145,11 +145,15 @@ See [`crowsnest.guard.finished()`](crowsnest.guard.html.md#crowsnest.guard.finis
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.guard_tick(`*`, home=None, config=None, nice=0)
+### crowsnest.tools.guard_tick(`*`, home=None, config=None, nice=0, lock=None)
 
 The OOM pass, then the reaper in the mode `[guard] reap` names (report by default).
 `nice` lowers the resource check’s close pass that many steps (for good: only a
 one-shot process should ask).
+
+One tick at a time (#638): while another holds `lock` (default
+`data_dir()/guard/tick.lock`), this one does nothing and answers `{"skipped":
+why, "at": ...}`, so a slow tick under load is never joined by the next one.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

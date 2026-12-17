@@ -81,6 +81,10 @@ a
 `git show B:file` or `git log main..B` reads a branch, it does not make it
 theirs (#583).
 
+Made once per instance (#638): [`names_branch()`](#crowsnest.ownwork.OwnWork.names_branch) asks it once per branch of
+every checkout, and rebuilding it each time was 70% of a full roster’s CPU (1,843
+rebuilds of 17 sessions’ commands, 1.25M quote-aware splits).
+
 * **Type:**
   [`text`](#crowsnest.ownwork.OwnWork.text) without the read-only parts of its commands (`_READS`)
 

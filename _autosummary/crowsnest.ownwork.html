@@ -334,6 +334,9 @@ the branch names it named without a command (<code class="docutils literal notra
 <dd><p>a
 <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">show</span> <span class="pre">B:file</span></code> or <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">log</span> <span class="pre">main..B</span></code> reads a branch, it does not make it
 theirs (#583).</p>
+<p>Made once per instance (#638): <a class="reference internal" href="#crowsnest.ownwork.OwnWork.names_branch" title="crowsnest.ownwork.OwnWork.names_branch"><code class="xref py py-meth docutils literal notranslate"><span class="pre">names_branch()</span></code></a> asks it once per branch of
+every checkout, and rebuilding it each time was 70% of a full roster’s CPU (1,843
+rebuilds of 17 sessions’ commands, 1.25M quote-aware splits).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference internal" href="#crowsnest.ownwork.OwnWork.text" title="crowsnest.ownwork.OwnWork.text"><code class="xref py py-attr docutils literal notranslate"><span class="pre">text</span></code></a> without the read-only parts of its commands (<code class="xref py py-data docutils literal notranslate"><span class="pre">_READS</span></code>)</p>
@@ -588,7 +591,7 @@ records) with no time and no recorded file, and a copy must never stand for the 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e8ed09d8"></script>
+      <script src="../_static/documentation_options.js?v=c256ce02"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
