@@ -119,6 +119,8 @@ fallback, and the report does not show it as your state.
   only when the closing check agrees: unlanded work of your own shows as `[said
   archivable; kept: …]`. Any input after it (a prompt, another session's message, a
   background job's notice), or a new `state`, withdraws the claim: say it again when done.
+  Never run or suggest `crowsnest close --verified` to get round a `kept:` reason: it is
+  the person's own word for one session they checked, and the log names who gave it.
 - **`open questions`** is what is genuinely blocked on the user. Empty it the moment it is
   answered — the fields are rewritten, not appended, so this is not rewriting history.
   A stale open question puts you in front of the user every time they look, which teaches

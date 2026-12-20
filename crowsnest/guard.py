@@ -1969,6 +1969,7 @@ def _close_each(
     log_path: str | Path | None,
     by: str,
     why: str = "",
+    extra: Mapping[str, str] | None = None,
     recent_store: MutableMapping[str, dict] | None = None,
     peek: Callable[[LiveSession], str | None] | None = None,
 ) -> list[dict]:
@@ -1977,8 +1978,9 @@ def _close_each(
     The one loop that ends sessions, for :func:`reap` and :func:`close` alike: every close
     goes through ``closer`` (:func:`sigterm_closer`, which re-reads the record first) and
     appends ``{at, name, session_id, cwd, resume, result, by}`` to
-    ``data_dir()/guard/reaped.jsonl``, plus ``why`` (what started the run: ``nightly``,
-    ``memory``) when given.
+    ``data_dir()/guard/reaped.jsonl``, plus ``why`` when given (what started the run:
+    ``nightly``, ``memory``; or ``verified: <reason>``, the person's word for a
+    :func:`close` that skipped a check) and the ``extra`` fields (``verified_by``).
 
     With ``[guard] recent_days`` above 0, once every close is logged and pushed, each
     session closed is recorded in the recent-sessions store (:mod:`crowsnest.recent`,
@@ -2004,6 +2006,7 @@ def _close_each(
             "result": result,
             "by": by,
             **({"why": why} if why else {}),
+            **dict(extra or {}),
         }
         closed.append(entry)
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -2170,6 +2173,17 @@ VERIFIED_CHECKS: tuple[Callable[[LiveSession, ReapContext], str | None], ...] = 
 
 #: The longest reason ``close --verified`` takes: one line in ``reaped.jsonl``.
 VERIFIED_MAX = 300
+
+
+def _verifier() -> str:
+    """Who gave the word for a verified close: the session running it (its id), or
+    ``shell`` for a person at a prompt; logged beside the reason (#644)."""
+    from crowsnest.lineage import current_session
+
+    try:
+        return current_session().get("session_id") or "shell"
+    except Exception:  # noqa: BLE001 -- the log still says it was verified
+        return "unknown"
 
 
 def verified_reason(text: str) -> str:
@@ -2550,10 +2564,10 @@ def close(
         verified = verified_reason(verified)
         if len(names) != 1:
             raise ValueError("--verified closes one session: name exactly one")
-        if archivable or with_children or checks is not None:
+        if archivable or with_children or include_shell or checks is not None:
             raise ValueError(
-                "--verified is for one named session alone: "
-                "not with --archivable, --with-children or other checks"
+                "--verified is for one named session alone: not with --archivable, "
+                "--with-children, --include-shell or other checks"
             )
         checks = VERIFIED_CHECKS
     if checks is None:
@@ -2607,6 +2621,16 @@ def close(
         row["ledger"] = _ledger_group(row["session"]["session_id"], ctx)
     by_pid = {s.pid: s for s in picked}
     closes = [r for r in rows if r["close"]]
+    if verified and not apply:
+        # A dry run shows what the person's word overrides; a real close does not wait
+        # for the check it was given to step around (it may be the one that times out).
+        for row in closes:
+            try:
+                row["overrides"] = (
+                    check_nothing_unlanded(by_pid[row["session"]["pid"]], ctx) or ""
+                )
+            except Exception as exc:  # noqa: BLE001 -- a dry run only reports
+                row["overrides"] = f"the unlanded check failed: {type(exc).__name__}"
     closed = (
         _close_each(
             [by_pid[r["session"]["pid"]] for r in closes],
@@ -2615,6 +2639,7 @@ def close(
             log_path=log_path,
             by="close",
             why=f"verified: {verified}" if verified else "",
+            extra={"verified_by": _verifier()} if verified else None,
             recent_store=recent_store,
             peek=peek,
         )

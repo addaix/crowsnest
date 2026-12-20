@@ -4162,6 +4162,50 @@ def test_a_verified_close_closes_a_session_the_unlanded_check_would_keep(repo, t
     entry = json.loads((tmp_path / "reaped.jsonl").read_text())
     assert entry["why"] == "verified: wip.py is scratch; PR 12 merged"
     assert "--resume sid-101" in entry["resume"] and entry["by"] == "close"
+    assert entry["verified_by"] == "shell"  # no session ran it (conftest clears the id)
+
+
+def test_a_verified_dry_run_shows_what_it_overrides(repo, tmp_path):
+    (repo / "wip.py").write_text("x")
+    s = _worker(repo, tmp_path)
+    with open(s.transcript, "a") as f:
+        f.write(json.dumps(_wrote(repo / "wip.py")) + "\n")
+    closed = []
+    got = guard.close(
+        ["w101"],
+        sessions=[s],
+        ctx=_ctx(touched_cache=tmp_path / "c"),
+        verified="read it",
+        apply=False,
+        **_closing(tmp_path, closed),
+    )
+    assert closed == [] and got["plan"][0]["close"]
+    assert "unlanded" in got["plan"][0]["overrides"]
+
+
+def test_close_verified_takes_a_reason_of_several_words(
+    monkeypatch,
+):
+    from crowsnest import __main__ as cli
+
+    seen = {}
+
+    def fake_close(names, **kw):
+        seen.update(kw, names=names)
+        return {
+            "unknown": {},
+            "plan": [],
+            "closed": [],
+            "would_close": [],
+            "applied": False,
+            "scope": "s",
+            "verified": kw["verified"],
+        }
+
+    monkeypatch.setattr(cli.tools, "close", fake_close)
+    monkeypatch.setattr(cli.sys, "stdout", __import__("io").StringIO())
+    cli.main(["close", "w1", "--verified", "PR 12 merged, ledger done", "--dry-run"])
+    assert seen["verified"] == "PR 12 merged, ledger done" and seen["names"] == ("w1",)
 
 
 @pytest.mark.parametrize("status", ["busy", "shell", "waiting"])
@@ -4213,6 +4257,7 @@ def test_a_verified_close_still_keeps_the_protected_the_caller_a_parent_and_type
         (["w101"], {"archivable": True}, "one named session alone"),
         (["w101"], {"with_children": True}, "one named session alone"),
         (["w101"], {"checks": ()}, "one named session alone"),
+        (["w101"], {"include_shell": True}, "one named session alone"),
         (["w101"], {"verified": "\n "}, "needs the reason"),
         (["w101"], {"verified": "x" * 301}, "at most 300"),
     ],
@@ -4238,3 +4283,5 @@ def test_close_verified_is_refused_with_finished(monkeypatch):
 
     with pytest.raises(ValueError, match="not with --finished"):
         cli.close(finished=True, verified="read it")
+    with pytest.raises(ValueError, match="needs the reason"):
+        cli.close("w1", verified="  ")

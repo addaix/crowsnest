@@ -3481,7 +3481,7 @@ def close(
     json: bool = False,
     with_children: bool = False,
     include_shell: bool = False,
-    verified: str = "",
+    verified: str | None = None,
 ) -> str:
     """Close the sessions you name; `--finished` lists what to name, and closes nothing.
 
@@ -3489,7 +3489,8 @@ def close(
     is finished: you read its ledger and checked its PRs. It skips the unlanded check,
     which keeps on any doubt, and logs WHY with the resume line. A protected session, one
     that is busy, waiting or running a shell, a parent of a live session and one with
-    text in its prompt box are still kept. One name only.
+    text in its prompt box are still kept. One name only. `--dry-run` shows what it would
+    override. An agent passes it only with the person's own words for that session.
 
     Which home it looks in is `crowsnest reap`'s rule (#181): run by a session without
     `--home`, its own home; `--all-homes` every local home. The lines `--finished`
@@ -3527,8 +3528,10 @@ def close(
         raise ValueError(
             "name sessions to close, or pass --finished to list them, not both"
         )
-    if finished and verified:
+    if verified is not None and finished:
         raise ValueError("--verified closes a session you name, not with --finished")
+    if verified is not None and not verified.strip():
+        raise ValueError("--verified needs the reason you checked")
     if finished:
         result = tools.finished(
             idle_hours=idle_hours,
@@ -3547,7 +3550,7 @@ def close(
         all_homes=all_homes,
         with_children=with_children,
         include_shell=include_shell,
-        verified=verified,
+        verified=verified or "",
     )
     if json:
         return _json.dumps(result, indent=2)
@@ -3560,6 +3563,10 @@ def close(
             f"{verdict} {s['name']:<20} {shown_status(s['status'], short=True):<7} {s['idle_hours']:>6.1f}h"
             f"  ledger: {row['ledger']}{why}"
         )
+        if row.get("overrides"):
+            lines.append(f"      overrides: {row['overrides']}")
+    if result.get("verified"):
+        lines.append(f"verified: {result['verified']}")
     for c in result["closed"]:
         lines.append(f"{c['name']}: {c['result']} (resume: {c['resume']})")
     extra = result.get("children") or []
