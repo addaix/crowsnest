@@ -887,9 +887,12 @@ class RelationsSettings:
     #: Links to the owner's other pages, in the order written: ``(label, address)``.
     nav: tuple[tuple[str, str], ...] = ()
     #: Where the owner's phone board (openloops, ``openloops.board_server``) is mounted
-    #: on the same site, such as ``/api/openloops``: the page then has a Pile place that
-    #: reads the board's ``pile.json`` and writes its Pile-tab events. Empty: no Pile.
+    #: on the same site, such as ``/api/openloops``: the page's bar then links to the
+    #: Pile app, with the count it reads from the board's ``pile.json``. Empty: no Pile.
     pile: str = ""
+    #: The Pile app's address on the same site, such as ``/pile/``. Empty: the page the
+    #: board's own app serves, ``<pile>/pile/``.
+    pile_app: str = ""
 
 
 def is_same_site_path(value: str) -> bool:
@@ -933,7 +936,8 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
         entry = "inbox"        # inbox, map, hybrid (the map under the first asks) or board
         since = "7d"           # how far back messages are read
         questions_page = "/all/#questions"   # the full record of your questions
-        pile = "/api/openloops"   # the phone board's mount: the page gets a Pile place
+        pile = "/api/openloops"   # the phone board's mount: the bar links to the Pile app
+        pile_app = "/pile/"       # the Pile app's address (default: <pile>/pile/)
 
         [relations.nav]        # links the page shows to your other pages
         "Every session" = "/crowsnest/all/"
@@ -957,7 +961,7 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
             f"it knows {', '.join(sorted(known))}"
         )
     texts = {}
-    for key in ("to", "entry", "since", "title", "questions_page", "pile"):
+    for key in ("to", "entry", "since", "title", "questions_page", "pile", "pile_app"):
         value = table.get(key, getattr(RelationsSettings, key))
         if not isinstance(value, str):
             raise ValueError(  # noqa: TRY004
@@ -980,6 +984,11 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
             f"phone board is mounted (/api/openloops), not {texts['pile']!r}"
         )
     texts["pile"] = texts["pile"].rstrip("/")
+    if texts["pile_app"] and not is_same_site_path(texts["pile_app"]):
+        raise ValueError(
+            f"{file}: [{RELATIONS_KEY}] pile_app must be a path on the same site "
+            f"(/pile/), not {texts['pile_app']!r}"
+        )
     nav = table.get("nav", {})
     if not isinstance(nav, dict) or not all(isinstance(v, str) for v in nav.values()):
         raise ValueError(

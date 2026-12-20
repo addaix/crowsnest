@@ -40,8 +40,8 @@ usually arrives, in place of reloading the same page and looking broken. Served 
 http(s) it also asks once a minute while it is in view, and says when a newer snapshot is
 ready. That request to itself is the only one the page makes on its own; a page made
 with a console store reads that store (Approvals), and one made with the owner's phone
-board (``pile=``) reads and writes that board's pile while the Pile place is shown, both
-on the same site.
+board (``pile=``) reads that board's pile for the count beside its link to the Pile app,
+both on the same site.
 
 **The contract** is the report's: one file, nothing fetched from anywhere else, every string
 already sanitised where the document was made (the script only sets text). The drawing
@@ -148,7 +148,6 @@ _PAGE = """<!doctype html>
 <button id="fresh" class="fresh" type="button"></button></div>
 <main>
 <section id="approvals" aria-label="{approvals}"></section>
-<section id="pile" aria-label="Pile"></section>
 <section id="lens-map" aria-label="Sessions"><div id="brief"></div>
 <div class="stage">
 <div class="maphead"><button id="explore-close" class="iconbtn" type="button" aria-label="Close the map" hidden>{icon_x}</button>
@@ -188,7 +187,7 @@ _PAGE = """<!doctype html>
 
 
 #: How often the Pile place reads the board's events and receipts while it is shown.
-DFLT_PILE_POLL_SECONDS = 20
+DFLT_PILE_POLL_SECONDS = 60  # the count beside the link: a minute old at most
 
 
 def _pile_kit() -> tuple[str, int]:
@@ -425,6 +424,7 @@ def render_relations_page(
     asks: Mapping[str, Mapping] | None = None,
     reference: str = "",
     pile: str = "",
+    pile_app: str = "",
 ) -> str:
     """``doc`` (:func:`crowsnest.relations.relations`'s document) as one self-contained
     HTML page.
@@ -458,12 +458,12 @@ def render_relations_page(
     row's *Copy reference* ends with it, so whoever is handed the line knows where to look.
 
     ``pile`` is where the owner's phone board (openloops) is mounted on the same site,
-    such as ``/api/openloops``: given it, the page has a Pile place, after Sessions, that
-    reads the board's ``pile.json``, outbox and receipts while it is open and lists the
-    open captures oldest first. Its taps (capture, edit, drop with a reason, delete, undo)
-    are the board's own Pile-tab events, written to the board's outbox, which the
-    board's receiver turns into signed pile plans (openloops ADR-023): the state rules are
-    openloops' own script (:func:`openloops.board.pile_kit`), inlined, never a copy.
+    such as ``/api/openloops``: given it, the page's bar ends with Pile, a link to the
+    Pile app (``pile_app``, default the page the board's app serves at ``<pile>/pile/``)
+    that carries the way back to this page, with a plain count of the open captures, and
+    search finds them. The count is read from the board's ``pile.json``, outbox and
+    receipts by openloops' own script (:func:`openloops.board.pile_kit`), inlined, never a
+    copy; the page writes nothing to the pile.
     """
     from crowsnest import labels as _labels
     from crowsnest.relations import _text
@@ -524,9 +524,13 @@ def render_relations_page(
 
         if not is_same_site_path(pile):
             raise ValueError(f"pile must be a path on this site, not {pile!r}")
+        app = pile_app or pile.rstrip("/") + "/pile/"
+        if not is_same_site_path(app):
+            raise ValueError(f"pile_app must be a path on this site, not {app!r}")
         kit, schema = _pile_kit()
         config["pile"] = {
             "api": pile.rstrip("/"),
+            "app": app,
             "schema": schema,
             "poll": DFLT_PILE_POLL_SECONDS,
         }
