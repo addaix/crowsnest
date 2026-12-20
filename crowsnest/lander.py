@@ -69,6 +69,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import socket
 import subprocess
 import time
@@ -246,6 +247,21 @@ class GhForge:
                 return ""
             raise
         return out.strip()
+
+    def variables(self) -> dict[str, str]:
+        """Every repository variable, by name, in one call."""
+        out = self.run(
+            ["gh", "variable", "list", "-R", self.repo, "--json", "name,value"]
+        )
+        try:
+            rows = json.loads(out or "[]")
+        except ValueError as exc:
+            raise LanderError(f"gh variable list: unreadable answer: {exc}") from exc
+        return {
+            str(r.get("name")): str(r.get("value") or "")
+            for r in rows
+            if isinstance(r, dict)
+        }
 
     def set_variable(self, name: str, value: str) -> None:
         """Set the repository variable ``name`` to ``value``."""
@@ -831,6 +847,69 @@ def tooling_problem(*, find_spec: Callable[[str], object] | None = None) -> str:
             "`integrate` extra (with uv: `--with mergeset`, or `--with-editable` a checkout)"
         )
     return ""
+
+
+#: What a box name in :data:`HOST_VARIABLE` may hold, for :func:`located` to print it.
+_BOX_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}")
+
+
+def located(
+    repo: str,
+    *,
+    forge=None,
+    host: str | None = None,
+    now: datetime | None = None,
+) -> dict:
+    """Where ``repo``'s lander runs, read off the repository rather than this box (#654).
+
+    ``{"on", "host", "last_tick", "where"}``: the switch, the box that last claimed it
+    (:data:`HOST_VARIABLE`), its heartbeat (:data:`HEARTBEAT_VARIABLE`), and ``where``:
+
+    * ``unknown`` -- the variables were read and none of the three is set: a repository
+      that was never switched to a lander (one the token cannot read raises instead);
+    * ``off`` -- switched off;
+    * ``absent`` -- no tick on any box for :data:`STALE_AFTER_HOURS`, as :func:`accepting`
+      reads it;
+    * ``here`` -- this box (``host``) holds the claim, and stamped the last heartbeat;
+    * ``elsewhere`` -- another box ticks it, or a writer that names no box (a crowsnest
+      older than #635) stamped the heartbeat after the claim, as :func:`elsewhere` reads it.
+
+    A status file on this box can outlive a lander that moved or a tick that was killed;
+    the repository's variables cannot. One read of the forge when it has ``variables()``
+    (:class:`GhForge`), else one per variable.
+    """
+    forge = forge or GhForge(repo)
+    names = (SWITCH_VARIABLE, HEARTBEAT_VARIABLE, HOST_VARIABLE)
+    if hasattr(forge, "variables"):
+        values = forge.variables()
+        switch, beat, stamp = (str(values.get(n) or "") for n in names)
+    else:
+        switch, beat, stamp = (forge.variable(n) for n in names)
+    last = _parse(beat)
+    box, stamped = _read_stamp(stamp)
+    if not _BOX_NAME.fullmatch(box):
+        box = ""  # printed on a line: anything but a host name is not one
+    on = switch.strip().lower() == ON
+    if not (switch.strip() or beat.strip() or stamp.strip()):
+        where = "unknown"
+    elif not on:
+        where = "off"
+    elif last is None or (now or _now()) - last > timedelta(hours=STALE_AFTER_HOURS):
+        where = "absent"
+    elif (
+        box
+        and box == (host or box_name())
+        and not (stamped is not None and (last - stamped).total_seconds() > 1)
+    ):
+        where = "here"
+    else:
+        where = "elsewhere"
+    return {
+        "on": on,
+        "host": box if where != "elsewhere" or box != (host or box_name()) else "",
+        "last_tick": _iso(last) if last else "",
+        "where": where,
+    }
 
 
 def accepting(repo: str, *, forge=None, now: datetime | None = None) -> tuple[bool, str]:

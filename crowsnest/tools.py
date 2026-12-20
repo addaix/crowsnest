@@ -5378,11 +5378,100 @@ def lander_switch(repo: str, on: bool) -> dict:
     return _lander.switch(repo, on)
 
 
-def queue(name: str = "") -> list[dict]:
-    """Every lander's and cadence's status document (#201), each with ``stopped``."""
-    from crowsnest.queues import read_all
+#: How long ``crowsnest queue`` waits, in all, for the repositories' lander variables.
+QUEUE_LOCATE_S = 30.0
 
-    return read_all(name)
+
+def queue(
+    name: str = "",
+    *,
+    locate: Callable[[str], Mapping] | bool | None = None,
+    local_repos: Callable[[], Iterable[str]] | None = None,
+    deadline_s: float = QUEUE_LOCATE_S,
+) -> list[dict]:
+    """Every lander's and cadence's status document (#201), each with ``stopped``.
+
+    A lander's file here can outlive the lander: it moved to another box, or its tick
+    was killed (#654, #655). So a lander status that reads as stopped, or whose
+    repository has no ``[lander]`` table on this box, gets ``located``: where the
+    repository's own variables say it runs (``locate``, default
+    :func:`crowsnest.lander.located`; ``local_repos``, default
+    :func:`crowsnest.config.lander_repos`). A ``[lander]`` repository with no status file
+    at all is listed too, as stopped (``state: no status``). The reads run side by side
+    and are given ``deadline_s`` in all; one that fails or is late is ``located_error``,
+    and the document is otherwise as it was. A current lander of this box costs no forge
+    call. ``locate=False`` reads nothing (``crowsnest queue --offline``).
+    """
+    import threading
+    import time as _time
+
+    from crowsnest.lander import queue_name
+    from crowsnest.queues import file_name, read_all
+
+    docs = read_all(name)
+    if local_repos is None:
+        from crowsnest.config import lander_repos as local_repos
+    try:
+        mine = {repo.lower(): repo for repo in local_repos()}
+    except (OSError, ValueError):
+        mine = {}  # an unreadable config: ask the repository about every lander
+    listed = {str(d.get("repo")).lower() for d in docs if d.get("kind") == "lander"}
+    files = {file_name(str(d.get("name"))) for d in docs if d.get("name")}
+    docs += [
+        {
+            "name": queue_name(repo),
+            "kind": "lander",
+            "repo": repo,
+            "state": "no status",
+            "stopped": True,
+        }
+        for key, repo in sorted(mine.items())
+        if key not in listed
+        and file_name(queue_name(repo)) not in files
+        and (not name or file_name(queue_name(repo)) == file_name(name))
+    ]
+    docs.sort(key=lambda d: str(d.get("name")))
+    if locate is False:
+        return docs
+    asked = [
+        d
+        for d in docs
+        if d.get("kind") == "lander"
+        and d.get("repo")
+        and (d.get("stopped") or str(d["repo"]).lower() not in mine)
+    ]
+    if not asked:
+        return docs
+    if locate is None:
+        from crowsnest.lander import located as locate
+    # Daemon threads: a read that outlives the deadline (a hung gh call) never holds the
+    # process at exit, as a thread pool's workers would.
+    answers: dict[int, tuple[str, object]] = {}
+
+    def read(index: int, repo: str) -> None:
+        try:
+            answers[index] = ("ok", dict(locate(repo)))
+        except Exception as exc:  # noqa: BLE001 -- one repository must not hide the rest
+            answers[index] = ("error", " ".join(str(exc).split())[:300])
+
+    threads = [
+        threading.Thread(target=read, args=(i, d["repo"]), daemon=True)
+        for i, d in enumerate(asked)
+    ]
+    for thread in threads:
+        thread.start()
+    ends = _time.monotonic() + deadline_s
+    for thread in threads:
+        thread.join(max(0.0, ends - _time.monotonic()))
+    for index, doc in enumerate(asked):
+        kind, value = answers.get(index, ("late", None))
+        if kind == "ok":
+            doc["located"] = value
+        elif kind == "error":
+            doc["located_error"] = value
+        else:
+            doc["located_error"] = f"not read within {deadline_s:g} s"
+    return docs
 
 
 def cadence_request(name: str, items: Sequence[str]) -> dict:

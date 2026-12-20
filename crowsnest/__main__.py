@@ -4188,11 +4188,15 @@ def memory(
     return "\n".join(_memory.lines(report, limit=top))
 
 
-def queue(name: str = "", *, json: bool = False) -> str:
-    """Every lander's and cadence's status: one line each; STOPPED when its tick is late (#201)."""
+def queue(name: str = "", *, json: bool = False, offline: bool = False) -> str:
+    """Every lander's and cadence's status: one line each; STOPPED when its tick is late (#201).
+
+    A lander that reads as stopped, or is not this box's, is looked up on its repository
+    (#654): the line then says where it runs now. ``--offline`` reads only this box's files.
+    """
     from crowsnest.queues import line
 
-    docs = tools.queue(name)
+    docs = tools.queue(name, locate=False if offline else None)
     if json:
         return _json.dumps(docs, indent=2)
     return "\n".join(line(d) for d in docs) or "no queues"
