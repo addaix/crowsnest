@@ -150,6 +150,15 @@ Six parts, in this order, and nothing else:
    skills found for each part; a part with none is an issue (`gap-to-issue`), not a
    script.* "Use whatever fits" is satisfied by the first fit; a required list is not.
 4. **What not to touch** — the files another session owns, if any. When the corpus is a **public** repository and the brief carries a private example (a link, a query, a page title, a sample of the user's data) for the worker to test with, mark it *live check only: never in tests, fixtures, commits or PR text*. Otherwise the worker models its fixtures on it, and a paraphrase of private content ends up in public history.
+
+   When the request names a non-public source (a page, file or document the public repository's readers cannot see) and the corpus is a **public** repository, add these two lines to the brief, word for word, with the source named:
+
+   ```
+   Private sources: <path or title of each non-public source the request is about>
+   Fixtures, examples and screenshots in this work are invented and unrelated to those sources.
+   ```
+
+   A fixture typed by hand while such a source is open is derived from it, and to its author it reads as "an example I made up". The `landing-a-branch` skill reads this line: a public diff that touches tests, fixtures, examples, docs or images then goes to its privacy-legal reviewer, with those sources named (#634).
 5. **The reply contract**, verbatim:
 
    > Reply in at most five lines. Anything longer goes in your ledger
