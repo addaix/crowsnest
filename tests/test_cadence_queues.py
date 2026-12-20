@@ -208,8 +208,11 @@ def test_located_reads_where_a_lander_runs_off_the_repository():
     older = {**on, lander.HOST_VARIABLE: f"iqb {(T0 - timedelta(hours=1)).isoformat()}"}
     assert where(**older)["where"] == "elsewhere"
     assert where(**older)["host"] == ""
-    # A repository the token cannot read answers "not found" for every variable.
+    # A repository never switched to a lander has none of the three.
     assert where()["where"] == "unknown"
+    # A box name is printed on a line: anything else is dropped.
+    odd = {**twb, lander.HOST_VARIABLE: f"x\nINJECT {T0.isoformat()}"}
+    assert where(**odd)["host"] == ""
 
 
 class _AllVars(_Vars):
@@ -287,7 +290,9 @@ def test_queue_lists_a_lander_of_this_box_that_never_wrote_a_status(tmp_path):
 
     (doc,) = tools.queue(locate=locate, local_repos=lambda: ["o/quiet"])
     assert doc["name"] == "lander-o-quiet" and doc["stopped"]
-    assert line(doc) == "lander-o-quiet: STOPPED; its heartbeat says T9"
+    assert line(doc) == (
+        "lander-o-quiet: STOPPED (no status written here yet); its heartbeat says T9"
+    )
     (offline,) = tools.queue(locate=False, local_repos=lambda: ["o/quiet"])
     assert offline["state"] == "no status" and "located" not in offline
     named = tools.queue(
@@ -369,6 +374,47 @@ def test_queue_gives_the_repositories_a_deadline_in_all(tmp_path):
         release.set()
     assert doc["located_error"] == "not read within 0.1 s"
     assert "located" not in doc
+
+
+def test_the_deadline_is_shared_and_an_error_stays_on_one_line(tmp_path):
+    import threading
+    import time
+
+    from crowsnest import tools
+
+    for repo in ("o/a", "o/b", "o/c"):
+        write_status(
+            "lander-" + repo.replace("/", "-"),
+            {"kind": "lander", "repo": repo, "running": False},
+        )
+    release = threading.Event()
+
+    def locate(repo):
+        if repo == "o/c":
+            raise RuntimeError("gh: not logged in\n  run gh auth login")
+        release.wait(5)
+        return {"where": "here"}
+
+    started = time.monotonic()
+    try:
+        docs = tools.queue(locate=locate, local_repos=lambda: [], deadline_s=0.3)
+    finally:
+        release.set()
+    assert time.monotonic() - started < 1.5  # one deadline for all, not one each
+    assert [d.get("located_error") for d in docs] == [
+        "not read within 0.3 s",
+        "not read within 0.3 s",
+        "gh: not logged in run gh auth login",
+    ]
+    assert all("\n" not in line(d) for d in docs)
+
+
+def test_a_status_file_without_its_repo_is_not_listed_twice(tmp_path):
+    from crowsnest import tools
+
+    write_status("lander-o-a", {"kind": "lander", "interval_s": 900})
+    docs = tools.queue(locate=False, local_repos=lambda: ["o/a"])
+    assert [d["name"] for d in docs] == ["lander-o-a"]
 
 
 def test_queue_with_a_broken_config_asks_about_every_lander(tmp_path):

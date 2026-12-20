@@ -5416,6 +5416,7 @@ def queue(
     except (OSError, ValueError):
         mine = {}  # an unreadable config: ask the repository about every lander
     listed = {str(d.get("repo")).lower() for d in docs if d.get("kind") == "lander"}
+    files = {file_name(str(d.get("name"))) for d in docs if d.get("name")}
     docs += [
         {
             "name": queue_name(repo),
@@ -5426,6 +5427,7 @@ def queue(
         }
         for key, repo in sorted(mine.items())
         if key not in listed
+        and file_name(queue_name(repo)) not in files
         and (not name or file_name(queue_name(repo)) == file_name(name))
     ]
     docs.sort(key=lambda d: str(d.get("name")))
@@ -5450,7 +5452,7 @@ def queue(
         try:
             answers[index] = ("ok", dict(locate(repo)))
         except Exception as exc:  # noqa: BLE001 -- one repository must not hide the rest
-            answers[index] = ("error", str(exc)[:300])
+            answers[index] = ("error", " ".join(str(exc).split())[:300])
 
     threads = [
         threading.Thread(target=read, args=(i, d["repo"]), daemon=True)

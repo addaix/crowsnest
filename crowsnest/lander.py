@@ -69,6 +69,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import socket
 import subprocess
 import time
@@ -848,6 +849,10 @@ def tooling_problem(*, find_spec: Callable[[str], object] | None = None) -> str:
     return ""
 
 
+#: What a box name in :data:`HOST_VARIABLE` may hold, for :func:`located` to print it.
+_BOX_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}")
+
+
 def located(
     repo: str,
     *,
@@ -860,8 +865,8 @@ def located(
     ``{"on", "host", "last_tick", "where"}``: the switch, the box that last claimed it
     (:data:`HOST_VARIABLE`), its heartbeat (:data:`HEARTBEAT_VARIABLE`), and ``where``:
 
-    * ``unknown`` -- none of the three is set: a repository that was never switched or
-      that the token cannot read (``gh`` answers "not found" to both);
+    * ``unknown`` -- the variables were read and none of the three is set: a repository
+      that was never switched to a lander (one the token cannot read raises instead);
     * ``off`` -- switched off;
     * ``absent`` -- no tick on any box for :data:`STALE_AFTER_HOURS`, as :func:`accepting`
       reads it;
@@ -882,6 +887,8 @@ def located(
         switch, beat, stamp = (forge.variable(n) for n in names)
     last = _parse(beat)
     box, stamped = _read_stamp(stamp)
+    if not _BOX_NAME.fullmatch(box):
+        box = ""  # printed on a line: anything but a host name is not one
     on = switch.strip().lower() == ON
     if not (switch.strip() or beat.strip() or stamp.strip()):
         where = "unknown"

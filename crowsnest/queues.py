@@ -160,6 +160,8 @@ def line(doc: Mapping) -> str:
         return f"{doc.get('name')}: {moved}"
     if doc.get("state") == "off":
         state = "off"  # switched off on purpose: not a queue that stopped by itself
+    elif doc.get("state") == "no status":
+        state = "STOPPED (no status written here yet)"
     else:
         state = "STOPPED" if doc.get("stopped") else str(doc.get("state") or "running")
     out = f"{doc.get('name')}: {state}"
