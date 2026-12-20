@@ -1977,6 +1977,7 @@ def _close_each(
     log_path: str | Path | None,
     by: str,
     why: str = "",
+    extra: Mapping[str, str] | None = None,
     recent_store: MutableMapping[str, dict] | None = None,
     peek: Callable[[LiveSession], str | None] | None = None,
 ) -> list[dict]:
@@ -1985,8 +1986,9 @@ def _close_each(
     The one loop that ends sessions, for :func:`reap` and :func:`close` alike: every close
     goes through ``closer`` (:func:`sigterm_closer`, which re-reads the record first) and
     appends ``{at, name, session_id, cwd, resume, result, by}`` to
-    ``data_dir()/guard/reaped.jsonl``, plus ``why`` (what started the run: ``nightly``,
-    ``memory``) when given.
+    ``data_dir()/guard/reaped.jsonl``, plus ``why`` when given (what started the run:
+    ``nightly``, ``memory``; or ``verified: <reason>``, the person's word for a
+    :func:`close` that skipped a check) and the ``extra`` fields (``verified_by``).
 
     With ``[guard] recent_days`` above 0, once every close is logged and pushed, each
     session closed is recorded in the recent-sessions store (:mod:`crowsnest.recent`,
@@ -2012,6 +2014,7 @@ def _close_each(
             "result": result,
             "by": by,
             **({"why": why} if why else {}),
+            **dict(extra or {}),
         }
         closed.append(entry)
         log.parent.mkdir(parents=True, exist_ok=True)
@@ -2167,6 +2170,50 @@ def reap(
 NAMED_CHECKS: tuple[Callable[[LiveSession, ReapContext], str | None], ...] = tuple(
     c for c in DFLT_CHECKS if c not in (check_idle_for, check_ledger_done)
 )
+
+#: The checks a close its operator verified still runs (#644): the named checks less the
+#: unlanded one, so a protected session, the caller, a parent of a live session, one at
+#: work and one with text in its prompt box are still kept. The person has read the
+#: ledger and the PRs; what the checks doubt, they vouch for, on the record.
+VERIFIED_CHECKS: tuple[Callable[[LiveSession, ReapContext], str | None], ...] = tuple(
+    c for c in NAMED_CHECKS if c is not check_nothing_unlanded
+)
+
+#: The longest reason ``close --verified`` takes: one line in ``reaped.jsonl``.
+VERIFIED_MAX = 300
+
+
+def _verifier() -> str:
+    """Who gave the word for a verified close: the session running it (its id), or
+    ``shell`` for a person at a prompt; logged beside the reason (#644)."""
+    from crowsnest.lineage import current_session
+
+    try:
+        return current_session().get("session_id") or "shell"
+    except Exception:  # noqa: BLE001 -- the log still says it was verified
+        return "unknown"
+
+
+def verified_reason(text: str) -> str:
+    """The reason for a verified close, on one line, or ``ValueError``.
+
+    >>> verified_reason('  read the ledger;\\n  PR 12 merged ')
+    'read the ledger; PR 12 merged'
+    >>> verified_reason(' ')
+    Traceback (most recent call last):
+    ...
+    ValueError: --verified needs the reason you checked, e.g. --verified 'PR 12 merged, ledger says done'
+    """
+    said = " ".join(str(text).split())
+    if not said:
+        raise ValueError(
+            "--verified needs the reason you checked, "
+            "e.g. --verified 'PR 12 merged, ledger says done'"
+        )
+    if len(said) > VERIFIED_MAX:
+        raise ValueError(f"--verified takes at most {VERIFIED_MAX} characters")
+    return said
+
 
 #: The selector's checks: the reaper's, less the ledger gate. :func:`finished` reads the
 #: ledger itself, to sort what passes into *finished* and *for review*. Both tuples are
@@ -2477,8 +2524,16 @@ def close(
     edges: Callable[[], Iterable[Any]] | None = None,
     peek: Callable[[LiveSession], str | None] | None = None,
     include_shell: bool = False,
+    verified: str = "",
 ) -> dict:
     """Close the sessions a person names, through the reaper's own checks and closer.
+
+    ``verified`` (#644, off when empty) is the operator's word that one named session is
+    finished, with why: it closes through :data:`VERIFIED_CHECKS`, which skip the
+    unlanded check as naming already skips the idle and ledger ones, and logs
+    ``why: "verified: <reason>"`` with the resume line. Exactly one name, never with
+    ``archivable``, ``with_children`` or ``checks``: an override covers what a person
+    read, one session at a time.
 
     ``include_shell=True`` (#532, off by default) also closes a named session that is
     running a command of its own (``shell``), only when its ledger says it is done
@@ -2512,6 +2567,17 @@ def close(
     that matched no single live session to why. Each plan row also carries ``ledger``,
     the triage group, for the person to see what they are overriding.
     """
+    names = list(names)
+    if verified:
+        verified = verified_reason(verified)
+        if len(names) != 1:
+            raise ValueError("--verified closes one session: name exactly one")
+        if archivable or with_children or include_shell or checks is not None:
+            raise ValueError(
+                "--verified is for one named session alone: not with --archivable, "
+                "--with-children, --include-shell or other checks"
+            )
+        checks = VERIFIED_CHECKS
     if checks is None:
         checks = ARCHIVE_CHECKS if archivable else NAMED_CHECKS
     # Children were not named by the person: they answer to the reaper's own checks, idle
@@ -2563,6 +2629,16 @@ def close(
         row["ledger"] = _ledger_group(row["session"]["session_id"], ctx)
     by_pid = {s.pid: s for s in picked}
     closes = [r for r in rows if r["close"]]
+    if verified and not apply:
+        # A dry run shows what the person's word overrides; a real close does not wait
+        # for the check it was given to step around (it may be the one that times out).
+        for row in closes:
+            try:
+                row["overrides"] = (
+                    check_nothing_unlanded(by_pid[row["session"]["pid"]], ctx) or ""
+                )
+            except Exception as exc:  # noqa: BLE001 -- a dry run only reports
+                row["overrides"] = f"the unlanded check failed: {type(exc).__name__}"
     closed = (
         _close_each(
             [by_pid[r["session"]["pid"]] for r in closes],
@@ -2570,6 +2646,8 @@ def close(
             closer=closer,
             log_path=log_path,
             by="close",
+            why=f"verified: {verified}" if verified else "",
+            extra={"verified_by": _verifier()} if verified else None,
             recent_store=recent_store,
             peek=peek,
         )
@@ -2582,6 +2660,7 @@ def close(
         "closed": closed,
         "plan": rows,
         "unknown": unknown,
+        **({"verified": verified} if verified else {}),
     }
 
 
