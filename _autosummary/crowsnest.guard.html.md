@@ -206,9 +206,16 @@ A registry file outlives a session that was OOM-killed, and its pid is reused; s
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.guard.close(names, `*`, apply=True, home=None, config=None, settings=None, sessions=None, ctx=None, checks=None, archivable=False, closer=None, log_path=None, recent_store=None, with_children=False, edges=None, peek=None, include_shell=False)
+### crowsnest.guard.close(names, `*`, apply=True, home=None, config=None, settings=None, sessions=None, ctx=None, checks=None, archivable=False, closer=None, log_path=None, recent_store=None, with_children=False, edges=None, peek=None, include_shell=False, verified='')
 
 Close the sessions a person names, through the reaper’s own checks and closer.
+
+`verified` (#644, off when empty) is the operator’s word that one named session is
+finished, with why: it closes through `VERIFIED_CHECKS`, which skip the
+unlanded check as naming already skips the idle and ledger ones, and logs
+`why: "verified: <reason>"` with the resume line. Exactly one name, never with
+`archivable`, `with_children` or `checks`: an override covers what a person
+read, one session at a time.
 
 `include_shell=True` (#532, off by default) also closes a named session that is
 running a command of its own (`shell`), only when its ledger says it is done

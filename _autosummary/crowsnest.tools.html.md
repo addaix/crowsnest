@@ -102,9 +102,12 @@ state for a session started minutes ago – and `why` says so.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.close(names, `*`, apply=True, archivable=False, home=None, config=None, with_children=False, peek=None, include_shell=False, all_homes=False)
+### crowsnest.tools.close(names, `*`, apply=True, archivable=False, home=None, config=None, with_children=False, peek=None, include_shell=False, all_homes=False, verified='')
 
 Close the named sessions (whole name or id), each through the reaper’s checks.
+
+`verified` (#644): the operator’s reason that the one named session is finished;
+the unlanded check is skipped for it and the reason is logged with the close.
 
 The home it looks in is [`reap()`](#crowsnest.tools.reap)’s (`scope` in the answer, #181): a session
 closing by name sees its own home’s sessions unless `all_homes`.
