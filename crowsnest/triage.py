@@ -497,7 +497,13 @@ _UNSAID = re.compile(
     r"|tbd|follow-?up|fail(?:s|ed|ing|ures?)?|red|abandon(?:ed)?|revert(?:ed)?|gave up"
     r"|manual|sign-?here|the (?:user|owner)|for (?:you|thor)"
     # work still in a hand: "I'm fixing it now", "#13 is mine", "held", "blocks the merge" (#356)
-    r"|fixing|i'm|i'll|mine|held|blocks|tomorrow)\b"
+    r"|fixing|i'm|i'll|mine|held|blocks|tomorrow"
+    # an exception after an all-clear, and a wait the all-clear used to hide (#656's
+    # review): "no open PRs left, apart from #44", "no PRs open; #12 awaits review"
+    r"|apart from|other than|aside|besides|excluding"
+    r"|(?:bar|save)(?=[ \t]+(?:#|the|one|a|an|for)\b)"
+    r"|awaits?|queued|in (?:the|a) queue|merge queue|auto-?merg(?:e|ing)|merging|on hold"
+    r"|to come|rejected|decides?|approves?|must|follow up|going)\b"
 )
 
 #: "No" or "nothing" in front of a word answers it: "no open PRs", "nothing pending",
@@ -530,6 +536,50 @@ _HANDED_OFF = re.compile(
 
 #: One item of a negated list: a word or two, never a word that brings a remainder back.
 _ITEM = r"(?!(?:yet|still|until|only|but|except|though)\b)[\w'#/-]+"
+
+#: What a finished session says it has none of: its own PRs, branches, worktrees,
+#: changes, steps or asks. A closed list on purpose (#656's review): "no tokens left", "no
+#: time remaining" and "PR No 12 open" are not answers, and an open-ended phrase let a
+#: "no" reach across a clause ("no merge as CI pending").
+_NOTHING_NOUN = (
+    r"(?:(?:further|more)[ \t]+)?(?:open[ \t]+)?(?:prs?|pull[ \t]+requests?|branch(?:es)?|worktrees?|issues?"
+    r"|changes?|commits?|stash(?:es)?|edits?|manual(?:[ \t-]+(?:steps?|tasks?))?"
+    r"|follow-?ups?|actions?|asks?|questions?|blockers?|tasks?|steps?|work)"
+    r"(?:[ \t]+(?:of[ \t]+)?mine)?"
+)
+
+#: A list of those nouns: "PRs/worktrees", "branch, worktree or open PR", "PRs and
+#: branches". Joined on one line only, so a "no" on one bullet never reaches the next.
+_NOTHING_LIST = (
+    rf"{_NOTHING_NOUN}(?:(?:[ \t]*/[ \t]*|,[ \t]*|,?[ \t]+(?:or|and|nor)[ \t]+)"
+    rf"{_NOTHING_NOUN})*"
+)
+
+#: A negator that is a word of its own: not the "no" of "yes/no", "go/no-go" or "no-op".
+_NEGATOR = r"(?<![/\w-])(?:no|nothing|none|zero)(?![/-])"
+
+#: Where the clause must end for the "no" to answer it: punctuation, a dash, the end of
+#: the line, or an aside in brackets. "no PR open but CI running" goes on, and reads so.
+_CLAUSE_ENDS = r"(?=[ \t]*(?:[.,;:)!—–…(]|[ \t]-[ \t]|$))"
+
+#: "No" in front of a list of :data:`_NOTHING_NOUN` that ends its clause on a state
+#: word answers the state: "no PRs open", "no open PRs/worktrees left", "no branch/
+#: worktree/open PR left", "no follow-up needed" (#656).
+_ANSWERED_ALONE = re.compile(
+    rf"(?im){_NEGATOR}[ \t]+{_NOTHING_LIST}[ \t]+(?:(?:is|are)[ \t]+)?"
+    r"(?:left(?:[ \t]+behind)?|remain(?:s|ing)?|open|outstanding|pending|unmerged"
+    rf"|unlanded|uncommitted|unpushed|needed|required){_CLAUSE_ENDS}"
+)
+
+#: "Nothing owed to the owner", "no manual step for the user", "nothing needed from
+#: you": a "no" that says nothing is owed a person answers the person (#656), when the
+#: clause ends there. Only owing words: "no reply from the owner", "no PR merged waiting
+#: on the owner" and "no merge for the owner to approve" are waits, and read as ones.
+_ANSWERED_FOR = re.compile(
+    rf"(?im){_NEGATOR}(?:[ \t]+{_NOTHING_LIST})?[ \t]+"
+    r"(?:(?:owed|due|needed|required|left)[ \t]+(?:to|for|from|of)|for)[ \t]+"
+    rf"(?:the[ \t]+(?:user|owner)|you|thor)(?!['’]s){_CLAUSE_ENDS}"
+)
 
 #: "No" in front of a *list* answers every item in it: "no branch, worktree or open PR of
 #: mine left", "no branches, PRs or uncommitted changes". The list must be a list -- items
@@ -632,7 +682,9 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
     if not found:
         return None, ""
     evidence = _paragraph(text[found.end() :])
-    evidence = _HANDED_OFF.sub(" ", _ANSWERED.sub(" ", _ANSWERED_LIST.sub(" ", evidence)))
+    for answered in (_ANSWERED_LIST, _ANSWERED_ALONE, _ANSWERED_FOR, _ANSWERED):
+        evidence = answered.sub(" ", evidence)
+    evidence = _HANDED_OFF.sub(" ", evidence)
     hit = _UNSAID.search(evidence) or _ONLY_PARTLY.search(evidence)
     return found, hit.group(0).strip() if hit else ""
 

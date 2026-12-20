@@ -109,7 +109,8 @@ fallback, and the report does not show it as your state.
   `done`/`safe_to_close` is the only thing that puts you in "safe to close", and
   overwriting it is how you take it back. Evidence that takes it back keeps you out: a
   `not`, `still`, `pending`, `waiting`, `but`, `except` after the word reads as unfinished,
-  so write `done` only when it is, and say what remains with `working`.
+  so write `done` only when it is, and say what remains with `working`. A `no` or
+  `nothing` in front answers the word (`no open PRs left`, `nothing owed to the owner`).
   **To say you can be archived**, run `crowsnest archivable "<evidence>"` from inside
   this session once every PR you opened is merged or held with a `Held:` line, nothing of
   yours is uncommitted, and nothing is owed. It writes `state: done — <evidence>` and

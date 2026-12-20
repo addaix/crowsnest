@@ -846,3 +846,74 @@ def test_a_real_hand_off_still_reads_as_done(text):
     from crowsnest.triage import _stated_status
 
     assert _stated_status(text) is not None
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        "done — PR merged; no open PRs/worktrees, nothing owed to the owner",
+        "done — no branch/worktree/open PR left",
+        "done — no open PRs left",
+        "done — no PRs open; nothing needed from you",
+        "done — merged; no manual step for the user.",
+        "done — PR #12 auto-merged, CI green; no PRs open",
+        "done — fixed the save dialog and the status bar; no open PRs left",
+        "done — no PRs open - all merged",
+        "done — no open PRs left (all merged)",
+        "done — no follow-up needed",
+        "done — no PRs are open",
+    ],
+)
+def test_a_no_answers_a_state_word_or_a_person_it_owes_nothing(state):
+    """#656: evidence that says nothing remains reads as finished."""
+    assert classify_row(_row(), ledger=_ledger(state=state))["group"] == "safe_to_close"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "done — no reply from the owner",
+        "done — no PR open but CI running",
+        "done — no tests and PR open",
+        "done — no one merged it, PR left open",
+        "done — no one left",
+        "done — nothing owed to the owner but PR open",
+        "done — nothing owed to the owner; PR #3 open",
+        "done — no reply for the owner yet",
+        "done — no time for the owner's review",
+        # #656's review: a "no" must not reach the next bullet, the next clause, a
+        # "yes/no", a "No 12", a resource that ran out, or a wait on a person.
+        "done\n- no regressions\n- #9 open",
+        "done — no merge as CI pending",
+        "done — no deploy because #9 open",
+        "done — nothing merged PR left open",
+        "done — a yes/no decision pending",
+        "done — go/no go decision pending for the owner",
+        "done — PR No 12 open",
+        "done — no tokens left",
+        "done — no time remaining",
+        "done — no merge for the owner to approve",
+        "done — no PR merged waiting on the owner",
+        "done — no word from you pending",
+        # #656's second review: an exception or a wait after the all-clear, read past
+        # the first 40 characters, and "no other PRs open".
+        "done — PR #7 merged (closes #3), CI green on main; no open PRs left, apart from #44",
+        "done — PR #7 merged (closes #3), CI green on main; no open PRs left (other than #44)",
+        "done — PR #7 merged (closes #3), CI green on main; no PRs open, besides the docs one",
+        "done\n- PR #7 merged\n- no open PRs left, apart from #44",
+        "done — PR #7 merged (closes #3), CI green on main; nothing owed to the owner, aside from approving #44",
+        "done — PR #7 merged (closes #3), CI green on main; nothing owed to the owner (bar the rename decision)",
+        "done — PR #7 merged (closes #3), CI green on main; no other PRs open",
+        "done — PR #7 merged (closes #3), CI green on main; no PRs open; #12 awaits review",
+        "done — PR #7 merged (closes #3), CI green on main; no PRs open; deploy queued",
+        "done — PR #7 merged (closes #3), CI green on main; no PRs open; #12 set to auto-merge",
+        "done — PR #7 merged (closes #3), CI green on main; nothing needed from you; Thor approves the deploy",
+        "done — PR #7 merged (closes #3), CI green on main; no follow-ups needed; follow up with the reviewer",
+        "done — PR #7 merged (closes #3), CI green on main; no work pending; on hold for the reviewer",
+    ],
+)
+def test_a_no_answers_only_its_own_phrase(text):
+    """#656: the "no" reaches no further than its own phrase, and never a wait."""
+    from crowsnest.triage import _stated_status
+
+    assert _stated_status(text) is None
