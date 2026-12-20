@@ -846,3 +846,39 @@ def test_a_real_hand_off_still_reads_as_done(text):
     from crowsnest.triage import _stated_status
 
     assert _stated_status(text) is not None
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        "done — PR merged; no open PRs/worktrees, nothing owed to the owner",
+        "done — no branch/worktree/open PR left",
+        "done — no open PRs left",
+        "done — no PRs open; nothing needed from you",
+        "done — merged; no manual step for the user.",
+    ],
+)
+def test_a_no_answers_a_state_word_or_a_person_it_owes_nothing(state):
+    """#656: evidence that says nothing remains reads as finished."""
+    assert classify_row(_row(), ledger=_ledger(state=state))["group"] == "safe_to_close"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "done — no reply from the owner",
+        "done — no PR open but CI running",
+        "done — no tests and PR open",
+        "done — no one merged it, PR left open",
+        "done — no one left",
+        "done — nothing owed to the owner but PR open",
+        "done — nothing owed to the owner; PR #3 open",
+        "done — no reply for the owner yet",
+        "done — no time for the owner's review",
+    ],
+)
+def test_a_no_answers_only_its_own_phrase(text):
+    """#656: the "no" reaches no further than its own phrase, and never a wait."""
+    from crowsnest.triage import _stated_status
+
+    assert _stated_status(text) is None

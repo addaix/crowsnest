@@ -2691,6 +2691,22 @@ def test_archivable_accepts_a_failure_handed_to_an_issue_and_names_the_word(tmp_
         )
 
 
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        "PR #7 merged, CI green; no open PRs/worktrees left",
+        "PR #7 merged; nothing owed to the owner",
+    ],
+)
+def test_archivable_accepts_evidence_that_nothing_remains(tmp_path, evidence):
+    """#656: "no open PRs" and "nothing owed to the owner" say nothing is left."""
+    from crowsnest import tools
+
+    me = {"session_id": "sid-7", "name": "w7"}
+    got = tools.archivable(evidence, ledger_dir=tmp_path, store={}, session=me)
+    assert got["state"] == f"done — {evidence}"
+
+
 def test_input_after_a_claim_withdraws_it(repo, tmp_path):
     from fixtures import user
 

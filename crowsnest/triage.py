@@ -531,6 +531,31 @@ _HANDED_OFF = re.compile(
 #: One item of a negated list: a word or two, never a word that brings a remainder back.
 _ITEM = r"(?!(?:yet|still|until|only|but|except|though)\b)[\w'#/-]+"
 
+#: A word of one negated noun phrase: an item that does not join a second clause on, so
+#: "no tests and PR open" is two clauses and the "no" answers only the first.
+_WORD = rf"(?!(?:and|or|nor|with|while|so|then|now)\b){_ITEM}"
+
+#: "No" in front of one noun phrase that ends its clause on a state word answers the
+#: state: "no PRs open", "no open PRs left", "no branch/worktree/open PR left" (#656).
+#: Up to three words between, none of them one that brings a remainder back or joins
+#: another clause, and nothing after the state word but the end of the clause: "no PR
+#: open but CI running" still reads as running. "No one" is a person, not an answer.
+_ANSWERED_ALONE = re.compile(
+    rf"(?i)\b(?:no|nothing|none|zero)\s+(?!one\b)(?:{_WORD}\s+){{1,3}}?"
+    r"(?:left|remaining|open|outstanding|pending|waiting|unmerged|unlanded|uncommitted"
+    r"|unpushed)(?=\s*(?:[.,;:)!—–]|$))"
+)
+
+#: "Nothing owed to the owner", "no manual step for the user", "nothing needed from
+#: you": a "no" that says nothing is owed a person answers the person (#656). The person
+#: must follow "for", or a word saying something is owed and its preposition: "no reply
+#: from the owner" is a wait, and still reads as one.
+_ANSWERED_FOR = re.compile(
+    rf"(?i)\b(?:no|nothing|none|zero)\s+(?!one\b)(?:{_WORD}\s+){{0,2}}?"
+    r"(?:(?:owed|owing|due|asked|needed|required|left|outstanding|pending|expected"
+    r"|waiting)\s+(?:to|for|of|from|on|by)|for)\s+(?:the (?:user|owner)|you|thor)\b(?!['\u2019]s)"
+)
+
 #: "No" in front of a *list* answers every item in it: "no branch, worktree or open PR of
 #: mine left", "no branches, PRs or uncommitted changes". The list must be a list -- items
 #: joined by commas and closed by ``or``/``and``/``nor``, or two items joined by ``or`` --
@@ -632,7 +657,9 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
     if not found:
         return None, ""
     evidence = _paragraph(text[found.end() :])
-    evidence = _HANDED_OFF.sub(" ", _ANSWERED.sub(" ", _ANSWERED_LIST.sub(" ", evidence)))
+    for answered in (_ANSWERED_LIST, _ANSWERED_ALONE, _ANSWERED_FOR, _ANSWERED):
+        evidence = answered.sub(" ", evidence)
+    evidence = _HANDED_OFF.sub(" ", evidence)
     hit = _UNSAID.search(evidence) or _ONLY_PARTLY.search(evidence)
     return found, hit.group(0).strip() if hit else ""
 
