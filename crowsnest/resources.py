@@ -371,6 +371,57 @@ def top_processes(procs: Sequence[Proc], *, top: int = TOP) -> dict:
     }
 
 
+def login_unit(pid: int) -> str:
+    """The systemd unit a process runs in, the last part of its cgroup path
+    (``session-12.scope`` for an ssh login, ``crowsnest-guard.service``), so an outside
+    process says where it came from; ``''`` where there is none (macOS, a gone pid)."""
+    try:
+        text = Path(f"/proc/{pid}/cgroup").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    for entry in text.splitlines():
+        path = entry.rsplit(":", 1)[-1].strip().rstrip("/")
+        if path:
+            return path.rsplit("/", 1)[-1]
+    return ""
+
+
+def outside_claude(
+    procs: Sequence[Proc],
+    sessions: Sequence[Any] = (),
+    *,
+    claude: Callable[[str], bool] = is_claude,
+    unit_of: Callable[[int], str] = login_unit,
+    top: int = TOP,
+) -> list[dict]:
+    """The largest processes in no Claude tree, by memory (#646): the ones that can fill
+    memory while every session, biased by the OOM tiers, is killed first. ``unit_of``
+    says where each came from (:func:`login_unit`).
+
+    >>> procs = parse_ps(' 10 1 100 1 1:00 claude\\n 11 10 50 2 1:00 node mcp\\n'
+    ...                  ' 20 1 9000 3 1:00 python big.py\\n 21 1 70 0 1:00 zsh\\n')
+    >>> [(r['pid'], r['program'], r['rss_mb']) for r in outside_claude(
+    ...     procs, claude=lambda c: c.startswith('claude'), unit_of=lambda pid: '', top=2)]
+    [(20, 'python big.py', 9), (21, 'zsh', 0)]
+    """
+    roots = {s.pid for s in sessions}
+    inside = {
+        p.pid
+        for tree in claude_trees(procs, claude=claude, roots=roots).values()
+        for p in tree
+    }
+    largest = sorted((p for p in procs if p.pid not in inside), key=lambda p: -p.rss_kb)
+    return [
+        {
+            "pid": p.pid,
+            "program": p.program,
+            "rss_mb": _mb(p.rss_kb),
+            "unit": unit_of(p.pid),
+        }
+        for p in largest[:top]
+    ]
+
+
 # --------------------------------------------------------------------------------------
 # Load, disk, bin
 
@@ -597,8 +648,8 @@ def reading(
     now: float | None = None,
 ) -> dict:
     """One reading of the machine: ``load``, ``memory``, ``disk``, ``bin``, ``queues``
-    (its landers and cadences), ``claude`` (the sessions' share) and ``top`` (all
-    processes), and ``writes``: each process's bytes written so far (``writes(pids)``,
+    (its landers and cadences), ``claude`` (the sessions' share), ``top`` (all
+    processes), ``outside`` (the largest processes in no Claude tree, #646), and ``writes``: each process's bytes written so far (``writes(pids)``,
     default :func:`crowsnest.diskio.written`), which :func:`check` turns into the biggest
     writers since the last tick. The disk figure adds ``swap_gb``, the disk swap takes
     (``swap()``, default :func:`crowsnest.diskio.swap_bytes`). A figure that cannot be read
@@ -651,6 +702,7 @@ def reading(
         "queues": safely("queues", queue_list),
         "claude": usage,
         "top": safely("top", lambda: top_processes(procs)),
+        "outside": safely("outside", lambda: outside_claude(procs, sessions)),
     }
 
 
@@ -1459,6 +1511,9 @@ def _push_body(
                 f"{r['name'] or r['session_id'][:8]} {r['rss_mb']} MB" for r in heavy[:3]
             )
         )
+    outside = got.get("outside")
+    if ("memory" in over or "swap" in over) and isinstance(outside, list) and outside:
+        lines.append(_outside_line(outside))
     busy = (got.get("top") or {}).get("by_cpu") or ()
     if "load" in over and busy:
         lines.append(
@@ -1475,6 +1530,22 @@ def _push_body(
         )
         lines += [f"Proposed, yours to run{since}:", command]
     return "\n".join(lines)[:3800]
+
+
+def _outside_line(rows: Sequence[Mapping]) -> str:
+    """The largest processes outside Claude, for a memory push (#646): the OOM tiers make
+    the kernel kill every session before one of these.
+
+    >>> _outside_line([{'pid': 20, 'program': 'python big.py', 'rss_mb': 28700,
+    ...                 'unit': 'session-5.scope'}, {'pid': 3, 'program': 'zsh', 'rss_mb': 9}])
+    'Largest outside Claude: python big.py 28.0 GB (pid 20, session-5.scope), zsh 0.0 GB (pid 3)'
+    """
+
+    def one(r: Mapping) -> str:
+        where = f", {r['unit']}" if r.get("unit") else ""
+        return f"{r.get('program')} {(r.get('rss_mb') or 0) / 1024:.1f} GB (pid {r.get('pid')}{where})"
+
+    return "Largest outside Claude: " + ", ".join(one(r) for r in rows[:3])
 
 
 # --------------------------------------------------------------------------------------
@@ -1766,6 +1837,16 @@ def render(state: Mapping, *, host: str = "") -> str:
                 ("rss_mb", "MB", True),
                 ("cpu", "CPU %", True),
                 ("command", "Command", False),
+            ],
+        ),
+        "<h2>Largest outside Claude (killed after every session under the OOM tiers)</h2>",
+        _table(
+            got.get("outside") if isinstance(got.get("outside"), list) else (),
+            [
+                ("program", "Program", False),
+                ("pid", "Pid", True),
+                ("rss_mb", "MB", True),
+                ("unit", "Unit", False),
             ],
         ),
         "<h2>All processes by CPU</h2>",

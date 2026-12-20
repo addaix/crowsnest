@@ -3130,6 +3130,24 @@ def _resources(
     return got
 
 
+def _vanished(settings: GuardSettings, sessions: Sequence[LiveSession]) -> dict:
+    """The tick's count of sessions that vanished since the last tick (#646,
+    :mod:`crowsnest.vanished`): on a collapse it names them, with their resume lines, and
+    pushes once to ``[guard] notify`` at high priority. A failure is the result's
+    ``error``, never the tick's."""
+    from crowsnest import vanished
+
+    url = notify_url(settings.notify)
+
+    def push(title: str, body: str) -> bool:
+        return notify(url, title, body, priority="high")
+
+    try:
+        return vanished.check(sessions, notify=push if url else None)
+    except Exception as exc:  # noqa: BLE001 -- the tick goes on
+        return {"error": f"{type(exc).__name__}: {exc}"}
+
+
 def _handover(settings: GuardSettings, *, config: str | Path | None):
     """The tick's load handover (#635): ``None`` unless ``[guard] handler`` names a
     session; else :func:`crowsnest.offload.handover` over the config's ``[[boxes]]`` and
@@ -3226,8 +3244,9 @@ def tick(
     nice: int = 0,
     double_runner_of: Callable[[], tuple[str, str | None] | str | None] | None = None,
 ) -> dict:
-    """What the timer runs: the OOM pass, the reaper in ``[guard] reap``'s mode, then the
-    memory-pressure proposal when ``[guard] pressure_below_percent`` is set
+    """What the timer runs: the OOM pass, the count of sessions that vanished since the
+    last tick (:mod:`crowsnest.vanished`, #646), the reaper in ``[guard] reap``'s mode, then
+    the memory-pressure proposal when ``[guard] pressure_below_percent`` is set
     (:mod:`crowsnest.pressure`), from the reaper's own plan.
 
     With ``[guard] resources = true`` the reaper and the pressure proposal give way to the
@@ -3255,6 +3274,7 @@ def tick(
         "sessions": len(sessions),
         "cap": session_cap(settings, memory),
         "oom": oom_pass(settings=settings, sessions=sessions),
+        "vanished": _vanished(settings, sessions),
     }
     if settings.resources:
         # The resource check (#381) holds the reaper and the memory proposal: they read

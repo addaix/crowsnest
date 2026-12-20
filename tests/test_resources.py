@@ -741,3 +741,59 @@ def test_a_writes_reading_that_failed_is_shown_not_raised(tmp_path):
     out = c.tick(_settings())
     assert out["reading"]["writes"] == {"error": "writes: OSError: no"}
     assert "writes: OSError" in resources.render(json.loads(c.state.read_text()))
+
+
+# --------------------------------------------------------------------------------------
+# A memory hog outside Claude (#646)
+
+
+def test_the_largest_processes_outside_every_claude_tree_are_named():
+    procs = resources.parse_ps(PS)
+    session = SimpleNamespace(pid=10, label="parser", session_id="s1", status="idle")
+    got = resources.outside_claude(
+        procs, [session], unit_of=lambda pid: f"unit-{pid}", top=2
+    )
+    # Dropbox is outside; the session's tree (10, 11, 12) and the stray claude -p are not.
+    assert [(r["pid"], r["program"], r["unit"]) for r in got] == [
+        (30, "Dropbox", "unit-30"),
+        (1, "launchd", "unit-1"),
+    ]
+
+
+def test_a_memory_push_names_the_largest_process_outside_claude(tmp_path):
+    c = Clock(tmp_path)
+    hog = [
+        {
+            "pid": 4242,
+            "program": "python big.py",
+            "rss_mb": 29389,
+            "unit": "session-5.scope",
+        }
+    ]
+    c.got = _reading(memory={"available_percent": 3.0}, outside=hog)
+    c.tick(_settings(pressure_below_percent=10))
+    (title, body) = c.pushes[0]
+    assert (
+        "Largest outside Claude: python big.py 28.7 GB (pid 4242, session-5.scope)"
+        in body
+    )
+    page = resources.render(json.loads(c.state.read_text()), host="box")
+    assert "Largest outside Claude" in page and "session-5.scope" in page
+
+
+def test_a_load_push_alone_does_not_name_the_memory_hog(tmp_path):
+    c = Clock(tmp_path)
+    hog = [{"pid": 4242, "program": "python big.py", "rss_mb": 29389, "unit": ""}]
+    c.got = _reading(load={"5m": 61.0, "per_core": 6.1}, outside=hog)
+    c.tick(_settings())
+    assert "outside Claude" not in c.pushes[0][1]
+
+
+def test_login_unit_is_the_last_part_of_the_cgroup_path(tmp_path, monkeypatch):
+    import os
+
+    if not os.path.exists(f"/proc/{os.getpid()}/cgroup"):
+        assert resources.login_unit(os.getpid()) == ""
+        return
+    assert "/" not in resources.login_unit(os.getpid())
+    assert resources.login_unit(2**31 - 1) == ""  # no such process
