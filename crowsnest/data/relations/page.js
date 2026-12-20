@@ -2,7 +2,9 @@
    document. Everything they show comes from that document, already sanitised where it was
    made; this script only ever sets textContent, never markup. A page made with a console
    store also has Approvals: the one place that reads anything while the page is open (the
-   store's intents, same origin), and the one place a tap writes. */
+   store's intents, same origin), and the one place a tap writes. A page made with the
+   owner's phone board also has the Pile, read and written the same way through that board's
+   store (same origin too). */
 (function () {
   'use strict';
   var DOC = JSON.parse(document.getElementById('relations-data').textContent);
@@ -85,6 +87,7 @@
   var expanded = new Set();
   function readHash() {
     /* A link to the approvals as it has always been written: #approvals, or #approvals/<id> for one of them. */
+    if (location.hash === '#pile') { if (PILE_ON) { S.lens = 'pile'; writeHash(); } return; } /* the short link to the pile */
     var old = /^#approvals(?:\/(.*))?$/.exec(location.hash);
     if (old) {
       if (!APPROVALS_ON) return; /* a page made without its store has no such place: it opens as usual */
@@ -109,7 +112,8 @@
       var said = true;
     }
     if (S.lens === 'approvals' && !APPROVALS_ON) S.lens = OPENS_ON;
-    if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) S.lens = 'map';
+    if (S.lens === 'pile' && !PILE_ON) S.lens = OPENS_ON;
+    if (['map', 'inbox', 'board', 'approvals', 'pile'].indexOf(S.lens) < 0) S.lens = 'map';
     if (S.lens !== 'approvals') S.approval = '';
     var lane = ['all', 'asks', 'answers'].indexOf(S.box) >= 0;
     if (lane ? (!ANSWERS && S.box !== 'all') : !(LCFG && LOGIC && S.box.length <= 82 && !/\s/.test(S.box))) S.box = 'all'; /* a label's name is a box too; one nothing holds falls back when the inbox is drawn */
@@ -1245,6 +1249,18 @@
     bar.classList.toggle('fade-start', left > 2);
     bar.classList.toggle('fade-end', more > 2);
   }
+  function lensSight() { /* the pressed place in sight, then the fades: run again whenever a count changes a place's width */
+    var seg = $('lenses'), on = seg.querySelector('[aria-pressed="true"]');
+    if (on && seg.scrollWidth > seg.clientWidth) { var sr = seg.getBoundingClientRect(), br = on.getBoundingClientRect(); if (br.right > sr.right || br.left < sr.left) seg.scrollLeft += br.left < sr.left ? br.left - sr.left : br.right - sr.right; }
+    lensFades();
+  }
+  function lensFades() { /* the bar's places scroll on a narrow phone: say so where more lies beyond, and keep the pressed one in sight */
+    var seg = $('lenses'), left = seg.scrollLeft, more = seg.scrollWidth - seg.clientWidth - left;
+    seg.classList.toggle('fade-start', left > 2);
+    seg.classList.toggle('fade-end', more > 2);
+  }
+  $('lenses').addEventListener('scroll', lensFades, { passive: true });
+  window.addEventListener('resize', lensFades);
   $('boxes').addEventListener('scroll', fades, { passive: true });
   window.addEventListener('resize', fades);
   function drawInbox() {
@@ -1368,6 +1384,7 @@
     b.hidden = !text;
     b.className = 'badge' + (unsure ? ' unsure' : '');
     btn.setAttribute('aria-label', WORD.label + (unsure ? ', could not check' + (n ? ', ' + n + ' waiting when last checked' : '') : n ? ', ' + n + ' waiting' : ''));
+    lensSight(); /* the count changed the place's width */
   }
   function apSig() { /* everything the place draws, as one string */
     return JSON.stringify([AP.state, AP.error, AP.code, AP.last, S.approval, AP.busy, AP.failed, AP.docs.filter(function (x) { return x.d.approval || x.d.of; }).map(function (x) {
@@ -1522,6 +1539,278 @@
       if (target && target.scrollIntoView) target.scrollIntoView({ block: 'start' });
     }
   }
+  /* ---------- the pile: what the owner said to "Add to My Pile" ----------
+     Read live from the owner's phone board (openloops), mounted on this site: its pile.json
+     (the open captures, written on the owner's machine), its outbox (every tap, from any page)
+     and its receipts (what the Mac's receiver made of each). The state rules are openloops'
+     own script (cnPileKit, inlined: openloops.board.pile_kit), so this place and the board's
+     Pile tab never disagree. A tap writes one Pile-tab event to the board's outbox and nothing
+     else; the receiver checks it and runs a signed pile plan (openloops ADR-023). */
+  var PK = typeof cnPileKit !== 'undefined' ? cnPileKit : null;
+  var PILE_ON = !!(CFG.pile && CFG.pile.api && PK);
+  var PL = { state: PILE_ON ? 'loading' : 'off', error: '', code: '', items: [], held: 0, on: false, listAt: null, checked: null,
+    evs: {}, receipts: {}, etag: { outbox: null, receipts: null }, open: {}, mode: {}, drafts: {}, timer: null, sel: new Set(), selecting: false, selDrop: false, removedOpen: false, landOn: 0, flash: '' };
+  var PILE_KEY = 'crowsnest:pile:', PILE_POLL = ((CFG.pile && CFG.pile.poll) || 20) * 1000;
+  function plLoad(key, dflt) { try { var v = JSON.parse(localStorage.getItem(PILE_KEY + key)); return v === null ? dflt : v; } catch (e) { return dflt; } }
+  function plSave(key, v) { try { localStorage.setItem(PILE_KEY + key, JSON.stringify(v)); } catch (e) { /* no storage: the tap is still sent while the page is open */ } }
+  function plRandom() {
+    try { return crypto.randomUUID().replace(/-/g, ''); } catch (e) { /* not a secure context */ }
+    try { return Array.from(crypto.getRandomValues(new Uint8Array(16)), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join(''); } catch (e) { /* no crypto */ }
+    return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+  var PILE_DEVICE = plLoad('device', null) || (function () { var d = plRandom().slice(0, 8); plSave('device', d); return d; })();
+  var PL_MINE = plLoad('pending', {}); /* id -> {body, stuck}: taps the board's store has not yet confirmed */
+  function plUrl(path) { return CFG.pile.api + '/' + path; }
+  function plFail(r) { var e = new Error(r.status === 401 || r.status === 403 ? 'you are signed out' : r.status ? 'the board said ' + r.status : 'no connection'); e.code = r.status === 401 || r.status === 403 ? 'signed-out' : r.status ? 'refused' : 'offline'; e.status = r.status || 0; throw e; }
+  function plGet(path, etag) {
+    var headers = etag ? { 'If-None-Match': etag } : {};
+    return fetch(plUrl(path), { credentials: 'same-origin', cache: 'no-store', headers: headers }).then(function (r) {
+      if (r.status === 304) return null;
+      if (!r.ok) plFail(r);
+      return r.json().then(function (j) { return { json: j, etag: r.headers.get('ETag'), at: Date.parse(r.headers.get('Last-Modified') || '') || null }; });
+    }, function () { plFail({ status: 0 }); });
+  }
+  function plListing(name) { /* a collection of the board's store, by id; unchanged since the last read: the copy we have */
+    return plGet('board-store/' + name, PL.etag[name]).then(function (got) {
+      if (!got) return null;
+      PL.etag[name] = got.etag;
+      var by = {};
+      ((got.json && got.json.docs) || []).forEach(function (d) { if (d && d.id && d.data) by[d.id] = d.data; });
+      return by;
+    });
+  }
+  function plRead() {
+    if (!PILE_ON) return Promise.resolve();
+    return Promise.all([plGet('board/pile.json'), plListing('outbox'), plListing('receipts')]).then(function (got) {
+      var p = PK.pileData(got[0] && got[0].json);
+      PL.items = p.items; PL.held = p.held; PL.on = p.on; PL.listAt = got[0] && got[0].at;
+      if (got[1]) { PL.evs = {}; Object.keys(got[1]).forEach(function (id) { var e = got[1][id]; if (String(e.task_id || '').indexOf('pile:') === 0) PL.evs[id] = e; }); }
+      if (got[2]) PL.receipts = got[2];
+      Object.keys(PL_MINE).forEach(function (id) { if (PL.evs[id]) delete PL_MINE[id]; }); /* the store has it: no longer only on this device */
+      plSave('pending', PL_MINE);
+      PL.state = 'ok'; PL.error = ''; PL.code = ''; PL.checked = new Date();
+      plFlush();
+    }, function (err) { PL.state = 'failed'; PL.error = err.message; PL.code = err.code || ''; }).then(plPaint);
+  }
+  function plEvents() { /* every Pile-tab event this board knows of, this device's unconfirmed taps marked as the kit expects */
+    var all = Object.keys(PL.evs).map(function (id) { return PL.evs[id]; });
+    Object.keys(PL_MINE).forEach(function (id) {
+      if (PL.evs[id]) return;
+      var m = PL_MINE[id], e = Object.assign({}, m.body);
+      if (m.stuck) e._stuck = m.stuck; else e._local = true;
+      all.push(e);
+    });
+    return all;
+  }
+  function plRows() { return PK.pileRows(PL.items, Date.now(), plEvents(), PL.receipts, { oldestFirst: true }); }
+  var plSending = {};
+  function plFlush() { /* send what the store has not confirmed; an identical retry of an event is accepted, never doubled */
+    Object.keys(PL_MINE).forEach(function (id) {
+      var m = PL_MINE[id];
+      if (m.stuck || plSending[id]) return;
+      plSending[id] = true;
+      fetch(plUrl('board-store/outbox/' + encodeURIComponent(id)), { method: 'PUT', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m.body) }).then(function (r) {
+        if (r.ok) { PL.evs[id] = m.body; delete PL_MINE[id]; return; }
+        if (r.status === 401 || r.status === 403) { PL.state = 'failed'; PL.error = 'you are signed out'; PL.code = 'signed-out'; return; }
+        if (r.status >= 400 && r.status < 500) m.stuck = 'the board refused it (' + r.status + ')';
+      }, function () { /* offline: sent again at the next read */ }).then(function () { delete plSending[id]; plSave('pending', PL_MINE); plPaint(); });
+    });
+  }
+  function plWrite(task, action, extra) {
+    if (!PILE_ON) return false;
+    var at = new Date().toISOString(), id = PK.eventIdOf(at, PILE_DEVICE, plRandom());
+    var body = PK.pileEvent(task, action, extra || {}, { id: id, at: at, device: PILE_DEVICE, schema: CFG.pile.schema });
+    PL_MINE[id] = { body: body };
+    plSave('pending', PL_MINE);
+    PL.flash = '';
+    plPaint(); /* the tap shows at once, as "on this phone"; the store's answer follows */
+    plFlush();
+    return body;
+  }
+  function plCount() { return PL.state === 'ok' || PL.items.length ? plRows().length : null; }
+  function plBadge() {
+    var btn = $('lens-pile'), b = $('pile-n');
+    if (!btn || !b) return;
+    var n = plCount(), unsure = PL.state === 'failed';
+    b.textContent = n === null ? (unsure ? '?' : '') : String(n) + (unsure ? '?' : '');
+    b.hidden = !b.textContent;
+    btn.setAttribute('aria-label', 'Pile' + (n === null ? (unsure ? ', could not check' : '') : ', ' + n + ' open' + (unsure ? ' when last checked' : '')));
+    lensSight();
+  }
+  function plPaint() { plBadge(); if (S.lens === 'pile' && !plTyping()) drawPile(); }
+  function plTyping() { var a = document.activeElement; return !!(a && a.tagName === 'TEXTAREA' && $('pile') && $('pile').contains(a)); }
+  function plStart() {
+    if (!PILE_ON) return;
+    plRead();
+    PL.timer = setInterval(function () { if (S.lens === 'pile' && !document.hidden) plRead(); }, PILE_POLL);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && S.lens === 'pile') plRead(); });
+  }
+  function plDraft(key, initial) {
+    var box = el('textarea', { id: 'pl-' + key, rows: '2', 'aria-label': key === 'capture' ? 'Add to your pile' : key.indexOf('edit') === 0 ? 'The words' : 'Why drop it', placeholder: key === 'capture' ? 'Add to your pile' : key.indexOf('drop') === 0 ? 'Or say why' : '' });
+    box.value = PL.drafts[key] !== undefined ? PL.drafts[key] : (initial || '');
+    box.addEventListener('input', function () { PL.drafts[key] = box.value; });
+    box.addEventListener('blur', function () { setTimeout(function () { if (!plTyping()) plPaint(); }, 0); });
+    return box;
+  }
+  function plSay(text) { PL.flash = text; var s = $('pl-said'); if (s) s.textContent = text; } /* a prompt or a failure: what a card or a toast already says is not said again */
+  function plItem(n) { return PL.items.filter(function (x) { return x.number === n; })[0] || {}; }
+  function plUndoAll(evs, what) { /* one Undo for one tap, whatever it took off the list */
+    if (!window.UndoToast || !evs.length) return;
+    window.UndoToast.offerUndo({ message: what, context: 'move-to-trash', undo: function () {
+      evs.forEach(function (ev) { plWrite(ev.task_id, 'undo', { undoes: ev.id, undoes_action: ev.action }); });
+    } });
+  }
+  function plRemove(numbers, action, extra, rows) { /* a drop or a delete of one item or several: one event each, one batch, one Undo */
+    var batch = numbers.length > 1 ? 'b-' + plRandom().slice(0, 10) : '';
+    var evs = numbers.map(function (n) {
+      var r = rows.filter(function (x) { return x.number === n; })[0] || {};
+      return plWrite('pile:' + n, action, Object.assign({ words: r.words || '' }, extra || {}, batch ? { batch: batch } : {}));
+    }).filter(Boolean);
+    var k = numbers.length === 1 ? '#' + numbers[0] : numbers.length + ' items';
+    plUndoAll(evs, (action === 'pile_drop' ? 'Dropped ' : 'Deleted ') + k);
+  }
+  function plReasons(onReason, key, label) { /* the drop's reason: three ready ones, or the owner's own words */
+    var wrap = el('div', { class: 'pl-form' });
+    var why = el('div', { class: 'pl-why', role: 'group', 'aria-label': label }, [el('span', { class: 'pl-lead', text: 'Drop because:' })]);
+    PK.PILE_DROPS.forEach(function (reason) {
+      why.appendChild(el('button', { type: 'button', class: 'btn', text: reason, on: { click: function () { press(this); onReason(reason); } } }));
+    });
+    wrap.appendChild(why);
+    var box = plDraft(key);
+    wrap.appendChild(el('div', { class: 'pl-line' }, [box, el('button', { type: 'button', class: 'btn', text: 'Drop', on: { click: function () {
+      var reason = box.value.trim();
+      if (!reason) { plSay('Say why, or pick a reason.'); box.focus(); return; }
+      press(this); delete PL.drafts[key]; onReason(reason);
+    } } })]));
+    return wrap;
+  }
+  function plCard(r, rows) {
+    var n = r.number, task = 'pile:' + n, open = !!PL.open[n] && !PL.selecting, mode = PL.mode[n] || '', item = plItem(n), picked = PL.sel.has(n);
+    var meta = ['#' + n].concat(r.meta, item.hint ? ['hint: ' + item.hint] : []).map(function (m) { return String(m).replace(/ /g, '\u00a0'); }); /* a line breaks only between the parts */
+    var text = el('span', { class: 'pl-text' }, [el('span', { class: 'pl-first', text: r.first || '(no words)' }), open && r.rest ? el('span', { class: 'pl-rest', text: r.rest }) : null, el('span', { class: 'row-meta', text: meta.join(' · ') })]);
+    var head = PL.selecting
+      ? el('button', { type: 'button', class: 'pl-head', role: 'checkbox', 'aria-checked': String(picked), on: { click: function () { if (picked) PL.sel.delete(n); else PL.sel.add(n); drawPile(); } } }, [el('span', { class: 'pl-tick', 'aria-hidden': 'true' }), text])
+      : el('button', { type: 'button', class: 'pl-head', 'aria-expanded': String(open), on: { click: function () { PL.open[n] = !open; if (open) delete PL.mode[n]; drawPile(); } } }, [el('span', { class: 'turn' }), text]);
+    if (!PL.selecting) head.firstChild.innerHTML = CHEVRON;
+    var card = el('article', { class: 'pl-card' + (open ? ' open' : '') + (picked ? ' picked' : ''), id: 'pile-' + n }, [head]);
+    if (!open) return card;
+    var acts = el('div', { class: 'pl-acts' });
+    var close = function () { delete PL.open[n]; delete PL.mode[n]; };
+    if (mode === 'edit') {
+      var box = plDraft('edit-' + n, r.words);
+      card.appendChild(el('div', { class: 'pl-form' }, [box]));
+      if (r.retry) acts.appendChild(el('button', { type: 'button', class: 'btn', text: 'Copy my unsaved words', on: { click: function () { press(this); copyText(r.retry); } } }));
+      acts.appendChild(el('button', { type: 'button', class: 'btn solid', text: 'Save', on: { click: function () {
+        var words = box.value.trim();
+        if (!words) { plSay('The words cannot be empty: delete it instead.'); return; }
+        press(this); delete PL.drafts['edit-' + n]; close();
+        plWrite(task, 'pile_edit', Object.assign({ text: words }, r.base ? { base_key: r.base } : {}));
+      } } }));
+      acts.appendChild(el('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: function () { delete PL.drafts['edit-' + n]; delete PL.mode[n]; drawPile(); } } }));
+    } else if (mode === 'drop') {
+      card.appendChild(plReasons(function (reason) { close(); plRemove([n], 'pile_drop', { reason: reason }, rows); }, 'drop-' + n, 'Why drop #' + n));
+      acts.appendChild(el('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: function () { delete PL.mode[n]; drawPile(); } } }));
+    } else {
+      acts.appendChild(el('button', { type: 'button', class: 'btn', text: 'Edit', disabled: r.editing ? '' : null, title: r.editing ? 'Wait for the Mac to save your last edit' : null, on: { click: function () { PL.mode[n] = 'edit'; drawPile(); var b = $('pl-edit-' + n); if (b) b.focus(); } } }));
+      acts.appendChild(el('button', { type: 'button', class: 'btn', text: 'Drop…', title: 'It needs no action: say why', on: { click: function () { PL.mode[n] = 'drop'; drawPile(); } } }));
+      acts.appendChild(el('button', { type: 'button', class: 'btn', text: 'Copy for a session', title: 'To route it (a reminder, an idea, an issue): paste it into a session', on: { click: function () { plCopy(this, [r]); } } }));
+      acts.appendChild(el('button', { type: 'button', class: 'btn pl-del', text: 'Delete', on: { click: function () { press(this); close(); plRemove([n], 'pile_delete', {}, rows); } } }));
+    }
+    card.appendChild(acts);
+    return card;
+  }
+  function plCopy(btn, picked) {
+    var was = btn.textContent;
+    press(btn);
+    copyText(picked.map(function (r) { return r.copy || r.words; }).join('\n—\n\n')).then(function (ok) { btn.textContent = ok ? 'Copied' : 'Could not copy'; setTimeout(function () { btn.textContent = was; }, 2000); });
+  }
+  function plSelBar(rows) { /* while selecting: the selection's own bar, in place of the capture field */
+    var k = PL.sel.size, picked = rows.filter(function (r) { return PL.sel.has(r.number); });
+    var end = function () { PL.selecting = false; PL.selDrop = false; PL.sel.clear(); drawPile(); };
+    var bar = el('div', { class: 'pl-selbar', role: 'toolbar', 'aria-label': 'What is selected' });
+    if (PL.selDrop) {
+      bar.appendChild(el('div', { class: 'pl-selrow' }, [el('strong', { text: 'Drop ' + k + (k === 1 ? ' item' : ' items') }), el('button', { type: 'button', class: 'btn', text: 'Back', on: { click: function () { PL.selDrop = false; drawPile(); } } })]));
+      bar.appendChild(plReasons(function (reason) { var ns = picked.map(function (r) { return r.number; }); end(); plRemove(ns, 'pile_drop', { reason: reason }, rows); }, 'drop-sel', 'Why drop them'));
+      return bar;
+    }
+    var need = function (fn) { return function () { if (!PL.sel.size) { plSay('Tick items first.'); return; } fn.call(this); }; };
+    bar.appendChild(el('div', { class: 'pl-selrow' }, [
+      el('strong', { class: 'pl-k', text: k + ' selected' }),
+      el('button', { type: 'button', class: 'btn', text: k === rows.length ? 'None' : 'All', on: { click: function () { if (k === rows.length) PL.sel.clear(); else rows.forEach(function (r) { PL.sel.add(r.number); }); drawPile(); } } }),
+      el('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: end } })]));
+    bar.appendChild(el('div', { class: 'pl-selrow' }, [
+      el('button', { type: 'button', class: 'btn', text: 'Drop…', on: { click: need(function () { PL.selDrop = true; drawPile(); }) } }),
+      el('button', { type: 'button', class: 'btn', text: 'Copy', on: { click: need(function () { plCopy(this, picked); }) } }),
+      el('button', { type: 'button', class: 'btn pl-del', text: 'Delete', on: { click: need(function () { var ns = picked.map(function (r) { return r.number; }); end(); plRemove(ns, 'pile_delete', {}, rows); }) } })]));
+    return bar;
+  }
+  function drawPile() {
+    var into = $('pile');
+    if (!into) return;
+    var top = document.querySelector('.top'); if (top) document.body.style.setProperty('--top-h', top.offsetHeight + 'px'); /* the selection's bar holds under the page's */
+    var rows = PL.state === 'off' ? [] : plRows(), oldest = rows.length ? plItem(rows[0].number).created : '';
+    var shown = {}; rows.forEach(function (r) { shown[r.number] = true; });
+    PL.sel.forEach(function (n) { if (!shown[n]) PL.sel.delete(n); }); /* a pick that left the list is no longer picked */
+    if (PL.selecting && !rows.length) { PL.selecting = false; PL.selDrop = false; }
+    into.textContent = '';
+    into.appendChild(el('div', { class: 'ap-head' }, [
+      el('h2', { text: 'Pile' }),
+      el('span', { class: 'count', text: PL.state === 'ok' || rows.length ? rows.length + ' open' + (oldest ? ' · oldest ' + age(oldest).replace(' ago', '') : '') : '' }),
+      el('span', { class: 'ap-checked', text: PL.listAt ? 'as of ' + clock(new Date(PL.listAt).toISOString()) : '' }),
+      rows.length > 1 && !PL.selecting ? el('button', { type: 'button', class: 'pl-select', text: 'Select', on: { click: function () { press(this); PL.selecting = true; PL.open = {}; PL.mode = {}; drawPile(); } } }) : null]));
+    if (PL.state === 'failed') {
+      into.appendChild(el('div', { class: 'ap-warn', role: 'alert' }, [
+        el('p', { text: 'Could not read the pile: ' + PL.error + '.' + (PL.checked ? ' Last read ' + clock(PL.checked.toISOString()) + '.' : '') }),
+        PL.code === 'signed-out'
+          ? el('button', { type: 'button', class: 'btn', text: 'Sign in', on: { click: function () { press(this); var w = around(); w.location.href = pageAddress() + '#pile'; w.location.reload(); } } })
+          : el('button', { type: 'button', class: 'btn', text: 'Try again', on: { click: function () { press(this); this.textContent = 'Reading…'; plRead(); } } })]));
+    } else if (PL.state === 'loading') into.appendChild(el('p', { class: 'calm', 'aria-busy': 'true', text: 'Reading the pile…' }));
+    if (PL.selecting) into.appendChild(plSelBar(rows));
+    else {
+      var cap = plDraft('capture');
+      cap.setAttribute('rows', '1');
+      into.appendChild(el('div', { class: 'pl-capture' }, [cap, el('button', { type: 'button', class: 'btn solid', text: 'Add', on: { click: function () {
+        var words = cap.value.trim();
+        if (!words) { plSay('Type what to add first.'); cap.focus(); return; }
+        press(this); delete PL.drafts.capture; cap.value = '';
+        plWrite('pile:new', 'pile_capture', { text: words });
+      } } })]));
+    }
+    into.appendChild(el('p', { class: 'pl-said', id: 'pl-said', role: 'status', text: PL.flash || '' }));
+    if (!PL.selecting) (rows.captures || []).forEach(function (c) {
+      into.appendChild(el('article', { class: 'pl-card new' }, [
+        el('p', { class: 'pl-first', text: c.first }),
+        el('p', { class: 'row-meta' + (c.failed ? ' bad' : ''), text: 'new capture · ' + c.status }),
+        c.canTakeBack ? el('div', { class: 'pl-acts' }, [el('button', { type: 'button', class: 'btn', text: 'Take back', on: { click: function () { press(this); plWrite('pile:new', 'undo', { undoes: c.id, undoes_action: 'pile_capture' }); } } })]) : null]));
+    });
+    rows.forEach(function (r) { into.appendChild(plCard(r, rows)); });
+    if (PL.state === 'ok' && !rows.length && !(rows.captures || []).length) into.appendChild(el('p', { class: 'calm', text: PL.on ? 'Nothing on the pile.' : 'The board does not list the pile: run `ol board-refresh WORK --pile on` on the Mac.' }));
+    if (PL.held) into.appendChild(el('p', { class: 'reg-note', text: PL.held + (PL.held === 1 ? ' item is' : ' items are') + ' not shown here because it looks like it holds a secret: see `ol pile` on the Mac.' }));
+    var groups = PK.pileGroups(rows.removed || []);
+    if (groups.length && !PL.selecting) {
+      var turn = el('span', { class: 'turn' }); turn.innerHTML = CHEVRON;
+      var fold = el('details', { class: 'more pl-removed', open: PL.removedOpen ? '' : null }, [el('summary', {}, [turn, 'Removed today (' + (rows.removed || []).length + ')'])]);
+      fold.addEventListener('toggle', function () { PL.removedOpen = fold.open; });
+      groups.forEach(function (g) {
+        var first = g.items[0], k = g.items.length;
+        fold.appendChild(el('div', { class: 'pl-was' }, [
+          el('span', {}, [el('b', { text: k === 1 ? '#' + first.number + ' ' : k + ' items ' }), k === 1 ? first.first : g.items.map(function (x) { return '#' + x.number; }).join(', '),
+            el('span', { class: 'row-meta', text: (first.action === 'pile_drop' ? 'dropped' : 'deleted') + (first.status ? ' · ' + first.status : '') })]),
+          el('button', { type: 'button', class: 'btn', text: 'Undo', on: { click: function () { press(this); g.items.forEach(function (x) { plWrite('pile:' + x.number, 'undo', { undoes: x.ev.id, undoes_action: x.ev.action }); }); } } })]));
+      });
+      into.appendChild(fold);
+    }
+    into.appendChild(el('p', { class: 'reg-note pl-route', text: 'What you said to “Add to My Pile”, oldest first; the Mac carries out each tap within minutes. To route an item (a reminder, an idea, an issue in its repository): Copy for a session, and paste it there.' }));
+    if (PL.landOn) { var t = $('pile-' + PL.landOn); PL.landOn = 0; if (t && t.scrollIntoView) t.scrollIntoView({ block: 'center' }); }
+  }
+  function pileRecs() { /* the pile is read live, so it is found live too */
+    if (!PILE_ON || PL.state === 'off' || (!PL.items.length && PL.state !== 'ok')) return [];
+    return plRows().map(function (r) {
+      var item = plItem(r.number);
+      return rec('pile', 'pile:' + r.number, r.first, item.hint || '', r.rest, item.created, false,
+        function () { leaveFind(); PL.open[r.number] = true; PL.landOn = r.number; S.lens = 'pile'; writeHash(true); render(); }, '#' + r.number, [String(r.number), '#' + r.number]);
+    });
+  }
   var FORMS = [['map', 'Map'], ['board', 'Board']]; /* the two forms of the Sessions place (#332) */
   var lastForm = OPENS_ON === 'board' ? 'board' : 'map';
   function inSessions() { return S.lens === 'map' || S.lens === 'board'; }
@@ -1538,11 +1827,12 @@
     var form = inSessions() && (v === 'map' || v === 'board' || v === 'sessions'); /* the same place in another form */
     if (v === 'sessions') v = inSessions() ? S.lens : lastForm; /* back to the form last used */
     if (v === 'map' || v === 'board') lastForm = v;
-    var into = v === 'approvals' && S.lens !== 'approvals';
+    var into = (v === 'approvals' || v === 'pile') && S.lens !== v;
     S.lens = v;
     if (v !== 'approvals') S.approval = '';
     writeHash(into); /* opening Approvals is going somewhere: Back returns to where one was */
-    if (into) apRefresh();
+    if (into && v === 'approvals') apRefresh();
+    if (into && v === 'pile') plRead();
     render();
     if (!form) window.scrollTo(0, 0); /* the switch stays where the finger is */
   }
@@ -1553,8 +1843,8 @@
      id, a title or name at its start, at a word's start, inside a word, the body), and
      within a tier what waits on the person first, then the newest. */
   var FIND = { kind: '', needs: false, pushed: false, recs: null, first: null, from: null };
-  var FIND_KINDS = [['approval', 'Approvals'], ['ask', 'Asks'], ['answer', 'Answers'], ['session', 'Sessions'], ['place', 'Places'], ['ref', 'Issues and pages'], ['go', 'Go to']];
-  var KIND_WORD = { approval: 'approval', ask: 'ask', answer: 'answer', session: 'session', place: 'place', ref: '', go: '' };
+  var FIND_KINDS = [['approval', 'Approvals'], ['pile', 'Pile'], ['ask', 'Asks'], ['answer', 'Answers'], ['session', 'Sessions'], ['place', 'Places'], ['ref', 'Issues and pages'], ['go', 'Go to']];
+  var KIND_WORD = { approval: 'approval', pile: 'pile item', ask: 'ask', answer: 'answer', session: 'session', place: 'place', ref: '', go: '' };
   function low(text) { return String(text || '').toLowerCase(); }
   function rec(kind, id, title, name, body, time, open, go, meta, ids) { /* ids: what a person is shown or told of the id, and nothing derived from it */
     return { kind: kind, id: String(id), ids: (ids || []).map(low), title: String(title || ''), ltitle: low(title), lname: low(name), lbody: low(body),
@@ -1569,7 +1859,7 @@
     sheetPushed = false; layersOpen(false);
   }
   function goNode(id) { leaveFind(); S.sel = ''; select(id, true); }
-  function goLens(lens, box) { leaveFind(); if (lens === 'sessions') lens = inSessions() ? S.lens : lastForm; S.lens = lens; S.box = box || 'all'; if (lens !== 'approvals') S.approval = ''; writeHash(true); render(); window.scrollTo(0, 0); }
+  function goLens(lens, box) { leaveFind(); if (lens === 'sessions') lens = inSessions() ? S.lens : lastForm; S.lens = lens; S.box = box || 'all'; if (lens !== 'approvals') S.approval = ''; writeHash(true); render(); window.scrollTo(0, 0); if (lens === 'pile') plRead(); }
   function goApproval(id) { leaveFind(); S.lens = 'approvals'; S.approval = id; AP.landed = ''; writeHash(true); render(); }
   function goAnswer(a) {
     goLens('inbox', 'answers');
@@ -1593,13 +1883,17 @@
     });
     var places = [['inbox', 'Inbox', ''], ['sessions', 'Sessions', 'map board']]; /* the bar's places; Map and Board are found as Sessions */
     if (APPROVALS_ON) places.unshift(['approvals', WORD.label, '']);
+    if (PILE_ON) places.push(['pile', 'Pile', 'captures siri']);
     places.forEach(function (v) { out.push(rec('go', 'lens:' + v[0], v[1], v[2], '', '', false, function () { goLens(v[0]); }, 'on this page')); });
     Array.prototype.forEach.call($('nav').querySelectorAll('a'), function (a) {
       out.push(rec('go', 'page:' + a.getAttribute('href'), a.textContent, '', '', '', false, function () { leaveFind(); around().location.href = a.href; }, 'another page'));
     });
     return out;
   }
-  function liveRecs() { /* what waits for a yes is read live, so it is found live too */
+  function liveRecs() { /* what waits for a yes is read live, so it is found live too; so is the pile */
+    return apLiveRecs().concat(pileRecs());
+  }
+  function apLiveRecs() {
     return apRows().map(function (x) {
       var d = x.d;
       return rec('approval', x.id, apTitle(d),
@@ -1659,7 +1953,7 @@
   }
   function drawFindEmpty(list) { /* nothing typed: what must not be missed first, then what waits, then where one was */
     if (APPROVALS_ON) {
-      var waits = liveRecs();
+      var waits = apLiveRecs();
       list.appendChild(findHead(WORD.label, AP.state === 'ok' ? waits.length : undefined));
       if (AP.state !== 'ok') list.appendChild(el('button', { class: 'row find-row', type: 'button', on: { click: function () { goLens('approvals'); } } }, [el('span', { class: 'row-say', text: AP.state === 'failed' ? 'Could not check for approvals: ' + AP.error + '.' : 'Checking for approvals…' })]));
       else if (!waits.length) list.appendChild(el('p', { class: 'find-none', text: 'No approvals waiting.' }));
@@ -1792,6 +2086,11 @@
       $('lenses').insertBefore(el('button', { type: 'button', class: 'pick', id: 'lens-approvals', 'aria-pressed': String(S.lens === 'approvals'), on: { click: function () { press(this); pickLens('approvals'); } } }, [WORD.label, el('span', { class: 'badge', id: 'ap-badge', hidden: '' })]), $('lenses').firstChild);
       apBadge();
     }
+    if (PILE_ON) { /* after Sessions: the owner's own captures, with a plain count (Approvals keeps the only filled badge) */
+      $('lenses').appendChild(el('button', { type: 'button', class: 'pick', id: 'lens-pile', 'aria-pressed': String(S.lens === 'pile'), on: { click: function () { press(this); pickLens('pile'); } } }, ['Pile', el('span', { class: 'n', id: 'pile-n', hidden: '' })]));
+      plBadge();
+    }
+    lensSight();
     var views = VIEWS.slice();
     if (S.view === 'focus') views = [['back', '‹ Back', 'Back to the view before'], ['focus', 'Focus on ' + label(S.focus), '']];
     chips($('views'), views, S.view, function (v) { if (v === 'back') { if (focusPushed) { focusPushed = false; history.back(); return; } v = 'all'; } S.view = v; if (v !== 'focus') S.focus = ''; writeHash(); render(); });
@@ -1800,6 +2099,7 @@
     layers();
     if (S.find !== null) showFind(false); else hideFind();
     if (S.lens === 'approvals') drawApprovals();
+    else if (S.lens === 'pile') drawPile();
     else if (S.lens === 'inbox') drawInbox();
     else { /* Sessions: the same brief and switch over either form (#332) */
       if (CFG.entry === 'hybrid') drawBrief();
@@ -1898,6 +2198,7 @@
   if (window.matchMedia) { var dark = window.matchMedia('(prefers-color-scheme: dark)'); var restyle = function () { if (cy) cy.style(style()); }; if (dark.addEventListener) dark.addEventListener('change', restyle); }
   readHash();
   apStart();
+  plStart();
   if (S.explore && S.lens === 'map' && !WIDE.matches) document.body.classList.add('exploring'); else S.explore = '';
   tickAge();
   setInterval(tickAge, 30000);

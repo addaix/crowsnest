@@ -886,6 +886,26 @@ class RelationsSettings:
     questions_page: str = ""
     #: Links to the owner's other pages, in the order written: ``(label, address)``.
     nav: tuple[tuple[str, str], ...] = ()
+    #: Where the owner's phone board (openloops, ``openloops.board_server``) is mounted
+    #: on the same site, such as ``/api/openloops``: the page then has a Pile place that
+    #: reads the board's ``pile.json`` and writes its Pile-tab events. Empty: no Pile.
+    pile: str = ""
+
+
+def is_same_site_path(value: str) -> bool:
+    """Whether ``value`` is a path on this site (``/api/x``): no scheme, no host, no
+    query, no fragment, nothing that climbs.
+
+    >>> [is_same_site_path(a) for a in ("/api/openloops", "/a/b/")]
+    [True, True]
+    >>> [is_same_site_path(a) for a in ("//evil.example", "https://x", "/a/../b", "api", "/a?b", "/")]
+    [False, False, False, False, False, False]
+    """
+    return (
+        isinstance(value, str)
+        and bool(re.fullmatch(r"(/[A-Za-z0-9_.~-]+)+/?", value))
+        and ".." not in value.split("/")
+    )
 
 
 def is_page_address(value: str) -> bool:
@@ -913,6 +933,7 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
         entry = "inbox"        # inbox, map, hybrid (the map under the first asks) or board
         since = "7d"           # how far back messages are read
         questions_page = "/all/#questions"   # the full record of your questions
+        pile = "/api/openloops"   # the phone board's mount: the page gets a Pile place
 
         [relations.nav]        # links the page shows to your other pages
         "Every session" = "/crowsnest/all/"
@@ -936,7 +957,7 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
             f"it knows {', '.join(sorted(known))}"
         )
     texts = {}
-    for key in ("to", "entry", "since", "title", "questions_page"):
+    for key in ("to", "entry", "since", "title", "questions_page", "pile"):
         value = table.get(key, getattr(RelationsSettings, key))
         if not isinstance(value, str):
             raise ValueError(  # noqa: TRY004
@@ -953,6 +974,12 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
             f"{file}: [{RELATIONS_KEY}] questions_page must be a page of the same site "
             f"(/path) or a web address (https://...), not {texts['questions_page']!r}"
         )
+    if texts["pile"] and not is_same_site_path(texts["pile"]):
+        raise ValueError(
+            f"{file}: [{RELATIONS_KEY}] pile must be a path on the same site where the "
+            f"phone board is mounted (/api/openloops), not {texts['pile']!r}"
+        )
+    texts["pile"] = texts["pile"].rstrip("/")
     nav = table.get("nav", {})
     if not isinstance(nav, dict) or not all(isinstance(v, str) for v in nav.values()):
         raise ValueError(
