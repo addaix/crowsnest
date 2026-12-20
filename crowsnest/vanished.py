@@ -67,7 +67,7 @@ def home_of(row: Mapping) -> str:
     """
     text = str(row.get("transcript") or "")
     parents = PurePath(text).parents
-    return str(parents[2]) if text and len(parents) > 2 else ""
+    return parents[2].as_posix() if text and len(parents) > 2 else ""
 
 
 def registry_left(row: Mapping) -> bool:
@@ -249,7 +249,7 @@ def check(
     path = Path(state_path) if state_path else data_dir() / "guard" / "seen.json"
     at = time.time() if now is None else now
     left = registry_left if left is None else left
-    read = None if homes is None else {str(h) for h in homes}
+    read = None if homes is None else {PurePath(str(h)).as_posix() for h in homes}
     window = _load(path, at)
     live = {s.session_id: s for s in sessions}
     for sid, s in live.items():
