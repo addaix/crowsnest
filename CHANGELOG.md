@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.365] - 2026-12-20
+
+- close --verified: the operator's override for one session the checks misjudge ([#666](https://github.com/addaix/crowsnest/pull/666))
+
 ## [0.0.364] - 2026-12-20
 
 - guard: name an outside memory hog; say when sessions are killed ([#665](https://github.com/addaix/crowsnest/pull/665))
