@@ -139,10 +139,11 @@ def push_body(lost: Sequence[Mapping], *, gone: int, seen: int, since: float) ->
     w1: claude --resume a
     """
     when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(since))
-    lines = [
+    head = (
         f"{gone} of {seen} sessions seen since {when} vanished, not closed by crowsnest "
         "(an OOM kill?). Resume:"
-    ]
+    )
+    lines = [head]
     lines += [
         f"{row.get('name') or str(row.get('session_id'))[:8]}: {row.get('resume')}"
         for row in lost[:PUSH_NAMES]
