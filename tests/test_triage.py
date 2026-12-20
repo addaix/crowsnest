@@ -893,6 +893,21 @@ def test_a_no_answers_a_state_word_or_a_person_it_owes_nothing(state):
         "done — no merge for the owner to approve",
         "done — no PR merged waiting on the owner",
         "done — no word from you pending",
+        # #656's second review: an exception or a wait after the all-clear, read past
+        # the first 40 characters, and "no other PRs open".
+        "done — PR #7 merged (closes #3), CI green on main; no open PRs left, apart from #44",
+        "done — PR #7 merged (closes #3), CI green on main; no open PRs left (other than #44)",
+        "done — PR #7 merged (closes #3), CI green on main; no PRs open, besides the docs one",
+        "done\n- PR #7 merged\n- no open PRs left, apart from #44",
+        "done — PR #7 merged (closes #3), CI green on main; nothing owed to the owner, aside from approving #44",
+        "done — PR #7 merged (closes #3), CI green on main; nothing owed to the owner (bar the rename decision)",
+        "done — PR #7 merged (closes #3), CI green on main; no other PRs open",
+        "done — PR #7 merged (closes #3), CI green on main; no PRs open; #12 awaits review",
+        "done — PR #7 merged (closes #3), CI green on main; no PRs open; deploy queued",
+        "done — PR #7 merged (closes #3), CI green on main; no PRs open; #12 set to auto-merge",
+        "done — PR #7 merged (closes #3), CI green on main; nothing needed from you; Thor approves the deploy",
+        "done — PR #7 merged (closes #3), CI green on main; no follow-ups needed; follow up with the reviewer",
+        "done — PR #7 merged (closes #3), CI green on main; no work pending; on hold for the reviewer",
     ],
 )
 def test_a_no_answers_only_its_own_phrase(text):

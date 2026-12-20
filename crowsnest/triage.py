@@ -497,7 +497,12 @@ _UNSAID = re.compile(
     r"|tbd|follow-?up|fail(?:s|ed|ing|ures?)?|red|abandon(?:ed)?|revert(?:ed)?|gave up"
     r"|manual|sign-?here|the (?:user|owner)|for (?:you|thor)"
     # work still in a hand: "I'm fixing it now", "#13 is mine", "held", "blocks the merge" (#356)
-    r"|fixing|i'm|i'll|mine|held|blocks|tomorrow)\b"
+    r"|fixing|i'm|i'll|mine|held|blocks|tomorrow"
+    # an exception after an all-clear, and a wait the all-clear used to hide (#656's
+    # review): "no open PRs left, apart from #44", "no PRs open; #12 awaits review"
+    r"|apart from|other than|aside|besides|excluding|bar|save"
+    r"|awaits?|queued|in (?:the|a) queue|merge queue|auto-?merg\w*|merging|on hold|to come|rejected"
+    r"|decides?|approves?|must|follow up|going)\b"
 )
 
 #: "No" or "nothing" in front of a word answers it: "no open PRs", "nothing pending",
@@ -536,7 +541,7 @@ _ITEM = r"(?!(?:yet|still|until|only|but|except|though)\b)[\w'#/-]+"
 #: time remaining" and "PR No 12 open" are not answers, and an open-ended phrase let a
 #: "no" reach across a clause ("no merge as CI pending").
 _NOTHING_NOUN = (
-    r"(?:(?:further|more|other)[ \t]+)?(?:open[ \t]+)?(?:prs?|pull[ \t]+requests?|branch(?:es)?|worktrees?|issues?"
+    r"(?:(?:further|more)[ \t]+)?(?:open[ \t]+)?(?:prs?|pull[ \t]+requests?|branch(?:es)?|worktrees?|issues?"
     r"|changes?|commits?|stash(?:es)?|edits?|manual(?:[ \t-]+(?:steps?|tasks?))?"
     r"|follow-?ups?|actions?|asks?|questions?|blockers?|tasks?|steps?|work)"
     r"(?:[ \t]+(?:of[ \t]+)?mine)?"
@@ -554,7 +559,7 @@ _NEGATOR = r"(?<![/\w-])(?:no|nothing|none|zero)(?![/-])"
 
 #: Where the clause must end for the "no" to answer it: punctuation, a dash, the end of
 #: the line, or an aside in brackets. "no PR open but CI running" goes on, and reads so.
-_CLAUSE_ENDS = r"(?=[ \t]*(?:[.,;:)!—–…(]|[ \t]-[ \t]|$|\n))"
+_CLAUSE_ENDS = r"(?=[ \t]*(?:[.,;:)!—–…(]|[ \t]-[ \t]|$))"
 
 #: "No" in front of a list of :data:`_NOTHING_NOUN` that ends its clause on a state
 #: word answers the state: "no PRs open", "no open PRs/worktrees left", "no branch/
