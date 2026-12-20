@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.363] - 2026-12-20
+
+- queue: say where a moved lander runs, from the repository's own variables ([#658](https://github.com/addaix/crowsnest/pull/658))
+
 ## [0.0.362] - 2026-12-20
 
 - archivable: a no in front of a state word or a person owed nothing answers it ([#657](https://github.com/addaix/crowsnest/pull/657))
