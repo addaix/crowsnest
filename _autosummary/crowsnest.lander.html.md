@@ -107,6 +107,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`handoff_comment`](#crowsnest.lander.handoff_comment)(\*, session, host, at)            | The comment a hand-off leaves: one line for people, one marker for the lander.                                                                                                                                                                                                                                                        |
 | [`host_stamp`](#crowsnest.lander.host_stamp)(host, at)                              | The [`HOST_VARIABLE`](#crowsnest.lander.HOST_VARIABLE) value: the box, then the time it stamped the heartbeat with, so a heartbeat some other writer stamped is told apart.                                                                                                                                               |
 | [`land_in_order`](#crowsnest.lander.land_in_order)(checkout, forge, \*, default, ...)  | Land `tips` one at a time onto `default`, each as one squash commit.                                                                                                                                                                                                                                                                  |
+| [`located`](#crowsnest.lander.located)(repo, \*[, forge, host, now])             | Where `repo`'s lander runs, read off the repository rather than this box (#654).                                                                                                                                                                                                                                                      |
 | [`merge_tree`](#crowsnest.lander.merge_tree)(checkout, ours, theirs)                | The tree of merging `theirs` into `ours` (what a squash merge commits), or `None` when they conflict.                                                                                                                                                                                                                                 |
 | [`other_box_window_s`](#crowsnest.lander.other_box_window_s)(settings)                      | How recent another box's heartbeat must be for a tick here to refuse: two of its intervals, and never less than three heartbeats of a running gate plus two forge calls, so one missed beat (a stamp that failed) never opens the door.                                                                                               |
 | [`owner_of`](#crowsnest.lander.owner_of)(forge)                                   | The box that last claimed the repository, or `''`.                                                                                                                                                                                                                                                                                    |
@@ -306,6 +307,13 @@ The value of the repository variable `name`; `""` if it is not set.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### variables()
+
+Every repository variable, by name, in one call.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### crowsnest.lander.HANDOFF_MARK *= '<!-- crowsnest-lander handoff'*
 
@@ -546,6 +554,29 @@ Returns `{"landed": [(id, sha)], "halted": str, "refused": {id: message},
 merged because the squash sequence would not give the validated tree, `moved_to`
 only when it stopped because the default branch had moved there); it never raises
 once a merge may have happened, so the caller always replies for what landed.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.lander.located(repo, `*`, forge=None, host=None, now=None)
+
+Where `repo`’s lander runs, read off the repository rather than this box (#654).
+
+`{"on", "host", "last_tick", "where"}`: the switch, the box that last claimed it
+([`HOST_VARIABLE`](#crowsnest.lander.HOST_VARIABLE)), its heartbeat ([`HEARTBEAT_VARIABLE`](#crowsnest.lander.HEARTBEAT_VARIABLE)), and `where`:
+
+* `unknown` – the variables were read and none of the three is set: a repository
+  that was never switched to a lander (one the token cannot read raises instead);
+* `off` – switched off;
+* `absent` – no tick on any box for [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS), as [`accepting()`](#crowsnest.lander.accepting)
+  reads it;
+* `here` – this box (`host`) holds the claim, and stamped the last heartbeat;
+* `elsewhere` – another box ticks it, or a writer that names no box (a crowsnest
+  older than #635) stamped the heartbeat after the claim, as [`elsewhere()`](#crowsnest.lander.elsewhere) reads it.
+
+A status file on this box can outlive a lander that moved or a tick that was killed;
+the repository’s variables cannot. One read of the forge when it has `variables()`
+([`GhForge`](#crowsnest.lander.GhForge)), else one per variable.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

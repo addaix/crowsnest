@@ -68,6 +68,17 @@ One line for a person: name, state, what it waits on, counts.
 'cadence-deploy: off'
 ```
 
+A lander the repository places elsewhere (`located`, #654) says where, and this
+box’s old counts are left out:
+
+```pycon
+>>> line({'name': 'lander-o-app', 'stopped': True, 'counts': {'ready': 2},
+...       'last_tick': '2026-12-01T10:00:00+00:00',
+...       'located': {'where': 'elsewhere', 'host': 'twb',
+...                   'last_tick': '2026-12-03T10:00:00+00:00'}})
+'lander-o-app: runs on twb; last tick 2026-12-03T10:00:00+00:00 (the status here is from 2026-12-01T10:00:00+00:00)'
+```
+
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 

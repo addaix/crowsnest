@@ -301,6 +301,15 @@ under the data directory, <code class="docutils literal notranslate"><span class
 </span><span data-line="6"><span class="go">'cadence-deploy: off'</span>
 </span></pre></div>
 </div>
+<p>A lander the repository places elsewhere (<code class="docutils literal notranslate"><span class="pre">located</span></code>, #654) says where, and this
+box’s old counts are left out:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">line</span><span class="p">({</span><span class="s1">'name'</span><span class="p">:</span> <span class="s1">'lander-o-app'</span><span class="p">,</span> <span class="s1">'stopped'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'counts'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'ready'</span><span class="p">:</span> <span class="mi">2</span><span class="p">},</span>
+</span><span data-line="2"><span class="gp">... </span>      <span class="s1">'last_tick'</span><span class="p">:</span> <span class="s1">'2026-12-01T10:00:00+00:00'</span><span class="p">,</span>
+</span><span data-line="3"><span class="gp">... </span>      <span class="s1">'located'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'where'</span><span class="p">:</span> <span class="s1">'elsewhere'</span><span class="p">,</span> <span class="s1">'host'</span><span class="p">:</span> <span class="s1">'twb'</span><span class="p">,</span>
+</span><span data-line="4"><span class="gp">... </span>                  <span class="s1">'last_tick'</span><span class="p">:</span> <span class="s1">'2026-12-03T10:00:00+00:00'</span><span class="p">}})</span>
+</span><span data-line="5"><span class="go">'lander-o-app: runs on twb; last tick 2026-12-03T10:00:00+00:00 (the status here is from 2026-12-01T10:00:00+00:00)'</span>
+</span></pre></div>
+</div>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -405,7 +414,7 @@ others.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=662e4a1b"></script>
+      <script src="../_static/documentation_options.js?v=51d6c071"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
