@@ -3887,6 +3887,18 @@ def guard_tick(*, home: str | None = None) -> str:
         pushed = out.get("double_runner_pushed")
         said = "" if pushed is None else (", pushed" if pushed else ", not pushed")
         lines.append(f"  two runners{said}: {twice}")
+    gone = out.get("vanished") or {}
+    if gone.get("lost"):
+        lines.append(
+            f"  {gone.get('gone')} of {gone.get('seen')} sessions seen in the last 30 "
+            "minutes vanished (killed, not closed by crowsnest); not told before:"
+        )
+        lines += [
+            f"    {row['name'] or row['session_id']}: {row['resume']}"
+            for row in gone["lost"]
+        ]
+    if gone.get("error"):
+        lines.append(f"  vanished check: {gone['error']}")
     reaped = out.get("reap")
     if reaped:
         for row in reaped["plan"]:
