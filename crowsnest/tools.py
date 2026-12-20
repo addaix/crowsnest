@@ -3272,6 +3272,7 @@ def relations_page(
         asks=_ask_marks(rows, config=config, store=store),
         reference=ITEM_COMMAND,
         pile=settings.pile,
+        pile_app=settings.pile_app,
     )
     return {
         "html": html,
