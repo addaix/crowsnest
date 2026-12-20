@@ -4201,8 +4201,12 @@ def close(
     peek: Callable[..., Any] | None = None,
     include_shell: bool = False,
     all_homes: bool = False,
+    verified: str = "",
 ) -> dict:
     """Close the named sessions (whole name or id), each through the reaper's checks.
+
+    ``verified`` (#644): the operator's reason that the one named session is finished;
+    the unlanded check is skipped for it and the reason is logged with the close.
 
     The home it looks in is :func:`reap`'s (``scope`` in the answer, #181): a session
     closing by name sees its own home's sessions unless ``all_homes``.
@@ -4231,6 +4235,7 @@ def close(
         with_children=with_children,
         peek=peek,
         include_shell=include_shell,
+        verified=verified,
     )
     if out.get("unknown") and scope.startswith("your own home"):
         out["unknown"] = {

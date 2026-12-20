@@ -4140,3 +4140,101 @@ def test_a_guard_tick_never_overlaps_the_one_still_running(tmp_path, monkeypatch
         got = tools.guard_tick(lock=lock)
     assert got["skipped"] and ran == []
     assert tools.guard_tick(lock=lock) == {"at": "now"} and len(ran) == 1
+
+
+# --------------------------------------------------- close --verified, the override (#644)
+
+
+def test_a_verified_close_closes_a_session_the_unlanded_check_would_keep(repo, tmp_path):
+    (repo / "wip.py").write_text("x")  # untracked, and this session's own write
+    s = _worker(repo, tmp_path)
+    with open(s.transcript, "a") as f:
+        f.write(json.dumps(_wrote(repo / "wip.py")) + "\n")
+    closed = []
+    got = guard.close(
+        ["w101"],
+        sessions=[s],
+        ctx=_ctx(touched_cache=tmp_path / "c"),
+        verified="  wip.py is scratch;\n PR 12 merged ",
+        **_closing(tmp_path, closed),
+    )
+    assert closed == ["w101"] and got["verified"] == "wip.py is scratch; PR 12 merged"
+    entry = json.loads((tmp_path / "reaped.jsonl").read_text())
+    assert entry["why"] == "verified: wip.py is scratch; PR 12 merged"
+    assert "--resume sid-101" in entry["resume"] and entry["by"] == "close"
+
+
+@pytest.mark.parametrize("status", ["busy", "shell", "waiting"])
+def test_a_verified_close_still_keeps_a_session_at_work(repo, tmp_path, status):
+    s = _worker(repo, tmp_path, status=status)
+    closed = []
+    got = guard.close(
+        ["w101"],
+        sessions=[s],
+        ctx=_ctx(touched_cache=tmp_path / "c"),
+        verified="read it",
+        **_closing(tmp_path, closed),
+    )
+    assert closed == [] and got["plan"][0]["keep_because"] == [f"it is {status}"]
+
+
+def test_a_verified_close_still_keeps_the_protected_the_caller_a_parent_and_typed_text(
+    repo, tmp_path
+):
+    lookout = _worker(repo, tmp_path, 1, name="cn-tw")
+    me = _worker(repo, tmp_path, 2, name="me")
+    parent = _worker(repo, tmp_path, 3, name="mgr")
+    typing = _worker(repo, tmp_path, 4, name="typing")
+    ctx = _ctx(
+        settings=GuardSettings(protect=frozenset({"cn-tw"})),
+        callers=frozenset({me.session_id}),
+        parents=frozenset({"mgr"}),
+        touched_cache=tmp_path / "c",
+    )
+    assert guard.check_prompt_empty in guard.VERIFIED_CHECKS
+    assert guard.check_nothing_unlanded not in guard.VERIFIED_CHECKS
+    closed = []
+    for name in ("cn-tw", "me", "mgr"):
+        got = guard.close(
+            [name],
+            sessions=[lookout, me, parent, typing],
+            ctx=ctx,
+            verified="read it",
+            **_closing(tmp_path, closed),
+        )
+        assert got["plan"][0]["keep_because"]
+    assert closed == []
+
+
+@pytest.mark.parametrize(
+    "names, kw, says",
+    [
+        (["w101", "w102"], {}, "name exactly one"),
+        (["w101"], {"archivable": True}, "one named session alone"),
+        (["w101"], {"with_children": True}, "one named session alone"),
+        (["w101"], {"checks": ()}, "one named session alone"),
+        (["w101"], {"verified": "\n "}, "needs the reason"),
+        (["w101"], {"verified": "x" * 301}, "at most 300"),
+    ],
+)
+def test_a_verified_close_is_for_one_named_session_with_a_reason(
+    repo, tmp_path, names, kw, says
+):
+    sessions = [_worker(repo, tmp_path, 101), _worker(repo, tmp_path, 102)]
+    closed = []
+    with pytest.raises(ValueError, match=says):
+        guard.close(
+            names,
+            sessions=sessions,
+            ctx=_ctx(touched_cache=tmp_path / "c"),
+            **{"verified": "read it", **kw},
+            **_closing(tmp_path, closed),
+        )
+    assert closed == []
+
+
+def test_close_verified_is_refused_with_finished(monkeypatch):
+    from crowsnest import __main__ as cli
+
+    with pytest.raises(ValueError, match="not with --finished"):
+        cli.close(finished=True, verified="read it")

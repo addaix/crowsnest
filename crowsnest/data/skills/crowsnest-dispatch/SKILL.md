@@ -247,7 +247,8 @@ its *review* sessions separately, by name, as ones the user may want to read, ne
 that line (their ledgers say nothing, and a guess from their last words is still a
 guess). Or hand the work to a session that already exists.
 Never run `crowsnest close NAME...` or `crowsnest reap --apply` yourself: closing sessions
-belongs to the user or to the guard's timer.
+belongs to the user or to the guard's timer. Never propose `close --verified`, either: it is the user's own word that
+they read a session's ledger and PRs, and it skips the unlanded-work check (#644).
 
 **A machine that serves apps is not for general work.** Where the config file says
 `[guard] serves_apps = true` (the machine that serves the user's site, apps, web services

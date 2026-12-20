@@ -3481,8 +3481,15 @@ def close(
     json: bool = False,
     with_children: bool = False,
     include_shell: bool = False,
+    verified: str = "",
 ) -> str:
     """Close the sessions you name; `--finished` lists what to name, and closes nothing.
+
+    `--verified 'WHY'` (#644) is your word, on the record, that the one session you name
+    is finished: you read its ledger and checked its PRs. It skips the unlanded check,
+    which keeps on any doubt, and logs WHY with the resume line. A protected session, one
+    that is busy, waiting or running a shell, a parent of a live session and one with
+    text in its prompt box are still kept. One name only.
 
     Which home it looks in is `crowsnest reap`'s rule (#181): run by a session without
     `--home`, its own home; `--all-homes` every local home. The lines `--finished`
@@ -3520,6 +3527,8 @@ def close(
         raise ValueError(
             "name sessions to close, or pass --finished to list them, not both"
         )
+    if finished and verified:
+        raise ValueError("--verified closes a session you name, not with --finished")
     if finished:
         result = tools.finished(
             idle_hours=idle_hours,
@@ -3538,6 +3547,7 @@ def close(
         all_homes=all_homes,
         with_children=with_children,
         include_shell=include_shell,
+        verified=verified,
     )
     if json:
         return _json.dumps(result, indent=2)
