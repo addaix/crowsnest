@@ -151,14 +151,14 @@ Six parts, in this order, and nothing else:
    script.* "Use whatever fits" is satisfied by the first fit; a required list is not.
 4. **What not to touch** — the files another session owns, if any. When the corpus is a **public** repository and the brief carries a private example (a link, a query, a page title, a sample of the user's data) for the worker to test with, mark it *live check only: never in tests, fixtures, commits or PR text*. Otherwise the worker models its fixtures on it, and a paraphrase of private content ends up in public history.
 
-   When the request or the brief names a non-public source (a page, file or document the public repository's readers cannot see) and the corpus is a **public** repository (`gh repo view --json visibility`), add these two lines to the brief, word for word, with the source named:
+   When the request or the brief names a non-public source (a page, file or document the public repository's readers cannot see) and the corpus is a **public** repository (`gh repo view <owner/repo> --json visibility -q .visibility`), add these two lines to the brief, word for word, with the source named:
 
    ```
-   Private sources: <path or title of each non-public source the request is about>
-   Anything public in this work (fixtures, examples, docs text, screenshots) is invented and unrelated to those sources.
+   Private sources: <path or title of each non-public source the request or the brief names>
+   Make anything public in this work (fixtures, examples, docs text, screenshots) invented and unrelated to those sources.
    ```
 
-   A fixture typed by hand while such a source is open is derived from it, and to its author it reads as "an example I made up". The `landing-a-branch` skill reads this line: a public diff that touches tests, fixtures, examples, docs or images then goes to its privacy-legal reviewer, with those sources named (#634). The line itself is *live check only* too: never in commits, PR text or issues. When a private example above comes from such a source, both rules apply.
+   A fixture typed by hand while such a source is open is derived from it, and to its author it reads as "an example I made up". The `landing-a-branch` skill reads this line: a public diff that touches tests, fixtures, examples, docs or images then goes to its privacy-legal reviewer, with those sources named (#634). The line itself stays private: never in anything public (code, comments, tests, fixtures, docs, commits, PR text, issues). When a private example above comes from such a source, both rules apply.
 5. **The reply contract**, verbatim:
 
    > Reply in at most five lines. Anything longer goes in your ledger
