@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.366] - 2026-12-20
+
+- dispatch: a 'Private sources:' line in a public repository's brief ([#667](https://github.com/addaix/crowsnest/pull/667))
+
 ## [0.0.365] - 2026-12-20
 
 - close --verified: the operator's override for one session the checks misjudge ([#666](https://github.com/addaix/crowsnest/pull/666))
