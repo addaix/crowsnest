@@ -176,7 +176,7 @@ def line(doc: Mapping) -> str:
     elif found.get("where") == "here" and found.get("last_tick"):
         out += f"; its heartbeat says {found['last_tick']}"
     elif found.get("where") == "unknown":
-        out += "; the repository's lander variables are unset or unreadable"
+        out += "; its repository was never switched to a lander"
     elif doc.get("located_error"):
         out += f"; where it runs is unknown ({doc['located_error']})"
     return out

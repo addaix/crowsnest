@@ -288,7 +288,67 @@ def test_queue_lists_a_lander_of_this_box_that_never_wrote_a_status(tmp_path):
     (doc,) = tools.queue(locate=locate, local_repos=lambda: ["o/quiet"])
     assert doc["name"] == "lander-o-quiet" and doc["stopped"]
     assert line(doc) == "lander-o-quiet: STOPPED; its heartbeat says T9"
-    assert tools.queue(locate=False, local_repos=lambda: ["o/quiet"]) == []
+    (offline,) = tools.queue(locate=False, local_repos=lambda: ["o/quiet"])
+    assert offline["state"] == "no status" and "located" not in offline
+    named = tools.queue(
+        "lander-o-quiet", locate=False, local_repos=lambda: ["o/quiet", "o/b"]
+    )
+    assert [d["repo"] for d in named] == ["o/quiet"]
+
+
+def test_queue_matches_a_config_key_to_its_status_whatever_the_case(tmp_path):
+    """A [lander] key is looked up case-blind, so a status file in lower case is its own."""
+    from crowsnest import tools
+
+    write_status("lander-me-app", {"kind": "lander", "repo": "me/app", "interval_s": 900})
+    asked = []
+    docs = tools.queue(locate=asked.append, local_repos=lambda: ["Me/App"])
+    assert [d["name"] for d in docs] == ["lander-me-app"] and asked == []
+
+
+def test_a_late_read_never_holds_the_process_at_exit(tmp_path):
+    """A hung gh call outlives the deadline in a daemon thread, not in the exit."""
+    import os
+    import subprocess
+    import sys
+    import time
+
+    script = tmp_path / "late.py"
+    script.write_text(
+        "import time\n"
+        "from crowsnest import tools\n"
+        "from crowsnest.queues import write_status\n"
+        "write_status('lander-o-x', {'kind': 'lander', 'repo': 'o/x', 'running': False})\n"
+        "out = tools.queue(locate=lambda r: time.sleep(30), local_repos=lambda: [],\n"
+        "                  deadline_s=0.2)\n"
+        "print(out[0]['located_error'])\n",
+        encoding="utf-8",
+    )
+    started = time.monotonic()
+    done = subprocess.run(
+        [sys.executable, str(script)],
+        capture_output=True,
+        text=True,
+        timeout=25,
+        env={**os.environ, "CROWSNEST_DATA_DIR": str(tmp_path / "data")},
+        check=True,
+    )
+    assert done.stdout.strip() == "not read within 0.2 s"
+    assert time.monotonic() - started < 15
+
+
+def test_ghforge_reads_every_variable_in_one_call():
+    from crowsnest import lander
+
+    calls = []
+
+    def run(argv, **kw):
+        calls.append(argv)
+        return '[{"name": "CROWSNEST_LANDER", "value": "on"}, {"name": "X"}]'
+
+    found = lander.GhForge("o/app", run=run).variables()
+    assert found == {"CROWSNEST_LANDER": "on", "X": ""}
+    assert calls == [["gh", "variable", "list", "-R", "o/app", "--json", "name,value"]]
 
 
 def test_queue_gives_the_repositories_a_deadline_in_all(tmp_path):

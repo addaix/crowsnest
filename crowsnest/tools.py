@@ -5402,58 +5402,73 @@ def queue(
     and the document is otherwise as it was. A current lander of this box costs no forge
     call. ``locate=False`` reads nothing (``crowsnest queue --offline``).
     """
-    from concurrent.futures import ThreadPoolExecutor, wait
+    import threading
+    import time as _time
 
-    from crowsnest.queues import read_all
+    from crowsnest.lander import queue_name
+    from crowsnest.queues import file_name, read_all
 
     docs = read_all(name)
-    if locate is False:
-        return docs
     if local_repos is None:
         from crowsnest.config import lander_repos as local_repos
     try:
-        mine = set(local_repos())
+        mine = {repo.lower(): repo for repo in local_repos()}
     except (OSError, ValueError):
-        mine = set()  # an unreadable config: ask the repository about every lander
-    if not name:
-        from crowsnest.lander import queue_name
-
-        listed = {d.get("repo") for d in docs if d.get("kind") == "lander"}
-        docs += [
-            {
-                "name": queue_name(repo),
-                "kind": "lander",
-                "repo": repo,
-                "state": "no status",
-                "stopped": True,
-            }
-            for repo in sorted(mine - listed)
-        ]
-        docs.sort(key=lambda d: str(d.get("name")))
+        mine = {}  # an unreadable config: ask the repository about every lander
+    listed = {str(d.get("repo")).lower() for d in docs if d.get("kind") == "lander"}
+    docs += [
+        {
+            "name": queue_name(repo),
+            "kind": "lander",
+            "repo": repo,
+            "state": "no status",
+            "stopped": True,
+        }
+        for key, repo in sorted(mine.items())
+        if key not in listed
+        and (not name or file_name(queue_name(repo)) == file_name(name))
+    ]
+    docs.sort(key=lambda d: str(d.get("name")))
+    if locate is False:
+        return docs
     asked = [
         d
         for d in docs
         if d.get("kind") == "lander"
         and d.get("repo")
-        and (d.get("stopped") or d["repo"] not in mine)
+        and (d.get("stopped") or str(d["repo"]).lower() not in mine)
     ]
     if not asked:
         return docs
     if locate is None:
         from crowsnest.lander import located as locate
-    pool = ThreadPoolExecutor(max_workers=min(8, len(asked)))
-    try:
-        futures = {pool.submit(locate, d["repo"]): d for d in asked}
-        wait(futures, timeout=deadline_s)
-        for future, doc in futures.items():
-            if not future.done():
-                doc["located_error"] = f"not read within {deadline_s:g} s"
-            elif future.exception() is not None:
-                doc["located_error"] = str(future.exception())[:300]
-            else:
-                doc["located"] = dict(future.result())
-    finally:
-        pool.shutdown(wait=False, cancel_futures=True)
+    # Daemon threads: a read that outlives the deadline (a hung gh call) never holds the
+    # process at exit, as a thread pool's workers would.
+    answers: dict[int, tuple[str, object]] = {}
+
+    def read(index: int, repo: str) -> None:
+        try:
+            answers[index] = ("ok", dict(locate(repo)))
+        except Exception as exc:  # noqa: BLE001 -- one repository must not hide the rest
+            answers[index] = ("error", str(exc)[:300])
+
+    threads = [
+        threading.Thread(target=read, args=(i, d["repo"]), daemon=True)
+        for i, d in enumerate(asked)
+    ]
+    for thread in threads:
+        thread.start()
+    ends = _time.monotonic() + deadline_s
+    for thread in threads:
+        thread.join(max(0.0, ends - _time.monotonic()))
+    for index, doc in enumerate(asked):
+        kind, value = answers.get(index, ("late", None))
+        if kind == "ok":
+            doc["located"] = value
+        elif kind == "error":
+            doc["located_error"] = value
+        else:
+            doc["located_error"] = f"not read within {deadline_s:g} s"
     return docs
 
 
