@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.364] - 2026-12-20
+
+- guard: name an outside memory hog; say when sessions are killed ([#665](https://github.com/addaix/crowsnest/pull/665))
+
 ## [0.0.363] - 2026-12-20
 
 - queue: say where a moved lander runs, from the repository's own variables ([#658](https://github.com/addaix/crowsnest/pull/658))
