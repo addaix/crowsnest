@@ -148,6 +148,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.vanished.html">crowsnest.vanished</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.words.html">crowsnest.words</a></li>
 </ul>
@@ -201,6 +202,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.resources.disk_figure"><code class="docutils literal notranslate"><span class="pre">disk_figure()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.is_claude"><code class="docutils literal notranslate"><span class="pre">is_claude()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.load_figure"><code class="docutils literal notranslate"><span class="pre">load_figure()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.resources.login_unit"><code class="docutils literal notranslate"><span class="pre">login_unit()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.resources.outside_claude"><code class="docutils literal notranslate"><span class="pre">outside_claude()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.parse_ps"><code class="docutils literal notranslate"><span class="pre">parse_ps()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.program_of"><code class="docutils literal notranslate"><span class="pre">program_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.proposal"><code class="docutils literal notranslate"><span class="pre">proposal()</span></code></a></li>
@@ -209,6 +212,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.resources.stalled_queues"><code class="docutils literal notranslate"><span class="pre">stalled_queues()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.still_proposed"><code class="docutils literal notranslate"><span class="pre">still_proposed()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.top_processes"><code class="docutils literal notranslate"><span class="pre">top_processes()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.resources.unit_of_cgroup"><code class="docutils literal notranslate"><span class="pre">unit_of_cgroup()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.writers"><code class="docutils literal notranslate"><span class="pre">writers()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
@@ -402,6 +406,12 @@ has been in the bin for <code class="docutils literal notranslate"><span class="
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.load_figure" title="crowsnest.resources.load_figure"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_figure</span></code></a>(*[, getloadavg, cores])</p></td>
 <td><p>The load averages and the 5-minute one per core.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.login_unit" title="crowsnest.resources.login_unit"><code class="xref py py-obj docutils literal notranslate"><span class="pre">login_unit</span></code></a>(pid)</p></td>
+<td><p>The systemd unit a process runs in, the last part of its cgroup path (<code class="docutils literal notranslate"><span class="pre">session-12.scope</span></code> for an ssh login, <code class="docutils literal notranslate"><span class="pre">crowsnest-guard.service</span></code>), so an outside process says where it came from; <code class="docutils literal notranslate"><span class="pre">''</span></code> where there is none (macOS, a gone pid).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.outside_claude" title="crowsnest.resources.outside_claude"><code class="xref py py-obj docutils literal notranslate"><span class="pre">outside_claude</span></code></a>(procs[, sessions, claude, ...])</p></td>
+<td><p>The largest processes in no Claude tree, by memory (#646): the ones that can fill memory while every session, biased by the OOM tiers, is killed first.</p></td>
+</tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.parse_ps" title="crowsnest.resources.parse_ps"><code class="xref py py-obj docutils literal notranslate"><span class="pre">parse_ps</span></code></a>(text)</p></td>
 <td><p>The lines of <code class="docutils literal notranslate"><span class="pre">ps</span> <span class="pre">-axww</span> <span class="pre">-o</span> <span class="pre">pid=,ppid=,rss=,pcpu=,etime=,command=</span></code>; a line it cannot read is skipped.</p></td>
 </tr>
@@ -412,7 +422,7 @@ has been in the bin for <code class="docutils literal notranslate"><span class="
 <td><p>The proposal for the person: close the sessions the reaper did not, and empty what has been in the bin <code class="docutils literal notranslate"><span class="pre">bin_keep_days</span></code> (<a class="reference internal" href="#crowsnest.resources.command_of" title="crowsnest.resources.command_of"><code class="xref py py-func docutils literal notranslate"><span class="pre">command_of()</span></code></a> makes it one line).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.reading" title="crowsnest.resources.reading"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reading</span></code></a>(*[, sessions, settings, ps, load, ...])</p></td>
-<td><p>One reading of the machine: <code class="docutils literal notranslate"><span class="pre">load</span></code>, <code class="docutils literal notranslate"><span class="pre">memory</span></code>, <code class="docutils literal notranslate"><span class="pre">disk</span></code>, <code class="docutils literal notranslate"><span class="pre">bin</span></code>, <code class="docutils literal notranslate"><span class="pre">queues</span></code> (its landers and cadences), <code class="docutils literal notranslate"><span class="pre">claude</span></code> (the sessions' share) and <code class="docutils literal notranslate"><span class="pre">top</span></code> (all processes), and <code class="docutils literal notranslate"><span class="pre">writes</span></code>: each process's bytes written so far (<code class="docutils literal notranslate"><span class="pre">writes(pids)</span></code>, default <a class="reference internal" href="crowsnest.diskio.html#crowsnest.diskio.written" title="crowsnest.diskio.written"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.diskio.written()</span></code></a>), which <a class="reference internal" href="#crowsnest.resources.check" title="crowsnest.resources.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">check()</span></code></a> turns into the biggest writers since the last tick.</p></td>
+<td><p>One reading of the machine: <code class="docutils literal notranslate"><span class="pre">load</span></code>, <code class="docutils literal notranslate"><span class="pre">memory</span></code>, <code class="docutils literal notranslate"><span class="pre">disk</span></code>, <code class="docutils literal notranslate"><span class="pre">bin</span></code>, <code class="docutils literal notranslate"><span class="pre">queues</span></code> (its landers and cadences), <code class="docutils literal notranslate"><span class="pre">claude</span></code> (the sessions' share), <code class="docutils literal notranslate"><span class="pre">top</span></code> (all processes), <code class="docutils literal notranslate"><span class="pre">outside</span></code> (the largest processes in no Claude tree, #646), and <code class="docutils literal notranslate"><span class="pre">writes</span></code>: each process's bytes written so far (<code class="docutils literal notranslate"><span class="pre">writes(pids)</span></code>, default <a class="reference internal" href="crowsnest.diskio.html#crowsnest.diskio.written" title="crowsnest.diskio.written"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.diskio.written()</span></code></a>), which <a class="reference internal" href="#crowsnest.resources.check" title="crowsnest.resources.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">check()</span></code></a> turns into the biggest writers since the last tick.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.render" title="crowsnest.resources.render"><code class="xref py py-obj docutils literal notranslate"><span class="pre">render</span></code></a>(state, *[, host])</p></td>
 <td><p>The guard's page: the figures, the sessions and processes by memory and CPU, what was closed and what is proposed.</p></td>
@@ -426,7 +436,10 @@ has been in the bin for <code class="docutils literal notranslate"><span class="
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.top_processes" title="crowsnest.resources.top_processes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">top_processes</span></code></a>(procs, *[, top])</p></td>
 <td><p>The busiest and largest processes of all, by program name only.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.writers" title="crowsnest.resources.writers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">writers</span></code></a>(state, got, *, now, hours)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.unit_of_cgroup" title="crowsnest.resources.unit_of_cgroup"><code class="xref py py-obj docutils literal notranslate"><span class="pre">unit_of_cgroup</span></code></a>(text)</p></td>
+<td><p>The unit in a <code class="docutils literal notranslate"><span class="pre">/proc/&lt;pid&gt;/cgroup</span></code> text: the unified (v2) line's path, else the first v1 line's, last part (each line is <code class="docutils literal notranslate"><span class="pre">id:controllers:path</span></code>; a path may hold a colon).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.writers" title="crowsnest.resources.writers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">writers</span></code></a>(state, got, *, now, hours)</p></td>
 <td><p>The biggest writers since the last tick and over the last <code class="docutils literal notranslate"><span class="pre">hours</span></code>, and how free space and swap changed over those hours; it moves the reading's raw counters into <code class="docutils literal notranslate"><span class="pre">state</span></code> (<code class="docutils literal notranslate"><span class="pre">write_counters</span></code>) and keeps a short history there (<code class="docutils literal notranslate"><span class="pre">writes_window</span></code>, <code class="docutils literal notranslate"><span class="pre">free_history</span></code>).</p></td>
 </tr>
 </tbody>
@@ -858,6 +871,39 @@ off macOS or on any failure.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.resources.login_unit">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">login_unit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pid</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/resources.html#login_unit"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.resources.login_unit" title="Link to this definition">#</a></dt>
+<dd><p>The systemd unit a process runs in, the last part of its cgroup path
+(<code class="docutils literal notranslate"><span class="pre">session-12.scope</span></code> for an ssh login, <code class="docutils literal notranslate"><span class="pre">crowsnest-guard.service</span></code>), so an outside
+process says where it came from; <code class="docutils literal notranslate"><span class="pre">''</span></code> where there is none (macOS, a gone pid).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.resources.outside_claude">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">outside_claude</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">procs</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">claude</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">is_claude&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">login_unit&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">top</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/resources.html#outside_claude"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.resources.outside_claude" title="Link to this definition">#</a></dt>
+<dd><p>The largest processes in no Claude tree, by memory (#646): the ones that can fill
+memory while every session, biased by the OOM tiers, is killed first. <code class="docutils literal notranslate"><span class="pre">unit_of</span></code>
+says where each came from (<a class="reference internal" href="#crowsnest.resources.login_unit" title="crowsnest.resources.login_unit"><code class="xref py py-func docutils literal notranslate"><span class="pre">login_unit()</span></code></a>).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">procs</span> <span class="o">=</span> <span class="n">parse_ps</span><span class="p">(</span><span class="s1">' 10 1 100 1 1:00 claude</span><span class="se">\n</span><span class="s1"> 11 10 50 2 1:00 node mcp</span><span class="se">\n</span><span class="s1">'</span>
+</span><span data-line="2"><span class="gp">... </span>                 <span class="s1">' 20 1 9000 3 1:00 python big.py</span><span class="se">\n</span><span class="s1"> 21 1 70 0 1:00 zsh</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">r</span><span class="p">[</span><span class="s1">'pid'</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s1">'program'</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s1">'rss_mb'</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">outside_claude</span><span class="p">(</span>
+</span><span data-line="4"><span class="gp">... </span>    <span class="n">procs</span><span class="p">,</span> <span class="n">claude</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'claude'</span><span class="p">),</span> <span class="n">unit_of</span><span class="o">=</span><span class="k">lambda</span> <span class="n">pid</span><span class="p">:</span> <span class="s1">''</span><span class="p">,</span> <span class="n">top</span><span class="o">=</span><span class="mi">2</span><span class="p">)]</span>
+</span><span data-line="5"><span class="go">[(20, 'python big.py', 9), (21, 'zsh', 0)]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.resources.parse_ps">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">parse_ps</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/resources.html#parse_ps"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.resources.parse_ps" title="Link to this definition">#</a></dt>
 <dd><p>The lines of <code class="docutils literal notranslate"><span class="pre">ps</span> <span class="pre">-axww</span> <span class="pre">-o</span> <span class="pre">pid=,ppid=,rss=,pcpu=,etime=,command=</span></code>; a line it cannot
@@ -932,8 +978,8 @@ that has done anything since, and a session not live now is not proposed.</p>
 <dt class="sig sig-object py" id="crowsnest.resources.reading">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">reading</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">settings</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ps</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">dflt_ps&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">load</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">load_figure&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">memory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">disk</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">disk_figure&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bin_list</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">dflt_bin_list&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">queue_list</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">dflt_queues&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">writes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">swap</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/resources.html#reading"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.resources.reading" title="Link to this definition">#</a></dt>
 <dd><p>One reading of the machine: <code class="docutils literal notranslate"><span class="pre">load</span></code>, <code class="docutils literal notranslate"><span class="pre">memory</span></code>, <code class="docutils literal notranslate"><span class="pre">disk</span></code>, <code class="docutils literal notranslate"><span class="pre">bin</span></code>, <code class="docutils literal notranslate"><span class="pre">queues</span></code>
-(its landers and cadences), <code class="docutils literal notranslate"><span class="pre">claude</span></code> (the sessions’ share) and <code class="docutils literal notranslate"><span class="pre">top</span></code> (all
-processes), and <code class="docutils literal notranslate"><span class="pre">writes</span></code>: each process’s bytes written so far (<code class="docutils literal notranslate"><span class="pre">writes(pids)</span></code>,
+(its landers and cadences), <code class="docutils literal notranslate"><span class="pre">claude</span></code> (the sessions’ share), <code class="docutils literal notranslate"><span class="pre">top</span></code> (all
+processes), <code class="docutils literal notranslate"><span class="pre">outside</span></code> (the largest processes in no Claude tree, #646), and <code class="docutils literal notranslate"><span class="pre">writes</span></code>: each process’s bytes written so far (<code class="docutils literal notranslate"><span class="pre">writes(pids)</span></code>,
 default <a class="reference internal" href="crowsnest.diskio.html#crowsnest.diskio.written" title="crowsnest.diskio.written"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.diskio.written()</span></code></a>), which <a class="reference internal" href="#crowsnest.resources.check" title="crowsnest.resources.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">check()</span></code></a> turns into the biggest
 writers since the last tick. The disk figure adds <code class="docutils literal notranslate"><span class="pre">swap_gb</span></code>, the disk swap takes
 (<code class="docutils literal notranslate"><span class="pre">swap()</span></code>, default <a class="reference internal" href="crowsnest.diskio.html#crowsnest.diskio.swap_bytes" title="crowsnest.diskio.swap_bytes"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.diskio.swap_bytes()</span></code></a>). A figure that cannot be read
@@ -1020,6 +1066,27 @@ anything since, or is gone, drops out), and the bin’s part follows the figures
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.resources.unit_of_cgroup">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">unit_of_cgroup</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/resources.html#unit_of_cgroup"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.resources.unit_of_cgroup" title="Link to this definition">#</a></dt>
+<dd><p>The unit in a <code class="docutils literal notranslate"><span class="pre">/proc/&lt;pid&gt;/cgroup</span></code> text: the unified (v2) line’s path, else the
+first v1 line’s, last part (each line is <code class="docutils literal notranslate"><span class="pre">id:controllers:path</span></code>; a path may hold a
+colon).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">unit_of_cgroup</span><span class="p">(</span><span class="s1">'0::/user.slice/user-0.slice/session-12.scope</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">'session-12.scope'</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">unit_of_cgroup</span><span class="p">(</span><span class="s1">'12:pids:/system.slice/a:b.service</span><span class="se">\n</span><span class="s1">1:name=systemd:/x.scope</span><span class="se">\n</span><span class="s1">'</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">'a:b.service'</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">unit_of_cgroup</span><span class="p">(</span><span class="s1">'0::/</span><span class="se">\n</span><span class="s1">'</span><span class="p">),</span> <span class="n">unit_of_cgroup</span><span class="p">(</span><span class="s1">''</span><span class="p">)</span>
+</span><span data-line="6"><span class="go">('', '')</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.resources.writers">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">writers</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">state</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">got</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hours</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/resources.html#writers"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.resources.writers" title="Link to this definition">#</a></dt>
 <dd><p>The biggest writers since the last tick and over the last <code class="docutils literal notranslate"><span class="pre">hours</span></code>, and how free
@@ -1087,7 +1154,7 @@ space and swap changed over those hours; it moves the reading’s raw counters i
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=51d6c071"></script>
+      <script src="../_static/documentation_options.js?v=f5ae4468"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

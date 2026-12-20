@@ -1,0 +1,28 @@
+crowsnest.vanished
+==================
+
+.. automodule:: crowsnest.vanished
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      COLLAPSE_SHARE
+      COLLAPSE_MIN
+      WINDOW_S
+      CLOCK_SLACK_S
+      PUSH_NAMES
+      PUSH_CHARS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      check
+      closed_since
+      collapse
+      home_of
+      push_body
+      registry_left
+   

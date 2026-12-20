@@ -87,6 +87,7 @@
 - [crowsnest.tree](crowsnest.tree.html.md): The spawn forest as a picture: laid out in Python, drawn as inline SVG.
 - [crowsnest.triage](crowsnest.triage.html.md): Which sessions need you, which are safe to close, and which are still going.
 - [crowsnest.usage](crowsnest.usage.html.md): Read the weekly usage a token burn paces on, from the status-line log (#207).
+- [crowsnest.vanished](crowsnest.vanished.html.md): Sessions that vanished without crowsnest closing them (#646).
 - [crowsnest.watch](crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 

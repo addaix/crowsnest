@@ -119,5 +119,6 @@
    tree
    triage
    usage
+   vanished
    watch
    words
