@@ -833,6 +833,44 @@ def tooling_problem(*, find_spec: Callable[[str], object] | None = None) -> str:
     return ""
 
 
+def located(
+    repo: str,
+    *,
+    forge=None,
+    host: str | None = None,
+    now: datetime | None = None,
+) -> dict:
+    """Where ``repo``'s lander runs, read off the repository rather than this box (#654).
+
+    ``{"on", "host", "last_tick", "where"}``: the switch, the box that last claimed it
+    (:data:`HOST_VARIABLE`), its heartbeat (:data:`HEARTBEAT_VARIABLE`), and ``where``,
+    one of ``off`` (switched off), ``absent`` (no tick anywhere for
+    :data:`STALE_AFTER_HOURS`, as :func:`accepting` reads it), ``here`` (this box
+    ``host`` claims it) or ``elsewhere`` (another box, or one a crowsnest older than
+    #635 runs, ticks it). A status file on this box can outlive a lander that moved or a
+    tick that was killed; the repository's variables cannot. Three reads of the forge.
+    """
+    forge = forge or GhForge(repo)
+    on = enrolled(repo, forge=forge)
+    last = _parse(forge.variable(HEARTBEAT_VARIABLE))
+    box = owner_of(forge)
+    stale = last is None or (now or _now()) - last > timedelta(hours=STALE_AFTER_HOURS)
+    if not on:
+        where = "off"
+    elif stale:
+        where = "absent"
+    elif box and box == (host or box_name()):
+        where = "here"
+    else:
+        where = "elsewhere"
+    return {
+        "on": on,
+        "host": box,
+        "last_tick": _iso(last) if last else "",
+        "where": where,
+    }
+
+
 def accepting(repo: str, *, forge=None, now: datetime | None = None) -> tuple[bool, str]:
     """``(True, '')`` when ``repo`` lands through a lander that is ticking, else
     ``(False, why)``: switched off, or no tick for :data:`STALE_AFTER_HOURS`."""

@@ -145,7 +145,19 @@ def line(doc: Mapping) -> str:
     'lander-o-app: validating (waiting on the gate); ready 2, held 1; last tick 2026-12-03T10:00:00+00:00'
     >>> line({'name': 'cadence-deploy', 'state': 'off', 'running': False, 'stopped': True})
     'cadence-deploy: off'
+
+    A lander the repository places elsewhere (``located``, #654) says where, and this
+    box's old counts are left out:
+
+    >>> line({'name': 'lander-o-app', 'stopped': True, 'counts': {'ready': 2},
+    ...       'last_tick': '2026-12-01T10:00:00+00:00',
+    ...       'located': {'where': 'elsewhere', 'host': 'twb',
+    ...                   'last_tick': '2026-12-03T10:00:00+00:00'}})
+    'lander-o-app: runs on twb; last tick 2026-12-03T10:00:00+00:00 (the status here is from 2026-12-01T10:00:00+00:00)'
     """
+    moved = _moved(doc)
+    if moved:
+        return f"{doc.get('name')}: {moved}"
     if doc.get("state") == "off":
         state = "off"  # switched off on purpose: not a queue that stopped by itself
     else:
@@ -158,4 +170,31 @@ def line(doc: Mapping) -> str:
         out += "; " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in counts.items())
     if doc.get("last_tick"):
         out += f"; last tick {doc['last_tick']}"
+    found = doc.get("located") or {}
+    if found.get("where") == "absent":
+        out += f"; no tick on any box since {found.get('last_tick') or 'ever'}"
+    elif doc.get("located_error"):
+        out += f"; where it runs is unknown ({doc['located_error']})"
+    return out
+
+
+def _moved(doc: Mapping) -> str:
+    """What a lander's line says instead when its repository places it off this box or
+    switched off, or ``''`` (#654): the status file here is not the lander's any more.
+
+    >>> _moved({'located': {'where': 'off'}})
+    'off (switched off on the repository)'
+    >>> _moved({'located': {'where': 'here'}})
+    ''
+    """
+    found = doc.get("located") or {}
+    if found.get("where") == "off":
+        return "off (switched off on the repository)"
+    if found.get("where") != "elsewhere":
+        return ""
+    out = f"runs on {found.get('host') or 'another box'}"
+    if found.get("last_tick"):
+        out += f"; last tick {found['last_tick']}"
+    if doc.get("last_tick"):
+        out += f" (the status here is from {doc['last_tick']})"
     return out

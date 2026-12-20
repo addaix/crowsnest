@@ -5378,11 +5378,44 @@ def lander_switch(repo: str, on: bool) -> dict:
     return _lander.switch(repo, on)
 
 
-def queue(name: str = "") -> list[dict]:
-    """Every lander's and cadence's status document (#201), each with ``stopped``."""
+def queue(
+    name: str = "",
+    *,
+    locate: Callable[[str], Mapping] | None = None,
+    local_repos: Callable[[], Iterable[str]] | None = None,
+) -> list[dict]:
+    """Every lander's and cadence's status document (#201), each with ``stopped``.
+
+    A lander's file here can outlive the lander: it moved to another box, or its tick
+    was killed (#654, #655). So a lander status that reads as stopped, or whose
+    repository has no ``[lander]`` table on this box, gets ``located``: where the
+    repository's own variables say it runs (``locate``, default
+    :func:`crowsnest.lander.located`; ``local_repos``, default
+    :func:`crowsnest.config.lander_repos`). A failed read is ``located_error``, and the
+    document is otherwise as it was. A current lander of this box costs no forge call.
+    """
     from crowsnest.queues import read_all
 
-    return read_all(name)
+    docs = read_all(name)
+    landers = [d for d in docs if d.get("kind") == "lander" and d.get("repo")]
+    if not landers:
+        return docs
+    if locate is None:
+        from crowsnest.lander import located as locate
+    if local_repos is None:
+        from crowsnest.config import lander_repos as local_repos
+    try:
+        mine = set(local_repos())
+    except (OSError, ValueError):
+        mine = set()  # an unreadable config: ask the repository about every lander
+    for doc in landers:
+        if not doc.get("stopped") and doc["repo"] in mine:
+            continue
+        try:
+            doc["located"] = dict(locate(doc["repo"]))
+        except Exception as exc:  # noqa: BLE001 -- one repository must not hide the rest
+            doc["located_error"] = str(exc)[:300]
+    return docs
 
 
 def cadence_request(name: str, items: Sequence[str]) -> dict:
