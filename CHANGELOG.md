@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.368] - 2026-12-20
+
+- relations page: Pile opens the Pile app; the address follows the page ([#671](https://github.com/addaix/crowsnest/pull/671))
+
 ## [0.0.367] - 2026-12-20
 
 - relations page: a Pile place in the bar, through the owner's phone board ([#669](https://github.com/addaix/crowsnest/pull/669))
