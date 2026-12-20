@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import dataclasses
+
 from crowsnest import vanished
 from crowsnest.registry import LiveSession
 
@@ -25,7 +27,7 @@ def _s(i: int) -> LiveSession:
     )
 
 
-def _tick(tmp_path, sessions, *, closed=(), pushes=None, now=1000.0):
+def _tick(tmp_path, sessions, *, closed=(), pushes=None, now=1000.0, **kw):
     return vanished.check(
         sessions,
         state_path=tmp_path / "seen.json",
@@ -35,6 +37,7 @@ def _tick(tmp_path, sessions, *, closed=(), pushes=None, now=1000.0):
         if pushes is not None
         else None,
         now=now,
+        **kw,
     )
 
 
@@ -42,7 +45,7 @@ def test_a_collapse_names_every_lost_session_and_pushes_once(tmp_path):
     pushes: list = []
     all_six = [_s(i) for i in range(6)]
     first = _tick(tmp_path, all_six, pushes=pushes)
-    assert first == {"seen": 0, "now": 6} and pushes == []
+    assert first == {"seen": 6, "now": 6, "gone": 0} and pushes == []
     got = _tick(tmp_path, all_six[:1], pushes=pushes, now=1300.0)
     assert [row["name"] for row in got["lost"]] == ["w1", "w2", "w3", "w4", "w5"]
     assert got["lost"][0]["resume"] == "claude --resume sid-1"
@@ -50,30 +53,91 @@ def test_a_collapse_names_every_lost_session_and_pushes_once(tmp_path):
     ((title, body),) = pushes
     assert title == "5 of 6 sessions vanished"
     assert "w5: claude --resume sid-5" in body
-    again = _tick(tmp_path, all_six[:1], pushes=pushes, now=1600.0)
-    assert "lost" not in again and len(pushes) == 1  # said once
+    for later in (1600.0, 1900.0, 2200.0):
+        again = _tick(tmp_path, all_six[:1], pushes=pushes, now=later)
+        assert "lost" not in again
+    assert len(pushes) == 1  # said once
+
+
+def test_a_collapse_over_several_ticks_is_still_one(tmp_path):
+    pushes: list = []
+    ten = [_s(i) for i in range(10)]
+    _tick(tmp_path, ten, pushes=pushes, now=0.0)
+    for at, left in ((300.0, 7), (600.0, 5), (900.0, 3)):  # never half in one tick
+        got = _tick(tmp_path, ten[:left], pushes=pushes, now=at)
+    assert [row["session_id"] for row in got["lost"]] == [
+        f"sid-{i}" for i in range(3, 10)
+    ]
+    assert len(pushes) == 1 and pushes[0][0] == "7 of 10 sessions vanished"
 
 
 def test_sessions_crowsnest_closed_itself_are_not_lost(tmp_path):
     all_six = [_s(i) for i in range(6)]
     _tick(tmp_path, all_six)
     got = _tick(tmp_path, all_six[:1], closed={"sid-1", "sid-2", "sid-3"})
-    assert "lost" not in got
+    assert "lost" not in got and got["gone"] == 2
 
 
 def test_a_small_or_partial_drop_is_not_a_collapse(tmp_path):
     _tick(tmp_path, [_s(i) for i in range(3)])
     assert "lost" not in _tick(tmp_path, [])  # three are too few
+    (tmp_path / "seen.json").unlink()
     _tick(tmp_path, [_s(i) for i in range(6)])
     assert "lost" not in _tick(tmp_path, [_s(i) for i in range(3)])  # half, not more
+
+
+def test_a_state_older_than_the_window_is_a_fresh_start(tmp_path):
+    pushes: list = []
+    _tick(tmp_path, [_s(i) for i in range(8)], pushes=pushes, now=0.0)
+    got = _tick(tmp_path, [_s(0)], pushes=pushes, now=vanished.WINDOW_S + 1)
+    assert got == {"seen": 1, "now": 1, "gone": 0} and pushes == []
+
+
+def test_a_home_this_tick_did_not_read_is_never_lost(tmp_path):
+    pushes: list = []
+    here = [_s(i) for i in range(2)]
+    there = [
+        dataclasses.replace(_s(i), transcript=f"/b/.claude/projects/p/sid-{i}.jsonl")
+        for i in range(2, 8)
+    ]
+    _tick(tmp_path, here + there, pushes=pushes, homes=["/h/.claude", "/b/.claude"])
+    got = _tick(tmp_path, here, pushes=pushes, homes=["/h/.claude"], now=1300.0)
+    assert got["gone"] == 0 and pushes == []
+    got = _tick(
+        tmp_path, here, pushes=pushes, homes=["/h/.claude", "/b/.claude"], now=1600.0
+    )
+    assert got["gone"] == 6 and len(pushes) == 1  # read again, and gone: told
+
+
+def test_a_session_under_a_new_id_in_the_same_process_is_not_lost(tmp_path):
+    six = [dataclasses.replace(_s(i), proc_start=f"start-{i}") for i in range(6)]
+    _tick(tmp_path, six)
+    renamed = [dataclasses.replace(s, session_id=s.session_id + "-new") for s in six]
+    got = _tick(tmp_path, renamed, now=1300.0)
+    assert "lost" not in got and got["gone"] == 0
+
+
+def test_a_state_that_cannot_be_written_pushes_nothing(tmp_path, monkeypatch):
+    pushes: list = []
+    six = [_s(i) for i in range(6)]
+    _tick(tmp_path, six)
+
+    def full_disk(*a, **k):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(vanished, "_save", full_disk)
+    for at in (1300.0, 1600.0, 1900.0):
+        got = _tick(tmp_path, six[:1], pushes=pushes, now=at)
+        assert got["error"].startswith("OSError") and "pushed" not in got
+    assert pushes == []
 
 
 def test_the_state_file_keeps_this_ticks_sessions_and_a_bad_one_is_none(tmp_path):
     (tmp_path / "seen.json").write_text("not json")
     got = _tick(tmp_path, [_s(1)], now=42.0)
-    assert got == {"seen": 0, "now": 1}
+    assert got == {"seen": 1, "now": 1, "gone": 0}
     kept = json.loads((tmp_path / "seen.json").read_text())
-    assert kept["at"] == 42.0 and kept["sessions"][0]["session_id"] == "sid-1"
+    assert kept["at"] == 42.0 and kept["window"]["sid-1"]["last_seen"] == 42.0
 
 
 def test_closed_since_reads_the_reapers_log(tmp_path):
@@ -144,7 +208,7 @@ def test_the_guard_tick_counts_and_pushes_through_notify(tmp_path, monkeypatch):
         guard, "notify", lambda url, t, b, **k: pushes.append((t, k)) or True
     )
     settings = GuardSettings(notify="https://example.invalid/topic")
-    assert guard._vanished(settings, [_s(i) for i in range(5)]) == {"seen": 0, "now": 5}
-    got = guard._vanished(settings, [])
+    assert guard._vanished(settings, [_s(i) for i in range(5)])["gone"] == 0
+    got = guard._vanished(settings, [], homes=["/h/.claude"])
     assert len(got["lost"]) == 5 and got["pushed"] is True
     assert pushes == [("5 of 5 sessions vanished", {"priority": "high"})]

@@ -1,19 +1,26 @@
-"""Sessions that vanished between two guard ticks (#646).
+"""Sessions that vanished without crowsnest closing them (#646).
 
 The guard's OOM tiers make the kernel kill every unprotected Claude session before an
 ordinary process. That is the intent when the sessions themselves fill memory; when an
 outside process does, the kernel's OOM killer can take every session in minutes, and the
-next tick would just count fewer of them. So each tick keeps the sessions it saw
-(``data_dir()/guard/seen.json``), and when more than :data:`COLLAPSE_SHARE` of them are
-gone at the next tick, and crowsnest did not close them itself (``reaped.jsonl``), the
-tick says so and pushes their ``claude --resume`` lines once.
+next tick would just count fewer of them.
 
-Everything is a seam of :func:`check`: ``state_path``, ``closed_since`` (the ids
-crowsnest closed since a time), ``resume_of`` (a lost session's resume line), ``notify``
-and ``now``.
+So each guard tick remembers every session it saw in the last :data:`WINDOW_S`
+(``data_dir()/guard/seen.json``). A session that is gone, in a home this tick read, and
+that crowsnest did not close (``reaped.jsonl``) is *unexplained*. When the unexplained
+ones are more than :data:`COLLAPSE_SHARE` of the sessions seen in the window (at least
+:data:`COLLAPSE_MIN` of those), the tick names the ones not yet told, with their
+``claude --resume`` lines, and pushes once. A collapse spread over several ticks still
+counts, since the window holds them all. The state is written, with the told ones
+marked, *before* the push: a state that cannot be written pushes nothing, so a full disk
+never repeats the push every tick.
 
->>> COLLAPSE_SHARE, COLLAPSE_MIN
-(0.5, 4)
+Everything is a seam of :func:`check`: ``state_path``, ``homes`` (the homes this tick
+read), ``closed`` (the ids crowsnest closed since a time), ``resume_of`` (a lost
+session's resume line), ``notify`` and ``now``.
+
+>>> COLLAPSE_SHARE, COLLAPSE_MIN, WINDOW_S
+(0.5, 4, 1800.0)
 """
 
 from __future__ import annotations
@@ -22,51 +29,71 @@ import dataclasses
 import json
 import os
 import time
-from collections.abc import Callable, Iterable, Sequence
-from pathlib import Path
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from pathlib import Path, PurePath
 from typing import Any
 
-#: More than this share of the last tick's sessions gone is a collapse.
+#: More than this share of the window's sessions gone unexplained is a collapse.
 COLLAPSE_SHARE = 0.5
-#: Fewer sessions than this at the last tick is never a collapse: two of three closing
-#: in five minutes is a person tidying up.
+#: Fewer sessions than this in the window is never a collapse: two of three closing is a
+#: person tidying up.
 COLLAPSE_MIN = 4
+#: How long a session seen is remembered, in seconds; a state older than this, from a
+#: guard that did not tick, is a fresh start rather than a comparison.
+WINDOW_S = 1800.0
 #: How many lost sessions a push names; the tick's result names them all.
 PUSH_NAMES = 12
 #: ntfy shows about 4 KB.
 PUSH_CHARS = 3800
 
 
-def lost_sessions(
-    before: Sequence[dict],
-    now_ids: Iterable[str],
+def home_of(row: Mapping) -> str:
+    """The account home a session's record belongs to, from its transcript's path
+    (``<home>/projects/<project>/<id>.jsonl``); ``''`` when it has none.
+
+    >>> home_of({'transcript': '/h/.claude-iq/projects/p/abc.jsonl'})
+    '/h/.claude-iq'
+    >>> home_of({'transcript': ''})
+    ''
+    """
+    text = str(row.get("transcript") or "")
+    parents = PurePath(text).parents
+    return str(parents[2]) if text and len(parents) > 2 else ""
+
+
+def _same_process(row: Mapping, live: Iterable[Any]) -> bool:
+    """Whether a live session is the row's process under another id (same pid and the
+    same recorded start): a session that changed id did not vanish."""
+    start = str(row.get("proc_start") or "")
+    return bool(start) and any(
+        s.pid == row.get("pid") and str(s.proc_start or "") == start for s in live
+    )
+
+
+def collapse(
+    window: Mapping[str, Mapping],
     *,
-    closed: Iterable[str] = (),
     share: float = COLLAPSE_SHARE,
     least: int = COLLAPSE_MIN,
-) -> list[dict]:
-    """The sessions of ``before`` gone now and not ``closed`` by crowsnest, when they are
-    more than ``share`` of ``before`` and ``before`` held at least ``least``; else ``[]``.
+) -> list[str]:
+    """The ids to tell about: the window's unexplained (``gone``) sessions not yet
+    ``told``, when the gone ones are more than ``share`` of the window and the window
+    holds at least ``least``; else ``[]``.
 
-    >>> seen = [{'session_id': str(i)} for i in range(6)]
-    >>> [s['session_id'] for s in lost_sessions(seen, ['0', '1'])]
+    >>> w = {str(i): {'gone': i > 1} for i in range(6)}
+    >>> collapse(w)
     ['2', '3', '4', '5']
-    >>> lost_sessions(seen, ['0', '1'], closed=['2', '3'])  # the reaper closed two
+    >>> collapse({**w, '2': {'gone': True, 'told': True}})  # told already: the rest
+    ['3', '4', '5']
+    >>> collapse({str(i): {'gone': i > 2} for i in range(6)})  # half is not more
     []
-    >>> lost_sessions(seen, ['0', '1', '2'])  # half is not more than half
-    []
-    >>> lost_sessions(seen[:3], [])  # too few to call it a collapse
+    >>> collapse({str(i): {'gone': True} for i in range(3)})  # too few
     []
     """
-    if len(before) < least:
+    gone = [sid for sid, row in window.items() if row.get("gone")]
+    if len(window) < least or len(gone) <= share * len(window):
         return []
-    here, gone_by_us = set(now_ids), set(closed)
-    lost = [
-        s
-        for s in before
-        if s.get("session_id") not in here and s.get("session_id") not in gone_by_us
-    ]
-    return lost if len(lost) > share * len(before) else []
+    return [sid for sid in gone if not window[sid].get("told")]
 
 
 def closed_since(since: float, *, log_path: str | Path | None = None) -> set[str]:
@@ -93,8 +120,8 @@ def closed_since(since: float, *, log_path: str | Path | None = None) -> set[str
     return out
 
 
-def _resume(row: dict) -> str:
-    """The resume line of a session the last tick saw, from its saved record."""
+def _resume(row: Mapping) -> str:
+    """The resume line of a session the guard saw, from its saved record."""
     from crowsnest.guard import resume_line
     from crowsnest.registry import LiveSession
 
@@ -102,18 +129,18 @@ def _resume(row: dict) -> str:
     return resume_line(LiveSession(**{k: v for k, v in row.items() if k in names}))
 
 
-def push_body(lost: Sequence[dict], *, seen: int, since: float) -> str:
-    """The push: how many vanished, and each one's resume line (the first
-    :data:`PUSH_NAMES`), under :data:`PUSH_CHARS`.
+def push_body(lost: Sequence[Mapping], *, gone: int, seen: int, since: float) -> str:
+    """The push: how many vanished in the window, and the resume line of each one not
+    told before (the first :data:`PUSH_NAMES`), under :data:`PUSH_CHARS`.
 
     >>> print(push_body([{'name': 'w1', 'session_id': 'a', 'resume': 'claude --resume a'}],
-    ...                 seen=5, since=0))
-    1 of 5 sessions vanished since 00:00 UTC, not closed by crowsnest (an OOM kill?). Resume:
+    ...                 gone=3, seen=5, since=0))
+    3 of 5 sessions seen since 1970-01-01 00:00 UTC vanished, not closed by crowsnest (an OOM kill?). Resume:
     w1: claude --resume a
     """
-    when = time.strftime("%H:%M UTC", time.gmtime(since))
+    when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(since))
     lines = [
-        f"{len(lost)} of {seen} sessions vanished since {when}, not closed by crowsnest "
+        f"{gone} of {seen} sessions seen since {when} vanished, not closed by crowsnest "
         "(an OOM kill?). Resume:"
     ]
     lines += [
@@ -127,71 +154,112 @@ def push_body(lost: Sequence[dict], *, seen: int, since: float) -> str:
     return "\n".join(lines)[:PUSH_CHARS]
 
 
+def _load(path: Path, now: float) -> dict[str, dict]:
+    """The window as saved, rows older than :data:`WINDOW_S` dropped; ``{}`` when the
+    file is missing, unreadable, or older than the window (a guard that did not tick)."""
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+        at = float(state.get("at") or 0)
+        rows = state.get("window") or {}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
+    if not isinstance(rows, dict) or now - at > WINDOW_S:
+        return {}
+    out: dict[str, dict] = {}
+    for sid, row in rows.items():
+        try:
+            fresh = now - float(row.get("last_seen") or 0) <= WINDOW_S
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if fresh:
+            out[str(sid)] = row
+    return out
+
+
+def _save(path: Path, window: Mapping, now: float) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(
+        json.dumps({"at": now, "window": window}, default=str), encoding="utf-8"
+    )
+    os.replace(tmp, path)
+
+
 def check(
     sessions: Sequence[Any],
     *,
+    homes: Collection[str] | None = None,
     state_path: str | Path | None = None,
     closed: Callable[[float], Iterable[str]] = closed_since,
-    resume_of: Callable[[dict], str] = _resume,
+    resume_of: Callable[[Mapping], str] = _resume,
     notify: Callable[[str, str], bool] | None = None,
     now: float | None = None,
 ) -> dict:
-    """Compare ``sessions`` (this tick's live ones) with the last tick's, keep these for
-    the next, and say what vanished: ``{"seen", "now"}`` and, on a collapse, ``lost``
-    (name, id and resume line of each) and ``pushed``. Never raises past a state it cannot
-    write (``error``): the tick goes on."""
+    """Fold this tick's live ``sessions`` into the window, and say what vanished:
+    ``{"seen", "now", "gone"}`` and, on a collapse, ``lost`` (name, id and resume line of
+    each not told before) and ``pushed``. ``homes`` are the homes this tick read: a
+    remembered session of another home is carried, never counted as gone (``None``:
+    every home was read). A state it cannot write is ``error``, and then nothing is
+    pushed; it never raises past that."""
     from crowsnest.paths import data_dir
 
     path = Path(state_path) if state_path else data_dir() / "guard" / "seen.json"
     at = time.time() if now is None else now
-    try:
-        last = json.loads(path.read_text(encoding="utf-8"))
-        before = [s for s in last.get("sessions") or () if isinstance(s, dict)]
-        since = float(last.get("at") or 0)
-    except (OSError, ValueError, TypeError, AttributeError):
-        before, since = [], 0.0
-    out: dict = {"seen": len(before), "now": len(sessions)}
-    lost = (
-        lost_sessions(
-            before,
-            [s.session_id for s in sessions],
-            closed=closed(since) if before else (),
-        )
-        if before
-        else []
-    )
-    if lost:
+    read = None if homes is None else {str(h) for h in homes}
+    window = _load(path, at)
+    live = {s.session_id: s for s in sessions}
+    for sid, s in live.items():
+        window[sid] = {**dataclasses.asdict(s), "last_seen": at}
+    missing = [
+        sid
+        for sid, row in window.items()
+        if sid not in live
+        and not row.get("gone")
+        and (read is None or home_of(row) in read)
+    ]
+    for sid in missing:
+        if _same_process(window[sid], live.values()):
+            del window[sid]  # the same process under a new id: not gone
+    missing = [sid for sid in missing if sid in window]
+    if missing:
+        since = min(float(window[sid].get("last_seen") or at) for sid in missing)
+        ours = {str(i) for i in closed(since)}
+        for sid in missing:
+            if sid in ours:
+                del window[sid]  # crowsnest closed it: explained
+            else:
+                window[sid]["gone"] = True
+    out: dict = {
+        "seen": len(window),
+        "now": len(live),
+        "gone": sum(1 for row in window.values() if row.get("gone")),
+    }
+    tell = collapse(window)
+    if tell:
         out["lost"] = [
             {
-                "name": row.get("name") or "",
-                "session_id": row.get("session_id"),
-                "resume": _safely(resume_of, row),
+                "name": window[sid].get("name") or "",
+                "session_id": sid,
+                "resume": _safely(resume_of, window[sid]),
             }
-            for row in lost
+            for sid in tell
         ]
-        if notify is not None:
-            body = push_body(out["lost"], seen=len(before), since=since)
-            out["pushed"] = notify(
-                f"{len(lost)} of {len(before)} sessions vanished", body
-            )
+        for sid in tell:
+            window[sid]["told"] = True
     try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(f".{os.getpid()}.tmp")
-        tmp.write_text(
-            json.dumps(
-                {"at": at, "sessions": [dataclasses.asdict(s) for s in sessions]},
-                default=str,
-            ),
-            encoding="utf-8",
-        )
-        os.replace(tmp, path)
+        _save(path, window, at)
     except (OSError, TypeError) as exc:
         out["error"] = f"{type(exc).__name__}: {exc}"
+        return out  # never push what the next tick would push again
+    if tell and notify is not None:
+        since = min(float(row.get("last_seen") or at) for row in window.values())
+        body = push_body(out["lost"], gone=out["gone"], seen=out["seen"], since=since)
+        out["pushed"] = notify(f"{out['gone']} of {out['seen']} sessions vanished", body)
     return out
 
 
-def _safely(resume_of: Callable[[dict], str], row: dict) -> str:
+def _safely(resume_of: Callable[[Mapping], str], row: Mapping) -> str:
     try:
         return resume_of(row)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 -- a line we cannot build still names the session
         return f"claude --resume {row.get('session_id')}"

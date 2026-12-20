@@ -358,6 +358,17 @@ def _local_sessions(
     the OOM pass leave it off: a machine's memory is shared by every account on it.
     """
     seen: dict[int, LiveSession] = {}
+    for root in _local_roots(home=home, config=config, only_home=only_home):
+        for s in live_sessions(home=root, is_alive=is_alive):
+            seen.setdefault(s.pid, s)
+    return list(seen.values())
+
+
+def _local_roots(
+    *, home: str | Path | None, config: str | Path | None, only_home: bool = False
+) -> list[Path]:
+    """The homes :func:`_local_sessions` reads, resolved, each once: a config file it
+    cannot read leaves only ``home``'s."""
     one = scoped_home(home, config=config) if only_home else None
     roots = [one if one is not None else claude_home(home)]
     if one is None:
@@ -365,10 +376,7 @@ def _local_sessions(
             roots += [h.path for h in configured_homes(path=config) if not h.remote]
         except ValueError:
             pass
-    for root in dict.fromkeys(Path(r).expanduser().resolve() for r in roots):
-        for s in live_sessions(home=root, is_alive=is_alive):
-            seen.setdefault(s.pid, s)
-    return list(seen.values())
+    return list(dict.fromkeys(Path(r).expanduser().resolve() for r in roots))
 
 
 def gate(
@@ -3130,7 +3138,12 @@ def _resources(
     return got
 
 
-def _vanished(settings: GuardSettings, sessions: Sequence[LiveSession]) -> dict:
+def _vanished(
+    settings: GuardSettings,
+    sessions: Sequence[LiveSession],
+    *,
+    homes: Iterable[Path] | None = None,
+) -> dict:
     """The tick's count of sessions that vanished since the last tick (#646,
     :mod:`crowsnest.vanished`): on a collapse it names them, with their resume lines, and
     pushes once to ``[guard] notify`` at high priority. A failure is the result's
@@ -3143,7 +3156,11 @@ def _vanished(settings: GuardSettings, sessions: Sequence[LiveSession]) -> dict:
         return notify(url, title, body, priority="high")
 
     try:
-        return vanished.check(sessions, notify=push if url else None)
+        return vanished.check(
+            sessions,
+            homes=None if homes is None else [str(h) for h in homes],
+            notify=push if url else None,
+        )
     except Exception as exc:  # noqa: BLE001 -- the tick goes on
         return {"error": f"{type(exc).__name__}: {exc}"}
 
@@ -3274,7 +3291,9 @@ def tick(
         "sessions": len(sessions),
         "cap": session_cap(settings, memory),
         "oom": oom_pass(settings=settings, sessions=sessions),
-        "vanished": _vanished(settings, sessions),
+        "vanished": _vanished(
+            settings, sessions, homes=_local_roots(home=home, config=config)
+        ),
     }
     if settings.resources:
         # The resource check (#381) holds the reaper and the memory proposal: they read

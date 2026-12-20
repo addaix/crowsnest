@@ -379,8 +379,25 @@ def login_unit(pid: int) -> str:
         text = Path(f"/proc/{pid}/cgroup").read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
-    for entry in text.splitlines():
-        path = entry.rsplit(":", 1)[-1].strip().rstrip("/")
+    return unit_of_cgroup(text)
+
+
+def unit_of_cgroup(text: str) -> str:
+    """The unit in a ``/proc/<pid>/cgroup`` text: the unified (v2) line's path, else the
+    first v1 line's, last part (each line is ``id:controllers:path``; a path may hold a
+    colon).
+
+    >>> unit_of_cgroup('0::/user.slice/user-0.slice/session-12.scope\\n')
+    'session-12.scope'
+    >>> unit_of_cgroup('12:pids:/system.slice/a:b.service\\n1:name=systemd:/x.scope\\n')
+    'a:b.service'
+    >>> unit_of_cgroup('0::/\\n'), unit_of_cgroup('')
+    ('', '')
+    """
+    lines = [line.split(":", 2) for line in text.splitlines() if line.count(":") >= 2]
+    lines.sort(key=lambda parts: parts[0] != "0")  # the unified hierarchy first
+    for _, _, path in lines:
+        path = path.strip().rstrip("/")
         if path:
             return path.rsplit("/", 1)[-1]
     return ""
