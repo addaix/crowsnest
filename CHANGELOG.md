@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.370] - 2026-12-20
+
+- crowsnest skill: wait for the first event where Monitor expires; silent turns carry no footer ([#673](https://github.com/addaix/crowsnest/pull/673))
+
 ## [0.0.369] - 2026-12-20
 
 - crowsnest skill: wait for the first event where Monitor expires; silent turns carry no footer ([#672](https://github.com/addaix/crowsnest/pull/672))
