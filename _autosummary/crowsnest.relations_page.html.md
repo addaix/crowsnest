@@ -40,7 +40,10 @@ sends), and only that. A newer copy is loaded at the same view and place; when t
 none the page says so, with when the one shown was published and how often a new one
 usually arrives, in place of reloading the same page and looking broken. Served over
 http(s) it also asks once a minute while it is in view, and says when a newer snapshot is
-ready. That request to itself is the only one the page ever makes.
+ready. That request to itself is the only one the page makes on its own; a page made
+with a console store reads that store (Approvals), and one made with the owner’s phone
+board (`pile=`) reads and writes that board’s pile while the Pile place is shown, both
+on the same site.
 
 **The contract** is the report’s: one file, nothing fetched from anywhere else, every string
 already sanitised where the document was made (the script only sets text). The drawing
@@ -156,7 +159,7 @@ The unread rows come first, the newest first; then the labelled ones.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.relations_page.render_relations_page(doc, `*`, title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None, asks=None, reference='')
+### crowsnest.relations_page.render_relations_page(doc, `*`, title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None, asks=None, reference='', pile='')
 
 `doc` ([`crowsnest.relations.relations()`](crowsnest.relations.html.md#crowsnest.relations.relations)’s document) as one self-contained
 HTML page.
@@ -188,6 +191,14 @@ either way; with `asks` and a console store a label is written to the owner’s
 record and reaches every device, without them it stays in the browser that set it.
 `reference` is the command that prints one item by its id (`crowsnest item`): a
 row’s *Copy reference* ends with it, so whoever is handed the line knows where to look.
+
+`pile` is where the owner’s phone board (openloops) is mounted on the same site,
+such as `/api/openloops`: given it, the page has a Pile place, after Sessions, that
+reads the board’s `pile.json`, outbox and receipts while it is open and lists the
+open captures oldest first. Its taps (capture, edit, drop with a reason, delete, undo)
+are the board’s own Pile-tab events, written to the board’s outbox, which the
+board’s receiver turns into signed pile plans (openloops ADR-023): the state rules are
+openloops’ own script (`openloops.board.pile_kit()`), inlined, never a copy.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
