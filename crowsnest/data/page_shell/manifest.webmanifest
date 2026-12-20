@@ -1,0 +1,26 @@
+{
+ "background_color": "#1b263b",
+ "display": "standalone",
+ "icons": [
+  {
+   "sizes": "192x192",
+   "src": "/crowsnest/icon-192.png",
+   "type": "image/png"
+  },
+  {
+   "sizes": "512x512",
+   "src": "/crowsnest/icon-512.png",
+   "type": "image/png"
+  },
+  {
+   "sizes": "any",
+   "src": "/crowsnest/icon.svg",
+   "type": "image/svg+xml"
+  }
+ ],
+ "name": "Crow's nest",
+ "scope": "/crowsnest/",
+ "short_name": "Crow's nest",
+ "start_url": "/crowsnest/",
+ "theme_color": "#1b263b"
+}

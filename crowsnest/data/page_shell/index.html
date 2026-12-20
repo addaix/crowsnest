@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#1b263b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Crow's nest">
+<link rel="manifest" href="/crowsnest/manifest.webmanifest">
+<link rel="icon" href="/crowsnest/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/crowsnest/icon-192.png">
 <title>crowsnest</title>
 <style>
   /* The entry: the map a machine pushes beside its page, filling the screen. The map
@@ -54,6 +60,12 @@ async function open() {
   frame.src = API + "/relations" + location.hash;
 }
 open();
+</script>
+<script>
+// Installable (#651): the service worker keeps the shell's own files, never a page.
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/crowsnest/sw.js", { scope: "/crowsnest/" }).catch(() => {});
+}
 </script>
 </body>
 </html>

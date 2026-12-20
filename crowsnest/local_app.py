@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import html
 import ipaddress
+import json
 import math
 import struct
 import threading
@@ -39,6 +40,7 @@ import time
 import zlib
 from collections.abc import Callable
 from functools import cache
+from pathlib import Path
 
 DFLT_HOST = "127.0.0.1"
 DFLT_PORT = 8765
@@ -198,27 +200,69 @@ def svg_icon() -> str:
     )
 
 
-def manifest(*, name: str = APP_NAME) -> dict:
+def manifest(*, name: str = APP_NAME, base: str = "/") -> dict:
     """The web-app manifest: what "Install as app" reads.
+
+    ``base`` is the path the app and its icons are served under: ``/`` here, the
+    published shell's ``/crowsnest/`` (:func:`shell_assets`).
 
     >>> [i["sizes"] for i in manifest()["icons"]]
     ['192x192', '512x512', 'any']
+    >>> manifest(base="/crowsnest/")["icons"][0]["src"]
+    '/crowsnest/icon-192.png'
     """
     icons = [
-        {"src": f"/icon-{s}.png", "sizes": f"{s}x{s}", "type": "image/png"}
+        {"src": f"{base}icon-{s}.png", "sizes": f"{s}x{s}", "type": "image/png"}
         for s in ICON_SIZES
     ]
-    icons.append({"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml"})
+    icons.append({"src": f"{base}icon.svg", "sizes": "any", "type": "image/svg+xml"})
     return {
         "name": name,
         "short_name": name,
-        "start_url": "/",
-        "scope": "/",
+        "start_url": base,
+        "scope": base,
         "display": "standalone",
         "background_color": _hex(_FIELD),
         "theme_color": _hex(_FIELD),
         "icons": icons,
     }
+
+
+#: Where the published shell (``crowsnest/data/page_shell``) is served, and its name.
+SHELL_BASE = "/crowsnest/"
+SHELL_NAME = "Crow's nest"
+
+
+def shell_assets(*, base: str = SHELL_BASE, name: str = SHELL_NAME) -> dict[str, bytes]:
+    """The files that make the published shell installable (#651), by file name: the
+    manifest and the icons, the same ones this app serves. They are kept in
+    ``crowsnest/data/page_shell`` beside the shell, which tw_platform copies as static
+    files; ``tests/test_page_shell.py`` fails when they drift from this function, and
+    :func:`write_shell_assets` rewrites them.
+
+    >>> sorted(shell_assets())
+    ['icon-192.png', 'icon-512.png', 'icon.svg', 'manifest.webmanifest']
+    """
+    out = {
+        "manifest.webmanifest": (
+            json.dumps(manifest(name=name, base=base), indent=1, sort_keys=True) + "\n"
+        ).encode("utf-8"),
+        "icon.svg": svg_icon().encode("utf-8"),
+    }
+    out.update({f"icon-{s}.png": png_icon(s) for s in ICON_SIZES})
+    return out
+
+
+def write_shell_assets(folder: str | Path | None = None) -> list[str]:
+    """Write :func:`shell_assets` into ``folder`` (default: the package's shell); the names."""
+    from importlib.resources import files
+
+    target = (
+        Path(folder) if folder else Path(str(files("crowsnest") / "data" / "page_shell"))
+    )
+    for file_name, data in shell_assets().items():
+        (target / file_name).write_bytes(data)
+    return sorted(shell_assets())
 
 
 #: What the served pages get in their ``<head>``: the manifest and the icon.
