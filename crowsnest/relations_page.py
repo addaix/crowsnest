@@ -38,7 +38,10 @@ sends), and only that. A newer copy is loaded at the same view and place; when t
 none the page says so, with when the one shown was published and how often a new one
 usually arrives, in place of reloading the same page and looking broken. Served over
 http(s) it also asks once a minute while it is in view, and says when a newer snapshot is
-ready. That request to itself is the only one the page ever makes.
+ready. That request to itself is the only one the page makes on its own; a page made
+with a console store reads that store (Approvals), and one made with the owner's phone
+board (``pile=``) reads and writes that board's pile while the Pile place is shown, both
+on the same site.
 
 **The contract** is the report's: one file, nothing fetched from anywhere else, every string
 already sanitised where the document was made (the script only sets text). The drawing
@@ -145,6 +148,7 @@ _PAGE = """<!doctype html>
 <button id="fresh" class="fresh" type="button"></button></div>
 <main>
 <section id="approvals" aria-label="{approvals}"></section>
+<section id="pile" aria-label="Pile"></section>
 <section id="lens-map" aria-label="Sessions"><div id="brief"></div>
 <div class="stage">
 <div class="maphead"><button id="explore-close" class="iconbtn" type="button" aria-label="Close the map" hidden>{icon_x}</button>
@@ -175,12 +179,32 @@ _PAGE = """<!doctype html>
 <div id="find-list" class="finder-list"></div></div>
 <script type="application/json" id="relations-data">{data}</script>
 <script type="application/json" id="relations-config">{config}</script>
-<script>{library}</script>{store}
+<script>{library}</script>{store}{pile_kit}
 <script>{labels_library}</script>
 <script>{toast_library}</script>
 <script>{script}</script>
 </body></html>
 """
+
+
+#: How often the Pile place reads the board's events and receipts while it is shown.
+DFLT_PILE_POLL_SECONDS = 20
+
+
+def _pile_kit() -> tuple[str, int]:
+    """openloops' pile state as one ``<script>`` that defines ``cnPileKit`` (the names
+    :func:`openloops.board.pile_kit` promises), and the board's event schema."""
+    from openloops.board import pile_kit
+
+    kit = pile_kit()
+    if "</" in kit["script"]:  # it goes inside a <script> element as it is
+        raise ValueError("openloops' pile kit holds '</': it cannot be inlined")
+    names = ", ".join(f"{n}: {n}" for n in kit["names"])
+    script = (
+        f'\n<script>var cnPileKit = (function () {{ "use strict";\n{kit["script"]}\n'
+        f"return {{ {names} }};\n}})();</script>"
+    )
+    return script, int(kit["schema"])
 
 
 def _icon(*paths: str) -> str:
@@ -400,6 +424,7 @@ def render_relations_page(
     console=None,
     asks: Mapping[str, Mapping] | None = None,
     reference: str = "",
+    pile: str = "",
 ) -> str:
     """``doc`` (:func:`crowsnest.relations.relations`'s document) as one self-contained
     HTML page.
@@ -431,6 +456,14 @@ def render_relations_page(
     record and reaches every device, without them it stays in the browser that set it.
     ``reference`` is the command that prints one item by its id (``crowsnest item``): a
     row's *Copy reference* ends with it, so whoever is handed the line knows where to look.
+
+    ``pile`` is where the owner's phone board (openloops) is mounted on the same site,
+    such as ``/api/openloops``: given it, the page has a Pile place, after Sessions, that
+    reads the board's ``pile.json``, outbox and receipts while it is open and lists the
+    open captures oldest first. Its taps (capture, edit, drop with a reason, delete, undo)
+    are the board's own Pile-tab events, written to the board's outbox, which the
+    board's receiver turns into signed pile plans (openloops ADR-023): the state rules are
+    openloops' own script (:func:`openloops.board.pile_kit`), inlined, never a copy.
     """
     from crowsnest import labels as _labels
     from crowsnest.relations import _text
@@ -485,6 +518,18 @@ def render_relations_page(
             for key in ("label", "one", "many", "slug", "says", "empty")
         }
         store = f"\n<script>{HTTP_STORE_SCRIPT}</script>"
+    kit = ""
+    if pile:
+        from crowsnest.config import is_same_site_path
+
+        if not is_same_site_path(pile):
+            raise ValueError(f"pile must be a path on this site, not {pile!r}")
+        kit, schema = _pile_kit()
+        config["pile"] = {
+            "api": pile.rstrip("/"),
+            "schema": schema,
+            "poll": DFLT_PILE_POLL_SECONDS,
+        }
     return _PAGE.format(
         title=_html.escape(title),
         tokens=_TOKENS,
@@ -499,6 +544,7 @@ def render_relations_page(
         toast_css=(_DATA / TOAST_STYLES).read_text(encoding="utf-8"),
         script=(_DATA / "page.js").read_text(encoding="utf-8"),
         store=store,
+        pile_kit=kit,
         approvals=_html.escape(APPROVALS["label"]),
         **ICONS,
     )

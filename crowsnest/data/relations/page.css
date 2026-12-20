@@ -18,12 +18,12 @@ svg.i{width:1.25rem;height:1.25rem;flex:none;fill:none;stroke:currentColor;strok
 /* ---- the bar: lenses and the other pages; under it, what the lens says and how fresh it is ---- */
 .top{position:sticky;top:0;z-index:3;background:var(--surface);border-bottom:1px solid var(--rule-soft);
   padding:.25rem .75rem;padding-top:max(.25rem,env(safe-area-inset-top))}
-.bar{display:flex;align-items:center;gap:.35rem;min-height:2.75rem}
+.bar{display:flex;align-items:center;gap:.25rem;min-height:2.75rem}
 .brand{display:none;font-family:var(--serif);font-weight:600;font-size:1.25rem;white-space:nowrap}
 /* On a narrow phone the lenses give way before the search and the menu do: they scroll, Approvals first. */
-.seg{display:flex;flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;background:var(--sunk);border-radius:.5rem;padding:.15rem;gap:.1rem}
+.seg{display:flex;flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none;background:var(--sunk);border-radius:.5rem;padding:.1rem;gap:0}
 .seg::-webkit-scrollbar{display:none}
-.seg .pick{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:.35rem;border:0;background:none;border-radius:.4rem;min-height:2.75rem;min-width:2.75rem;padding:0 .45rem;font-size:.875rem;color:var(--ink-soft);cursor:pointer}
+.seg .pick{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:.35rem;border:0;background:none;border-radius:.4rem;min-height:2.75rem;min-width:2.75rem;padding:0 .3rem;font-size:.875rem;color:var(--ink-soft);cursor:pointer}
 /* The count of what waits for a yes: the page's only filled badge, in ink so it is not one more amber mark
    among the map's. Hollow, in the warning colour, when the count could not be read. */
 .badge{display:inline-flex;align-items:center;justify-content:center;min-width:1.25rem;height:1.25rem;padding:0 .3rem;border-radius:999px;background:var(--ink);color:var(--ground);font-family:var(--mono);font-size:.75rem;font-weight:700;line-height:1}
@@ -42,14 +42,14 @@ svg.i{width:1.25rem;height:1.25rem;flex:none;fill:none;stroke:currentColor;strok
 #nav.open{display:flex}
 #nav a{display:flex;align-items:center;min-height:2.75rem;font-size:1rem;text-decoration:none;border-bottom:1px solid var(--rule-soft)}
 .under{display:flex;align-items:center;gap:.25rem;min-height:2.75rem;background:var(--surface);border-bottom:1px solid var(--rule)}
-body[data-lens="approvals"] .under,body[data-lens="approvals"] .foot{display:none} /* what waits there is read live: the snapshot's age says nothing about it */
+body[data-lens="approvals"] .under,body[data-lens="approvals"] .foot,body[data-lens="pile"] .under,body[data-lens="pile"] .foot{display:none} /* what waits there is read live: the snapshot's age says nothing about it */
 .sentence{flex:1 1 auto;min-width:0;margin:0;padding:.4rem .75rem;font-size:.875rem;line-height:1.35;color:var(--ink-soft)}
 .sentence b{color:var(--ink);font-weight:600}
 
 /* ---- lenses ---- */
-#lens-map,#inbox,#board,#approvals{display:none}
+#lens-map,#inbox,#board,#approvals,#pile{display:none}
 body[data-lens="map"] #lens-map,body[data-lens="board"] #lens-map{display:block}
-body[data-lens="inbox"] #inbox,body[data-lens="board"] #board,body[data-lens="approvals"] #approvals{display:block;padding:.5rem .75rem 1rem;max-width:52rem;margin:0 auto}
+body[data-lens="inbox"] #inbox,body[data-lens="board"] #board,body[data-lens="approvals"] #approvals,body[data-lens="pile"] #pile{display:block;padding:.5rem .75rem 1rem;max-width:52rem;margin:0 auto}
 /* the board is the other form of Sessions: it takes the map's place under the same brief and the same switch (#332) */
 body[data-lens="board"] #board{padding-top:0;width:100%}
 body[data-lens="board"] :is(#views,#zoom-out,#zoom-in,#fit,#layers-open,#view-note,.mapbox,#rest){display:none}
@@ -141,7 +141,8 @@ body[data-lens="inbox"] .boxes:not([hidden])~.sentence{display:none}
 .to-all{display:flex;align-items:center;gap:.25rem;width:100%;min-height:2.75rem;padding:0;border:0;background:none;color:var(--ink);font-size:.875rem;font-weight:600;text-decoration:none;cursor:pointer}
 .to-all svg.i{width:1rem;height:1rem}
 /* ---- approvals: one card per message that waits for a yes ---- */
-.ap-head{display:flex;align-items:baseline;gap:.5rem;margin:.6rem 0 0}
+.ap-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .5rem;margin:.6rem 0 0}
+.ap-head .count,.ap-head .ap-checked{white-space:nowrap}
 .ap-head h2{margin:0;font-family:var(--serif);font-weight:500;font-size:1.25rem}
 .ap-checked{margin-left:auto;font-family:var(--mono);font-size:.75rem;color:var(--ink-soft)}
 .ap-card{max-width:44rem;border:1px solid var(--rule);border-left:4px solid var(--needs);border-radius:.5rem;background:var(--surface);margin:.6rem 0;padding:.7rem .75rem;scroll-margin-top:4rem}
@@ -165,6 +166,48 @@ body[data-lens="inbox"] .boxes:not([hidden])~.sentence{display:none}
 .ap-warn p{margin:0 0 .5rem}
 .ap-was{margin:.2rem 0;font-size:.875rem;color:var(--ink-soft)}
 .ap-was b{font-weight:600;color:var(--ink)}
+/* ---- the pile: one card per capture, oldest first; a card opens in place to its actions ---- */
+.seg .pick .n{font-family:var(--mono);font-size:.75rem;font-weight:400;color:var(--ink-soft)}
+.pl-select{margin-left:.5rem;min-height:2.75rem;padding:0 .25rem;border:0;background:none;font-size:.875rem;color:var(--ink);text-decoration:underline;text-underline-offset:.15em;cursor:pointer}
+.pl-capture{display:flex;gap:.5rem;align-items:flex-end;margin:.6rem 0 0}
+.pl-capture .btn{min-width:5rem;justify-content:center;font-weight:600}
+#pile textarea{display:block;box-sizing:border-box;width:100%;min-height:2.75rem;max-height:14rem;padding:.6rem .65rem;border:1px solid var(--rule);border-radius:.5rem;background:var(--ground);color:var(--ink);font:inherit;font-size:1rem;line-height:1.4;resize:none;field-sizing:content}
+.pl-capture textarea,.pl-line textarea{flex:1 1 auto}
+.pl-said{margin:.3rem 0;font-size:.875rem;color:var(--unsure)}
+.pl-said:empty{display:none}
+.pl-card{border:1px solid var(--rule);border-radius:.5rem;background:var(--surface);margin:.5rem 0;scroll-margin-top:4rem}
+.pl-card.new{border-style:dashed;padding:.6rem .75rem}
+.pl-card.new .pl-acts{padding:.5rem 0 0}
+.pl-selbar .pl-form{padding:.3rem 0 0}
+.pl-card.picked{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.pl-head{display:flex;align-items:flex-start;gap:.4rem;width:100%;text-align:left;border:0;background:none;padding:.6rem .75rem;min-height:2.75rem;cursor:pointer;color:var(--ink);font:inherit;border-radius:.5rem}
+.pl-head .turn{flex:none;display:inline-flex;margin-top:.15rem;color:var(--ink-soft);transition:transform .12s}
+.pl-head .turn svg.i{width:1rem;height:1rem}
+.pl-card.open .pl-head .turn{transform:rotate(90deg)}
+.pl-tick{flex:none;width:1.1rem;height:1.1rem;margin-top:.15rem;border:1.5px solid var(--ink-soft);border-radius:.25rem}
+.pl-head[aria-checked="true"] .pl-tick{background:var(--ink);border-color:var(--ink);box-shadow:inset 0 0 0 2.5px var(--surface)}
+.pl-text{display:block;min-width:0;flex:1 1 auto}
+.pl-first{display:block;margin:0;font-size:1rem;line-height:1.4;color:var(--ink);overflow-wrap:anywhere}
+.pl-card:not(.open) .pl-first{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pl-card .row-meta.bad{color:var(--unsure)}
+.pl-rest{display:block;margin:.3rem 0 .1rem;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1rem;line-height:1.45;color:var(--ink)}
+.pl-form{padding:0 .75rem .5rem 2.15rem} /* under the words, past the disclosure mark */
+.pl-why{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.5rem}
+.pl-lead{font-size:.875rem;color:var(--ink-soft);margin-right:.15rem}
+.pl-line{display:flex;gap:.5rem;align-items:flex-end}
+.pl-acts{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:0 .75rem .7rem 2.15rem}
+.pl-acts .pl-del,.pl-selrow .pl-del{margin-left:auto} /* Delete sits apart from the rest; its Undo is the toast and Removed */
+.pl-selbar{position:sticky;top:var(--top-h,3.3rem);z-index:2;margin:.6rem 0 .6rem;padding:.5rem .6rem;border:1px solid var(--ink);border-radius:.5rem;background:var(--surface)}
+.pl-selrow{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.pl-selrow+.pl-selrow{margin-top:.4rem}
+.pl-selrow .pl-k{margin-right:auto}
+.pl-removed{margin-top:1rem}
+.pl-removed>summary .turn{display:inline-flex;margin-right:.3rem;color:var(--ink-soft);transition:transform .12s}
+.pl-removed>summary .turn svg.i{width:1rem;height:1rem}
+.pl-removed[open]>summary .turn{transform:rotate(90deg)}
+.pl-was{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.4rem 0;border-bottom:1px solid var(--rule-soft);font-size:.875rem;overflow-wrap:anywhere}
+.pl-was .row-meta{margin-top:.1rem}
+.pl-route{margin-top:1rem}
 /* ---- rows (the brief, the inbox, a card's sessions) ---- */
 .reg h2,.fold>summary{font-family:var(--serif);font-weight:500;font-size:1.25rem;margin:1rem 0 .2rem;display:flex;align-items:baseline;gap:.5rem}
 .fold>summary{cursor:pointer;min-height:2.75rem;align-items:center;color:var(--ink-soft)}
@@ -259,7 +302,7 @@ body.finding{overflow:hidden}
   #nav-open{display:none}
   main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
   body[data-lens="map"] #lens-map,body[data-lens="board"] #lens-map{display:flex;flex:1 1 auto;min-height:0}
-  body[data-lens="inbox"] #inbox,body[data-lens="board"] #board,body[data-lens="approvals"] #approvals{flex:1 1 auto;overflow-y:auto;width:100%}
+  body[data-lens="inbox"] #inbox,body[data-lens="board"] #board,body[data-lens="approvals"] #approvals,body[data-lens="pile"] #pile{flex:1 1 auto;overflow-y:auto;width:100%}
   body.hybrid[data-lens="map"] #brief,body.hybrid[data-lens="board"] #brief{width:22rem;flex:none;border-bottom:0;border-right:1px solid var(--rule);overflow-y:auto;padding:.4rem .9rem}
   .stage{flex:1 1 auto;min-width:0;min-height:0}
   .mapbox{flex:1 1 auto;height:auto;min-height:0}
@@ -312,9 +355,9 @@ body .undo-toast-region{--undo-toast-bg:var(--ink);--undo-toast-fg:var(--ground)
 
 /* The chip row scrolls: an end fades where more lies beyond it, and it stops short of the clock. */
 .boxes{margin-right:.25rem}
-.boxes.fade-end{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 1.75rem),transparent)}
-.boxes.fade-start{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 1.75rem),transparent)}
-.boxes.fade-start.fade-end{-webkit-mask-image:linear-gradient(to right,transparent,#000 1.75rem,#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(to right,transparent,#000 1.75rem,#000 calc(100% - 1.75rem),transparent)}
+.boxes.fade-end,.seg.fade-end{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 1.75rem),transparent)}
+.boxes.fade-start,.seg.fade-start{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 1.75rem),transparent)}
+.boxes.fade-start.fade-end,.seg.fade-start.fade-end{-webkit-mask-image:linear-gradient(to right,transparent,#000 1.75rem,#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(to right,transparent,#000 1.75rem,#000 calc(100% - 1.75rem),transparent)}
 /* Several at once, in a label's own list: the list is ticked, then one action takes them all. */
 .lane-head{display:flex;align-items:center;gap:.5rem}
 .lane-head h2{flex:1 1 auto;min-width:0}

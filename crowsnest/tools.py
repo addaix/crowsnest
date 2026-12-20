@@ -3271,6 +3271,7 @@ def relations_page(
         console=console,
         asks=_ask_marks(rows, config=config, store=store),
         reference=ITEM_COMMAND,
+        pile=settings.pile,
     )
     return {
         "html": html,
