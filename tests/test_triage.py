@@ -856,6 +856,8 @@ def test_a_real_hand_off_still_reads_as_done(text):
         "done — no open PRs left",
         "done — no PRs open; nothing needed from you",
         "done — merged; no manual step for the user.",
+        "done — PR #12 auto-merged, CI green; no PRs open",
+        "done — fixed the save dialog and the status bar; no open PRs left",
         "done — no PRs open - all merged",
         "done — no open PRs left (all merged)",
         "done — no follow-up needed",

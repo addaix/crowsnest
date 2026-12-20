@@ -500,9 +500,10 @@ _UNSAID = re.compile(
     r"|fixing|i'm|i'll|mine|held|blocks|tomorrow"
     # an exception after an all-clear, and a wait the all-clear used to hide (#656's
     # review): "no open PRs left, apart from #44", "no PRs open; #12 awaits review"
-    r"|apart from|other than|aside|besides|excluding|bar|save"
-    r"|awaits?|queued|in (?:the|a) queue|merge queue|auto-?merg\w*|merging|on hold|to come|rejected"
-    r"|decides?|approves?|must|follow up|going)\b"
+    r"|apart from|other than|aside|besides|excluding"
+    r"|(?:bar|save)(?=[ \t]+(?:#|the|one|a|an|for)\b)"
+    r"|awaits?|queued|in (?:the|a) queue|merge queue|auto-?merg(?:e|ing)|merging|on hold"
+    r"|to come|rejected|decides?|approves?|must|follow up|going)\b"
 )
 
 #: "No" or "nothing" in front of a word answers it: "no open PRs", "nothing pending",
