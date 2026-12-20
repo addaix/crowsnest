@@ -3890,8 +3890,8 @@ def guard_tick(*, home: str | None = None) -> str:
     gone = out.get("vanished") or {}
     if gone.get("lost"):
         lines.append(
-            f"  {len(gone['lost'])} of {gone.get('seen')} sessions vanished since the last "
-            "tick, not closed by crowsnest:"
+            f"  {gone.get('gone')} of {gone.get('seen')} sessions seen in the last 30 "
+            "minutes vanished (killed, not closed by crowsnest); not told before:"
         )
         lines += [
             f"    {row['name'] or row['session_id']}: {row['resume']}"

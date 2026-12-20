@@ -28,6 +28,7 @@ def _s(i: int) -> LiveSession:
 
 
 def _tick(tmp_path, sessions, *, closed=(), pushes=None, now=1000.0, **kw):
+    kw.setdefault("left", lambda row: True)  # every gone session was killed
     return vanished.check(
         sessions,
         state_path=tmp_path / "seen.json",
@@ -57,6 +58,82 @@ def test_a_collapse_names_every_lost_session_and_pushes_once(tmp_path):
         again = _tick(tmp_path, all_six[:1], pushes=pushes, now=later)
         assert "lost" not in again
     assert len(pushes) == 1  # said once
+
+
+def test_sessions_that_exited_cleanly_are_not_gone(tmp_path):
+    pushes: list = []
+    six = [_s(i) for i in range(6)]
+    _tick(tmp_path, six, pushes=pushes)
+    got = _tick(tmp_path, six[:1], pushes=pushes, left=lambda row: False, now=1300.0)
+    assert got["gone"] == 0 and got["seen"] == 1 and pushes == []
+
+
+def test_the_registry_file_left_behind_is_the_evidence(tmp_path):
+    home = tmp_path / "home"
+    (home / "sessions").mkdir(parents=True)
+    row = {
+        "transcript": str(home / "projects" / "p" / "sid-7.jsonl"),
+        "pid": 7,
+        "session_id": "sid-7",
+    }
+    assert vanished.registry_left(row) is False  # removed: a clean exit
+    (home / "sessions" / "7.json").write_text(json.dumps({"sessionId": "sid-7"}))
+    assert vanished.registry_left(row) is True  # left by a killed process
+    (home / "sessions" / "7.json").write_text(json.dumps({"sessionId": "other"}))
+    assert vanished.registry_left(row) is False  # the pid's file is another session's
+
+
+def test_a_push_that_failed_is_tried_at_the_next_tick(tmp_path):
+    sent = []
+    six = [_s(i) for i in range(6)]
+    _tick(tmp_path, six)
+
+    def flaky(title, body):
+        sent.append(title)
+        return len(sent) > 1
+
+    def tick(at):
+        return vanished.check(
+            six[:1],
+            state_path=tmp_path / "seen.json",
+            left=lambda r: True,
+            closed=lambda s: (),
+            resume_of=lambda r: "x",
+            notify=flaky,
+            now=at,
+        )
+
+    first, second, third = tick(1300.0), tick(1600.0), tick(1900.0)
+    assert first["pushed"] is False and second["pushed"] is True
+    assert "lost" not in third and len(sent) == 2
+
+
+def test_after_a_push_one_more_loss_waits_for_a_collapse_of_its_own(tmp_path):
+    pushes: list = []
+    ten = [_s(i) for i in range(10)]
+    _tick(tmp_path, ten, pushes=pushes, now=0.0)
+    _tick(tmp_path, ten[:4], pushes=pushes, now=300.0)  # 6 of 10: pushed
+    for at, left in ((600.0, 3), (900.0, 2)):
+        _tick(tmp_path, ten[:left], pushes=pushes, now=at)
+    assert len(pushes) == 1
+
+
+def test_odd_saved_rows_are_dropped_not_trusted(tmp_path):
+    (tmp_path / "seen.json").write_text(
+        json.dumps(
+            {
+                "at": 1000.0,
+                "window": {
+                    "inf": {"last_seen": "inf", "gone": True},
+                    "ahead": {"last_seen": 9e9, "gone": True},
+                    "str": {"last_seen": 1000.0, "gone": "no", "transcript": ""},
+                    "list": [1, 2],
+                },
+            }
+        )
+    )
+    got = _tick(tmp_path, [], now=1000.0, homes=[])
+    assert got == {"seen": 1, "now": 0, "gone": 0}
 
 
 def test_a_collapse_over_several_ticks_is_still_one(tmp_path):
@@ -188,13 +265,14 @@ def test_the_tick_line_names_each_vanished_session(monkeypatch):
     out = {"at": "t", "sessions": 1, "cap": 0, "mode": "off", "memory": {}}
     out |= {
         "oom": {"set": [], "errors": []},
-        "vanished": {"seen": 6, "now": 1, "lost": lost},
+        "vanished": {"seen": 6, "now": 1, "gone": 5, "lost": lost},
     }
     monkeypatch.setattr(cli.tools, "guard_tick", lambda **k: out)
     monkeypatch.setattr(cli._os, "nice", lambda steps: 0, raising=False)
     said = cli.guard_tick().splitlines()
     assert (
-        "  1 of 6 sessions vanished since the last tick, not closed by crowsnest:" in said
+        "  5 of 6 sessions seen in the last 30 minutes vanished (killed, not closed by "
+        "crowsnest); not told before:" in said
     )
     assert "    w1: claude --resume sid-1" in said
 
@@ -208,6 +286,7 @@ def test_the_guard_tick_counts_and_pushes_through_notify(tmp_path, monkeypatch):
         guard, "notify", lambda url, t, b, **k: pushes.append((t, k)) or True
     )
     settings = GuardSettings(notify="https://example.invalid/topic")
+    monkeypatch.setattr(vanished, "registry_left", lambda row: True)
     assert guard._vanished(settings, [_s(i) for i in range(5)])["gone"] == 0
     got = guard._vanished(settings, [], homes=["/h/.claude"])
     assert len(got["lost"]) == 5 and got["pushed"] is True
