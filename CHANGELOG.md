@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.362] - 2026-12-20
+
+- archivable: a no in front of a state word or a person owed nothing answers it ([#657](https://github.com/addaix/crowsnest/pull/657))
+
 ## [0.0.361] - 2026-12-17
 
 - roster: reuse archive-mark answers from unchanged transcripts; one guard tick at a time, niced ([#640](https://github.com/addaix/crowsnest/pull/640))
