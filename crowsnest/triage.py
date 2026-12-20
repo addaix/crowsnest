@@ -531,29 +531,48 @@ _HANDED_OFF = re.compile(
 #: One item of a negated list: a word or two, never a word that brings a remainder back.
 _ITEM = r"(?!(?:yet|still|until|only|but|except|though)\b)[\w'#/-]+"
 
-#: A word of one negated noun phrase: an item that does not join a second clause on, so
-#: "no tests and PR open" is two clauses and the "no" answers only the first.
-_WORD = rf"(?!(?:and|or|nor|with|while|so|then|now)\b){_ITEM}"
+#: What a finished session says it has none of: its own PRs, branches, worktrees,
+#: changes, steps or asks. A closed list on purpose (#656's review): "no tokens left", "no
+#: time remaining" and "PR No 12 open" are not answers, and an open-ended phrase let a
+#: "no" reach across a clause ("no merge as CI pending").
+_NOTHING_NOUN = (
+    r"(?:(?:further|more|other)[ \t]+)?(?:open[ \t]+)?(?:prs?|pull[ \t]+requests?|branch(?:es)?|worktrees?|issues?"
+    r"|changes?|commits?|stash(?:es)?|edits?|manual(?:[ \t-]+(?:steps?|tasks?))?"
+    r"|follow-?ups?|actions?|asks?|questions?|blockers?|tasks?|steps?|work)"
+    r"(?:[ \t]+(?:of[ \t]+)?mine)?"
+)
 
-#: "No" in front of one noun phrase that ends its clause on a state word answers the
-#: state: "no PRs open", "no open PRs left", "no branch/worktree/open PR left" (#656).
-#: Up to three words between, none of them one that brings a remainder back or joins
-#: another clause, and nothing after the state word but the end of the clause: "no PR
-#: open but CI running" still reads as running. "No one" is a person, not an answer.
+#: A list of those nouns: "PRs/worktrees", "branch, worktree or open PR", "PRs and
+#: branches". Joined on one line only, so a "no" on one bullet never reaches the next.
+_NOTHING_LIST = (
+    rf"{_NOTHING_NOUN}(?:(?:[ \t]*/[ \t]*|,[ \t]*|,?[ \t]+(?:or|and|nor)[ \t]+)"
+    rf"{_NOTHING_NOUN})*"
+)
+
+#: A negator that is a word of its own: not the "no" of "yes/no", "go/no-go" or "no-op".
+_NEGATOR = r"(?<![/\w-])(?:no|nothing|none|zero)(?![/-])"
+
+#: Where the clause must end for the "no" to answer it: punctuation, a dash, the end of
+#: the line, or an aside in brackets. "no PR open but CI running" goes on, and reads so.
+_CLAUSE_ENDS = r"(?=[ \t]*(?:[.,;:)!—–…(]|[ \t]-[ \t]|$|\n))"
+
+#: "No" in front of a list of :data:`_NOTHING_NOUN` that ends its clause on a state
+#: word answers the state: "no PRs open", "no open PRs/worktrees left", "no branch/
+#: worktree/open PR left", "no follow-up needed" (#656).
 _ANSWERED_ALONE = re.compile(
-    rf"(?i)\b(?:no|nothing|none|zero)\s+(?!one\b)(?:{_WORD}\s+){{1,3}}?"
-    r"(?:left|remaining|open|outstanding|pending|waiting|unmerged|unlanded|uncommitted"
-    r"|unpushed)(?=\s*(?:[.,;:)!—–]|$))"
+    rf"(?im){_NEGATOR}[ \t]+{_NOTHING_LIST}[ \t]+(?:(?:is|are)[ \t]+)?"
+    r"(?:left(?:[ \t]+behind)?|remain(?:s|ing)?|open|outstanding|pending|unmerged"
+    rf"|unlanded|uncommitted|unpushed|needed|required){_CLAUSE_ENDS}"
 )
 
 #: "Nothing owed to the owner", "no manual step for the user", "nothing needed from
-#: you": a "no" that says nothing is owed a person answers the person (#656). The person
-#: must follow "for", or a word saying something is owed and its preposition: "no reply
-#: from the owner" is a wait, and still reads as one.
+#: you": a "no" that says nothing is owed a person answers the person (#656), when the
+#: clause ends there. Only owing words: "no reply from the owner", "no PR merged waiting
+#: on the owner" and "no merge for the owner to approve" are waits, and read as ones.
 _ANSWERED_FOR = re.compile(
-    rf"(?i)\b(?:no|nothing|none|zero)\s+(?!one\b)(?:{_WORD}\s+){{0,2}}?"
-    r"(?:(?:owed|owing|due|asked|needed|required|left|outstanding|pending|expected"
-    r"|waiting)\s+(?:to|for|of|from|on|by)|for)\s+(?:the (?:user|owner)|you|thor)\b(?!['\u2019]s)"
+    rf"(?im){_NEGATOR}(?:[ \t]+{_NOTHING_LIST})?[ \t]+"
+    r"(?:(?:owed|due|needed|required|left)[ \t]+(?:to|for|from|of)|for)[ \t]+"
+    rf"(?:the[ \t]+(?:user|owner)|you|thor)(?!['’]s){_CLAUSE_ENDS}"
 )
 
 #: "No" in front of a *list* answers every item in it: "no branch, worktree or open PR of

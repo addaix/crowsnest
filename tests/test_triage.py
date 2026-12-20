@@ -856,6 +856,10 @@ def test_a_real_hand_off_still_reads_as_done(text):
         "done — no open PRs left",
         "done — no PRs open; nothing needed from you",
         "done — merged; no manual step for the user.",
+        "done — no PRs open - all merged",
+        "done — no open PRs left (all merged)",
+        "done — no follow-up needed",
+        "done — no PRs are open",
     ],
 )
 def test_a_no_answers_a_state_word_or_a_person_it_owes_nothing(state):
@@ -875,6 +879,20 @@ def test_a_no_answers_a_state_word_or_a_person_it_owes_nothing(state):
         "done — nothing owed to the owner; PR #3 open",
         "done — no reply for the owner yet",
         "done — no time for the owner's review",
+        # #656's review: a "no" must not reach the next bullet, the next clause, a
+        # "yes/no", a "No 12", a resource that ran out, or a wait on a person.
+        "done\n- no regressions\n- #9 open",
+        "done — no merge as CI pending",
+        "done — no deploy because #9 open",
+        "done — nothing merged PR left open",
+        "done — a yes/no decision pending",
+        "done — go/no go decision pending for the owner",
+        "done — PR No 12 open",
+        "done — no tokens left",
+        "done — no time remaining",
+        "done — no merge for the owner to approve",
+        "done — no PR merged waiting on the owner",
+        "done — no word from you pending",
     ],
 )
 def test_a_no_answers_only_its_own_phrase(text):
