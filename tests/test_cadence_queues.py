@@ -204,6 +204,34 @@ def test_located_reads_where_a_lander_runs_off_the_repository():
     stale = (T0 - timedelta(hours=lander.STALE_AFTER_HOURS + 1)).isoformat()
     assert where(**{**twb, lander.HEARTBEAT_VARIABLE: stale})["where"] == "absent"
     assert where(**{lander.SWITCH_VARIABLE: "on"})["where"] == "absent"
+    # Moved from this box to a crowsnest older than #635: it beats, but names no box.
+    older = {**on, lander.HOST_VARIABLE: f"iqb {(T0 - timedelta(hours=1)).isoformat()}"}
+    assert where(**older)["where"] == "elsewhere"
+    assert where(**older)["host"] == ""
+    # A repository the token cannot read answers "not found" for every variable.
+    assert where()["where"] == "unknown"
+
+
+class _AllVars(_Vars):
+    """A forge that reads every variable in one call, as GhForge does."""
+
+    def variable(self, name):
+        raise AssertionError("one call, not one per variable")
+
+    def variables(self):
+        return self.values
+
+
+def test_located_reads_every_variable_in_one_call_when_the_forge_can():
+    from crowsnest import lander
+
+    found = lander.located(
+        "o/app",
+        forge=_AllVars(**{lander.SWITCH_VARIABLE: "off"}),
+        host="iqb",
+        now=T0,
+    )
+    assert found["where"] == "off"
 
 
 def test_queue_asks_the_repository_only_about_a_lander_that_is_not_this_boxs(tmp_path):
@@ -248,6 +276,39 @@ def test_queue_asks_the_repository_only_about_a_lander_that_is_not_this_boxs(tmp
     assert "where it runs is unknown (gh: HTTP 502)" in line(docs["lander-o-broken"])
     assert "located" not in docs["lander-o-mine"]
     assert "located" not in docs["cadence-deploy"]
+
+
+def test_queue_lists_a_lander_of_this_box_that_never_wrote_a_status(tmp_path):
+    """#655: a [lander] table here and a paused job: queue lists it, and where it runs."""
+    from crowsnest import tools
+
+    def locate(repo):
+        return {"where": "here", "host": "iqb", "last_tick": "T9"}
+
+    (doc,) = tools.queue(locate=locate, local_repos=lambda: ["o/quiet"])
+    assert doc["name"] == "lander-o-quiet" and doc["stopped"]
+    assert line(doc) == "lander-o-quiet: STOPPED; its heartbeat says T9"
+    assert tools.queue(locate=False, local_repos=lambda: ["o/quiet"]) == []
+
+
+def test_queue_gives_the_repositories_a_deadline_in_all(tmp_path):
+    import threading
+
+    from crowsnest import tools
+
+    write_status("lander-o-slow", {"kind": "lander", "repo": "o/slow", "running": False})
+    release = threading.Event()
+
+    def slow(repo):
+        release.wait(5)
+        return {"where": "here"}
+
+    try:
+        (doc,) = tools.queue(locate=slow, local_repos=lambda: [], deadline_s=0.1)
+    finally:
+        release.set()
+    assert doc["located_error"] == "not read within 0.1 s"
+    assert "located" not in doc
 
 
 def test_queue_with_a_broken_config_asks_about_every_lander(tmp_path):

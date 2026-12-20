@@ -5378,11 +5378,16 @@ def lander_switch(repo: str, on: bool) -> dict:
     return _lander.switch(repo, on)
 
 
+#: How long ``crowsnest queue`` waits, in all, for the repositories' lander variables.
+QUEUE_LOCATE_S = 30.0
+
+
 def queue(
     name: str = "",
     *,
-    locate: Callable[[str], Mapping] | None = None,
+    locate: Callable[[str], Mapping] | bool | None = None,
     local_repos: Callable[[], Iterable[str]] | None = None,
+    deadline_s: float = QUEUE_LOCATE_S,
 ) -> list[dict]:
     """Every lander's and cadence's status document (#201), each with ``stopped``.
 
@@ -5391,30 +5396,64 @@ def queue(
     repository has no ``[lander]`` table on this box, gets ``located``: where the
     repository's own variables say it runs (``locate``, default
     :func:`crowsnest.lander.located`; ``local_repos``, default
-    :func:`crowsnest.config.lander_repos`). A failed read is ``located_error``, and the
-    document is otherwise as it was. A current lander of this box costs no forge call.
+    :func:`crowsnest.config.lander_repos`). A ``[lander]`` repository with no status file
+    at all is listed too, as stopped (``state: no status``). The reads run side by side
+    and are given ``deadline_s`` in all; one that fails or is late is ``located_error``,
+    and the document is otherwise as it was. A current lander of this box costs no forge
+    call. ``locate=False`` reads nothing (``crowsnest queue --offline``).
     """
+    from concurrent.futures import ThreadPoolExecutor, wait
+
     from crowsnest.queues import read_all
 
     docs = read_all(name)
-    landers = [d for d in docs if d.get("kind") == "lander" and d.get("repo")]
-    if not landers:
+    if locate is False:
         return docs
-    if locate is None:
-        from crowsnest.lander import located as locate
     if local_repos is None:
         from crowsnest.config import lander_repos as local_repos
     try:
         mine = set(local_repos())
     except (OSError, ValueError):
         mine = set()  # an unreadable config: ask the repository about every lander
-    for doc in landers:
-        if not doc.get("stopped") and doc["repo"] in mine:
-            continue
-        try:
-            doc["located"] = dict(locate(doc["repo"]))
-        except Exception as exc:  # noqa: BLE001 -- one repository must not hide the rest
-            doc["located_error"] = str(exc)[:300]
+    if not name:
+        from crowsnest.lander import queue_name
+
+        listed = {d.get("repo") for d in docs if d.get("kind") == "lander"}
+        docs += [
+            {
+                "name": queue_name(repo),
+                "kind": "lander",
+                "repo": repo,
+                "state": "no status",
+                "stopped": True,
+            }
+            for repo in sorted(mine - listed)
+        ]
+        docs.sort(key=lambda d: str(d.get("name")))
+    asked = [
+        d
+        for d in docs
+        if d.get("kind") == "lander"
+        and d.get("repo")
+        and (d.get("stopped") or d["repo"] not in mine)
+    ]
+    if not asked:
+        return docs
+    if locate is None:
+        from crowsnest.lander import located as locate
+    pool = ThreadPoolExecutor(max_workers=min(8, len(asked)))
+    try:
+        futures = {pool.submit(locate, d["repo"]): d for d in asked}
+        wait(futures, timeout=deadline_s)
+        for future, doc in futures.items():
+            if not future.done():
+                doc["located_error"] = f"not read within {deadline_s:g} s"
+            elif future.exception() is not None:
+                doc["located_error"] = str(future.exception())[:300]
+            else:
+                doc["located"] = dict(future.result())
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
     return docs
 
 

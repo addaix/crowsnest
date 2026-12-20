@@ -173,6 +173,10 @@ def line(doc: Mapping) -> str:
     found = doc.get("located") or {}
     if found.get("where") == "absent":
         out += f"; no tick on any box since {found.get('last_tick') or 'ever'}"
+    elif found.get("where") == "here" and found.get("last_tick"):
+        out += f"; its heartbeat says {found['last_tick']}"
+    elif found.get("where") == "unknown":
+        out += "; the repository's lander variables are unset or unreadable"
     elif doc.get("located_error"):
         out += f"; where it runs is unknown ({doc['located_error']})"
     return out
