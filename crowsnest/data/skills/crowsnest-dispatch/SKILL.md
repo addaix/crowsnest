@@ -155,10 +155,10 @@ Six parts, in this order, and nothing else:
 
    ```
    Private sources: <path or title of each non-public source the request or the brief names>
-   Make anything public in this work (fixtures, examples, docs text, screenshots) invented and unrelated to those sources.
+   Make anything public in this work (fixtures, examples, docs text, screenshots) invented and unrelated to those sources, and never name them in code, commits, PR text or issues.
    ```
 
-   A fixture typed by hand while such a source is open is derived from it, and to its author it reads as "an example I made up". The `landing-a-branch` skill reads this line: a public diff that touches tests, fixtures, examples, docs or images then goes to its privacy-legal reviewer, with those sources named (#634). The line itself stays private: never in anything public (code, comments, tests, fixtures, docs, commits, PR text, issues). When a private example above comes from such a source, both rules apply.
+   A fixture typed by hand while such a source is open is derived from it, and to its author it reads as "an example I made up". The `landing-a-branch` skill reads this line: a public diff that touches tests, fixtures, examples, docs, a README, docstrings or images then goes to its privacy-legal reviewer, with those sources named (#634). The line itself stays private: never in anything public (code, comments, tests, fixtures, docs, commits, PR text, issues). When a private example above comes from such a source, both rules apply.
 5. **The reply contract**, verbatim:
 
    > Reply in at most five lines. Anything longer goes in your ledger
