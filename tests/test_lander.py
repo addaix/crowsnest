@@ -1386,6 +1386,67 @@ def test_a_load_that_rises_during_the_tick_stops_it_before_its_next_gate_run(
         assert mine  # the stopped tick let go of its lock
 
 
+def test_a_deferred_batch_is_told_once_per_head_on_its_prs(world, tmp_path):
+    """#607: a gate put off is said on each PR, with the step and since when, once."""
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    forge.add_pr(2, "f2", world.branch("f2", {"b.txt": "two\n"}))
+    loaded = settings(world, max_load=40.0)
+
+    def tick():
+        loads = iter([10.0] + [100.0] * 50)
+        return run_tick(
+            world, forge, tmp_path, load=lambda: next(loads), settings=loaded
+        )[0]
+
+    def said(n):
+        return [c for c in forge.comments_[n] if "put off" in c]
+
+    out = tick()
+    assert out["state"] == "waiting", out
+    for n in (1, 2):
+        assert len(said(n)) == 1, forge.comments_[n]
+        assert "rose to 100" in said(n)[0] and "load to fall under 40" in said(n)[0]
+    assert [r["id"] for r in out["deferred"]] == ["#1", "#2"]
+    tick()  # still loaded: nothing said again
+    assert len(said(1)) == len(said(2)) == 1
+    forge.prs[1]["headRefOid"] = world.branch("f1b", {"a.txt": "one more\n"})
+    tick()  # a new head is told again, the other is not
+    assert len(said(1)) == 2 and len(said(2)) == 1
+
+
+def test_a_comment_that_fails_on_a_deferral_is_tried_next_tick(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    real = forge.comment
+    forge.comment = lambda n, body: (_ for _ in ()).throw(lander.LanderError("down"))
+    loads = iter([10.0] + [100.0] * 50)
+    out, _ = run_tick(
+        world, forge, tmp_path, load=lambda: next(loads),
+        settings=settings(world, max_load=40.0),
+    )  # fmt: skip
+    assert out["state"] == "waiting" and out["deferred"][0]["comment_error"] == "down"
+    forge.comment = real
+    loads = iter([10.0] + [100.0] * 50)
+    run_tick(
+        world, forge, tmp_path, load=lambda: next(loads),
+        settings=settings(world, max_load=40.0),
+    )  # fmt: skip
+    assert len([c for c in forge.comments_[1] if "put off" in c]) == 1
+
+
+def test_rebased_tree_says_why_the_merged_tree_could_not_be_built(world):
+    """#607 point 3: a reuse worktree that is not one is said, not hidden."""
+    base = world.main()
+    head = world.branch("f9", {"z.txt": "z\n"})
+    sh(world.checkout, "fetch", "-q", "origin")
+    tree, why = lander.rebased_tree(
+        str(world.checkout), old=base, new=base, heads=[("#9", head)],
+        validate=lambda wt: None, worktree="/nonexistent/reuse",
+    )  # fmt: skip
+    assert tree == "" and "is not a git worktree" in why, why
+
+
 def test_a_tick_past_its_time_starts_no_more_gate_runs(world, tmp_path):
     forge = FakeForge(world)
     forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
