@@ -46,6 +46,7 @@ import json
 import re
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -194,6 +195,9 @@ def selected(
     lookouts = frozenset(mute_lookouts)
     skipped = frozenset(i for i in skip_ids if i)
     for event in stream:
+        if isinstance(event, TickEnd):
+            yield event  # not an event: where the stream stands
+            continue
         if kinds is not None and event.get("kind") not in kinds:
             continue
         if event.get("session_id") in skipped:
@@ -602,11 +606,6 @@ def attention_wakes(
     return found
 
 
-#: How long ``crowsnest watch --once`` gathers lines after the first, so a burst (a
-#: session's `waiting` and its hook's `needs-you`, a reboot's exits) is one wake (#627).
-DFLT_GATHER = 2.0
-
-
 def read_patterns(path: str | Path) -> tuple[str, ...]:
     """The patterns of a pattern file: one ``re`` per line, blank lines and lines
     starting with ``#`` skipped. Raises ``ValueError`` naming a pattern that does not
@@ -655,59 +654,94 @@ def line_filter(
     return passes
 
 
-def first_burst(
-    lines: Iterable[str],
-    *,
-    gather: float = DFLT_GATHER,
-    clock: Callable[[], float] = time.monotonic,
-) -> list[str]:
-    """The first line of ``lines`` and every other that arrives within ``gather``
-    seconds of it (#627): ``crowsnest watch --once`` prints them and exits, so a lookout
-    running it in the background wakes once per burst, with no Monitor to re-arm.
+#: A ``--once`` cursor older than this is not resumed (#627): a lookout away a day is not
+#: handed a day of lines at once, and starts from a fresh baseline as ``watch`` always did.
+CURSOR_MAX_AGE_S = 24 * 3600
 
-    ``lines`` is read on a daemon thread: the stream blocks between ticks, and the
-    gathering window must end on time. ``[]`` when ``lines`` ends before any line. An
-    error raised by ``lines`` before the first line is raised here, so ``--once`` exits
-    non-zero on it; one raised while a burst is gathered ends the burst, which is
-    printed (the next run meets the error again).
+#: The cursor document's version; a cursor of another version is not resumed.
+CURSOR_VERSION = 1
 
-    >>> first_burst(iter(["a", "b"]), gather=0.5)
-    ['a', 'b']
-    >>> first_burst(iter([]), gather=0.1)
-    []
+
+@dataclass(frozen=True)
+class TickEnd:
+    """Where :func:`events` stands after a tick, yielded only with ``tick_ends``: every
+    event of the tick came before it, and ``state`` resumes the stream after them
+    (``events(resume=state)``), in this process or another (#627)."""
+
+    state: dict
+
+
+def cursor_path(key: str) -> Path:
+    """Where the ``--once`` cursor named ``key`` is kept: one JSON file under the data
+    dir's ``watch/cursors/``, its name made safe.
+
+    >>> cursor_path("a/b c").name
+    'a_b_c.json'
     """
-    import queue
-    import threading
+    from crowsnest.paths import data_dir
 
-    got: queue.Queue = queue.Queue()
-    done = object()
+    safe = re.sub(r"[^\w.-]", "_", key)[:120].strip(".") or "default"
+    return data_dir() / "watch" / "cursors" / f"{safe}.json"
 
-    def pump() -> None:
-        try:
-            for line in lines:
-                got.put(line)
-        except BaseException as exc:  # noqa: BLE001 -- handed to the caller's thread
-            got.put(exc)
-        finally:
-            got.put(done)
 
-    threading.Thread(target=pump, daemon=True).start()
-    first = got.get()
-    if first is done:
-        return []
-    if isinstance(first, BaseException):
-        raise first
-    burst = [first]
-    ends = clock() + gather
-    while (left := ends - clock()) > 0:
-        try:
-            line = got.get(timeout=left)
-        except queue.Empty:
-            break
-        if line is done or isinstance(line, BaseException):
-            break
-        burst.append(line)
-    return burst
+def read_cursor(
+    path: str | Path, *, max_age: float = CURSOR_MAX_AGE_S, now: float | None = None
+) -> dict | None:
+    """The cursor at ``path``, or ``None`` when there is none, it cannot be read, it is
+    of another version, or it is older than ``max_age`` seconds."""
+    try:
+        state = json.loads(Path(path).read_text(encoding="utf-8"))
+        at = float(state["at"])
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+    if not isinstance(state, dict) or state.get("v") != CURSOR_VERSION:
+        return None
+    if (time.time() if now is None else now) - at > max_age:
+        return None
+    return state
+
+
+def write_cursor(path: str | Path, state: Mapping) -> None:
+    """Keep ``state`` at ``path`` whole or not at all (a temporary file replaced into
+    place), readable by this user only."""
+    import os
+
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as out:
+        json.dump(state, out)
+    os.replace(temp, target)
+
+
+def _cursor_state(
+    *, position: Position, before: Mapping[str, LiveSession], announced, woken
+) -> dict:
+    return {
+        "v": CURSOR_VERSION,
+        "at": time.time(),
+        "position": list(position),
+        "before": {sid: asdict(s) for sid, s in before.items()},
+        "announced": sorted(announced),
+        "woken": sorted(woken),
+    }
+
+
+def _resumed(state: Mapping) -> tuple[Position, dict, set, set] | None:
+    """``(position, before, announced, woken)`` from a cursor, ``None`` when it does not
+    read as one."""
+    try:
+        ino, offset = state["position"]
+        before = {sid: LiveSession(**row) for sid, row in state["before"].items()}
+        return (
+            (int(ino), int(offset)),
+            before,
+            {str(x) for x in state.get("announced", ())},
+            {str(x) for x in state.get("woken", ())},
+        )
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
 
 
 def events(
@@ -722,6 +756,8 @@ def events(
     config: str | Path | None = None,
     attention_store: MutableMapping[str, dict] | None = None,
     row_context=None,
+    resume: Mapping | None = None,
+    tick_ends: bool = False,
 ) -> Iterator[dict]:
     """Yield one dict per change, forever -- or for ``ticks`` snapshots when given.
 
@@ -735,18 +771,30 @@ def events(
     its end: a monitor that starts up is not told about forty sessions that were already
     there, nor about yesterday's events. ``sleep`` and ``ticks`` exist so a test can drive
     the loop; nothing else should pass them.
+
+    ``resume`` (a :class:`TickEnd`'s ``state``, kept by :func:`write_cursor`) starts where
+    an earlier stream stopped instead (#627): its snapshot is the baseline and the hook
+    log is read from its position, so what changed in between is told, and an item it
+    already woke for is not woken again. One that does not read as a cursor is a fresh
+    start. ``tick_ends`` yields a :class:`TickEnd` after each tick's events.
     """
     from crowsnest.rows import dflt_row_context
 
     log = _events_path(events_path)
     ctx = dflt_row_context(config=config) if row_context is None else row_context
-    before = snapshot(home=home, is_alive=is_alive, all_homes=all_homes, config=config)
-    position = tail_position(log)
-    woken: set[str] = set()
-    taken = 0
     # Sessions whose current wait already has a line: the registry's `waiting` and the
     # hook's `needs-you` describe one episode, seconds apart, and one line is enough (#141).
     announced: set[str] = set()
+    woken: set[str] = set()
+    found = _resumed(resume) if resume else None
+    if found is None:
+        before = snapshot(
+            home=home, is_alive=is_alive, all_homes=all_homes, config=config
+        )
+        position = tail_position(log)
+    else:
+        position, before, announced, woken = found
+    taken = 0
     while ticks is None or taken < ticks:
         sleep(interval)
         records, position = tail_events(log, position)
@@ -787,3 +835,9 @@ def events(
         )
         before = after
         taken += 1
+        if tick_ends:
+            yield TickEnd(
+                _cursor_state(
+                    position=position, before=before, announced=announced, woken=woken
+                )
+            )

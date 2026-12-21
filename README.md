@@ -80,7 +80,7 @@ crowsnest note|undo <session>      a note to yourself; one step back
 crowsnest attention export|import  your attention records as JSON, last write wins
 crowsnest watch                    one line per change, forever (started, exited, idle, busy, waiting, error)
 crowsnest watch --kinds loud       only what needs you; --mute a,b drops sessions; [watch] in the config sets both
-crowsnest watch --once             exit 0 after the first line that passes (and a 2 s burst); --drop/--keep FILE filter lines
+crowsnest watch --once             exit 0 after the first tick with a line that passes, resuming from its cursor; --drop/--keep FILE filter lines
 crowsnest ledger [<session>]       one session's durable page, or all of them with ages
 crowsnest ledger <s> --link         its page on the [ledgers] mirror; --push sends them now, --stale lists the late
 crowsnest handoff --out FILE       the page a fresh watcher starts from: asks, sessions and their briefs, the watch filter

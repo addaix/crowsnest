@@ -938,6 +938,8 @@ def handoff(
         "watch": {
             "kinds": sorted(table.kinds) if table.kinds is not None else None,
             "mute": sorted(table.mute),
+            # only when set: the handoff's shape without them is what it was (#627)
+            **{k: list(v) for k, v in (("drop", table.drop), ("keep", table.keep)) if v},
         },
     }
 

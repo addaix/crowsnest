@@ -894,6 +894,11 @@ def _handoff_page(found: dict) -> str:
         "## Watch filter",
         f"- kinds: {', '.join(kinds) if kinds else 'all'}",
         f"- mute: {', '.join(mute) if mute else 'none'}",
+        *(
+            f"- {key}: {', '.join(f'`{p}`' for p in found['watch'][key])}"
+            for key in ("drop", "keep")
+            if found["watch"].get(key)
+        ),
         "",
         "Each session's ledger: `crowsnest ledger <name>`.",
     ]
@@ -2049,7 +2054,7 @@ def watch(
     include_self: bool = False,
     exclude_lookouts: bool = False,
     once: bool = False,
-    gather: float = _watch.DFLT_GATHER,
+    cursor: str = "",
     drop: str = "",
     keep: str = "",
 ):
@@ -2092,11 +2097,19 @@ def watch(
     `--keep` patterns are given a line must match one. They add to the config file's
     `[watch] drop` and `keep` lists.
 
-    `--once` exits 0 after the first line that passes, with every other that follows
-    within `--gather` seconds (default 2): run it in the background
-    (`run_in_background`), handle what it printed, and start it again. A lookout then
-    wakes once per event, with no Monitor to re-arm every 30 minutes and no wake for a
-    line it would drop (#627). It exits non-zero only on an error.
+    The patterns read the printed line: the Markdown one, the `--plain` one, or with
+    `--json` the JSON text.
+
+    `--once` exits 0 at the end of the first tick that printed a line (with every other
+    line of that tick): run it in the background (`run_in_background`), handle what it
+    printed, and start it again. A lookout then wakes once per event, with no Monitor to
+    re-arm every 30 minutes and no wake for a line it would drop (#627). It exits
+    non-zero only on an error. Nothing is lost between two runs: each keeps a cursor (the
+    hook log's position, the last snapshot, what it already woke for) after every tick,
+    and the next run starts from it, so a session that started waiting in between is
+    told. The cursor is the calling session's own (`--cursor NAME` names another; two
+    watchers must not share one), kept a day; without one, a run starts from a fresh
+    baseline, as `watch` always does.
 
     Without `--once` it is built for Claude Code's `Monitor` tool: each line becomes a
     notification in the watching session. Stop with Ctrl-C.
@@ -2122,27 +2135,32 @@ def watch(
         )
     except (OSError, ValueError) as exc:
         raise SystemExit(f"crowsnest watch: {exc}") from None
-    own = "" if include_self else _lineage.current_session(home=home)["session_id"]
+    me = _lineage.current_session(home=home)["session_id"]
+    own = "" if include_self else me
+    kept = _watch.cursor_path(cursor or me or "default") if once else None
     stream = _watch.events(
         interval=interval,
         home=home,
         all_homes=all_homes,
         row_context=_row_context(ledger_dir),
+        resume=_watch.read_cursor(kept) if once else None,
+        tick_ends=once,
     )
-    lines = (
-        line
-        for event in _watch.selected(
-            stream, kinds=picked, mute=muted, skip_ids=[own], mute_lookouts=lookouts
-        )
-        if passes(line := _json.dumps(event) if json else _watch.line(event, plain=plain))
+    picked_events = _watch.selected(
+        stream, kinds=picked, mute=muted, skip_ids=[own], mute_lookouts=lookouts
     )
     try:
-        if once:
-            for line in _watch.first_burst(lines, gather=gather):
+        printed = False
+        for event in picked_events:
+            if isinstance(event, _watch.TickEnd):
+                _watch.write_cursor(kept, event.state)
+                if printed:
+                    return
+                continue
+            line = _json.dumps(event) if json else _watch.line(event, plain=plain)
+            if passes(line):
                 print(line, flush=True)
-            return
-        for line in lines:
-            print(line, flush=True)
+                printed = True
     except KeyboardInterrupt:
         pass
 

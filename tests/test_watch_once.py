@@ -8,43 +8,6 @@ from crowsnest import watch as _watch
 from crowsnest.config import watch_settings
 
 
-def test_dropped_lines_do_not_end_the_watch_and_the_first_kept_one_does():
-    passes = _watch.line_filter(drop=[r"\*\*idle\*\*"], keep=[r"waiting|needs-you"])
-    stream = iter(
-        [
-            "**14:00** **a**: **idle**",
-            "**14:01** **b**: busy",
-            "**14:02** **c**: waiting (repo) — squash?",
-            "**14:03** **d**: needs-you",
-        ]
-    )
-    lines = (line for line in stream if passes(line))
-    assert _watch.first_burst(lines, gather=0.2) == [
-        "**14:02** **c**: waiting (repo) — squash?",
-        "**14:03** **d**: needs-you",
-    ]
-
-
-def test_a_burst_ends_after_its_window_even_if_the_stream_blocks():
-    def slow():
-        yield "first"
-        time.sleep(30)  # a stream blocks between ticks
-        yield "never"
-
-    began = time.monotonic()
-    assert _watch.first_burst(slow(), gather=0.2) == ["first"]
-    assert time.monotonic() - began < 5
-
-
-def test_a_line_after_the_window_waits_for_the_next_run():
-    def later():
-        yield "first"
-        time.sleep(0.6)
-        yield "next run"
-
-    assert _watch.first_burst(later(), gather=0.1) == ["first"]
-
-
 def test_pattern_files_skip_comments_and_refuse_a_bad_pattern(tmp_path):
     good = tmp_path / "drop.txt"
     good.write_text("# idle ones\n\n\\*\\*idle\\*\\*\n  busy  \n")
@@ -65,38 +28,116 @@ def test_the_watch_table_takes_drop_and_keep(tmp_path):
         watch_settings(path=config)
 
 
-def test_watch_once_prints_the_first_burst_and_exits(monkeypatch, capsys):
+# the cursor: nothing lost between two --once runs (#627's review)
+
+from fixtures import alive, demo_home, registry_record, write_registry
+
+
+def _run(home, log, *, resume=None, ticks=1):
+    """One --once run's stream: its events and the cursor it ends with."""
+    got, state = [], None
+    for item in _watch.events(
+        home=home,
+        is_alive=alive,
+        ticks=ticks,
+        sleep=lambda s: None,
+        events_path=log,
+        resume=resume,
+        tick_ends=True,
+    ):
+        if isinstance(item, _watch.TickEnd):
+            state = item.state
+        else:
+            got.append(item)
+    return got, state
+
+
+def test_a_wait_that_began_between_two_runs_is_told(tmp_path):
+    home, log = demo_home(tmp_path), tmp_path / "events.jsonl"
+    _, cursor = _run(home, log)
+    path = tmp_path / "cursor.json"
+    _watch.write_cursor(path, cursor)
+    # while the lookout handled the last line, a session started waiting
+    write_registry(
+        home,
+        registry_record(102, "s2", name="parser", status="waiting", waiting_for="ok?"),
+    )
+    got, _ = _run(home, log, resume=_watch.read_cursor(path))
+    assert [(e["kind"], e["name"]) for e in got] == [("waiting", "parser")]
+    # without the cursor it was the silent baseline, and lost
+    fresh, _ = _run(home, log)
+    assert fresh == []
+
+
+def test_a_hook_line_written_between_two_runs_is_read(tmp_path):
+    import json
+
+    home, log = demo_home(tmp_path), tmp_path / "events.jsonl"
+    log.write_text("")
+    _, cursor = _run(home, log)
+    with log.open("a") as out:
+        out.write(
+            json.dumps(
+                {
+                    "event": "notification",
+                    "notification_type": "permission_prompt",
+                    "at": "2026-01-05T12:00:00Z",
+                    "session_id": "s9",
+                    "name": "asker",
+                    "detail": "permission",
+                }
+            )
+            + "\n"
+        )
+    got, _ = _run(home, log, resume=cursor)
+    assert [e["kind"] for e in got] == ["needs-you"]
+
+
+def test_a_cursor_round_trips_and_ages_out(tmp_path):
+    home, log = demo_home(tmp_path), tmp_path / "events.jsonl"
+    _, cursor = _run(home, log)
+    path = tmp_path / "c.json"
+    _watch.write_cursor(path, cursor)
+    assert (path.stat().st_mode & 0o777) == 0o600
+    assert _watch.read_cursor(path) == cursor
+    later = cursor["at"] + _watch.CURSOR_MAX_AGE_S + 1
+    assert _watch.read_cursor(path, now=later) is None
+    path.write_text("{not json")
+    assert _watch.read_cursor(path) is None
+
+
+def test_a_cursor_that_does_not_read_is_a_fresh_start(tmp_path):
+    home, log = demo_home(tmp_path), tmp_path / "events.jsonl"
+    bad = {"v": _watch.CURSOR_VERSION, "at": time.time(), "position": "x", "before": 3}
+    got, state = _run(home, log, resume=bad)
+    assert got == [] and state["before"]
+
+
+def test_watch_once_prints_one_tick_and_keeps_the_cursor(monkeypatch, capsys, tmp_path):
     from crowsnest import __main__ as cli
 
-    def events(**_):
-        yield {"kind": "idle", "name": "a"}
-        yield {"kind": "waiting", "name": "b"}
-        time.sleep(30)
-        yield {"kind": "waiting", "name": "never"}
+    ticks = iter(
+        [
+            [{"kind": "idle", "name": "a"}],  # dropped: ends nothing
+            [{"kind": "waiting", "name": "b"}, {"kind": "error", "name": "c"}],
+            [{"kind": "waiting", "name": "never"}],
+        ]
+    )
+    seen = {}
 
+    def events(**kw):
+        seen["resume"] = kw.get("resume")
+        for n, batch in enumerate(ticks):
+            yield from batch
+            yield _watch.TickEnd({"v": _watch.CURSOR_VERSION, "at": time.time(), "n": n})
+
+    drop = tmp_path / "drop.txt"
+    drop.write_text("^idle\n")
     monkeypatch.setattr(_watch, "events", events)
     monkeypatch.setattr(
         _watch, "line", lambda event, plain=False: f"{event['kind']} {event['name']}"
     )
-    monkeypatch.setattr(_watch, "selected", lambda stream, **_: stream)
-    began = time.monotonic()
-    cli.watch(once=True, gather=0.2, include_self=True)
-    assert capsys.readouterr().out.splitlines() == ["idle a", "waiting b"]
-    assert time.monotonic() - began < 5
-
-
-def test_an_error_before_any_line_is_raised_not_an_empty_exit():
-    def broken():
-        raise OSError("no registry")
-        yield  # pragma: no cover
-
-    with pytest.raises(OSError, match="no registry"):
-        _watch.first_burst(broken(), gather=0.1)
-
-
-def test_an_error_during_the_burst_keeps_what_was_gathered():
-    def flaky():
-        yield "first"
-        raise OSError("later")
-
-    assert _watch.first_burst(flaky(), gather=0.3) == ["first"]
+    cli.watch(once=True, include_self=True, cursor="t", drop=str(drop))
+    assert capsys.readouterr().out.splitlines() == ["waiting b", "error c"]
+    assert seen["resume"] is None
+    assert _watch.read_cursor(_watch.cursor_path("t"))["n"] == 1

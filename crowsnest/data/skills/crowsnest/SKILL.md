@@ -154,9 +154,10 @@ that exits on it and has no deadline, and start it again each time it fires:
 Bash(run_in_background: true): crowsnest watch --once
 ```
 
-`--once` prints the first line that passes the filters, with every other that follows
-within two seconds (`--gather`), and exits 0: you wake once per burst, and never for a
-line it dropped. Do not use the `Monitor` tool for this stream: it expires at 30 minutes,
+`--once` prints the lines of the first tick that has one passing the filters, and exits 0:
+you wake once per burst, and never for a line it dropped. It keeps a cursor (yours, by
+your session id), so a session that starts waiting while you handle the last line is
+told by the next run, not lost. Do not use the `Monitor` tool for this stream: it expires at 30 minutes,
 every expiry is a turn, and every line it filters out still wakes you, so a day of re-arms
 fills the context with empty turns (#627). Start the next `--once` in the same turn that
 handles what it printed, before anything else.
