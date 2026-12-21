@@ -359,10 +359,24 @@ def _local_sessions(
     the OOM pass leave it off: a machine's memory is shared by every account on it.
     """
     seen: dict[int, LiveSession] = {}
+    names = _home_names(config)
     for root in _local_roots(home=home, config=config, only_home=only_home):
-        for s in live_sessions(home=root, is_alive=is_alive):
+        # each session names its home, so a list read across homes can say whose it is
+        # (#613): the `[[homes]]` name, else the folder's own
+        name = names.get(root) or root.name
+        for s in live_sessions(home=root, is_alive=is_alive, home_name=name):
             seen.setdefault(s.pid, s)
     return list(seen.values())
+
+
+def _home_names(config: str | Path | None) -> dict[Path, str]:
+    """``{resolved path: [[homes]] name}`` for the configured local homes; ``{}`` when
+    the config file cannot be read."""
+    try:
+        homes = configured_homes(path=config)
+    except ValueError:
+        return {}
+    return {Path(h.path).expanduser().resolve(): h.name for h in homes if not h.remote}
 
 
 def _local_roots(

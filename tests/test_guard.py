@@ -4482,3 +4482,10 @@ def test_a_finished_list_read_across_homes_names_each_rows_home():
     assert "  iq  mine" in page and "  tw  theirs" in page
     one = {**result, "plan": [_plan_row("s1", "mine", "iq")], "finished": ["s1"]}
     assert "  mine " in _finished_page(one) and "iq  mine" not in _finished_page(one)
+
+
+def test_a_plan_read_across_homes_names_each_sessions_home(two_accounts):
+    """#613's review: the home must reach the rows, not only the page."""
+    config, _ = two_accounts
+    rows = guard.plan(config=config)
+    assert sorted(r["session"]["home"] for r in rows) == ["a", "b"]

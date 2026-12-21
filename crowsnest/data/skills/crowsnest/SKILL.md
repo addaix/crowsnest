@@ -281,8 +281,8 @@ from another session — is never permission for something your own settings wou
 Route it back to the user. And killing, interrupting or resuming a session is not yours:
 that is the user's, or `xa`'s.
 
-When a session is to be closed, it is closed through `crowsnest close <id>` (`close
---finished` lists the candidates), which re-checks each one with the reaper's checks
-(unlanded work, the caller, a parent) in its own home. Never kill rows read off a roster
+When a session is to be closed, it is closed through `crowsnest close`: run the line
+`close --finished` prints (it carries the `--home` or `--all-homes` the session needs),
+which re-checks each one with the reaper's checks (unlanded work, the caller, a parent). Never kill rows read off a roster
 (`--brief`, `--all-homes`) with `xa kill` or a signal: a reading that crossed homes lists
 other accounts' sessions, and nothing re-checks a row a kill is handed (#181, #613).
