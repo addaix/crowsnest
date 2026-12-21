@@ -503,7 +503,13 @@ _UNSAID = re.compile(
     r"|apart from|other than|aside|besides|excluding"
     r"|(?:bar|save)(?=[ \t]+(?:#|the|one|a|an|for)\b)"
     r"|awaits?|queued|in (?:the|a) queue|merge queue|auto-?merg(?:e|ing)|merging|on hold"
-    r"|to come|rejected|decides?|approves?|must|follow up|going)\b"
+    r"|to come|rejected|decides?|approves?|must|follow up|going"
+    # waits and leftovers after an answered all-clear (#662): "no PRs open; CI should go
+    # green on the rerun", "#46 parked", "one stash kept", "Karl reviews #45"
+    r"|should|scheduled|tonight|re-?run\w*|retry\w*|retrie[sd]|under review"
+    r"|to (?:review|merge|land|deploy)|stuck|parked|deferred|holds|on green"
+    r"|without a pr|kept|lives on|just (?:the|one)"
+    r"|(?:reviews|merges|lands|deploys)(?=[ \t]+#\d))\b"
 )
 
 #: "No" or "nothing" in front of a word answers it: "no open PRs", "nothing pending",

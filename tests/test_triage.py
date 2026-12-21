@@ -917,3 +917,51 @@ def test_a_no_answers_only_its_own_phrase(text):
     from crowsnest.triage import _stated_status
 
     assert _stated_status(text) is None
+
+
+_DONE = "done — PR #7 merged (closes #3), CI green on main; "
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        # #662: waits in words _UNSAID lacked, after an answered all-clear
+        "no PRs open; CI should go green on the rerun",
+        "no PRs open; deploy scheduled for tonight",
+        "no PRs open; CI rerunning",
+        "no PRs open; Karl to review #45",
+        "no PRs open; #45 under review",
+        "no PRs open (Karl holds #45)",
+        "no PRs open; #46 is stuck on CI",
+        "no PRs open; #46 parked",
+        "no PRs open; #46 deferred",
+        "no PRs pending; #46 approved, merge on green",
+        "no work remaining; just the docs PR #46",
+        # unlanded work stated outright
+        "no stash left; branch fix-x pushed without a PR",
+        "no worktrees left; fix-x lives on in the main checkout",
+        "no worktrees left; one stash kept",
+        # a hand-off to a third person
+        "nothing for the owner: Karl reviews #45",
+        "nothing for you (Karl merges #45 Monday)",
+    ],
+)
+def test_a_wait_after_an_answered_all_clear_is_not_done(tail):
+    from crowsnest.triage import _stated_status
+
+    assert _stated_status(_DONE + tail) is None
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "no PRs open; nothing pending",
+        "no stash left, no worktrees left",
+        "merged cleanly; the review found nothing",
+        "the docs were reviewed and merged",
+    ],
+)
+def test_a_finished_state_with_those_neighbours_is_still_done(tail):
+    from crowsnest.triage import _stated_status
+
+    assert _stated_status(_DONE + tail) is not None
