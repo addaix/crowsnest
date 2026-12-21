@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.375] - 2026-12-21
+
+- guard: a lander this box no longer carries is not its stalled queue ([#681](https://github.com/addaix/crowsnest/pull/681))
+
 ## [0.0.374] - 2026-12-21
 
 - crowsnest-dispatch: a brief made from a pile item carries its URL and the route-and-close line ([#680](https://github.com/addaix/crowsnest/pull/680))
