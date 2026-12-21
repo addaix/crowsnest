@@ -3828,7 +3828,7 @@ def test_two_runners_are_noted_every_tick_and_pushed_once_a_spell(tmp_path, monk
     settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
     unit = lambda: "0::/system.slice/crowsnest-guard.service"  # noqa: E731
     why = guard.double_runner(environ={}, cgroup=unit, job=lambda: "running")
-    twice = lambda: why  # noqa: E731
+    twice = lambda: ("systemd", why)  # noqa: E731  -- a runner names itself (#594)
 
     first = guard.tick(settings=settings, double_runner_of=twice)
     again = guard.tick(settings=settings, double_runner_of=twice)
@@ -3838,7 +3838,7 @@ def test_two_runners_are_noted_every_tick_and_pushed_once_a_spell(tmp_path, monk
     last = json.loads((tmp_path / "guard" / "last.json").read_text())
     assert last["double_runner"] == why
 
-    ended = guard.tick(settings=settings, double_runner_of=lambda: "")
+    ended = guard.tick(settings=settings, double_runner_of=lambda: ("systemd", ""))
     assert "double_runner" not in ended
     guard.tick(settings=settings, double_runner_of=twice)  # a new spell is pushed again
     assert pushes == [why, why]
@@ -3850,7 +3850,9 @@ def test_a_push_that_failed_is_tried_at_the_next_tick(tmp_path, monkeypatch):
     went = iter([False, True])
     monkeypatch.setattr(guard, "notify", lambda *a, **k: next(went))
     settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
-    tick = lambda: guard.tick(settings=settings, double_runner_of=lambda: "two")  # noqa: E731
+    tick = lambda: guard.tick(
+        settings=settings, double_runner_of=lambda: ("systemd", "two")
+    )  # noqa: E731
     assert tick()["double_runner_pushed"] is False
     assert tick()["double_runner_pushed"] is True
     assert "double_runner_pushed" not in tick()
@@ -3921,9 +3923,95 @@ def test_a_state_that_cannot_be_kept_pushes_nothing(tmp_path, monkeypatch):
     settings = GuardSettings(notify="https://ntfy.example/t")
     for t in range(0, 3000, 300):
         guard._say_double_runner_once("two", by="systemd", settings=settings, now=t)
-    assert pushes == [] and [p.name for p in (tmp_path / "guard").iterdir()] == [
+    left = sorted(p.name for p in (tmp_path / "guard").iterdir())
+    assert pushes == [] and [n for n in left if n != ".double_runner.lock"] == [
         "double_runner.json"
-    ]
+    ]  # no lock file where there is no fcntl (Windows)
+
+
+def _two_processes_start_a_spell(tmp_path, monkeypatch):
+    """Two runners' ticks in two processes, started together, each pushing slowly; the
+    pushes they made, as a list of runner names."""
+    import multiprocessing
+
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    log = tmp_path / "pushes"
+
+    def slow_push(*a, **k):
+        with log.open("a") as out:
+            out.write("1\n")
+        time.sleep(0.3)  # a push takes a while: the other tick reads meanwhile
+        return True
+
+    monkeypatch.setattr(guard, "notify", slow_push)
+    settings = GuardSettings(notify="https://ntfy.example/t")
+    start = multiprocessing.get_context("fork").Barrier(2)
+
+    def tick(by):
+        start.wait()
+        guard._say_double_runner_once("two", by=by, settings=settings, now=1000.0)
+
+    fork = multiprocessing.get_context("fork")
+    runs = [fork.Process(target=tick, args=(by,)) for by in ("systemd", "whenthen")]
+    for run in runs:
+        run.start()
+    for run in runs:
+        run.join(10)
+    for run in runs:  # a child that hangs is never left behind
+        if run.is_alive():
+            run.terminate()
+            run.join(2)
+        if run.is_alive():
+            run.kill()
+    return log.read_text().split() if log.exists() else []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no fork, no fcntl")
+def test_overlapping_ticks_of_two_runners_push_once(tmp_path, monkeypatch):
+    """#594: both runners' ticks start a spell at once; the lock makes it one push."""
+    assert _two_processes_start_a_spell(tmp_path, monkeypatch) == ["1"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no fork, no fcntl")
+def test_without_the_lock_overlapping_ticks_push_twice(tmp_path, monkeypatch):
+    """The control: the test above sees the race the lock closes."""
+    import contextlib
+
+    monkeypatch.setattr(guard, "_held", lambda lock: contextlib.nullcontext())
+    assert _two_processes_start_a_spell(tmp_path, monkeypatch) == ["1", "1"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no fcntl")
+def test_a_filesystem_without_locks_runs_unheld(tmp_path, monkeypatch):
+    import fcntl
+
+    def no_locks(*a, **k):
+        raise OSError(37, "No locks available")
+
+    monkeypatch.setattr(fcntl, "flock", no_locks)
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: True)
+    settings = GuardSettings(notify="https://ntfy.example/t")
+    got = guard._say_double_runner_once("two", by="systemd", settings=settings)
+    assert got == (True, "two")
+
+
+def test_a_verdict_that_names_no_runner_records_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: True)
+    settings = GuardSettings(notify="https://ntfy.example/t")
+    assert guard._say_double_runner_once("two", by="", settings=settings) == (None, "")
+    assert not (tmp_path / "guard" / "double_runner.json").exists()
+
+
+def test_a_lone_runner_leaves_the_tick_as_it_was(tmp_path, monkeypatch):
+    """#594: a runner that sees itself alone, as the tick gets it."""
+    monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    out = guard.tick(
+        settings=GuardSettings(reap="off"), double_runner_of=lambda: ("systemd", "")
+    )
+    assert "double_runner" not in out and "double_runner_pushed" not in out
 
 
 def test_a_verdict_from_the_future_ages_out(tmp_path, monkeypatch):
@@ -3981,7 +4069,7 @@ def test_a_bad_state_file_never_breaks_the_tick(tmp_path, monkeypatch):
     (tmp_path / "guard").mkdir()
     (tmp_path / "guard" / "double_runner.json").write_text("[]")
     settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
-    out = guard.tick(settings=settings, double_runner_of=lambda: "two")
+    out = guard.tick(settings=settings, double_runner_of=lambda: ("systemd", "two"))
     assert out["double_runner_pushed"] is True
 
     def broken():
