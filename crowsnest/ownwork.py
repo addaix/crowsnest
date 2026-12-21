@@ -18,14 +18,24 @@ Then, per checkout it touched (:func:`own_unlanded`):
   named a folder holding it was running (a script, a formatter, ``git stash pop``);
 * a **branch** counts when its name is a word of the session's commands (or the branch of
   a worktree it entered with ``EnterWorktree``);
-* a **worktree's HEAD** counts for a linked worktree the session ran in or named; for a
+* a **worktree's HEAD** counts for a linked worktree the session worked in (started in,
+  wrote or committed in, or ran a command there that is not a read); for a
   main checkout (shared, left on its last user's branch) only when the session named the
   branch or made commits or edits there; on a default branch, the same, so commits on
   ``main`` it never pushed keep it;
 * a **gone worktree** counts only when the session worked there and its HEAD is not
   landed (pruning would lose the commits); any other is what ``git worktree prune`` drops;
 * an **operation in progress** (merge, rebase...) counts in any worktree it touched;
-* a **stash** counts when the session ran ``git stash`` and the stash moved after it began.
+* a **stash** counts when the session ran ``git stash`` in one of the repository's
+  worktrees and an entry made since it began is still in the stash list (a ``git stash;
+  ...; git stash pop`` round trip leaves none, #663).
+
+What it only *looked at* attributes nothing (#663): a read (``git status``, ``git log``,
+``ls``, a listing such as ``git branch -a``) in another session's worktree does not make
+that worktree's HEAD the session's, and a branch named only in text the session wrote
+into a file (a ``cat > report <<EOF`` body, an ``echo ... >> notes``) is not a branch it
+made. A command's window for unnamed changes ends at the next call and never runs past
+:data:`LAST_WINDOW`.
 
 A branch or HEAD is *landed* when merged into a remote's default branch, or when its tip is
 the head of a merged pull request (a squash merge is never an ancestor of main; GitHub
@@ -142,16 +152,37 @@ def split_parts(text: str) -> list[str]:
 #: Anything else counts, which errs toward keeping a session.
 _READS = re.compile(
     r"\s*(?:\w+=\S*\s+)*(?:"
-    r"git(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+(?:show|log|diff|cat-file|ls-tree"
+    r"git(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+(?:(?:show|log|diff|cat-file|ls-tree"
     r"|ls-files|rev-parse|rev-list|merge-base|blame|shortlog|describe|name-rev|grep"
     r"|status|for-each-ref|show-ref|cherry|range-diff|whatchanged)(?![\w-])"
+    # listings that only print (#663): `git branch -a`, `git worktree list`, ...
+    r"|worktree\s+list|stash\s+(?:list|show)|reflog(?!\s+(?:delete|expire))(?![\w-])"
+    r"|remote(?:\s+(?:-v|show|get-url)(?![\w-]))?(?=[^\S\n]*$)"
+    r"|branch(?:(?=[^\S\n]*$)|\s+(?:-[arlv]+|-vv|--(?:list|all|remotes|verbose"
+    r"|show-current|contains|merged|no-merged|points-at))(?![\w-])))"
     r"|gh\s+(?:pr|issue|run|repo)\s+(?:view|list|diff|checks|status)(?![\w-])"
-    r"|(?:grep|rg|cat|head|tail|wc|sort|uniq|less)(?![\w-])"
+    r"|(?:grep|rg|cat|head|tail|wc|sort|uniq|less|ls|stat|du|tree|pwd|realpath"
+    r"|basename|dirname|which|date|jq)(?![\w-])"
+    r"|find(?![^\n]*\s-(?:exec|execdir|delete|ok|fprint)\w*)(?![\w-])"
     r")(?![^>]*>)"
 )
 
+#: A part that writes text it holds to a file (``echo ... >> notes``, ``printf ... >
+#: out``): the branch names in it are what it says, not branches it acted on (#663).
+_SAYS = re.compile(r"\s*(?:echo|printf)(?![\w-])")
+
+#: A heredoc opener (``<<EOF``, ``<<-'EOF'``, ``<< "EOF"``), and its delimiter word.
+_HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1")
+
+#: A command whose heredoc is text written to a file (``cat > f <<EOF``, ``tee f
+#: <<EOF``), not a script run by a shell or an interpreter.
+_TEXT_HEREDOC = re.compile(r"\s*(?:cat|tee)(?![\w-])")
+
 #: A line that opens by moving to another folder: ``cd <dir> &&``, ``cd <dir>;``.
 _CD = re.compile(r"\s*cd\s+([^\s;&|()]+)\s*&&")
+
+#: A simple command that only changes folder: ``cd <dir>``.
+_CD_PART = re.compile(r"\s*cd\s+([^\s;&|()]+)\s*$")
 
 #: Any change of folder on a line.
 _ANY_CD = re.compile(r"(?<![\w-])(?:cd|pushd|popd)(?![\w-])")
@@ -179,6 +210,9 @@ def _joined(word: str, cwd: str) -> str:
 
 #: A redirect that writes nothing: ``2>&1``, ``>/dev/null``.
 _QUIET = re.compile(r"\d?>{1,2}\s*(?:&\d|/dev/null)")
+
+#: A redirect to a file, as :data:`WRITE_VERB` reads one, with its target.
+_REDIRECT = re.compile(r"(?<![<>&\d])>{1,2}\s*([^\s&>;|()]+)")
 
 #: A hold stated in a pull request (thorwhalen/my_skills#224): a body line ``Held: <why>``,
 #: or a title opening ``HELD``, ``Held:`` or ``[Held]``.
@@ -346,6 +380,17 @@ class Command:
             )
         return self._named[(line, cwd)]
 
+    def redirect_targets(self, line: str, cwd: str) -> frozenset[str] | None:
+        """The files a line writes when its only write is a redirect (``> out``,
+        ``>> notes``), as real paths; ``None`` when it writes some other way too, or a
+        target cannot be read (``> $D/x``: then the folder it ran in is in scope)."""
+        quiet = _QUIET.sub("", line)
+        words = _REDIRECT.findall(quiet)
+        if not words or WRITE_VERB.search(_REDIRECT.sub(" ", quiet)):
+            return None
+        found = [self._resolve(w.strip("'\""), cwd) for w in words]
+        return None if None in found else frozenset(found)
+
     def _resolve(self, word: str, cwd: str | None = None) -> str | None:
         key = (word, self.cwd if cwd is None else cwd)
         if key not in self.resolved:
@@ -366,6 +411,8 @@ class OwnWork:
     commands: tuple[Command, ...] = ()
     cwds: frozenset[str] = frozenset()
     names: tuple[str, ...] = ()
+    #: Where the session started: the first ``cwd`` of its main transcript (#663).
+    home: str = ""
 
     @functools.cached_property
     def text(self) -> str:
@@ -393,10 +440,41 @@ class OwnWork:
         )
         return "\n".join((*parts, *self.names))
 
+    @functools.cached_property
+    def branch_text(self) -> str:
+        """:attr:`acting_text` without the text the session wrote into files (#663): the
+        body of a ``cat > report <<EOF`` heredoc and an ``echo ... >> notes`` line name
+        branches it wrote *about*. A heredoc fed to a shell or an interpreter (``bash
+        <<EOF``, ``python - <<EOF``, ``ssh host <<EOF``) is a script and still counts."""
+        kept = []
+        for cmd in self.commands:
+            lines, end = [], ""
+            for line in cmd.text.replace("\\\n", " ").splitlines():
+                if end:
+                    if line.strip() == end:
+                        end = ""
+                    continue
+                opener = _HEREDOC.search(line)
+                if opener:
+                    head = line[: opener.start()].rsplit("|", 1)[-1]
+                    head = head.rsplit("&&", 1)[-1].rsplit(";", 1)[-1]
+                    if _TEXT_HEREDOC.match(head):
+                        end = opener.group(2)
+                lines.append(line)
+            text = "\n".join(lines)
+            kept += [
+                part
+                for split in (split_parts(text), _PARTS.split(text))
+                for part in split
+                if not _READS.match(_QUIET.sub("", part)) and not _SAYS.match(part)
+            ]
+        return "\n".join((*kept, *self.names))
+
     def names_branch(self, branch: str) -> bool:
-        """Whether a command that may act on it (not a read, :data:`_READS`), or a name,
-        mentions ``branch`` as a whole word."""
-        text = self.acting_text
+        """Whether a command that may act on it (not a read, :data:`_READS`, nor text it
+        wrote into a file, :attr:`branch_text`), or a name, mentions ``branch`` as a
+        whole word."""
+        text = self.branch_text
         # The substring test first: a hundred times faster than the word pattern, whose
         # look-behind keeps the regex engine from scanning for the literal (#638).
         return bool(branch) and branch in text and bool(_word(branch).search(text))
@@ -419,6 +497,13 @@ class OwnWork:
             for line, here, joined in cmd.line_cwds:
                 if not WRITE_VERB.search(line):
                     continue
+                targets = cmd.redirect_targets(line, here)
+                if targets is not None:
+                    # its one write is a redirect: the files it reads are not written
+                    # (`grep x a.py > out`, #663)
+                    if path in targets:
+                        return True
+                    continue
                 named = cmd.paths(line, here)
                 if path in named or any(_under(p, path) for p in named):
                     return True
@@ -431,6 +516,33 @@ class OwnWork:
                     scope.add(cmd.cwd)
                 if any(_under(path, d) for d in scope) and cmd.ran_when(changed):
                     return True
+        return False
+
+    def worked_in(self, worktree: str) -> bool:
+        """Did the session work in this worktree, not only look at it (#663)? It started
+        there (:attr:`home`), its edits wrote there, it made commits there, or one of its
+        commands that is not a read (:data:`_READS`) ran there or names a path there. An
+        ``ls``, ``git status`` or ``git log`` in another session's worktree is a look."""
+        wt = os.path.realpath(worktree)
+        if self.home and _under(self.home, wt):
+            return True
+        if any(_under(w, wt) for w in self.written) or self.committed_in(wt):
+            return True
+        for cmd in self.commands:
+            for line, here, _ in cmd.line_cwds:
+                for part in split_parts(line):
+                    moved = _CD_PART.match(part)
+                    if moved:
+                        # what follows runs there; a folder it cannot read leaves it
+                        # where it was
+                        here = cmd._resolve(moved.group(1).strip("'\""), here) or here
+                        continue
+                    if not part.strip() or _READS.match(_QUIET.sub("", part)):
+                        continue
+                    if _under(here, wt) or any(
+                        _under(p, wt) for p in cmd.paths(part, here)
+                    ):
+                        return True
         return False
 
     def ran_in(self, worktree: str) -> bool:
@@ -451,6 +563,20 @@ class OwnWork:
         """Whether the session pushed a stash."""
         return any(_STASH_PUSH.search(cmd.text) for cmd in self.commands)
 
+    def stashed_in(self, roots: Iterable[str]) -> bool:
+        """Whether the session pushed a stash in one of these worktrees: a ``git stash``
+        that ran in one, ``cd``'d into one, or names a path in one."""
+        roots = [os.path.realpath(r) for r in roots]
+        return any(
+            _STASH_PUSH.search(line)
+            and any(
+                _under(here, r) or any(_under(p, r) for p in cmd.paths(line, here))
+                for r in roots
+            )
+            for cmd in self.commands
+            for line, here, _ in cmd.line_cwds
+        )
+
 
 def _stamp(value) -> float:
     from datetime import datetime
@@ -468,6 +594,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
     commands: list[Command] = []
     cwds: set[str] = set()
     names: list[str] = []
+    home = ""
     resolved: dict = {}  # one word is resolved once, for every command that holds it
     for i, file in enumerate(transcripts):
         first = len(commands)
@@ -491,6 +618,8 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                 if cwd:
                     cwd = os.path.realpath(cwd)
                     cwds.add(cwd)
+                    if i == 0 and not home:
+                        home = cwd
                 message = record.get("message")
                 content = message.get("content") if isinstance(message, dict) else None
                 for c in content if isinstance(content, list) else ():
@@ -519,11 +648,19 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
         mine = commands[first:]
         for k, cmd in enumerate(mine):
             later = next((c.at for c in mine[k + 1 :] if c.at >= cmd.at), 0.0)
-            end = later or (cmd.at + LAST_WINDOW if cmd.at else float("inf"))
+            # a command's window ends at the next call, and never more than LAST_WINDOW
+            # after it: a long wait between two calls is not a long write (#663)
+            end = (
+                min(later or float("inf"), cmd.at + LAST_WINDOW)
+                if cmd.at
+                else (later or float("inf"))
+            )
             commands[first + k] = Command(
                 cmd.text, cmd.cwd, cmd.at, end, resolved=resolved
             )
-    return OwnWork(frozenset(written), tuple(commands), frozenset(cwds), tuple(names))
+    return OwnWork(
+        frozenset(written), tuple(commands), frozenset(cwds), tuple(names), home
+    )
 
 
 def _flat(text: str) -> str:
@@ -905,6 +1042,23 @@ def _worktree_entries(text: str) -> list[tuple[str, str, str, bool]]:
     return out
 
 
+def _stash_since(log: Path, since: float) -> bool:
+    """Is an entry made at or after ``since`` still in the stash list (#663)? The stash's
+    reflog holds one line per entry still there (``pop`` and ``drop`` take its line out),
+    each stamped when it was made, so a ``git stash; <test>; git stash pop`` round trip
+    leaves nothing, and older entries are someone else's. A line it cannot date counts."""
+    try:
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    except FileNotFoundError:
+        return False
+    stamp = re.compile(r"> (\d+) [+-]\d{4}\t")
+    for line in lines:
+        found = stamp.search(line)
+        if not found or int(found.group(1)) >= since:
+            return True
+    return False
+
+
 def own_unlanded(
     work: OwnWork,
     checkouts: Mapping[str, Iterable[str]],
@@ -976,7 +1130,9 @@ def own_unlanded(
                 # this session's when it named the branch or made commits here.
                 ours = work.names_branch(branch) or made
             else:
-                ours = work.ran_in(wt)
+                # a linked worktree is the session's when it worked there, not when it
+                # only looked (`ls`, `git status`, `git log`: #663)
+                ours = work.worked_in(wt)
             if ours:
                 head = run.ask(["rev-parse", "HEAD"], cwd=wt).strip()
                 if run.standing(repo, head, "" if branch in defaults else branch) is None:
@@ -987,7 +1143,7 @@ def own_unlanded(
             if (
                 prunable
                 and head
-                and work.ran_in(path)
+                and work.worked_in(path)
                 and run.standing(repo, head, branch) is None
             ):
                 reasons.append(f"{path} is gone, and its HEAD is not landed")
@@ -999,8 +1155,11 @@ def own_unlanded(
                 continue
             if run.standing(repo, f"refs/heads/{branch}", branch) is None:
                 reasons.append(f"its branch {branch} of {name} is not landed")
-        if work.stashed():
-            stash_log = repo / "logs" / "refs" / "stash"
-            if stash_log.exists() and stash_log.stat().st_mtime >= since:
-                reasons.append(f"a stash it pushed in {name}")
+        roots = {os.path.realpath(t) for t in touched} | {
+            os.path.realpath(p) for p, _, _, _ in entries
+        }
+        if work.stashed_in(roots) and _stash_since(
+            repo / "logs" / "refs" / "stash", since
+        ):
+            reasons.append(f"a stash it pushed in {name}")
     return list(dict.fromkeys(reasons))
