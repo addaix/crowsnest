@@ -1059,34 +1059,32 @@ _PLAIN_HEAD = re.compile(
 )
 
 
-def _is_a_head(unit: str) -> bool:
-    """A heading that only names a request section (:data:`_PLAIN_HEAD`), or a
-    heading, bold-only line or colon lead-in that says its items are filed as
-    ``manual-task`` issues and asks nothing itself ("## Wipe the prod bucket today" is an
-    ask, not a heading).
+#: The one shape of a lead-in that carries "filed" to the items under it (#616): a closed
+#: phrase, never a heading that also asks ("## Wipe prod today (filed manual-task
+#: issues)"). Read with its ``#``, ``*`` and ``_`` stripped.
+_CARRYING_LEAD_IN = re.compile(
+    r"(?i)(?:(?:all|both)\s+)?(?:(?:the\s+)?(?:asks?|items?|tasks?|questions?|requests?)"
+    r"(?:\s+for\s+\w+)?,?\s+)?(?:(?:all|both)\s+)?(?:were\s+)?"
+    r"(?:filed|opened|tracked)(?:\s+(?:as|in))?(?:\s+an?)?\s+manual[- ]tasks?"
+    r"(?:\s+issues?)?\s*:?"
+)
 
-    A colon alone does not make a lead-in: an ask's span starts after its list marker,
-    so "- approve the deploy:" reaches here as "approve the deploy:", which asks; and a
-    bold-only line can be an ask ("**Sign the DPA today**"). "Two things:" over filed
-    items keeps the session (a cheap error).
+
+def _is_a_head(unit: str) -> bool:
+    """A heading that only names a request section (:data:`_PLAIN_HEAD`), or a lead-in
+    that is exactly :data:`_CARRYING_LEAD_IN` ("Asks for Thor, filed as manual-task
+    issues:"), which carries "filed" to the items under it. Nothing else is a head: a
+    heading or a bold line that asks ("## Wipe the prod bucket today", "**Sign the DPA
+    today**") is an ask, and "Two things:" over filed items keeps the session (a cheap
+    error). A closed phrase, because every rule that refused asking shapes one at a time
+    let another through (#616's reviews).
     """
     text = unit.strip()
     if _ISSUE_REF.search(text):
         return False
     if text.startswith("#") and _PLAIN_HEAD.match(text):
         return True  # "## For Thor", "## Needs you": a request's own heading
-    lead_in = (
-        text.startswith("#")
-        or (len(text) > 4 and text.startswith("**") and text.endswith("**"))
-        or text.strip("*_ ").endswith(":")
-    )
-    return (
-        lead_in
-        and bool(_MANUAL_TASK.search(text) and _FILED_ACT.search(text))
-        and not _STILL_ASKS.search(text)
-        # a lead-in ends at its colon: "## Filed manual-task: wipe prod" asks after it
-        and not re.search(r":\s*\S", text.strip("#*_ "))
-    )
+    return bool(_CARRYING_LEAD_IN.fullmatch(text.strip("#*_ \t")))
 
 
 def _all_filed(text: str) -> bool:

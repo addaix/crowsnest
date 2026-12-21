@@ -244,3 +244,35 @@ def test_a_list_under_a_manual_tasks_heading_still_asks(oq):
 )
 def test_a_heading_that_asks_is_not_a_lead_in(oq):
     assert _group(state=DONE, open_questions=oq) == "needs_you"
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        "## Filed manual-task wipe prod today",
+        "## Filed manual-task \u2014 wipe prod today",
+        "## Wipe the prod bucket today (filed manual-task issues)",
+        "## Wipe prod today, filed manual-task issues below",
+        "**Filed manual-task issues, wipe prod today**",
+        "**Filed manual-task issues** wipe prod today:",
+        "Wipe prod today, filed manual-task issues:",
+    ],
+)
+def test_only_a_closed_lead_in_carries(head):
+    oq = head + "\n- o/r#1 backups"
+    assert _group(state=DONE, open_questions=oq) == "needs_you"
+    assert _group(f"## For Thor\n\n{oq}\n", state=DONE) == "needs_you"
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        "Asks for Thor, filed as manual-task issues:",
+        "**Filed as manual-task issues**",
+        "## Tracked in manual-task issues",
+        "Both asks filed as manual-task issues:",
+    ],
+)
+def test_a_closed_lead_in_carries(head):
+    oq = head + "\n- o/r#1 rotate the key\n- o/r#2 approve the spend"
+    assert _group(state=DONE, open_questions=oq) == "safe_to_close"
