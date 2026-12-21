@@ -1406,7 +1406,8 @@ def test_a_deferred_batch_is_told_once_per_head_on_its_prs(world, tmp_path):
     assert out["state"] == "waiting", out
     for n in (1, 2):
         assert len(said(n)) == 1, forge.comments_[n]
-        assert "rose to 100" in said(n)[0] and "load to fall under 40" in said(n)[0]
+        assert "rose to 100" in said(n)[0]
+        assert "It waits for the machine's load to fall under 40" in said(n)[0]
     assert [r["id"] for r in out["deferred"]] == ["#1", "#2"]
     tick()  # still loaded: nothing said again
     assert len(said(1)) == len(said(2)) == 1
@@ -1444,7 +1445,8 @@ def test_rebased_tree_says_why_the_merged_tree_could_not_be_built(world):
         str(world.checkout), old=base, new=base, heads=[("#9", head)],
         validate=lambda wt: None, worktree="/nonexistent/reuse",
     )  # fmt: skip
-    assert tree == "" and "is not a git worktree" in why, why
+    assert tree == "" and "reuse worktree is missing" in why, why
+    assert "/nonexistent" not in why  # a local path never reaches a public comment
 
 
 def test_a_tick_past_its_time_starts_no_more_gate_runs(world, tmp_path):

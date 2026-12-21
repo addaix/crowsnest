@@ -1850,6 +1850,32 @@ REBASES = 2
 CONFLICTS_NOW = "it does not merge cleanly on the new default branch"
 
 
+def _build_failure(made) -> str:
+    """What kept :func:`mergeset.gitops.merged_worktree` from building a tree, in words
+    fit for a public comment: never its ``detail``, which names local folders.
+
+    >>> from types import SimpleNamespace as N
+    >>> _build_failure(N(conflicting_files=["a.py"], detail="/srv/x"))
+    'it conflicts in `a.py`'
+    >>> _build_failure(N(conflicting_files=[], detail="reuse_worktree='/r' is not a git worktree"))
+    'its reuse worktree is missing'
+    >>> _build_failure(N(conflicting_files=[], detail="could not check out into /r: busy"))
+    'git refused to check it out there'
+    """
+    files = list(getattr(made, "conflicting_files", None) or [])
+    detail = str(getattr(made, "detail", "") or "")
+    if files:
+        shown = ", ".join(f"`{f}`" for f in files[:3])
+        return f"it conflicts in {shown}" + (
+            f" and {len(files) - 3} more" if len(files) > 3 else ""
+        )
+    if "is not a git worktree" in detail:
+        return "its reuse worktree is missing"
+    if "could not check out" in detail:
+        return "git refused to check it out there"
+    return "an unexpected git failure"
+
+
 def rebased_tree(
     checkout: str,
     *,
@@ -1898,12 +1924,11 @@ def rebased_tree(
     try:
         with merged_worktree(checkout, new, heads, reuse=worktree) as (tree_dir, made):
             if tree_dir is None:
-                # say what failed: a reuse worktree that is not one, a checkout git
-                # refused, a merge that conflicts after all (#607)
-                failed = " ".join(str(getattr(made, "detail", "") or "").split())[:200]
+                # say what failed (#607), by kind only: mergeset's detail holds
+                # local paths, and this reason is posted on the PR
                 return "", (
-                    "its merged tree could not be built on the new default branch"
-                    + (f" ({failed})" if failed else "")
+                    "its merged tree could not be built on the new default branch "
+                    f"({_build_failure(made)})"
                 )
             outcome = validate(tree_dir)
     except Exception as exc:  # noqa: BLE001 -- nothing has landed: say so, never raise
@@ -2303,26 +2328,41 @@ def tick(
             # alive while its gate runs move, for hours if they do (#569); stopped past
             # the deadline (#645)
             with beat, deadline:
-                return _tick_locked(
-                    repo,
-                    settings=settings,
-                    forge=forge,
-                    analyze=analyze,
-                    validate=validate,
-                    depends=depends,
-                    tell=tell,
-                    load=load,
-                    now=now,
-                    folder=folder,
-                    result=result,
-                    finish=finish,
-                    publish=publish,
-                    dry_run=dry_run,
-                    progress=progress,
-                    started=started,
-                    host=me,
-                    deadline=deadline,
-                )
+                try:
+                    return _tick_locked(
+                        repo,
+                        settings=settings,
+                        forge=forge,
+                        analyze=analyze,
+                        validate=validate,
+                        depends=depends,
+                        tell=tell,
+                        load=load,
+                        now=now,
+                        folder=folder,
+                        result=result,
+                        finish=finish,
+                        publish=publish,
+                        dry_run=dry_run,
+                        progress=progress,
+                        started=started,
+                        host=me,
+                        deadline=deadline,
+                    )
+                except GateDeferred as deferred:
+                    # said on the PRs while the tick lock is still held (#607)
+                    try:
+                        _say_deferred(
+                            forge,
+                            folder,
+                            result,
+                            deferred,
+                            now=now + timedelta(seconds=time.monotonic() - started),
+                            dry_run=dry_run,
+                        )
+                    except Exception as exc:  # noqa: BLE001 -- never fails the tick
+                        result["deferred_error"] = str(exc)
+                    raise
     except GateDeferred as deferred:
         # Raised before anything landed; leaving the `with` released the tick lock.
         _append_run(
@@ -2336,12 +2376,6 @@ def tick(
                 "dry_run": dry_run,
             },
         )
-        try:
-            _say_deferred(
-                forge, folder, result, deferred, now=now, repo=repo, dry_run=dry_run
-            )
-        except Exception as exc:  # noqa: BLE001 -- a comment never fails the tick
-            result["deferred_error"] = str(exc)
         return finish("waiting", deferred.waiting_on, note=deferred.why)
     except Exception as exc:  # noqa: BLE001 -- a timer must survive one bad tick; the status says why
         if (
@@ -2371,7 +2405,6 @@ def _say_deferred(
     deferred: GateDeferred,
     *,
     now: datetime,
-    repo: str,
     dry_run: bool = False,
 ) -> None:
     """One comment on each PR of a batch whose gate was put off (the load, the tick's
@@ -2396,8 +2429,7 @@ def _say_deferred(
         number = int(change_id[1:])
         text = (
             f"**Still queued**: its gate was put off at {_iso(now)}: "
-            f"{deferred.why}. It is gated again when {deferred.waiting_on}; "
-            "nothing to do."
+            f"{deferred.why}. It waits for {deferred.waiting_on}; nothing to do."
         )
         out = {"id": change_id, "text": text}
         try:
