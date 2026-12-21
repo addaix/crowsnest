@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.394] - 2026-12-21
+
+- reap: other sessions' worktrees in a folder are not a worker's uncommitted change ([#712](https://github.com/addaix/crowsnest/pull/712))
+
 ## [0.0.393] - 2026-12-21
 
 - tests: what another session sends after done leaves the done standing ([#709](https://github.com/addaix/crowsnest/pull/709))
