@@ -86,12 +86,38 @@ def test_descendants_reads_nothing_when_ps_fails():
     def broken():
         raise OSError("no ps")
 
-    assert lander.descendants(1, ps=broken) == []
+    assert lander.descendants(1, ps=broken) is None  # unread, not "none left"
 
 
 def test_the_deadline_is_the_settings_longest_tick():
     s = LanderSettings(
         timeout_minutes=60, retries=2, max_evaluations=3, interval_minutes=10
     )
-    assert lander.tick_deadline_s(s) == (60 * 4 + 60 * 3 + 10) * 60
+    assert lander.tick_deadline_s(s) == (60 * 4 + 60 * 3 + 10) * 60 + lander.RUN_GRACE_S
     assert json.dumps(lander.TICK_RUNNING)
+
+
+@pytest.mark.skipif(not hasattr(os, "killpg"), reason="process groups")
+def test_a_listing_that_fails_mid_stop_still_ends_in_sigkill():
+    stubborn = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import signal,time; signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                "print(1, flush=True); time.sleep(60)"
+            ),
+        ],
+        start_new_session=True,
+        stdout=subprocess.PIPE,
+    )
+    try:
+        stubborn.stdout.readline()  # SIGTERM is ignored from here
+        first = [(stubborn.pid, os.getpgid(stubborn.pid))]
+        listings = iter([first])
+        lander.stop_descendants(grace=0.5, listing=lambda: next(listings, None))
+        assert stubborn.wait(timeout=5) == -signal.SIGKILL
+    finally:
+        if stubborn.poll() is None:
+            os.killpg(stubborn.pid, signal.SIGKILL)
+            stubborn.wait()

@@ -810,18 +810,21 @@ def tick_budget_s(settings: LanderSettings) -> float:
 
 def tick_deadline_s(settings: LanderSettings) -> float:
     """The longest a tick may run by its settings (#645): its budget for starting gate
-    runs (:func:`tick_budget_s`), plus one run with every retry at ``timeout_minutes``,
-    plus one ``interval_minutes``. A tick still running past it is hung in some step no
+    runs (:func:`tick_budget_s`), plus one gate call at its limit
+    (:func:`run_deadline_s`: every stage and retry), plus one ``interval_minutes``. A tick still running past it is hung in some step no
     timeout bounds: :class:`_Deadline` stops its gate runs, and the queue status reads
     as stopped from then (:func:`crowsnest.queues.stopped`).
 
     >>> tick_deadline_s(LanderSettings()) / 60
-    1095.0
+    1100.0
     >>> tick_deadline_s(LanderSettings(tick_minutes=120)) / 60
-    375.0
+    380.0
     """
-    run = settings.timeout_minutes * (settings.retries + 1)
-    return tick_budget_s(settings) + (run + settings.interval_minutes) * 60
+    return (
+        tick_budget_s(settings)
+        + run_deadline_s(settings)
+        + settings.interval_minutes * 60
+    )
 
 
 #: The states a tick publishes while it is still running: its status carries its
@@ -866,9 +869,9 @@ def descendants(
     *,
     ps: Callable[[], str] | None = None,
     timeout: float = LIST_TIMEOUT_S,
-) -> list[tuple[int, int]]:
+) -> list[tuple[int, int]] | None:
     r"""Every process below ``pid`` (default: this one), as ``(pid, process group)``,
-    from one ``ps`` listing; ``[]`` when it cannot be read. A process whose parent died
+    from one ``ps`` listing; ``None`` when it cannot be read (not "none left"). A process whose parent died
     first was handed to init and is not found.
 
     >>> listing = "1 0 1\n10 1 10\n11 10 10\n12 11 12\n13 12 12\n14 1 14\n"
@@ -888,7 +891,7 @@ def descendants(
     try:
         text = (ps or listed)()
     except (OSError, subprocess.SubprocessError):
-        return []
+        return None
     kids: dict[int, list[tuple[int, int]]] = {}
     for row in text.splitlines():
         parts = row.split()
@@ -908,7 +911,7 @@ def descendants(
 def stop_descendants(
     *,
     grace: float = OVERRUN_GRACE_S,
-    listing: Callable[[], list[tuple[int, int]]] = descendants,
+    listing: Callable[[], list[tuple[int, int]] | None] = descendants,
 ) -> list[int]:
     """Stop every process below this one that leads or sits in a process group of its
     own (a gate run: mergeset starts each in its own session): SIGTERM to each such
@@ -927,13 +930,16 @@ def stop_descendants(
             with contextlib.suppress(OSError):
                 os.killpg(group, sig)
 
-    found = [(pid, group) for pid, group in listing() if group != own]
+    found = [(pid, group) for pid, group in listing() or () if group != own]
     signal_all(found, signal.SIGTERM)
     end = time.monotonic() + grace
     left = found
     while left and time.monotonic() < end:
         time.sleep(0.2)
-        still = {pid for pid, group in listing() if group != own}
+        now = listing()
+        if now is None:
+            continue  # unread is not gone: SIGKILL still follows (#645's last review)
+        still = {pid for pid, group in now if group != own}
         left = [(pid, group) for pid, group in found if pid in still]
     signal_all(left, signal.SIGKILL)
     return [pid for pid, _ in found]
@@ -2574,6 +2580,8 @@ def _tick_locked(
     halted = ""
     if deadline is not None:
         deadline.land_ready()  # the last moment a late tick may stop without harm
+        # the status says so: a recheck of a rebased tree is not a hung gate call
+        publish("landing", f"landing {len(plan['changes'])} changes")
     if plan["changes"]:
         landed_ids, halted = _land(
             repo,
