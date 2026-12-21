@@ -193,6 +193,63 @@ def queue_name(repo: str) -> str:
     return "lander-" + repo.lower().replace("/", "-")
 
 
+#: How long a repository this box handed a change to stays in ``crowsnest queue`` (#674).
+HANDED_KEEP_DAYS = 30
+
+_REPO = re.compile(r"[\w.-]+/[\w.-]+")
+
+
+def _handed_path(path: str | Path | None = None) -> Path:
+    from crowsnest.paths import data_dir
+
+    return Path(path) if path else data_dir() / "lander" / "handed.json"
+
+
+def _handed(path: Path) -> dict[str, str]:
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(doc, dict):
+        return {}
+    return {str(k): str(v) for k, v in doc.items() if _REPO.fullmatch(str(k))}
+
+
+def remember_hand_off(
+    repo: str, *, path: str | Path | None = None, now: datetime | None = None
+) -> None:
+    """Record that a session on this box handed a change to ``repo``'s lander, so
+    ``crowsnest queue`` lists that lander though it never ran here (#674)."""
+    if not _REPO.fullmatch(repo):
+        return
+    where = _handed_path(path)
+    doc = _handed(where)
+    doc = {k: v for k, v in doc.items() if k.lower() != repo.lower()}
+    doc[repo] = (now or datetime.now(timezone.utc)).isoformat()
+    where.parent.mkdir(parents=True, exist_ok=True)
+    tmp = where.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(doc, indent=1, sort_keys=True), encoding="utf-8")
+    os.replace(tmp, where)
+
+
+def handed_repos(
+    *, path: str | Path | None = None, now: datetime | None = None
+) -> list[str]:
+    """The repositories this box handed a change to within :data:`HANDED_KEEP_DAYS`."""
+    since = (now or datetime.now(timezone.utc)) - timedelta(days=HANDED_KEEP_DAYS)
+    out = []
+    for repo, at in _handed(_handed_path(path)).items():
+        try:
+            when = datetime.fromisoformat(at)
+        except ValueError:
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        if when >= since:
+            out.append(repo)
+    return sorted(out)
+
+
 # --------------------------------------------------------------------------- the forge
 
 

@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+import pytest
+
 from crowsnest import cadence
 from crowsnest.config import CadenceSettings
 from crowsnest.queues import line, read_all, write_status
@@ -512,3 +514,112 @@ def test_queue_with_a_broken_config_asks_about_every_lander(tmp_path):
 
     (doc,) = tools.queue(locate=lambda repo: {"where": "off"}, local_repos=broken)
     assert line(doc) == "lander-o-a: off (switched off on the repository)"
+
+
+def test_queue_lists_a_lander_this_box_handed_off_to_though_it_never_ran_here(tmp_path):
+    """#674: `land` accepted the hand-off, so `queue` must not say the lander is gone."""
+    from crowsnest import tools
+    from crowsnest.queues import line
+
+    asked = []
+
+    def locate(repo):
+        asked.append(repo)
+        return {"where": "elsewhere", "host": "twb", "last_tick": "2026-12-21T02:00:00Z"}
+
+    (doc,) = tools.queue(locate=locate, local_repos=list, known_repos=lambda: ["Me/App"])
+    assert asked == ["Me/App"] and doc["state"] == "not here"
+    assert line(doc) == "lander-me-app: runs on twb; last tick 2026-12-21T02:00:00Z"
+    (offline,) = tools.queue(
+        locate=False, local_repos=list, known_repos=lambda: ["me/app"]
+    )
+    assert line(offline) == "lander-me-app: never ran on this box"
+    assert tools.queue(
+        "lander-me-app",
+        locate=False,
+        local_repos=list,
+        known_repos=lambda: ["me/app"],
+    )
+    assert not tools.queue(
+        "lander-me-other",
+        locate=False,
+        local_repos=list,
+        known_repos=lambda: ["me/app"],
+    )
+
+
+def test_a_known_lander_with_a_status_here_or_a_table_is_listed_once(tmp_path):
+    from crowsnest import tools
+
+    write_status("lander-o-a", {"kind": "lander", "repo": "o/a", "running": False})
+    docs = tools.queue(
+        locate=False,
+        local_repos=lambda: ["o/b"],
+        known_repos=lambda: ["O/A", "o/b", "o/c"],
+    )
+    assert [(d["name"], d.get("state")) for d in docs] == [
+        ("lander-o-a", docs[0].get("state")),
+        ("lander-o-b", "no status"),
+        ("lander-o-c", "not here"),
+    ]
+
+
+def test_an_unreadable_known_list_hides_nothing_else(tmp_path):
+    from crowsnest import tools
+
+    def broken():
+        raise ValueError("bad [queue]")
+
+    (doc,) = tools.queue(locate=False, local_repos=lambda: ["o/b"], known_repos=broken)
+    assert doc["name"] == "lander-o-b"
+
+
+def test_a_hand_off_is_remembered_for_a_while_and_by_repository(tmp_path):
+    from datetime import datetime, timedelta, timezone
+
+    from crowsnest import lander
+
+    path = tmp_path / "handed.json"
+    t0 = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    lander.remember_hand_off("me/app", path=path, now=t0)
+    lander.remember_hand_off("Me/App", path=path, now=t0 + timedelta(days=1))
+    lander.remember_hand_off("not a repo", path=path, now=t0)
+    assert lander.handed_repos(path=path, now=t0 + timedelta(days=2)) == ["Me/App"]
+    late = t0 + timedelta(days=lander.HANDED_KEEP_DAYS + 2)
+    assert lander.handed_repos(path=path, now=late) == []
+    path.write_text("not json")
+    assert lander.handed_repos(path=path) == []
+
+
+def test_land_remembers_only_a_hand_off_that_was_queued(tmp_path, monkeypatch):
+    from crowsnest import lander, tools
+
+    said = {"queued": False, "why": "no lander"}
+    monkeypatch.setattr(lander, "hand_off", lambda number, repo: dict(said))
+    tools.land(5, repo="me/app")
+    assert lander.handed_repos() == []
+    said["queued"] = True
+    tools.land(5, repo="me/app")
+    assert lander.handed_repos() == ["me/app"]
+
+
+@pytest.mark.parametrize(
+    ("toml", "expected"),
+    [
+        ("", []),
+        ('[queue]\nlanders = ["me/b", "me/a"]\n', ["me/a", "me/b"]),
+        ('[queue]\nlanders = "me/a"\n', ValueError),
+        ('[queue]\nlanders = ["not a repo"]\n', ValueError),
+        ("queue = 3\n", ValueError),
+    ],
+)
+def test_the_queue_landers_config(tmp_path, toml, expected):
+    from crowsnest.config import queue_landers
+
+    path = tmp_path / "config.toml"
+    path.write_text(toml)
+    if expected is ValueError:
+        with pytest.raises(ValueError):
+            queue_landers(path=path)
+    else:
+        assert queue_landers(path=path) == expected
