@@ -486,10 +486,12 @@ _STATE_TOKEN = re.compile(
 #: Y now", "done\n- now investigating Y" (#611). Only where it opens a line or clause,
 #: so "done — verified working on staging" still reads as done.
 _GOES_ON = re.compile(
-    r"(?im)(?:^|[;.])[ \t]*(?:[-*][ \t]+)?(?:now[ \t]+|i'?m[ \t]+|currently[ \t]+)?"
+    # a bullet, a checkbox, a quote and emphasis may open the line: "- [ ] **Working on**"
+    r"(?im)(?:^|[;.])[ \t]*(?:[-*+\u2022>][ \t]+)?(?:\[[ xX]?\][ \t]+)?[*_`]*"
+    r"(?:now[ \t]+|i'?m[ \t]+|currently:?[ \t]+)?[*_`]*"
     r"(?:working[ \t]+on|now[ \t]+on|moving[ \t]+(?:on[ \t]+)?to|starting(?:[ \t]+on)?"
     r"|continuing(?:[ \t]+with)?|looking[ \t]+into|investigating|implementing"
-    r"|switch(?:ed|ing)[ \t]+to)\b"
+    r"|switching[ \t]+to)\b"
 )
 
 #: Evidence after a status token that takes the status back. A wrong ``safe_to_close``
@@ -669,10 +671,6 @@ def _stated_status(text: str) -> re.Match | None:
     False
     >>> bool(_stated_status('done\\nworking on Y now'))
     False
-    >>> bool(_stated_status('done\\n- now investigating Y'))
-    False
-    >>> bool(_stated_status('done — verified working on staging'))
-    True
     >>> bool(_stated_status('done\\n- now investigating Y'))
     False
     >>> bool(_stated_status('done — verified working on staging'))
