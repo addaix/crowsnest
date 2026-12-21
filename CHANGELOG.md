@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.389] - 2026-12-21
+
+- lander: a stack lands bottom-up, so every one of its PRs reads merged ([#704](https://github.com/addaix/crowsnest/pull/704))
+
 ## [0.0.388] - 2026-12-21
 
 - guard: keep triage's group counts in the history; triage --history shows the share ([#703](https://github.com/addaix/crowsnest/pull/703))
