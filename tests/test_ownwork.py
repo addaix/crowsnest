@@ -106,6 +106,130 @@ def test_a_file_its_edits_wrote_keeps_it(repo, tmp_path):
     assert "mine.py" in _found(work, repo)[0]
 
 
+def _worktree_folder(repo, tmp_path):
+    """A checkout holding another repository's worktree folder, with two older
+    worktrees of other sessions in it (#615)."""
+    other = tmp_path / "other"
+    _git("init", "-q", "-b", "main", str(other), cwd=tmp_path)
+    (other / "o.txt").write_text("o")
+    _git("add", ".", cwd=other)
+    _git("commit", "-qm", "o", cwd=other)
+    folder = repo / "worktrees" / "t" / "other"
+    for name in ("old1", "old2"):
+        _git("worktree", "add", "-q", "--detach", str(folder / name), cwd=other)
+        (folder / name / "scratch.txt").write_text(name)
+    return other, folder
+
+
+def test_a_folder_of_other_sessions_worktrees_is_not_its_change(repo, tmp_path):
+    """#615: it made a worktree in the folder and removed it; the folder still holds
+    others' worktrees, which git reports as one untracked folder of the checkout."""
+    other, folder = _worktree_folder(repo, tmp_path)
+    mine = folder / "mine"
+    work = _work(
+        tmp_path,
+        _tool("Bash", command=f"git -C {other} worktree add {mine} -b mine"),
+        _tool("Bash", command=f"cd {mine} && python -m pytest -q"),
+        _tool("Bash", command=f"git -C {other} worktree remove {mine}"),
+        cwd=repo,
+    )
+    assert work.wrote(os.path.realpath(folder.parent.parent), root=str(repo))
+    assert _found(work, repo) == []
+
+
+def test_a_file_it_wrote_beside_the_worktrees_keeps_it(repo, tmp_path):
+    _, folder = _worktree_folder(repo, tmp_path)
+    (folder / "notes.md").write_text("n")
+    work = _work(tmp_path, _tool("Write", file_path=str(folder / "notes.md")), cwd=repo)
+    assert "worktrees" in _found(work, repo)[0]
+
+
+def test_files_it_copied_in_with_their_old_times_keep_it(repo, tmp_path):
+    """Review of #615: ``cp -a`` keeps the files' times, so only the named folder shows
+    they are the session's; beside other checkouts, and alone."""
+    _, folder = _worktree_folder(repo, tmp_path)
+    for target in (folder / "vendored", repo / "draft"):
+        target.mkdir()
+        (target / "v.py").write_text("v")
+        os.utime(target / "v.py", (978_307_200, 978_307_200))
+    for target in ("vendored", "draft"):
+        named = folder / target if target == "vendored" else repo / target
+        work = _work(
+            tmp_path, _tool("Bash", command=f"cp -a /src/{target} {named}"), cwd=repo
+        )
+        assert _found(work, repo), target
+
+
+def test_a_checkout_it_made_inside_another_is_judged_on_its_own(repo, tmp_path):
+    """Review of #615: a nested checkout read as an app's data once the loop had seen
+    its parent, and its unpushed commit was missed."""
+    sub = repo / "sub"
+    _git("clone", "-q", str(tmp_path / "remote.git"), str(sub), cwd=tmp_path)
+    (sub / "s.txt").write_text("s")
+    _git("add", ".", cwd=sub)
+    _git("commit", "-qm", "s", cwd=sub)
+    work = _work(
+        tmp_path,
+        _tool("Bash", command=f"cd {sub} && git add . && git commit -m s"),
+        cwd=repo,
+    )
+    assert any("sub" in r for r in _found(work, repo, sub))
+
+
+def test_a_checkout_it_cloned_into_an_untracked_folder_by_relative_paths_keeps_it(
+    repo, tmp_path
+):
+    """Round 2 of #615: the nested checkout is named only relatively, so it is not
+    among the folders touched; the outer untracked folder must keep the session."""
+    src = tmp_path / "remote.git"
+    (repo / "wts" / "x").mkdir(parents=True)
+    _git("clone", "-q", str(src), "wts/x/a", cwd=repo)
+    (repo / "wts" / "x" / "a" / "n.py").write_text("n")
+    work = _work(
+        tmp_path,
+        _tool("Bash", command=f"mkdir -p wts/x && git clone {src} wts/x/a"),
+        _tool("Bash", command="cp /src/n.py wts/x/a/n.py"),
+        cwd=repo,
+    )
+    assert _found(work, repo)
+
+
+def test_a_repository_a_script_made_in_an_untracked_folder_keeps_it(repo, tmp_path):
+    """Round 3 of #615: a script that names no folder made a repository with commits
+    nothing else judges; only linked worktrees (a ``.git`` file) are another's."""
+    _, folder = _worktree_folder(repo, tmp_path)
+    made = folder / "newproj"
+    _git("init", "-q", "-b", "main", str(made), cwd=tmp_path)
+    (made / "m.py").write_text("m")
+    _git("add", ".", cwd=made)
+    _git("commit", "-qm", "m", cwd=made)
+    work = _work(tmp_path, _tool("Bash", command="python scaffold.py"), cwd=repo)
+    assert _found(work, repo)
+
+
+def test_a_clone_with_a_separate_git_dir_keeps_it(repo, tmp_path):
+    """The verifier of #615's round 3: a ``.git`` file is not enough to be another
+    session's worktree; only a linked worktree's (its git dir holds ``commondir``)."""
+    _, folder = _worktree_folder(repo, tmp_path)
+    made = folder / "split"
+    _git(
+        "clone", "-q", "--separate-git-dir", str(tmp_path / "split.git"),
+        str(tmp_path / "remote.git"), str(made), cwd=tmp_path,
+    )  # fmt: skip
+    (made / "s.txt").write_text("s")
+    _git("add", ".", cwd=made)
+    _git("commit", "-qm", "s", cwd=made)
+    work = _work(tmp_path, _tool("Bash", command="python scaffold.py"), cwd=repo)
+    assert _found(work, repo)
+
+
+def test_a_new_folder_it_filled_keeps_it(repo, tmp_path):
+    (repo / "pkg").mkdir()
+    (repo / "pkg" / "m.py").write_text("x")
+    work = _work(tmp_path, _tool("Write", file_path=str(repo / "pkg" / "m.py")), cwd=repo)
+    assert "pkg" in _found(work, repo)[0]
+
+
 def test_a_file_a_writing_shell_command_names_keeps_it(repo, tmp_path):
     (repo / "a.txt").write_text("changed\n")
     work = _work(tmp_path, _tool("Bash", command="sed -i '' s/a/b/ a.txt"), cwd=repo)

@@ -842,6 +842,32 @@ class OwnWork:
         """Whether the session pushed a stash."""
         return any(_STASH_PUSH.search(cmd.text) for cmd in self.commands)
 
+    def named_by_a_write(self, path: str, *, root: str) -> bool:
+        """Did a writing command name ``path`` itself, or a folder above it that is
+        inside the checkout at ``root`` (not ``root`` itself)?"""
+        for cmd in self.commands:
+            for line, here, _ in cmd.line_cwds:
+                if not WRITE_VERB.search(line):
+                    continue
+                for p in cmd.paths(line, here):
+                    if p == path or (p != root and _under(path, p) and _under(p, root)):
+                        return True
+        return False
+
+    def writes_inside(self, folders: Iterable[str]) -> bool:
+        """Did its edits, or a writing command, name a path at or below one of
+        ``folders``?"""
+        folders = list(folders)
+        if any(_under(w, f) for w in self.written for f in folders):
+            return True
+        for cmd in self.commands:
+            for line, here, _ in cmd.line_cwds:
+                if WRITE_VERB.search(line) and any(
+                    _under(p, f) for p in cmd.paths(line, here) for f in folders
+                ):
+                    return True
+        return False
+
     def stashed_in(self, roots: Iterable[str]) -> bool:
         """Whether the session pushed a stash in one of these worktrees: a ``git stash``
         that ran in one, ``cd``'d into one, or names a path in one."""
@@ -1335,7 +1361,15 @@ def _its_dirt(run, work: OwnWork, path: str, code: str, wt: str) -> bool:
     diff. A shared registry file keeps other sessions' lines after this one's landed,
     and its path alone would keep this session for them. Anything else (a new, deleted,
     renamed or binary file, a mode change, a file a shell command may have written) is
-    the session's, as the path rule says: keep on doubt."""
+    the session's, as the path rule says: keep on doubt.
+
+    An untracked folder (``??``, which git reports whole) is the session's only when a
+    file in it is (#615): a folder that holds other checkouts, such as a repository's
+    worktree folder, is never one change, and naming a worktree there that is gone
+    since does not make the others the session's. Each nested checkout is judged as a
+    worktree of its own, where the session touched it."""
+    if code == "??" and os.path.isdir(path):
+        return _owns_a_file_in(run, work, path, wt)
     if code != " M" or not work.by_tools_only(path, root=wt):
         return True
     diff = run.ask(
@@ -1360,6 +1394,59 @@ def _its_dirt(run, work: OwnWork, path: str, code: str, wt: str) -> bool:
     rel = os.path.relpath(path, wt) if os.path.isabs(path) else path
     landed = run.ask(["cat-file", "blob", f"HEAD:./{rel}"], cwd=wt)  # ./: from wt
     return work.owns_dirt(path, plus, minus, landed=landed)
+
+
+def _is_linked_worktree(folder: str) -> bool:
+    """Is ``folder`` a linked worktree of some repository (its ``.git`` a file naming a
+    git dir that holds ``commondir``)? Anything unreadable is not."""
+    try:
+        line = Path(folder, ".git").read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return False
+    if not line.startswith("gitdir:"):
+        return False
+    git_dir = Path(folder, line.removeprefix("gitdir:").strip())
+    return (git_dir / "commondir").is_file()
+
+
+def _owns_a_file_in(run, work: OwnWork, folder: str, wt: str) -> bool:
+    """Is the untracked ``folder`` of the checkout at ``wt`` the session's, given that
+    :meth:`OwnWork.wrote` says it wrote something in it (#615)?
+
+    A folder holding no other checkout is, as before. One that holds other checkouts
+    (``git status -uall`` lists each as ``dir/``, a repository's worktree folder say)
+    is the session's only when a writing command named it or a folder above it inside
+    the checkout (a ``cp -a`` or ``tar x`` into it keeps its files' old times), or when
+    a file in it, beside those checkouts, is the session's. A command that ran in one
+    of those checkouts does not make the others its own; each is judged as a checkout
+    of its own where the session touched it."""
+    rel = os.path.relpath(folder, wt)
+    if rel == os.curdir or rel.startswith(os.pardir):
+        return True  # a link out of the checkout: keep on doubt
+    inside = run.ask(
+        ["status", "--porcelain", "-z", "-uall", "--", f":(literal){rel}"], cwd=wt
+    )
+    entries = [e[3:] for e in inside.split("\0") if len(e) >= 4]
+    if not any(raw.endswith("/") for raw in entries):
+        return True  # no other checkout in it
+    if work.named_by_a_write(folder, root=wt):
+        return True
+    nested = [
+        os.path.realpath(os.path.join(wt, raw.rstrip("/")))
+        for raw in entries
+        if raw.endswith("/")
+    ]
+    if not all(_is_linked_worktree(n) for n in nested):
+        return True  # a repository of its own (a script or a `make` can make one, a
+        # submodule, a separate git dir), which nothing else may judge
+    if work.writes_inside(nested):
+        return True  # it wrote in one of them, maybe by a path no folder of it records
+    files = [
+        os.path.realpath(os.path.join(wt, raw))
+        for raw in entries
+        if not raw.endswith("/")
+    ]
+    return any(work.wrote(f, root=wt) or work.named_by_a_write(f, root=wt) for f in files)
 
 
 @dataclass
@@ -1548,9 +1635,9 @@ def own_unlanded(
                 continue
             if run.standing(repo, f"refs/heads/{branch}", branch) is None:
                 reasons.append(f"its branch {branch} of {name} is not landed")
-        roots = {os.path.realpath(t) for t in touched} | {
+        stash_roots = {os.path.realpath(t) for t in touched} | {
             os.path.realpath(p) for p, _, _, _ in entries
         }
-        if work.stashed_in(roots) and _stash_since(repo, since):
+        if work.stashed_in(stash_roots) and _stash_since(repo, since):
             reasons.append(f"a stash it pushed in {name}")
     return list(dict.fromkeys(reasons))
