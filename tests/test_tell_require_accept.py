@@ -24,7 +24,9 @@ def home(tmp_path, monkeypatch):
     sent = []
     monkeypatch.setattr(switchboard, "socket_post", lambda s, text: sent.append(s.label))
     path = demo_home(tmp_path)
-    return SimpleNamespace(path=str(path), sent=sent, settings=Path(path) / "settings.json")
+    return SimpleNamespace(
+        path=str(path), sent=sent, settings=Path(path) / "settings.json"
+    )
 
 
 def run(capsys, *argv):
@@ -92,3 +94,50 @@ def test_a_refusal_writes_no_message_line(home, tmp_path):
         )
     assert caught.value.reason == switchboard.NOT_ACCEPTING
     assert not events.exists() and home.sent == []
+
+
+def test_a_busy_session_is_busy_before_it_is_not_accepting(home, capsys):
+    code, out, _ = run(
+        capsys,
+        "parser",
+        "--text",
+        "hi",
+        "--home",
+        home.path,
+        "--require-accept",
+        "--json",
+    )
+    assert code == 75 and json.loads(out)["reason"] == "busy" and home.sent == []
+
+
+def test_a_marked_message_refused_for_not_accepting_leaves_no_signed_copy(
+    home, tmp_path, monkeypatch
+):
+    """The mark is checked and kept before the switchboard refuses; the kept copy must go,
+    so the same mark can be sent again once the home accepts."""
+    pytest.importorskip("cryptography")
+    from crowsnest import ownermark
+
+    private, public = ownermark.new_key()
+    signed = tmp_path / "signed"
+    monkeypatch.setattr(switchboard, "signed_dir", lambda: signed)
+    monkeypatch.setattr(switchboard, "marks_dir", lambda: tmp_path / "marks")
+    config = tmp_path / "config.toml"
+    config.write_text(
+        f'[courier]\ndeliver_sources = ["voice"]\nowner_sources = ["voice"]\nowner_keys = {{voice = "{public}"}}\n'
+    )
+    session = tools.resolve("fixer", home=home.path).session_id
+    doc = switchboard.direct_doc(session, "Rebase.", source="voice", home=home.path)
+    mark = ownermark.sign(doc, private)
+    kw = {"home": home.path, "config": config, "events_path": tmp_path / "e.jsonl"}
+    with pytest.raises(switchboard.Refused) as caught:
+        tools.tell(
+            session, "Rebase.", mark=mark, source="voice", require_accept=True, **kw
+        )
+    assert caught.value.reason == switchboard.NOT_ACCEPTING
+    assert not list(signed.glob("*.json")) and home.sent == []
+    home.settings.write_text(json.dumps({"crossSessionInbound": "accept"}))
+    sent = tools.tell(
+        session, "Rebase.", mark=mark, source="voice", require_accept=True, **kw
+    )
+    assert sent["held_likely"] is False and home.sent == ["fixer"]

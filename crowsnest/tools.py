@@ -2225,9 +2225,15 @@ def tell(
     target, found_in = _tell_target(
         session, home=home, all_homes=all_homes, config=config
     )
-    if deliver is None and not mark and _elsewhere(target, config=config):
+    if (
+        deliver is None
+        and (not mark or require_accept)
+        and _elsewhere(target, config=config)
+    ):
         # Before its status: a far session waiting or busy is not "here, try later" (#564).
-        # A marked message is checked first, as before: its refusal is the mark's.
+        # A marked message is checked first, as before: its refusal is the mark's. With
+        # require_accept a far one is elsewhere before it is "not accepting": its synced
+        # settings say nothing about the far home's (#618 review).
         raise switchboard.Refused(
             f"{target.label} runs on another machine; its inbox is not here",
             reason=switchboard.ELSEWHERE,

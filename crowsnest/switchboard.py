@@ -918,7 +918,10 @@ def tell(
     message, but such a session may hold it for its person's approval or let it expire
     unread, and nothing tells the sender. ``require_accept`` refuses that case before
     anything is sent, with the reason :data:`NOT_ACCEPTING`, for a caller that cannot wait
-    for a person and would rather take another path at once.
+    for a person and would rather take another path at once. Both read only the home's
+    user-level setting (:func:`inbound_of`), not a project's; and for a session another
+    machine's transport reaches (``deliver=`` :func:`via_hosts`) they read the synced
+    copy's, which the far side may not share.
 
     Once the transport has delivered, nothing here raises: a log line that cannot be
     written is reported in ``hook.log``, never as a failure, because a caller that retries

@@ -2120,6 +2120,9 @@ def watch(
 #: `-s` was `--sender`'s until `--source` (#572) shared its first letter and cw dropped
 #: both; callers in jobs and briefs still pass it, so it is declared, never inferred.
 @_arg("--sender", "-s")
+#: `-r` is declared, not inferred: an inferred short flag is dropped once a new parameter
+#: shares its first letter, as `-s` was
+@_arg("--require-accept", "-r")
 def tell(
     session: str,
     text: str = "",
@@ -2155,7 +2158,9 @@ def tell(
     Each message sent is a `message` line in the event log (`crowsnest log`).
     Whether the session takes it is its own home's `crossSessionInbound` setting: unless
     it is `accept`, the session may hold the message for its person or drop it unread,
-    and nothing tells you (#618). The answer then warns, and `held_likely` is true in
+    and nothing tells you (#618). Only the home's user-level `settings.json` is read, not
+    a project's own settings, so a project that sets `accept` under an unset home is still
+    refused. The answer then warns, and `held_likely` is true in
     JSON; `--require-accept` refuses such a session instead and sends nothing, for a
     script that cannot wait for a person and would rather take another path. `--exact`
     is accepted for older scripts and changes nothing. `--expects-reply` says you wait on an answer: the relations graph then draws you as
