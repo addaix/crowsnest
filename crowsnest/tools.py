@@ -2204,6 +2204,10 @@ def tell(
     The answer's ``held_likely`` is true when the receiver's home does not ``accept`` peer
     messages, so it may hold this one for its person or let it expire unread;
     ``require_accept`` refuses such a session instead (reason ``not_accepting``, #618).
+    A session on another machine is refused as ``elsewhere`` before anything else, except
+    that a marked message's own checks come first (#564), so a good mark to a far session
+    is ``elsewhere`` and is never kept. A ``deliver`` given here is trusted to reach the
+    session wherever it is, so no far check is made.
 
     Who the message is from (#572): with ``mark`` and ``source``, the owner mark the
     source's own writer made over :func:`crowsnest.switchboard.direct_doc` is checked

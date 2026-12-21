@@ -185,3 +185,17 @@ def test_a_good_mark_to_a_far_session_is_elsewhere_and_keeps_nothing(
     code, out, _ = run(capsys, *argv, "--mark", mark, "--source", "voice", *flag)
     assert code == 68 and json.loads(out)["reason"] == "elsewhere"
     assert not list(signed.glob("*.json")) and home.sent == []
+
+
+def test_a_given_transport_is_trusted_to_reach_a_far_session(home):
+    """``deliver=`` (a hop such as ``via_hosts``) makes no far check of its own."""
+    _far(home)
+    got = []
+    sent = tools.tell(
+        "s9",
+        "hi",
+        home=home.path,
+        busy_ok=True,
+        deliver=lambda session, text: got.append(session.label),
+    )
+    assert got == ["faraway"] and sent["to"].startswith("faraway")
