@@ -3762,7 +3762,8 @@ def tick(
 
     A second runner (systemd's timer *and* whenthen's job, #552) is noted as
     ``double_runner`` and pushed once per spell (:func:`double_runner`, the seam
-    ``double_runner_of``).
+    ``double_runner_of``, which answers ``(runner, why)``; a bare string names no runner,
+    so it is noted but never recorded or pushed, #594).
     """
     settings = guard_settings(path=config) if settings is None else settings
     sessions = _local_sessions(home=home, config=config, is_alive=claude_alive)
@@ -4035,7 +4036,10 @@ def _held(lock: Path):
         yield
         return
     with held:
-        fcntl.flock(held, fcntl.LOCK_EX)
+        try:
+            fcntl.flock(held, fcntl.LOCK_EX)
+        except OSError:  # a filesystem with no locks (some NFS, synced folders)
+            pass
         yield
 
 

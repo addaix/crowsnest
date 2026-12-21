@@ -3915,32 +3915,64 @@ def test_a_state_that_cannot_be_kept_pushes_nothing(tmp_path, monkeypatch):
     assert pushes == [] and left == [".double_runner.lock", "double_runner.json"]
 
 
-def test_overlapping_ticks_of_two_runners_push_once(tmp_path, monkeypatch):
-    """#594: both runners' ticks start a spell at once; the lock makes it one push."""
-    import threading
+def _two_processes_start_a_spell(tmp_path, monkeypatch):
+    """Two runners' ticks in two processes, started together, each pushing slowly; the
+    pushes they made, as a list of runner names."""
+    import multiprocessing
 
     monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
-    pushes = []
-    both_in = threading.Barrier(2)
+    log = tmp_path / "pushes"
 
     def slow_push(*a, **k):
-        pushes.append(1)
-        time.sleep(0.2)  # a push takes a while: the other tick reads meanwhile
+        with log.open("a") as out:
+            out.write("1\n")
+        time.sleep(0.3)  # a push takes a while: the other tick reads meanwhile
         return True
 
     monkeypatch.setattr(guard, "notify", slow_push)
     settings = GuardSettings(notify="https://ntfy.example/t")
+    start = multiprocessing.get_context("fork").Barrier(2)
 
     def tick(by):
-        both_in.wait()
+        start.wait()
         guard._say_double_runner_once("two", by=by, settings=settings, now=1000.0)
 
-    runs = [threading.Thread(target=tick, args=(by,)) for by in ("systemd", "whenthen")]
+    fork = multiprocessing.get_context("fork")
+    runs = [fork.Process(target=tick, args=(by,)) for by in ("systemd", "whenthen")]
     for run in runs:
         run.start()
     for run in runs:
-        run.join()
-    assert pushes == [1]
+        run.join(10)
+    return log.read_text().split() if log.exists() else []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no fork, no fcntl")
+def test_overlapping_ticks_of_two_runners_push_once(tmp_path, monkeypatch):
+    """#594: both runners' ticks start a spell at once; the lock makes it one push."""
+    assert _two_processes_start_a_spell(tmp_path, monkeypatch) == ["1"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no fork, no fcntl")
+def test_without_the_lock_overlapping_ticks_push_twice(tmp_path, monkeypatch):
+    """The control: the test above sees the race the lock closes."""
+    import contextlib
+
+    monkeypatch.setattr(guard, "_held", lambda lock: contextlib.nullcontext())
+    assert _two_processes_start_a_spell(tmp_path, monkeypatch) == ["1", "1"]
+
+
+def test_a_filesystem_without_locks_runs_unheld(tmp_path, monkeypatch):
+    import fcntl
+
+    def no_locks(*a, **k):
+        raise OSError(37, "No locks available")
+
+    monkeypatch.setattr(fcntl, "flock", no_locks)
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: True)
+    settings = GuardSettings(notify="https://ntfy.example/t")
+    got = guard._say_double_runner_once("two", by="systemd", settings=settings)
+    assert got == (True, "two")
 
 
 def test_a_verdict_that_names_no_runner_records_nothing(tmp_path, monkeypatch):
