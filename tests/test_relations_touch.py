@@ -671,3 +671,100 @@ def test_beside_an_open_sheet_the_board_still_takes_a_click_when_wide(
     assert page.locator("#sheet").is_visible()
     assert page.locator("#sheet h3").inner_text() != first
     context.close()
+
+
+# --------------------------------------------------------------------------- #614
+
+
+def _wide(browser, tmp_path, width=1440, **page_kw):
+    doc = R.relations(_rows(), as_of="2026-01-01T12:00:00+00:00")
+    target = tmp_path / "relations.html"
+    target.write_text(
+        render_relations_page(doc, entry="inbox", answers=_answers(), **page_kw),
+        encoding="utf-8",
+    )
+    context = browser.new_context(viewport={"width": width, "height": 900})
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.errors, page.target = errors, target
+    return context, page
+
+
+def _open(page, hash_):
+    page.goto(page.target.as_uri() + hash_)
+    page.wait_for_timeout(500)
+
+
+def test_an_old_explore_link_on_a_wide_window_leaves_no_explore_in_the_address(
+    browser, tmp_path
+):
+    context, page = _wide(browser, tmp_path)
+    _open(page, "#view=needs&explore=1")
+    assert "explore" not in page.url.split("#")[1]
+    assert page.get_attribute("body", "data-lens") == "map"
+    assert not page.errors
+    context.close()
+
+
+def test_an_approvals_link_on_a_page_without_approvals_opens_the_asks(browser, tmp_path):
+    context, page = _wide(browser, tmp_path)
+    _open(page, "#view=needs&lens=approvals")
+    assert page.get_attribute("body", "data-lens") == "inbox"
+    pressed = page.locator('#boxes .pick[aria-pressed="true"]').inner_text()
+    assert pressed.startswith("Asks")
+    assert not page.errors
+    context.close()
+
+
+def test_a_link_to_a_session_gone_since_opens_the_asks_and_drops_it(browser, tmp_path):
+    context, page = _wide(browser, tmp_path)
+    _open(page, "#view=needs&sel=session:no-such")
+    assert page.get_attribute("body", "data-lens") == "inbox"
+    assert "sel=" not in page.url.split("#")[1]
+    assert not page.errors
+    context.close()
+
+
+def test_a_sheet_on_a_middle_width_window_keeps_the_drawing_still(browser, tmp_path):
+    """Between 60 and 75rem a sheet hides the brief and moves the map's left edge: the
+    refit pans the drawing back so it stays where it was on the screen (#614)."""
+    doc = R.relations(_rows(), as_of="2026-01-01T12:00:00+00:00")
+    target = tmp_path / "relations.html"
+    target.write_text(render_relations_page(doc, entry="hybrid"), encoding="utf-8")
+    context = browser.new_context(viewport={"width": 1100, "height": 900})
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(target.as_uri() + "#lens=map")
+    page.wait_for_timeout(600)
+    on_screen = (
+        "() => { const box = document.getElementById('cy');"
+        " return box.getBoundingClientRect().left + Number(box.dataset.pan.split(',')[0]); }"
+    )
+    left = "() => document.getElementById('cy').getBoundingClientRect().left"
+    before, edge = page.evaluate(on_screen), page.evaluate(left)
+    opener = page.locator("#brief button.row, .restb").first  # opens a sheet, no redraw
+    assert opener.count(), "no row opens a sheet without redrawing the map"
+    opener.click()
+    page.wait_for_timeout(600)
+    assert page.locator("#sheet").is_visible()
+    moved = page.evaluate(left) != edge
+    assert abs(page.evaluate(on_screen) - before) <= 1 or not moved
+    assert moved, "the brief did not hide: this width no longer tests the refit"
+    assert not errors
+    context.close()
+
+
+def test_a_sheet_on_a_middle_width_window_opens_without_errors(browser, tmp_path):
+    """Between 60 and 75rem a sheet narrows the map: the refit keeps the drawing where
+    it was on the screen and the selected node in view (#614)."""
+    context, page = _wide(browser, tmp_path, width=1100)
+    _open(page, "#lens=map&sel=session:s1")
+    assert page.locator("#sheet").is_visible()
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    _open(page, "#lens=map&sel=session:s1")
+    assert page.get_attribute("body", "data-lens") == "map"
+    assert not page.errors
+    context.close()
