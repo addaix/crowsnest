@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.392] - 2026-12-21
+
+- relations: old links open where they can and the address says where you are ([#708](https://github.com/addaix/crowsnest/pull/708))
+
 ## [0.0.391] - 2026-12-21
 
 - guard: two runners' overlapping ticks push the double-runner alert once ([#707](https://github.com/addaix/crowsnest/pull/707))
