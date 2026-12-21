@@ -241,8 +241,8 @@ def handed_repos(
         try:
             repo = file.read_text(encoding="utf-8").strip()
             when = file.stat().st_mtime
-        except OSError:
-            continue
+        except (OSError, UnicodeDecodeError):
+            continue  # one stray file hides no other record
         if _REPO.fullmatch(repo) and when >= since.timestamp():
             out.append(repo)
     return sorted(out)

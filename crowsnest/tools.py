@@ -5418,11 +5418,13 @@ def _known_landers() -> list[str]:
     from crowsnest.config import queue_landers
     from crowsnest.lander import handed_repos
 
-    try:
-        listed = queue_landers()
-    except (OSError, ValueError):
-        listed = []
-    return sorted({*handed_repos(), *listed})
+    found: set[str] = set()
+    for source in (handed_repos, queue_landers):
+        try:  # each on its own: one that cannot be read hides nothing of the other
+            found.update(source())
+        except (OSError, ValueError):
+            pass
+    return sorted(found)
 
 
 def queue(
@@ -5561,6 +5563,10 @@ def queue(
         )
         if kind == "ok":
             doc["located"] = value
+            if doc.get("state") == "not here" and isinstance(value, Mapping):
+                # a lander this box only knows of is stopped when its repository says
+                # nothing ticks it (#674's review: `--json` readers act on `stopped`)
+                doc["stopped"] = value.get("where") in ("absent", "off", "unknown")
         elif kind == "error":
             doc["located_error"] = value
         else:

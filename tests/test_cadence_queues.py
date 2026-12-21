@@ -678,3 +678,35 @@ def test_the_line_of_a_lander_that_never_ran_here(located, said):
         "stopped": False,
     }
     assert line({**doc, "located": located}) == said
+
+
+def test_a_stray_file_hides_no_other_record(tmp_path):
+    from crowsnest import lander
+
+    path = tmp_path / "handed"
+    lander.remember_hand_off("me/app", path=path)
+    (path / "junk").write_bytes(b"\xff\xfe not text")
+    assert lander.handed_repos(path=path) == ["me/app"]
+
+
+@pytest.mark.parametrize(
+    ("where", "stopped"),
+    [
+        ("elsewhere", False),
+        ("here", False),
+        ("absent", True),
+        ("off", True),
+        ("unknown", True),
+    ],
+)
+def test_a_known_lander_is_stopped_when_its_repository_says_nothing_ticks_it(
+    tmp_path, where, stopped
+):
+    from crowsnest import tools
+
+    (doc,) = tools.queue(
+        locate=lambda repo: {"where": where},
+        local_repos=list,
+        known_repos=lambda: ["me/app"],
+    )
+    assert doc["stopped"] is stopped
