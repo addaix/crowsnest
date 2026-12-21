@@ -762,7 +762,9 @@ def test_a_forge_that_merges_something_else_halts_the_landing(world, tmp_path):
     assert "stopped landing" in out["note"]
 
 
-def test_a_stack_lands_as_one_squash_of_its_tip(world, tmp_path):
+def test_a_stack_lands_bottom_up_and_every_change_reads_merged(world, tmp_path):
+    # #649: a change landed inside its tip's squash read as closed, not merged, and a
+    # deploy waiter stalled on it
     forge = FakeForge(world)
     parent = world.branch("p", {"a.txt": "parent\n"})
     child = world.branch("c", {"b.txt": "child\n"}, base="p")
@@ -770,14 +772,69 @@ def test_a_stack_lands_as_one_squash_of_its_tip(world, tmp_path):
     forge.add_pr(2, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
     out, _ = run_tick(world, forge, tmp_path)
     assert out["state"] == "landed", out
-    assert forge.squashed == [2] and forge.closed == [1]
+    assert forge.squashed == [1, 2] and forge.closed == []
+    assert forge.prs[1]["state"] == forge.prs[2]["state"] == "MERGED"
     assert (2, "main") in forge.retargeted
     assert (
         world.file_on_main("a.txt") == "parent" and world.file_on_main("b.txt") == "child"
     )
-    assert "inside #2's squash commit" in forge.said(
-        1
-    ) and "stacked on (#1)" in forge.said(2)
+    assert "stacked on #1, which landed just before it" in forge.said(2)
+    assert "**Landed** as" in forge.said(1)
+
+
+def test_a_stack_lands_where_the_forge_retargets_the_child_itself(world, tmp_path):
+    # a repository that deletes merged branches: the parent's merge moves the child
+    # onto main before the lander does
+    class Retargeting(FakeForge):
+        def squash(self, number, **kw):
+            super().squash(number, **kw)
+            branch = self.prs[number]["headRefName"]
+            for pr in self.prs.values():
+                if pr["state"] == "OPEN" and pr["baseRefName"] == branch:
+                    pr["baseRefName"] = "main"
+
+    forge = Retargeting(world)
+    parent = world.branch("p", {"a.txt": "parent\n"})
+    child = world.branch("c", {"b.txt": "child\n"}, base="p")
+    forge.add_pr(1, "p", parent, handed="2026-12-03T10:01:00+00:00")
+    forge.add_pr(2, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed", out
+    assert forge.squashed == [1, 2]
+
+
+def test_a_stack_child_retargeted_by_hand_still_stops(world, tmp_path):
+    forge = FakeForge(world)
+    parent = world.branch("p", {"a.txt": "parent\n"})
+    child = world.branch("c", {"b.txt": "child\n"}, base="p")
+    forge.add_pr(1, "p", parent, handed="2026-12-03T10:01:00+00:00")
+    forge.add_pr(2, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
+
+    def elsewhere(number):
+        if number == 1:
+            forge.prs[2]["baseRefName"] = "release"
+
+    forge.before_squash = elsewhere
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [1] and "retargeted after validation" in out["note"]
+
+
+def test_a_three_change_stack_lands_bottom_up(world, tmp_path):
+    forge = FakeForge(world)
+    one = world.branch("p", {"a.txt": "one\n"})
+    two = world.branch("c", {"b.txt": "two\n"}, base="p")
+    three = world.branch("g", {"c.txt": "three\n"}, base="c")
+    forge.add_pr(1, "p", one, handed="2026-12-03T10:01:00+00:00")
+    forge.add_pr(2, "c", two, base="p", handed="2026-12-03T10:02:00+00:00")
+    forge.add_pr(3, "g", three, base="c", handed="2026-12-03T10:03:00+00:00")
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed", out
+    assert forge.squashed == [1, 2, 3] and forge.closed == []
+    assert [world.file_on_main(f) for f in ("a.txt", "b.txt", "c.txt")] == [
+        "one",
+        "two",
+        "three",
+    ]
 
 
 def test_a_small_batch_waits_for_company_until_the_oldest_waited_long_enough(
@@ -913,8 +970,10 @@ def test_a_stack_whose_child_rewrites_its_parents_line_lands_and_does_not_wedge(
     forge.add_pr(9, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
     out, _ = run_tick(world, forge, tmp_path)
     assert out["state"] == "landed", out
+    # bottom-up would conflict (as the forge would): it lands as one squash, as before
     assert forge.squashed == [9] and forge.closed == [10]
     assert world.file_on_main("a.txt") == "child"
+    assert "inside #9's squash commit" in forge.said(10)
 
 
 def test_a_child_lagging_its_parent_is_sent_back_rather_than_wedging(world, tmp_path):
@@ -1783,3 +1842,267 @@ def test_the_status_carries_the_deadline_while_validating_and_drops_it_after(
     assert deadline - datetime.now(timezone.utc) < timedelta(seconds=tick + 60)
     (after,) = read_all(queues_dir=tmp_path / "queues")
     assert "deadline" not in after and "stage" not in after
+
+
+# --------------------------------------------------------------------------- #649's review
+
+
+def _stack(world, forge):
+    parent = world.branch("p", {"a.txt": "parent\n"})
+    child = world.branch("c", {"b.txt": "child\n"}, base="p")
+    forge.add_pr(1, "p", parent, handed="2026-12-03T10:01:00+00:00")
+    forge.add_pr(2, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
+
+
+def test_a_stack_whose_top_was_unqueued_does_not_land_its_bottom_alone(world, tmp_path):
+    forge = FakeForge(world)
+    _stack(world, forge)
+    # the top of the stack is unlabelled while the gate runs: the listing saw it
+    listed = forge.pr
+
+    def pr(number):
+        got = listed(number)
+        return {**got, "labels": []} if number == 2 else got
+
+    forge.pr = pr
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [] and "taken out of the queue" in out["note"], out
+
+
+def test_a_stack_whose_top_was_pushed_does_not_land_its_bottom_alone(world, tmp_path):
+    forge = FakeForge(world)
+    _stack(world, forge)
+    listed = forge.pr
+
+    def pr(number):
+        got = listed(number)
+        return {**got, "headRefOid": "0" * 40} if number == 2 else got
+
+    forge.pr = pr
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [], out
+
+
+def test_a_child_refused_right_after_its_parent_waits_and_is_not_sent_back(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    forge.refuse[2] = "405 Base branch was modified"
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [1]
+    assert [h["id"] for h in out["held"]] == ["#2"] and not out["sent_back"]
+    assert forge.prs[2]["state"] == "OPEN"
+
+
+def test_a_child_refused_once_after_its_parent_lands_on_a_retry(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    tries = []
+
+    def once(number):
+        if number == 2:
+            tries.append(number)
+            if len(tries) == 1:
+                forge.refuse[2] = "405 Base branch was modified"
+            else:
+                forge.refuse.pop(2, None)
+
+    forge.before_squash = once
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed", out
+    assert forge.squashed == [1, 2] and len(tries) == 2
+
+
+def test_an_independent_change_the_forge_refuses_is_still_sent_back(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    forge.refuse[1] = "not mergeable"
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [] and [s["id"] for s in out["sent_back"]] == ["#1"]
+
+
+def test_a_retry_never_squashes_onto_a_base_someone_moved(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+
+    tries = []
+
+    def pushed(number):
+        if number != 2:
+            return
+        tries.append(number)
+        forge.refuse.pop(2, None)  # a second try would go through
+        if len(tries) == 1:
+            forge.refuse[2] = "405 Base branch was modified"
+            world.branch("hotfix", {"other.txt": "someone\n"})
+            moved = sh(world.origin, "rev-parse", "hotfix")
+            sh(world.origin, "update-ref", "refs/heads/main", moved)
+
+    forge.before_squash = pushed
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [1] and forge.prs[2]["state"] == "OPEN"
+    assert [h["id"] for h in out["held"]] == ["#2"] and not out["sent_back"]
+
+
+def test_a_retry_after_a_try_that_merged_counts_it_landed(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    real = forge.squash
+
+    def timed_out(number, **kw):
+        if number == 2 and forge.prs[2]["state"] == "OPEN":
+            real(number, **kw)  # the forge merged it, the call timed out
+            raise lander.LanderError("timed out")
+        if number == 2:
+            raise lander.LanderError("not mergeable: already merged")
+        return real(number, **kw)
+
+    forge.squash = timed_out
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed", out
+    assert forge.squashed == [1, 2] and not out["held"] and not out["sent_back"]
+    assert "**Landed**" in forge.said(2)
+
+
+def test_the_last_try_that_merged_after_a_timeout_counts_it_landed(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    real = forge.squash
+    tries = []
+
+    def late(number, **kw):
+        if number != 2:
+            return real(number, **kw)
+        tries.append(number)
+        if len(tries) <= lander.SQUASH_RETRIES:
+            raise lander.LanderError("405 Base branch was modified")
+        real(number, **kw)  # the last try merges, then times out
+        raise lander.LanderError("timed out")
+
+    forge.squash = late
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed", out
+    assert forge.squashed == [1, 2] and not out["held"]
+    assert "**Landed**" in forge.said(2)
+
+
+def test_a_merge_seen_on_the_branch_before_the_change_reads_merged(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    real = forge.squash
+    listed = forge.pr
+
+    def timed_out(number, **kw):
+        if number == 2 and forge.prs[2]["state"] == "OPEN":
+            real(number, **kw)
+            raise lander.LanderError("timed out")
+        return real(number, **kw)
+
+    def lagging(number):
+        got = listed(number)
+        return {**got, "state": "OPEN"} if number == 2 else got
+
+    forge.squash = timed_out
+    forge.pr = lagging
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed", out
+    assert forge.squashed == [1, 2] and not out["held"]
+
+
+def test_a_change_that_cannot_be_read_after_a_refusal_is_held(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    forge.refuse[2] = "405 Base branch was modified"
+    listed = forge.pr
+
+    refused = []
+
+    def broken(number):
+        if number == 2 and refused:
+            raise ValueError("not JSON")
+        return listed(number)
+
+    forge.before_squash = lambda number: refused.append(number) if number == 2 else None
+    forge.pr = broken
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [1] and [h["id"] for h in out["held"]] == ["#2"]
+    assert "**Landed**" in forge.said(1)
+
+
+def test_a_push_with_the_childs_tree_is_not_taken_for_its_merge(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    forge.refuse[2] = "405 Base branch was modified"
+    pushed = []
+
+    def same_tree(number):
+        if number == 2 and not pushed:
+            pushed.append(number)
+            main = world.main()
+            tree = sh(world.origin, "rev-parse", f"{forge.prs[2]['headRefOid']}^{{tree}}")
+            commit = sh(world.origin, "commit-tree", tree, "-p", main, "-m", "a push")
+            sh(world.origin, "update-ref", "refs/heads/main", commit, main)
+
+    forge.before_squash = same_tree
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.prs[2]["state"] == "OPEN" and [h["id"] for h in out["held"]] == ["#2"]
+    assert "**Landed**" not in forge.said(2)
+
+
+def _merged_with_subject(world, forge, subject, *, state):
+    """A squash of #2 that the forge made but refused to say so, with ``subject``."""
+
+    def merge(number):
+        if number == 2 and forge.prs[2]["state"] == "OPEN":
+            main = world.main()
+            tree = sh(world.origin, "rev-parse", f"{forge.prs[2]['headRefOid']}^{{tree}}")
+            commit = sh(world.origin, "commit-tree", tree, "-p", main, "-m", subject)
+            sh(world.origin, "update-ref", "refs/heads/main", commit, main)
+            forge.prs[2]["state"] = state
+
+    return merge
+
+
+def test_a_merge_under_a_title_the_forge_rewrote_counts_when_the_pr_says_merged(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    forge.refuse[2] = "405 Base branch was modified"
+    forge.before_squash = _merged_with_subject(world, forge, "rewritten", state="MERGED")
+    out, _ = run_tick(world, forge, tmp_path)
+    assert not out["held"], out
+    assert "**Landed**" in forge.said(2)
+
+
+def test_a_merge_whose_title_git_folded_still_counts(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    forge.prs[2]["title"] = "two\nlines  here"
+    forge.refuse[2] = "405 Base branch was modified"
+    forge.before_squash = _merged_with_subject(
+        world, forge, "two\nlines  here (#2)", state="OPEN"
+    )
+    out, _ = run_tick(world, forge, tmp_path)
+    assert not out["held"], out

@@ -21,8 +21,9 @@ Tick
     can (i2mint/mergeset#72).
 Landing
     The best set mergeset verified lands one squash commit per stack tip (a lone change
-    is its own tip), in mergeset's order; a stack's lower changes ride in their tip's
-    commit and are closed with a pointer to it. Before the first merge every
+    is its own tip), in mergeset's order; a stack lands bottom-up, each of its changes
+    squash-merged through the forge in turn (so every PR reads as merged to ``gh`` and
+    to anything that waits on it, #649). Before the first merge every
     intermediate tree is computed with ``git merge-tree`` and the last must equal the
     gated tree; before each merge the default branch, the switch and the PRs are read
     again; after each merge the default branch must have moved by exactly that commit to
@@ -1664,6 +1665,13 @@ def failure_line(tail: str) -> str:
 # --------------------------------------------------------------------------- landing
 
 
+#: How many more times a stack's child the forge refused right after its parent's
+#: squash is tried, and how far apart (#649's review: GitHub answers 405 "Base branch
+#: was modified" for a moment after a merge moved it).
+SQUASH_RETRIES = 2
+SQUASH_RETRY_S = 5.0
+
+
 def land_in_order(
     checkout: str,
     forge,
@@ -1675,6 +1683,7 @@ def land_in_order(
     landing: str = "squash",
     still_ok: Callable[[Queued], str] | None = None,
     fetch: Callable[[], None] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> dict:
     """Land ``tips`` one at a time onto ``default``, each as one squash commit.
 
@@ -1683,6 +1692,13 @@ def land_in_order(
     ``still_ok(tip)`` must say nothing; after it, the default branch must have moved by
     exactly one commit to exactly the expected tree. Anything else stops there, and so
     does a merge the forge refuses (its message is in ``refused``, keyed by id).
+
+    A stack's child the forge refuses right after its parent landed in this run is
+    tried :data:`SQUASH_RETRIES` more times, :data:`SQUASH_RETRY_S` apart, and then
+    ``held`` (``{id: message}``), never ``refused``: the forge may only be catching up
+    with the moved base, and the next tick lands it (#649). After every refusal it reads
+    the default branch and the change again: one that a timed-out try merged counts as
+    landed, and a base that moved otherwise, or cannot be read, holds it at once.
 
     Returns ``{"landed": [(id, sha)], "halted": str, "refused": {id: message},
     "unreproducible": id, "moved_to": sha}`` (``unreproducible`` only when nothing was
@@ -1710,6 +1726,34 @@ def land_in_order(
         result["unreproducible"] = tips[-1].id
         return result
     tip = base_sha
+    landed_branches: set[str] = set()
+
+    def _after_refusal(member: Queued, tree: str) -> str:
+        """After the forge refused ``member``: ``"merged"`` when a try that seemed to
+        fail merged it after all (a timeout after the forge acted: the default branch is
+        one commit on ``tip`` with ``tree``, or the change reads merged), the default
+        branch's new head when it moved otherwise (a "Base branch was modified" that was
+        someone's push), ``"unreadable"`` when either cannot be read (nothing is squashed
+        blind), else ``""``."""
+        try:
+            fetch()
+            now_at = git(checkout, "rev-parse", f"origin/{default}")
+            if now_at != tip:
+                line = git(checkout, "rev-list", "--parents", "-n", "1", now_at)
+                if line.split()[1:] == [tip] and tree_of(checkout, now_at) == tree:
+                    said = git(checkout, "log", "-1", "--format=%s", now_at)
+                    meant = f"{member.title} (#{member.number})"
+                    if " ".join(said.split()) == " ".join(meant.split()):
+                        return "merged"  # its squash: its subject, its tree, on the tip
+                    state = str(forge.pr(member.number).get("state") or "").upper()
+                    if state == "MERGED":
+                        return "merged"  # a title the forge rewrote
+                return now_at
+            state = str(forge.pr(member.number).get("state") or "").upper()
+        except Exception:  # noqa: BLE001 -- any failure to read is no licence to squash
+            return "unreadable"
+        return "merged" if state == "MERGED" else ""
+
     for member, tree in zip(tips, trees):
         try:
             fetch()
@@ -1730,17 +1774,47 @@ def land_in_order(
         except LanderError as exc:
             result["halted"] = f"before {member.id}: {exc}"
             return result
-        try:
-            forge.squash(
-                member.number,
-                head_sha=member.head,
-                subject=f"{member.title} (#{member.number})",
-                body=f"Landed by {SENDER}.",
-            )
-        except LanderError as exc:
-            result["refused"][member.id] = str(exc)
-            result["halted"] = f"the forge refused to merge {member.id}"
-            return result
+        # a stack's child, right after its parent's squash moved the base: GitHub
+        # often answers "Base branch was modified" for a moment (#649's review)
+        after_parent = member.base in landed_branches
+        for attempt in range(SQUASH_RETRIES + 1 if after_parent else 1):
+            try:
+                forge.squash(
+                    member.number,
+                    head_sha=member.head,
+                    subject=f"{member.title} (#{member.number})",
+                    body=f"Landed by {SENDER}.",
+                )
+                break
+            except LanderError as exc:
+                if not after_parent:
+                    result["refused"][member.id] = str(exc)
+                    result["halted"] = f"the forge refused to merge {member.id}"
+                    return result
+                sleep(SQUASH_RETRY_S)
+                again = _after_refusal(member, tree)
+                if again == "merged":
+                    break  # a try did merge it: checked below as landed
+                if not again and attempt < SQUASH_RETRIES:
+                    continue
+                # its parent is in: it waits for the next tick, never sent back on a
+                # refusal that may be the forge catching up, and never squashed onto a
+                # base nobody validated
+                result["held"] = {member.id: str(exc)}
+                if again == "unreadable":
+                    result["halted"] = (
+                        f"{member.id} or the default branch could not be read again "
+                        "after the forge refused it: stopped landing"
+                    )
+                elif again:
+                    result["moved_to"] = again
+                    result["halted"] = (
+                        f"the default branch moved to {again[:8]} while {member.id} "
+                        "was retried: stopped landing"
+                    )
+                else:
+                    result["halted"] = f"the forge refused to merge {member.id}"
+                return result
         try:
             fetch()
             new_tip = git(checkout, "rev-parse", f"origin/{default}")
@@ -1752,7 +1826,9 @@ def land_in_order(
                 f"after {member.id}, the default branch was unreadable: {exc}"
             )
             return result
-        result["landed"].append((member.id, new_tip))
+        # a merge the forge reported that the branch does not show yet names no commit
+        result["landed"].append((member.id, "" if new_tip == tip else new_tip))
+        landed_branches.add(member.branch)
         if not moved_right:
             result["halted"] = (
                 f"after {member.id} the default branch is {new_tip[:8]}, not one commit "
@@ -2291,6 +2367,32 @@ def _gated_is_trusted(
     )
 
 
+def landing_order(
+    merge: Sequence[str], members: Sequence[Queued], by_id: Mapping[str, Queued]
+) -> list[str]:
+    """The ids to squash-merge, in turn: each of mergeset's ``merge`` tips, preceded by
+    the members it is stacked on that no earlier entry lands, bottom of the stack first
+    (#649). A member is never listed twice.
+
+    >>> class Q:
+    ...     def __init__(self, id, branch, base):
+    ...         self.id, self.branch, self.base = id, branch, base
+    >>> ms = [Q("#1", "p", "main"), Q("#2", "c", "p"), Q("#3", "g", "c"), Q("#4", "x", "main")]
+    >>> landing_order(["#3", "#4"], ms, {m.id: m for m in ms})
+    ['#1', '#2', '#3', '#4']
+    >>> landing_order(["#1", "#2"], ms, {m.id: m for m in ms})
+    ['#1', '#2']
+    """
+    planned = set(merge)
+    order: list[str] = []
+    for tip in merge:
+        below = [a for a in _ancestors(tip, members, by_id) if a not in planned]
+        for change_id in [*reversed(below), tip]:
+            if change_id not in order:
+                order.append(change_id)
+    return order
+
+
 def _ancestors(
     tip_id: str, members: Sequence[Queued], by_id: Mapping[str, Queued]
 ) -> list[str]:
@@ -2664,6 +2766,11 @@ def _land(
     members = [by_id[i] for i in plan["changes"]]
     tips = [by_id[i] for i in plan["merge"]]
     heads = [(t.id, t.head) for t in tips]
+    # Each change of a stack is merged through the forge, bottom-up: a change landed
+    # inside its tip's squash read as closed, not merged, and a deploy waiter stalled
+    # on it (#649). The order's last tree must still be the gated one.
+    in_order = [by_id[i] for i in landing_order(plan["merge"], members, by_id)]
+    landing_now: set[str] = set()  # the ids the order being landed squashes itself
     merged = merge_sequence(checkout, base_sha, heads)
     gated_tree = tree_of(checkout, merged.commit)
 
@@ -2673,30 +2780,61 @@ def _land(
             return "the lander was switched off"
         if host and (owner := owner_of(forge)) != host:
             return f"{owner or 'another box'} took this lander over"
-        carried = [member.id, *_ancestors(member.id, members, by_id)]
+        carried = [
+            member.id,
+            *(a for a in _ancestors(member.id, members, by_id) if a not in landing_now),
+            # the changes stacked on it that land after it in this order: a stack lands
+            # whole or not at all, so its bottom never lands alone because its top was
+            # pushed or unqueued during validation (#649's review)
+            *(
+                i
+                for i in landing_now
+                if i != member.id and member.id in _ancestors(i, members, by_id)
+            ),
+        ]
         for m in (by_id[i] for i in carried):
             pr = forge.pr(m.number)
             if pr.get("state") != "OPEN" or pr.get("isDraft"):
                 return f"{m.id} is no longer open and ready"
             if pr.get("headRefOid") != m.head:
                 return f"{m.id} changed after validation"
-            if pr.get("baseRefName") != m.base:
+            moved_by_forge = (
+                # its parent landed just before it in this order, and the forge moved
+                # it onto the default branch (a repository that deletes merged branches)
+                pr.get("baseRefName") == default
+                and any(by_id[i].branch == m.base for i in landing_now if i != m.id)
+            )
+            if pr.get("baseRefName") != m.base and not moved_by_forge:
                 return f"{m.id} was retargeted after validation"
             if LABEL not in {lb.get("name") for lb in pr.get("labels") or []}:
                 return f"{m.id} was taken out of the queue"
         return ""
 
     def land(base: str, tree: str) -> dict:
-        return land_in_order(
-            checkout,
-            forge,
-            default=default,
-            base_sha=base,
-            tips=tips,
-            gated_tree=tree,
-            landing=settings.landing,
-            still_ok=still_ok,
-        )
+        def in_turn(order: Sequence[Queued]) -> dict:
+            landing_now.clear()
+            landing_now.update(m.id for m in order)
+            return land_in_order(
+                checkout,
+                forge,
+                default=default,
+                base_sha=base,
+                tips=order,
+                gated_tree=tree,
+                landing=settings.landing,
+                still_ok=still_ok,
+            )
+
+        outcome = in_turn(in_order)
+        if (
+            len(in_order) != len(tips)
+            and outcome.get("unreproducible")
+            and not outcome["landed"]
+        ):
+            # a child that rewrites its parent's lines conflicts once the parent's
+            # squash is in: its stack lands as one squash of its tip, as before #649
+            outcome = in_turn(tips)
+        return outcome
 
     def counted(tree_dir):
         run["evaluations"] += 1  # a gate run, counted only when it runs
@@ -2713,6 +2851,7 @@ def _land(
         try:
             # a change taken out, pushed, retargeted, or the switch turned off: no gate
             # run for it (the next tick reads the queue again), and no reply
+            landing_now.clear()  # nothing is being landed: check whole stacks
             changed = next((why for t in tips if (why := still_ok(t))), "")
             if changed:
                 requeue_why, quiet = changed, True
@@ -2752,6 +2891,10 @@ def _land(
         text = f"**Landed** as {sha[:8] or 'a squash commit'} on `{default}`"
         if riders[tip_id]:
             text += f" with the changes it is stacked on ({', '.join(riders[tip_id])})"
+        below = [a for a in _ancestors(tip_id, members, by_id) if a in tip_ids]
+        others = [i for i in others if i not in below]
+        if below:
+            text += f", stacked on {', '.join(below)}, which landed just before it"
         if others:
             text += f", validated once together with {', '.join(others)}"
         text += f" (base {base_sha[:8]}, {run['evaluations']} validation runs)."
@@ -2759,8 +2902,9 @@ def _land(
             _cleanup(forge, by_id[tip_id], text, default=default, tell=tell, repo=repo)
         )
         for rider in riders[tip_id]:
+            commit = f"squash commit {sha[:8]}" if sha else "squash commit"
             text = (
-                f"**Landed** inside {tip_id}'s squash commit {sha[:8]} on `{default}`, "
+                f"**Landed** inside {tip_id}'s {commit} on `{default}`, "
                 "which is stacked on it; closed."
             )
             result["landed"].append(
@@ -2786,6 +2930,14 @@ def _land(
         )
         result["sent_back"].append(
             send_back(forge, by_id[odd], why, tell=tell, repo=repo)
+        )
+    for change_id, message in (outcome.get("held") or {}).items():
+        result["held"].append(
+            {
+                "id": change_id,
+                "why": "the forge refused it right after the change it is stacked on "
+                f"landed ({message}); it stays queued for the next tick",
+            }
         )
     for change_id, message in outcome["refused"].items():
         result["sent_back"].append(
