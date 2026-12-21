@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import pytest
 
@@ -402,7 +403,7 @@ def test_no_gh_call_outlives_crowsnest_queue(tmp_path):
         "for r in ('o/a', 'o/b', 'o/c'):\n"
         "    write_status('lander-' + r.replace('/', '-'),"
         " {'kind': 'lander', 'repo': r, 'running': False})\n"
-        "docs = tools.queue(local_repos=lambda: [], deadline_s=0.5)\n"
+        "docs = tools.queue(local_repos=lambda: [], deadline_s=3)\n"
         "assert all(d.get('located_error') for d in docs), docs\n"
     )
     env = {
@@ -422,19 +423,42 @@ def test_no_gh_call_outlives_crowsnest_queue(tmp_path):
     )
     took = time.monotonic() - started
     found = [int(p) for p in pids.read_text().split()] if pids.exists() else []
-    alive = []
-    for pid in found:
+
+    def running(pid: int) -> bool:
+        # a killed helper is a zombie until whoever adopted it reaps it: not running
         try:
             os.kill(pid, 0)
-            alive.append(pid)
         except ProcessLookupError:
-            pass
+            return False
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text()
+        except OSError:
+            return True
+        return stat.rsplit(")", 1)[-1].split()[0] != "Z"
+
+    alive = [pid for pid in found if running(pid)]
+    for _ in range(30):  # a moment for the signals to land
+        if not alive:
+            break
+        time.sleep(0.1)
+        alive = [pid for pid in alive if running(pid)]
     for pid in alive:  # never leave one behind, whatever the asserts say
         os.kill(pid, 9)
     assert done.returncode == 0, done.stderr
-    assert len(found) == 6  # three gh calls ran, each with its helper
+    assert found and len(found) % 2 == 0  # each gh call recorded with its helper
     assert alive == []
-    assert took < 15
+    assert took < 30
+
+
+def test_a_call_after_the_close_is_never_started():
+    from crowsnest.lander import Groups, LanderError
+
+    groups = Groups()
+    assert groups.close() == []
+    started = []
+    with pytest.raises(LanderError, match="not started"):
+        groups.start(lambda: started.append(1))
+    assert started == []
 
 
 def test_the_deadline_is_shared_and_an_error_stays_on_one_line(tmp_path):

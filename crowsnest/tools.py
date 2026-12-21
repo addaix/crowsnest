@@ -5421,7 +5421,9 @@ def queue(
     :func:`crowsnest.config.lander_repos`). A ``[lander]`` repository with no status file
     at all is listed too, as stopped (``state: no status``). The reads run side by side
     and are given ``deadline_s`` in all; one that fails or is late is ``located_error``,
-    and the document is otherwise as it was. A current lander of this box costs no forge
+    and the document is otherwise as it was. A ``gh`` call still running then is ended
+    before this returns (up to :data:`crowsnest.lander.GROUP_GRACE_S` more for one that
+    ignores SIGTERM; not on Windows, which has no process groups). A current lander of this box costs no forge
     call. ``locate=False`` reads nothing (``crowsnest queue --offline``).
     """
     import threading
@@ -5465,34 +5467,19 @@ def queue(
     if not asked:
         return docs
     ends = _time.monotonic() + deadline_s
-    # The process groups of gh calls still running (#664): a daemon thread is frozen at
-    # exit before its own timeout can end its call, so the ones left at the deadline are
-    # ended here, before this returns; one started after that is ended as it starts.
-    children: set[int] = set()
-    guard = threading.Lock()
-    closed: list[bool] = []
-
-    def started(pgid: int) -> None:
-        with guard:
-            if not closed:
-                children.add(pgid)
-                return
-        _end_groups([pgid])
-
-    def ended(pgid: int) -> None:
-        with guard:
-            children.discard(pgid)
-
+    groups = None
     if locate is None:
-        from crowsnest.lander import GhForge, LanderError, located, run_in_group
+        from crowsnest.lander import GhForge, Groups, LanderError, located, run_in_group
+
+        # the gh calls still running at the deadline are ended before this returns
+        # (#664): a daemon thread is frozen at exit before its own timeout ends its call
+        groups = Groups()
 
         def forge_run(argv, **kwargs):
             left = ends - _time.monotonic()
-            if left <= 0 or closed:
-                raise LanderError("past the deadline")
-            return run_in_group(
-                argv, timeout=left, started=started, ended=ended, **kwargs
-            )
+            if left <= 0:
+                raise LanderError("past the deadline: not started")
+            return run_in_group(argv, timeout=left, groups=groups, **kwargs)
 
         def locate(repo: str) -> Mapping:
             return located(repo, forge=GhForge(repo, run=forge_run))
@@ -5515,12 +5502,15 @@ def queue(
         thread.start()
     for thread in threads:
         thread.join(max(0.0, ends - _time.monotonic()))
-    with guard:
-        closed.append(True)
-        left = list(children)
-    _end_groups(left)
+    late = {i for i, thread in enumerate(threads) if thread.is_alive()}
+    if groups is not None:
+        from crowsnest.lander import end_groups
+
+        end_groups(groups.close())
     for index, doc in enumerate(asked):
-        kind, value = answers.get(index, ("late", None))
+        kind, value = (
+            ("late", None) if index in late else answers.get(index, ("late", None))
+        )
         if kind == "ok":
             doc["located"] = value
         elif kind == "error":
@@ -5528,33 +5518,6 @@ def queue(
         else:
             doc["located_error"] = f"not read within {deadline_s:g} s"
     return docs
-
-
-def _end_groups(pgids: Sequence[int]) -> None:
-    """End the process groups ``pgids`` (SIGTERM to all, then SIGKILL to those still
-    there after :data:`crowsnest.lander.GROUP_GRACE_S`); nothing where there are no
-    process groups."""
-    import signal
-    import time as _time
-
-    from crowsnest.courier import group_alive
-    from crowsnest.lander import GROUP_GRACE_S
-
-    if not pgids or not hasattr(os, "killpg"):
-        return
-    for pgid in pgids:
-        try:
-            os.killpg(pgid, signal.SIGTERM)
-        except OSError:
-            pass
-    end = _time.monotonic() + GROUP_GRACE_S
-    while _time.monotonic() < end and any(group_alive(p) for p in pgids):
-        _time.sleep(0.05)
-    for pgid in pgids:
-        try:
-            os.killpg(pgid, signal.SIGKILL)
-        except OSError:
-            pass
 
 
 def cadence_request(name: str, items: Sequence[str]) -> dict:
