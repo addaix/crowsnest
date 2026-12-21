@@ -7,6 +7,11 @@ import json
 import pytest
 
 from crowsnest import guard, resources
+
+# The bias is Linux's (/proc, flock); the fake /proc runs anywhere flock does.
+pytestmark = pytest.mark.skipif(
+    __import__("importlib").util.find_spec("fcntl") is None, reason="no fcntl here"
+)
 from crowsnest.config import DFLT_OOM_TIERS, GuardSettings, guard_settings
 
 GB_KB = 1024 * 1024

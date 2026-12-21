@@ -3145,12 +3145,15 @@ def bias_outside(
     ``{"set": {pid: value}, "restored": {pid: value}, "skipped": {pid: why}, "errors":
     [...]}``.
     """
-    import fcntl
+    out: dict = {"set": {}, "restored": {}, "skipped": {}, "errors": []}
+    try:
+        import fcntl
+    except ImportError:  # no /proc and no flock here (Windows): nothing to bias
+        return out
 
     proc = PROC if proc is None else proc
     journal = data_dir() / "guard" / "biased" if journal is None else journal
     uid = os.getuid() if uid is None else uid
-    out: dict = {"set": {}, "restored": {}, "skipped": {}, "errors": []}
     if not proc.is_dir():
         return out
     try:
