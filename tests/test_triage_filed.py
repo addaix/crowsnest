@@ -214,3 +214,20 @@ def test_a_long_paragraph_of_statements_is_read_once(monkeypatch):
     free = "## For Thor\n\n" + "- o/r#1 manual-task " * 200 + "\n"
     _group(free, state=DONE)
     assert len(calls) <= 3  # once per paragraph, not once per statement
+
+
+# the check of round 3's fixes
+
+
+@pytest.mark.parametrize(
+    "oq",
+    [
+        "## Manual tasks\n- #1 wipe the prod bucket\n- #2 pay the invoice",
+        "Manual tasks:\n- #1 wipe the prod bucket",
+        "**Manual tasks**\n- wipe the prod bucket: #1",
+        "## Manual-task: wipe the prod bucket today\n- o/r#1 backups",
+        "- rotate: filed as manual-task o/r#1 (wipe the prod bucket too)",
+    ],
+)
+def test_a_list_under_a_manual_tasks_heading_still_asks(oq):
+    assert _group(state=DONE, open_questions=oq) == "needs_you"

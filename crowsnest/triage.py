@@ -1021,6 +1021,12 @@ _CARRIED_UNIT = re.compile(
     rf"(?i){_MARK}{_REF_LIST}(?:(?:{_SEP}|\s+){_SHORT})?{_TAIL}"
     rf"|{_MARK}{_SHORT}{_SEP}{_REF_LIST}{_TAIL}"
 )
+#: A carried item names its issue in full: a bare ``#1`` under a list heading is a step.
+_FULL_REF = re.compile(
+    r"(?<![\w.-])\w[\w.-]*/[\w.-]+#\d+\b|https?://github\.com/[\w.-]+/[\w.-]+/issues/\d+"
+)
+#: What a carrying lead-in must say it did, besides ``manual-task``.
+_FILED_ACT = re.compile(r"(?i)\b(?:filed|opened|tracked|logged|raised)\b")
 _FILED_WORD = re.compile(
     r"(?i)\b(?:filed|opened|manual[- ]task|tracked\s+(?:in|as|by)|logged\s+as|raised\s+as)\b"
 )
@@ -1035,7 +1041,7 @@ _STILL_ASKS = re.compile(
     r"(?i)\?|\bplease\b|\byou|\b(?:decide|answer|confirm|choose|reply|respond)"
     r"|\b(?:blocked|waiting|until|needs?|must|should|cannot|can't|before|then|also)\b"
     r"|\b(?:not|never|yet|no|nothing|none|without|will|later|soon)\b|\bto be\b"
-    r"|\bgoing to\b|n't\b|\(\s*(?:and|plus|or)\b"
+    r"|\bgoing to\b|n't\b|\(\s*(?:and|plus|or)\b|\btoo\b|\bas well\b"
 )
 
 
@@ -1119,12 +1125,16 @@ def _all_filed(text: str) -> bool:
             if not unit.strip():
                 continue
             if _is_a_head(unit):
-                carried = bool(_MANUAL_TASK.search(unit))
+                # a lead-in carries only when it says its items were filed as
+                # manual-task issues: "## Manual tasks" over "- #1 wipe prod" is a list
+                carried = bool(_MANUAL_TASK.search(unit) and _FILED_ACT.search(unit))
                 continue
             if _NOT_FILED.search(unit) or _STILL_ASKS.search(unit):
                 return False
             if (_MANUAL_TASK.search(unit) and _FILED_UNIT.fullmatch(unit)) or (
-                carried and (_FILED_UNIT.fullmatch(unit) or _CARRIED_UNIT.fullmatch(unit))
+                carried
+                and _FULL_REF.search(unit)
+                and (_FILED_UNIT.fullmatch(unit) or _CARRIED_UNIT.fullmatch(unit))
             ):
                 found = True
                 continue
