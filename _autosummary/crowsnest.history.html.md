@@ -13,7 +13,8 @@ data_dir()/guard/history/<host>/<YYYY-MM>.jsonl
 ```
 
 A line holds figures only (load, memory, swap, disk, the bin, session counts by status,
-the largest sessions by memory, each by session id, name, memory and status), never
+the largest sessions by memory, each by session id, name, memory and status, and the
+guard’s line also triage’s group counts, #599), never
 transcript text. It is about half
 a kilobyte; at one tick every five minutes that is under 60 MB a year per machine, so
 nothing is pruned. A month is one file, which makes copying the history to another
@@ -42,21 +43,24 @@ reader for the old shape.
 
 ### Module Attributes
 
-| [`VERSION`](#crowsnest.history.VERSION)      | The shape of a line; a reader for an older one is kept when this changes.   |
-|---------------------------------------------------------------|-----------------------------------------------------------------------------|
-| [`HISTORY_DIR`](#crowsnest.history.HISTORY_DIR)  | The folder under `data_dir()/guard/` that holds one folder per host.        |
-| [`TOP_SESSIONS`](#crowsnest.history.TOP_SESSIONS) | How many of the largest sessions (by memory) a line names.                  |
-| [`COLUMNS`](#crowsnest.history.COLUMNS)      | what a spreadsheet or a plot reads.                                         |
+| [`VERSION`](#crowsnest.history.VERSION)       | The shape of a line; a reader for an older one is kept when this changes.                                                                                                  |
+|----------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`HISTORY_DIR`](#crowsnest.history.HISTORY_DIR)   | The folder under `data_dir()/guard/` that holds one folder per host.                                                                                                       |
+| [`TOP_SESSIONS`](#crowsnest.history.TOP_SESSIONS)  | How many of the largest sessions (by memory) a line names.                                                                                                                 |
+| [`TRIAGE_GROUPS`](#crowsnest.history.TRIAGE_GROUPS) | The groups a line's optional `triage` field counts (#599), as [`crowsnest.triage.GROUPS`](crowsnest.triage.html.md#crowsnest.triage.GROUPS) names them. |
+| [`COLUMNS`](#crowsnest.history.COLUMNS)       | what a spreadsheet or a plot reads.                                                                                                                                        |
 
 ### Functions
 
-| [`appender`](#crowsnest.history.appender)([root])                                | The default history store: `(row) -> path` appends `row` as one line to its host's file for its month, under [`history_root()`](#crowsnest.history.history_root).   |
-|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`flat`](#crowsnest.history.flat)(row)                                       | One line as [`COLUMNS`](#crowsnest.history.COLUMNS), for CSV: nested figures as `figure.key`, the crossed figures joined with `+`, a missing figure empty.     |
-| [`history_root`](#crowsnest.history.history_root)([root])                            | Where the history lives: `root`, else `data_dir()/guard/history`.                                                                                                               |
-| [`host_folder`](#crowsnest.history.host_folder)(host)                               | A host name made safe as one folder name.                                                                                                                                       |
-| [`rows`](#crowsnest.history.rows)([root, since, host])                       | The history's lines, host by host, oldest first, from `since` (epoch seconds) on.                                                                                               |
-| [`sample`](#crowsnest.history.sample)(reading, \*, host[, now, statuses, ...]) | One history line from a resource reading ([`crowsnest.resources.reading()`](crowsnest.resources.html.md#crowsnest.resources.reading)).                          |
+| [`appender`](#crowsnest.history.appender)([root])                                | The default history store: `(row) -> path` appends `row` as one line to its host's file for its month, under [`history_root()`](#crowsnest.history.history_root).                                                                                                                        |
+|--------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`flat`](#crowsnest.history.flat)(row)                                       | One line as [`COLUMNS`](#crowsnest.history.COLUMNS), for CSV: nested figures as `figure.key`, the crossed figures joined with `+`, a missing figure empty.                                                                                                                          |
+| [`history_root`](#crowsnest.history.history_root)([root])                            | Where the history lives: `root`, else `data_dir()/guard/history`.                                                                                                                                                                                                                                    |
+| [`host_folder`](#crowsnest.history.host_folder)(host)                               | A host name made safe as one folder name.                                                                                                                                                                                                                                                            |
+| [`rows`](#crowsnest.history.rows)([root, since, host])                       | The history's lines, host by host, oldest first, from `since` (epoch seconds) on.                                                                                                                                                                                                                    |
+| [`sample`](#crowsnest.history.sample)(reading, \*, host[, now, statuses, ...]) | One history line from a resource reading ([`crowsnest.resources.reading()`](crowsnest.resources.html.md#crowsnest.resources.reading)).                                                                                                                                               |
+| [`triage_counts`](#crowsnest.history.triage_counts)(found)                            | `{group: how many sessions}` from a [`crowsnest.tools.triage()`](crowsnest.tools.html.md#crowsnest.tools.triage) answer, the optional `triage` field of a line (#599): whether sessions still say where they stand, kept over time.                                              |
+| [`triage_share`](#crowsnest.history.triage_share)(rows, \*[, bucket_s])              | The unclassified share over time (#599): per `bucket_s` (a day) and host, the lines that carry `triage` counts, the share of live sessions that had not said where they stand (the mean of each line's share, so every tick weighs the same however many sessions were live), and the counts summed. |
 
 ### crowsnest.history.COLUMNS *= ('at', 'host', 'load.5m', 'load.per_core', 'mem.available_percent', 'mem.pressure', 'mem.swap_gb', 'mem.claude_mb', 'disk.free_gb', 'disk.free_percent', 'bin.gb', 'claude.sessions', 'sessions.busy', 'sessions.idle', 'sessions.waiting', 'crossed')*
 
@@ -72,6 +76,11 @@ The folder under `data_dir()/guard/` that holds one folder per host.
 ### crowsnest.history.TOP_SESSIONS *= 5*
 
 How many of the largest sessions (by memory) a line names.
+
+### crowsnest.history.TRIAGE_GROUPS *= ('needs_you', 'safe_to_close', 'working', 'assistant', 'unclassified')*
+
+The groups a line’s optional `triage` field counts (#599), as
+[`crowsnest.triage.GROUPS`](crowsnest.triage.html.md#crowsnest.triage.GROUPS) names them.
 
 ### crowsnest.history.VERSION *= 1*
 
@@ -142,3 +151,36 @@ not read is `{"error": true}`, a figure it does not have is absent.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.history.triage_counts(found)
+
+`{group: how many sessions}` from a [`crowsnest.tools.triage()`](crowsnest.tools.html.md#crowsnest.tools.triage) answer, the
+optional `triage` field of a line (#599): whether sessions still say where they
+stand, kept over time.
+
+```pycon
+>>> triage_counts({"groups": {"working": [1, 2], "unclassified": [3]}})["unclassified"]
+1
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.history.triage_share(rows, `*`, bucket_s=86400)
+
+The unclassified share over time (#599): per `bucket_s` (a day) and host, the
+lines that carry `triage` counts, the share of live sessions that had not said
+where they stand (the mean of each line’s share, so every tick weighs the same
+however many sessions were live), and the counts summed. Lines without the field, or whose
+count failed, are left out; a bucket with no session counts no share.
+
+```pycon
+>>> rows = [{"t": 0, "host": "a", "triage": {"unclassified": 1, "working": 1}},
+...         {"t": 60, "host": "a", "triage": {"unclassified": 3, "working": 1}},
+...         {"t": 120, "host": "a", "mem": {}}]
+>>> [(b["samples"], b["unclassified_share"]) for b in triage_share(rows)]
+[(2, 0.625)]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]

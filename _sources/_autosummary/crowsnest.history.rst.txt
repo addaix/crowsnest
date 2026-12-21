@@ -11,6 +11,7 @@ crowsnest.history
       VERSION
       HISTORY_DIR
       TOP_SESSIONS
+      TRIAGE_GROUPS
       COLUMNS
    
    .. rubric:: Functions
@@ -23,4 +24,6 @@ crowsnest.history
       host_folder
       rows
       sample
+      triage_counts
+      triage_share
    

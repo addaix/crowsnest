@@ -242,19 +242,21 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="40">        <span class="k">return</span> <span class="kc">None</span>
 </span><span data-line="41">    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cwd</span><span class="p">)</span> <span class="o">/</span> <span class="n">MARKER</span>
 </span><span data-line="42">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="43">        <span class="n">text</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span>
+</span><span data-line="43">        <span class="n">raw</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
 </span><span data-line="44">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
 </span><span data-line="45">        <span class="k">return</span> <span class="kc">None</span>
 </span><span data-line="46">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="47">        <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="48">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="49">        <span class="n">data</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="50">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-</span><span data-line="51">        <span class="n">data</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="52">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="53">        <span class="s2">"host"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"host"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="54">        <span class="s2">"profile"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"profile"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="55">    <span class="p">}</span></div>
+</span><span data-line="47">        <span class="c1"># bytes: JSON in any of its encodings; one that is not JSON, or not text at all,</span>
+</span><span data-line="48">        <span class="c1"># still marks the folder</span>
+</span><span data-line="49">        <span class="n">data</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+</span><span data-line="50">    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RecursionError</span><span class="p">):</span>
+</span><span data-line="51">        <span class="n">data</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="52">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+</span><span data-line="53">        <span class="n">data</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="54">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="55">        <span class="s2">"host"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"host"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="56">        <span class="s2">"profile"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"profile"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="57">    <span class="p">}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -283,7 +285,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=bceab3ad"></script>
+      <script src="../../_static/documentation_options.js?v=189237b4"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -171,6 +171,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.history.COLUMNS"><code class="docutils literal notranslate"><span class="pre">COLUMNS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.history.HISTORY_DIR"><code class="docutils literal notranslate"><span class="pre">HISTORY_DIR</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.history.TOP_SESSIONS"><code class="docutils literal notranslate"><span class="pre">TOP_SESSIONS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.history.TRIAGE_GROUPS"><code class="docutils literal notranslate"><span class="pre">TRIAGE_GROUPS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.history.VERSION"><code class="docutils literal notranslate"><span class="pre">VERSION</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.history.appender"><code class="docutils literal notranslate"><span class="pre">appender()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.history.flat"><code class="docutils literal notranslate"><span class="pre">flat()</span></code></a></li>
@@ -178,6 +179,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.history.host_folder"><code class="docutils literal notranslate"><span class="pre">host_folder()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.history.rows"><code class="docutils literal notranslate"><span class="pre">rows()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.history.sample"><code class="docutils literal notranslate"><span class="pre">sample()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.history.triage_counts"><code class="docutils literal notranslate"><span class="pre">triage_counts()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.history.triage_share"><code class="docutils literal notranslate"><span class="pre">triage_share()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -228,7 +231,8 @@ one <a class="reference internal" href="#crowsnest.history.sample" title="crowsn
 </span></pre></div>
 </div>
 <p>A line holds figures only (load, memory, swap, disk, the bin, session counts by status,
-the largest sessions by memory, each by session id, name, memory and status), never
+the largest sessions by memory, each by session id, name, memory and status, and the
+guard’s line also triage’s group counts, #599), never
 transcript text. It is about half
 a kilobyte; at one tick every five minutes that is under 60 MB a year per machine, so
 nothing is pruned. A month is one file, which makes copying the history to another
@@ -265,7 +269,10 @@ reader for the old shape.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.history.TOP_SESSIONS" title="crowsnest.history.TOP_SESSIONS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TOP_SESSIONS</span></code></a></p></td>
 <td><p>How many of the largest sessions (by memory) a line names.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.history.COLUMNS" title="crowsnest.history.COLUMNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">COLUMNS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.history.TRIAGE_GROUPS" title="crowsnest.history.TRIAGE_GROUPS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">TRIAGE_GROUPS</span></code></a></p></td>
+<td><p>The groups a line's optional <code class="docutils literal notranslate"><span class="pre">triage</span></code> field counts (#599), as <a class="reference internal" href="crowsnest.triage.html#crowsnest.triage.GROUPS" title="crowsnest.triage.GROUPS"><code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.triage.GROUPS</span></code></a> names them.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.history.COLUMNS" title="crowsnest.history.COLUMNS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">COLUMNS</span></code></a></p></td>
 <td><p>what a spreadsheet or a plot reads.</p></td>
 </tr>
 </tbody>
@@ -293,6 +300,12 @@ reader for the old shape.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.history.sample" title="crowsnest.history.sample"><code class="xref py py-obj docutils literal notranslate"><span class="pre">sample</span></code></a>(reading, *, host[, now, statuses, ...])</p></td>
 <td><p>One history line from a resource reading (<a class="reference internal" href="crowsnest.resources.html#crowsnest.resources.reading" title="crowsnest.resources.reading"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.resources.reading()</span></code></a>).</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.history.triage_counts" title="crowsnest.history.triage_counts"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triage_counts</span></code></a>(found)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{group:</span> <span class="pre">how</span> <span class="pre">many</span> <span class="pre">sessions}</span></code> from a <a class="reference internal" href="crowsnest.tools.html#crowsnest.tools.triage" title="crowsnest.tools.triage"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.tools.triage()</span></code></a> answer, the optional <code class="docutils literal notranslate"><span class="pre">triage</span></code> field of a line (#599): whether sessions still say where they stand, kept over time.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.history.triage_share" title="crowsnest.history.triage_share"><code class="xref py py-obj docutils literal notranslate"><span class="pre">triage_share</span></code></a>(rows, *[, bucket_s])</p></td>
+<td><p>The unclassified share over time (#599): per <code class="docutils literal notranslate"><span class="pre">bucket_s</span></code> (a day) and host, the lines that carry <code class="docutils literal notranslate"><span class="pre">triage</span></code> counts, the share of live sessions that had not said where they stand (the mean of each line's share, so every tick weighs the same however many sessions were live), and the counts summed.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -317,6 +330,13 @@ reader for the old shape.</p>
 <dt class="sig sig-object py" id="crowsnest.history.TOP_SESSIONS">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.history.</span></span><span class="sig-name descname"><span class="pre">TOP_SESSIONS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5</span></span><a class="headerlink" href="#crowsnest.history.TOP_SESSIONS" title="Link to this definition">#</a></dt>
 <dd><p>How many of the largest sessions (by memory) a line names.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.history.TRIAGE_GROUPS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.history.</span></span><span class="sig-name descname"><span class="pre">TRIAGE_GROUPS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('needs_you',</span> <span class="pre">'safe_to_close',</span> <span class="pre">'working',</span> <span class="pre">'assistant',</span> <span class="pre">'unclassified')</span></span><a class="headerlink" href="#crowsnest.history.TRIAGE_GROUPS" title="Link to this definition">#</a></dt>
+<dd><p>The groups a line’s optional <code class="docutils literal notranslate"><span class="pre">triage</span></code> field counts (#599), as
+<a class="reference internal" href="crowsnest.triage.html#crowsnest.triage.GROUPS" title="crowsnest.triage.GROUPS"><code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.triage.GROUPS</span></code></a> names them.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -411,6 +431,45 @@ not read is <code class="docutils literal notranslate"><span class="pre">{&quot;
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.history.triage_counts">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.history.</span></span><span class="sig-name descname"><span class="pre">triage_counts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">found</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/history.html#triage_counts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.history.triage_counts" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{group:</span> <span class="pre">how</span> <span class="pre">many</span> <span class="pre">sessions}</span></code> from a <a class="reference internal" href="crowsnest.tools.html#crowsnest.tools.triage" title="crowsnest.tools.triage"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.tools.triage()</span></code></a> answer, the
+optional <code class="docutils literal notranslate"><span class="pre">triage</span></code> field of a line (#599): whether sessions still say where they
+stand, kept over time.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">triage_counts</span><span class="p">({</span><span class="s2">"groups"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"working"</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">],</span> <span class="s2">"unclassified"</span><span class="p">:</span> <span class="p">[</span><span class="mi">3</span><span class="p">]}})[</span><span class="s2">"unclassified"</span><span class="p">]</span>
+</span><span data-line="2"><span class="go">1</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.history.triage_share">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.history.</span></span><span class="sig-name descname"><span class="pre">triage_share</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">bucket_s</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">86400</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/history.html#triage_share"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.history.triage_share" title="Link to this definition">#</a></dt>
+<dd><p>The unclassified share over time (#599): per <code class="docutils literal notranslate"><span class="pre">bucket_s</span></code> (a day) and host, the
+lines that carry <code class="docutils literal notranslate"><span class="pre">triage</span></code> counts, the share of live sessions that had not said
+where they stand (the mean of each line’s share, so every tick weighs the same
+however many sessions were live), and the counts summed. Lines without the field, or whose
+count failed, are left out; a bucket with no session counts no share.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">rows</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"t"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"host"</span><span class="p">:</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"triage"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"unclassified"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"working"</span><span class="p">:</span> <span class="mi">1</span><span class="p">}},</span>
+</span><span data-line="2"><span class="gp">... </span>        <span class="p">{</span><span class="s2">"t"</span><span class="p">:</span> <span class="mi">60</span><span class="p">,</span> <span class="s2">"host"</span><span class="p">:</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"triage"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"unclassified"</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span> <span class="s2">"working"</span><span class="p">:</span> <span class="mi">1</span><span class="p">}},</span>
+</span><span data-line="3"><span class="gp">... </span>        <span class="p">{</span><span class="s2">"t"</span><span class="p">:</span> <span class="mi">120</span><span class="p">,</span> <span class="s2">"host"</span><span class="p">:</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"mem"</span><span class="p">:</span> <span class="p">{}}]</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">b</span><span class="p">[</span><span class="s2">"samples"</span><span class="p">],</span> <span class="n">b</span><span class="p">[</span><span class="s2">"unclassified_share"</span><span class="p">])</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">triage_share</span><span class="p">(</span><span class="n">rows</span><span class="p">)]</span>
+</span><span data-line="5"><span class="go">[(2, 0.625)]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
         </article><button class="back-to-top" type="button">
@@ -453,7 +512,7 @@ not read is <code class="docutils literal notranslate"><span class="pre">{&quot;
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=bceab3ad"></script>
+      <script src="../_static/documentation_options.js?v=189237b4"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
