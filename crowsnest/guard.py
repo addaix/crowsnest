@@ -4002,13 +4002,47 @@ def _say_double_runner_once(
     runner's tick records its verdict (``why``: a reason, or ``""`` for "alone"); the
     spell lasts while any runner said "two" within :data:`VERDICT_FRESH_S`, so a runner
     blind to the other cannot end it, and when it ends the next spell is pushed again.
-    ``None`` (a person's tick) changes nothing. A push that failed is tried at the next
+    ``None`` (a person's tick) changes nothing, nor does a verdict with no runner
+    (``by`` empty). Read, push and write hold ``guard/.double_runner.lock`` (#594). A push that failed is tried at the next
     tick, but only when the state could be written first: a full disk or an unwritable
     folder pushes nothing rather than every tick. Returns ``(pushed, what)``: ``pushed``
     is ``None`` when nothing was to be pushed."""
-    if why is None:
+    if why is None or not by:
+        # a person's tick, or a verdict that names no runner: a spell kept on by a
+        # runner nobody can name would outlive both (#594)
         return None, ""
     state = data_dir() / "guard" / "double_runner.json"
+    with _held(state.with_name(".double_runner.lock")):
+        # read, push and write as one: two runners' ticks overlapping at the start of a
+        # spell would otherwise both push (#594)
+        return _say_double_runner(state, why, by=by, settings=settings, now=now)
+
+
+@contextlib.contextmanager
+def _held(lock: Path):
+    """``lock`` held for this process (``fcntl.flock``) while the block runs. Where there
+    is no ``fcntl`` (Windows), or the lock file cannot be made, the block runs unheld:
+    the race it guards costs one extra push, never a torn state."""
+    try:
+        import fcntl
+    except ImportError:
+        yield
+        return
+    try:
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        held = open(lock, "a")  # noqa: SIM115
+    except OSError:
+        yield
+        return
+    with held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        yield
+
+
+def _say_double_runner(
+    state: Path, why: str, *, by: str, settings: GuardSettings, now: float | None
+) -> tuple[bool | None, str]:
+    """:func:`_say_double_runner_once`'s work, under its lock."""
     now = time.time() if now is None else now
     known: dict = {}
     with contextlib.suppress(OSError, ValueError, RecursionError):  # a damaged file

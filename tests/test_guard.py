@@ -3816,7 +3816,7 @@ def test_two_runners_are_noted_every_tick_and_pushed_once_a_spell(tmp_path, monk
     settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
     unit = lambda: "0::/system.slice/crowsnest-guard.service"  # noqa: E731
     why = guard.double_runner(environ={}, cgroup=unit, job=lambda: "running")
-    twice = lambda: why  # noqa: E731
+    twice = lambda: ("systemd", why)  # noqa: E731  -- a runner names itself (#594)
 
     first = guard.tick(settings=settings, double_runner_of=twice)
     again = guard.tick(settings=settings, double_runner_of=twice)
@@ -3826,7 +3826,7 @@ def test_two_runners_are_noted_every_tick_and_pushed_once_a_spell(tmp_path, monk
     last = json.loads((tmp_path / "guard" / "last.json").read_text())
     assert last["double_runner"] == why
 
-    ended = guard.tick(settings=settings, double_runner_of=lambda: "")
+    ended = guard.tick(settings=settings, double_runner_of=lambda: ("systemd", ""))
     assert "double_runner" not in ended
     guard.tick(settings=settings, double_runner_of=twice)  # a new spell is pushed again
     assert pushes == [why, why]
@@ -3838,7 +3838,9 @@ def test_a_push_that_failed_is_tried_at_the_next_tick(tmp_path, monkeypatch):
     went = iter([False, True])
     monkeypatch.setattr(guard, "notify", lambda *a, **k: next(went))
     settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
-    tick = lambda: guard.tick(settings=settings, double_runner_of=lambda: "two")  # noqa: E731
+    tick = lambda: guard.tick(
+        settings=settings, double_runner_of=lambda: ("systemd", "two")
+    )  # noqa: E731
     assert tick()["double_runner_pushed"] is False
     assert tick()["double_runner_pushed"] is True
     assert "double_runner_pushed" not in tick()
@@ -3909,9 +3911,54 @@ def test_a_state_that_cannot_be_kept_pushes_nothing(tmp_path, monkeypatch):
     settings = GuardSettings(notify="https://ntfy.example/t")
     for t in range(0, 3000, 300):
         guard._say_double_runner_once("two", by="systemd", settings=settings, now=t)
-    assert pushes == [] and [p.name for p in (tmp_path / "guard").iterdir()] == [
-        "double_runner.json"
-    ]
+    left = sorted(p.name for p in (tmp_path / "guard").iterdir())
+    assert pushes == [] and left == [".double_runner.lock", "double_runner.json"]
+
+
+def test_overlapping_ticks_of_two_runners_push_once(tmp_path, monkeypatch):
+    """#594: both runners' ticks start a spell at once; the lock makes it one push."""
+    import threading
+
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    pushes = []
+    both_in = threading.Barrier(2)
+
+    def slow_push(*a, **k):
+        pushes.append(1)
+        time.sleep(0.2)  # a push takes a while: the other tick reads meanwhile
+        return True
+
+    monkeypatch.setattr(guard, "notify", slow_push)
+    settings = GuardSettings(notify="https://ntfy.example/t")
+
+    def tick(by):
+        both_in.wait()
+        guard._say_double_runner_once("two", by=by, settings=settings, now=1000.0)
+
+    runs = [threading.Thread(target=tick, args=(by,)) for by in ("systemd", "whenthen")]
+    for run in runs:
+        run.start()
+    for run in runs:
+        run.join()
+    assert pushes == [1]
+
+
+def test_a_verdict_that_names_no_runner_records_nothing(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    monkeypatch.setattr(guard, "notify", lambda *a, **k: True)
+    settings = GuardSettings(notify="https://ntfy.example/t")
+    assert guard._say_double_runner_once("two", by="", settings=settings) == (None, "")
+    assert not (tmp_path / "guard" / "double_runner.json").exists()
+
+
+def test_a_lone_runner_leaves_the_tick_as_it_was(tmp_path, monkeypatch):
+    """#594: a runner that sees itself alone, as the tick gets it."""
+    monkeypatch.setattr(guard, "_local_sessions", lambda **k: [])
+    monkeypatch.setattr(guard, "data_dir", lambda: tmp_path)
+    out = guard.tick(
+        settings=GuardSettings(reap="off"), double_runner_of=lambda: ("systemd", "")
+    )
+    assert "double_runner" not in out and "double_runner_pushed" not in out
 
 
 def test_a_verdict_from_the_future_ages_out(tmp_path, monkeypatch):
@@ -3969,7 +4016,7 @@ def test_a_bad_state_file_never_breaks_the_tick(tmp_path, monkeypatch):
     (tmp_path / "guard").mkdir()
     (tmp_path / "guard" / "double_runner.json").write_text("[]")
     settings = GuardSettings(reap="off", notify="https://ntfy.example/t")
-    out = guard.tick(settings=settings, double_runner_of=lambda: "two")
+    out = guard.tick(settings=settings, double_runner_of=lambda: ("systemd", "two"))
     assert out["double_runner_pushed"] is True
 
     def broken():
