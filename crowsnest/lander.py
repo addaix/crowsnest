@@ -1740,13 +1740,14 @@ def land_in_order(
             now_at = git(checkout, "rev-parse", f"origin/{default}")
             if now_at != tip:
                 line = git(checkout, "rev-list", "--parents", "-n", "1", now_at)
-                said = git(checkout, "log", "-1", "--format=%s", now_at)
-                if (
-                    line.split()[1:] == [tip]
-                    and tree_of(checkout, now_at) == tree
-                    and said == f"{member.title} (#{member.number})"
-                ):
-                    return "merged"  # its squash: its subject, its tree, on the tip
+                if line.split()[1:] == [tip] and tree_of(checkout, now_at) == tree:
+                    said = git(checkout, "log", "-1", "--format=%s", now_at)
+                    meant = f"{member.title} (#{member.number})"
+                    if " ".join(said.split()) == " ".join(meant.split()):
+                        return "merged"  # its squash: its subject, its tree, on the tip
+                    state = str(forge.pr(member.number).get("state") or "").upper()
+                    if state == "MERGED":
+                        return "merged"  # a title the forge rewrote
                 return now_at
             state = str(forge.pr(member.number).get("state") or "").upper()
         except Exception:  # noqa: BLE001 -- any failure to read is no licence to squash
@@ -2901,8 +2902,9 @@ def _land(
             _cleanup(forge, by_id[tip_id], text, default=default, tell=tell, repo=repo)
         )
         for rider in riders[tip_id]:
+            commit = f"squash commit {sha[:8]}" if sha else "squash commit"
             text = (
-                f"**Landed** inside {tip_id}'s squash commit {sha[:8]} on `{default}`, "
+                f"**Landed** inside {tip_id}'s {commit} on `{default}`, "
                 "which is stacked on it; closed."
             )
             result["landed"].append(
