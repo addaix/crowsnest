@@ -485,7 +485,8 @@ skips the reaper. The last result is kept at `data_dir()/guard/last.json`.
 
 A second runner (systemd’s timer *and* whenthen’s job, #552) is noted as
 `double_runner` and pushed once per spell (`double_runner()`, the seam
-`double_runner_of`).
+`double_runner_of`, which answers `(runner, why)`; a bare string names no runner,
+so it is noted but never recorded or pushed, #594).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
