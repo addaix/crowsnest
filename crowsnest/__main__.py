@@ -2107,9 +2107,13 @@ def watch(
     non-zero only on an error. Nothing is lost between two runs: each keeps a cursor (the
     hook log's position, the last snapshot, what it already woke for) after every tick,
     and the next run starts from it, so a session that started waiting in between is
-    told. The cursor is the calling session's own (`--cursor NAME` names another; two
-    watchers must not share one), kept a day; without one, a run starts from a fresh
-    baseline, as `watch` always does.
+    told. The cursor is named for the calling session (its name and home, which a
+    `/clear` or a revive keep), else `--cursor NAME`, else `default`; it is kept a day,
+    and is for one scope (`--home`, `--all-homes`). A cursor that is missing, older or of
+    another scope starts from a fresh baseline, as `watch` always does. A change that
+    begins and ends between two runs (a session that starts and exits) shows only
+    through the hooks' lines. A second run on a cursor another run holds exits 75 at
+    once: one is already watching.
 
     Without `--once` it is built for Claude Code's `Monitor` tool: each line becomes a
     notification in the watching session. Stop with Ctrl-C.
@@ -2135,25 +2139,46 @@ def watch(
         )
     except (OSError, ValueError) as exc:
         raise SystemExit(f"crowsnest watch: {exc}") from None
-    me = _lineage.current_session(home=home)["session_id"]
-    own = "" if include_self else me
-    kept = _watch.cursor_path(cursor or me or "default") if once else None
+    from crowsnest.registry import claude_home
+
+    caller = _lineage.current_session(home=home)
+    own = "" if include_self else caller["session_id"]
+    kept, holding = None, None
+    if once:
+        # by name, not id: a /clear gives the lookout a new id, and its first run
+        # after one would otherwise start blind (#627's review)
+        by_name = f"{caller['name']}@{claude_home(home)}" if caller["name"] else ""
+        kept = _watch.cursor_path(cursor or by_name or caller["session_id"] or "default")
+        holding = _watch.hold_cursor(kept)
+        if holding is None:
+            print(
+                f"crowsnest watch --once: another run is watching with {kept.name}; "
+                "do not start a second one",
+                file=sys.stderr,
+            )
+            raise SystemExit(75)
+    scope = _watch.cursor_scope(home, all_homes)
     stream = _watch.events(
         interval=interval,
         home=home,
         all_homes=all_homes,
         row_context=_row_context(ledger_dir),
-        resume=_watch.read_cursor(kept) if once else None,
+        resume=_watch.read_cursor(kept, scope=scope) if once else None,
         tick_ends=once,
     )
     picked_events = _watch.selected(
         stream, kinds=picked, mute=muted, skip_ids=[own], mute_lookouts=lookouts
     )
     try:
-        printed = False
+        printed = unsaved = False
         for event in picked_events:
             if isinstance(event, _watch.TickEnd):
-                _watch.write_cursor(kept, event.state)
+                try:
+                    _watch.write_cursor(kept, event.state)
+                except OSError as exc:
+                    if not unsaved:  # once: the next run repeats lines, loses none
+                        print(f"crowsnest watch: cursor not kept: {exc}", file=sys.stderr)
+                    unsaved = True
                 if printed:
                     return
                 continue

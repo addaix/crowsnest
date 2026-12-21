@@ -141,3 +141,74 @@ def test_watch_once_prints_one_tick_and_keeps_the_cursor(monkeypatch, capsys, tm
     assert capsys.readouterr().out.splitlines() == ["waiting b", "error c"]
     assert seen["resume"] is None
     assert _watch.read_cursor(_watch.cursor_path("t"))["n"] == 1
+
+
+def test_a_cursor_of_another_scope_is_not_resumed(tmp_path):
+    home, log = demo_home(tmp_path), tmp_path / "events.jsonl"
+    _, cursor = _run(home, log)
+    path = tmp_path / "c.json"
+    _watch.write_cursor(path, cursor)
+    assert _watch.read_cursor(path, scope=_watch.cursor_scope(home, False))
+    assert _watch.read_cursor(path, scope=_watch.cursor_scope(None, True)) is None
+
+
+def test_a_second_run_on_a_held_cursor_exits_at_once(monkeypatch, capsys, tmp_path):
+    pytest.importorskip("fcntl")
+    from crowsnest import __main__ as cli
+
+    held = _watch.hold_cursor(_watch.cursor_path("busy"))
+    assert held is not None
+    try:
+        with pytest.raises(SystemExit) as stop:
+            cli.watch(once=True, include_self=True, cursor="busy")
+        assert stop.value.code == 75
+        assert "another run is watching" in capsys.readouterr().err
+    finally:
+        held.close()
+    again = _watch.hold_cursor(_watch.cursor_path("busy"))
+    assert again is not None
+    again.close()
+
+
+def test_a_cursor_that_cannot_be_written_costs_no_run(monkeypatch, capsys):
+    from crowsnest import __main__ as cli
+
+    def events(**_):
+        yield {"kind": "waiting", "name": "b"}
+        yield _watch.TickEnd({"v": _watch.CURSOR_VERSION, "at": time.time()})
+
+    def refuse(*_a, **_k):
+        raise OSError("read-only")
+
+    monkeypatch.setattr(_watch, "events", events)
+    monkeypatch.setattr(_watch, "write_cursor", refuse)
+    monkeypatch.setattr(
+        _watch, "line", lambda event, plain=False: f"{event['kind']} {event['name']}"
+    )
+    cli.watch(once=True, include_self=True, cursor="ro")
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == ["waiting b"]
+    assert "cursor not kept" in captured.err
+
+
+def test_the_cursor_is_named_for_the_session_not_its_id(monkeypatch, tmp_path):
+    from crowsnest import __main__ as cli
+    from crowsnest import lineage
+
+    monkeypatch.setattr(
+        lineage,
+        "current_session",
+        lambda home=None: {"name": "lookout", "session_id": "id-after-clear", "pid": 1},
+    )
+    used = {}
+
+    def events(**kw):
+        used["resume"] = kw["resume"]
+        yield {"kind": "waiting", "name": "b"}
+        yield _watch.TickEnd({"v": 1, "at": time.time(), "scope": "home:"})
+
+    monkeypatch.setattr(_watch, "events", events)
+    monkeypatch.setattr(_watch, "line", lambda event, plain=False: "x")
+    cli.watch(once=True, include_self=True)
+    [kept] = list(_watch.cursor_path("x").parent.glob("lookout_*.json"))
+    assert "id-after-clear" not in kept.name

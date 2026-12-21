@@ -684,11 +684,26 @@ def cursor_path(key: str) -> Path:
     return data_dir() / "watch" / "cursors" / f"{safe}.json"
 
 
+def cursor_scope(home: str | Path | None, all_homes: bool) -> str:
+    """What a cursor's snapshot covers: a cursor of one scope read by a watch of another
+    would report every session of the difference as started or exited (#627's review).
+
+    >>> cursor_scope(None, True), cursor_scope(None, False)
+    ('all', 'home:')
+    """
+    return "all" if all_homes else f"home:{home or ''}"
+
+
 def read_cursor(
-    path: str | Path, *, max_age: float = CURSOR_MAX_AGE_S, now: float | None = None
+    path: str | Path,
+    *,
+    scope: str | None = None,
+    max_age: float = CURSOR_MAX_AGE_S,
+    now: float | None = None,
 ) -> dict | None:
     """The cursor at ``path``, or ``None`` when there is none, it cannot be read, it is
-    of another version, or it is older than ``max_age`` seconds."""
+    of another version or (given ``scope``) another scope, or it is older than
+    ``max_age`` seconds."""
     try:
         state = json.loads(Path(path).read_text(encoding="utf-8"))
         at = float(state["at"])
@@ -696,9 +711,31 @@ def read_cursor(
         return None
     if not isinstance(state, dict) or state.get("v") != CURSOR_VERSION:
         return None
+    if scope is not None and state.get("scope") != scope:
+        return None
     if (time.time() if now is None else now) - at > max_age:
         return None
     return state
+
+
+def hold_cursor(path: str | Path):
+    """Hold the cursor at ``path`` for this process: an open file locked for writing,
+    or ``None`` when another process holds it. Two ``--once`` runs on one cursor would
+    each wake their session for every line, and each exit would start one more run.
+    Where there is no ``fcntl`` (Windows), nothing is held and the file is returned."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    held = open(target.with_name(f".{target.name}.lock"), "a")  # noqa: SIM115
+    try:
+        import fcntl
+    except ImportError:
+        return held
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        held.close()
+        return None
+    return held
 
 
 def write_cursor(path: str | Path, state: Mapping) -> None:
@@ -716,10 +753,11 @@ def write_cursor(path: str | Path, state: Mapping) -> None:
 
 
 def _cursor_state(
-    *, position: Position, before: Mapping[str, LiveSession], announced, woken
+    *, position: Position, before: Mapping[str, LiveSession], announced, woken, scope
 ) -> dict:
     return {
         "v": CURSOR_VERSION,
+        "scope": scope,
         "at": time.time(),
         "position": list(position),
         "before": {sid: asdict(s) for sid, s in before.items()},
@@ -838,6 +876,10 @@ def events(
         if tick_ends:
             yield TickEnd(
                 _cursor_state(
-                    position=position, before=before, announced=announced, woken=woken
+                    position=position,
+                    before=before,
+                    announced=announced,
+                    woken=woken,
+                    scope=cursor_scope(home, all_homes),
                 )
             )
