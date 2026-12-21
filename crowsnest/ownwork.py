@@ -97,14 +97,14 @@ __all__ = [
 #: which errs toward keeping a session.
 READ_ONLY_TOOLS = frozenset({"Read", "Grep", "Glob", "NotebookRead", "LS"})
 
-#: Tools whose input says which lines they wrote (#641): ``(field of the new text, field
-#: of the text it replaced)``, a list of such pairs under ``edits`` for ``MultiEdit``.
-#: A write by any other tool is opaque: its file is judged by its path alone.
+#: Tools whose input says which text they replaced with which (#641): ``(field of the
+#: new text, field of the text it replaced)``, a list of such pairs under ``edits`` for
+#: ``MultiEdit``. Any other write is opaque and its file is judged by its path alone:
+#: ``Write`` (the text it overwrote is unknown, so a rewrite that only drops lines shows
+#: nothing of it) and ``NotebookEdit`` (the file holds the cell as JSON).
 LINE_TOOLS = {
     "Edit": ("new_string", "old_string"),
     "MultiEdit": ("new_string", "old_string"),
-    "Write": ("content", ""),
-    "NotebookEdit": ("new_source", ""),
 }
 
 
@@ -627,7 +627,14 @@ class OwnWork:
         if mine is None:
             return True
         added, removed = mine
-        return bool(added & _lines("\n".join(plus)) or removed & _lines("\n".join(minus)))
+
+        def among(pieces: frozenset, lines: Iterable[str]) -> bool:
+            # an edit's first and last lines are often part of a line ("timeout=30" in
+            # "run(cmd, timeout=30)"): a piece counts when a diff line holds it
+            shown = [line.strip() for line in lines]
+            return any(piece in line for piece in pieces for line in shown)
+
+        return among(added, plus) or among(removed, minus)
 
     @functools.cached_property
     def text(self) -> str:
@@ -1263,8 +1270,12 @@ def _its_dirt(run, work: OwnWork, path: str, code: str, wt: str) -> bool:
         ["diff", "HEAD", "--no-color", "--no-ext-diff", "-U0", "--", path], cwd=wt
     )
     plus, minus = [], []
+    hunks = False
     for line in diff.splitlines():
-        if line.startswith(("+++", "---")):
+        if line.startswith("@@"):
+            hunks = True  # file headers ("+++ b/x") come before the first hunk only
+            continue
+        if not hunks:
             continue
         if line.startswith("+"):
             plus.append(line[1:])
