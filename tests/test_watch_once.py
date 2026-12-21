@@ -1,5 +1,6 @@
 """``crowsnest watch --once`` and the line filters (#627)."""
 
+import os
 import time
 
 import pytest
@@ -98,7 +99,8 @@ def test_a_cursor_round_trips_and_ages_out(tmp_path):
     _, cursor = _run(home, log)
     path = tmp_path / "c.json"
     _watch.write_cursor(path, cursor)
-    assert (path.stat().st_mode & 0o777) == 0o600
+    if os.name == "posix":  # Windows has no such modes
+        assert (path.stat().st_mode & 0o777) == 0o600
     assert _watch.read_cursor(path) == cursor
     later = cursor["at"] + _watch.CURSOR_MAX_AGE_S + 1
     assert _watch.read_cursor(path, now=later) is None
@@ -198,7 +200,12 @@ def test_the_cursor_is_named_for_the_session_not_its_id(monkeypatch, tmp_path):
     monkeypatch.setattr(
         lineage,
         "current_session",
-        lambda home=None: {"name": "lookout", "session_id": "id-after-clear", "pid": 1},
+        # a live pid everywhere (pid 1 is not one on Windows)
+        lambda home=None: {
+            "name": "lookout",
+            "session_id": "id-after-clear",
+            "pid": os.getpid(),
+        },
     )
     used = {}
 
