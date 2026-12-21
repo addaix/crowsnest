@@ -1924,3 +1924,48 @@ def test_an_independent_change_the_forge_refuses_is_still_sent_back(world, tmp_p
     forge.refuse[1] = "not mergeable"
     out, _ = run_tick(world, forge, tmp_path)
     assert forge.squashed == [] and [s["id"] for s in out["sent_back"]] == ["#1"]
+
+
+def test_a_retry_never_squashes_onto_a_base_someone_moved(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+
+    tries = []
+
+    def pushed(number):
+        if number != 2:
+            return
+        tries.append(number)
+        forge.refuse.pop(2, None)  # a second try would go through
+        if len(tries) == 1:
+            forge.refuse[2] = "405 Base branch was modified"
+            world.branch("hotfix", {"other.txt": "someone\n"})
+            moved = sh(world.origin, "rev-parse", "hotfix")
+            sh(world.origin, "update-ref", "refs/heads/main", moved)
+
+    forge.before_squash = pushed
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [1] and forge.prs[2]["state"] == "OPEN"
+    assert [h["id"] for h in out["held"]] == ["#2"] and not out["sent_back"]
+
+
+def test_a_retry_after_a_try_that_merged_counts_it_landed(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    real = forge.squash
+
+    def timed_out(number, **kw):
+        if number == 2 and forge.prs[2]["state"] == "OPEN":
+            real(number, **kw)  # the forge merged it, the call timed out
+            raise lander.LanderError("timed out")
+        if number == 2:
+            raise lander.LanderError("not mergeable: already merged")
+        return real(number, **kw)
+
+    forge.squash = timed_out
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed", out
+    assert forge.squashed == [1, 2] and not out["held"] and not out["sent_back"]
+    assert "**Landed**" in forge.said(2)

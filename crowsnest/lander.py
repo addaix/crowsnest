@@ -1725,6 +1725,22 @@ def land_in_order(
         return result
     tip = base_sha
     landed_branches: set[str] = set()
+
+    def _before_retry(member: Queued) -> str:
+        """Before squashing ``member`` again: ``"merged"`` when a try that seemed to
+        fail merged it (a timeout after the forge acted), the default branch's new head
+        when it moved from ``tip`` (a "Base branch was modified" that was someone's
+        push), ``"unreadable"`` when either cannot be read (nothing is squashed blind),
+        else ``""``."""
+        try:
+            if str(forge.pr(member.number).get("state") or "").upper() == "MERGED":
+                return "merged"
+            fetch()
+            now_at = git(checkout, "rev-parse", f"origin/{default}")
+        except LanderError:
+            return "unreadable"
+        return "" if now_at == tip else now_at
+
     for member, tree in zip(tips, trees):
         try:
             fetch()
@@ -1760,6 +1776,25 @@ def land_in_order(
             except LanderError as exc:
                 if attempt < SQUASH_RETRIES and after_parent:
                     sleep(SQUASH_RETRY_S)
+                    again = _before_retry(member)
+                    if again == "merged":
+                        break  # an earlier try did merge it: checked below as landed
+                    if again:
+                        # the base moved under it: never squash onto a base nobody
+                        # validated; it waits for the next tick
+                        result["held"] = {member.id: str(exc)}
+                        if again == "unreadable":
+                            result["halted"] = (
+                                f"{member.id} or the default branch could not be read "
+                                "again before a retry: stopped landing"
+                            )
+                        else:
+                            result["moved_to"] = again
+                            result["halted"] = (
+                                f"the default branch moved to {again[:8]} while "
+                                f"{member.id} was retried: stopped landing"
+                            )
+                        return result
                     continue
                 if after_parent:
                     # its parent is in: it waits for the next tick, never sent back on
