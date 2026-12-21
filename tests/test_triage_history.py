@@ -105,3 +105,41 @@ def test_triage_history_refuses_options_it_does_not_take(capsys):
     with pytest.raises(SystemExit) as stopped:
         main(["triage", "--history", "7d", "--quiet"])
     assert stopped.value.code and "only --json" in capsys.readouterr().err
+
+
+def test_the_groups_are_triages():
+    from crowsnest.triage import GROUPS
+
+    assert history.TRIAGE_GROUPS == GROUPS
+
+
+def test_a_line_with_no_usable_time_is_skipped():
+    rows = [
+        {"t": "x", "host": "a", "triage": {"unclassified": 1}},
+        {"t": float("nan"), "host": "a", "triage": {"unclassified": 1}},
+    ]
+    assert history.triage_share(rows) == []
+
+
+def test_a_marker_that_is_not_utf8_claims_nothing(tmp_path):
+    from crowsnest.assistant import MARKER, assistant_marker
+
+    (tmp_path / MARKER).write_bytes(b"\xff\xfe\x00")
+    assert assistant_marker(str(tmp_path)) is None
+
+
+def test_the_guard_tick_counts_the_sessions_it_counts_by_status(tmp_path, monkeypatch):
+    from crowsnest import resources
+
+    sessions = _sessions(tmp_path)
+    monkeypatch.setattr(guard, "_local_sessions", lambda **kw: sessions)
+    monkeypatch.setattr(guard, "oom_pass", lambda **kw: {"set": [], "errors": []})
+    monkeypatch.setattr(
+        guard,
+        "finished",
+        lambda **kw: {"finished": [], "review": [], "archivable": [], "plan": []},
+    )
+    monkeypatch.setattr(resources, "reading", lambda **kw: {})
+    guard.tick(settings=GuardSettings(resources=True))
+    [line] = list(history.rows())
+    assert sum(line["triage"].values()) == sum(line["sessions"].values()) == 2

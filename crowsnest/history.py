@@ -39,6 +39,7 @@ reader for the old shape.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import time
@@ -167,11 +168,14 @@ def triage_share(rows: Iterable[Mapping], *, bucket_s: float = 86400) -> list[di
     buckets: dict[tuple[str, int], dict] = {}
     for row in rows:
         counts = row.get("triage")
+        at = _number(row.get("t"))
         if not isinstance(counts, Mapping) or counts.get("error"):
+            continue
+        if at is None or not math.isfinite(at):
             continue
         number = {g: _number(counts.get(g)) or 0 for g in TRIAGE_GROUPS}
         total = sum(number.values())
-        key = (str(row.get("host") or ""), int(float(row.get("t") or 0) // bucket_s))
+        key = (str(row.get("host") or ""), int(at // bucket_s))
         b = buckets.setdefault(
             key, {"samples": 0, "shares": [], "counts": dict.fromkeys(TRIAGE_GROUPS, 0)}
         )

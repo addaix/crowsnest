@@ -3648,7 +3648,7 @@ def _handover(settings: GuardSettings, *, config: str | Path | None):
 def _history_store(
     settings: GuardSettings,
     *,
-    sessions: Sequence[LiveSession] = (),
+    sessions: Sequence[LiveSession],
     config: str | Path | None = None,
 ) -> Callable[[Mapping], Any] | None:
     """The tick's metrics history (:func:`crowsnest.history.appender`) unless
@@ -3677,7 +3677,9 @@ def _triage_counts(
     the ledger only (no transcript, no git, no model lookup: a few milliseconds), for
     the history line: a fleet whose sessions stop saying where they stand loses its
     verdicts slowly, and this is how that shows. ``{"error": true}`` when it cannot be
-    read, never a raise."""
+    read, never a raise. The one file read in a session's folder is its assistant
+    marker, as every roster row reads it: a folder on a hung mount would hold the tick
+    as it already holds the roster."""
     from crowsnest import history, tools
     from crowsnest.assistant import assistant_marker
     from crowsnest.triage import classify

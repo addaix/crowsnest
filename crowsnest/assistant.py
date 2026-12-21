@@ -40,8 +40,8 @@ def assistant_marker(cwd: str | None) -> dict | None:
         return None
     path = Path(cwd) / MARKER
     try:
-        text = path.read_text()
-    except OSError:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, ValueError):  # unreadable, or not UTF-8: no claim read
         return None
     try:
         data = json.loads(text)

@@ -4032,7 +4032,10 @@ def _triage_history(since: str, *, json: bool) -> str:
             f"no triage counts since {since} under {out['root']} (the guard's history "
             "keeps them: [guard] resources = true)."
         )
-    lines = ["day (UTC)   host        samples  unclassified  needs you  working"]
+    lines = [
+        "day (UTC)   host        samples  unclassified  needs you  working",
+        "                                 (share)       (mean)     (mean)",
+    ]
     for d in out["days"]:
         share = d["unclassified_share"]
         shown = "-" if share is None else f"{share:.0%}"
