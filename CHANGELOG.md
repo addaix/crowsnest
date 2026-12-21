@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.393] - 2026-12-21
+
+- tests: what another session sends after done leaves the done standing ([#709](https://github.com/addaix/crowsnest/pull/709))
+
 ## [0.0.392] - 2026-12-21
 
 - relations: old links open where they can and the address says where you are ([#708](https://github.com/addaix/crowsnest/pull/708))
