@@ -333,7 +333,7 @@ pull-request lookup that fails reads as “no pull request”, so nothing is cre
 <td><p><code class="docutils literal notranslate"><span class="pre">&quot;landed&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;held&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> (unlanded) for <code class="docutils literal notranslate"><span class="pre">rev</span></code>, the tip of <code class="docutils literal notranslate"><span class="pre">branch</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for a detached HEAD, which only ancestry can land).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ownwork.wrote_words_at" title="crowsnest.ownwork.wrote_words_at"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wrote_words_at</span></code></a>(transcript, path, words, *[, ...])</p></td>
-<td><p>When the session last <em>wrote</em> <code class="docutils literal notranslate"><span class="pre">words</span></code> (<code class="docutils literal notranslate"><span class="pre">label:</span> <span class="pre">value</span></code>) as the file's <code class="docutils literal notranslate"><span class="pre">label</span></code> field: the time of its latest <code class="docutils literal notranslate"><span class="pre">Edit</span></code> or <code class="docutils literal notranslate"><span class="pre">MultiEdit</span></code> of the file that succeeded and, applied to the file as its result recorded it (<code class="docutils literal notranslate"><span class="pre">originalFile</span></code>), turned the file's one first-column <code class="docutils literal notranslate"><span class="pre">label:</span></code> line (the field, as the ledger's parser reads it) from something else into <code class="docutils literal notranslate"><span class="pre">words</span></code>.</p></td>
+<td><p>When the session last <em>wrote</em> <code class="docutils literal notranslate"><span class="pre">words</span></code> (<code class="docutils literal notranslate"><span class="pre">label:</span> <span class="pre">value</span></code>) as the file's <code class="docutils literal notranslate"><span class="pre">label</span></code> field: the time of its latest <code class="docutils literal notranslate"><span class="pre">Edit</span></code> or <code class="docutils literal notranslate"><span class="pre">MultiEdit</span></code> of the file that succeeded and, applied to the file as its result recorded it (<code class="docutils literal notranslate"><span class="pre">originalFile</span></code>), turned the file's one first-column <code class="docutils literal notranslate"><span class="pre">label:</span></code> line (the field, as the ledger's parser reads it) from something else into <code class="docutils literal notranslate"><span class="pre">words</span></code>, changing that line itself (#611).</p></td>
 </tr>
 </tbody>
 </table>
@@ -647,7 +647,7 @@ head is another commit holds this tip only when the two carry the same change
 <code class="docutils literal notranslate"><span class="pre">label</span></code> field: the time of its latest <code class="docutils literal notranslate"><span class="pre">Edit</span></code> or <code class="docutils literal notranslate"><span class="pre">MultiEdit</span></code> of the file that
 succeeded and, applied to the file as its result recorded it (<code class="docutils literal notranslate"><span class="pre">originalFile</span></code>),
 turned the file’s one first-column <code class="docutils literal notranslate"><span class="pre">label:</span></code> line (the field, as the ledger’s parser
-reads it) from something else into <code class="docutils literal notranslate"><span class="pre">words</span></code>. <code class="docutils literal notranslate"><span class="pre">0.0</span></code> when none did (#583).</p>
+reads it) from something else into <code class="docutils literal notranslate"><span class="pre">words</span></code>, changing that line itself (#611). <code class="docutils literal notranslate"><span class="pre">0.0</span></code> when none did (#583).</p>
 <p>A ledger’s <code class="docutils literal notranslate"><span class="pre">state</span></code> written by hand has no stamp of its own; this is the one
 evidence trusted for when it was written. Nothing else dates it, since a call that
 merely carries the words would date an older <code class="docutils literal notranslate"><span class="pre">done</span></code> as new and the reaper would
@@ -715,7 +715,7 @@ records) with no time and no recorded file, and a copy must never stand for the 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f0889476"></script>
+      <script src="../_static/documentation_options.js?v=54f0106f"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
