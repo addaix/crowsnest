@@ -917,3 +917,141 @@ def test_a_no_answers_only_its_own_phrase(text):
     from crowsnest.triage import _stated_status
 
     assert _stated_status(text) is None
+
+
+_DONE = "done — PR #7 merged (closes #3), CI green on main; "
+
+
+@pytest.mark.parametrize(
+    ("tail", "word"),
+    [
+        # #662: waits in words _UNSAID lacked, after an answered all-clear
+        ("no PRs open; CI should go green on the rerun", "should go green"),
+        ("no PRs open; deploy scheduled for tonight", "scheduled"),
+        ("no PRs open; deploy is scheduled tonight", "scheduled"),
+        ("no PRs open; deploy runs tonight", "tonight"),
+        ("no PRs open; #46 stuck", "46 stuck"),
+        ("no worktrees left; stash was kept", "stash was kept"),
+        ("no worktrees left; kept one stash", "kept one stash"),
+        ("nothing for you; Thor merges the PR", "merges"),
+        ("nothing for you; Karl reviews pull request #45", "reviews"),
+        ("no PRs open; CI rerunning", "rerunning"),
+        ("no PRs open; Karl to review #45", "to review"),
+        ("no PRs open; #45 under review", "under review"),
+        ("no PRs open (Karl holds #45)", "holds"),
+        ("no PRs open; #46 is stuck on CI", "is stuck"),
+        ("no PRs open; #46 parked", "parked"),
+        ("no PRs open; #46 deferred", "deferred"),
+        ("no PRs pending; #46 approved, merge on green", "on green"),
+        ("no work remaining; just the docs PR #46", "just the"),
+        # unlanded work stated outright
+        ("no stash left; branch fix-x pushed without a PR", "without a pr"),
+        ("no worktrees left; fix-x lives on in the main checkout", "lives on"),
+        ("no worktrees left; one stash kept", "stash kept"),
+        # a hand-off to a third person
+        ("nothing for the owner: Karl reviews #45", "reviews"),
+        ("nothing for you (Karl merges #45 Monday)", "merges"),
+        ("nothing for you (Karl reviews PR #45)", "reviews"),
+        ("nothing for you (Karl reviews acme/app#45)", "reviews"),
+        ("nothing for you; Karl merges it Monday", "merges"),
+        # the round-1 review's other waits
+        ("no PRs open; Karl is reviewing #45", "reviewing"),
+        ("no PRs open; #46 shelved", "shelved"),
+        ("no PRs open; #46 postponed", "postponed"),
+        ("no PRs open; merge when green", "when green"),
+        ("no PRs open; auto merge set", "auto merge"),
+        ("no PRs open; CI re-triggered", "re-triggered"),
+    ],
+)
+def test_a_wait_after_an_answered_all_clear_is_not_done(tail, word):
+    from crowsnest.triage import _stated_status, _state_and_obstacle
+
+    assert _stated_status(_DONE + tail) is None
+    assert _state_and_obstacle(_DONE + tail)[1].lower() == word
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "no PRs open; nothing pending",
+        "no stash left, no worktrees left",
+        "merged cleanly; the review found nothing",
+        "the docs were reviewed and merged",
+        # #662's words where they wait for nothing
+        "kept the old API",
+        "should be fine",
+        "the invariant holds",
+        "tests rerun green",
+        "flaky test retried, green",
+        "the stuck worker bug is fixed",
+        "ran tonight's backup",
+        "#45 was under review and is now merged",
+        "the scheduled job ran",
+        "nothing stuck",
+        "none stuck",
+        "no stash kept",
+        "nothing kept",
+        "nothing scheduled",
+        "nothing should block",
+        "nothing left to review",
+        "nothing parked",
+        "nothing left to do",
+        "merged on green",
+        "the fix lives on main now",
+        "pushed to main without a PR",
+        "CI rerun: green",
+        "rerun passes",
+        "retry passed",
+        "just one commit",
+    ],
+)
+def test_a_finished_state_with_those_neighbours_is_still_done(tail):
+    """#662's words in the form that waits for nothing, and answered by a no."""
+    from crowsnest.triage import _stated_status, _state_and_obstacle
+
+    assert _stated_status(_DONE + tail) is not None, _state_and_obstacle(_DONE + tail)
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        "done — nothing pending\nto merge: #46 (Karl)",
+        "done — nothing open\nto review: #46",
+    ],
+)
+def test_a_no_never_answers_the_next_line(state):
+    """#662's review: "nothing pending" answers its own line, not a wait on the next."""
+    from crowsnest.triage import _stated_status
+
+    assert _stated_status(state) is None
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "#46 has been under review since Monday",
+        "#46 gets merged on green",
+        "fix-x rebased onto main without a PR",
+        "CI stuck",
+        "deploy stuck",
+    ],
+)
+def test_the_third_reviews_waits_are_not_done(tail):
+    from crowsnest.triage import _stated_status
+
+    assert _stated_status(_DONE + tail) is None
+
+
+@pytest.mark.parametrize(
+    "word", ["rerun", "retry", "scheduled", "stuck", "kept", "reviews", "tonight"]
+)
+def test_a_long_run_of_blanks_after_a_word_is_read_in_linear_time(word):
+    """#662's third review: `[ \\t]*:?[ \\t]+` took 61 s on 50 KB of spaces."""
+    import time
+
+    from crowsnest.triage import _state_and_obstacle
+
+    for blank in (" ", "\t", " :"):
+        started = time.monotonic()
+        _state_and_obstacle(f"done — {word}" + blank * 50_000)
+        assert time.monotonic() - started < 2

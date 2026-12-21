@@ -503,17 +503,44 @@ _UNSAID = re.compile(
     r"|apart from|other than|aside|besides|excluding"
     r"|(?:bar|save)(?=[ \t]+(?:#|the|one|a|an|for)\b)"
     r"|awaits?|queued|in (?:the|a) queue|merge queue|auto-?merg(?:e|ing)|merging|on hold"
-    r"|to come|rejected|decides?|approves?|must|follow up|going)\b"
+    r"|to come|rejected|decides?|approves?|must|follow up|going"
+    # waits and leftovers after an answered all-clear (#662): "no PRs open; CI should go
+    # green on the rerun", "#46 parked", "one stash kept", "Karl reviews #45". Each in
+    # the form that waits: "kept the old API", "should be fine", "tests rerun green",
+    # "the stuck worker bug is fixed" and "was under review" are finished, and read so.
+    r"|should[ \t]+(?:go[ \t]+green|turn[ \t]+green|pass|land|merge|deploy"
+    r"|be[ \t]+(?:merged|landed|green|deployed|reviewed))"
+    r"|scheduled(?![ \t]+(?:jobs?|tasks?|runs?)[ \t]+(?:ran|passed|finished|completed))"
+    r"|tonight(?!['\u2019]s)"
+    r"|re-?run(?:s|ning)?(?!(?:[ \t]*:)?[ \t]+(?:green|clean|pass(?:es|ed)?|ok)\b)"
+    r"|retry(?:ing)?(?![ \t]+pass(?:es|ed)?\b)|re-?triggered"
+    r"|(?<!was )(?<!were )under review|reviewing|review requested"
+    r"|to (?:review|merge|land|deploy)|stuck[ \t]+(?:on|in|at|behind)"
+    r"|(?:is|are|got|gets)[ \t]+stuck"
+    r"|(?:\d+|prs?|branch(?:es)?|ci|deploy\w*|build|job|run)[ \t]+stuck"
+    r"|parked|deferred|shelved|postponed"
+    r"|gets?[ \t]+merged[ \t]+on green|(?<!merged )(?<!landed )on green|when green|auto[ \t]merg(?:e|ing)"
+    r"|(?<!\bto main )(?<!\bto master )without a pr|lives on(?![ \t]+(?:main|master)\b)|just (?:the|one)(?! commit)"
+    r"|(?:stash(?:es)?|branch(?:es)?|worktrees?)[ \t]+(?:(?:was|were|is|are)[ \t]+)?kept"
+    r"|kept[ \t]+(?:(?:a|one|the|my|its)[ \t]+)?(?:stash|branch|worktree)"
+    r"|(?:reviews|merges|lands|deploys|holds)(?=[ \t]+(?:the[ \t]+)?(?:(?:pr|issue"
+    r"|pull[ \t]+request)[ \t]+)?(?:[\w.-]+/[\w.-]+)?#\d|[ \t]+it\b"
+    r"|[ \t]+(?:the[ \t]+)?(?:pr|pull[ \t]+request)\b))\b"
 )
 
 #: "No" or "nothing" in front of a word answers it: "no open PRs", "nothing pending",
 #: "nothing left". Removed before :data:`_UNSAID` reads the evidence. A bare ``not`` is
 #: never removed: "not blocking this session" still names something.
 _ANSWERED = re.compile(
-    r"(?i)\b(?:no|nothing|none|zero)\s+(?:(?:is|are|else|further)\s+)?"
+    # the head stays on its line too: "PRs: none\nleft to do: rebase #46" is a wait
+    r"(?i)\b(?:no|nothing|none|zero)[ \t]+(?:(?:is|are|else|further)[ \t]+)?"
     r"(?:open|pending|left|remaining|blocking|blocked|waits?|waiting|failing|red|unmerged"
-    r"|unlanded|uncommitted|unpushed|draft|wip|manual|follow-?ups?|needs?|todo)\b"
-    r"(?:\s+(?:for|on)\s+(?:the (?:user|owner)|you))?"
+    r"|unlanded|uncommitted|unpushed|draft|wip|manual|follow-?ups?|needs?|todo"
+    # the waits of #662 answered: "nothing stuck", "nothing scheduled", "no stash kept"
+    r"|stuck|parked|deferred|shelved|postponed|scheduled|kept)\b"
+    # the tails stay on the line: "nothing pending\nto merge: #46" is a wait (#662)
+    r"(?:[ \t]+(?:for|on)[ \t]+(?:the (?:user|owner)|you))?"
+    r"(?:[ \t]+to[ \t]+(?:review|merge|land|deploy|do)\b)?"
 )
 
 #: A failure the evidence hands to a filed issue is answered: "the night-time red is filed
@@ -568,7 +595,7 @@ _CLAUSE_ENDS = r"(?=[ \t]*(?:[.,;:)!—–…(]|[ \t]-[ \t]|$))"
 _ANSWERED_ALONE = re.compile(
     rf"(?im){_NEGATOR}[ \t]+{_NOTHING_LIST}[ \t]+(?:(?:is|are)[ \t]+)?"
     r"(?:left(?:[ \t]+behind)?|remain(?:s|ing)?|open|outstanding|pending|unmerged"
-    rf"|unlanded|uncommitted|unpushed|needed|required){_CLAUSE_ENDS}"
+    rf"|unlanded|uncommitted|unpushed|needed|required|kept|parked){_CLAUSE_ENDS}"
 )
 
 #: "Nothing owed to the owner", "no manual step for the user", "nothing needed from
