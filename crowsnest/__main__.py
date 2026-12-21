@@ -3704,7 +3704,7 @@ def _finished_page(result: dict) -> str:
     rows = {r["session"]["session_id"]: r for r in result["plan"]}
     # read across homes, each row names its home, so no reader takes another
     # account's sessions for their own (#613)
-    homes = {r["session"].get("home") or "" for r in result["plan"]}
+    homes = {r["session"].get("home") or "?" for r in result["plan"]}
     width = max(map(len, homes)) if len(homes) > 1 else 0
 
     def line(sid: str) -> str:
