@@ -1665,6 +1665,13 @@ def failure_line(tail: str) -> str:
 # --------------------------------------------------------------------------- landing
 
 
+#: How many more times a stack's child the forge refused right after its parent's
+#: squash is tried, and how far apart (#649's review: GitHub answers 405 "Base branch
+#: was modified" for a moment after a merge moved it).
+SQUASH_RETRIES = 2
+SQUASH_RETRY_S = 5.0
+
+
 def land_in_order(
     checkout: str,
     forge,
@@ -1676,6 +1683,7 @@ def land_in_order(
     landing: str = "squash",
     still_ok: Callable[[Queued], str] | None = None,
     fetch: Callable[[], None] | None = None,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> dict:
     """Land ``tips`` one at a time onto ``default``, each as one squash commit.
 
@@ -1684,6 +1692,11 @@ def land_in_order(
     ``still_ok(tip)`` must say nothing; after it, the default branch must have moved by
     exactly one commit to exactly the expected tree. Anything else stops there, and so
     does a merge the forge refuses (its message is in ``refused``, keyed by id).
+
+    A stack's child the forge refuses right after its parent landed in this run is
+    tried :data:`SQUASH_RETRIES` more times, :data:`SQUASH_RETRY_S` apart, and then
+    ``held`` (``{id: message}``), never ``refused``: the forge may only be catching up
+    with the moved base, and the next tick lands it (#649).
 
     Returns ``{"landed": [(id, sha)], "halted": str, "refused": {id: message},
     "unreproducible": id, "moved_to": sha}`` (``unreproducible`` only when nothing was
@@ -1711,6 +1724,7 @@ def land_in_order(
         result["unreproducible"] = tips[-1].id
         return result
     tip = base_sha
+    landed_branches: set[str] = set()
     for member, tree in zip(tips, trees):
         try:
             fetch()
@@ -1731,17 +1745,30 @@ def land_in_order(
         except LanderError as exc:
             result["halted"] = f"before {member.id}: {exc}"
             return result
-        try:
-            forge.squash(
-                member.number,
-                head_sha=member.head,
-                subject=f"{member.title} (#{member.number})",
-                body=f"Landed by {SENDER}.",
-            )
-        except LanderError as exc:
-            result["refused"][member.id] = str(exc)
-            result["halted"] = f"the forge refused to merge {member.id}"
-            return result
+        # a stack's child, right after its parent's squash moved the base: GitHub
+        # often answers "Base branch was modified" for a moment (#649's review)
+        after_parent = member.base in landed_branches
+        for attempt in range(SQUASH_RETRIES + 1 if after_parent else 1):
+            try:
+                forge.squash(
+                    member.number,
+                    head_sha=member.head,
+                    subject=f"{member.title} (#{member.number})",
+                    body=f"Landed by {SENDER}.",
+                )
+                break
+            except LanderError as exc:
+                if attempt < SQUASH_RETRIES and after_parent:
+                    sleep(SQUASH_RETRY_S)
+                    continue
+                if after_parent:
+                    # its parent is in: it waits for the next tick, never sent back on
+                    # a refusal that may be the forge catching up
+                    result["held"] = {member.id: str(exc)}
+                else:
+                    result["refused"][member.id] = str(exc)
+                result["halted"] = f"the forge refused to merge {member.id}"
+                return result
         try:
             fetch()
             new_tip = git(checkout, "rev-parse", f"origin/{default}")
@@ -1754,6 +1781,7 @@ def land_in_order(
             )
             return result
         result["landed"].append((member.id, new_tip))
+        landed_branches.add(member.branch)
         if not moved_right:
             result["halted"] = (
                 f"after {member.id} the default branch is {new_tip[:8]}, not one commit "
@@ -2708,6 +2736,14 @@ def _land(
         carried = [
             member.id,
             *(a for a in _ancestors(member.id, members, by_id) if a not in landing_now),
+            # the changes stacked on it that land after it in this order: a stack lands
+            # whole or not at all, so its bottom never lands alone because its top was
+            # pushed or unqueued during validation (#649's review)
+            *(
+                i
+                for i in landing_now
+                if i != member.id and member.id in _ancestors(i, members, by_id)
+            ),
         ]
         for m in (by_id[i] for i in carried):
             pr = forge.pr(m.number)
@@ -2768,6 +2804,7 @@ def _land(
         try:
             # a change taken out, pushed, retargeted, or the switch turned off: no gate
             # run for it (the next tick reads the queue again), and no reply
+            landing_now.clear()  # nothing is being landed: check whole stacks
             changed = next((why for t in tips if (why := still_ok(t))), "")
             if changed:
                 requeue_why, quiet = changed, True
@@ -2808,6 +2845,7 @@ def _land(
         if riders[tip_id]:
             text += f" with the changes it is stacked on ({', '.join(riders[tip_id])})"
         below = [a for a in _ancestors(tip_id, members, by_id) if a in tip_ids]
+        others = [i for i in others if i not in below]
         if below:
             text += f", stacked on {', '.join(below)}, which landed just before it"
         if others:
@@ -2844,6 +2882,14 @@ def _land(
         )
         result["sent_back"].append(
             send_back(forge, by_id[odd], why, tell=tell, repo=repo)
+        )
+    for change_id, message in (outcome.get("held") or {}).items():
+        result["held"].append(
+            {
+                "id": change_id,
+                "why": "the forge refused it right after the change it is stacked on "
+                f"landed ({message}); it stays queued for the next tick",
+            }
         )
     for change_id, message in outcome["refused"].items():
         result["sent_back"].append(

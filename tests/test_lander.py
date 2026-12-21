@@ -1842,3 +1842,85 @@ def test_the_status_carries_the_deadline_while_validating_and_drops_it_after(
     assert deadline - datetime.now(timezone.utc) < timedelta(seconds=tick + 60)
     (after,) = read_all(queues_dir=tmp_path / "queues")
     assert "deadline" not in after and "stage" not in after
+
+
+# --------------------------------------------------------------------------- #649's review
+
+
+def _stack(world, forge):
+    parent = world.branch("p", {"a.txt": "parent\n"})
+    child = world.branch("c", {"b.txt": "child\n"}, base="p")
+    forge.add_pr(1, "p", parent, handed="2026-12-03T10:01:00+00:00")
+    forge.add_pr(2, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
+
+
+def test_a_stack_whose_top_was_unqueued_does_not_land_its_bottom_alone(world, tmp_path):
+    forge = FakeForge(world)
+    _stack(world, forge)
+    # the top of the stack is unlabelled while the gate runs: the listing saw it
+    listed = forge.pr
+
+    def pr(number):
+        got = listed(number)
+        return {**got, "labels": []} if number == 2 else got
+
+    forge.pr = pr
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [] and "taken out of the queue" in out["note"], out
+
+
+def test_a_stack_whose_top_was_pushed_does_not_land_its_bottom_alone(world, tmp_path):
+    forge = FakeForge(world)
+    _stack(world, forge)
+    listed = forge.pr
+
+    def pr(number):
+        got = listed(number)
+        return {**got, "headRefOid": "0" * 40} if number == 2 else got
+
+    forge.pr = pr
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [], out
+
+
+def test_a_child_refused_right_after_its_parent_waits_and_is_not_sent_back(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    forge.refuse[2] = "405 Base branch was modified"
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [1]
+    assert [h["id"] for h in out["held"]] == ["#2"] and not out["sent_back"]
+    assert forge.prs[2]["state"] == "OPEN"
+
+
+def test_a_child_refused_once_after_its_parent_lands_on_a_retry(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    tries = []
+
+    def once(number):
+        if number == 2:
+            tries.append(number)
+            if len(tries) == 1:
+                forge.refuse[2] = "405 Base branch was modified"
+            else:
+                forge.refuse.pop(2, None)
+
+    forge.before_squash = once
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed", out
+    assert forge.squashed == [1, 2] and len(tries) == 2
+
+
+def test_an_independent_change_the_forge_refuses_is_still_sent_back(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    forge.refuse[1] = "not mergeable"
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [] and [s["id"] for s in out["sent_back"]] == ["#1"]
