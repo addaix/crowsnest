@@ -48,7 +48,7 @@ That answer is a synthesis. Every row behind it is one the `crowsnest` command p
 |---|---|---|
 | 1. read | `crowsnest`, `crowsnest show X`, `crowsnest turns X` — the registry and the transcript tail | nothing |
 | 2. ask | message a running session (Claude Code's `SendMessage`) and get an answer from its own context | one turn of its context |
-| 3. be told | `crowsnest watch`, one line per change, fed to the watching session's `Monitor` tool — pushed by Claude Code's own hooks when they are wired up | nothing |
+| 3. be told | `crowsnest watch`, one line per change; a lookout runs `crowsnest watch --once` in the background and starts it again each time it exits — pushed by Claude Code's own hooks when they are wired up | nothing |
 
 The skill's rule is to never spend a costlier tier when a cheaper one answers, and never to ask a session that is `busy` or `waiting`.
 
@@ -80,6 +80,7 @@ crowsnest note|undo <session>      a note to yourself; one step back
 crowsnest attention export|import  your attention records as JSON, last write wins
 crowsnest watch                    one line per change, forever (started, exited, idle, busy, waiting, error)
 crowsnest watch --kinds loud       only what needs you; --mute a,b drops sessions; [watch] in the config sets both
+crowsnest watch --once             exit 0 after the first tick with a line that passes, resuming from its cursor; --drop/--keep FILE filter lines
 crowsnest ledger [<session>]       one session's durable page, or all of them with ages
 crowsnest ledger <s> --link         its page on the [ledgers] mirror; --push sends them now, --stale lists the late
 crowsnest handoff --out FILE       the page a fresh watcher starts from: asks, sessions and their briefs, the watch filter
@@ -610,7 +611,7 @@ With `deliver_intents`, an intent reaches its session without a watching session
 
 **Who wrote it decides whether it skips the watcher.** Every intent says its `source`: the page stamps `console`, and a confined surface pins its own (`crowsnest intent put --source claude-ai`, which hatchway's claude.ai connector passes, its caller unable to change it). Only the sources in `deliver_sources` (default: `console` alone) are delivered directly; any other, and an intent that names no source, goes to the watching session first, marked `(from <source>)`. A listed connector's intent arrives signed by that connector, under a note saying its words may carry text other people wrote. `--max-per-hour N` is one source's hourly limit (see below: past it, messages wait their turn). So with `deliver_intents` on, `crowsnest intent put` from a shell reaches its session directly only with `--source console`, and an intent queued before sources existed (or from a page tab opened before) goes to the watching session, tagged `(source unknown)`: nothing is lost while a watcher runs.
 
-**Name the watching session, or nothing reaches it unless a watch is armed.** What goes to the watching session is always one `intent` line in the event log, which only a `crowsnest watch` under that session's Monitor reads: when no watch runs, the intent says "handed" and nobody has read it. `watcher` names the lookout (exact session names, first live one wins), and the courier then also posts each such intent to it through the switchboard, between its tool calls if it is busy, as a message saying whom it was for and why it came to the lookout, under the same sender and note as a direct delivery. While no named watcher can take it (gone, waiting on its person, a home that would hold it for approval) it is held, for at most `hold_minutes`, and then its status says it is only in the event log. Rename the lookout, and update `watcher` with it.
+**Name the watching session, or nothing reaches it unless a watch is armed.** What goes to the watching session is always one `intent` line in the event log, which only a `crowsnest watch` that session runs reads: when no watch runs, the intent says "handed" and nobody has read it. `watcher` names the lookout (exact session names, first live one wins), and the courier then also posts each such intent to it through the switchboard, between its tool calls if it is busy, as a message saying whom it was for and why it came to the lookout, under the same sender and note as a direct delivery. While no named watcher can take it (gone, waiting on its person, a home that would hold it for approval) it is held, for at most `hold_minutes`, and then its status says it is only in the event log. Rename the lookout, and update `watcher` with it.
 
 ### A connector that speaks for you: one yes, and a canary
 
@@ -717,7 +718,7 @@ A morning with a fleet, from the lookout session. Everything in italics is somet
 1. **Open it.** `claude -n lookout` in the directory you ran `crowsnest init` in. Its `CLAUDE.md` and the `SessionStart` hook put the roster in front of it before you type anything.
 2. *what needs me?* — it sends the `crowsnest-scout` subagent, which reads the ledgers, then the roster, and hands back a page: who is waiting, who just finished, what is working. The rosters never enter the lookout's own context.
 3. *start something on the parser tests* — the `crowsnest-dispatch` skill: it names the session, writes a brief that is pointers rather than prose (the issue URL, the acceptance line, the reply contract), and runs `crowsnest spawn parser-tests --cwd ~/proj/parser --prompt "…"`. A new terminal session appears, named, in that directory. It subscribes once with `notify_when_idle` and stops looking.
-4. **It is told when that finishes** — from the `crowsnest watch` stream under the `Monitor` tool, or from the one idle notice. Either way you hear about it without asking.
+4. **It is told when that finishes** — from the `crowsnest watch --once` it runs in the background, or from the one idle notice. Either way you hear about it without asking.
 5. *what did it do?* — `crowsnest ledger parser-tests`. The worker wrote that file itself, under the `crowsnest-worker` skill, which every session on the machine has; the lookout only reads it. `crowsnest brief parser-tests` adds openloops' dated digest of the same session, still without opening a transcript.
 6. *give me a page* — the `crowsnest-report` skill: `crowsnest report --fragment --out fleet.html`, published with the `Artifact` tool, one link, stable across re-publishes.
 7. **From your phone**, later: you highlight the row for `parser-tests`, comment *ask it what is left*, and send it to Claude. The lookout wakes on the comment, answers from the ledger, replies in the thread, resolves it, and re-publishes the page.

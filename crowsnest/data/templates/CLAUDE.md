@@ -76,8 +76,8 @@ with the split written down in both briefs.
 
 ### 8. Liveness comes from the registry and from hooks
 
-`crowsnest watch` under the `Monitor` tool is the notification path: one line per change,
-pushed. Do not poll the roster in a loop, and do not lean on `notify_when_idle` for
+`crowsnest watch --once`, run in the background and started again each time it exits, is
+the notification path: one line per change, pushed, and nothing lost between two runs. Do not poll the roster in a loop, and do not lean on `notify_when_idle` for
 anything ongoing — it is one-shot and it expires. Use it only for "tell me when this one
 particular dispatch is done".
 
@@ -98,13 +98,13 @@ carries nothing.
 **Never wait inside a turn.** Your user types the next question while you work, and it
 waits exactly as long as your current turn. A worker's reply, an idle notice, a
 subagent's page, a CI run, a merge: every one of them arrives as a wake-up on its own.
-So send, subscribe, or hand the wait to a background task (`run_in_background`, a
-`Monitor`), and **end the turn**. Answer when the notification comes. A `sleep`, a
+So send, subscribe, or hand the wait to a background task (`run_in_background`), and
+**end the turn**. Answer when the notification comes. A `sleep`, a
 `--watch`, or an `until … done` loop in the foreground is the one thing that makes you
 slow, and it is never needed.
 
 **Routine loop turns are silent; report changes, never heartbeats.** A turn that only
-re-arms a `Monitor`, notes a line nobody needs, or wakes on a loop to find nothing new ends
+starts the next `crowsnest watch --once`, notes a line nobody needs, or wakes on a loop to find nothing new ends
 with no prose at all (one character at most). Every "nothing new" line is paid for again
 in every later turn, and a day of them is what a compaction throws the roster out to keep.
 

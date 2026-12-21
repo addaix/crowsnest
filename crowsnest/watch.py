@@ -43,8 +43,10 @@ session's conversation.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -193,6 +195,9 @@ def selected(
     lookouts = frozenset(mute_lookouts)
     skipped = frozenset(i for i in skip_ids if i)
     for event in stream:
+        if isinstance(event, TickEnd):
+            yield event  # not an event: where the stream stands
+            continue
         if kinds is not None and event.get("kind") not in kinds:
             continue
         if event.get("session_id") in skipped:
@@ -601,6 +606,222 @@ def attention_wakes(
     return found
 
 
+def read_patterns(path: str | Path) -> tuple[str, ...]:
+    """The patterns of a pattern file: one ``re`` per line, blank lines and lines
+    starting with ``#`` skipped. Raises ``ValueError`` naming a pattern that does not
+    compile, and ``OSError`` for a file that cannot be read.
+
+    >>> import tempfile, os
+    >>> with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+    ...     _ = f.write("# quiet ones\\n\\n\\\\*\\\\*idle\\\\*\\\\*\\n")
+    >>> read_patterns(f.name)
+    ('\\\\*\\\\*idle\\\\*\\\\*',)
+    >>> os.unlink(f.name)
+    """
+    found = []
+    for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        pattern = raw.strip()
+        if not pattern or pattern.startswith("#"):
+            continue
+        try:
+            re.compile(pattern)
+        except re.error as exc:
+            raise ValueError(f"{path}: pattern {pattern!r}: {exc}") from None
+        found.append(pattern)
+    return tuple(found)
+
+
+def line_filter(
+    *, drop: Iterable[str] = (), keep: Iterable[str] = ()
+) -> Callable[[str], bool]:
+    """Does a printed line pass: no ``drop`` pattern matches it, and one ``keep``
+    pattern does when any is given (#627).
+
+    >>> passes = line_filter(drop=[r"\\*\\*idle\\*\\*"], keep=[r"waiting|error"])
+    >>> passes("**14:12** **x**: waiting"), passes("**14:12** **x**: **idle** waiting")
+    (True, False)
+    >>> passes("**14:12** **x**: busy")
+    False
+    """
+    dropped = [re.compile(p) for p in drop]
+    kept = [re.compile(p) for p in keep]
+
+    def passes(line: str) -> bool:
+        if any(p.search(line) for p in dropped):
+            return False
+        return not kept or any(p.search(line) for p in kept)
+
+    return passes
+
+
+#: A ``--once`` cursor older than this is not resumed (#627): a lookout away a day is not
+#: handed a day of lines at once, and starts from a fresh baseline as ``watch`` always did.
+CURSOR_MAX_AGE_S = 24 * 3600
+
+#: The cursor document's version; a cursor of another version is not resumed.
+CURSOR_VERSION = 1
+
+
+@dataclass(frozen=True)
+class TickEnd:
+    """Where :func:`events` stands after a tick, yielded only with ``tick_ends``: every
+    event of the tick came before it, and ``state`` resumes the stream after them
+    (``events(resume=state)``), in this process or another (#627)."""
+
+    state: dict
+
+
+def cursor_path(key: str) -> Path:
+    """Where the ``--once`` cursor named ``key`` is kept: one JSON file under the data
+    dir's ``watch/cursors/``, its name made safe.
+
+    >>> cursor_path("a/b c").name
+    'a_b_c.json'
+    """
+    from crowsnest.paths import data_dir
+
+    safe = re.sub(r"[^\w.-]", "_", key)[:120].strip(".") or "default"
+    return data_dir() / "watch" / "cursors" / f"{safe}.json"
+
+
+def cursor_scope(home: str | Path | None, all_homes: bool) -> str:
+    """What a cursor's snapshot covers: a cursor of one scope read by a watch of another
+    would report every session of the difference as started or exited (#627's review).
+
+    >>> cursor_scope(None, True), cursor_scope(None, False)
+    ('all', 'home:')
+    """
+    return "all" if all_homes else f"home:{home or ''}"
+
+
+def read_cursor(
+    path: str | Path,
+    *,
+    scope: str | None = None,
+    max_age: float = CURSOR_MAX_AGE_S,
+    now: float | None = None,
+) -> dict | None:
+    """The cursor at ``path``, or ``None`` when there is none, it cannot be read, it is
+    of another version or (given ``scope``) another scope, or it is older than
+    ``max_age`` seconds."""
+    try:
+        state = json.loads(Path(path).read_text(encoding="utf-8"))
+        # a cursor unchanged since it was written is only touched (#627's review)
+        at = max(float(state["at"]), Path(path).stat().st_mtime)
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+    if not isinstance(state, dict) or state.get("v") != CURSOR_VERSION:
+        return None
+    if scope is not None and state.get("scope") != scope:
+        return None
+    if (time.time() if now is None else now) - at > max_age:
+        return None
+    return state
+
+
+def hold_cursor(path: str | Path):
+    """Hold the cursor at ``path`` for this process: an open file locked for writing,
+    holding this process's pid, or ``None`` when another process holds it
+    (:func:`cursor_holder` names it). Two ``--once`` runs on one cursor would each wake
+    their session for every line, and each exit would start one more run. Where there is
+    no ``fcntl`` (Windows), nothing is held and the file is returned."""
+    import os
+
+    lock = _lock_path(path)
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    held = open(lock, "a+", encoding="utf-8")  # noqa: SIM115
+    try:
+        import fcntl
+    except ImportError:
+        return held
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        held.close()
+        return None
+    held.seek(0)
+    held.truncate()
+    held.write(str(os.getpid()))
+    held.flush()
+    return held
+
+
+def cursor_holder(path: str | Path) -> int:
+    """The pid of the run holding the cursor at ``path``, as it wrote it; 0 if unknown."""
+    try:
+        return int(_lock_path(path).read_text(encoding="utf-8").strip() or 0)
+    except (OSError, ValueError):
+        return 0
+
+
+def _lock_path(path: str | Path) -> Path:
+    target = Path(path)
+    return target.with_name(f".{target.name}.lock")
+
+
+def orphaned(
+    *, parent: int, session_pid: int, is_alive: Callable[[int], bool] = pid_alive
+) -> bool:
+    """Has a ``--once`` run lost the session it watches for? Its parent changed (it was
+    re-parented), or the session's process is gone. Such a run would hold the cursor
+    against the session's next life and print to an output file nobody reads (#627's
+    review), so it ends at its next tick, without writing the cursor.
+
+    >>> import os
+    >>> orphaned(parent=os.getppid(), session_pid=0)
+    False
+    """
+    import os
+
+    if os.getppid() != parent:
+        return True
+    return bool(session_pid) and not is_alive(session_pid)
+
+
+def write_cursor(path: str | Path, state: Mapping) -> None:
+    """Keep ``state`` at ``path`` whole or not at all (a temporary file replaced into
+    place), readable by this user only."""
+    import os
+
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as out:
+        json.dump(state, out)
+    os.replace(temp, target)
+
+
+def _cursor_state(
+    *, position: Position, before: Mapping[str, LiveSession], announced, woken, scope
+) -> dict:
+    return {
+        "v": CURSOR_VERSION,
+        "scope": scope,
+        "at": time.time(),
+        "position": list(position),
+        "before": {sid: asdict(s) for sid, s in before.items()},
+        "announced": sorted(announced),
+        "woken": sorted(woken),
+    }
+
+
+def _resumed(state: Mapping) -> tuple[Position, dict, set, set] | None:
+    """``(position, before, announced, woken)`` from a cursor, ``None`` when it does not
+    read as one."""
+    try:
+        ino, offset = state["position"]
+        before = {sid: LiveSession(**row) for sid, row in state["before"].items()}
+        return (
+            (int(ino), int(offset)),
+            before,
+            {str(x) for x in state.get("announced", ())},
+            {str(x) for x in state.get("woken", ())},
+        )
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
+
+
 def events(
     *,
     interval: float = DFLT_INTERVAL,
@@ -613,6 +834,8 @@ def events(
     config: str | Path | None = None,
     attention_store: MutableMapping[str, dict] | None = None,
     row_context=None,
+    resume: Mapping | None = None,
+    tick_ends: bool = False,
 ) -> Iterator[dict]:
     """Yield one dict per change, forever -- or for ``ticks`` snapshots when given.
 
@@ -626,18 +849,30 @@ def events(
     its end: a monitor that starts up is not told about forty sessions that were already
     there, nor about yesterday's events. ``sleep`` and ``ticks`` exist so a test can drive
     the loop; nothing else should pass them.
+
+    ``resume`` (a :class:`TickEnd`'s ``state``, kept by :func:`write_cursor`) starts where
+    an earlier stream stopped instead (#627): its snapshot is the baseline and the hook
+    log is read from its position, so what changed in between is told, and an item it
+    already woke for is not woken again. One that does not read as a cursor is a fresh
+    start. ``tick_ends`` yields a :class:`TickEnd` after each tick's events.
     """
     from crowsnest.rows import dflt_row_context
 
     log = _events_path(events_path)
     ctx = dflt_row_context(config=config) if row_context is None else row_context
-    before = snapshot(home=home, is_alive=is_alive, all_homes=all_homes, config=config)
-    position = tail_position(log)
-    woken: set[str] = set()
-    taken = 0
     # Sessions whose current wait already has a line: the registry's `waiting` and the
     # hook's `needs-you` describe one episode, seconds apart, and one line is enough (#141).
     announced: set[str] = set()
+    woken: set[str] = set()
+    found = _resumed(resume) if resume else None
+    if found is None:
+        before = snapshot(
+            home=home, is_alive=is_alive, all_homes=all_homes, config=config
+        )
+        position = tail_position(log)
+    else:
+        position, before, announced, woken = found
+    taken = 0
     while ticks is None or taken < ticks:
         sleep(interval)
         records, position = tail_events(log, position)
@@ -678,3 +913,13 @@ def events(
         )
         before = after
         taken += 1
+        if tick_ends:
+            yield TickEnd(
+                _cursor_state(
+                    position=position,
+                    before=before,
+                    announced=announced,
+                    woken=woken,
+                    scope=cursor_scope(home, all_homes),
+                )
+            )
