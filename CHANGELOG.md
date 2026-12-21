@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.377] - 2026-12-21
+
+- queue: no gh call outlives crowsnest queue ([#684](https://github.com/addaix/crowsnest/pull/684))
+
 ## [0.0.376] - 2026-12-21
 
 - land: refuse a Depends-On line the tick could not read, at hand-off ([#682](https://github.com/addaix/crowsnest/pull/682))
