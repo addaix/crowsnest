@@ -302,6 +302,19 @@ def test_hand_off_refuses_a_draft(world):
     assert not out["queued"] and "draft" in out["why"]
 
 
+def test_hand_off_refuses_a_depends_on_line_the_tick_could_not_read(world):
+    """#675: refused at hand-off, with the tick's own words, not hours later."""
+    pytest.importorskip("mergeset")
+    forge = FakeForge(world)
+    body = "Stacked.\n\nDepends-On: #12 (stacked: the other branch is merged in)\n"
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}), body=body, label=False)
+    out = lander.hand_off(1, "o/app", forge=forge, session={})
+    assert not out["queued"] and "cannot read" in out["why"] and "(stacked" in out["why"]
+    assert forge.labels[1] == set() and forge.comments_[1] == []
+    forge.prs[1]["body"] = "Stacked.\n\nDepends-On: #12\n"
+    assert lander.hand_off(1, "o/app", forge=forge, session={})["queued"]
+
+
 # --------------------------------------------------------------------------- ticks
 
 
