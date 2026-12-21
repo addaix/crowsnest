@@ -11,7 +11,11 @@ live, in a home this tick read, crowsnest did not close it (``reaped.jsonl``) an
 registry file is still there under the same id (:func:`registry_left`): a clean exit,
 a ``/exit`` or crowsnest's SIGTERM removes that file, a kill leaves it. So does closing
 its terminal: measured on 2026-12-21 with Claude Code 2.1.353 on Linux, a ``tmux
-kill-session`` (SIGHUP) removed the file, so closing panes is never a collapse. When the gone
+kill-session`` (SIGHUP) removed the file, so closing panes is never a collapse. A kill
+leaves it only until the next session starts: measured the same day, starting a new
+session removed a SIGKILLed session's file within seconds. So a collapse followed by any
+start (a watchdog bringing the lookout back) reads as clean exits and is missed, never a
+false alarm; the longer a guard is silent, the likelier that is. When the gone
 are more than :data:`COLLAPSE_SHARE` of the sessions seen in the window (at least
 :data:`COLLAPSE_MIN` of those), the tick names the ones not yet told, with their
 ``claude --resume`` lines, and pushes once. A collapse spread over several ticks still
