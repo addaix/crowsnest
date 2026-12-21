@@ -487,8 +487,9 @@ _STATE_TOKEN = re.compile(
 #: so "done — verified working on staging" still reads as done.
 _GOES_ON = re.compile(
     # a bullet, a checkbox, a quote and emphasis may open the line: "- [ ] **Working on**"
+    # one emphasis run per position: two in a row would backtrack quadratically
     r"(?im)(?:^|[;.])[ \t]*(?:[-*+\u2022>][ \t]+)?(?:\[[ xX]?\][ \t]+)?[*_`]*"
-    r"(?:now[ \t]+|i'?m[ \t]+|currently:?[ \t]+)?[*_`]*"
+    r"(?:(?:now[ \t]+|i'?m[ \t]+|currently:?[ \t]+)[*_`]*)?"
     r"(?:working[ \t]+on|now[ \t]+on|moving[ \t]+(?:on[ \t]+)?to|starting(?:[ \t]+on)?"
     r"|continuing(?:[ \t]+with)?|looking[ \t]+into|investigating|implementing"
     r"|switching[ \t]+to)\b"

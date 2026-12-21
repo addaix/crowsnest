@@ -221,3 +221,14 @@ def test_a_later_line_that_says_the_work_goes_on_takes_done_back():
     ]
     for text in finished:
         assert _stated_status(text), text
+
+
+def test_a_long_run_of_emphasis_is_read_in_linear_time():
+    """#611's verifier: two emphasis runs in a row backtracked quadratically."""
+    import time
+
+    from crowsnest.triage import _stated_status
+
+    start = time.monotonic()
+    _stated_status("done\n" + "*" * 50_000)
+    assert time.monotonic() - start < 1.0
