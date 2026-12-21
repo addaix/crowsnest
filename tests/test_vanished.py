@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
-import json
-
 import dataclasses
+import json
 
 from crowsnest import vanished
 from crowsnest.registry import LiveSession
@@ -34,9 +33,10 @@ def _tick(tmp_path, sessions, *, closed=(), pushes=None, now=1000.0, **kw):
         state_path=tmp_path / "seen.json",
         closed=lambda since: closed,
         resume_of=lambda row: f"claude --resume {row['session_id']}",
-        notify=(lambda t, b: pushes.append((t, b)) or True)
-        if pushes is not None
-        else None,
+        notify=kw.pop(
+            "notify",
+            (lambda t, b: pushes.append((t, b)) or True) if pushes is not None else None,
+        ),
         now=now,
         **kw,
     )
@@ -163,11 +163,88 @@ def test_a_small_or_partial_drop_is_not_a_collapse(tmp_path):
     assert "lost" not in _tick(tmp_path, [_s(i) for i in range(3)])  # half, not more
 
 
-def test_a_state_older_than_the_window_is_a_fresh_start(tmp_path):
+def test_a_state_older_than_the_silent_limit_is_a_fresh_start(tmp_path):
     pushes: list = []
     _tick(tmp_path, [_s(i) for i in range(8)], pushes=pushes, now=0.0)
-    got = _tick(tmp_path, [_s(0)], pushes=pushes, now=vanished.WINDOW_S + 1)
+    got = _tick(tmp_path, [_s(0)], pushes=pushes, now=vanished.SILENT_LIMIT_S + 1)
     assert got == {"seen": 1, "now": 1, "gone": 0} and pushes == []
+
+
+def test_a_collapse_while_the_guard_was_silent_is_seen_at_its_next_tick(tmp_path):
+    """#668: ticks skipped in a long thrash; the state is older than the window, and the
+    sessions it last saw are still compared."""
+    pushes: list = []
+    _tick(tmp_path, [_s(i) for i in range(8)], pushes=pushes, now=0.0)
+    later = 2 * vanished.WINDOW_S
+    got = _tick(tmp_path, [_s(0)], pushes=pushes, now=later)
+    assert got["gone"] == 7 and len(got["lost"]) == 7 and len(pushes) == 1
+    # a push that failed is still owed at the tick after: the gone rows age from when
+    # they were found, not from when they were last seen
+    (tmp_path / "seen.json").unlink()
+    _tick(tmp_path, [_s(i) for i in range(8)], now=0.0)
+    failed = _tick(tmp_path, [_s(0)], now=later, notify=lambda t, b: False)
+    assert failed["pushed"] is False
+    again = _tick(tmp_path, [_s(0)], pushes=pushes, now=later + 60)
+    assert len(again["lost"]) == 7 and len(pushes) == 2
+
+
+def test_a_pid_another_claude_took_is_not_its_session_alive(tmp_path):
+    """#668: a dead session's registry file whose pid a new process took."""
+    pushes: list = []
+    six = [dataclasses.replace(_s(i), proc_start=f"start-{i}") for i in range(6)]
+    _tick(tmp_path, six, pushes=pushes, same=lambda pid, rec: True)
+    reused = {101, 102, 103, 104}  # their pids now belong to other processes
+
+    def same(pid, record):
+        return pid not in reused
+
+    got = _tick(tmp_path, six, pushes=pushes, now=1060.0, same=same)
+    assert got["gone"] == 4 and len(pushes) == 1
+
+
+def test_the_registry_file_decides_through_check_with_real_files(tmp_path):
+    """#668: `registry_left` itself, through `check`, over a home with real files."""
+    home = tmp_path / ".claude"
+    (home / "sessions").mkdir(parents=True)
+
+    def at_home(i: int) -> LiveSession:
+        return dataclasses.replace(_s(i), transcript=f"{home}/projects/p/sid-{i}.jsonl")
+
+    eight = [at_home(i) for i in range(8)]
+    for s in eight:
+        (home / "sessions" / f"{s.pid}.json").write_text(
+            json.dumps({"pid": s.pid, "sessionId": s.session_id})
+        )
+    pushes: list = []
+    state = tmp_path / "seen.json"
+
+    def tick(sessions, now):
+        return vanished.check(
+            sessions,
+            homes=[str(home)],
+            state_path=state,
+            closed=lambda since: (),
+            resume_of=lambda row: "r",
+            notify=lambda t, b: pushes.append(t) or True,
+            now=now,
+            same=lambda pid, rec: True,
+        )
+
+    tick(eight, 1000.0)
+    # two exited cleanly (file removed), one's file now names another session, three
+    # were killed (file left), two live on
+    for i in (1, 2):
+        (home / "sessions" / f"{eight[i].pid}.json").unlink()
+    (home / "sessions" / f"{eight[3].pid}.json").write_text(
+        json.dumps({"pid": eight[3].pid, "sessionId": "someone-else"})
+    )
+    got = tick([eight[0], eight[7]], 1060.0)
+    assert sorted(row["session_id"] for row in got["lost"]) == [
+        "sid-4",
+        "sid-5",
+        "sid-6",
+    ]
+    assert pushes == ["3 of 5 sessions vanished"]
 
 
 def test_a_home_this_tick_did_not_read_is_never_lost(tmp_path):
@@ -271,8 +348,8 @@ def test_the_tick_line_names_each_vanished_session(monkeypatch):
     monkeypatch.setattr(cli._os, "nice", lambda steps: 0, raising=False)
     said = cli.guard_tick().splitlines()
     assert (
-        "  5 of 6 sessions seen in the last 30 minutes vanished (killed, not closed by "
-        "crowsnest); not told before:" in said
+        f"  5 of 6 sessions seen in the last {round(vanished.WINDOW_S / 60)} minutes "
+        "vanished (killed, not closed by crowsnest); not told before:" in said
     )
     assert "    w1: claude --resume sid-1" in said
 
