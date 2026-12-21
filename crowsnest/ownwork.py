@@ -35,11 +35,15 @@ What it only *looked at* attributes nothing (#663): a read (``git status``, ``gi
 that worktree's HEAD the session's, and a branch named only in text the session wrote
 into a file (the body of a ``cat > report.md <<EOF`` not piped on, into text files only,
 :data:`_TEXT_FILE`; an ``echo ... >> notes`` not piped on) is not a branch it made. A
-heredoc fed to a shell, piped on, or written to any other file is a script and counts. A
-line whose one write is a redirect writes only its target when the rest is a read or
-text; any other writer keeps its whole scope. A command's window for unnamed changes ends
-at the next call and, unless it ran in the background, never runs past
-:data:`LAST_WINDOW`. A stash log that cannot be read keeps (reftable included).
+heredoc fed to a shell, piped on, or written to any other file is a script and counts,
+and so does an unquoted heredoc's body or an ``echo`` that runs ``$(...)`` or backticks.
+``git branch -v`` lists only when no name follows it. A line whose one write is a
+redirect writes only its target when the rest is a read or text and runs nothing inside
+it; any other writer keeps its whole scope. A command's window for unnamed changes ends
+at the next call and, unless it ran in the background or left a job running (a lone
+``&`` anywhere, ``nohup``, ...), never runs past :data:`LAST_WINDOW`. A stash log that
+cannot be read keeps (reftable included), and so does a stash pushed after a ``cd`` or
+``-C`` whose folder cannot be read.
 
 A branch or HEAD is *landed* when merged into a remote's default branch, or when its tip is
 the head of a merged pull request (a squash merge is never an ancestor of main; GitHub
@@ -165,8 +169,10 @@ _READS = re.compile(
     r"|remote(?:\s+(?:-v|show|get-url)(?![\w-]))?(?=[^\S\n]*$)"
     r"|branch(?![^\n]*\s(?:-[a-zA-Z]*[mMcCdDfu]|--(?:move|copy|delete|force|set-upstream"
     r"|unset-upstream|edit-description|track))(?![\w-]))"
-    r"(?:(?=[^\S\n]*$)|\s+(?:-[arlv]+|-vv|--(?:list|all|remotes|verbose"
-    r"|show-current|contains|merged|no-merged|points-at))(?![\w-])))"
+    r"(?:(?=[^\S\n]*$)|\s+(?:-v*[arl][arlv]*|--(?:list|all|remotes"
+    r"|show-current|contains|merged|no-merged|points-at))(?![\w-])"
+    # `-v` lists only when no name follows: `git branch -v feat main` makes feat
+    r"|\s+(?:-v+|--verbose)(?=(?:[^\S\n]+-\S*)*[^\S\n]*$)))"
     r"|gh\s+(?:pr|issue|run|repo)\s+(?:view|list|diff|checks|status)(?![\w-])"
     r"|(?:grep|rg|cat|head|tail|wc|sort|uniq|less|ls|stat|du|tree|pwd|realpath"
     r"|basename|dirname|which|date|jq)(?![\w-])"
@@ -182,14 +188,16 @@ _SAYS = re.compile(r"\s*(?:echo|printf)(?![\w-])")
 #: not piped on (``printf feat | xargs git branch`` acts on what it prints), the whole
 #: command between separators. Removed from :attr:`OwnWork.branch_text`.
 _SAYS_ALONE = re.compile(
-    r"(?:^|(?<=[;&\n]))[ \t]*(?:echo|printf)(?![\w-])[^|;&\n]*(?=[;&\n]|$)", re.MULTILINE
+    r"(?:^|(?<=[;&\n]))[ \t]*(?:echo|printf)(?![\w-])(?:[^|;&\n]|(?<=>)&|&(?=>))*"
+    r"(?:(?<!>)(?=[;\n]|&(?![>&]?>))|(?<!>)(?=&&)|$)",
+    re.MULTILINE,
 )
 
-#: A command that leaves a job running after it returns: a line ending in a lone ``&``,
+#: A command that leaves a job running after it returns: a lone ``&`` anywhere,
 #: or ``nohup``, ``setsid``, ``disown``, ``tmux new -d``, ``screen -d``. Its window for
 #: unnamed changes is not capped at :data:`LAST_WINDOW`, like a background call's.
 _DETACHED = re.compile(
-    r"(?<![&|>])&[ \t]*(?:$|\n)|(?<![\w-])(?:nohup|setsid|disown)(?![\w-])"
+    r"(?<![&|>])&(?![&>])|(?<![\w-])(?:nohup|setsid|disown)(?![\w-])"
     r"|\btmux[ \t]+new(?:-session)?\b[^\n]*[ \t]-d|\bscreen\b[^\n]*[ \t]-d",
     re.MULTILINE,
 )
@@ -220,6 +228,9 @@ _CD = re.compile(r"\s*cd\s+([^\s;&|()]+)\s*&&")
 #: A simple command that only changes folder: ``cd <dir>``.
 _CD_PART = re.compile(r"\s*cd\s+([^\s;&|()]+)\s*$")
 
+#: The folder a line moves to or points git at: ``cd <dir>``, ``pushd <dir>``, ``-C <dir>``.
+_MOVES_TO = re.compile(r"(?:(?<![\w-])(?:cd|pushd)|\s-C)\s+([^\s;&|()]+)")
+
 #: Any change of folder on a line.
 _ANY_CD = re.compile(r"(?<![\w-])(?:cd|pushd|popd)(?![\w-])")
 
@@ -230,7 +241,7 @@ def _said_or_kept(found: re.Match) -> str:
     else the command as it was (#663's second review: ``printf '...' > do.sh; bash
     do.sh`` and ``echo $(git checkout -b x)`` act)."""
     said = found.group(0)
-    if any(mark in said for mark in ("$(", "`", ">(", "<(")):
+    if any(mark in said for mark in ("$(", "`", ">(", "<(", "&>")):
         return said
     if said.count("'") % 2 or said.count('"') % 2:
         return said
@@ -242,7 +253,7 @@ def _said_or_kept(found: re.Match) -> str:
 def _quoted_at(line: str, at: int) -> bool:
     """Is position ``at`` of ``line`` inside quotes (an odd count of either quote
     before it)? A rough reading, enough to tell a quoted ``<<`` from a heredoc."""
-    before = line[:at]
+    before = re.sub(r"\\.", "", line[:at])  # an escaped quote is no quote
     return bool(before.count("'") % 2 or before.count('"') % 2)
 
 
@@ -459,7 +470,9 @@ class Command:
             for part in split(line):
                 moved = _CD_PART.match(part)
                 if moved:
-                    here = self._resolve(moved.group(1).strip("'\""), here) or here
+                    # a `cd` it cannot resolve (`cd -`, `cd "$X"`) goes back to where
+                    # the command ran: doubt reads as the session's own folder
+                    here = self._resolve(moved.group(1).strip("'\""), here) or self.cwd
                     moved_to = here
                     continue
                 yield part, here
@@ -479,6 +492,8 @@ class Command:
         """The files a line writes when its only write is a redirect (``> out``,
         ``>> notes``), as real paths; ``None`` when it writes some other way too, or a
         target cannot be read (``> $D/x``: then the folder it ran in is in scope)."""
+        if any(mark in line for mark in ("$(", "`", "<(", ">(")):
+            return None  # `echo "$(./fmt.sh)" > log` runs the formatter
         quiet = _QUIET.sub("", line)
         words = _REDIRECT.findall(quiet)
         rest = _REDIRECT.sub(" ", quiet)
@@ -554,10 +569,13 @@ class OwnWork:
         <<EOF``, ``python - <<EOF``, ``ssh host <<EOF``) is a script and still counts."""
         kept = []
         for cmd in self.commands:
-            lines, end, body = [], "", []
+            lines, end, body, plain = [], "", [], False
             for line in cmd.text.replace("\\\n", " ").splitlines():
                 if end:
                     if line.strip() == end:
+                        # an unquoted delimiter runs `$(...)` and backticks in its body
+                        if plain and any("$(" in b or "`" in b for b in body):
+                            lines += body
                         end, body = "", []
                     else:
                         body.append(line)
@@ -565,6 +583,7 @@ class OwnWork:
                 opener = _HEREDOC.search(line)
                 if opener and _data_heredoc(line, opener):
                     end = opener.group(2)
+                    plain = not opener.group(1) and "\\" not in opener.group(0)
                 lines.append(line)
             lines += body  # a heredoc never closed is not text: keep what followed
             text = _SAYS_ALONE.sub(_said_or_kept, "\n".join(lines))
@@ -668,6 +687,18 @@ class OwnWork:
         """Whether the session pushed a stash in one of these worktrees: a ``git stash``
         that ran in one, ``cd``'d into one, or names a path in one."""
         roots = [os.path.realpath(r) for r in roots]
+        # a stash pushed after a `cd`/`-C` it cannot resolve (`cd "$REPO" && git stash`)
+        # may be in any of them: doubt counts it
+        if roots and any(
+            _STASH_PUSH.search(line)
+            and any(
+                cmd._resolve(word.strip("'\""), here) is None
+                for word in _MOVES_TO.findall(line)
+            )
+            for cmd in self.commands
+            for line, here, _ in cmd.line_cwds
+        ):
+            return True
         # a line that names one of them (`W=<root>; cd $W && git stash`), or a part run
         # in one, a bare `cd` on an earlier line included
         by_line = any(
