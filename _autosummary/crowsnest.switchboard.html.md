@@ -62,7 +62,7 @@ shown whole, with the harness’s paragraph on peer messages under it, every tim
 | [`same_process`](#crowsnest.switchboard.same_process)(session)                              | Is `session.pid` still the process that registered `session`?                                                                                                                                                                            |
 | [`sender_name`](#crowsnest.switchboard.sender_name)(sender)                                | `sender` and `ROUTE` as a `from-name` that Claude Code keeps unchanged: no quote or angle bracket, none of the characters it drops, trimmed, at most `_NAME_MAX` long.                                                                   |
 | [`socket_post`](#crowsnest.switchboard.socket_post)(session, text, \*[, timeout, confirm]) | Post `text` as one user message to `session`'s inbox socket on this machine.                                                                                                                                                             |
-| [`tell`](#crowsnest.switchboard.tell)(session, text, \*[, sender, reply, ...])      | Post `text` to `session`; `{"to", "status", "sender", "at", "inbound"}`.                                                                                                                                                                 |
+| [`tell`](#crowsnest.switchboard.tell)(session, text, \*[, sender, reply, ...])      | Post `text` to `session`; `{"to", "status", "sender", "at", "inbound", "held_likely"}`.                                                                                                                                                  |
 | [`via_hosts`](#crowsnest.switchboard.via_hosts)(hosts, \*[, local, command, run, ...])   | A transport that also reaches sessions on other machines: `(session, text)`.                                                                                                                                                             |
 
 ### Exceptions
@@ -228,9 +228,10 @@ closed right after.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.switchboard.tell(session, text, `*`, sender=None, reply='', busy_ok=False, deliver=None, events_path=None, extra=None, note='', expects_reply=False, own=())
+### crowsnest.switchboard.tell(session, text, `*`, sender=None, reply='', busy_ok=False, deliver=None, events_path=None, extra=None, note='', expects_reply=False, own=(), require_accept=False)
 
-Post `text` to `session`; `{"to", "status", "sender", "at", "inbound"}`.
+Post `text` to `session`; `{"to", "status", "sender", "at", "inbound",
+"held_likely"}`.
 
 `sender` signs it (default: the calling session’s label, else `ANONYMOUS`);
 `reply` is a last line telling the receiver how to answer. Raises [`Refused`](#crowsnest.switchboard.Refused)
@@ -245,6 +246,15 @@ line records the claimed `from` and, in `by`, the session that actually ran this
 message as one the sender waits on an answer to (`"expects_reply": true` on the event
 line, written only when set; the relations graph draws it as `waits_on` until the
 receiver messages the sender back, #387).
+
+`held_likely` is true when `inbound` is not `accept` (#618): the socket took the
+message, but such a session may hold it for its person’s approval or let it expire
+unread, and nothing tells the sender. `require_accept` refuses that case before
+anything is sent, with the reason `NOT_ACCEPTING`, for a caller that cannot wait
+for a person and would rather take another path at once. Both read only the home’s
+user-level setting ([`inbound_of()`](#crowsnest.switchboard.inbound_of)), not a project’s; and for a session another
+machine’s transport reaches (`deliver=` [`via_hosts()`](#crowsnest.switchboard.via_hosts)) they read the synced
+copy’s, which the far side may not share.
 
 Once the transport has delivered, nothing here raises: a log line that cannot be
 written is reported in `hook.log`, never as a failure, because a caller that retries

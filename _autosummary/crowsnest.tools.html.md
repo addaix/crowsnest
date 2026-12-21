@@ -580,7 +580,7 @@ every [`roster()`](#crowsnest.tools.roster) row does – the two things a page n
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.tell(session, text, `*`, busy_ok=False, sender=None, home=None, all_homes=False, config=None, deliver=None, events_path=None, exact=False, expects_reply=False, mark='', source='')
+### crowsnest.tools.tell(session, text, `*`, busy_ok=False, sender=None, home=None, all_homes=False, config=None, deliver=None, events_path=None, exact=False, expects_reply=False, mark='', source='', require_accept=False)
 
 Message a live session through its inbox socket, from any session or process.
 
@@ -593,6 +593,13 @@ busy one unless `busy_ok`, and one with no inbox here always
 ([`crowsnest.switchboard.tell()`](crowsnest.switchboard.html.md#crowsnest.switchboard.tell), which also writes the `message` event line).
 `deliver` is the transport seam, `(session, text) -> None`. `expects_reply` marks
 the message as one the sender waits on an answer to (the relations graph’s `waits_on`).
+The answer’s `held_likely` is true when the receiver’s home does not `accept` peer
+messages, so it may hold this one for its person or let it expire unread;
+`require_accept` refuses such a session instead (reason `not_accepting`, #618).
+A session on another machine is refused as `elsewhere` before anything else, except
+that a marked message’s own checks come first (#564), so a good mark to a far session
+is `elsewhere` and is never kept. A `deliver` given here is trusted to reach the
+session wherever it is, so no far check is made.
 
 Who the message is from (#572): with `mark` and `source`, the owner mark the
 source’s own writer made over `crowsnest.switchboard.direct_doc()` is checked
