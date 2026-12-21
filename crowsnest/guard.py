@@ -1913,12 +1913,60 @@ def ntfy_channel(url: str, *, opener=None):
     """
     from notices.channels.ntfy import NtfyChannel
 
+    if not plain_ntfy_url(url):
+        raise ValueError(f"not a plain ntfy topic URL: {url!r}")
     server, _, topic = url.rstrip("/").rpartition("/")
-    if not topic or "://" not in server:
-        raise ValueError(f"not an ntfy topic URL: {url!r}")
     return NtfyChannel(
         "crowsnest", server=server, topic=topic, exposure="private", opener=opener
     )
+
+
+#: An ntfy topic name, as the server accepts it.
+NTFY_TOPIC = re.compile(r"[-_A-Za-z0-9]{1,64}")
+
+
+def plain_ntfy_url(url: str) -> bool:
+    """Whether ``url`` is ``<scheme>://<host>/<topic>`` and nothing else, the one form the
+    ``notices`` channel represents (#335). A query (``?auth=``), a server under a sub-path
+    or a topic ntfy would refuse is not: those go out as before (:func:`_post_ntfy`).
+
+    >>> plain_ntfy_url('https://ntfy.sh/t0pic'), plain_ntfy_url('https://ntfy.sh/t?auth=x')
+    (True, False)
+    >>> plain_ntfy_url('https://host/ntfy/t'), plain_ntfy_url('https://ntfy.sh/env:HOME')
+    (False, False)
+    """
+    from urllib.parse import urlsplit
+
+    try:
+        parts = urlsplit(url.rstrip("/"))
+    except ValueError:
+        return False
+    topic = parts.path.removeprefix("/")
+    return (
+        parts.scheme in ("https", "http")
+        and bool(parts.netloc)
+        and not parts.query
+        and not parts.fragment
+        and bool(NTFY_TOPIC.fullmatch(topic))
+    )
+
+
+def _post_ntfy(url, title, body, *, timeout, click, priority, actions) -> None:
+    """The push as crowsnest sent it before #335: ``body`` POSTed to the URL as it is,
+    with ntfy's headers. Kept for the URLs :func:`plain_ntfy_url` turns away."""
+    import urllib.request
+
+    headers = {
+        "Title": title,
+        **({"Click": click} if click else {}),
+        **({"Priority": priority} if priority else {}),
+        **({"Actions": actions} if actions else {}),
+    }
+    req = urllib.request.Request(  # the person's own configured URL
+        url, data=body.encode(), headers=headers, method="POST"
+    )
+    with urllib.request.urlopen(req, timeout=timeout):
+        pass
 
 
 def push_actions(header: str) -> tuple:
@@ -1964,8 +2012,9 @@ def notify(
     Open approval, https://..., clear=true``), read by :func:`push_actions`. Each push is
     a notice of its own (a fresh id: ntfy replaces a message sent again under one id).
     ``channel_of(url)`` makes the channel (default :func:`ntfy_channel`); a test passes a
-    :class:`notices.channels.recording.RecordingChannel`. ``timeout`` is kept for callers:
-    the channel's own bound applies.
+    :class:`notices.channels.recording.RecordingChannel`. A URL the channel cannot
+    represent (a query, a sub-path: :func:`plain_ntfy_url`) is POSTed as before, with
+    ``timeout``; the channel applies its own bound.
 
     Under pytest, the default channel never sends, unless the test sets
     ``CROWSNEST_NOTIFY_ALLOW_UNDER_TEST=1`` along with a faked transport.
@@ -1975,6 +2024,12 @@ def notify(
     import uuid
 
     try:
+        if channel_of is None and not plain_ntfy_url(url):
+            _post_ntfy(
+                url, title, body,
+                timeout=timeout, click=click, priority=priority, actions=actions,
+            )  # fmt: skip
+            return True
         from notices import Notice
 
         notice = Notice(

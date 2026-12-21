@@ -975,6 +975,34 @@ def test_a_push_reaches_its_channel_as_a_notice():
     assert notice.tags == () and sent["at"] is None
 
 
+def test_a_url_the_channel_cannot_represent_is_posted_as_before(monkeypatch):
+    """#335's review: ``?auth=`` and a server under a sub-path worked before."""
+    import urllib.request
+
+    from crowsnest import guard
+
+    seen = []
+
+    class Done:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def urlopen(req, timeout):
+        seen.append((req.full_url, dict(req.header_items()), req.data))
+        return Done()
+
+    monkeypatch.setenv("CROWSNEST_NOTIFY_ALLOW_UNDER_TEST", "1")
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    for url in ("https://ntfy.example/t?auth=abc", "https://host.example/ntfy/t"):
+        assert guard.notify(url, "T", "B", click="https://x", priority="high")
+    (u1, h1, d1), (u2, _, _) = seen
+    assert (u1, u2) == ("https://ntfy.example/t?auth=abc", "https://host.example/ntfy/t")
+    assert h1["Click"] == "https://x" and h1["Priority"] == "high" and d1 == b"B"
+
+
 def test_a_push_that_fails_is_false_never_an_exception():
     from crowsnest import guard
 
