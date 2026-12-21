@@ -843,17 +843,29 @@ WATCH_EVERY_S = 5.0
 
 
 def run_deadline_s(settings: LanderSettings) -> float:
-    """The longest one gate call may run (#645): every attempt (``retries + 1``) at
-    ``timeout_minutes``, plus :data:`RUN_GRACE_S`.
+    """The longest one gate call may run (#645): every attempt (``retries + 1``) of
+    every stage (two with a ``setup`` command, each bounded by ``timeout_minutes``),
+    plus :data:`RUN_GRACE_S`.
 
     >>> run_deadline_s(LanderSettings()) / 60
     245.0
+    >>> run_deadline_s(LanderSettings(setup="npm ci")) / 60
+    485.0
     """
-    return settings.timeout_minutes * 60 * (settings.retries + 1) + RUN_GRACE_S
+    stages = 2 if settings.setup else 1
+    return settings.timeout_minutes * 60 * stages * (settings.retries + 1) + RUN_GRACE_S
+
+
+#: How long the stop's ``ps`` listing may take (#645): the watcher holds its lock
+#: through a stop, and a stop must end before the tick does.
+LIST_TIMEOUT_S = 5.0
 
 
 def descendants(
-    pid: int | None = None, *, ps: Callable[[], str] | None = None
+    pid: int | None = None,
+    *,
+    ps: Callable[[], str] | None = None,
+    timeout: float = LIST_TIMEOUT_S,
 ) -> list[tuple[int, int]]:
     r"""Every process below ``pid`` (default: this one), as ``(pid, process group)``,
     from one ``ps`` listing; ``[]`` when it cannot be read. A process whose parent died
@@ -869,7 +881,7 @@ def descendants(
             ["ps", "-A", "-o", "pid=,ppid=,pgid="],
             capture_output=True,
             text=True,
-            timeout=CALL_TIMEOUT,
+            timeout=timeout,
             check=True,
         ).stdout
 
@@ -898,9 +910,12 @@ def stop_descendants(
     grace: float = OVERRUN_GRACE_S,
     listing: Callable[[], list[tuple[int, int]]] = descendants,
 ) -> list[int]:
-    """Stop every process below this one: SIGTERM to each one's process group (its pid
-    alone when it shares this process's group), then SIGKILL to what is still listed
-    after ``grace``. Returns the pids it signalled. Nothing without process groups."""
+    """Stop every process below this one that leads or sits in a process group of its
+    own (a gate run: mergeset starts each in its own session): SIGTERM to each such
+    group, then SIGKILL to what is still listed after ``grace``. A process in this
+    process's group (the lander's own ``git`` and ``gh`` calls) is never signalled: a
+    killed ``git merge-tree`` reads to mergeset as a conflict, which it keeps. Returns
+    the pids it signalled. Nothing without process groups."""
     import signal
 
     if not hasattr(os, "killpg"):  # pragma: no cover -- Windows
@@ -908,20 +923,17 @@ def stop_descendants(
     own = os.getpgrp()
 
     def signal_all(found: list[tuple[int, int]], sig: int) -> None:
-        for pid, group in found:
+        for group in {group for _, group in found}:
             with contextlib.suppress(OSError):
-                if group == own:
-                    os.kill(pid, sig)
-                else:
-                    os.killpg(group, sig)
+                os.killpg(group, sig)
 
-    found = listing()
+    found = [(pid, group) for pid, group in listing() if group != own]
     signal_all(found, signal.SIGTERM)
     end = time.monotonic() + grace
     left = found
     while left and time.monotonic() < end:
         time.sleep(0.2)
-        still = {pid for pid, _ in listing()}
+        still = {pid for pid, group in listing() if group != own}
         left = [(pid, group) for pid, group in found if pid in still]
     signal_all(left, signal.SIGKILL)
     return [pid for pid, _ in found]
@@ -931,9 +943,11 @@ class _Deadline:
     """A tick's two limits (#645), watched by a thread that looks every ``every``
     seconds: the tick's (``seconds``, :func:`tick_deadline_s`) and each gate call's
     (``run_s``, :func:`run_deadline_s`, from :meth:`run_began`). Over either while the
-    tick is ``validating``, it stops the processes below the tick (``stop``, default
-    :func:`stop_descendants`: the gate runs and whatever they started), and again at
-    every look while it stays over (a retry the gate starts after a stop); and
+    tick is ``validating``, no gate call starts any more, and while one is running it
+    stops the processes below the tick (``stop``, default :func:`stop_descendants`: the
+    gate runs, in groups of their own, and whatever they started; never the lander's own
+    ``git`` calls), again at every look while it stays over (a retry the gate starts
+    after a stop); and
     :meth:`check` turns every later gate call, and the outcome of the one it stopped,
     into :class:`GateDeferred`: nothing lands and nothing is sent back on a stopped run's
     evidence. In any other stage it stops nothing (the analysis's git calls; a merge may
@@ -1026,7 +1040,9 @@ class _Deadline:
                 return
             self.over = self.over or ("a gate run" if run_over else "the tick")
             self.stopped_in = "validating"
-            self.overran.set()
+            self.overran.set()  # no gate call starts from now on
+            if self._run_began is None:
+                return  # between runs: the analysis's own git calls are not stopped
             for pid in self._stop():
                 if pid not in self.stopped:
                     self.stopped.append(pid)

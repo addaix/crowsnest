@@ -5,6 +5,7 @@ the tree that was validated, one commit per change, and every change gets its re
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import time
 from dataclasses import dataclass
@@ -1706,8 +1707,33 @@ def test_a_retry_after_a_stop_is_stopped_too():
     calls = []
     with lander._Deadline(0.1, stop=lambda: calls.append(1) or [7], every=0.02) as dl:
         dl.enter("validating")
+        dl.run_began()
         time.sleep(0.3)  # the first attempt, stopped, then a retry of it still running
     assert len(calls) > 2 and dl.stopped == [7]
+
+
+def test_between_gate_runs_a_late_tick_stops_nothing_and_starts_no_run():
+    calls = []
+    with lander._Deadline(0.05, stop=lambda: calls.append(1) or [7], every=0.02) as dl:
+        dl.enter("validating")  # the analysis's own git calls run now, no gate call
+        time.sleep(0.2)
+        assert calls == [] and dl.overran.is_set()
+        with pytest.raises(lander.GateDeferred):
+            dl.run_began()
+
+
+def test_the_stop_never_signals_the_ticks_own_process_group():
+    own = os.getpgrp()
+    signalled = lander.stop_descendants(
+        grace=0.1, listing=lambda: [(999_999_991, own), (999_999_992, own)]
+    )
+    assert signalled == []
+
+
+def test_a_setup_stage_doubles_a_gate_calls_limit():
+    plain = lander.run_deadline_s(LanderSettings())
+    staged = lander.run_deadline_s(LanderSettings(setup="npm ci"))
+    assert staged - lander.RUN_GRACE_S == 2 * (plain - lander.RUN_GRACE_S)
 
 
 def test_an_unrelated_error_after_a_stop_is_still_an_error(world, tmp_path):
