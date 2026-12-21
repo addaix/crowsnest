@@ -15,7 +15,10 @@ Then, per checkout it touched (:func:`own_unlanded`):
 * an **uncommitted change** counts when its path is one the session's edits wrote, one a
   *writing* shell command names (resolved against the folder it ran in: ``sed -i``, a
   redirect, ``git add``, ``mv``...), or one that changed while a writing command that ran in or
-  named a folder holding it was running (a script, a formatter, ``git stash pop``);
+  named a folder holding it was running (a script, a formatter, ``git stash pop``); a
+  tracked file modified in place that only its edit tools wrote counts only when the
+  file's ``git diff HEAD`` holds a line they added or removed (#641: a shared file keeps
+  other sessions' lines after this one's landed);
 * a **branch** counts when its name is a word of the session's commands (or the branch of
   a worktree it entered with ``EnterWorktree``);
 * a **worktree's HEAD** counts for a linked worktree the session worked in (started in,
@@ -93,6 +96,83 @@ __all__ = [
 #: Tools whose ``file_path`` is read, never written. Any other tool's counts as a write,
 #: which errs toward keeping a session.
 READ_ONLY_TOOLS = frozenset({"Read", "Grep", "Glob", "NotebookRead", "LS"})
+
+#: Tools whose input says which text they replaced with which (#641): ``(field of the
+#: new text, field of the text it replaced)``, a list of such pairs under ``edits`` for
+#: ``MultiEdit``. Any other write is opaque and its file is judged by its path alone:
+#: ``Write`` (the text it overwrote is unknown, so a rewrite that only drops lines shows
+#: nothing of it) and ``NotebookEdit`` (the file holds the cell as JSON).
+LINE_TOOLS = {
+    "Edit": ("new_string", "old_string"),
+    "MultiEdit": ("new_string", "old_string"),
+}
+
+
+def _lines(text) -> frozenset[str]:
+    """The non-blank lines of ``text``, stripped."""
+    return frozenset(
+        line.strip() for line in str(text or "").splitlines() if line.strip()
+    )
+
+
+#: Quotes an editor or the Edit tool may write for a straight one (#641's review).
+_CURLY = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
+
+
+def _bare(text: str) -> str:
+    """``text`` without whitespace and with curly quotes straight, as :meth:`OwnWork.
+    owns_dirt` compares a session's lines with a diff and with HEAD.
+
+    >>> _bare("  msg = \u2018bye\u2019 ")
+    "msg='bye'"
+    """
+    return "".join(str(text).translate(_CURLY).split())
+
+
+def _indented(text) -> frozenset[str]:
+    """The non-blank lines of ``text`` with their indentation kept."""
+    return frozenset(
+        line.rstrip() for line in str(text or "").splitlines() if line.strip()
+    )
+
+
+def _landed_in(text: str, piece: str) -> bool:
+    """Is ``piece`` (made :func:`_bare`) in ``text`` (lines made bare, joined by
+    newlines), starting and ending at word boundaries, and possibly wrapped over lines?
+
+    >>> _landed_in("max_retries=3", "retries=3"), _landed_in("x=1\\nretries=3", "retries=3")
+    (False, True)
+    >>> _landed_in("result=compute(\\nalpha,\\n)", "result=compute(alpha,)")
+    True
+    """
+    body = "\n?".join(map(re.escape, piece))
+    head = r"(?<!\w)" if re.match(r"\w", piece) else ""
+    tail = r"(?!\w)" if re.search(r"\w$", piece) else ""
+    return re.search(head + body + tail, text) is not None
+
+
+def _edit_lines(tool: str, given: Mapping) -> tuple[frozenset, frozenset] | None:
+    """``(lines added, lines removed)`` by one call of a :data:`LINE_TOOLS` tool, or
+    ``None`` when its input does not say (an unknown tool, an edit that adds no line)."""
+    if tool not in LINE_TOOLS:
+        return None
+    new_key, old_key = LINE_TOOLS[tool]
+    pairs = given.get("edits") if tool == "MultiEdit" else [given]
+    added: set[str] = set()
+    removed: set[str] = set()
+    for pair in pairs if isinstance(pairs, list) else ():
+        if not isinstance(pair, dict) or not isinstance(pair.get(new_key), str):
+            return None
+        given_new, given_old = pair[new_key], pair.get(old_key) if old_key else ""
+        new, old = _lines(given_new), _lines(given_old)
+        if not new - old:
+            return None  # a deletion or a reorder: its lines prove nothing
+        # a line it re-indented is its change too, though its text is the same
+        moved = {line.strip() for line in _indented(given_new) - _indented(given_old)}
+        added |= (new - old) | moved
+        removed |= old - new
+    return (frozenset(added), frozenset(removed)) if added else None
+
 
 _GIT = r"\bgit\b[^\n;&|]*?\b"
 
@@ -563,6 +643,56 @@ class OwnWork:
     names: tuple[str, ...] = ()
     #: Where the session started: the first ``cwd`` of its main transcript (#663).
     home: str = ""
+    #: Per path its edit tools wrote: every line those calls added and removed, or
+    #: ``None`` when one of them does not say (#641). See :meth:`owns_dirt`.
+    lines: tuple[tuple[str, tuple[frozenset, frozenset] | None], ...] = ()
+
+    @functools.cached_property
+    def _lines_of(self) -> dict:
+        return dict(self.lines)
+
+    def by_tools_only(self, path: str, *, root: str) -> bool:
+        """Its edit tools wrote ``path`` and no writing shell command could have
+        (:meth:`wrote` without :attr:`written`)."""
+        return path in self.written and not self.wrote(path, root=root, tools=False)
+
+    def owns_dirt(
+        self, path: str, plus: Iterable[str], minus: Iterable[str], *, landed: str
+    ) -> bool:
+        """Is any of ``path``'s uncommitted change (``plus``/``minus``: the lines ``git
+        diff HEAD`` adds and removes) this session's? It is not only on proof that the
+        session's own change landed (#641: a shared file keeps other sessions' lines
+        after this one's landed): every piece its edit tools added is in ``landed`` (the
+        file at HEAD), none is among ``plus``, and none it removed is among ``minus``.
+        Anything else keeps, and so do lines it wrote that are not known.
+
+        Pieces are compared without whitespace and with curly quotes made straight: a
+        formatter's ``mine = 1`` is the session's ``mine=1``, and the Edit tool writes
+        a file's own quote style. A piece counts when a line holds it: an edit's first
+        and last lines are often part of a line ("timeout=30" in "run(cmd, timeout=30)").
+        """
+        mine = self._lines_of.get(path)
+        if mine is None:
+            return True
+        added, removed = ({_bare(p) for p in side} - {""} for side in mine)
+        if not added:
+            return True
+
+        def among(pieces: set, lines: Iterable[str]) -> bool:
+            # evidence it is still the session's is read leniently: within a line, or
+            # across lines a formatter wrapped (the + lines joined)
+            shown = [_bare(line) for line in lines]
+            joined = "".join(shown)
+            return any(p in line for p in pieces for line in shown) or any(
+                p in joined for p in pieces
+            )
+
+        if among(added, plus) or among(removed, minus):
+            return True
+        # evidence it landed is read strictly: each piece at word boundaries in HEAD
+        # ("retries=3" is not in "max_retries=3"), wrapped lines allowed
+        at_head = "\n".join(_bare(line) for line in landed.splitlines())
+        return not all(_landed_in(at_head, piece) for piece in added)
 
     @functools.cached_property
     def text(self) -> str:
@@ -633,7 +763,7 @@ class OwnWork:
         # look-behind keeps the regex engine from scanning for the literal (#638).
         return bool(branch) and branch in text and bool(_word(branch).search(text))
 
-    def wrote(self, path: str, *, root: str) -> bool:
+    def wrote(self, path: str, *, root: str, tools: bool = True) -> bool:
         """Did the session write ``path`` (absolute, real), in a checkout at ``root``?
 
         Yes when its edits wrote it (or a file inside it, for an untracked folder), when a
@@ -641,7 +771,7 @@ class OwnWork:
         holding it and the path changed while that command ran (a script, a formatter, a
         ``git stash pop``). A path that no longer exists counts under such a folder.
         """
-        if any(w == path or _under(w, path) for w in self.written):
+        if tools and any(w == path or _under(w, path) for w in self.written):
             return True
         try:
             changed = os.lstat(path).st_mtime
@@ -763,6 +893,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
     """The session's own acts, read from its tool *calls* in these transcripts (the main
     one and its subagents'). Raises ``OSError`` when the first cannot be read."""
     written: set[str] = set()
+    lines: dict[str, tuple[frozenset, frozenset] | None] = {}
     commands: list[Command] = []
     cwds: set[str] = set()
     names: list[str] = []
@@ -806,6 +937,18 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                                 where = _resolve(given[key], cwd)
                                 if where:
                                     written.add(where)
+                                    said = _edit_lines(tool, given)
+                                    known = lines.get(where, ())
+                                    lines[where] = (
+                                        None
+                                        if said is None or known is None
+                                        else (
+                                            said[0]
+                                            | (known[0] if known else frozenset()),
+                                            said[1]
+                                            | (known[1] if known else frozenset()),
+                                        )
+                                    )
                     if isinstance(given.get("command"), str):
                         # A record without a time (a copy some record types carry) ran
                         # when the one before it did: transcripts are in order.
@@ -844,7 +987,12 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                 resolved=resolved,
             )
     return OwnWork(
-        frozenset(written), tuple(commands), frozenset(cwds), tuple(names), home
+        frozenset(written),
+        tuple(commands),
+        frozenset(cwds),
+        tuple(names),
+        home,
+        tuple(sorted(lines.items(), key=lambda kv: kv[0])),
     )
 
 
@@ -1149,8 +1297,9 @@ def _same_change(
 # The session's own unlanded work
 
 
-def _porcelain_paths(status: str, root: str) -> Iterable[str]:
-    """Paths of ``git status --porcelain -z`` (a rename's old path skipped)."""
+def _porcelain_codes(status: str, root: str) -> Iterable[tuple[str, str]]:
+    """``(path, two-letter status)`` of ``git status --porcelain -z`` (a rename's old
+    path skipped)."""
     entries = status.split("\0")
     i = 0
     while i < len(entries):
@@ -1160,7 +1309,44 @@ def _porcelain_paths(status: str, root: str) -> Iterable[str]:
             continue
         if entry[0] in "RC":
             i += 1  # the next entry is the path it came from
-        yield os.path.realpath(os.path.join(root, entry[3:]))
+        yield os.path.realpath(os.path.join(root, entry[3:])), entry[:2]
+
+
+def _its_dirt(run, work: OwnWork, path: str, code: str, wt: str) -> bool:
+    """Is ``path``'s uncommitted change (``code``, its porcelain status) this session's?
+
+    Judged by hunks (#641) only for a tracked file modified in the working tree alone
+    (`` M``; a staged change, ``M `` or ``MM``, keeps) that its edit tools alone wrote,
+    with every line they wrote known: then it is not the session's only when
+    :meth:`OwnWork.owns_dirt` finds its change landed in HEAD and none of it in the
+    diff. A shared registry file keeps other sessions' lines after this one's landed,
+    and its path alone would keep this session for them. Anything else (a new, deleted,
+    renamed or binary file, a mode change, a file a shell command may have written) is
+    the session's, as the path rule says: keep on doubt."""
+    if code != " M" or not work.by_tools_only(path, root=wt):
+        return True
+    diff = run.ask(
+        ["diff", "HEAD", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", "--",
+         path],
+        cwd=wt,
+    )  # fmt: skip
+    plus, minus = [], []
+    hunks = False
+    for line in diff.splitlines():
+        if line.startswith("@@"):
+            hunks = True  # file headers ("+++ b/x") come before the first hunk only
+            continue
+        if not hunks:
+            continue
+        if line.startswith("+"):
+            plus.append(line[1:])
+        elif line.startswith("-"):
+            minus.append(line[1:])
+    if not plus and not minus:
+        return True  # binary, or a mode change: nothing to read
+    rel = os.path.relpath(path, wt) if os.path.isabs(path) else path
+    landed = run.ask(["cat-file", "blob", f"HEAD:./{rel}"], cwd=wt)  # ./: from wt
+    return work.owns_dirt(path, plus, minus, landed=landed)
 
 
 @dataclass
@@ -1304,7 +1490,11 @@ def own_unlanded(
                 continue  # an app's data: its state and commits are the app's
             if not any(_under(wt, r) for r in tools):  # a package manager's state
                 status = run.ask(["status", "--porcelain", "-z"], cwd=wt)
-                mine = [p for p in _porcelain_paths(status, wt) if work.wrote(p, root=wt)]
+                mine = [
+                    p
+                    for p, code in _porcelain_codes(status, wt)
+                    if work.wrote(p, root=wt) and _its_dirt(run, work, p, code, wt)
+                ]
                 if mine:
                     reasons.append(f"its own uncommitted change in {wt}: {mine[0]}")
             branch = branch_of.get(wt, "")
