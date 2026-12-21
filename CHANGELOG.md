@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.385] - 2026-12-21
+
+- ownwork: another session's dirt in a shared file is not this session's unlanded work ([#699](https://github.com/addaix/crowsnest/pull/699))
+
 ## [0.0.384] - 2026-12-21
 
 - triage: a done session whose asks are all filed as manual-task issues is safe to close ([#697](https://github.com/addaix/crowsnest/pull/697))
