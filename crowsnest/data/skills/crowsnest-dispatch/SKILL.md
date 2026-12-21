@@ -132,6 +132,11 @@ Six parts, in this order, and nothing else:
    "who is this?" link is what you give the user. The brief then carries the line *claim it first:
    `crowsnest claim <URL>`; exit 3 means another session has it, so stop and report*
    (the worker claims, never the dispatcher: the claim names the session doing the work).
+   **When the request came from an item on the owner's capture pile** (the
+   `openloops-pile` skill), give the pile item's URL and the routed issue's, and the line
+   *route it per `openloops-pile` §2-3 (an issue in the owning repo, or `work`), post
+   progress per §5, and close it with the evidence when the work lands*. Without it the
+   worker lands the work and the item stays open on the pile, still counted by the nudge.
    Add where the worker keeps its working documents (research, reports, analyses) when
    they are not for the repo's `docs/`: `$PP/_agent_work/<corpus>/`, never a new
    `~/.local/share/<name>/` folder, which is for packages and apps only (the
