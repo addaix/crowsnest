@@ -136,6 +136,21 @@ def _indented(text) -> frozenset[str]:
     )
 
 
+def _landed_in(text: str, piece: str) -> bool:
+    """Is ``piece`` (made :func:`_bare`) in ``text`` (lines made bare, joined by
+    newlines), starting and ending at word boundaries, and possibly wrapped over lines?
+
+    >>> _landed_in("max_retries=3", "retries=3"), _landed_in("x=1\\nretries=3", "retries=3")
+    (False, True)
+    >>> _landed_in("result=compute(\\nalpha,\\n)", "result=compute(alpha,)")
+    True
+    """
+    body = "\n?".join(map(re.escape, piece))
+    head = r"(?<!\w)" if re.match(r"\w", piece) else ""
+    tail = r"(?!\w)" if re.search(r"\w$", piece) else ""
+    return re.search(head + body + tail, text) is not None
+
+
 def _edit_lines(tool: str, given: Mapping) -> tuple[frozenset, frozenset] | None:
     """``(lines added, lines removed)`` by one call of a :data:`LINE_TOOLS` tool, or
     ``None`` when its input does not say (an unknown tool, an edit that adds no line)."""
@@ -660,17 +675,24 @@ class OwnWork:
         if mine is None:
             return True
         added, removed = ({_bare(p) for p in side} - {""} for side in mine)
-
-        def among(pieces: set, lines: Iterable[str]) -> bool:
-            shown = [_bare(line) for line in lines]
-            return any(piece in line for piece in pieces for line in shown)
-
         if not added:
             return True
-        at_head = _bare(landed)
-        if not all(piece in at_head for piece in added):
-            return True  # not landed as written: reformatted, or never committed
-        return among(added, plus) or among(removed, minus)
+
+        def among(pieces: set, lines: Iterable[str]) -> bool:
+            # evidence it is still the session's is read leniently: within a line, or
+            # across lines a formatter wrapped (the + lines joined)
+            shown = [_bare(line) for line in lines]
+            joined = "".join(shown)
+            return any(p in line for p in pieces for line in shown) or any(
+                p in joined for p in pieces
+            )
+
+        if among(added, plus) or among(removed, minus):
+            return True
+        # evidence it landed is read strictly: each piece at word boundaries in HEAD
+        # ("retries=3" is not in "max_retries=3"), wrapped lines allowed
+        at_head = "\n".join(_bare(line) for line in landed.splitlines())
+        return not all(_landed_in(at_head, piece) for piece in added)
 
     @functools.cached_property
     def text(self) -> str:
