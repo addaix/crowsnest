@@ -22,6 +22,7 @@ crowsnest.lander
       LANDINGS
       RISKS
       KEEP_BRANCHES
+      GROUP_GRACE_S
       PR_FIELDS
       CLAIM_SETTLE_S
       REBASES
@@ -35,6 +36,7 @@ crowsnest.lander
       box_name
       checkout_problem
       elsewhere
+      end_groups
       enrolled
       expected_trees
       failure_line
@@ -52,6 +54,7 @@ crowsnest.lander
       queue_name
       quiet_limit_s
       rebased_tree
+      run_in_group
       send_back
       slug
       stacks_of
@@ -69,6 +72,7 @@ crowsnest.lander
    
       DryForge
       GhForge
+      Groups
       Queued
    
    .. rubric:: Exceptions
