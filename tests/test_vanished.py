@@ -192,13 +192,13 @@ def test_a_pid_another_claude_took_is_not_its_session_alive(tmp_path):
     """#668: a dead session's registry file whose pid a new process took."""
     pushes: list = []
     six = [dataclasses.replace(_s(i), proc_start=f"start-{i}") for i in range(6)]
-    _tick(tmp_path, six, pushes=pushes, same=lambda pid, rec: True)
+    first = _tick(tmp_path, six, pushes=pushes, reused=lambda pid, start: False)
+    assert first["now"] == 6
     reused = {101, 102, 103, 104}  # their pids now belong to other processes
 
-    def same(pid, record):
-        return pid not in reused
-
-    got = _tick(tmp_path, six, pushes=pushes, now=1060.0, same=same)
+    got = _tick(
+        tmp_path, six, pushes=pushes, now=1060.0, reused=lambda pid, start: pid in reused
+    )
     assert got["gone"] == 4 and len(pushes) == 1
 
 
@@ -227,7 +227,7 @@ def test_the_registry_file_decides_through_check_with_real_files(tmp_path):
             resume_of=lambda row: "r",
             notify=lambda t, b: pushes.append(t) or True,
             now=now,
-            same=lambda pid, rec: True,
+            reused=lambda pid, start: False,
         )
 
     tick(eight, 1000.0)
@@ -265,7 +265,7 @@ def test_a_home_this_tick_did_not_read_is_never_lost(tmp_path):
 
 def test_a_session_under_a_new_id_in_the_same_process_is_not_lost(tmp_path):
     six = [dataclasses.replace(_s(i), proc_start=f"start-{i}") for i in range(6)]
-    _tick(tmp_path, six)
+    assert _tick(tmp_path, six)["now"] == 6
     renamed = [dataclasses.replace(s, session_id=s.session_id + "-new") for s in six]
     got = _tick(tmp_path, renamed, now=1300.0)
     assert "lost" not in got and got["gone"] == 0
@@ -368,3 +368,38 @@ def test_the_guard_tick_counts_and_pushes_through_notify(tmp_path, monkeypatch):
     got = guard._vanished(settings, [], homes=["/h/.claude"])
     assert len(got["lost"]) == 5 and got["pushed"] is True
     assert pushes == [("5 of 5 sessions vanished", {"priority": "high"})]
+
+
+def test_a_pid_is_reused_only_on_proof(tmp_path):
+    """#668's review: a start time it cannot read or compare is no proof."""
+    proc = tmp_path / "proc"
+    (proc / "7").mkdir(parents=True)
+    fields = ["S"] + ["0"] * 18 + ["5000"]
+    (proc / "7" / "stat").write_text("7 (claude) " + " ".join(fields))
+    assert vanished.pid_reused(7, "4000", proc=proc) is True
+    assert vanished.pid_reused(7, "5000", proc=proc) is False
+    assert vanished.pid_reused(7, "2026-12-21T02:00:00Z", proc=proc) is False
+    assert vanished.pid_reused(7, "", proc=proc) is False
+    assert vanished.pid_reused(8, "4000", proc=proc) is False  # no stat to read
+
+
+def test_a_session_closed_during_a_silence_is_not_lost(tmp_path):
+    """#668's review: crowsnest's own closes are looked up over the whole silence."""
+    pushes: list = []
+    _tick(tmp_path, [_s(i) for i in range(8)], pushes=pushes, now=0.0)
+    asked = []
+
+    def closed(since):
+        asked.append(since)
+        return {f"sid-{i}" for i in range(1, 8)}
+
+    got = vanished.check(
+        [_s(0)],
+        state_path=tmp_path / "seen.json",
+        left=lambda row: True,
+        closed=closed,
+        resume_of=lambda row: "r",
+        notify=lambda t, b: pushes.append(t) or True,
+        now=3 * vanished.WINDOW_S,
+    )
+    assert asked == [0.0] and got["gone"] == 0 and pushes == []

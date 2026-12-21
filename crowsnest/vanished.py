@@ -23,9 +23,11 @@ next tick, within the window.
 
 A guard that did not tick for a while (a long memory thrash) still compares: a state up
 to :data:`SILENT_LIMIT_S` old keeps the sessions of its own last window, so a collapse
-during the silence is seen at the first tick after it (#668). A session it saw is
-compared only while its record is that process's (:func:`guard.same_process`): a dead
-session's registry file whose pid another ``claude`` took is not that session alive.
+during the silence is seen at the first tick after it (#668). A live session whose pid
+another process has taken, proven by a different kernel start time (Linux only:
+:func:`pid_reused`), is not counted live: a dead session's registry file whose pid
+another ``claude`` took is not that session alive. Anything short of that proof counts
+it live, as before.
 
 Everything is a seam of :func:`check`: ``state_path``, ``homes`` (the homes this tick
 read), ``left`` (whether a session's registry file was left behind), ``closed`` (the ids
@@ -235,11 +237,31 @@ def _load(path: Path, now: float) -> dict[str, dict]:
     return out
 
 
-def _own_record(session: Any, same: Callable[[int, Mapping], bool]) -> bool:
-    """Is the live session's pid still the process its record names? A dead session's
-    registry file whose pid another ``claude`` took reads as live otherwise (#668)."""
+def pid_reused(pid: int, proc_start: str, *, proc: Path = Path("/proc")) -> bool:
+    """Is ``pid`` *proven* to be another process than the one whose record says it
+    started at ``proc_start`` (clock ticks since boot, Linux)? Only when the record's
+    start is a tick count and ``/proc/<pid>/stat`` was read and differs; anything it
+    cannot tell (no ``/proc``, another format, an unreadable stat) is ``False``. The
+    opposite default to :func:`crowsnest.guard.same_process`, which keeps on doubt: here
+    a wrong ``True`` would raise a collapse alarm (#668's review).
+
+    >>> pid_reused(1, '', proc=Path('/nonexistent'))
+    False
+    """
+    if not str(proc_start).isdigit():
+        return False
     try:
-        return bool(same(int(session.pid), {"procStart": session.proc_start or ""}))
+        stat = (proc / str(int(pid)) / "stat").read_text()
+    except (OSError, ValueError):
+        return False
+    fields = stat.rsplit(")", 1)[-1].split()
+    return len(fields) > 19 and fields[19].isdigit() and fields[19] != str(proc_start)
+
+
+def _own_record(session: Any, reused: Callable[[int, str], bool]) -> bool:
+    """Is the live session not proven to have lost its pid to another process (#668)?"""
+    try:
+        return not reused(int(session.pid), str(session.proc_start or ""))
     except Exception:  # noqa: BLE001 -- cannot tell: count it live, as before
         return True
 
@@ -263,26 +285,24 @@ def check(
     resume_of: Callable[[Mapping], str] = _resume,
     notify: Callable[[str, str], bool] | None = None,
     now: float | None = None,
-    same: Callable[[int, Mapping], bool] | None = None,
+    reused: Callable[[int, str], bool] = pid_reused,
 ) -> dict:
     """Fold this tick's live ``sessions`` into the window, and say what vanished:
     ``{"seen", "now", "gone"}`` and, on a collapse, ``lost`` (name, id and resume line of
     each not told before) and ``pushed``. ``homes`` are the homes this tick read: a
     remembered session of another home is carried, never counted as gone (``None``:
     every home was read). A state it cannot write is ``error``, and then nothing is
-    pushed; it never raises past that. ``same(pid, record)`` says whether a live
-    session's pid is still the process its record names (default
-    :func:`crowsnest.guard.same_process`); one that is not is not counted live."""
+    pushed; it never raises past that. ``reused(pid, proc_start)`` says whether a live
+    session's pid is proven to be another process now (default :func:`pid_reused`);
+    one that is, is not counted live."""
     from crowsnest.paths import data_dir
 
     path = Path(state_path) if state_path else data_dir() / "guard" / "seen.json"
     at = time.time() if now is None else now
     left = registry_left if left is None else left
     read = None if homes is None else {PurePath(str(h)).as_posix() for h in homes}
-    if same is None:
-        from crowsnest.guard import same_process as same
     window = _load(path, at)
-    live = {s.session_id: s for s in sessions if _own_record(s, same)}
+    live = {s.session_id: s for s in sessions if _own_record(s, reused)}
     for sid, s in live.items():
         window[sid] = {**dataclasses.asdict(s), "last_seen": at}
     missing = [
@@ -297,7 +317,11 @@ def check(
             del window[sid]  # the same process under a new id: not gone
     missing = [sid for sid in missing if sid in window]
     if missing:
-        ours = {str(i) for i in closed(at - WINDOW_S)}  # a close takes a while to end
+        # a close takes a while to end; after a silence, look back over all of it
+        oldest = min(
+            (float(window[sid].get("last_seen", at)) for sid in missing), default=at
+        )
+        ours = {str(i) for i in closed(min(oldest, at - WINDOW_S))}
         for sid in missing:
             if sid in ours or not _safely_left(left, window[sid]):
                 del window[sid]  # crowsnest closed it, or it exited cleanly
