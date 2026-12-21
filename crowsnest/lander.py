@@ -991,12 +991,13 @@ def unreadable_depends(body: str, *, repo: str) -> str:
     """Why a ``Depends-On`` line of ``body`` cannot be read, or ``''``.
 
     The parser is the tick's own (:func:`mergeset.depends.declared`), so a line accepted
-    here is never sent back for its wording. Without mergeset nothing is checked here:
-    the tick says what it can.
+    here is not sent back for its wording, as long as the hand-off's machine and the
+    tick's run the same mergeset. Without mergeset nothing is checked here: the tick says
+    what it can.
 
     >>> unreadable_depends('Depends-On: #12', repo='o/app')
     ''
-    >>> unreadable_depends('Depends-On: #12 (stacked: merged in)', repo='o/app')[:46]
+    >>> unreadable_depends('Depends-On: #12 (stacked: merged in)', repo='o/app')[:46]  # doctest: +SKIP
     "cannot read '(stacked: merged in)' in a Depend"
     """
     try:
