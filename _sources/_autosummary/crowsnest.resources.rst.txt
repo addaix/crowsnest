@@ -26,6 +26,7 @@ crowsnest.resources
    
       beacon_line
       bin_figure
+      carried_queues
       causes
       check
       claude_trees

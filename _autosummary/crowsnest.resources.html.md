@@ -72,6 +72,7 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 | [`beacon_line`](#crowsnest.resources.beacon_line)(state)                                | One line on the beacon (`[guard] beacon`) when it has something to say: a failure, a copy still owed, or a notice recorded this tick; else `""`.                                                                                                                                                                                                                                                                                                                                                                         |
 |----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`bin_figure`](#crowsnest.resources.bin_figure)(\*[, bin_list, keep_days, now])        | The bin's items, size and oldest item, and how much has been there `keep_days`.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| [`carried_queues`](#crowsnest.resources.carried_queues)(docs, landers)                     | `docs` less a lander status whose repository has no `[lander]` table here (#659).                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [`causes`](#crowsnest.resources.causes)(got, \*[, roots, du, snapshots, ...])      | What fills the disk: the bin, what is purgeable, the local snapshots, and the largest folders under `roots` (default [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_SCRATCH_ROOTS)), within `budget_s`.                                                                                                                                                                                                                                                                                                            |
 | [`check`](#crowsnest.resources.check)(settings, \*[, sessions, read, ...])        | One resource check: read, decide which figures crossed, run the close pass when it is due, push once per crossing, and keep the state the page renders.                                                                                                                                                                                                                                                                                                                                                                  |
 | [`claude_trees`](#crowsnest.resources.claude_trees)(procs, \*[, claude, roots])          | Each process tree a Claude process heads, with everything under it.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -84,7 +85,7 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 | [`dflt_du`](#crowsnest.resources.dflt_du)(root, \*, timeout)                        | `root`'s children and their sizes in bytes (`du -sk` one level down), largest first; `[]` when `du` fails or outlasts `timeout`.                                                                                                                                                                                                                                                                                                                                                                                         |
 | [`dflt_important`](#crowsnest.resources.dflt_important)(path)                              | Finder's free space for `path`'s volume, in bytes (free plus purgeable); `None` off macOS or on any failure.                                                                                                                                                                                                                                                                                                                                                                                                             |
 | [`dflt_ps`](#crowsnest.resources.dflt_ps)()                                         | This machine's process table, one `ps` call; `""` on any failure.                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| [`dflt_queues`](#crowsnest.resources.dflt_queues)()                                     | This machine's landers and cadences ([`crowsnest.queues.read_all()`](crowsnest.queues.html.md#crowsnest.queues.read_all)), each with `stopped` set.                                                                                                                                                                                                                                                                                                                                                   |
+| [`dflt_queues`](#crowsnest.resources.dflt_queues)(\*[, read, local_repos])              | This machine's landers and cadences (`read`, default [`crowsnest.queues.read_all()`](crowsnest.queues.html.md#crowsnest.queues.read_all)), each with `stopped` set, less the landers this box no longer carries ([`carried_queues()`](#crowsnest.resources.carried_queues) over `local_repos`, default every key of `[lander]`, `crowsnest.config.lander_repos()`: a local read, no forge call on a tick).                                                                                    |
 | [`dflt_snapshots`](#crowsnest.resources.dflt_snapshots)()                                  | How many local Time Machine snapshots the data volume holds (macOS); `None` elsewhere.                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | [`disk_figure`](#crowsnest.resources.disk_figure)([path, usage, important])             | The volume's free space two ways: `free_gb` (certain) and `free_with_purgeable_gb` (what Finder shows), with `purgeable_gb` between them.                                                                                                                                                                                                                                                                                                                                                                                |
 | [`is_claude`](#crowsnest.resources.is_claude)(command)                                | Whether a command line runs Claude Code (`crowsnest.guard._is_claude()`).                                                                                                                                                                                                                                                                                                                                                                                                                                                |
@@ -205,6 +206,25 @@ True
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.resources.carried_queues(docs, landers)
+
+`docs` less a lander status whose repository has no `[lander]` table here (#659).
+
+A lander that moved to another box leaves its last status file on this one; read
+as stopped, it would alert about a lander ticking fine elsewhere, again after every
+`alert_every_hours`. Cadences, and anything that is not a lander, are kept.
+
+```pycon
+>>> docs = [{'kind': 'lander', 'repo': 'Me/App'}, {'kind': 'lander', 'repo': 'me/gone'},
+...         {'kind': 'cadence', 'name': 'deploy'}, {'kind': 'lander'}]
+>>> carried_queues(docs, ['me/app'])
+[{'kind': 'lander', 'repo': 'Me/App'}, {'kind': 'cadence', 'name': 'deploy'},
+ {'kind': 'lander'}]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 ### crowsnest.resources.causes(got, \*, roots=(), du=<function dflt_du>, snapshots=<function dflt_snapshots>, budget_s=90.0, top=5)
 
@@ -384,10 +404,13 @@ This machine’s process table, one `ps` call; `""` on any failure.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.resources.dflt_queues()
+### crowsnest.resources.dflt_queues(`*`, read=None, local_repos=None)
 
-This machine’s landers and cadences ([`crowsnest.queues.read_all()`](crowsnest.queues.html.md#crowsnest.queues.read_all)), each with
-`stopped` set.
+This machine’s landers and cadences (`read`, default
+[`crowsnest.queues.read_all()`](crowsnest.queues.html.md#crowsnest.queues.read_all)), each with `stopped` set, less the landers this
+box no longer carries ([`carried_queues()`](#crowsnest.resources.carried_queues) over `local_repos`, default every key
+of `[lander]`, `crowsnest.config.lander_repos()`: a local read, no forge call on
+a tick).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
