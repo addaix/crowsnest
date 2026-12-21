@@ -157,8 +157,8 @@ Bash(run_in_background: true): crowsnest watch --once
 `--once` prints the lines of the first tick that has one passing the filters, and exits 0:
 you wake once per burst, and never for a line it dropped. It keeps a cursor (yours, by
 your session's name and home), so a session that starts waiting while you handle the last
-line is told by the next run, not lost. If it exits 75, another run already holds your
-cursor and names its pid: start
+line is told by the next run, not lost. If it exits 75 and you did not start the run it
+names, another run holds your cursor (it names its pid): start
 `while kill -0 PID; do sleep 5; done; crowsnest watch --once` in the background instead,
 never a second bare `--once`. Do not use the `Monitor` tool for this stream: it expires at 30 minutes,
 every expiry is a turn, and every line it filters out still wakes you, so a day of re-arms

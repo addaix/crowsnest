@@ -2152,11 +2152,15 @@ def watch(
         holding = _watch.hold_cursor(kept)
         if holding is None:
             pid = _watch.cursor_holder(kept)
+            wait = (
+                f": wait for it to end (while kill -0 {pid}; do sleep 5; done), then "
+                "start --once again"
+                if pid
+                else ""
+            )
             print(
                 f"crowsnest watch --once: another run (pid {pid or 'unknown'}) is "
-                f"watching with {kept.name}; do not start a second one: wait for it "
-                f"to end (while kill -0 {pid or 'PID'}; do sleep 5; done), then start "
-                "--once again",
+                f"watching with {kept.name}; do not start a second one{wait}",
                 file=sys.stderr,
             )
             raise SystemExit(75)
