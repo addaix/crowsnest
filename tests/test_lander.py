@@ -6,7 +6,9 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -1635,3 +1637,71 @@ def test_a_watched_gate_keeps_its_rerun_and_watches_the_probe(tmp_path):
     probe = rerun_validation(watched, files=["t/a.test.ts"])
     assert probe is not None and probe(str(tmp_path)).ok
     assert touched == ["start", "end"]
+
+
+# --------------------------------------------------------------------------- deadline (#645)
+
+
+def _slow(seconds, *, ok=True, seen=None):
+    """A gate that takes ``seconds`` and then answers ``ok``; ``seen`` gets the queue
+    status documents it finds while running."""
+
+    def check(worktree):
+        if seen is not None:
+            seen.extend(read_all(queues_dir=seen_dir[0]))
+        time.sleep(seconds)
+        return ok
+
+    seen_dir = [None]
+    check.fingerprint = f"slow:{seconds}:{ok}"
+    gate = callable_validation(check)
+    return gate, seen_dir
+
+
+def test_a_tick_past_its_deadline_stops_lands_nothing_and_sends_nothing_back(
+    world, tmp_path
+):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "fine\n"}))
+    stopped = []
+    gate, _ = _slow(1.0, ok=False)  # the run the deadline stops comes back failed
+    out, told = run_tick(
+        world,
+        forge,
+        tmp_path,
+        validate=gate,
+        deadline_s=0.3,
+        stop=lambda: stopped.append(1) or [4242],
+    )
+    assert out["state"] == "waiting", out
+    assert "passed its deadline" in out["note"] and "while validating" in out["note"]
+    assert out["landed"] == [] and out["sent_back"] == [] and told == []
+    assert stopped == [1]
+    assert forge.labels[1] == {"lander"} and "Sent back" not in forge.said(1)
+
+
+def test_a_tick_within_its_deadline_is_untouched(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "fine\n"}))
+    stopped = []
+    out, _ = run_tick(world, forge, tmp_path, stop=lambda: stopped.append(1) or [])
+    assert out["state"] == "landed" and stopped == []
+
+
+def test_the_status_carries_the_deadline_while_validating_and_drops_it_after(
+    world, tmp_path
+):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "fine\n"}))
+    seen = []
+    gate, where = _slow(0.0, seen=seen)
+    where[0] = tmp_path / "queues"
+    out, _ = run_tick(world, forge, tmp_path, validate=gate)
+    assert out["state"] == "landed"
+    during = [d for d in seen if d.get("state") == "validating"]
+    assert during and during[0]["stage"] == "validating"
+    deadline = datetime.fromisoformat(during[0]["deadline"])
+    tick = lander.tick_deadline_s(LanderSettings(checkout=str(world.checkout)))
+    assert deadline - datetime.now(timezone.utc) < timedelta(seconds=tick + 60)
+    (after,) = read_all(queues_dir=tmp_path / "queues")
+    assert "deadline" not in after and "stage" not in after

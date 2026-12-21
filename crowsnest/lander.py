@@ -808,6 +808,165 @@ def tick_budget_s(settings: LanderSettings) -> float:
     ) * 60
 
 
+def tick_deadline_s(settings: LanderSettings) -> float:
+    """The longest a tick may run by its settings (#645): its budget for starting gate
+    runs (:func:`tick_budget_s`), plus one run with every retry at ``timeout_minutes``,
+    plus one ``interval_minutes``. A tick still running past it is hung in some step no
+    timeout bounds: :class:`_Deadline` stops its gate runs, and the queue status reads
+    as stopped from then (:func:`crowsnest.queues.stopped`).
+
+    >>> tick_deadline_s(LanderSettings()) / 60
+    1095.0
+    >>> tick_deadline_s(LanderSettings(tick_minutes=120)) / 60
+    375.0
+    """
+    run = settings.timeout_minutes * (settings.retries + 1)
+    return tick_budget_s(settings) + (run + settings.interval_minutes) * 60
+
+
+#: The states a tick publishes while it is still running: its status carries its
+#: deadline then (#645). Any other state is published as the tick ends.
+TICK_RUNNING = ("validating",)
+
+#: How long a tick's processes have between SIGTERM and SIGKILL when its deadline stops
+#: them (#645): a test runner may want a moment to end its own workers.
+OVERRUN_GRACE_S = 10.0
+
+
+def descendants(
+    pid: int | None = None, *, ps: Callable[[], str] | None = None
+) -> list[tuple[int, int]]:
+    r"""Every process below ``pid`` (default: this one), as ``(pid, process group)``,
+    from one ``ps`` listing; ``[]`` when it cannot be read. A process whose parent died
+    first was handed to init and is not found.
+
+    >>> listing = "1 0 1\n10 1 10\n11 10 10\n12 11 12\n13 12 12\n14 1 14\n"
+    >>> descendants(10, ps=lambda: listing)
+    [(11, 10), (12, 12), (13, 12)]
+    """
+
+    def listed() -> str:
+        return subprocess.run(
+            ["ps", "-A", "-o", "pid=,ppid=,pgid="],
+            capture_output=True,
+            text=True,
+            timeout=CALL_TIMEOUT,
+            check=True,
+        ).stdout
+
+    try:
+        text = (ps or listed)()
+    except (OSError, subprocess.SubprocessError):
+        return []
+    kids: dict[int, list[tuple[int, int]]] = {}
+    for row in text.splitlines():
+        parts = row.split()
+        if len(parts) == 3 and all(p.isdigit() for p in parts):
+            child, parent, group = map(int, parts)
+            kids.setdefault(parent, []).append((child, group))
+    found, todo, seen = [], [os.getpid() if pid is None else pid], set()
+    while todo:
+        for child, group in kids.get(todo.pop(), ()):
+            if child not in seen:
+                seen.add(child)
+                found.append((child, group))
+                todo.append(child)
+    return sorted(found)
+
+
+def stop_descendants(
+    *,
+    grace: float = OVERRUN_GRACE_S,
+    listing: Callable[[], list[tuple[int, int]]] = descendants,
+) -> list[int]:
+    """Stop every process below this one: SIGTERM to each one's process group (its pid
+    alone when it shares this process's group), then SIGKILL to what is still listed
+    after ``grace``. Returns the pids it signalled. Nothing without process groups."""
+    import signal
+
+    if not hasattr(os, "killpg"):  # pragma: no cover -- Windows
+        return []
+    own = os.getpgrp()
+
+    def signal_all(found: list[tuple[int, int]], sig: int) -> None:
+        for pid, group in found:
+            with contextlib.suppress(OSError):
+                if group == own:
+                    os.kill(pid, sig)
+                else:
+                    os.killpg(group, sig)
+
+    found = listing()
+    signal_all(found, signal.SIGTERM)
+    end = time.monotonic() + grace
+    left = found
+    while left and time.monotonic() < end:
+        time.sleep(0.2)
+        still = {pid for pid, _ in listing()}
+        left = [(pid, group) for pid, group in found if pid in still]
+    signal_all(left, signal.SIGKILL)
+    return [pid for pid, _ in found]
+
+
+class _Deadline:
+    """A tick's deadline (#645, :func:`tick_deadline_s`), watched by a timer thread.
+    Past it while the tick is ``validating``, it stops the tick's processes (``stop``,
+    default :func:`stop_descendants`: the gate runs and whatever they started, and a
+    hung git call of the analysis), and :meth:`check` turns every later gate run, and
+    the outcome of the one it stopped, into :class:`GateDeferred`: nothing lands and
+    nothing is sent back on a stopped run's evidence. While ``landing`` it stops
+    nothing (a merge may be under way) and only the status says it is late."""
+
+    def __init__(
+        self, seconds: float, *, stop: Callable[[], Sequence[int]] | None = None
+    ) -> None:
+        import threading
+
+        self.seconds = seconds
+        self.stage = "starting"
+        self.stopped_in = ""
+        self.stopped: list[int] = []
+        self.overran = threading.Event()
+        self._stop = stop or stop_descendants
+        self._timer = threading.Timer(seconds, self._fire)
+        self._timer.daemon = True
+
+    def __enter__(self) -> _Deadline:  # noqa: PYI034 -- Self needs 3.11
+        self._timer.start()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self._timer.cancel()
+
+    def enter(self, stage: str) -> None:
+        self.stage = stage
+
+    def _fire(self) -> None:
+        self.stopped_in = self.stage
+        self.overran.set()
+        if self.stage == "validating":
+            with contextlib.suppress(Exception):  # a timer thread must not die loudly
+                self.stopped = list(self._stop())
+
+    @property
+    def why(self) -> str:
+        what = (
+            f"its {len(self.stopped)} processes were stopped"
+            if self.stopped
+            else "nothing was stopped"
+        )
+        return (
+            f"the tick passed its deadline ({self.seconds / 60:.0f} min) while "
+            f"{self.stopped_in or self.stage}; {what}, and nothing lands or is sent "
+            "back on this tick's evidence"
+        )
+
+    def check(self) -> None:
+        """:class:`GateDeferred` once the deadline has passed."""
+        if self.overran.is_set():
+            raise GateDeferred(self.why, "the next tick (this one passed its deadline)")
+
+
 def _paced(
     validate: Callable,
     *,
@@ -1790,6 +1949,8 @@ def tick(
     dry_run: bool = False,
     only: Sequence[int] = (),
     host: str | None = None,
+    deadline_s: float | None = None,
+    stop: Callable[[], Sequence[int]] | None = None,
 ) -> dict:
     """One pass of the lander over ``repo``: collect, validate one batch, land, reply.
 
@@ -1810,6 +1971,12 @@ def tick(
     tick that is not a dry run refuses (``elsewhere``) while another box carries the
     repository (:func:`elsewhere`; ``host`` is this box, default :func:`box_name`). A dry
     run is never refused for that: it is how a lander is tried on the box it moves to.
+
+    A tick has a deadline (#645, ``deadline_s``, default :func:`tick_deadline_s`), which
+    the queue status carries as ``deadline`` while the tick runs, with its ``stage``:
+    past it the status reads as stopped, and a tick still validating has its processes
+    stopped (``stop``, default :func:`stop_descendants`) and ends ``waiting``, landing
+    and sending back nothing (:class:`_Deadline`).
     """
     from crowsnest.queues import write_status
 
@@ -1819,10 +1986,19 @@ def tick(
     folder = _state_dir(repo, state_dir)
     result: dict = {"repo": repo, "landed": [], "sent_back": [], "held": []}
     status: dict = {"kind": "lander", "repo": repo}
+    watch: list[_Deadline] = []  # the tick's deadline, once it has one
 
     def publish(state: str, waiting_on: str = "", *, interval_s: int = 0) -> None:
+        if watch:
+            watch[0].enter(state)
         if dry_run:
             return
+        if watch and state in TICK_RUNNING:
+            ends = now + timedelta(seconds=watch[0].seconds)
+            status.update(deadline=_iso(ends), stage=state)
+        else:
+            status.pop("deadline", None)
+            status.pop("stage", None)
         today = now.date().isoformat()
         landed_today = _read_state(folder).get("landed_today", {}).get(today, 0)
         minutes = settings.interval_minutes if settings else 15.0
@@ -1913,7 +2089,14 @@ def tick(
                 alive=lambda: progress.quiet_s() < quiet,
                 host=me,
             )
-            with beat:  # alive while its gate runs move, for hours if they do (#569)
+            deadline = _Deadline(
+                tick_deadline_s(settings) if deadline_s is None else deadline_s,
+                stop=stop,
+            )
+            watch.append(deadline)
+            # alive while its gate runs move, for hours if they do (#569); stopped past
+            # the deadline (#645)
+            with beat, deadline:
                 return _tick_locked(
                     repo,
                     settings=settings,
@@ -1932,6 +2115,7 @@ def tick(
                     progress=progress,
                     started=started,
                     host=me,
+                    deadline=deadline,
                 )
     except GateDeferred as stop:
         # Raised before anything landed; leaving the `with` released the tick lock.
@@ -1948,6 +2132,13 @@ def tick(
         )
         return finish("waiting", stop.waiting_on, note=stop.why)
     except Exception as exc:  # noqa: BLE001 -- a timer must survive one bad tick; the status says why
+        if watch and watch[0].overran.is_set() and watch[0].stopped_in == "validating":
+            # a step the deadline stopped fails as it dies: that is the deadline's doing
+            return finish(
+                "waiting",
+                "the next tick (this one passed its deadline)",
+                note=f"{watch[0].why} ({type(exc).__name__}: {exc})",
+            )
         return finish("error", note=f"{type(exc).__name__}: {exc}")
 
 
@@ -2050,6 +2241,7 @@ def _tick_locked(
     progress: _Progress | None = None,
     started: float | None = None,
     host: str = "",
+    deadline: _Deadline | None = None,
 ):
     started = time.monotonic() if started is None else started
     checkout = os.path.expanduser(settings.checkout)
@@ -2113,7 +2305,11 @@ def _tick_locked(
         from mergeset import analyze
 
     def paced(gate: Callable) -> Callable:
-        return _paced(gate, settings=settings, load=load, started=started)
+        gate = _paced(gate, settings=settings, load=load, started=started)
+        if deadline is None:
+            return gate
+        # no run starts past the deadline, and a run it stopped proves nothing (#645)
+        return _around(gate, before=deadline.check, after=deadline.check)
 
     gate = validate or _default_validate(settings)
     # The landing step's recheck of a rebased tree is not paced: by then the analysis
@@ -2144,6 +2340,8 @@ def _tick_locked(
         max_evaluations=settings.max_evaluations,
         **common,
     )
+    if deadline is not None:
+        deadline.check()
     run = {
         "at": _iso(now),
         "repo": repo,
@@ -2179,6 +2377,8 @@ def _tick_locked(
                 log=EvaluationLog(MemoryLines()),
                 **{**common, "validate": once},
             )
+            if deadline is not None:
+                deadline.check()
             run["evaluations"] += fixed.evaluations_this_run
             whole = {c.id for c in group}
             verified = [
@@ -2247,6 +2447,9 @@ def _tick_locked(
 
     landed_ids: list[str] = []
     halted = ""
+    if deadline is not None:
+        deadline.check()  # the last moment a late tick may still stop without harm
+        deadline.enter("landing")
     if plan["changes"]:
         landed_ids, halted = _land(
             repo,
