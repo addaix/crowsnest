@@ -754,6 +754,10 @@ def test_the_config_file_decides_which_landers_this_box_carries(
     ]
     got = resources.dflt_queues(read=lambda: [dict(d) for d in docs])
     assert [d["name"] for d in got] == kept
+    # a config file that is not there says nothing: every queue is kept
+    config.unlink()
+    got = resources.dflt_queues(read=lambda: [dict(d) for d in docs])
+    assert [d["name"] for d in got] == ["lander-me-kept", "lander-me-moved"]
 
 
 def test_the_report_names_the_biggest_writers_and_the_free_space_change(tmp_path):

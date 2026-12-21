@@ -637,13 +637,17 @@ def dflt_queues(
     a tick)."""
     if read is None:
         from crowsnest.queues import read_all as read
+    docs = read()
     if local_repos is None:
         from functools import partial
 
-        from crowsnest.config import lander_repos
+        from crowsnest.config import config_path, lander_repos
 
+        if not config_path().is_file():
+            # no config here (or the guard reads another one than the lander): nothing
+            # says which landers this box carries, so keep every queue
+            return docs
         local_repos = partial(lander_repos, tables_only=False)
-    docs = read()
     try:
         landers = list(local_repos())
     except Exception:  # noqa: BLE001 -- a config it cannot read keeps every queue
