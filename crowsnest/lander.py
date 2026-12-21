@@ -21,8 +21,9 @@ Tick
     can (i2mint/mergeset#72).
 Landing
     The best set mergeset verified lands one squash commit per stack tip (a lone change
-    is its own tip), in mergeset's order; a stack's lower changes ride in their tip's
-    commit and are closed with a pointer to it. Before the first merge every
+    is its own tip), in mergeset's order; a stack lands bottom-up, each of its changes
+    squash-merged through the forge in turn (so every PR reads as merged to ``gh`` and
+    to anything that waits on it, #649). Before the first merge every
     intermediate tree is computed with ``git merge-tree`` and the last must equal the
     gated tree; before each merge the default branch, the switch and the PRs are read
     again; after each merge the default branch must have moved by exactly that commit to
@@ -2291,6 +2292,32 @@ def _gated_is_trusted(
     )
 
 
+def landing_order(
+    merge: Sequence[str], members: Sequence[Queued], by_id: Mapping[str, Queued]
+) -> list[str]:
+    """The ids to squash-merge, in turn: each of mergeset's ``merge`` tips, preceded by
+    the members it is stacked on that no earlier entry lands, bottom of the stack first
+    (#649). A member is never listed twice.
+
+    >>> class Q:
+    ...     def __init__(self, id, branch, base):
+    ...         self.id, self.branch, self.base = id, branch, base
+    >>> ms = [Q("#1", "p", "main"), Q("#2", "c", "p"), Q("#3", "g", "c"), Q("#4", "x", "main")]
+    >>> landing_order(["#3", "#4"], ms, {m.id: m for m in ms})
+    ['#1', '#2', '#3', '#4']
+    >>> landing_order(["#1", "#2"], ms, {m.id: m for m in ms})
+    ['#1', '#2']
+    """
+    planned = set(merge)
+    order: list[str] = []
+    for tip in merge:
+        below = [a for a in _ancestors(tip, members, by_id) if a not in planned]
+        for change_id in [*reversed(below), tip]:
+            if change_id not in order:
+                order.append(change_id)
+    return order
+
+
 def _ancestors(
     tip_id: str, members: Sequence[Queued], by_id: Mapping[str, Queued]
 ) -> list[str]:
@@ -2664,6 +2691,11 @@ def _land(
     members = [by_id[i] for i in plan["changes"]]
     tips = [by_id[i] for i in plan["merge"]]
     heads = [(t.id, t.head) for t in tips]
+    # Each change of a stack is merged through the forge, bottom-up: a change landed
+    # inside its tip's squash read as closed, not merged, and a deploy waiter stalled
+    # on it (#649). The order's last tree must still be the gated one.
+    in_order = [by_id[i] for i in landing_order(plan["merge"], members, by_id)]
+    landing_now: set[str] = set()  # the ids the order being landed squashes itself
     merged = merge_sequence(checkout, base_sha, heads)
     gated_tree = tree_of(checkout, merged.commit)
 
@@ -2673,30 +2705,53 @@ def _land(
             return "the lander was switched off"
         if host and (owner := owner_of(forge)) != host:
             return f"{owner or 'another box'} took this lander over"
-        carried = [member.id, *_ancestors(member.id, members, by_id)]
+        carried = [
+            member.id,
+            *(a for a in _ancestors(member.id, members, by_id) if a not in landing_now),
+        ]
         for m in (by_id[i] for i in carried):
             pr = forge.pr(m.number)
             if pr.get("state") != "OPEN" or pr.get("isDraft"):
                 return f"{m.id} is no longer open and ready"
             if pr.get("headRefOid") != m.head:
                 return f"{m.id} changed after validation"
-            if pr.get("baseRefName") != m.base:
+            moved_by_forge = (
+                # its parent landed just before it in this order, and the forge moved
+                # it onto the default branch (a repository that deletes merged branches)
+                pr.get("baseRefName") == default
+                and any(by_id[i].branch == m.base for i in landing_now if i != m.id)
+            )
+            if pr.get("baseRefName") != m.base and not moved_by_forge:
                 return f"{m.id} was retargeted after validation"
             if LABEL not in {lb.get("name") for lb in pr.get("labels") or []}:
                 return f"{m.id} was taken out of the queue"
         return ""
 
     def land(base: str, tree: str) -> dict:
-        return land_in_order(
-            checkout,
-            forge,
-            default=default,
-            base_sha=base,
-            tips=tips,
-            gated_tree=tree,
-            landing=settings.landing,
-            still_ok=still_ok,
-        )
+        def in_turn(order: Sequence[Queued]) -> dict:
+            landing_now.clear()
+            landing_now.update(m.id for m in order)
+            return land_in_order(
+                checkout,
+                forge,
+                default=default,
+                base_sha=base,
+                tips=order,
+                gated_tree=tree,
+                landing=settings.landing,
+                still_ok=still_ok,
+            )
+
+        outcome = in_turn(in_order)
+        if (
+            len(in_order) != len(tips)
+            and outcome.get("unreproducible")
+            and not outcome["landed"]
+        ):
+            # a child that rewrites its parent's lines conflicts once the parent's
+            # squash is in: its stack lands as one squash of its tip, as before #649
+            outcome = in_turn(tips)
+        return outcome
 
     def counted(tree_dir):
         run["evaluations"] += 1  # a gate run, counted only when it runs
@@ -2752,6 +2807,9 @@ def _land(
         text = f"**Landed** as {sha[:8] or 'a squash commit'} on `{default}`"
         if riders[tip_id]:
             text += f" with the changes it is stacked on ({', '.join(riders[tip_id])})"
+        below = [a for a in _ancestors(tip_id, members, by_id) if a in tip_ids]
+        if below:
+            text += f", stacked on {', '.join(below)}, which landed just before it"
         if others:
             text += f", validated once together with {', '.join(others)}"
         text += f" (base {base_sha[:8]}, {run['evaluations']} validation runs)."

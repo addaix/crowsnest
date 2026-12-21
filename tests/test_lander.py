@@ -762,7 +762,9 @@ def test_a_forge_that_merges_something_else_halts_the_landing(world, tmp_path):
     assert "stopped landing" in out["note"]
 
 
-def test_a_stack_lands_as_one_squash_of_its_tip(world, tmp_path):
+def test_a_stack_lands_bottom_up_and_every_change_reads_merged(world, tmp_path):
+    # #649: a change landed inside its tip's squash read as closed, not merged, and a
+    # deploy waiter stalled on it
     forge = FakeForge(world)
     parent = world.branch("p", {"a.txt": "parent\n"})
     child = world.branch("c", {"b.txt": "child\n"}, base="p")
@@ -770,14 +772,69 @@ def test_a_stack_lands_as_one_squash_of_its_tip(world, tmp_path):
     forge.add_pr(2, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
     out, _ = run_tick(world, forge, tmp_path)
     assert out["state"] == "landed", out
-    assert forge.squashed == [2] and forge.closed == [1]
+    assert forge.squashed == [1, 2] and forge.closed == []
+    assert forge.prs[1]["state"] == forge.prs[2]["state"] == "MERGED"
     assert (2, "main") in forge.retargeted
     assert (
         world.file_on_main("a.txt") == "parent" and world.file_on_main("b.txt") == "child"
     )
-    assert "inside #2's squash commit" in forge.said(
-        1
-    ) and "stacked on (#1)" in forge.said(2)
+    assert "stacked on #1, which landed just before it" in forge.said(2)
+    assert "**Landed** as" in forge.said(1)
+
+
+def test_a_stack_lands_where_the_forge_retargets_the_child_itself(world, tmp_path):
+    # a repository that deletes merged branches: the parent's merge moves the child
+    # onto main before the lander does
+    class Retargeting(FakeForge):
+        def squash(self, number, **kw):
+            super().squash(number, **kw)
+            branch = self.prs[number]["headRefName"]
+            for pr in self.prs.values():
+                if pr["state"] == "OPEN" and pr["baseRefName"] == branch:
+                    pr["baseRefName"] = "main"
+
+    forge = Retargeting(world)
+    parent = world.branch("p", {"a.txt": "parent\n"})
+    child = world.branch("c", {"b.txt": "child\n"}, base="p")
+    forge.add_pr(1, "p", parent, handed="2026-12-03T10:01:00+00:00")
+    forge.add_pr(2, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed", out
+    assert forge.squashed == [1, 2]
+
+
+def test_a_stack_child_retargeted_by_hand_still_stops(world, tmp_path):
+    forge = FakeForge(world)
+    parent = world.branch("p", {"a.txt": "parent\n"})
+    child = world.branch("c", {"b.txt": "child\n"}, base="p")
+    forge.add_pr(1, "p", parent, handed="2026-12-03T10:01:00+00:00")
+    forge.add_pr(2, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
+
+    def elsewhere(number):
+        if number == 1:
+            forge.prs[2]["baseRefName"] = "release"
+
+    forge.before_squash = elsewhere
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [1] and "retargeted after validation" in out["note"]
+
+
+def test_a_three_change_stack_lands_bottom_up(world, tmp_path):
+    forge = FakeForge(world)
+    one = world.branch("p", {"a.txt": "one\n"})
+    two = world.branch("c", {"b.txt": "two\n"}, base="p")
+    three = world.branch("g", {"c.txt": "three\n"}, base="c")
+    forge.add_pr(1, "p", one, handed="2026-12-03T10:01:00+00:00")
+    forge.add_pr(2, "c", two, base="p", handed="2026-12-03T10:02:00+00:00")
+    forge.add_pr(3, "g", three, base="c", handed="2026-12-03T10:03:00+00:00")
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed", out
+    assert forge.squashed == [1, 2, 3] and forge.closed == []
+    assert [world.file_on_main(f) for f in ("a.txt", "b.txt", "c.txt")] == [
+        "one",
+        "two",
+        "three",
+    ]
 
 
 def test_a_small_batch_waits_for_company_until_the_oldest_waited_long_enough(
@@ -913,8 +970,10 @@ def test_a_stack_whose_child_rewrites_its_parents_line_lands_and_does_not_wedge(
     forge.add_pr(9, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
     out, _ = run_tick(world, forge, tmp_path)
     assert out["state"] == "landed", out
+    # bottom-up would conflict (as the forge would): it lands as one squash, as before
     assert forge.squashed == [9] and forge.closed == [10]
     assert world.file_on_main("a.txt") == "child"
+    assert "inside #9's squash commit" in forge.said(10)
 
 
 def test_a_child_lagging_its_parent_is_sent_back_rather_than_wedging(world, tmp_path):
