@@ -220,7 +220,7 @@ state for a session started minutes ago – and `why` says so.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.events(\*, interval=5.0, home=None, is_alive=<function pid_alive>, sleep=<built-in function sleep>, ticks=None, events_path=None, all_homes=False, config=None, attention_store=None, row_context=None)
+### crowsnest.events(\*, interval=5.0, home=None, is_alive=<function pid_alive>, sleep=<built-in function sleep>, ticks=None, events_path=None, all_homes=False, config=None, attention_store=None, row_context=None, resume=None, tick_ends=False)
 
 Yield one dict per change, forever – or for `ticks` snapshots when given.
 
@@ -234,6 +234,12 @@ The first snapshot is the baseline and yields nothing, and the hook log is opene
 its end: a monitor that starts up is not told about forty sessions that were already
 there, nor about yesterday’s events. `sleep` and `ticks` exist so a test can drive
 the loop; nothing else should pass them.
+
+`resume` (a `TickEnd`’s `state`, kept by `write_cursor()`) starts where
+an earlier stream stopped instead (#627): its snapshot is the baseline and the hook
+log is read from its position, so what changed in between is told, and an item it
+already woke for is not woken again. One that does not read as a cursor is a fresh
+start. `tick_ends` yields a `TickEnd` after each tick’s events.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]

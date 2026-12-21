@@ -119,7 +119,7 @@ and nothing in this module pretends otherwise.
 | [`Home`](#crowsnest.config.Home)(name, path[, remote, fresh_seconds, ...]) | One Claude Code config directory to read, and how to judge liveness in it.                                                                                                                                                                 |
 | [`PublishSettings`](#crowsnest.config.PublishSettings)([to, command, console, ...])   | The `[publish]` table, validated: where the page goes ([`crowsnest.publish`](crowsnest.publish.html.md#module-crowsnest.publish)).                                                                                       |
 | [`ReportSettings`](#crowsnest.config.ReportSettings)([ledger_dir])                   | The `[report]` table, validated: how the report builds its rows, which the attention verbs and the watcher must build the same way ([`crowsnest.rows.RowContext`](crowsnest.rows.html.md#crowsnest.rows.RowContext)). |
-| [`WatchSettings`](#crowsnest.config.WatchSettings)([kinds, mute])                   | The `[watch]` table, validated: which kinds `crowsnest watch` prints (`None`: all) and which sessions it never mentions.                                                                                                                   |
+| [`WatchSettings`](#crowsnest.config.WatchSettings)([kinds, mute, drop, keep])       | The `[watch]` table, validated: which kinds `crowsnest watch` prints (`None`: all) and which sessions it never mentions.                                                                                                                   |
 
 ### crowsnest.config.ATTENTION_KEY *= 'attention'*
 
@@ -251,7 +251,7 @@ The top-level config key naming the permission mode a spawned session starts in.
 
 The config table holding `crowsnest watch`’s selection (#141).
 
-### *class* crowsnest.config.WatchSettings(kinds=None, mute=frozenset({}))
+### *class* crowsnest.config.WatchSettings(kinds=None, mute=frozenset({}), drop=(), keep=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -262,6 +262,11 @@ The `[watch]` table, validated: which kinds `crowsnest watch` prints
 >>> WatchSettings().kinds is None
 True
 ```
+
+#### drop *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+Patterns (`re`) a printed line must not match, and of which it must match one
+when any is given (#627): what a lookout’s `grep -E -f` did.
 
 ### crowsnest.config.attention_settings(`*`, path=None)
 
@@ -472,6 +477,8 @@ The config file’s `[watch]` table, or the defaults (everything) when it has no
 [watch]
 kinds = "loud"            # or a list: ["waiting", "error", "stopped"]; "all"
 mute = ["noisy-sweep"]    # session names, or name@home
+drop = ["\*\*idle\*\*"]   # patterns a printed line must not match
+keep = []                 # patterns it must match one of (empty: any)
 ```
 
 `kinds` takes the names [`crowsnest.watch.kinds_of()`](crowsnest.watch.html.md#crowsnest.watch.kinds_of) knows; an unknown one, or

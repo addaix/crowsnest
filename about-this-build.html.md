@@ -1,6 +1,6 @@
 # About this build
 
-This documentation was built on **2026-12-21 04:43 UTC** from commit 6952199 on branch main, for **crowsnest 0.0.385** (from pyproject.toml).
+This documentation was built on **2026-12-21 04:55 UTC** from commit 2abf9d0 on branch main, for **crowsnest 0.0.386** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -9,7 +9,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 69521992dbc86b916ac45dcc3e7a6ebe86fa4b31 |
+| Commit              | 2abf9d094fc1f8338e7a97280a91ee869f11ee95 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20,9 +20,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/crowsnest                                                              |
-| Run          | 50729505124                                                                   |
+| Run          | 50730898699                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 69521992dbc86b916ac45dcc3e7a6ebe86fa4b31 (in the history of the built commit) |
+| Event commit | 2abf9d094fc1f8338e7a97280a91ee869f11ee95 (in the history of the built commit) |
 
 ## Tools
 
@@ -47,13 +47,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.385, the same as the documented version.
+Latest release: 0.0.386, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 69521992dbc86b916ac45dcc3e7a6ebe86fa4b31
+git checkout 2abf9d094fc1f8338e7a97280a91ee869f11ee95
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
