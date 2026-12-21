@@ -769,3 +769,121 @@ def test_in_a_tool_home_a_commit_of_its_own_still_keeps_the_session(repo, tmp_pa
         tool_homes=[os.path.realpath(repo)],
     )
     assert found, "an unpushed commit in a tool home was not seen"
+
+
+# ------------------------------------------------------- looked at, not made (#663)
+
+
+def test_a_branch_named_only_in_a_report_it_wrote_keeps_nothing(repo, tmp_path):
+    _branch(repo, "b9-theirs")
+    report = (
+        "cat > /tmp/report.md <<'EOF'\n| b9-theirs | not landed |\nEOF\n"
+        'echo "- b9-theirs: still open" >> notes.md'
+    )
+    work = _work(tmp_path, _tool("Bash", command=report), cwd=tmp_path)
+    assert _found(work, repo) == []
+    # a heredoc run as a script is code, not text
+    script = "bash <<'EOF'\ngit push origin b9-theirs\nEOF"
+    acted = _work(tmp_path, _tool("Bash", command=script), cwd=tmp_path)
+    assert "b9-theirs" in _found(acted, repo)[0]
+
+
+def test_a_branch_in_a_listing_it_ran_keeps_nothing(repo, tmp_path):
+    _branch(repo, "b9-theirs")
+    listing = (
+        f"git -C {repo} branch -a | grep b9-theirs; git branch --list b9-theirs; "
+        "git branch -vv; git worktree list; git stash list; git reflog b9-theirs"
+    )
+    work = _work(tmp_path, _tool("Bash", command=listing), cwd=repo)
+    assert _found(work, repo) == []
+    for acting in ("git branch b9-theirs main", "git branch -m b9-theirs b9-mine"):
+        assert _work(tmp_path, _tool("Bash", command=acting)).names_branch("b9-theirs")
+
+
+def _their_worktree(repo, tmp_path):
+    wt = tmp_path / "theirs"
+    _git("worktree", "add", "-q", "-b", "wt-theirs", str(wt), cwd=repo)
+    (wt / "w.txt").write_text("w")
+    _git("add", ".", cwd=wt)
+    _git("commit", "-qm", "w", cwd=wt)
+    return wt
+
+
+def test_reads_in_another_sessions_worktree_keep_nothing(repo, tmp_path):
+    wt = _their_worktree(repo, tmp_path)
+    reads = (
+        f"ls {wt} && cd {wt} && git status && git log --oneline -3\n"
+        f"git -C {wt} diff main; find {wt} -name '*.txt'; stat {wt}/w.txt"
+    )
+    work = _work(tmp_path, _tool("Bash", command=reads), cwd=repo)
+    assert _found(work, repo, wt) == []
+
+
+def test_a_command_that_acts_in_a_worktree_still_makes_it_its_own(repo, tmp_path):
+    wt = _their_worktree(repo, tmp_path)
+    for acting in (f"cd {wt} && make test", f"touch {wt}/x"):
+        work = _work(tmp_path, _tool("Bash", command=acting), cwd=repo)
+        assert any("HEAD (wt-theirs)" in r for r in _found(work, repo, wt)), acting
+
+
+def test_a_stash_round_trip_keeps_nothing_and_an_old_entry_is_not_its_own(repo, tmp_path):
+    (repo / "a.txt").write_text("old\n")
+    _git("stash", "-q", cwd=repo)  # someone else's entry, before the session
+    stash_log = repo / ".git" / "logs" / "refs" / "stash"
+    old = stash_log.read_text()
+    stash_log.write_text(old.replace(old.split("> ", 1)[1].split(" ", 1)[0], "1000"))
+    round_trip = "git stash -q && pytest -q; git stash pop -q"
+    work = _work(tmp_path, _tool("Bash", command=round_trip), cwd=repo)
+    checkouts = guard._checkouts([str(repo)])
+    since = 2000.0
+
+    def found(work):
+        return ownwork.own_unlanded(
+            work,
+            checkouts,
+            since=since,
+            git=guard._git,
+            is_landed=lambda r, rev: guard.on_default_branch(r, rev),
+            prs=lambda slug, branch: [],
+            not_work=(),
+        )
+
+    assert not any("stash" in r for r in found(work))
+    (repo / "a.txt").write_text("mine\n")
+    _git("stash", "-q", cwd=repo)  # the session's, left in the list
+    assert any("stash" in r for r in found(work))
+    # a stash pushed in another repository is not this one's
+    elsewhere = _work(tmp_path, _tool("Bash", command="git stash"), cwd=tmp_path / "t")
+    assert not any("stash" in r for r in found(elsewhere))
+
+
+def test_a_file_it_only_read_into_a_redirect_is_not_its_change(repo, tmp_path):
+    work = _work(
+        tmp_path, _tool("Bash", command="grep a a.txt > /tmp/hits.txt"), cwd=repo
+    )
+    (repo / "a.txt").write_text("someone else\n")
+    assert _found(work, repo) == []
+    wrote = _work(tmp_path, _tool("Bash", command="grep a a.txt > a.txt.new"), cwd=repo)
+    (repo / "a.txt.new").write_text("x\n")
+    assert any("a.txt.new" in r for r in _found(wrote, repo))
+
+
+def test_a_long_wait_after_a_command_is_not_its_write(repo, tmp_path):
+    """A writing command's window ends at the next call, and never past LAST_WINDOW."""
+    from datetime import datetime, timedelta, timezone
+
+    t = tmp_path / "t" / "wait.jsonl"
+    t.parent.mkdir(parents=True, exist_ok=True)
+    start = datetime.now(timezone.utc) - timedelta(hours=5)
+    records = [
+        {"timestamp": start.isoformat(), "cwd": str(repo),
+         **_tool("Bash", command="uv run pytest -q")},
+        {"timestamp": (start + timedelta(hours=4)).isoformat(), "cwd": str(repo),
+         **_tool("Bash", command="git status")},
+    ]  # fmt: skip
+    t.write_text("".join(json.dumps(r) + "\n" for r in records))
+    work = ownwork.own_work([t])
+    (repo / "a.txt").write_text("written two hours into the wait\n")
+    two_hours = (start + timedelta(hours=2)).timestamp()
+    os.utime(repo / "a.txt", (two_hours, two_hours))
+    assert _found(work, repo) == []
