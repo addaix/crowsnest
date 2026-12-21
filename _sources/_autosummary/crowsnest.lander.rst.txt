@@ -60,6 +60,7 @@ crowsnest.lander
       tick_budget_s
       tooling_problem
       tree_of
+      unreadable_depends
       why_dropped
    
    .. rubric:: Classes

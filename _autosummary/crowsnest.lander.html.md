@@ -124,6 +124,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`tick_budget_s`](#crowsnest.lander.tick_budget_s)(settings)                           | How long one tick may keep starting gate runs: `tick_minutes`, else every evaluation it may spend at `timeout_minutes` each (`max_evaluations + 1` runs), so by default only the load defers a tick.                                                                                                                                  |
 | [`tooling_problem`](#crowsnest.lander.tooling_problem)(\*[, find_spec])                  | What the default analysis lacks, or `''`: mergeset must be importable where crowsnest runs (the `integrate` extra), or every tick fails on import (#635).                                                                                                                                                                             |
 | [`tree_of`](#crowsnest.lander.tree_of)(checkout, ref)                            | The tree object id of `ref` in `checkout`.                                                                                                                                                                                                                                                                                            |
+| [`unreadable_depends`](#crowsnest.lander.unreadable_depends)(body, \*, repo)                | Why a `Depends-On` line of `body` cannot be read, or `''`.                                                                                                                                                                                                                                                                            |
 | [`why_dropped`](#crowsnest.lander.why_dropped)(change_id, analysis, \*[, ...])       | Why mergeset kept `change_id` out, in one sentence, or `''` when it was not proven bad against what landed: then the change stays queued.                                                                                                                                                                                             |
 
 ### Classes
@@ -513,8 +514,10 @@ manager’s warning; `''` when there is none.
 Hand PR `number` of `repo` to the lander; `{"queued", "why", ...}`.
 
 Refused (`queued` false, `why` says what to do instead) when the repository has
-no lander ticking, the PR is not open, or it is a draft. Handing off twice is
-harmless: the label is already there and the marker is rewritten.
+no lander ticking, the PR is not open, it is a draft, or a `Depends-On` line in its
+description cannot be read ([`unreadable_depends()`](#crowsnest.lander.unreadable_depends), #675: the tick would only send
+it back, hours later, with the same words). Handing off twice is harmless: the label
+is already there and the marker is rewritten.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -780,6 +783,25 @@ crowsnest runs (the `integrate` extra), or every tick fails on import (#635).
 ### crowsnest.lander.tree_of(checkout, ref)
 
 The tree object id of `ref` in `checkout`.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.lander.unreadable_depends(body, `*`, repo)
+
+Why a `Depends-On` line of `body` cannot be read, or `''`.
+
+The parser is the tick’s own (`mergeset.depends.declared()`), so a line accepted
+here is not sent back for its wording, as long as the hand-off’s machine and the
+tick’s run the same mergeset. Without mergeset nothing is checked here: the tick says
+what it can.
+
+```pycon
+>>> unreadable_depends('Depends-On: #12', repo='o/app')
+''
+>>> unreadable_depends('Depends-On: #12 (stacked: merged in)', repo='o/app')[:46]
+"cannot read '(stacked: merged in)' in a Depend"
+```
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
