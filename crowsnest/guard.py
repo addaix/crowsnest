@@ -1882,6 +1882,68 @@ def under_test() -> bool:
     )
 
 
+#: ntfy's priority names, as ``notify`` takes them, to a ``notices`` urgency.
+URGENCY_OF = {
+    "": "normal",
+    "default": "normal",
+    "3": "normal",
+    "min": "min",
+    "1": "min",
+    "low": "low",
+    "2": "low",
+    "high": "high",
+    "4": "high",
+    "max": "urgent",
+    "urgent": "urgent",
+    "5": "urgent",
+}
+
+
+def ntfy_channel(url: str, *, opener=None):
+    """The ``notices`` ntfy channel for an ntfy topic URL (``<server>/<topic>``).
+
+    The topic is passed as it is (a literal, never a secret reference), and the channel
+    is private: crowsnest's own rule, that a push only says something waits, is the
+    privacy gate (#335). ``opener`` is the HTTP seam :class:`notices.testing.FakeHttp`
+    stands in for.
+
+    >>> c = ntfy_channel('https://ntfy.example.com/t0pic')
+    >>> c.settings['server'], c.settings['topic']
+    ('https://ntfy.example.com', 't0pic')
+    """
+    from notices.channels.ntfy import NtfyChannel
+
+    server, _, topic = url.rstrip("/").rpartition("/")
+    if not topic or "://" not in server:
+        raise ValueError(f"not an ntfy topic URL: {url!r}")
+    return NtfyChannel(
+        "crowsnest", server=server, topic=topic, exposure="private", opener=opener
+    )
+
+
+def push_actions(header: str) -> tuple:
+    """``notices`` actions for ntfy's ``Actions`` header (``view, Label, https://...``,
+    several split by ``;``); a part that is not a ``view`` with an http(s) URL is dropped.
+
+    >>> [(a.kind, a.label, a.url) for a in push_actions('view, Open, https://x/y, clear=true')]
+    [('view', 'Open', 'https://x/y')]
+    >>> push_actions('http, Do, https://x') + push_actions('')
+    ()
+    """
+    from notices import Action
+
+    actions = []
+    for part in filter(None, (p.strip() for p in (header or "").split(";"))):
+        fields = [f.strip() for f in part.split(",")]
+        if (
+            len(fields) >= 3
+            and fields[0] == "view"
+            and fields[2].startswith(("https://", "http://"))
+        ):
+            actions.append(Action("view", label=fields[1], url=fields[2]))
+    return tuple(actions)
+
+
 def notify(
     url: str,
     title: str,
@@ -1891,34 +1953,41 @@ def notify(
     click: str = "",
     priority: str = "",
     actions: str = "",
+    channel_of: Callable[[str], object] | None = None,
 ) -> bool:
-    """POST ``body`` to an ntfy-style URL; ``False`` (never an exception) when it fails.
+    """Push ``body`` to the person's ntfy topic URL through a ``notices`` channel (#335);
+    ``False`` (never an exception) when it fails.
 
-    ``click`` is the link a tap on the notification opens (ntfy's ``Click`` header);
-    ``priority`` is ntfy's ``Priority`` header (``high`` breaks through a quiet topic and,
-    on iOS, is delivered as time-sensitive), unset for the server's default; ``actions``
-    is ntfy's ``Actions`` header (buttons, e.g. ``view, Open approval, https://..., clear=true``).
-    A header value must be latin-1: ``body`` carries anything else.
+    ``click`` is the link a tap on the notification opens; ``priority`` an ntfy priority
+    name (``high`` breaks through a quiet topic and, on iOS, is time-sensitive; unset is
+    the server's default); ``actions`` ntfy's ``Actions`` header (buttons, e.g. ``view,
+    Open approval, https://..., clear=true``), read by :func:`push_actions`. Each push is
+    a notice of its own (a fresh id: ntfy replaces a message sent again under one id).
+    ``channel_of(url)`` makes the channel (default :func:`ntfy_channel`); a test passes a
+    :class:`notices.channels.recording.RecordingChannel`. ``timeout`` is kept for callers:
+    the channel's own bound applies.
 
-    Under pytest it returns ``False`` without sending, unless the test sets
+    Under pytest, the default channel never sends, unless the test sets
     ``CROWSNEST_NOTIFY_ALLOW_UNDER_TEST=1`` along with a faked transport.
     """
-    if not url or under_test():  # the suite can never push for real (#327)
+    if not url or (channel_of is None and under_test()):  # never a real push (#327)
         return False
-    import urllib.request
+    import uuid
 
-    headers = {
-        "Title": title,
-        **({"Click": click} if click else {}),
-        **({"Priority": priority} if priority else {}),
-        **({"Actions": actions} if actions else {}),
-    }
-    req = urllib.request.Request(  # the person's own configured URL
-        url, data=body.encode(), headers=headers, method="POST"
-    )
     try:
-        with urllib.request.urlopen(req, timeout=timeout):
-            return True
+        from notices import Notice
+
+        notice = Notice(
+            id=f"crowsnest-{uuid.uuid4().hex}",
+            title=title,
+            description=body,
+            urgency=URGENCY_OF.get(str(priority).strip().lower(), "normal"),
+            url=click or None,
+            actions=push_actions(actions),
+            reveal=True,
+        )
+        (channel_of or ntfy_channel)(url).send(notice)
+        return True
     except Exception:  # noqa: BLE001 -- a notification never fails the run
         return False
 

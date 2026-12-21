@@ -527,27 +527,25 @@ def test_tools_courier_pushes_to_the_guard_url_with_the_page_link(
 
 
 def test_notify_sends_the_click_header(monkeypatch):
+    import json
+
+    from notices.testing import FakeHttp
+
     from crowsnest import guard
 
-    got = {}
-
-    class Reply:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-    def fake(req, timeout):
-        got["headers"] = dict(req.header_items())
-        return Reply()
-
-    import urllib.request
-
-    monkeypatch.setenv("CROWSNEST_NOTIFY_ALLOW_UNDER_TEST", "1")
-    monkeypatch.setattr(urllib.request, "urlopen", fake)
-    assert guard.notify("https://ntfy.example.com/t", "T", "b", click="https://x/y")
-    assert got["headers"]["Click"] == "https://x/y" and got["headers"]["Title"] == "T"
+    http = FakeHttp()
+    assert guard.notify(
+        "https://ntfy.example.com/t",
+        "T",
+        "b",
+        click="https://x/y",
+        channel_of=lambda url: guard.ntfy_channel(url, opener=http),
+    )
+    (sent,) = http.requests
+    payload = json.loads(sent["data"])
+    assert sent["url"] == "https://ntfy.example.com" and payload["topic"] == "t"
+    assert payload["click"] == "https://x/y" and payload["title"] == "T"
+    assert payload["message"] == "b"
 
 
 def test_the_cli_lists_held_intents_newest_first(remote, tmp_path, capsys):
@@ -924,34 +922,67 @@ def test_put_refuses_the_courier_only_kinds(remote):
             intents.put(kind, "fixer", "x", store=remote)
 
 
-def test_the_approval_push_is_sent_high(monkeypatch):
-    import urllib.request
+def test_the_approval_push_is_sent_high():
+    import json
+
+    from notices.testing import FakeHttp
 
     from crowsnest import guard
 
-    seen = {}
+    http = FakeHttp()
 
-    class Done:
-        def __enter__(self):
-            return self
+    def channel(url):
+        return guard.ntfy_channel(url, opener=http)
 
-        def __exit__(self, *a):
-            return False
-
-    def urlopen(req, timeout):
-        seen.update(req.headers)
-        return Done()
-
-    monkeypatch.setenv("CROWSNEST_NOTIFY_ALLOW_UNDER_TEST", "1")
-    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     assert guard.notify(
-        "https://ntfy.example/t", "T", "B", click="https://x", priority="high"
-    )
-    assert seen.get("Priority") == "high" and seen.get("Click") == "https://x"
-    seen.clear()
-    guard.notify("https://ntfy.example/t", "T", "B")
-    assert "Priority" not in seen
+        "https://ntfy.example/t", "T", "B", click="https://x", priority="high",
+        channel_of=channel,
+    )  # fmt: skip
+    guard.notify("https://ntfy.example/t", "T", "B", channel_of=channel)
+    high, plain = (json.loads(r["data"]) for r in http.requests)
+    assert high["priority"] == 4 and high["click"] == "https://x"
+    assert plain["priority"] == 3 and "click" not in plain  # the server's default
+    assert high["sequence_id"] != plain["sequence_id"]  # two pushes, not a replacement
     assert courier.APPROVAL_PRIORITY == "high"
+
+
+def test_a_push_reaches_its_channel_as_a_notice():
+    """#335's contract: crowsnest's push, as the ``notices`` channel records it."""
+    from notices.channels.recording import RecordingChannel
+    from notices.testing import no_network
+
+    from crowsnest import guard
+
+    channel = RecordingChannel()
+    with no_network():
+        assert guard.notify(
+            "https://ntfy.example/t",
+            "1 approval waits",
+            "Open the console.",
+            click="https://console.example/#approvals",
+            priority="high",
+            actions="view, Open approval, https://console.example/a/1, clear=true",
+            channel_of=lambda url: channel,
+        )
+    (sent,) = channel.outbox
+    notice = sent["notice"]
+    assert (notice.title, notice.description) == ("1 approval waits", "Open the console.")
+    assert notice.urgency == "high" and notice.reveal and notice.at is None
+    assert notice.url == "https://console.example/#approvals"
+    assert [(a.kind, a.label, a.url) for a in notice.actions] == [
+        ("view", "Open approval", "https://console.example/a/1")
+    ]
+    assert notice.tags == () and sent["at"] is None
+
+
+def test_a_push_that_fails_is_false_never_an_exception():
+    from crowsnest import guard
+
+    def broken(url):
+        raise OSError("no route")
+
+    assert guard.notify("https://ntfy.example/t", "T", "B", channel_of=broken) is False
+    assert guard.notify("not a url", "T", "B", channel_of=guard.ntfy_channel) is False
 
 
 def test_the_held_line_links_the_messages_own_card(remote, tmp_path):
