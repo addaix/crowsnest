@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.396] - 2026-12-21
+
+- close --finished names each row's home; close only through close ([#714](https://github.com/addaix/crowsnest/pull/714))
+
 ## [0.0.395] - 2026-12-21
 
 - guard: pushes go through notices, the old POST kept as fallback ([#713](https://github.com/addaix/crowsnest/pull/713))
