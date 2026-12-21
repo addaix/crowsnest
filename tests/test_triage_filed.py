@@ -26,7 +26,7 @@ FILED = [
         "- approve the spend: filed as https://github.com/o/r/issues/192\n"
     ),
     (
-        "For Thor: two asks, both filed as manual-task issues: o/r#191 (rotate the key) "
+        "For Thor: both asks filed as manual-task issues: o/r#191 (rotate the key) "
         "and o/r#192 (approve the spend).\n"
     ),
     (
@@ -114,3 +114,59 @@ def test_round_one_asks_that_are_not_filed_still_need_the_person(free):
 def test_an_open_questions_line_blocked_on_a_filed_issue_still_asks():
     oq = "- blocked: I filed o/r#5 but need your answer"
     assert _group(state=DONE, open_questions=oq) == "needs_you"
+
+
+# round 2 of review
+
+
+@pytest.mark.parametrize(
+    "free",
+    [
+        "For Thor: filed o/r#5 for the key, and rotate the DNS token today.\n",
+        "For Thor: filed o/r#5 for the key then rotate the DNS token.\n",
+        "For Thor: filed o/r#5 for the key \u2014 pay the invoice too.\n",
+        "For Thor: Manual-task: rotate the AWS key, context in o/r#5\n",
+        "For Thor: to be filed as manual-task in o/r#5\n",
+        "For Thor: Filed nothing, rotate the key per o/r#5\n",
+        "For Thor: without it filed in o/r#5 the deploy stalls\n",
+        "## For Thor\n\n- rotate: filed as o/r#1\n**Sign the DPA today**\n",
+        "## For Thor\n\nAsks filed as manual-task:\n- o/r#1 rotate\n\n- o/r#9 compare o/r#10\n",
+        "For Thor: change the colour to #123 filed\n",
+    ],
+)
+def test_round_two_asks_that_are_not_filed_still_need_the_person(free):
+    assert _group(free, state=DONE) == "needs_you"
+
+
+def test_a_filed_first_paragraph_does_not_hide_the_questions_after_it():
+    oq = "- rotate key: filed as manual-task o/r#5\n\n- should I delete the prod bucket?"
+    assert _group(state=DONE, open_questions=oq) == "needs_you"
+
+
+def test_a_filed_answer_does_not_withdraw_an_older_request():
+    free = (
+        "## For Thor\n\nApprove the spend for the new box.\n\n## Later\n\nWrote notes.\n"
+    )
+    oq = "- rotate key: filed as manual-task o/r#5"
+    assert _group(free, state=DONE, open_questions=oq) == "needs_you"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "a" * 10_000,
+        "-" * 10_000,
+        "#1 " * 3_000,
+        "filed " * 2_000,
+        "o/r" + "/r" * 3_000 + "#1",
+        "- rotate: filed as " + "o/r#1, " * 1_500,
+    ],
+)
+def test_a_long_line_is_read_in_linear_time(line):
+    import time
+
+    from crowsnest.triage import _all_filed
+
+    began = time.perf_counter()
+    _all_filed(line)
+    assert time.perf_counter() - began < 0.25

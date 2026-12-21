@@ -989,46 +989,51 @@ class _Request(NamedTuple):
     opens_a_section: bool  # a lead-in (`_is_a_lead_in`) or a heading naming a request
 
 
-#: A unit that hands its ask to an issue: a filing word next to an issue reference.
+#: An issue reference: ``owner/repo#N``, an issue URL, or a bare ``#N``. Each starts at a
+#: word character, so a run of dashes or dots is never tried as one (#616's cost probe).
+_REF = (
+    r"(?:(?<![\w.-])\w[\w.-]*/[\w.-]+#\d+"
+    r"|https?://github\.com/[\w.-]+/[\w.-]+/issues/\d+"
+    r"|(?<![\w/&])#\d+)\b"
+)
+_ISSUE_REF = re.compile(_REF)
+_REFS = rf"{_REF}(?:\s*\([^()\n]{{0,40}}\))?(?:\s*(?:,\s*and|,|and|&)\s*{_REF}(?:\s*\([^()\n]{{0,40}}\))?)*"
+#: What a filed ask may say of itself: at most six words, no comma, no clause.
+_SHORT = r"[\w'`][\w'/.`-]*(?: [\w'`][\w'/.`-]*){0,5}"
+_FILING = (
+    r"(?:filed|opened|tracked|logged|raised)(?:\s+(?:as|in|under|at))?(?:\s+an?)?"
+    r"(?:\s+manual[- ]task)?(?:\s+issues?)?"
+)
+_MARK = r"[\s>*_-]*(?:\d+[.)]\s*)?"
+#: A short label before a colon ("For Thor: filed as o/r#1"): the lead-in a statement's
+#: sentence starts with.
+_LABEL = r"(?:[\w ]{1,30}:\s+)?"
+_SEP = r"\s*(?::|\u2014|\u2013|-)\s*"
+_TAIL = r"(?:\s*\([^()\n]{0,40}\))?\s*\.?\s*"
+#: A unit that is a filing and nothing else (#616): "rotate the key: filed as
+#: manual-task o/r#1", "o/r#1 manual-task: rotate the key", "filed as o/r#1 (the key)".
+_FILED_UNIT = re.compile(
+    rf"(?i){_MARK}{_LABEL}(?:{_SHORT}(?:{_SEP}|\s+))?{_FILING}:?\s*{_REFS}{_TAIL}"
+    rf"|{_MARK}{_REFS}\s*\(?manual[- ]task\)?(?:{_SEP}|\s+){_SHORT}{_TAIL}"
+)
+#: Under a lead-in that says its items are filed: a reference with a short label.
+_CARRIED_UNIT = re.compile(
+    rf"(?i){_MARK}{_REFS}(?:(?:{_SEP}|\s+){_SHORT})?{_TAIL}"
+    rf"|{_MARK}{_SHORT}{_SEP}{_REFS}{_TAIL}"
+)
 _FILED_WORD = re.compile(
-    r"(?i)\b(?:filed|manual[- ]task|tracked\s+(?:in|as|by)|logged\s+as|raised\s+as)\b"
+    r"(?i)\b(?:filed|opened|manual[- ]task|tracked\s+(?:in|as|by)|logged\s+as|raised\s+as)\b"
 )
-_ISSUE_REF = re.compile(
-    r"[\w.-]+/[\w.-]+#\d+\b|/issues/\d+\b"
-    # a bare #N, but not "step #2", "item #3"
-    r"|(?<![\w/])(?<!step )(?<!item )(?<!point )(?<!option )(?<!phase )(?<!round )"
-    r"(?<!line )(?<!row )(?<!part )(?<!case )(?<!no )#\d+\b",
-    re.IGNORECASE,
-)
-#: How far apart a filing word and its issue may be, with no sentence break between.
-_FILED_NEAR = 40
-_SENTENCE_BREAK = re.compile(r"[.;!?](?:\s|$)")
 #: A unit about a pull request, a review or a merge still asks for a reading, filed or not.
 _NOT_FILED = re.compile(r"(?i)\bPRs?\b|pull request|/pull/\d|\breview|\bmerge")
-#: A unit that asks something of its own, or says it is not filed, is never filed.
+#: A unit that asks something of its own, says it is not (yet) filed, or goes on to a
+#: second thing, is never filed: a false ``safe_to_close`` closes live work.
 _STILL_ASKS = re.compile(
     r"(?i)\?|\bplease\b|\byou|\b(?:decide|answer|confirm|choose|reply|respond)"
-    r"|\b(?:blocked|waiting|until|needs?|must|should|cannot|can't|before)\b"
-    r"|\b(?:not|never|yet|no)\b|n't\b"
+    r"|\b(?:blocked|waiting|until|needs?|must|should|cannot|can't|before|then|also)\b"
+    r"|\b(?:not|never|yet|no|nothing|none|without|will|later|soon)\b|\bto be\b"
+    r"|\bgoing to\b|n't\b"
 )
-
-
-def _filed_ref(unit: str) -> bool:
-    """A filing word with an issue reference near it, nothing between them that ends a
-    sentence, in a unit that asks nothing of its own."""
-    if _NOT_FILED.search(unit) or _STILL_ASKS.search(unit):
-        return False
-    refs = [m.span() for m in _ISSUE_REF.finditer(unit)]
-    for word in _FILED_WORD.finditer(unit):
-        for start, end in refs:
-            gap = (
-                unit[word.end() : start]
-                if start >= word.end()
-                else unit[end : word.start()]
-            )
-            if len(gap) <= _FILED_NEAR and not _SENTENCE_BREAK.search(gap):
-                return True
-    return False
 
 
 #: Where one ask ends inside a line: a sentence or a clause after ``;``.
@@ -1038,25 +1043,23 @@ _PARAGRAPH_END = re.compile(r"\n[ \t]*\n|\n[ \t]*#")
 
 
 def _is_a_head(unit: str) -> bool:
-    """A heading, a bold-only line, or a lead-in that says its items are filed.
+    """A ``#`` heading, or a bold-only or colon lead-in that says its items are filed
+    and asks nothing itself.
 
-    A colon alone does not make a lead-in: an ask's span starts after its list marker, so
-    "- approve the deploy:" reaches here as "approve the deploy:", which asks. Only a
-    colon line with a filing word ("Asks for Thor, filed as manual-task issues:") is
-    taken as one; "Two things:" over filed items keeps the session (a cheap error).
+    A colon alone does not make a lead-in: an ask's span starts after its list marker,
+    so "- approve the deploy:" reaches here as "approve the deploy:", which asks; and a
+    bold-only line can be an ask ("**Sign the DPA today**"). "Two things:" over filed
+    items keeps the session (a cheap error).
     """
     text = unit.strip()
     if _ISSUE_REF.search(text):
         return False
-    return (
-        text.startswith("#")
-        or (len(text) > 4 and text.startswith("**") and text.endswith("**"))
-        or (
-            text.strip("*_ ").endswith(":")
-            and bool(_FILED_WORD.search(text))
-            and not _STILL_ASKS.search(text)
-        )
-    )
+    if text.startswith("#"):
+        return True
+    lead_in = (
+        len(text) > 4 and text.startswith("**") and text.endswith("**")
+    ) or text.strip("*_ ").endswith(":")
+    return lead_in and bool(_FILED_WORD.search(text)) and not _STILL_ASKS.search(text)
 
 
 def _all_filed(text: str) -> bool:
@@ -1064,20 +1067,19 @@ def _all_filed(text: str) -> bool:
 
     An ask filed as a ``manual-task`` issue is tracked there (``ol needs-me`` lists it),
     so a session that filed all of its asks needs nothing more from its person. Read per
-    unit (a line, or a sentence or ``;`` clause of one): each must name an issue with a
-    filing word next to it (``filed``, ``manual-task``, ``tracked in``; at most
-    :data:`_FILED_NEAR` characters apart, no sentence ending between), or name one under a
-    lead-in that says so ("Asks for Thor, filed as manual-task issues:"). A unit that asks
-    something of its own (a question mark, "please", "you", "decide", "blocked",
-    "until"...) or says "not", "never", "yet" or "no" is never filed: a false
-    ``safe_to_close`` closes live work, a false ``needs_you`` costs a glance. Headings and such lead-ins ask
-    nothing of their own (:func:`_is_a_head`). A unit naming a pull request or a review is never filed (a PR asks for a
-    reading), and a section with one ask filed and one not still asks. The issue's state
-    is not read (``triage`` never fetches), so an issue closed since still counts as filed.
+    unit (a line, or a sentence or ``;`` clause of one), and each unit must be a filing
+    and nothing else (:data:`_FILED_UNIT`): at most six words of what it is, a filing
+    word (``filed``, ``opened``, ``tracked``; ``manual-task`` right after the issue) and
+    the issues, or, under a lead-in that says its items are filed, an issue with a short
+    label (:data:`_CARRIED_UNIT`). A unit with a comma clause, a question mark, an ask
+    word, a negation ("not", "yet", "nothing", "to be") or a pull request is never filed,
+    and neither is a section with one such unit: a false ``safe_to_close`` closes live
+    work, a false ``needs_you`` costs a glance. The issue's state is not read (``triage``
+    never fetches).
 
     >>> _all_filed("- rotate the key: filed as manual-task o/r#191")
     True
-    >>> _all_filed("Asks, filed as manual-task issues:\\n- o/r#1 rotate\\n- o/r#2 pay")
+    >>> _all_filed("Asks filed as manual-task issues:\\n- o/r#1 rotate\\n- o/r#2 pay")
     True
     >>> _all_filed("- rotate the key: filed as o/r#191\\n- approve the deploy")
     False
@@ -1094,17 +1096,20 @@ def _all_filed(text: str) -> bool:
     """
     carried = found = False
     for line in text.splitlines():
+        if not line.strip():
+            carried = False  # a lead-in carries to its own paragraph only
+            continue
         for unit in _UNIT_END.split(line):
             if not unit.strip():
                 continue
             if _is_a_head(unit):
                 carried = bool(_FILED_WORD.search(unit))
                 continue
-            if _filed_ref(unit) or (
-                carried
-                and _ISSUE_REF.search(unit)
-                and not _NOT_FILED.search(unit)
-                and not _STILL_ASKS.search(unit)
+            if _NOT_FILED.search(unit) or _STILL_ASKS.search(unit):
+                return False
+            shape = _FILED_UNIT if not carried else None
+            if (shape and shape.fullmatch(unit)) or (
+                carried and (_FILED_UNIT.fullmatch(unit) or _CARRIED_UNIT.fullmatch(unit))
             ):
                 found = True
                 continue
@@ -1352,10 +1357,15 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
     asked = _substantive(raw_asked)
     if asked and _opens_with_nothing(asked):
         asked = ""  # "- none for the user yet; ..." answers the field with nothing
+    # Every question filed as an issue, which tracks it (#616). Not a "none": it does not
+    # withdraw older free-text requests below.
+    filed = bool(asked) and _all_filed(asked)
+    if filed:
+        asked = ""
     if not asked and more and not _opens_with_nothing(more):
         asked = _substantive(more)
-    if asked and _all_filed(asked):
-        asked = ""  # every question is filed as an issue, which tracks it (#616)
+        if asked and _all_filed(asked):
+            asked, filed = "", True
     if asked:
         said_at, basis = _written(ledger)
         return Verdict(
@@ -1411,7 +1421,7 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
     # Trade-off, accepted: an older "For Thor" section the session never answered is
     # withdrawn too, guarded only by the state's evidence (which refuses "needs", "the
     # user", "manual" and the like).
-    if requests and raw_asked and not asked and stated:
+    if requests and raw_asked and not asked and not filed and stated:
         newest = _latest_with_content(free)
         requests = [r for r in requests if r.at >= newest]
     if requests:
