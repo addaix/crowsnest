@@ -331,6 +331,9 @@ def test_a_bypass_that_only_this_environment_allows_is_refused_at_add(
 
 def test_against_the_real_whenthen_in_a_scratch_root(tmp_path, monkeypatch):
     whenthen = pytest.importorskip("whenthen")
+    # whenthen locks a job's state with fcntl (0.0.71, whenthen#123): POSIX only, like
+    # the schedulers it drives
+    pytest.importorskip("fcntl")
     import shutil
     from functools import partial
 
