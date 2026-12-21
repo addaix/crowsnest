@@ -25,6 +25,11 @@ crowsnest.lander
       HANDED_KEEP_DAYS
       GROUP_GRACE_S
       PR_FIELDS
+      TICK_RUNNING
+      OVERRUN_GRACE_S
+      RUN_GRACE_S
+      WATCH_EVERY_S
+      LIST_TIMEOUT_S
       CLAIM_SETTLE_S
       REBASES
       CONFLICTS_NOW
@@ -36,6 +41,7 @@ crowsnest.lander
       accepting
       box_name
       checkout_problem
+      descendants
       elsewhere
       end_groups
       enrolled
@@ -57,13 +63,16 @@ crowsnest.lander
       quiet_limit_s
       rebased_tree
       remember_hand_off
+      run_deadline_s
       run_in_group
       send_back
       slug
       stacks_of
+      stop_descendants
       switch
       tick
       tick_budget_s
+      tick_deadline_s
       tooling_problem
       tree_of
       unreadable_depends

@@ -31,13 +31,13 @@ The document (every field optional except `name`):
 
 ### Functions
 
-| [`file_name`](#crowsnest.queues.file_name)(name)                                   | The file a queue's status is kept in.                                        |
-|----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
-| [`line`](#crowsnest.queues.line)(doc)                                         | One line for a person: name, state, what it waits on, counts.                |
-| [`read_all`](#crowsnest.queues.read_all)([name, queues_dir, now])                 | Every queue's document (or only `name`'s), each with `stopped` set, by name. |
-| [`status_dir`](#crowsnest.queues.status_dir)([path])                                | Where the status files live: `path`, else `<data dir>/queues`.               |
-| [`stopped`](#crowsnest.queues.stopped)(doc, \*[, now])                           | True when the queue says it is not running, or its last tick is too old.     |
-| [`write_status`](#crowsnest.queues.write_status)(name, status, \*[, queues_dir, now]) | Write `status` as queue `name`'s document, atomically; the file written.     |
+| [`file_name`](#crowsnest.queues.file_name)(name)                                   | The file a queue's status is kept in.                                                                                                                                                                             |
+|----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`line`](#crowsnest.queues.line)(doc)                                         | One line for a person: name, state, what it waits on, counts.                                                                                                                                                     |
+| [`read_all`](#crowsnest.queues.read_all)([name, queues_dir, now])                 | Every queue's document (or only `name`'s), each with `stopped` set, by name.                                                                                                                                      |
+| [`status_dir`](#crowsnest.queues.status_dir)([path])                                | Where the status files live: `path`, else `<data dir>/queues`.                                                                                                                                                    |
+| [`stopped`](#crowsnest.queues.stopped)(doc, \*[, now])                           | True when the queue says it is not running, its last tick is too old, or a tick still running is past its `deadline` (#645: a lander's tick validating for hours past what its settings allow is hung, not busy). |
+| [`write_status`](#crowsnest.queues.write_status)(name, status, \*[, queues_dir, now]) | Write `status` as queue `name`'s document, atomically; the file written.                                                                                                                                          |
 
 ### crowsnest.queues.STOPPED_AFTER *= 3*
 
@@ -101,7 +101,9 @@ Where the status files live: `path`, else `<data dir>/queues`.
 
 ### crowsnest.queues.stopped(doc, `*`, now=None)
 
-True when the queue says it is not running, or its last tick is too old.
+True when the queue says it is not running, its last tick is too old, or a tick
+still running is past its `deadline` (#645: a lander’s tick validating for hours
+past what its settings allow is hung, not busy).
 
 ```pycon
 >>> stopped({'running': True, 'last_tick': '2026-12-03T10:00:00+00:00', 'interval_s': 600},
@@ -109,6 +111,10 @@ True when the queue says it is not running, or its last tick is too old.
 False
 >>> stopped({'running': True, 'last_tick': '2026-12-03T10:00:00+00:00', 'interval_s': 600},
 ...         now=datetime(2026, 12, 3, 10, 31, tzinfo=timezone.utc))
+True
+>>> stopped({'running': True, 'last_tick': '2026-12-03T10:00:00+00:00', 'interval_s': 60000,
+...          'deadline': '2026-12-03T16:15:00+00:00'},
+...         now=datetime(2026, 12, 3, 16, 16, tzinfo=timezone.utc))
 True
 ```
 

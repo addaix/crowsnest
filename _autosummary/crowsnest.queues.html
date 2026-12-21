@@ -261,7 +261,7 @@ under the data directory, <code class="docutils literal notranslate"><span class
 <td><p>Where the status files live: <code class="docutils literal notranslate"><span class="pre">path</span></code>, else <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/queues</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.queues.stopped" title="crowsnest.queues.stopped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stopped</span></code></a>(doc, *[, now])</p></td>
-<td><p>True when the queue says it is not running, or its last tick is too old.</p></td>
+<td><p>True when the queue says it is not running, its last tick is too old, or a tick still running is past its <code class="docutils literal notranslate"><span class="pre">deadline</span></code> (#645: a lander's tick validating for hours past what its settings allow is hung, not busy).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.queues.write_status" title="crowsnest.queues.write_status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write_status</span></code></a>(name, status, *[, queues_dir, now])</p></td>
 <td><p>Write <code class="docutils literal notranslate"><span class="pre">status</span></code> as queue <code class="docutils literal notranslate"><span class="pre">name</span></code>'s document, atomically; the file written.</p></td>
@@ -345,13 +345,19 @@ others.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.queues.stopped">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.queues.</span></span><span class="sig-name descname"><span class="pre">stopped</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">doc</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/queues.html#stopped"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.queues.stopped" title="Link to this definition">#</a></dt>
-<dd><p>True when the queue says it is not running, or its last tick is too old.</p>
+<dd><p>True when the queue says it is not running, its last tick is too old, or a tick
+still running is past its <code class="docutils literal notranslate"><span class="pre">deadline</span></code> (#645: a lander’s tick validating for hours
+past what its settings allow is hung, not busy).</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">stopped</span><span class="p">({</span><span class="s1">'running'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'last_tick'</span><span class="p">:</span> <span class="s1">'2026-12-03T10:00:00+00:00'</span><span class="p">,</span> <span class="s1">'interval_s'</span><span class="p">:</span> <span class="mi">600</span><span class="p">},</span>
 </span><span data-line="2"><span class="gp">... </span>        <span class="n">now</span><span class="o">=</span><span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">29</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
 </span><span data-line="3"><span class="go">False</span>
 </span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">stopped</span><span class="p">({</span><span class="s1">'running'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'last_tick'</span><span class="p">:</span> <span class="s1">'2026-12-03T10:00:00+00:00'</span><span class="p">,</span> <span class="s1">'interval_s'</span><span class="p">:</span> <span class="mi">600</span><span class="p">},</span>
 </span><span data-line="5"><span class="gp">... </span>        <span class="n">now</span><span class="o">=</span><span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">10</span><span class="p">,</span> <span class="mi">31</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
 </span><span data-line="6"><span class="go">True</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">stopped</span><span class="p">({</span><span class="s1">'running'</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s1">'last_tick'</span><span class="p">:</span> <span class="s1">'2026-12-03T10:00:00+00:00'</span><span class="p">,</span> <span class="s1">'interval_s'</span><span class="p">:</span> <span class="mi">60000</span><span class="p">,</span>
+</span><span data-line="8"><span class="gp">... </span>         <span class="s1">'deadline'</span><span class="p">:</span> <span class="s1">'2026-12-03T16:15:00+00:00'</span><span class="p">},</span>
+</span><span data-line="9"><span class="gp">... </span>        <span class="n">now</span><span class="o">=</span><span class="n">datetime</span><span class="p">(</span><span class="mi">2026</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="mi">16</span><span class="p">,</span> <span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
+</span><span data-line="10"><span class="go">True</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -415,7 +421,7 @@ others.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=77632360"></script>
+      <script src="../_static/documentation_options.js?v=409ba90a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

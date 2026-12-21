@@ -90,6 +90,11 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`HANDED_KEEP_DAYS`](#crowsnest.lander.HANDED_KEEP_DAYS)   | How long a repository this box handed a change to stays in `crowsnest queue` (#674).                                                                                                                                                              |
 | [`GROUP_GRACE_S`](#crowsnest.lander.GROUP_GRACE_S)      | How long a timed-out group has between SIGTERM and SIGKILL.                                                                                                                                                                                       |
 | [`PR_FIELDS`](#crowsnest.lander.PR_FIELDS)          | The PR fields the lander reads.                                                                                                                                                                                                                   |
+| [`TICK_RUNNING`](#crowsnest.lander.TICK_RUNNING)       | its status carries its deadline then (#645).                                                                                                                                                                                                      |
+| [`OVERRUN_GRACE_S`](#crowsnest.lander.OVERRUN_GRACE_S)    | How long a tick's processes have between SIGTERM and SIGKILL when its deadline stops them (#645): a test runner may want a moment to end its own workers.                                                                                         |
+| [`RUN_GRACE_S`](#crowsnest.lander.RUN_GRACE_S)        | Past its own timeout, every attempt counted, how long a gate call may still run before the deadline watcher stops it (#645): its worktree set-up and tear-down.                                                                                   |
+| [`WATCH_EVERY_S`](#crowsnest.lander.WATCH_EVERY_S)      | How often the deadline watcher looks (#645).                                                                                                                                                                                                      |
+| [`LIST_TIMEOUT_S`](#crowsnest.lander.LIST_TIMEOUT_S)     | the watcher holds its lock through a stop, and a stop must end before the tick does.                                                                                                                                                              |
 | [`CLAIM_SETTLE_S`](#crowsnest.lander.CLAIM_SETTLE_S)     | two boxes that read "nobody" in the same minute both claim, and the later write wins.                                                                                                                                                             |
 | [`REBASES`](#crowsnest.lander.REBASES)            | How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592). |
 | [`CONFLICTS_NOW`](#crowsnest.lander.CONFLICTS_NOW)      | The reason [`rebased_tree()`](#crowsnest.lander.rebased_tree) gives when the batch conflicts with the moved base: the one case where the next tick will likely send a change back.                                                   |
@@ -100,6 +105,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 |-----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`box_name`](#crowsnest.lander.box_name)()                                         | This box's short name, as the guard names it.                                                                                                                                                                                                                                                                                         |
 | [`checkout_problem`](#crowsnest.lander.checkout_problem)(checkout)                         | What stops `checkout` from serving a lander, or `''` (#635): it must exist, git must read it, and fetching `origin` must bring every branch, or a pull request's head is never seen (a single-branch clone fetches only its own).                                                                                                     |
+| [`descendants`](#crowsnest.lander.descendants)([pid, ps, timeout])                    | Every process below `pid` (default: this one), as `(pid, process group)`, from one `ps` listing; `None` when it cannot be read (not "none left").                                                                                                                                                                                     |
 | [`elsewhere`](#crowsnest.lander.elsewhere)(forge, settings, \*, host, now)          | Why this box must not tick, or `''` (#635): the heartbeat is within [`other_box_window_s()`](#crowsnest.lander.other_box_window_s) and another box claimed the repository, or no box did (a crowsnest older than #635 ticks it), or this box's claim is older than the heartbeat (some writer that names no box ticked since). |
 | [`end_groups`](#crowsnest.lander.end_groups)(pgids, \*[, grace])                     | End the process groups `pgids`: SIGTERM to all, then SIGKILL to those still there after `grace`.                                                                                                                                                                                                                                      |
 | [`enrolled`](#crowsnest.lander.enrolled)(repo, \*[, forge])                        | Whether `repo`'s switch is on ([`SWITCH_VARIABLE`](#crowsnest.lander.SWITCH_VARIABLE)).                                                                                                                                                                                                                                     |
@@ -121,13 +127,16 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`quiet_limit_s`](#crowsnest.lander.quiet_limit_s)(settings)                            | How long a tick may go without starting or finishing a gate run and still beat: one run with every retry at `timeout_minutes`, plus one `interval_minutes`.                                                                                                                                                                           |
 | [`rebased_tree`](#crowsnest.lander.rebased_tree)(checkout, \*, old, new, heads, ...)   | The tree of the batch `heads` rebased from `old` onto `new`, checked once by `validate`: `(tree, "")`, or `("", why)` when it cannot be landed this run.                                                                                                                                                                              |
 | [`remember_hand_off`](#crowsnest.lander.remember_hand_off)(repo, \*[, path, now])           | Record that a session on this box handed a change to `repo`'s lander, so `crowsnest queue` lists that lander though it never ran here (#674).                                                                                                                                                                                         |
+| [`run_deadline_s`](#crowsnest.lander.run_deadline_s)(settings)                           | The longest one gate call may run (#645): every attempt (`retries + 1`) of every stage (two with a `setup` command, each bounded by `timeout_minutes`), plus [`RUN_GRACE_S`](#crowsnest.lander.RUN_GRACE_S).                                                                                                            |
 | [`run_in_group`](#crowsnest.lander.run_in_group)(argv, \*[, cwd, input, timeout, ...]) | `_run()`, with `argv` in a process group of its own: past `timeout` the whole group is ended (SIGTERM, then SIGKILL), helpers `gh` started included, and [`LanderError`](#crowsnest.lander.LanderError) says so.                                                                                                        |
 | [`send_back`](#crowsnest.lander.send_back)(forge, change, why, \*, tell, repo)      | Take `change` out of the queue, and say why on the PR and to its session.                                                                                                                                                                                                                                                             |
 | [`slug`](#crowsnest.lander.slug)(repo)                                         | A file-system name for `owner/name`.                                                                                                                                                                                                                                                                                                  |
 | [`stacks_of`](#crowsnest.lander.stacks_of)(ready, \*, default)                      | `ready` grouped into stacks, parents first; a change based on a branch that is neither `default` nor a ready change's is left out (it waits for its parent).                                                                                                                                                                          |
+| [`stop_descendants`](#crowsnest.lander.stop_descendants)(\*[, grace, listing])             | Stop every process below this one that leads or sits in a process group of its own (a gate run: mergeset starts each in its own session): SIGTERM to each such group, then SIGKILL to what is still listed after `grace`.                                                                                                             |
 | [`switch`](#crowsnest.lander.switch)(repo, on, \*[, forge, tell])                | Turn `repo`'s lander on or off: one variable on the repository.                                                                                                                                                                                                                                                                       |
 | [`tick`](#crowsnest.lander.tick)(repo, \*[, settings, forge, analyze, ...])    | One pass of the lander over `repo`: collect, validate one batch, land, reply.                                                                                                                                                                                                                                                         |
 | [`tick_budget_s`](#crowsnest.lander.tick_budget_s)(settings)                            | How long one tick may keep starting gate runs: `tick_minutes`, else every evaluation it may spend at `timeout_minutes` each (`max_evaluations + 1` runs), so by default only the load defers a tick.                                                                                                                                  |
+| [`tick_deadline_s`](#crowsnest.lander.tick_deadline_s)(settings)                          | The longest a tick may run by its settings (#645): its budget for starting gate runs ([`tick_budget_s()`](#crowsnest.lander.tick_budget_s)), plus one gate call at its limit ([`run_deadline_s()`](#crowsnest.lander.run_deadline_s): every stage and retry), plus one `interval_minutes`.                     |
 | [`tooling_problem`](#crowsnest.lander.tooling_problem)(\*[, find_spec])                   | What the default analysis lacks, or `''`: mergeset must be importable where crowsnest runs (the `integrate` extra), or every tick fails on import (#635).                                                                                                                                                                             |
 | [`tree_of`](#crowsnest.lander.tree_of)(checkout, ref)                             | The tree object id of `ref` in `checkout`.                                                                                                                                                                                                                                                                                            |
 | [`unreadable_depends`](#crowsnest.lander.unreadable_depends)(body, \*, repo)                 | Why a `Depends-On` line of `body` cannot be read, or `''`.                                                                                                                                                                                                                                                                            |
@@ -386,11 +395,24 @@ not configurable per machine.
 
 The landing strategies [`land_in_order()`](#crowsnest.lander.land_in_order) knows.
 
+### crowsnest.lander.LIST_TIMEOUT_S *= 5.0*
+
+the watcher holds its lock
+through a stop, and a stop must end before the tick does.
+
+* **Type:**
+  How long the stop’s `ps` listing may take (#645)
+
 ### *exception* crowsnest.lander.LanderError
 
 Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
 
 A forge or git call failed in a way the tick must not paper over.
+
+### crowsnest.lander.OVERRUN_GRACE_S *= 10.0*
+
+How long a tick’s processes have between SIGTERM and SIGKILL when its deadline stops
+them (#645): a test runner may want a moment to end its own workers.
 
 ### crowsnest.lander.PR_FIELDS *= 'number,title,url,state,isDraft,headRefName,headRefOid,baseRefName,body,labels,isCrossRepository'*
 
@@ -450,6 +472,12 @@ no change is singled out).
 * **Type:**
   `risk` values a lander table may give (`""`
 
+### crowsnest.lander.RUN_GRACE_S *= 300.0*
+
+Past its own timeout, every attempt counted, how long a gate call may still run
+before the deadline watcher stops it (#645): its worktree set-up and tear-down.
+mergeset kills a run at `timeout_minutes` itself; this catches the run it could not.
+
 ### crowsnest.lander.SENDER *= 'crowsnest lander'*
 
 The sender a told session sees, and the prefix of every comment the lander writes.
@@ -465,12 +493,25 @@ A lander whose last tick is older than this is treated as absent.
 * **Type:**
   The repository variable that is the switch
 
+### crowsnest.lander.TICK_RUNNING *= ('validating',)*
+
+its status carries its
+deadline then (#645). Any other state is published as the tick ends.
+
+* **Type:**
+  The states a tick publishes while it is still running
+
 ### *exception* crowsnest.lander.Unreproducible(change_id, why)
 
 Bases: [`LanderError`](#crowsnest.lander.LanderError)
 
 Landing the tips one squash at a time would not give the validated tree;
 `change_id` is the change at which it goes wrong.
+
+### crowsnest.lander.WATCH_EVERY_S *= 5.0*
+
+How often the deadline watcher looks (#645). While a tick is over, it stops what runs
+again at each look, so a retry started after a stop is stopped too.
 
 ### crowsnest.lander.accepting(repo, `*`, forge=None, now=None)
 
@@ -495,6 +536,21 @@ head is never seen (a single-branch clone fetches only its own).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.lander.descendants(pid=None, `*`, ps=None, timeout=5.0)
+
+Every process below `pid` (default: this one), as `(pid, process group)`,
+from one `ps` listing; `None` when it cannot be read (not “none left”). A process whose parent died
+first was handed to init and is not found.
+
+```pycon
+>>> listing = "1 0 1\n10 1 10\n11 10 10\n12 11 12\n13 12 12\n14 1 14\n"
+>>> descendants(10, ps=lambda: listing)
+[(11, 10), (12, 12), (13, 12)]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)]] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.lander.elsewhere(forge, settings, `*`, host, now)
 
@@ -751,6 +807,22 @@ handing off at once never lose each other’s record.
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### crowsnest.lander.run_deadline_s(settings)
+
+The longest one gate call may run (#645): every attempt (`retries + 1`) of
+every stage (two with a `setup` command, each bounded by `timeout_minutes`),
+plus [`RUN_GRACE_S`](#crowsnest.lander.RUN_GRACE_S).
+
+```pycon
+>>> run_deadline_s(LanderSettings()) / 60
+245.0
+>>> run_deadline_s(LanderSettings(setup="npm ci")) / 60
+485.0
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
 ### crowsnest.lander.run_in_group(argv, `*`, cwd=None, input=None, timeout=60, groups=None)
 
 `_run()`, with `argv` in a process group of its own: past `timeout` the
@@ -794,6 +866,18 @@ neither `default` nor a ready change’s is left out (it waits for its parent).
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Queued`](#crowsnest.lander.Queued)]]
 
+### crowsnest.lander.stop_descendants(\*, grace=10.0, listing=<function descendants>)
+
+Stop every process below this one that leads or sits in a process group of its
+own (a gate run: mergeset starts each in its own session): SIGTERM to each such
+group, then SIGKILL to what is still listed after `grace`. A process in this
+process’s group (the lander’s own `git` and `gh` calls) is never signalled: a
+killed `git merge-tree` reads to mergeset as a conflict, which it keeps. Returns
+the pids it signalled. Nothing without process groups.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`int`](https://docs.python.org/3/builtins/functions.html#int)]
+
 ### crowsnest.lander.switch(repo, on, `*`, forge=None, tell=None)
 
 Turn `repo`’s lander on or off: one variable on the repository.
@@ -804,7 +888,7 @@ waits for a lander that will not come.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.lander.tick(repo, \*, settings=None, forge=None, analyze=None, validate=None, depends=None, tell=None, load=<function \_load>, now=None, state_dir=None, queues_dir=None, dry_run=False, only=(), host=None)
+### crowsnest.lander.tick(repo, \*, settings=None, forge=None, analyze=None, validate=None, depends=None, tell=None, load=<function \_load>, now=None, state_dir=None, queues_dir=None, dry_run=False, only=(), host=None, deadline_s=None, run_s=None, stop=None, watch_every=None)
 
 One pass of the lander over `repo`: collect, validate one batch, land, reply.
 
@@ -826,6 +910,12 @@ tick that is not a dry run refuses (`elsewhere`) while another box carries the
 repository ([`elsewhere()`](#crowsnest.lander.elsewhere); `host` is this box, default [`box_name()`](#crowsnest.lander.box_name)). A dry
 run is never refused for that: it is how a lander is tried on the box it moves to.
 
+A tick has a deadline (#645, `deadline_s`, default [`tick_deadline_s()`](#crowsnest.lander.tick_deadline_s)), which
+the queue status carries as `deadline` while the tick runs, with its `stage`:
+past it the status reads as stopped, and a tick still validating has its processes
+stopped (`stop`, default [`stop_descendants()`](#crowsnest.lander.stop_descendants)) and ends `waiting`, landing
+and sending back nothing (`_Deadline`).
+
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
@@ -842,6 +932,24 @@ and narrowed runs keep no log between ticks).
 840.0
 >>> tick_budget_s(LanderSettings(tick_minutes=45)) / 60
 45.0
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### crowsnest.lander.tick_deadline_s(settings)
+
+The longest a tick may run by its settings (#645): its budget for starting gate
+runs ([`tick_budget_s()`](#crowsnest.lander.tick_budget_s)), plus one gate call at its limit
+([`run_deadline_s()`](#crowsnest.lander.run_deadline_s): every stage and retry), plus one `interval_minutes`. A tick still running past it is hung in some step no
+timeout bounds: `_Deadline` stops its gate runs, and the queue status reads
+as stopped from then ([`crowsnest.queues.stopped()`](crowsnest.queues.html.md#crowsnest.queues.stopped)).
+
+```pycon
+>>> tick_deadline_s(LanderSettings()) / 60
+1100.0
+>>> tick_deadline_s(LanderSettings(tick_minutes=120)) / 60
+380.0
 ```
 
 * **Return type:**
