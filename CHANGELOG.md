@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.381] - 2026-12-21
+
+- ownwork: what a session only looked at is not its own unlanded work ([#693](https://github.com/addaix/crowsnest/pull/693))
+
 ## [0.0.380] - 2026-12-21
 
 - queue: list a lander this box handed off to though it never ran here ([#689](https://github.com/addaix/crowsnest/pull/689))
