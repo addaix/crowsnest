@@ -432,6 +432,16 @@ def test_what_another_session_sends_after_done_leaves_the_done_standing(tmp_path
         "a background job's notice": user(
             notice, at=after[0], origin={"kind": "task-notification"}
         ),
+        "a message queued while it worked": {
+            "type": "attachment",
+            "sessionId": "s1",
+            "timestamp": after[0],
+            "attachment": {"type": "queued_command", "prompt": peer},
+        },
+        "a message as string content": {
+            **user("", at=after[0], isMeta=True, origin={"kind": "peer"}),
+            "message": {"role": "user", "content": peer},
+        },
     }
     for k, (name, record) in enumerate(cases.items()):
         got = _after_done(tmp_path / str(k), record, assistant("Noted.", at=after[1]))
