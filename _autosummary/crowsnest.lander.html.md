@@ -25,8 +25,9 @@ Tick
 
 Landing
 : The best set mergeset verified lands one squash commit per stack tip (a lone change
-  is its own tip), in mergeset’s order; a stack’s lower changes ride in their tip’s
-  commit and are closed with a pointer to it. Before the first merge every
+  is its own tip), in mergeset’s order; a stack lands bottom-up, each of its changes
+  squash-merged through the forge in turn (so every PR reads as merged to `gh` and
+  to anything that waits on it, #649). Before the first merge every
   intermediate tree is computed with `git merge-tree` and the last must equal the
   gated tree; before each merge the default branch, the switch and the PRs are read
   again; after each merge the default branch must have moved by exactly that commit to
@@ -96,6 +97,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`WATCH_EVERY_S`](#crowsnest.lander.WATCH_EVERY_S)      | How often the deadline watcher looks (#645).                                                                                                                                                                                                      |
 | [`LIST_TIMEOUT_S`](#crowsnest.lander.LIST_TIMEOUT_S)     | the watcher holds its lock through a stop, and a stop must end before the tick does.                                                                                                                                                              |
 | [`CLAIM_SETTLE_S`](#crowsnest.lander.CLAIM_SETTLE_S)     | two boxes that read "nobody" in the same minute both claim, and the later write wins.                                                                                                                                                             |
+| [`SQUASH_RETRIES`](#crowsnest.lander.SQUASH_RETRIES)     | How many more times a stack's child the forge refused right after its parent's squash is tried, and how far apart (#649's review: GitHub answers 405 "Base branch was modified" for a moment after a merge moved it).                             |
 | [`REBASES`](#crowsnest.lander.REBASES)            | How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592). |
 | [`CONFLICTS_NOW`](#crowsnest.lander.CONFLICTS_NOW)      | The reason [`rebased_tree()`](#crowsnest.lander.rebased_tree) gives when the batch conflicts with the moved base: the one case where the next tick will likely send a change back.                                                   |
 
@@ -117,6 +119,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`handoff_comment`](#crowsnest.lander.handoff_comment)(\*, session, host, at)             | The comment a hand-off leaves: one line for people, one marker for the lander.                                                                                                                                                                                                                                                        |
 | [`host_stamp`](#crowsnest.lander.host_stamp)(host, at)                               | The [`HOST_VARIABLE`](#crowsnest.lander.HOST_VARIABLE) value: the box, then the time it stamped the heartbeat with, so a heartbeat some other writer stamped is told apart.                                                                                                                                               |
 | [`land_in_order`](#crowsnest.lander.land_in_order)(checkout, forge, \*, default, ...)   | Land `tips` one at a time onto `default`, each as one squash commit.                                                                                                                                                                                                                                                                  |
+| [`landing_order`](#crowsnest.lander.landing_order)(merge, members, by_id)               | The ids to squash-merge, in turn: each of mergeset's `merge` tips, preceded by the members it is stacked on that no earlier entry lands, bottom of the stack first (#649).                                                                                                                                                            |
 | [`located`](#crowsnest.lander.located)(repo, \*[, forge, host, now])              | Where `repo`'s lander runs, read off the repository rather than this box (#654).                                                                                                                                                                                                                                                      |
 | [`merge_tree`](#crowsnest.lander.merge_tree)(checkout, ours, theirs)                 | The tree of merging `theirs` into `ours` (what a squash merge commits), or `None` when they conflict.                                                                                                                                                                                                                                 |
 | [`other_box_window_s`](#crowsnest.lander.other_box_window_s)(settings)                       | How recent another box's heartbeat must be for a tick here to refuse: two of its intervals, and never less than three heartbeats of a running gate plus two forge calls, so one missed beat (a stamp that failed) never opens the door.                                                                                               |
@@ -482,6 +485,12 @@ mergeset kills a run at `timeout_minutes` itself; this catches the run it could 
 
 The sender a told session sees, and the prefix of every comment the lander writes.
 
+### crowsnest.lander.SQUASH_RETRIES *= 2*
+
+How many more times a stack’s child the forge refused right after its parent’s
+squash is tried, and how far apart (#649’s review: GitHub answers 405 “Base branch
+was modified” for a moment after a merge moved it).
+
 ### crowsnest.lander.STALE_AFTER_HOURS *= 3.0*
 
 A lander whose last tick is older than this is treated as absent.
@@ -653,7 +662,7 @@ with, so a heartbeat some other writer stamped is told apart.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.lander.land_in_order(checkout, forge, `*`, default, base_sha, tips, gated_tree, landing='squash', still_ok=None, fetch=None)
+### crowsnest.lander.land_in_order(checkout, forge, \*, default, base_sha, tips, gated_tree, landing='squash', still_ok=None, fetch=None, sleep=<built-in function sleep>)
 
 Land `tips` one at a time onto `default`, each as one squash commit.
 
@@ -663,6 +672,13 @@ Before each merge the default branch must still be the previous tip and
 exactly one commit to exactly the expected tree. Anything else stops there, and so
 does a merge the forge refuses (its message is in `refused`, keyed by id).
 
+A stack’s child the forge refuses right after its parent landed in this run is
+tried [`SQUASH_RETRIES`](#crowsnest.lander.SQUASH_RETRIES) more times, `SQUASH_RETRY_S` apart, and then
+`held` (`{id: message}`), never `refused`: the forge may only be catching up
+with the moved base, and the next tick lands it (#649). After every refusal it reads
+the default branch and the change again: one that a timed-out try merged counts as
+landed, and a base that moved otherwise, or cannot be read, holds it at once.
+
 Returns `{"landed": [(id, sha)], "halted": str, "refused": {id: message},
 "unreproducible": id, "moved_to": sha}` (`unreproducible` only when nothing was
 merged because the squash sequence would not give the validated tree, `moved_to`
@@ -671,6 +687,26 @@ once a merge may have happened, so the caller always replies for what landed.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.lander.landing_order(merge, members, by_id)
+
+The ids to squash-merge, in turn: each of mergeset’s `merge` tips, preceded by
+the members it is stacked on that no earlier entry lands, bottom of the stack first
+(#649). A member is never listed twice.
+
+```pycon
+>>> class Q:
+...     def __init__(self, id, branch, base):
+...         self.id, self.branch, self.base = id, branch, base
+>>> ms = [Q("#1", "p", "main"), Q("#2", "c", "p"), Q("#3", "g", "c"), Q("#4", "x", "main")]
+>>> landing_order(["#3", "#4"], ms, {m.id: m for m in ms})
+['#1', '#2', '#3', '#4']
+>>> landing_order(["#1", "#2"], ms, {m.id: m for m in ms})
+['#1', '#2']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### crowsnest.lander.located(repo, `*`, forge=None, host=None, now=None)
 

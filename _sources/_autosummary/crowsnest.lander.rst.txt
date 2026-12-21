@@ -31,6 +31,7 @@ crowsnest.lander
       WATCH_EVERY_S
       LIST_TIMEOUT_S
       CLAIM_SETTLE_S
+      SQUASH_RETRIES
       REBASES
       CONFLICTS_NOW
    
@@ -53,6 +54,7 @@ crowsnest.lander
       handoff_comment
       host_stamp
       land_in_order
+      landing_order
       located
       merge_tree
       other_box_window_s
