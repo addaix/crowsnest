@@ -1740,8 +1740,13 @@ def land_in_order(
             now_at = git(checkout, "rev-parse", f"origin/{default}")
             if now_at != tip:
                 line = git(checkout, "rev-list", "--parents", "-n", "1", now_at)
-                if line.split()[1:] == [tip] and tree_of(checkout, now_at) == tree:
-                    return "merged"
+                said = git(checkout, "log", "-1", "--format=%s", now_at)
+                if (
+                    line.split()[1:] == [tip]
+                    and tree_of(checkout, now_at) == tree
+                    and said == f"{member.title} (#{member.number})"
+                ):
+                    return "merged"  # its squash: its subject, its tree, on the tip
                 return now_at
             state = str(forge.pr(member.number).get("state") or "").upper()
         except Exception:  # noqa: BLE001 -- any failure to read is no licence to squash
@@ -1820,7 +1825,8 @@ def land_in_order(
                 f"after {member.id}, the default branch was unreadable: {exc}"
             )
             return result
-        result["landed"].append((member.id, new_tip))
+        # a merge the forge reported that the branch does not show yet names no commit
+        result["landed"].append((member.id, "" if new_tip == tip else new_tip))
         landed_branches.add(member.branch)
         if not moved_right:
             result["halted"] = (

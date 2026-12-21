@@ -2043,3 +2043,26 @@ def test_a_change_that_cannot_be_read_after_a_refusal_is_held(
     out, _ = run_tick(world, forge, tmp_path)
     assert forge.squashed == [1] and [h["id"] for h in out["held"]] == ["#2"]
     assert "**Landed**" in forge.said(1)
+
+
+def test_a_push_with_the_childs_tree_is_not_taken_for_its_merge(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    forge.refuse[2] = "405 Base branch was modified"
+    pushed = []
+
+    def same_tree(number):
+        if number == 2 and not pushed:
+            pushed.append(number)
+            main = world.main()
+            tree = sh(world.origin, "rev-parse", f"{forge.prs[2]['headRefOid']}^{{tree}}")
+            commit = sh(world.origin, "commit-tree", tree, "-p", main, "-m", "a push")
+            sh(world.origin, "update-ref", "refs/heads/main", commit, main)
+
+    forge.before_squash = same_tree
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.prs[2]["state"] == "OPEN" and [h["id"] for h in out["held"]] == ["#2"]
+    assert "**Landed**" not in forge.said(2)
