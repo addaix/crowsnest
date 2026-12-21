@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.380] - 2026-12-21
+
+- queue: list a lander this box handed off to though it never ran here ([#689](https://github.com/addaix/crowsnest/pull/689))
+
 ## [0.0.379] - 2026-12-21
 
 - vanished: a silent guard still compares; a reused pid is not its session ([#688](https://github.com/addaix/crowsnest/pull/688))
