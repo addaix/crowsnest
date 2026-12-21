@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.386] - 2026-12-21
+
+- tell: a --home typo is refused, a [[homes]] name reads that home ([#700](https://github.com/addaix/crowsnest/pull/700))
+
 ## [0.0.385] - 2026-12-21
 
 - ownwork: another session's dirt in a shared file is not this session's unlanded work ([#699](https://github.com/addaix/crowsnest/pull/699))
