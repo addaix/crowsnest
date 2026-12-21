@@ -1696,7 +1696,9 @@ def land_in_order(
     A stack's child the forge refuses right after its parent landed in this run is
     tried :data:`SQUASH_RETRIES` more times, :data:`SQUASH_RETRY_S` apart, and then
     ``held`` (``{id: message}``), never ``refused``: the forge may only be catching up
-    with the moved base, and the next tick lands it (#649).
+    with the moved base, and the next tick lands it (#649). After every refusal it reads
+    the default branch and the change again: one that a timed-out try merged counts as
+    landed, and a base that moved otherwise, or cannot be read, holds it at once.
 
     Returns ``{"landed": [(id, sha)], "halted": str, "refused": {id: message},
     "unreproducible": id, "moved_to": sha}`` (``unreproducible`` only when nothing was
@@ -1726,20 +1728,25 @@ def land_in_order(
     tip = base_sha
     landed_branches: set[str] = set()
 
-    def _before_retry(member: Queued) -> str:
-        """Before squashing ``member`` again: ``"merged"`` when a try that seemed to
-        fail merged it (a timeout after the forge acted), the default branch's new head
-        when it moved from ``tip`` (a "Base branch was modified" that was someone's
-        push), ``"unreadable"`` when either cannot be read (nothing is squashed blind),
-        else ``""``."""
+    def _after_refusal(member: Queued, tree: str) -> str:
+        """After the forge refused ``member``: ``"merged"`` when a try that seemed to
+        fail merged it after all (a timeout after the forge acted: the default branch is
+        one commit on ``tip`` with ``tree``, or the change reads merged), the default
+        branch's new head when it moved otherwise (a "Base branch was modified" that was
+        someone's push), ``"unreadable"`` when either cannot be read (nothing is squashed
+        blind), else ``""``."""
         try:
-            if str(forge.pr(member.number).get("state") or "").upper() == "MERGED":
-                return "merged"
             fetch()
             now_at = git(checkout, "rev-parse", f"origin/{default}")
-        except LanderError:
+            if now_at != tip:
+                line = git(checkout, "rev-list", "--parents", "-n", "1", now_at)
+                if line.split()[1:] == [tip] and tree_of(checkout, now_at) == tree:
+                    return "merged"
+                return now_at
+            state = str(forge.pr(member.number).get("state") or "").upper()
+        except Exception:  # noqa: BLE001 -- any failure to read is no licence to squash
             return "unreadable"
-        return "" if now_at == tip else now_at
+        return "merged" if state == "MERGED" else ""
 
     for member, tree in zip(tips, trees):
         try:
@@ -1774,35 +1781,33 @@ def land_in_order(
                 )
                 break
             except LanderError as exc:
-                if attempt < SQUASH_RETRIES and after_parent:
-                    sleep(SQUASH_RETRY_S)
-                    again = _before_retry(member)
-                    if again == "merged":
-                        break  # an earlier try did merge it: checked below as landed
-                    if again:
-                        # the base moved under it: never squash onto a base nobody
-                        # validated; it waits for the next tick
-                        result["held"] = {member.id: str(exc)}
-                        if again == "unreadable":
-                            result["halted"] = (
-                                f"{member.id} or the default branch could not be read "
-                                "again before a retry: stopped landing"
-                            )
-                        else:
-                            result["moved_to"] = again
-                            result["halted"] = (
-                                f"the default branch moved to {again[:8]} while "
-                                f"{member.id} was retried: stopped landing"
-                            )
-                        return result
-                    continue
-                if after_parent:
-                    # its parent is in: it waits for the next tick, never sent back on
-                    # a refusal that may be the forge catching up
-                    result["held"] = {member.id: str(exc)}
-                else:
+                if not after_parent:
                     result["refused"][member.id] = str(exc)
-                result["halted"] = f"the forge refused to merge {member.id}"
+                    result["halted"] = f"the forge refused to merge {member.id}"
+                    return result
+                sleep(SQUASH_RETRY_S)
+                again = _after_refusal(member, tree)
+                if again == "merged":
+                    break  # a try did merge it: checked below as landed
+                if not again and attempt < SQUASH_RETRIES:
+                    continue
+                # its parent is in: it waits for the next tick, never sent back on a
+                # refusal that may be the forge catching up, and never squashed onto a
+                # base nobody validated
+                result["held"] = {member.id: str(exc)}
+                if again == "unreadable":
+                    result["halted"] = (
+                        f"{member.id} or the default branch could not be read again "
+                        "after the forge refused it: stopped landing"
+                    )
+                elif again:
+                    result["moved_to"] = again
+                    result["halted"] = (
+                        f"the default branch moved to {again[:8]} while {member.id} "
+                        "was retried: stopped landing"
+                    )
+                else:
+                    result["halted"] = f"the forge refused to merge {member.id}"
                 return result
         try:
             fetch()

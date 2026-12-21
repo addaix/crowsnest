@@ -1969,3 +1969,77 @@ def test_a_retry_after_a_try_that_merged_counts_it_landed(world, tmp_path, monke
     assert out["state"] == "landed", out
     assert forge.squashed == [1, 2] and not out["held"] and not out["sent_back"]
     assert "**Landed**" in forge.said(2)
+
+
+def test_the_last_try_that_merged_after_a_timeout_counts_it_landed(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    real = forge.squash
+    tries = []
+
+    def late(number, **kw):
+        if number != 2:
+            return real(number, **kw)
+        tries.append(number)
+        if len(tries) <= lander.SQUASH_RETRIES:
+            raise lander.LanderError("405 Base branch was modified")
+        real(number, **kw)  # the last try merges, then times out
+        raise lander.LanderError("timed out")
+
+    forge.squash = late
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed", out
+    assert forge.squashed == [1, 2] and not out["held"]
+    assert "**Landed**" in forge.said(2)
+
+
+def test_a_merge_seen_on_the_branch_before_the_change_reads_merged(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    real = forge.squash
+    listed = forge.pr
+
+    def timed_out(number, **kw):
+        if number == 2 and forge.prs[2]["state"] == "OPEN":
+            real(number, **kw)
+            raise lander.LanderError("timed out")
+        return real(number, **kw)
+
+    def lagging(number):
+        got = listed(number)
+        return {**got, "state": "OPEN"} if number == 2 else got
+
+    forge.squash = timed_out
+    forge.pr = lagging
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "landed", out
+    assert forge.squashed == [1, 2] and not out["held"]
+
+
+def test_a_change_that_cannot_be_read_after_a_refusal_is_held(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    forge.refuse[2] = "405 Base branch was modified"
+    listed = forge.pr
+
+    refused = []
+
+    def broken(number):
+        if number == 2 and refused:
+            raise ValueError("not JSON")
+        return listed(number)
+
+    forge.before_squash = lambda number: refused.append(number) if number == 2 else None
+    forge.pr = broken
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [1] and [h["id"] for h in out["held"]] == ["#2"]
+    assert "**Landed**" in forge.said(1)
