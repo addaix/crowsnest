@@ -86,3 +86,31 @@ def test_a_request_not_wholly_filed_still_needs_the_person(free):
 def test_an_open_questions_field_with_a_real_question_still_asks():
     oq = "- rotate the key: filed as o/r#191\n- which backend do you want?"
     assert _group(state=DONE, open_questions=oq) == "needs_you"
+
+
+# round 1 of review
+
+
+@pytest.mark.parametrize(
+    "free",
+    [
+        "For Thor: filed o/r#5 as a bug, please decide the rollout.\n",
+        "For Thor: filed o/r#5 — should I delete prod o/r#5?\n",
+        "For Thor: I filed o/r#5 but cannot continue until you answer.\n",
+        "For Thor: waiting on your answer in o/r#5 (filed as manual-task).\n",
+        "For Thor: answer my question at https://github.com/o/r/issues/5#issuecomment-1 (filed)\n",
+        "For Thor: not filed as manual-task, o/r#5 is unrelated: rotate the key yourself.\n",
+        "For Thor: rotate the key, o/r#5 (not filed yet).\n",
+        "For Thor: step #2 is filed: rotate the key on the server.\n",
+        "For Thor: tracked in #12, merge it.\n",
+        "For Thor: filed this morning; the deploy of o/r#5 is the next thing to run.\n",
+        "Filed as manual-task: o/r#1\n- also approve the spend\n",
+    ],
+)
+def test_round_one_asks_that_are_not_filed_still_need_the_person(free):
+    assert _group(free, state=DONE) == "needs_you"
+
+
+def test_an_open_questions_line_blocked_on_a_filed_issue_still_asks():
+    oq = "- blocked: I filed o/r#5 but need your answer"
+    assert _group(state=DONE, open_questions=oq) == "needs_you"

@@ -989,15 +989,52 @@ class _Request(NamedTuple):
     opens_a_section: bool  # a lead-in (`_is_a_lead_in`) or a heading naming a request
 
 
-#: A line that hands its ask to an issue: a filing word and an issue reference in it.
+#: A unit that hands its ask to an issue: a filing word next to an issue reference.
 _FILED_WORD = re.compile(
     r"(?i)\b(?:filed|manual[- ]task|tracked\s+(?:in|as|by)|logged\s+as|raised\s+as)\b"
 )
-_ISSUE_REF = re.compile(r"(?:[\w.-]+/[\w.-]+)?#\d+\b|/issues/\d+\b")
-#: A line about a pull request or a review still asks for a reading, filed or not.
-_NOT_FILED = re.compile(r"(?i)\bPRs?\b|pull request|/pull/\d|\breview")
+_ISSUE_REF = re.compile(
+    r"[\w.-]+/[\w.-]+#\d+\b|/issues/\d+\b"
+    # a bare #N, but not "step #2", "item #3"
+    r"|(?<![\w/])(?<!step )(?<!item )(?<!point )(?<!option )(?<!phase )(?<!round )"
+    r"(?<!line )(?<!row )(?<!part )(?<!case )(?<!no )#\d+\b",
+    re.IGNORECASE,
+)
+#: How far apart a filing word and its issue may be, with no sentence break between.
+_FILED_NEAR = 40
+_SENTENCE_BREAK = re.compile(r"[.;!?](?:\s|$)")
+#: A unit about a pull request, a review or a merge still asks for a reading, filed or not.
+_NOT_FILED = re.compile(r"(?i)\bPRs?\b|pull request|/pull/\d|\breview|\bmerge")
+#: A unit that asks something of its own, or says it is not filed, is never filed.
+_STILL_ASKS = re.compile(
+    r"(?i)\?|\bplease\b|\byou|\b(?:decide|answer|confirm|choose|reply|respond)"
+    r"|\b(?:blocked|waiting|until|needs?|must|should|cannot|can't|before)\b"
+    r"|\b(?:not|never|yet|no)\b|n't\b"
+)
+
+
+def _filed_ref(unit: str) -> bool:
+    """A filing word with an issue reference near it, nothing between them that ends a
+    sentence, in a unit that asks nothing of its own."""
+    if _NOT_FILED.search(unit) or _STILL_ASKS.search(unit):
+        return False
+    refs = [m.span() for m in _ISSUE_REF.finditer(unit)]
+    for word in _FILED_WORD.finditer(unit):
+        for start, end in refs:
+            gap = (
+                unit[word.end() : start]
+                if start >= word.end()
+                else unit[end : word.start()]
+            )
+            if len(gap) <= _FILED_NEAR and not _SENTENCE_BREAK.search(gap):
+                return True
+    return False
+
+
 #: Where one ask ends inside a line: a sentence or a clause after ``;``.
 _UNIT_END = re.compile(r"(?<=[.;!?])\s+")
+#: Where an ask's paragraph ends for :func:`_all_filed`: a blank line or a heading.
+_PARAGRAPH_END = re.compile(r"\n[ \t]*\n|\n[ \t]*#")
 
 
 def _is_a_head(unit: str) -> bool:
@@ -1014,7 +1051,11 @@ def _is_a_head(unit: str) -> bool:
     return (
         text.startswith("#")
         or (len(text) > 4 and text.startswith("**") and text.endswith("**"))
-        or (text.strip("*_ ").endswith(":") and bool(_FILED_WORD.search(text)))
+        or (
+            text.strip("*_ ").endswith(":")
+            and bool(_FILED_WORD.search(text))
+            and not _STILL_ASKS.search(text)
+        )
     )
 
 
@@ -1023,9 +1064,13 @@ def _all_filed(text: str) -> bool:
 
     An ask filed as a ``manual-task`` issue is tracked there (``ol needs-me`` lists it),
     so a session that filed all of its asks needs nothing more from its person. Read per
-    unit (a line, or a sentence or ``;`` clause of one): each must name an issue and say it
-    is filed (``filed``, ``manual-task``, ``tracked in``), or sit under a lead-in that says
-    so ("Asks for Thor, filed as manual-task issues:"). Headings and such lead-ins ask
+    unit (a line, or a sentence or ``;`` clause of one): each must name an issue with a
+    filing word next to it (``filed``, ``manual-task``, ``tracked in``; at most
+    :data:`_FILED_NEAR` characters apart, no sentence ending between), or name one under a
+    lead-in that says so ("Asks for Thor, filed as manual-task issues:"). A unit that asks
+    something of its own (a question mark, "please", "you", "decide", "blocked",
+    "until"...) or says "not", "never", "yet" or "no" is never filed: a false
+    ``safe_to_close`` closes live work, a false ``needs_you`` costs a glance. Headings and such lead-ins ask
     nothing of their own (:func:`_is_a_head`). A unit naming a pull request or a review is never filed (a PR asks for a
     reading), and a section with one ask filed and one not still asks. The issue's state
     is not read (``triage`` never fetches), so an issue closed since still counts as filed.
@@ -1040,6 +1085,10 @@ def _all_filed(text: str) -> bool:
     False
     >>> _all_filed("filed PR #12 for you to review")
     False
+    >>> _all_filed("filed o/r#5 as a bug, please decide the rollout")
+    False
+    >>> _all_filed("step #2 is filed: rotate the key")
+    False
     >>> _all_filed("## For Thor")
     False
     """
@@ -1051,14 +1100,25 @@ def _all_filed(text: str) -> bool:
             if _is_a_head(unit):
                 carried = bool(_FILED_WORD.search(unit))
                 continue
-            if (
-                _NOT_FILED.search(unit)
-                or not _ISSUE_REF.search(unit)
-                or not (carried or _FILED_WORD.search(unit))
+            if _filed_ref(unit) or (
+                carried
+                and _ISSUE_REF.search(unit)
+                and not _NOT_FILED.search(unit)
+                and not _STILL_ASKS.search(unit)
             ):
-                return False
-            found = True
+                found = True
+                continue
+            return False
     return found
+
+
+def _ask_reach(free: str, span: tuple[int, int]) -> int:
+    """The end of an ask's span, or of the paragraph it starts in (to a blank line or a
+    heading, list items included: :func:`_block_end` stops at them) when that runs
+    further: a list under a filed statement ("Filed as manual-task: o/r#1" over "- also approve X")
+    is read with it, though only the statement formed a request."""
+    found = _PARAGRAPH_END.search(free, span[0])
+    return max(span[1], found.start() if found else len(free))
 
 
 def _requests(page: _Page, owner: str) -> list[_Request]:
@@ -1094,7 +1154,7 @@ def _requests(page: _Page, owner: str) -> list[_Request]:
                 _substantive(wanted)
                 and not _opens_with_nothing(wanted)
                 and not _is_a_real_all_clear(wanted)
-                and not _all_filed(free[span[0] : span[1]])
+                and not _all_filed(free[span[0] : _ask_reach(free, span)])
             ):
                 # `end`, not `start`: a heading pattern may begin on the blank lines
                 # above its own line, which belong to the section before.
