@@ -989,6 +989,78 @@ class _Request(NamedTuple):
     opens_a_section: bool  # a lead-in (`_is_a_lead_in`) or a heading naming a request
 
 
+#: A line that hands its ask to an issue: a filing word and an issue reference in it.
+_FILED_WORD = re.compile(
+    r"(?i)\b(?:filed|manual[- ]task|tracked\s+(?:in|as|by)|logged\s+as|raised\s+as)\b"
+)
+_ISSUE_REF = re.compile(r"(?:[\w.-]+/[\w.-]+)?#\d+\b|/issues/\d+\b")
+#: A line about a pull request or a review still asks for a reading, filed or not.
+_NOT_FILED = re.compile(r"(?i)\bPRs?\b|pull request|/pull/\d|\breview")
+#: Where one ask ends inside a line: a sentence or a clause after ``;``.
+_UNIT_END = re.compile(r"(?<=[.;!?])\s+")
+
+
+def _is_a_head(unit: str) -> bool:
+    """A heading, a bold-only line, or a lead-in that says its items are filed.
+
+    A colon alone does not make a lead-in: an ask's span starts after its list marker, so
+    "- approve the deploy:" reaches here as "approve the deploy:", which asks. Only a
+    colon line with a filing word ("Asks for Thor, filed as manual-task issues:") is
+    taken as one; "Two things:" over filed items keeps the session (a cheap error).
+    """
+    text = unit.strip()
+    if _ISSUE_REF.search(text):
+        return False
+    return (
+        text.startswith("#")
+        or (len(text) > 4 and text.startswith("**") and text.endswith("**"))
+        or (text.strip("*_ ").endswith(":") and bool(_FILED_WORD.search(text)))
+    )
+
+
+def _all_filed(text: str) -> bool:
+    """Every ask in ``text`` is handed to an issue the session filed (#616).
+
+    An ask filed as a ``manual-task`` issue is tracked there (``ol needs-me`` lists it),
+    so a session that filed all of its asks needs nothing more from its person. Read per
+    unit (a line, or a sentence or ``;`` clause of one): each must name an issue and say it
+    is filed (``filed``, ``manual-task``, ``tracked in``), or sit under a lead-in that says
+    so ("Asks for Thor, filed as manual-task issues:"). Headings and such lead-ins ask
+    nothing of their own (:func:`_is_a_head`). A unit naming a pull request or a review is never filed (a PR asks for a
+    reading), and a section with one ask filed and one not still asks. The issue's state
+    is not read (``triage`` never fetches), so an issue closed since still counts as filed.
+
+    >>> _all_filed("- rotate the key: filed as manual-task o/r#191")
+    True
+    >>> _all_filed("Asks, filed as manual-task issues:\\n- o/r#1 rotate\\n- o/r#2 pay")
+    True
+    >>> _all_filed("- rotate the key: filed as o/r#191\\n- approve the deploy")
+    False
+    >>> _all_filed("I filed o/r#5 for the key. Also approve the deploy.")
+    False
+    >>> _all_filed("filed PR #12 for you to review")
+    False
+    >>> _all_filed("## For Thor")
+    False
+    """
+    carried = found = False
+    for line in text.splitlines():
+        for unit in _UNIT_END.split(line):
+            if not unit.strip():
+                continue
+            if _is_a_head(unit):
+                carried = bool(_FILED_WORD.search(unit))
+                continue
+            if (
+                _NOT_FILED.search(unit)
+                or not _ISSUE_REF.search(unit)
+                or not (carried or _FILED_WORD.search(unit))
+            ):
+                return False
+            found = True
+    return found
+
+
 def _requests(page: _Page, owner: str) -> list[_Request]:
     """Every request for a person in the free part: lead-ins first, then statements, each
     in file order -- the order the reason is chosen by.
@@ -1022,6 +1094,7 @@ def _requests(page: _Page, owner: str) -> list[_Request]:
                 _substantive(wanted)
                 and not _opens_with_nothing(wanted)
                 and not _is_a_real_all_clear(wanted)
+                and not _all_filed(free[span[0] : span[1]])
             ):
                 # `end`, not `start`: a heading pattern may begin on the blank lines
                 # above its own line, which belong to the section before.
@@ -1221,6 +1294,8 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
         asked = ""  # "- none for the user yet; ..." answers the field with nothing
     if not asked and more and not _opens_with_nothing(more):
         asked = _substantive(more)
+    if asked and _all_filed(asked):
+        asked = ""  # every question is filed as an issue, which tracks it (#616)
     if asked:
         said_at, basis = _written(ledger)
         return Verdict(
