@@ -194,6 +194,19 @@ def test_a_checkout_it_cloned_into_an_untracked_folder_by_relative_paths_keeps_i
     assert _found(work, repo)
 
 
+def test_a_repository_a_script_made_in_an_untracked_folder_keeps_it(repo, tmp_path):
+    """Round 3 of #615: a script that names no folder made a repository with commits
+    nothing else judges; only linked worktrees (a ``.git`` file) are another's."""
+    _, folder = _worktree_folder(repo, tmp_path)
+    made = folder / "newproj"
+    _git("init", "-q", "-b", "main", str(made), cwd=tmp_path)
+    (made / "m.py").write_text("m")
+    _git("add", ".", cwd=made)
+    _git("commit", "-qm", "m", cwd=made)
+    work = _work(tmp_path, _tool("Bash", command="python scaffold.py"), cwd=repo)
+    assert _found(work, repo)
+
+
 def test_a_new_folder_it_filled_keeps_it(repo, tmp_path):
     (repo / "pkg").mkdir()
     (repo / "pkg" / "m.py").write_text("x")

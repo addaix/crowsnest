@@ -855,8 +855,11 @@ class OwnWork:
         return False
 
     def writes_inside(self, folders: Iterable[str]) -> bool:
-        """Did a writing command name a path at or below one of ``folders``?"""
+        """Did its edits, or a writing command, name a path at or below one of
+        ``folders``?"""
         folders = list(folders)
+        if any(_under(w, f) for w in self.written for f in folders):
+            return True
         for cmd in self.commands:
             for line, here, _ in cmd.line_cwds:
                 if WRITE_VERB.search(line) and any(
@@ -1420,6 +1423,9 @@ def _owns_a_file_in(run, work: OwnWork, folder: str, wt: str) -> bool:
         for raw in entries
         if raw.endswith("/")
     ]
+    if any(os.path.isdir(os.path.join(n, ".git")) for n in nested):
+        return True  # a repository of its own, which nothing else may judge (a script
+        # or a `make` can make one); only linked worktrees (a `.git` file) are skipped
     if work.writes_inside(nested):
         return True  # it wrote in one of them, maybe by a path no folder of it records
     files = [
