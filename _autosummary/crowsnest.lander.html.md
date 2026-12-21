@@ -87,6 +87,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`LANDINGS`](#crowsnest.lander.LANDINGS)           | The landing strategies [`land_in_order()`](#crowsnest.lander.land_in_order) knows.                                                                                                                                                    |
 | [`RISKS`](#crowsnest.lander.RISKS)              | no change is singled out).                                                                                                                                                                                                                        |
 | [`KEEP_BRANCHES`](#crowsnest.lander.KEEP_BRANCHES)      | Branch names never deleted after a landing, whatever a PR's head is called.                                                                                                                                                                       |
+| [`HANDED_KEEP_DAYS`](#crowsnest.lander.HANDED_KEEP_DAYS)   | How long a repository this box handed a change to stays in `crowsnest queue` (#674).                                                                                                                                                              |
 | [`GROUP_GRACE_S`](#crowsnest.lander.GROUP_GRACE_S)      | How long a timed-out group has between SIGTERM and SIGKILL.                                                                                                                                                                                       |
 | [`PR_FIELDS`](#crowsnest.lander.PR_FIELDS)          | The PR fields the lander reads.                                                                                                                                                                                                                   |
 | [`CLAIM_SETTLE_S`](#crowsnest.lander.CLAIM_SETTLE_S)     | two boxes that read "nobody" in the same minute both claim, and the later write wins.                                                                                                                                                             |
@@ -106,6 +107,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`failure_line`](#crowsnest.lander.failure_line)(tail)                                 | The line of a validation's output that says what failed: the first that starts with `FAIL` (or a test runner's cross), else the last that is not a package manager's warning; `''` when there is none.                                                                                                                                |
 | [`git`](#crowsnest.lander.git)(checkout, \*args)                              | `git -C checkout args`, stdout stripped; [`LanderError`](#crowsnest.lander.LanderError) on failure.                                                                                                                                                                                                                     |
 | [`hand_off`](#crowsnest.lander.hand_off)(number, repo, \*[, forge, session, ...])  | Hand PR `number` of `repo` to the lander; `{"queued", "why", ...}`.                                                                                                                                                                                                                                                                   |
+| [`handed_repos`](#crowsnest.lander.handed_repos)(\*[, path, now])                      | The repositories this box handed a change to within [`HANDED_KEEP_DAYS`](#crowsnest.lander.HANDED_KEEP_DAYS).                                                                                                                                                                                                                |
 | [`handoff_comment`](#crowsnest.lander.handoff_comment)(\*, session, host, at)             | The comment a hand-off leaves: one line for people, one marker for the lander.                                                                                                                                                                                                                                                        |
 | [`host_stamp`](#crowsnest.lander.host_stamp)(host, at)                               | The [`HOST_VARIABLE`](#crowsnest.lander.HOST_VARIABLE) value: the box, then the time it stamped the heartbeat with, so a heartbeat some other writer stamped is told apart.                                                                                                                                               |
 | [`land_in_order`](#crowsnest.lander.land_in_order)(checkout, forge, \*, default, ...)   | Land `tips` one at a time onto `default`, each as one squash commit.                                                                                                                                                                                                                                                                  |
@@ -118,6 +120,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`queue_name`](#crowsnest.lander.queue_name)(repo)                                   | The repository's name in `crowsnest queue`.                                                                                                                                                                                                                                                                                           |
 | [`quiet_limit_s`](#crowsnest.lander.quiet_limit_s)(settings)                            | How long a tick may go without starting or finishing a gate run and still beat: one run with every retry at `timeout_minutes`, plus one `interval_minutes`.                                                                                                                                                                           |
 | [`rebased_tree`](#crowsnest.lander.rebased_tree)(checkout, \*, old, new, heads, ...)   | The tree of the batch `heads` rebased from `old` onto `new`, checked once by `validate`: `(tree, "")`, or `("", why)` when it cannot be landed this run.                                                                                                                                                                              |
+| [`remember_hand_off`](#crowsnest.lander.remember_hand_off)(repo, \*[, path, now])           | Record that a session on this box handed a change to `repo`'s lander, so `crowsnest queue` lists that lander though it never ran here (#674).                                                                                                                                                                                         |
 | [`run_in_group`](#crowsnest.lander.run_in_group)(argv, \*[, cwd, input, timeout, ...]) | `_run()`, with `argv` in a process group of its own: past `timeout` the whole group is ended (SIGTERM, then SIGKILL), helpers `gh` started included, and [`LanderError`](#crowsnest.lander.LanderError) says so.                                                                                                        |
 | [`send_back`](#crowsnest.lander.send_back)(forge, change, why, \*, tell, repo)      | Take `change` out of the queue, and say why on the PR and to its session.                                                                                                                                                                                                                                                             |
 | [`slug`](#crowsnest.lander.slug)(repo)                                         | A file-system name for `owner/name`.                                                                                                                                                                                                                                                                                                  |
@@ -348,6 +351,10 @@ Refuse every later start; the groups still running.
 * **Return type:**
   [`Popen`](https://docs.python.org/3/library/subprocess.html#subprocess.Popen)
 
+### crowsnest.lander.HANDED_KEEP_DAYS *= 30*
+
+How long a repository this box handed a change to stays in `crowsnest queue` (#674).
+
 ### crowsnest.lander.HANDOFF_MARK *= '<!-- crowsnest-lander handoff'*
 
 The hidden line a hand-off comment carries, read back by [`parse_handoff()`](#crowsnest.lander.parse_handoff).
@@ -563,6 +570,13 @@ is already there and the marker is rewritten.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### crowsnest.lander.handed_repos(`*`, path=None, now=None)
+
+The repositories this box handed a change to within [`HANDED_KEEP_DAYS`](#crowsnest.lander.HANDED_KEEP_DAYS).
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 ### crowsnest.lander.handoff_comment(`*`, session, host, at)
 
 The comment a hand-off leaves: one line for people, one marker for the lander.
@@ -726,6 +740,16 @@ stays queued for the next tick, which validates it from the start.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.lander.remember_hand_off(repo, `*`, path=None, now=None)
+
+Record that a session on this box handed a change to `repo`’s lander, so
+`crowsnest queue` lists that lander though it never ran here (#674). One file per
+repository ([`slug()`](#crowsnest.lander.slug)), holding its name and dated by its time, so two sessions
+handing off at once never lose each other’s record.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.lander.run_in_group(argv, `*`, cwd=None, input=None, timeout=60, groups=None)
 

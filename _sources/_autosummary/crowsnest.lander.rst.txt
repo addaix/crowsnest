@@ -22,6 +22,7 @@ crowsnest.lander
       LANDINGS
       RISKS
       KEEP_BRANCHES
+      HANDED_KEEP_DAYS
       GROUP_GRACE_S
       PR_FIELDS
       CLAIM_SETTLE_S
@@ -42,6 +43,7 @@ crowsnest.lander
       failure_line
       git
       hand_off
+      handed_repos
       handoff_comment
       host_stamp
       land_in_order
@@ -54,6 +56,7 @@ crowsnest.lander
       queue_name
       quiet_limit_s
       rebased_tree
+      remember_hand_off
       run_in_group
       send_back
       slug
