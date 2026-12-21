@@ -3967,6 +3967,19 @@ def guard_tick(*, home: str | None = None) -> str:
                 if handed.get("delivered")
                 else f"  load not handed to {handed.get('to')}: {handed.get('why')}"
             )
+        biased = checked.get("biased") or {}
+        if biased.get("set"):
+            lines.append(
+                "  outside processes moved ahead of the sessions in the OOM order: "
+                + ", ".join(str(pid) for pid in biased["set"])
+            )
+        if biased.get("restored"):
+            lines.append(
+                "  outside processes given their OOM bias back: "
+                + ", ".join(str(pid) for pid in biased["restored"])
+            )
+        if biased.get("error") or biased.get("errors"):
+            lines.append(f"  bias: {biased.get('error') or '; '.join(biased['errors'])}")
         command = (checked.get("proposal") or {}).get("command")
         if command:
             lines.append(f"  proposed: {command}")
