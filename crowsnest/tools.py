@@ -5464,8 +5464,39 @@ def queue(
     ]
     if not asked:
         return docs
+    ends = _time.monotonic() + deadline_s
+    # The process groups of gh calls still running (#664): a daemon thread is frozen at
+    # exit before its own timeout can end its call, so the ones left at the deadline are
+    # ended here, before this returns; one started after that is ended as it starts.
+    children: set[int] = set()
+    guard = threading.Lock()
+    closed: list[bool] = []
+
+    def started(pgid: int) -> None:
+        with guard:
+            if not closed:
+                children.add(pgid)
+                return
+        _end_groups([pgid])
+
+    def ended(pgid: int) -> None:
+        with guard:
+            children.discard(pgid)
+
     if locate is None:
-        from crowsnest.lander import located as locate
+        from crowsnest.lander import GhForge, LanderError, located, run_in_group
+
+        def forge_run(argv, **kwargs):
+            left = ends - _time.monotonic()
+            if left <= 0 or closed:
+                raise LanderError("past the deadline")
+            return run_in_group(
+                argv, timeout=left, started=started, ended=ended, **kwargs
+            )
+
+        def locate(repo: str) -> Mapping:
+            return located(repo, forge=GhForge(repo, run=forge_run))
+
     # Daemon threads: a read that outlives the deadline (a hung gh call) never holds the
     # process at exit, as a thread pool's workers would.
     answers: dict[int, tuple[str, object]] = {}
@@ -5482,9 +5513,12 @@ def queue(
     ]
     for thread in threads:
         thread.start()
-    ends = _time.monotonic() + deadline_s
     for thread in threads:
         thread.join(max(0.0, ends - _time.monotonic()))
+    with guard:
+        closed.append(True)
+        left = list(children)
+    _end_groups(left)
     for index, doc in enumerate(asked):
         kind, value = answers.get(index, ("late", None))
         if kind == "ok":
@@ -5494,6 +5528,33 @@ def queue(
         else:
             doc["located_error"] = f"not read within {deadline_s:g} s"
     return docs
+
+
+def _end_groups(pgids: Sequence[int]) -> None:
+    """End the process groups ``pgids`` (SIGTERM to all, then SIGKILL to those still
+    there after :data:`crowsnest.lander.GROUP_GRACE_S`); nothing where there are no
+    process groups."""
+    import signal
+    import time as _time
+
+    from crowsnest.courier import group_alive
+    from crowsnest.lander import GROUP_GRACE_S
+
+    if not pgids or not hasattr(os, "killpg"):
+        return
+    for pgid in pgids:
+        try:
+            os.killpg(pgid, signal.SIGTERM)
+        except OSError:
+            pass
+    end = _time.monotonic() + GROUP_GRACE_S
+    while _time.monotonic() < end and any(group_alive(p) for p in pgids):
+        _time.sleep(0.05)
+    for pgid in pgids:
+        try:
+            os.killpg(pgid, signal.SIGKILL)
+        except OSError:
+            pass
 
 
 def cadence_request(name: str, items: Sequence[str]) -> dict:

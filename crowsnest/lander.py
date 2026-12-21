@@ -217,6 +217,58 @@ def _run(argv: Sequence[str], *, cwd: str | None = None, input: str | None = Non
     return done.stdout
 
 
+def run_in_group(
+    argv: Sequence[str],
+    *,
+    cwd: str | None = None,
+    input: str | None = None,
+    timeout: float = CALL_TIMEOUT,
+    started: Callable[[int], None] | None = None,
+    ended: Callable[[int], None] | None = None,
+) -> str:
+    """:func:`_run`, with ``argv`` in a process group of its own: past ``timeout`` the
+    whole group is ended (SIGTERM, then SIGKILL), helpers ``gh`` started included, and
+    :class:`LanderError` says so. ``started(pgid)`` and ``ended(pgid)`` bracket the run,
+    for a caller that may have to end the group itself because it returns first
+    (``crowsnest queue``, #664)."""
+    from crowsnest.courier import _kill_group
+
+    try:
+        child = subprocess.Popen(
+            list(argv),
+            cwd=cwd,
+            stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+    except OSError as exc:
+        raise LanderError(f"{argv[0]}: {exc}") from exc
+    if started is not None:
+        started(child.pid)
+    try:
+        try:
+            out, err = child.communicate(input, timeout=max(0.0, timeout))
+        except subprocess.TimeoutExpired:
+            if hasattr(os, "killpg"):
+                _kill_group(child.pid, grace=GROUP_GRACE_S)
+            else:  # pragma: no cover -- Windows has no process groups to end
+                child.kill()
+            child.wait()
+            raise LanderError(f"{argv[0]}: timed out after {timeout:.1f} s") from None
+    finally:
+        if ended is not None:
+            ended(child.pid)
+    if child.returncode:
+        raise LanderError(f"{' '.join(argv[:4])} failed: {(err or out).strip()[:400]}")
+    return out
+
+
+#: How long a timed-out group has between SIGTERM and SIGKILL.
+GROUP_GRACE_S = 1.0
+
+
 #: The PR fields the lander reads.
 PR_FIELDS = (
     "number,title,url,state,isDraft,headRefName,headRefOid,baseRefName,body,labels,"
