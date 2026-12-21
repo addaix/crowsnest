@@ -962,10 +962,17 @@ def hand_off(
         return out
     unreadable = unreadable_depends(pr.get("body") or "", repo=repo)
     if unreadable:
+        if LABEL in {
+            str(lab.get("name") if isinstance(lab, Mapping) else lab)
+            for lab in pr.get("labels") or ()
+        }:
+            # handed off before the line went bad: the tick would send it back hours
+            # later, which is what this refusal is for
+            forge.remove_label(number, LABEL)
         out["why"] = (
             f"#{number}'s description has a Depends-On line the lander cannot read: "
-            f"{unreadable}. Fix the line (gh pr edit {number} --body-file ...) and hand "
-            "it off again."
+            f"{unreadable}. Fix the line (gh pr edit {number} -R {repo} --body-file ...) "
+            "and hand it off again."
         )
         return out
     if session is None:
