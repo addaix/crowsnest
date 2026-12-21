@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.373] - 2026-12-21
+
+- tell: warn of a home that may hold or drop the message; --require-accept refuses it ([#679](https://github.com/addaix/crowsnest/pull/679))
+
 ## [0.0.372] - 2026-12-21
 
 - token-burn: every test, eval and probe runs under a memory cap, reviewers' too ([#677](https://github.com/addaix/crowsnest/pull/677))
