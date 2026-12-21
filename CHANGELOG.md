@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.378] - 2026-12-21
+
+- triage: waits and leftovers after an answered all-clear are not done ([#685](https://github.com/addaix/crowsnest/pull/685))
+
 ## [0.0.377] - 2026-12-21
 
 - queue: no gh call outlives crowsnest queue ([#684](https://github.com/addaix/crowsnest/pull/684))
