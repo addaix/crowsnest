@@ -144,6 +144,38 @@ def test_a_file_it_wrote_beside_the_worktrees_keeps_it(repo, tmp_path):
     assert "worktrees" in _found(work, repo)[0]
 
 
+def test_files_it_copied_in_with_their_old_times_keep_it(repo, tmp_path):
+    """Review of #615: ``cp -a`` keeps the files' times, so only the named folder shows
+    they are the session's; beside other checkouts, and alone."""
+    _, folder = _worktree_folder(repo, tmp_path)
+    for target in (folder / "vendored", repo / "draft"):
+        target.mkdir()
+        (target / "v.py").write_text("v")
+        os.utime(target / "v.py", (978_307_200, 978_307_200))
+    for target in ("vendored", "draft"):
+        named = folder / target if target == "vendored" else repo / target
+        work = _work(
+            tmp_path, _tool("Bash", command=f"cp -a /src/{target} {named}"), cwd=repo
+        )
+        assert _found(work, repo), target
+
+
+def test_a_checkout_it_made_inside_another_is_judged_on_its_own(repo, tmp_path):
+    """Review of #615: a nested checkout read as an app's data once the loop had seen
+    its parent, and its unpushed commit was missed."""
+    sub = repo / "sub"
+    _git("clone", "-q", str(tmp_path / "remote.git"), str(sub), cwd=tmp_path)
+    (sub / "s.txt").write_text("s")
+    _git("add", ".", cwd=sub)
+    _git("commit", "-qm", "s", cwd=sub)
+    work = _work(
+        tmp_path,
+        _tool("Bash", command=f"cd {sub} && git add . && git commit -m s"),
+        cwd=repo,
+    )
+    assert any("sub" in r for r in _found(work, repo, sub))
+
+
 def test_a_new_folder_it_filled_keeps_it(repo, tmp_path):
     (repo / "pkg").mkdir()
     (repo / "pkg" / "m.py").write_text("x")

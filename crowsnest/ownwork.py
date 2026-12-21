@@ -842,6 +842,18 @@ class OwnWork:
         """Whether the session pushed a stash."""
         return any(_STASH_PUSH.search(cmd.text) for cmd in self.commands)
 
+    def named_by_a_write(self, path: str, *, root: str) -> bool:
+        """Did a writing command name ``path`` itself, or a folder above it that is
+        inside the checkout at ``root`` (not ``root`` itself)?"""
+        for cmd in self.commands:
+            for line, here, _ in cmd.line_cwds:
+                if not WRITE_VERB.search(line):
+                    continue
+                for p in cmd.paths(line, here):
+                    if p == path or (p != root and _under(path, p) and _under(p, root)):
+                        return True
+        return False
+
     def stashed_in(self, roots: Iterable[str]) -> bool:
         """Whether the session pushed a stash in one of these worktrees: a ``git stash``
         that ran in one, ``cd``'d into one, or names a path in one."""
@@ -1371,22 +1383,33 @@ def _its_dirt(run, work: OwnWork, path: str, code: str, wt: str) -> bool:
 
 
 def _owns_a_file_in(run, work: OwnWork, folder: str, wt: str) -> bool:
-    """Did the session write a file in the untracked ``folder`` of the checkout at
-    ``wt``? ``git status -uall`` lists its files one by one and each nested checkout as
-    a folder (``dir/``), which is not a file of this checkout."""
+    """Is the untracked ``folder`` of the checkout at ``wt`` the session's, given that
+    :meth:`OwnWork.wrote` says it wrote something in it (#615)?
+
+    A folder holding no other checkout is, as before. One that holds other checkouts
+    (``git status -uall`` lists each as ``dir/``, a repository's worktree folder say)
+    is the session's only when a writing command named it or a folder above it inside
+    the checkout (a ``cp -a`` or ``tar x`` into it keeps its files' old times), or when
+    a file in it, beside those checkouts, is the session's. A command that ran in one
+    of those checkouts does not make the others its own; each is judged as a checkout
+    of its own where the session touched it."""
     rel = os.path.relpath(folder, wt)
     if rel == os.curdir or rel.startswith(os.pardir):
         return True  # a link out of the checkout: keep on doubt
     inside = run.ask(
         ["status", "--porcelain", "-z", "-uall", "--", f":(literal){rel}"], cwd=wt
     )
-    for entry in inside.split("\0"):
-        raw = entry[3:]
-        if len(entry) < 4 or raw.endswith("/"):
-            continue  # a nested checkout, judged where the session touched it
-        if work.wrote(os.path.realpath(os.path.join(wt, raw)), root=wt):
-            return True
-    return False
+    entries = [e[3:] for e in inside.split("\0") if len(e) >= 4]
+    if not any(raw.endswith("/") for raw in entries):
+        return True  # no other checkout in it
+    if work.named_by_a_write(folder, root=wt):
+        return True
+    files = [
+        os.path.realpath(os.path.join(wt, raw))
+        for raw in entries
+        if not raw.endswith("/")
+    ]
+    return any(work.wrote(f, root=wt) or work.named_by_a_write(f, root=wt) for f in files)
 
 
 @dataclass
@@ -1575,9 +1598,9 @@ def own_unlanded(
                 continue
             if run.standing(repo, f"refs/heads/{branch}", branch) is None:
                 reasons.append(f"its branch {branch} of {name} is not landed")
-        roots = {os.path.realpath(t) for t in touched} | {
+        stash_roots = {os.path.realpath(t) for t in touched} | {
             os.path.realpath(p) for p, _, _, _ in entries
         }
-        if work.stashed_in(roots) and _stash_since(repo, since):
+        if work.stashed_in(stash_roots) and _stash_since(repo, since):
             reasons.append(f"a stash it pushed in {name}")
     return list(dict.fromkeys(reasons))
