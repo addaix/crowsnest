@@ -20,7 +20,10 @@ from crowsnest.__main__ import main
 def home(tmp_path, monkeypatch):
     from crowsnest.registry import live_sessions
 
-    monkeypatch.setattr(tools, "live_sessions", partial(live_sessions, is_alive=alive))
+    def is_alive(pid):
+        return alive(pid) or pid == 104  # the far session a test adds
+
+    monkeypatch.setattr(tools, "live_sessions", partial(live_sessions, is_alive=is_alive))
     sent = []
     monkeypatch.setattr(switchboard, "socket_post", lambda s, text: sent.append(s.label))
     path = demo_home(tmp_path)
@@ -60,7 +63,7 @@ def test_a_home_that_accepts_shows_no_warning(home, capsys):
     code, out, _ = run(capsys, "fixer", "--text", "hi", "--home", home.path)
     assert code == 0 and "crossSessionInbound" not in out and "unread" not in out
     code, out, _ = run(
-        capsys, "fixer", "--text", "hi", "--home", home.path, "--require-accept", "--json"
+        capsys, "fixer", "--text", "hi", "--home", home.path, "-r", "--json"
     )
     assert code == 0 and json.loads(out)["told"] is True
     assert home.sent == ["fixer", "fixer", "fixer"]
@@ -141,3 +144,44 @@ def test_a_marked_message_refused_for_not_accepting_leaves_no_signed_copy(
         session, "Rebase.", mark=mark, source="voice", require_accept=True, **kw
     )
     assert sent["held_likely"] is False and home.sent == ["fixer"]
+
+
+def _far(home, name="faraway", sid="s9"):
+    from fixtures import registry_record, write_registry
+
+    rec = registry_record(104, sid, name=name)
+    write_registry(Path(home.path), {**rec, "pidDomain": "plan9:another-host"})
+
+
+def test_a_bad_mark_to_a_far_session_is_the_marks_refusal_with_the_flag_too(home, capsys):
+    """#564's order holds under --require-accept: a mark that does not check is exit 77."""
+    _far(home)
+    argv = ["s9", "--text", "hi", "--home", home.path, "--busy-ok", "--mark", "1.a.b.c"]
+    code, _, err = run(capsys, *argv, "--source", "claude-ai", "--require-accept")
+    assert code == switchboard.EX_NOPERM and "another machine" not in err
+
+
+@pytest.mark.parametrize("flag", [(), ("--require-accept",)])
+def test_a_good_mark_to_a_far_session_is_elsewhere_and_keeps_nothing(
+    home, capsys, tmp_path, monkeypatch, flag
+):
+    pytest.importorskip("cryptography")
+    from crowsnest import ownermark
+
+    private, public = ownermark.new_key()
+    signed = tmp_path / "signed"
+    monkeypatch.setattr(switchboard, "signed_dir", lambda: signed)
+    monkeypatch.setattr(switchboard, "marks_dir", lambda: tmp_path / "marks")
+    config = tmp_path / "config.toml"
+    config.write_text(
+        f'[courier]\ndeliver_sources = ["voice"]\nowner_sources = ["voice"]\n'
+        f'owner_keys = {{voice = "{public}"}}\n'
+    )
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(config))
+    _far(home)
+    doc = switchboard.direct_doc("s9", "hi", source="voice", home=home.path)
+    mark = ownermark.sign(doc, private)
+    argv = ["s9", "--text", "hi", "--home", home.path, "--busy-ok", "--json"]
+    code, out, _ = run(capsys, *argv, "--mark", mark, "--source", "voice", *flag)
+    assert code == 68 and json.loads(out)["reason"] == "elsewhere"
+    assert not list(signed.glob("*.json")) and home.sent == []

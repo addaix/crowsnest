@@ -2225,19 +2225,14 @@ def tell(
     target, found_in = _tell_target(
         session, home=home, all_homes=all_homes, config=config
     )
-    if (
-        deliver is None
-        and (not mark or require_accept)
-        and _elsewhere(target, config=config)
-    ):
+    far = deliver is None and _elsewhere(target, config=config)
+    elsewhere = switchboard.Refused(
+        f"{target.label} runs on another machine; its inbox is not here",
+        reason=switchboard.ELSEWHERE,
+    )
+    if far and not mark:
         # Before its status: a far session waiting or busy is not "here, try later" (#564).
-        # A marked message is checked first, as before: its refusal is the mark's. With
-        # require_accept a far one is elsewhere before it is "not accepting": its synced
-        # settings say nothing about the far home's (#618 review).
-        raise switchboard.Refused(
-            f"{target.label} runs on another machine; its inbox is not here",
-            reason=switchboard.ELSEWHERE,
-        )
+        raise elsewhere
     note, own, extra, ref = "", (), None, ""
     if mark:
         from crowsnest.config import courier_settings
@@ -2252,6 +2247,11 @@ def tell(
         nonce = switchboard.check_mark(
             doc, mark, keys=settings.owner_keys, dest=settings.mark_destination
         )
+        if far:
+            # A marked message's refusal is the mark's first (#564); a good mark to a far
+            # session is then elsewhere, before anything is kept and before its synced
+            # settings are read as "not accepting" (#618 review)
+            raise elsewhere
         ref = switchboard.keep_signed(doc, mark, nonce)
         note, own = switchboard.MARKED_NOTE, (switchboard.mark_check_line(ref),)
         extra = {"marked": source, "mark_ref": ref}
