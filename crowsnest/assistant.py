@@ -40,11 +40,13 @@ def assistant_marker(cwd: str | None) -> dict | None:
         return None
     path = Path(cwd) / MARKER
     try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, ValueError):  # unreadable, or not UTF-8: no claim read
+        raw = path.read_bytes()
+    except OSError:
         return None
     try:
-        data = json.loads(text)
+        # bytes: JSON in any of its encodings; one that is not JSON, or not text at all,
+        # still marks the folder
+        data = json.loads(raw)
     except ValueError:
         data = None
     if not isinstance(data, dict):

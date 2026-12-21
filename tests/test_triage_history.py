@@ -121,11 +121,13 @@ def test_a_line_with_no_usable_time_is_skipped():
     assert history.triage_share(rows) == []
 
 
-def test_a_marker_that_is_not_utf8_claims_nothing(tmp_path):
+def test_a_marker_that_is_not_utf8_still_marks_the_folder(tmp_path):
     from crowsnest.assistant import MARKER, assistant_marker
 
-    (tmp_path / MARKER).write_bytes(b"\xff\xfe\x00")
-    assert assistant_marker(str(tmp_path)) is None
+    (tmp_path / MARKER).write_bytes(b"\xff\xfe\x00\x81")
+    assert assistant_marker(str(tmp_path)) == {"host": "", "profile": ""}
+    (tmp_path / MARKER).write_bytes('{"host": "h"}'.encode("utf-16"))
+    assert assistant_marker(str(tmp_path))["host"] == "h"
 
 
 def test_the_guard_tick_counts_the_sessions_it_counts_by_status(tmp_path, monkeypatch):

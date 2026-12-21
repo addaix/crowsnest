@@ -152,6 +152,12 @@ def triage_counts(found: Mapping) -> dict:
     return {g: len(groups.get(g) or ()) for g in TRIAGE_GROUPS}
 
 
+def _count(value: Any) -> float:
+    """A group's count from a line: a finite number, else 0."""
+    number = _number(value)
+    return number if number is not None and math.isfinite(number) else 0
+
+
 def triage_share(rows: Iterable[Mapping], *, bucket_s: float = 86400) -> list[dict]:
     """The unclassified share over time (#599): per ``bucket_s`` (a day) and host, the
     lines that carry ``triage`` counts, the share of live sessions that had not said
@@ -173,7 +179,7 @@ def triage_share(rows: Iterable[Mapping], *, bucket_s: float = 86400) -> list[di
             continue
         if at is None or not math.isfinite(at):
             continue
-        number = {g: _number(counts.get(g)) or 0 for g in TRIAGE_GROUPS}
+        number = {g: _count(counts.get(g)) for g in TRIAGE_GROUPS}
         total = sum(number.values())
         key = (str(row.get("host") or ""), int(at // bucket_s))
         b = buckets.setdefault(
