@@ -153,8 +153,9 @@ def triage_counts(found: Mapping) -> dict:
 
 def triage_share(rows: Iterable[Mapping], *, bucket_s: float = 86400) -> list[dict]:
     """The unclassified share over time (#599): per ``bucket_s`` (a day) and host, the
-    lines that carry ``triage`` counts, the mean share of live sessions that had not
-    said where they stand, and the counts summed. Lines without the field, or whose
+    lines that carry ``triage`` counts, the share of live sessions that had not said
+    where they stand (the mean of each line's share, so every tick weighs the same
+    however many sessions were live), and the counts summed. Lines without the field, or whose
     count failed, are left out; a bucket with no session counts no share.
 
     >>> rows = [{"t": 0, "host": "a", "triage": {"unclassified": 1, "working": 1}},

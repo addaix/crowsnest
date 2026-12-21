@@ -15,38 +15,54 @@ def _line(t, host="box", **counts):
     return {"v": history.VERSION, "t": t, "host": host, "triage": counts}
 
 
-def test_the_history_store_adds_the_counts(tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        guard, "_triage_counts", lambda: {"unclassified": 2, "working": 1}
-    )
+def _sessions(tmp_path):
+    from fixtures import registry_record, write_registry
+
+    from crowsnest.registry import live_sessions
+
+    home = tmp_path / "claude"
+    write_registry(home, registry_record(101, "s1", name="busy-one", status="busy"))
+    write_registry(home, registry_record(102, "s2", name="quiet-one"))
+    return live_sessions(home=home, is_alive=lambda pid: True)
+
+
+def test_the_history_store_adds_the_counts_of_the_ticks_own_sessions(
+    tmp_path, monkeypatch
+):
     kept = []
     monkeypatch.setattr(history, "appender", lambda *a, **k: kept.append)
-    store = guard._history_store(GuardSettings(history=True))
+    store = guard._history_store(
+        GuardSettings(history=True), sessions=_sessions(tmp_path)
+    )
     store({"v": 1, "t": 0.0, "host": "box"})
-    assert kept[0]["triage"] == {"unclassified": 2, "working": 1}
+    counts = kept[0]["triage"]
+    assert sum(counts.values()) == 2 and set(counts) == set(history.TRIAGE_GROUPS)
     assert kept[0]["host"] == "box"
 
 
+def test_the_counts_read_no_transcript_and_run_no_git(tmp_path, monkeypatch):
+    import subprocess
+
+    from crowsnest import activity
+
+    def no(*a, **k):
+        raise AssertionError("not on the tick's path")
+
+    monkeypatch.setattr(subprocess, "run", no)
+    monkeypatch.setattr(activity, "read_activity", no)
+    monkeypatch.setattr(tools, "repo_url", no)
+    got = guard._triage_counts(_sessions(tmp_path))
+    assert "error" not in got and sum(got.values()) == 2
+
+
 def test_a_count_that_fails_is_an_error_not_a_raise(monkeypatch):
-    def broken(**_):
-        raise OSError("no registry")
+    from crowsnest import triage
 
-    monkeypatch.setattr(tools, "triage", broken)
-    assert guard._triage_counts() == {"error": True}
+    def broken(*a, **k):
+        raise OSError("no ledger")
 
-
-def test_counts_are_read_from_every_local_home_without_transcripts(monkeypatch):
-    seen = []
-
-    def triage(*, home, activity):
-        seen.append((home, activity))
-        return {"groups": {"unclassified": [1], "working": [1, 2]}}
-
-    monkeypatch.setattr(tools, "triage", triage)
-    monkeypatch.setattr(guard, "_local_roots", lambda **_: ["/a", "/b"])
-    got = guard._triage_counts()
-    assert got["unclassified"] == 2 and got["working"] == 4
-    assert seen == [("/a", False), ("/b", False)]
+    monkeypatch.setattr(triage, "classify", broken)
+    assert guard._triage_counts([]) == {"error": True}
 
 
 def test_the_share_is_per_day_and_host_and_skips_lines_without_counts():
@@ -79,3 +95,13 @@ def test_triage_history_reads_the_guard_history(tmp_path, monkeypatch, capsys):
     main(["triage", "--history", "all", "--json"])
     data = json.loads(capsys.readouterr().out)
     assert data["days"][0]["samples"] == 1
+
+
+def test_triage_history_refuses_options_it_does_not_take(capsys):
+    import pytest
+
+    from crowsnest.__main__ import main
+
+    with pytest.raises(SystemExit) as stopped:
+        main(["triage", "--history", "7d", "--quiet"])
+    assert stopped.value.code and "only --json" in capsys.readouterr().err

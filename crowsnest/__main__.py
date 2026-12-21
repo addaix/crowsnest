@@ -746,6 +746,11 @@ def triage(
     import json as _json
 
     if history:
+        if home or all_homes or quiet or plain:
+            raise ValueError(
+                "--history reads the guard's history, kept per machine: it takes "
+                "only --json"
+            )
         return _triage_history(history, json=json)
     found = tools.triage(home=home, all_homes=all_homes)
     if json:
