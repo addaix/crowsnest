@@ -62,6 +62,7 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 | [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_SCRATCH_ROOTS)     | Folders whose largest children a disk alert names when `[guard] scratch_roots` is empty: the caches every Mac and Linux user has.                           |
 | [`PROPOSE_RETRY_HOURS`](#crowsnest.resources.PROPOSE_RETRY_HOURS)    | How long after a figure crossed the close pass may run again for it (a new crossing right after a pass does not start another).                             |
 | [`FIGURES`](#crowsnest.resources.FIGURES)                | The figures, in the order a push and the page give them.                                                                                                    |
+| [`BIAS_ON`](#crowsnest.resources.BIAS_ON)                | The crossed figures under which an outside memory hog is biased (#646).                                                                                     |
 | [`CLOSED_KEPT`](#crowsnest.resources.CLOSED_KEPT)            | How many closes the page lists.                                                                                                                             |
 | [`HANDOVER_RETRY_MINUTES`](#crowsnest.resources.HANDOVER_RETRY_MINUTES) | Minutes between two tries of a load handover that did not reach its handler (#635): each try reads every box over ssh, on a box that is already overloaded. |
 | [`EARLY_PASS`](#crowsnest.resources.EARLY_PASS)             | closing sessions frees memory (and, slowly, swap) and the bin's and the disk's space.                                                                       |
@@ -74,6 +75,7 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 | [`bin_figure`](#crowsnest.resources.bin_figure)(\*[, bin_list, keep_days, now])        | The bin's items, size and oldest item, and how much has been there `keep_days`.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | [`carried_queues`](#crowsnest.resources.carried_queues)(docs, landers)                     | `docs` less a lander status whose repository has no `[lander]` table here (#659).                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | [`causes`](#crowsnest.resources.causes)(got, \*[, roots, du, snapshots, ...])      | What fills the disk: the bin, what is purgeable, the local snapshots, and the largest folders under `roots` (default [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_SCRATCH_ROOTS)), within `budget_s`.                                                                                                                                                                                                                                                                                                            |
+| [`cgroup_path`](#crowsnest.resources.cgroup_path)(pid, \*[, proc])                      | The whole cgroup path a process runs in (the unified line's, else the first v1 line's), so a caller can tell a user's process (`/user.slice/...`) from a system service (`/system.slice/...`); `''` where there is none.                                                                                                                                                                                                                                                                                                 |
 | [`check`](#crowsnest.resources.check)(settings, \*[, sessions, read, ...])        | One resource check: read, decide which figures crossed, run the close pass when it is due, push once per crossing, and keep the state the page renders.                                                                                                                                                                                                                                                                                                                                                                  |
 | [`claude_trees`](#crowsnest.resources.claude_trees)(procs, \*[, claude, roots])          | Each process tree a Claude process heads, with everything under it.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | [`claude_usage`](#crowsnest.resources.claude_usage)(procs, sessions, \*[, claude, top])  | The Claude trees' share of memory and CPU, by live session, with the trees no live session owns.                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -107,6 +109,10 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 
 | [`Proc`](#crowsnest.resources.Proc)(pid, ppid, rss_kb, cpu, age_s, command)   | One line of `ps`: sizes in kilobytes, `cpu` in percent of one core.   |
 |-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+
+### crowsnest.resources.BIAS_ON *= ('memory', 'swap')*
+
+The crossed figures under which an outside memory hog is biased (#646).
 
 ### crowsnest.resources.CLOSED_KEPT *= 20*
 
@@ -241,7 +247,16 @@ folders under `roots` (default [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.resources.check(settings, `*`, sessions=(), read=None, finished=None, reap=None, notify=None, causes_of=None, beacon=None, history=None, handover=None, state_path, host='', now=None)
+### crowsnest.resources.cgroup_path(pid, `*`, proc=PosixPath('/proc'))
+
+The whole cgroup path a process runs in (the unified line’s, else the first
+v1 line’s), so a caller can tell a user’s process (`/user.slice/...`) from a
+system service (`/system.slice/...`); `''` where there is none.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.resources.check(settings, `*`, sessions=(), read=None, finished=None, reap=None, notify=None, causes_of=None, beacon=None, history=None, handover=None, bias=None, state_path, host='', now=None)
 
 One resource check: read, decide which figures crossed, run the close pass when it
 is due, push once per crossing, and keep the state the page renders.
@@ -262,6 +277,12 @@ saved, and a failure is `history_error` in the result, never the tick’s.
 crossing that has lasted `handover_after_minutes` to an agent (#635,
 `[guard] handler`): once per crossing, tried again each tick until it is delivered.
 Its result is `handover` in the result and the state; `None` hands nothing on.
+`bias(reading, short=) -> {"set", "restored", "skipped", "errors"}` runs each tick,
+`short` while memory or swap is crossed ([`BIAS_ON`](#crowsnest.resources.BIAS_ON)): it moves an outside
+memory hog ahead of the sessions in the OOM order then, and puts it back after (#646,
+`[guard] bias_outside_gb`, `crowsnest.guard.bias_outside()`, which keeps its
+own journal). Its result is `biased` when it did or found anything; a failure is
+`biased: {"error": ...}`, never the tick’s; `None` biases nothing.
 
 The pass runs every `propose_every_hours` (`0`: never), waits while the load is
 over its threshold until it is twice overdue, and runs early when a memory, swap, disk

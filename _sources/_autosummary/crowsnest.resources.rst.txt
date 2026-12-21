@@ -15,6 +15,7 @@ crowsnest.resources
       DFLT_SCRATCH_ROOTS
       PROPOSE_RETRY_HOURS
       FIGURES
+      BIAS_ON
       CLOSED_KEPT
       HANDOVER_RETRY_MINUTES
       EARLY_PASS
@@ -28,6 +29,7 @@ crowsnest.resources
       bin_figure
       carried_queues
       causes
+      cgroup_path
       check
       claude_trees
       claude_usage
