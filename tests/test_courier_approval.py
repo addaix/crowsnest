@@ -1003,6 +1003,33 @@ def test_a_url_the_channel_cannot_represent_is_posted_as_before(monkeypatch):
     assert h1["Click"] == "https://x" and h1["Priority"] == "high" and d1 == b"B"
 
 
+def test_without_notices_installed_a_push_goes_out_the_old_way(monkeypatch):
+    """#335's verifier: an install from before the dependency must still push."""
+    import sys
+    import urllib.request
+
+    from crowsnest import guard
+
+    seen = []
+
+    class Done:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setitem(sys.modules, "notices", None)  # import notices -> ImportError
+    monkeypatch.setenv("CROWSNEST_NOTIFY_ALLOW_UNDER_TEST", "1")
+    monkeypatch.setattr(
+        urllib.request,
+        "urlopen",
+        lambda req, timeout: seen.append(req.full_url) or Done(),
+    )
+    assert guard.notify("https://ntfy.example/t", "T", "B")
+    assert seen == ["https://ntfy.example/t"]
+
+
 def test_a_push_that_fails_is_false_never_an_exception():
     from crowsnest import guard
 

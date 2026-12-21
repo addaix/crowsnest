@@ -1951,6 +1951,16 @@ def plain_ntfy_url(url: str) -> bool:
     )
 
 
+def _has_notices() -> bool:
+    """Whether ``notices`` imports here: an install from before #335 lacks it, and then
+    every push goes out the old way rather than not at all."""
+    try:
+        import notices  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
 def _post_ntfy(url, title, body, *, timeout, click, priority, actions) -> None:
     """The push as crowsnest sent it before #335: ``body`` POSTed to the URL as it is,
     with ntfy's headers. Kept for the URLs :func:`plain_ntfy_url` turns away."""
@@ -2024,7 +2034,7 @@ def notify(
     import uuid
 
     try:
-        if channel_of is None and not plain_ntfy_url(url):
+        if channel_of is None and not (plain_ntfy_url(url) and _has_notices()):
             _post_ntfy(
                 url, title, body,
                 timeout=timeout, click=click, priority=priority, actions=actions,
