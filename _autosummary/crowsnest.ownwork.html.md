@@ -17,7 +17,10 @@ Then, per checkout it touched ([`own_unlanded()`](#crowsnest.ownwork.own_unlande
 * an **uncommitted change** counts when its path is one the session’s edits wrote, one a
   *writing* shell command names (resolved against the folder it ran in: `sed -i`, a
   redirect, `git add`, `mv`…), or one that changed while a writing command that ran in or
-  named a folder holding it was running (a script, a formatter, `git stash pop`);
+  named a folder holding it was running (a script, a formatter, `git stash pop`); a
+  tracked file modified in place that only its edit tools wrote counts only when the
+  file’s `git diff HEAD` holds a line they added or removed (#641: a shared file keeps
+  other sessions’ lines after this one’s landed);
 * a **branch** counts when its name is a word of the session’s commands (or the branch of
   a worktree it entered with `EnterWorktree`);
 * a **worktree’s HEAD** counts for a linked worktree the session worked in (started in,
@@ -83,10 +86,10 @@ pull-request lookup that fails reads as “no pull request”, so nothing is cre
 
 ### Classes
 
-| [`OwnWork`](#crowsnest.ownwork.OwnWork)([written, commands, cwds, names, home])   | A session's own acts: files its edits wrote, its shell commands, where it ran, and the branch names it named without a command (`EnterWorktree`).   |
-|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`OwnWork`](#crowsnest.ownwork.OwnWork)([written, commands, cwds, names, ...])   | A session's own acts: files its edits wrote, its shell commands, where it ran, and the branch names it named without a command (`EnterWorktree`).   |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
 
-### *class* crowsnest.ownwork.OwnWork(written=frozenset({}), commands=(), cwds=frozenset({}), names=(), home='')
+### *class* crowsnest.ownwork.OwnWork(written=frozenset({}), commands=(), cwds=frozenset({}), names=(), home='', lines=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -116,6 +119,14 @@ branches it wrote *about*. A heredoc fed to a shell or an interpreter (`bash
 * **Type:**
   [`acting_text`](#crowsnest.ownwork.OwnWork.acting_text) without the text the session wrote into files (#663)
 
+#### by_tools_only(path, `*`, root)
+
+Its edit tools wrote `path` and no writing shell command could have
+([`wrote()`](#crowsnest.ownwork.OwnWork.wrote) without `written`).
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### committed_in(worktree)
 
 Did a commit-making command run in or name this worktree?
@@ -130,11 +141,36 @@ the first `cwd` of its main transcript (#663).
 * **Type:**
   Where the session started
 
+#### lines *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset), [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)] | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= ()*
+
+every line those calls added and removed, or
+`None` when one of them does not say (#641). See [`owns_dirt()`](#crowsnest.ownwork.OwnWork.owns_dirt).
+
+* **Type:**
+  Per path its edit tools wrote
+
 #### names_branch(branch)
 
 Whether a command that may act on it (not a read, `_READS`, nor text it
 wrote into a file, [`branch_text`](#crowsnest.ownwork.OwnWork.branch_text)), or a name, mentions `branch` as a
 whole word.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### owns_dirt(path, plus, minus, `*`, landed)
+
+Is any of `path`’s uncommitted change (`plus`/`minus`: the lines `git
+diff HEAD` adds and removes) this session’s? It is not only on proof that the
+session’s own change landed (#641: a shared file keeps other sessions’ lines
+after this one’s landed): every piece its edit tools added is in `landed` (the
+file at HEAD), none is among `plus`, and none it removed is among `minus`.
+Anything else keeps, and so do lines it wrote that are not known.
+
+Pieces are compared without whitespace and with curly quotes made straight: a
+formatter’s `mine = 1` is the session’s `mine=1`, and the Edit tool writes
+a file’s own quote style. A piece counts when a line holds it: an edit’s first
+and last lines are often part of a line (“timeout=30” in “run(cmd, timeout=30)”).
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -175,7 +211,7 @@ commands that is not a read (`_READS`) ran there or names a path there. An
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-#### wrote(path, `*`, root)
+#### wrote(path, `*`, root, tools=True)
 
 Did the session write `path` (absolute, real), in a checkout at `root`?
 
