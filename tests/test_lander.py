@@ -2066,3 +2066,43 @@ def test_a_push_with_the_childs_tree_is_not_taken_for_its_merge(
     out, _ = run_tick(world, forge, tmp_path)
     assert forge.prs[2]["state"] == "OPEN" and [h["id"] for h in out["held"]] == ["#2"]
     assert "**Landed**" not in forge.said(2)
+
+
+def _merged_with_subject(world, forge, subject, *, state):
+    """A squash of #2 that the forge made but refused to say so, with ``subject``."""
+
+    def merge(number):
+        if number == 2 and forge.prs[2]["state"] == "OPEN":
+            main = world.main()
+            tree = sh(world.origin, "rev-parse", f"{forge.prs[2]['headRefOid']}^{{tree}}")
+            commit = sh(world.origin, "commit-tree", tree, "-p", main, "-m", subject)
+            sh(world.origin, "update-ref", "refs/heads/main", commit, main)
+            forge.prs[2]["state"] = state
+
+    return merge
+
+
+def test_a_merge_under_a_title_the_forge_rewrote_counts_when_the_pr_says_merged(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    forge.refuse[2] = "405 Base branch was modified"
+    forge.before_squash = _merged_with_subject(world, forge, "rewritten", state="MERGED")
+    out, _ = run_tick(world, forge, tmp_path)
+    assert not out["held"], out
+    assert "**Landed**" in forge.said(2)
+
+
+def test_a_merge_whose_title_git_folded_still_counts(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0.0)
+    forge = FakeForge(world)
+    _stack(world, forge)
+    forge.prs[2]["title"] = "two\nlines  here"
+    forge.refuse[2] = "405 Base branch was modified"
+    forge.before_squash = _merged_with_subject(
+        world, forge, "two\nlines  here (#2)", state="OPEN"
+    )
+    out, _ = run_tick(world, forge, tmp_path)
+    assert not out["held"], out
