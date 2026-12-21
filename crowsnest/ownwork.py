@@ -1011,7 +1011,7 @@ def wrote_words_at(
     ``label`` field: the time of its latest ``Edit`` or ``MultiEdit`` of the file that
     succeeded and, applied to the file as its result recorded it (``originalFile``),
     turned the file's one first-column ``label:`` line (the field, as the ledger's parser
-    reads it) from something else into ``words``. ``0.0`` when none did (#583).
+    reads it) from something else into ``words``, changing that line itself (#611). ``0.0`` when none did (#583).
 
     A ledger's ``state`` written by hand has no stamp of its own; this is the one
     evidence trusted for when it was written. Nothing else dates it, since a call that
@@ -1137,9 +1137,22 @@ def _sets_field(
     return (
         len(field.findall(before)) == 1
         and len(field.findall(after)) == 1
+        # the field's own line changed: an edit of a continuation line alone (deleting
+        # a note under it, or the next field's label so its bullet joins the value)
+        # changes what the reader reads without writing the words (#611)
+        and _field_line(field, before).rstrip() != _field_line(field, after).rstrip()
         and _flat(field_of(before)) != value
         and _flat(field_of(after)) == value
     )
+
+
+def _field_line(field: re.Pattern, text: str) -> str:
+    """The whole first-column line the one ``field`` match starts (``""`` if none)."""
+    found = field.search(text)
+    if found is None:
+        return ""
+    end = text.find("\n", found.start())
+    return text[found.start() : None if end < 0 else end]
 
 
 # --------------------------------------------------------------------------------------

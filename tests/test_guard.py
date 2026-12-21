@@ -1374,6 +1374,18 @@ def test_a_state_written_by_hand_after_the_last_prompt_is_done(tmp_path):
         assert _verdict_with(tmp_path / str(k), (DONE_LATE, tool, given)) is None, tool
 
 
+def test_an_edit_of_a_continuation_line_alone_does_not_date_the_state(tmp_path):
+    """#611: a `done` whose value ran on to a line under it reads as just `done` once
+    that line goes; the edit that removed it never wrote the state line."""
+    ledger = f"# worker\n\n{DONE_LINE}\n  still testing X\nopen questions: none\n"
+    got = _verdict_with(
+        tmp_path / "x",
+        (DONE_LATE, "Edit", _edit("  still testing X\n", "")),
+        ledger=ledger,
+    )
+    assert "no time" in got
+
+
 def test_a_hand_written_state_older_than_the_last_prompt_keeps(tmp_path):
     assert "no time" in _verdict_with(tmp_path / "none")  # nothing wrote it
     edit = _edit(WORKING, DONE_LINE)

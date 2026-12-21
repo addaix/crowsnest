@@ -193,3 +193,42 @@ def test_the_verdicts_seam_never_drops_a_session_off_the_page():
         "verdict": classify_row(row, verdicts=(lambda r, l: Verdict("working"),)),
     }
     assert "session-w1" in _page([row])
+
+
+def test_a_later_line_that_says_the_work_goes_on_takes_done_back():
+    """#611: a state whose later line or clause says the work goes on is not done."""
+    from crowsnest.triage import _stated_status
+
+    going = [
+        "done\nworking on Y now",
+        "done\n- now investigating Y",
+        "done\n**Working on** #13",
+        "done\n\u2022 working on #13",
+        "done\n+ working on #13",
+        "done\n> working on #13",
+        "done\n- [ ] working on #13",
+        "done\ncurrently: working on #13",
+        "done — merged #12; now working on #13",
+        "done\nswitching to the docs",
+    ]
+    for text in going:
+        assert not _stated_status(text), text
+    finished = [
+        "done — verified working on staging",
+        "done — CI green, everything working on main",
+        "done\n- switched to uv in #12 (merged)",
+        "done\nmerged",
+    ]
+    for text in finished:
+        assert _stated_status(text), text
+
+
+def test_a_long_run_of_emphasis_is_read_in_linear_time():
+    """#611's verifier: two emphasis runs in a row backtracked quadratically."""
+    import time
+
+    from crowsnest.triage import _stated_status
+
+    start = time.monotonic()
+    _stated_status("done\n" + "*" * 50_000)
+    assert time.monotonic() - start < 1.0
