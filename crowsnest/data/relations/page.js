@@ -103,21 +103,24 @@
       else if (Object.prototype.hasOwnProperty.call(S, k)) S[k] = v;
     });
     if (S.lens === 'docket') S.lens = 'inbox'; /* its former name, in links made before */
+    var unsaid = !given.has('lens'); /* no place, or one this page does not have (#614) */
+    if (S.lens === 'approvals' && !APPROVALS_ON) { S.lens = OPENS_ON; unsaid = true; }
+    if (S.sel && S.sel.indexOf('bundle:') !== 0 && !N.has(S.sel)) { S.sel = ''; var said = true; } /* a session gone since the link was made */
     if (S.view === 'needs') { /* the map's former Needs-you view: Inbox › Asks lists the same sessions (#332) */
       S.view = 'all';
-      if (!given.has('lens') || S.lens === 'map') { /* a view is the map's, whatever the page opens on */
+      if (unsaid || S.lens === 'map') { /* a view is the map's, whatever the page opens on */
         if (S.sel || S.explore) S.lens = 'map';
         else { S.lens = 'inbox'; S.box = ANSWERS ? 'asks' : 'all'; }
       }
-      var said = true;
+      said = true;
     }
-    if (S.lens === 'approvals' && !APPROVALS_ON) S.lens = OPENS_ON;
     if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) S.lens = 'map';
     if (S.lens !== 'approvals') S.approval = '';
     var lane = ['all', 'asks', 'answers'].indexOf(S.box) >= 0;
     if (lane ? (!ANSWERS && S.box !== 'all') : !(LCFG && LOGIC && S.box.length <= 82 && !/\s/.test(S.box))) S.box = 'all'; /* a label's name is a box too; one nothing holds falls back when the inbox is drawn */
     if (!BUILD[S.view]) S.view = 'all';
     if (!SHOW.hasOwnProperty(S.show)) S.show = 'key';
+    if (S.explore && (S.lens !== 'map' || WIDE.matches)) { S.explore = ''; said = true; } /* exploring is the narrow map's alone (#614) */
     if (said) writeHash(); /* the address says where the page is, not where the old link pointed */
   }
   function writeHash(push) {
@@ -1983,12 +1986,23 @@
     else if (ev.key === '/' && !typing && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { ev.preventDefault(); openFind(); }
   });
   document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if (S.find !== null) closeFind(); else if (!$('layers').hidden) layersOpen(false); else if (!$('sheet').hidden) closeSheet(); else if (PICK && !document.querySelector('dialog[open]')) { PICK = null; drawInbox(); var on = $('pick-on'); if (on) on.focus({ preventScroll: true }); } else if (exploring()) explore(false); });
-  var lastWidth = 0, lastWindow = window.innerWidth;
+  var lastWidth = 0, lastWindow = window.innerWidth, lastLeft = null;
   function refit() {
-    var w = $('cy').clientWidth;
-    if (!cy || S.lens !== 'map' || !w || w === lastWidth) return;
+    var box = $('cy').getBoundingClientRect(), w = $('cy').clientWidth;
+    if (!cy || S.lens !== 'map' || !w || w === lastWidth) { if (w) lastLeft = box.left; return; }
     lastWidth = w;
-    if (window.innerWidth === lastWindow) { cy.resize(); return; } /* a pane opened or closed: same drawing, same zoom */
+    if (window.innerWidth === lastWindow) { /* a pane opened or closed: same drawing, same zoom */
+      cy.resize();
+      if (lastLeft !== null && box.left !== lastLeft) cy.panBy({ x: lastLeft - box.left, y: 0 }); /* it stays where it was on the screen, not under the pointer's move (#614) */
+      lastLeft = box.left;
+      var on = cy.$('node:selected');
+      if (on.length) { /* a node the sheet now covers is brought back into view */
+        var b = on.renderedBoundingBox(), room = cy.width(), pad = 16;
+        if (b.x2 > room - pad || b.x1 < pad) cy.panBy({ x: b.x2 > room - pad ? room - pad - b.x2 : pad - b.x1, y: 0 });
+      }
+      return;
+    }
+    lastLeft = box.left;
     lastWindow = window.innerWidth;
     drawMap();
   }
