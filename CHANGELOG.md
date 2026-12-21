@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.387] - 2026-12-21
+
+- watch --once: a lookout's event stream without Monitor, nothing lost between runs ([#702](https://github.com/addaix/crowsnest/pull/702))
+
 ## [0.0.386] - 2026-12-21
 
 - tell: a --home typo is refused, a [[homes]] name reads that home ([#700](https://github.com/addaix/crowsnest/pull/700))
