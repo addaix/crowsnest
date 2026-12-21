@@ -23,7 +23,7 @@ FILED = [
     (
         "## For Thor\n\n- rotate the key: filed as manual-task "
         "https://github.com/o/r/issues/191\n"
-        "- approve the spend: filed as https://github.com/o/r/issues/192\n"
+        "- approve the spend: filed as manual-task https://github.com/o/r/issues/192\n"
     ),
     (
         "For Thor: both asks filed as manual-task issues: o/r#191 (rotate the key) "
@@ -57,7 +57,10 @@ def test_the_issues_own_case_is_safe_to_close():
 
 
 def test_an_open_questions_field_of_filed_asks_is_answered():
-    oq = "- rotate the key: filed as manual-task o/r#191\n- approve: filed as o/r#192"
+    oq = (
+        "- rotate the key: filed as manual-task o/r#191\n"
+        "- approve: filed as manual-task o/r#192"
+    )
     assert _group(state=DONE, open_questions=oq) == "safe_to_close"
 
 
@@ -170,3 +173,44 @@ def test_a_long_line_is_read_in_linear_time(line):
     began = time.perf_counter()
     _all_filed(line)
     assert time.perf_counter() - began < 0.25
+
+
+# round 3 of review
+
+
+@pytest.mark.parametrize(
+    "oq",
+    [
+        "### Not filed yet\n- o/r#3 rotate the key",
+        "## Wipe the prod bucket today\n- dns: filed as manual-task o/r#3",
+        "## You must do these before Friday (filed as manual-task)\n- o/r#3",
+        "- rotate key: filed as manual-task o/r#5\n\nThor: wipe prod today",
+        "- rotate key: filed as manual-task o/r#5\n\nNext: delete the prod bucket today",
+        "rotate the key: filed as manual-task o/r#5 (and pay the 400 EUR invoice)",
+    ],
+)
+def test_round_three_asks_in_the_field_still_need_the_person(oq):
+    assert _group(state=DONE, open_questions=oq) == "needs_you"
+
+
+@pytest.mark.parametrize(
+    "free",
+    [
+        "For Thor: rotate the key: filed o/r#5 (and pay the 400 EUR invoice)\n",
+        "For Thor: prod login is broken: tracked as o/r#5\n",
+        "## For Thor\n\n- rotate the key: filed as o/r#5\n",
+    ],
+)
+def test_only_manual_task_issues_track_an_ask(free):
+    assert _group(free, state=DONE) == "needs_you"
+
+
+def test_a_long_paragraph_of_statements_is_read_once(monkeypatch):
+    from crowsnest import triage
+
+    calls = []
+    real = triage._all_filed
+    monkeypatch.setattr(triage, "_all_filed", lambda text: calls.append(1) or real(text))
+    free = "## For Thor\n\n" + "- o/r#1 manual-task " * 200 + "\n"
+    _group(free, state=DONE)
+    assert len(calls) <= 3  # once per paragraph, not once per statement
