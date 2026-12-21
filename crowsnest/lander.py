@@ -1850,6 +1850,32 @@ REBASES = 2
 CONFLICTS_NOW = "it does not merge cleanly on the new default branch"
 
 
+def _build_failure(made) -> str:
+    """What kept :func:`mergeset.gitops.merged_worktree` from building a tree, in words
+    fit for a public comment: never its ``detail``, which names local folders.
+
+    >>> from types import SimpleNamespace as N
+    >>> _build_failure(N(conflicting_files=["a.py"], detail="/srv/x"))
+    'it conflicts in `a.py`'
+    >>> _build_failure(N(conflicting_files=[], detail="reuse_worktree='/r' is not a git worktree"))
+    'its reuse worktree is missing'
+    >>> _build_failure(N(conflicting_files=[], detail="could not check out into /r: busy"))
+    'git refused to check it out there'
+    """
+    files = list(getattr(made, "conflicting_files", None) or [])
+    detail = str(getattr(made, "detail", "") or "")
+    if files:
+        shown = ", ".join(f"`{f}`" for f in files[:3])
+        return f"it conflicts in {shown}" + (
+            f" and {len(files) - 3} more" if len(files) > 3 else ""
+        )
+    if "is not a git worktree" in detail:
+        return "its reuse worktree is missing"
+    if "could not check out" in detail:
+        return "git refused to check it out there"
+    return "an unexpected git failure"
+
+
 def rebased_tree(
     checkout: str,
     *,
@@ -1896,9 +1922,14 @@ def rebased_tree(
             ),
         )
     try:
-        with merged_worktree(checkout, new, heads, reuse=worktree) as (tree_dir, _):
+        with merged_worktree(checkout, new, heads, reuse=worktree) as (tree_dir, made):
             if tree_dir is None:
-                return "", "its merged tree could not be built on the new default branch"
+                # say what failed (#607), by kind only: mergeset's detail holds
+                # local paths, and this reason is posted on the PR
+                return "", (
+                    "its merged tree could not be built on the new default branch "
+                    f"({_build_failure(made)})"
+                )
             outcome = validate(tree_dir)
     except Exception as exc:  # noqa: BLE001 -- nothing has landed: say so, never raise
         return "", f"its gate could not be run on the new default branch ({exc})"
@@ -2297,26 +2328,41 @@ def tick(
             # alive while its gate runs move, for hours if they do (#569); stopped past
             # the deadline (#645)
             with beat, deadline:
-                return _tick_locked(
-                    repo,
-                    settings=settings,
-                    forge=forge,
-                    analyze=analyze,
-                    validate=validate,
-                    depends=depends,
-                    tell=tell,
-                    load=load,
-                    now=now,
-                    folder=folder,
-                    result=result,
-                    finish=finish,
-                    publish=publish,
-                    dry_run=dry_run,
-                    progress=progress,
-                    started=started,
-                    host=me,
-                    deadline=deadline,
-                )
+                try:
+                    return _tick_locked(
+                        repo,
+                        settings=settings,
+                        forge=forge,
+                        analyze=analyze,
+                        validate=validate,
+                        depends=depends,
+                        tell=tell,
+                        load=load,
+                        now=now,
+                        folder=folder,
+                        result=result,
+                        finish=finish,
+                        publish=publish,
+                        dry_run=dry_run,
+                        progress=progress,
+                        started=started,
+                        host=me,
+                        deadline=deadline,
+                    )
+                except GateDeferred as deferred:
+                    # said on the PRs while the tick lock is still held (#607)
+                    try:
+                        _say_deferred(
+                            forge,
+                            folder,
+                            result,
+                            deferred,
+                            now=now + timedelta(seconds=time.monotonic() - started),
+                            dry_run=dry_run,
+                        )
+                    except Exception as exc:  # noqa: BLE001 -- never fails the tick
+                        result["deferred_error"] = str(exc)
+                    raise
     except GateDeferred as deferred:
         # Raised before anything landed; leaving the `with` released the tick lock.
         _append_run(
@@ -2345,6 +2391,58 @@ def tick(
                 note=f"{watch[0].why} ({type(exc).__name__}: {exc})",
             )
         return finish("error", note=f"{type(exc).__name__}: {exc}")
+
+
+#: How long a deferral already said on a PR is remembered, so the same head is not told
+#: again on every tick the machine stays loaded.
+DEFERRED_KEEP_DAYS = 7
+
+
+def _say_deferred(
+    forge,
+    folder: Path,
+    result: dict,
+    deferred: GateDeferred,
+    *,
+    now: datetime,
+    dry_run: bool = False,
+) -> None:
+    """One comment on each PR of a batch whose gate was put off (the load, the tick's
+    time, a gate run past its limit): the step it stopped in and since when (#607).
+
+    Said once per head: a batch deferred tick after tick on a loaded machine is told
+    once, and told again only when its head moves. A comment wakes no session: there
+    is nothing for it to do. State ``deferred`` maps a change to the head it was told
+    for and when; a dry run records nothing."""
+    told = dict(_read_state(folder).get("deferred") or {})
+    since = now - timedelta(days=DEFERRED_KEEP_DAYS)
+    told = {
+        i: e
+        for i, e in told.items()
+        if isinstance(e, dict) and (_parse(str(e.get("at") or "")) or now) > since
+    }
+    replies = []
+    for member in result.get("batch") or []:
+        change_id, head = str(member.get("id") or ""), str(member.get("head") or "")
+        if not change_id.startswith("#") or told.get(change_id, {}).get("head") == head:
+            continue
+        number = int(change_id[1:])
+        text = (
+            f"**Still queued**: its gate was put off at {_iso(now)}: "
+            f"{deferred.why}. It waits for {deferred.waiting_on}; nothing to do."
+        )
+        out = {"id": change_id, "text": text}
+        try:
+            forge.comment(number, f"**{SENDER}**: {text}")
+        except LanderError as exc:
+            out["comment_error"] = str(exc)
+        else:
+            told[change_id] = {"head": head, "at": _iso(now)}
+        replies.append(out)
+    if replies:
+        result["deferred"] = replies
+    if not dry_run:
+        _update_state(folder, deferred=told)
 
 
 def _age_minutes(at: str, now: datetime) -> float:
@@ -2484,7 +2582,7 @@ def _tick_locked(
     batch = pick_batch(ready, settings.batch, default=default)
     if not batch:
         return finish("idle")
-    result["batch"] = [{"id": c.id, "title": c.title} for c in batch]
+    result["batch"] = [{"id": c.id, "title": c.title, "head": c.head} for c in batch]
     oldest = max(_age_minutes(c.handed_at, now) for c in batch)
     if len(batch) < settings.min_batch and oldest < settings.wait_minutes:
         return finish(
