@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.388] - 2026-12-21
+
+- guard: keep triage's group counts in the history; triage --history shows the share ([#703](https://github.com/addaix/crowsnest/pull/703))
+
 ## [0.0.387] - 2026-12-21
 
 - watch --once: a lookout's event stream without Monitor, nothing lost between runs ([#702](https://github.com/addaix/crowsnest/pull/702))
