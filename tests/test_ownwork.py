@@ -176,6 +176,24 @@ def test_a_checkout_it_made_inside_another_is_judged_on_its_own(repo, tmp_path):
     assert any("sub" in r for r in _found(work, repo, sub))
 
 
+def test_a_checkout_it_cloned_into_an_untracked_folder_by_relative_paths_keeps_it(
+    repo, tmp_path
+):
+    """Round 2 of #615: the nested checkout is named only relatively, so it is not
+    among the folders touched; the outer untracked folder must keep the session."""
+    src = tmp_path / "remote.git"
+    (repo / "wts" / "x").mkdir(parents=True)
+    _git("clone", "-q", str(src), "wts/x/a", cwd=repo)
+    (repo / "wts" / "x" / "a" / "n.py").write_text("n")
+    work = _work(
+        tmp_path,
+        _tool("Bash", command=f"mkdir -p wts/x && git clone {src} wts/x/a"),
+        _tool("Bash", command="cp /src/n.py wts/x/a/n.py"),
+        cwd=repo,
+    )
+    assert _found(work, repo)
+
+
 def test_a_new_folder_it_filled_keeps_it(repo, tmp_path):
     (repo / "pkg").mkdir()
     (repo / "pkg" / "m.py").write_text("x")

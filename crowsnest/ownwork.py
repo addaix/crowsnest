@@ -854,6 +854,17 @@ class OwnWork:
                         return True
         return False
 
+    def writes_inside(self, folders: Iterable[str]) -> bool:
+        """Did a writing command name a path at or below one of ``folders``?"""
+        folders = list(folders)
+        for cmd in self.commands:
+            for line, here, _ in cmd.line_cwds:
+                if WRITE_VERB.search(line) and any(
+                    _under(p, f) for p in cmd.paths(line, here) for f in folders
+                ):
+                    return True
+        return False
+
     def stashed_in(self, roots: Iterable[str]) -> bool:
         """Whether the session pushed a stash in one of these worktrees: a ``git stash``
         that ran in one, ``cd``'d into one, or names a path in one."""
@@ -1404,6 +1415,13 @@ def _owns_a_file_in(run, work: OwnWork, folder: str, wt: str) -> bool:
         return True  # no other checkout in it
     if work.named_by_a_write(folder, root=wt):
         return True
+    nested = [
+        os.path.realpath(os.path.join(wt, raw.rstrip("/")))
+        for raw in entries
+        if raw.endswith("/")
+    ]
+    if work.writes_inside(nested):
+        return True  # it wrote in one of them, maybe by a path no folder of it records
     files = [
         os.path.realpath(os.path.join(wt, raw))
         for raw in entries
