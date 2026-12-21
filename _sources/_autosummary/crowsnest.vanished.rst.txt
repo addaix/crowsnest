@@ -11,6 +11,7 @@ crowsnest.vanished
       COLLAPSE_SHARE
       COLLAPSE_MIN
       WINDOW_S
+      SILENT_LIMIT_S
       CLOCK_SLACK_S
       PUSH_NAMES
       PUSH_CHARS
@@ -23,6 +24,7 @@ crowsnest.vanished
       closed_since
       collapse
       home_of
+      pid_reused
       push_body
       registry_left
    

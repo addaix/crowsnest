@@ -11,7 +11,13 @@ So each guard tick remembers every session it saw in the last [`WINDOW_S`](#crow
 (`data_dir()/guard/seen.json`). A remembered session is *gone* when it is no longer
 live, in a home this tick read, crowsnest did not close it (`reaped.jsonl`) and its
 registry file is still there under the same id ([`registry_left()`](#crowsnest.vanished.registry_left)): a clean exit,
-a `/exit` or crowsnest’s SIGTERM removes that file, a kill leaves it. When the gone
+a `/exit` or crowsnest’s SIGTERM removes that file, a kill leaves it. So does closing
+its terminal: measured on 2026-12-21 with Claude Code 2.1.353 on Linux, a `tmux
+kill-session` (SIGHUP) removed the file, so closing panes is never a collapse. A kill
+leaves it only until the next session starts: measured the same day, starting a new
+session removed a SIGKILLed session’s file within seconds. So a collapse followed by any
+start (a watchdog bringing the lookout back) reads as clean exits and is missed, never a
+false alarm; the longer a guard is silent, the likelier that is. When the gone
 are more than [`COLLAPSE_SHARE`](#crowsnest.vanished.COLLAPSE_SHARE) of the sessions seen in the window (at least
 [`COLLAPSE_MIN`](#crowsnest.vanished.COLLAPSE_MIN) of those), the tick names the ones not yet told, with their
 `claude --resume` lines, and pushes once. A collapse spread over several ticks still
@@ -20,6 +26,14 @@ own among the sessions gone since ([`collapse()`](#crowsnest.vanished.collapse))
 told ones marked, *before* the push: a state that cannot be written pushes nothing, so a
 full disk never repeats the push every tick. A push that fails is tried again at the
 next tick, within the window.
+
+A guard that did not tick for a while (a long memory thrash) still compares: a state up
+to [`SILENT_LIMIT_S`](#crowsnest.vanished.SILENT_LIMIT_S) old keeps the sessions of its own last window, so a collapse
+during the silence is seen at the first tick after it (#668). A live session whose pid
+another process has taken, proven by a different kernel start time (Linux only:
+[`pid_reused()`](#crowsnest.vanished.pid_reused)), is not counted live: a dead session’s registry file whose pid
+another `claude` took is not that session alive. Anything short of that proof counts
+it live, as before.
 
 Everything is a seam of [`check()`](#crowsnest.vanished.check): `state_path`, `homes` (the homes this tick
 read), `left` (whether a session’s registry file was left behind), `closed` (the ids
@@ -37,19 +51,21 @@ and `now`.
 |-------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`COLLAPSE_MIN`](#crowsnest.vanished.COLLAPSE_MIN)     | two of three closing is a person tidying up.                                                                                                           |
 | [`WINDOW_S`](#crowsnest.vanished.WINDOW_S)         | How long a session seen is remembered, in seconds; a state older than this, from a guard that did not tick, is a fresh start rather than a comparison. |
+| [`SILENT_LIMIT_S`](#crowsnest.vanished.SILENT_LIMIT_S)   | a guard silent this long (ticks skipped in a memory thrash) still sees the sessions it last saw; an older one is a fresh start.                        |
 | [`CLOCK_SLACK_S`](#crowsnest.vanished.CLOCK_SLACK_S)    | How far ahead of this tick's clock a saved time may be (a clock set back) and still be kept.                                                           |
 | [`PUSH_NAMES`](#crowsnest.vanished.PUSH_NAMES)       | How many lost sessions a push names; the tick's result names them all.                                                                                 |
 | [`PUSH_CHARS`](#crowsnest.vanished.PUSH_CHARS)       | ntfy shows about 4 KB.                                                                                                                                 |
 
 ### Functions
 
-| [`check`](#crowsnest.vanished.check)(sessions, \*[, homes, state_path, ...])   | Fold this tick's live `sessions` into the window, and say what vanished: `{"seen", "now", "gone"}` and, on a collapse, `lost` (name, id and resume line of each not told before) and `pushed`.                                           |
-|--------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`closed_since`](#crowsnest.vanished.closed_since)(since, \*[, log_path])             | The ids of the sessions crowsnest closed (`reaped.jsonl`, `result: closed`) at or after `since` (epoch seconds); an unreadable log is none.                                                                                              |
-| [`collapse`](#crowsnest.vanished.collapse)(window, \*[, share, least])            | The ids to tell about: the window's `gone` sessions not yet `told`, when the gone are more than `share` of the window and the window holds at least `least`; else `[]`.                                                                  |
-| [`home_of`](#crowsnest.vanished.home_of)(row)                                    | The account home a session's record belongs to, from its transcript's path (`<home>/projects/<project>/<id>.jsonl`); `''` when it has none.                                                                                              |
-| [`push_body`](#crowsnest.vanished.push_body)(lost, \*, gone, seen, since)          | The push: how many vanished in the window, and the resume line of each one not told before (the first [`PUSH_NAMES`](#crowsnest.vanished.PUSH_NAMES)), under [`PUSH_CHARS`](#crowsnest.vanished.PUSH_CHARS).   |
-| [`registry_left`](#crowsnest.vanished.registry_left)(row)                              | Whether the session's registry file (`<home>/sessions/<pid>.json`) is still there under its id: Claude Code removes it on a clean exit and on SIGTERM, so a file left behind by a dead process is a kill (the OOM killer's, or a crash). |
+| [`check`](#crowsnest.vanished.check)(sessions, \*[, homes, state_path, ...])   | Fold this tick's live `sessions` into the window, and say what vanished: `{"seen", "now", "gone"}` and, on a collapse, `lost` (name, id and resume line of each not told before) and `pushed`.                                                                                                                    |
+|--------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`closed_since`](#crowsnest.vanished.closed_since)(since, \*[, log_path])             | The ids of the sessions crowsnest closed (`reaped.jsonl`, `result: closed`) at or after `since` (epoch seconds); an unreadable log is none.                                                                                                                                                                       |
+| [`collapse`](#crowsnest.vanished.collapse)(window, \*[, share, least])            | The ids to tell about: the window's `gone` sessions not yet `told`, when the gone are more than `share` of the window and the window holds at least `least`; else `[]`.                                                                                                                                           |
+| [`home_of`](#crowsnest.vanished.home_of)(row)                                    | The account home a session's record belongs to, from its transcript's path (`<home>/projects/<project>/<id>.jsonl`); `''` when it has none.                                                                                                                                                                       |
+| [`pid_reused`](#crowsnest.vanished.pid_reused)(pid, proc_start, \*[, proc])         | Is `pid` *proven* to be another process than the one whose record says it started at `proc_start` (clock ticks since boot, Linux)? Only when the record's start is a tick count and `/proc/<pid>/stat` was read and differs; anything it cannot tell (no `/proc`, another format, an unreadable stat) is `False`. |
+| [`push_body`](#crowsnest.vanished.push_body)(lost, \*, gone, seen, since)          | The push: how many vanished in the window, and the resume line of each one not told before (the first [`PUSH_NAMES`](#crowsnest.vanished.PUSH_NAMES)), under [`PUSH_CHARS`](#crowsnest.vanished.PUSH_CHARS).                                                                            |
+| [`registry_left`](#crowsnest.vanished.registry_left)(row)                              | Whether the session's registry file (`<home>/sessions/<pid>.json`) is still there under its id: Claude Code removes it on a clean exit and on SIGTERM, so a file left behind by a dead process is a kill (the OOM killer's, or a crash).                                                                          |
 
 ### crowsnest.vanished.CLOCK_SLACK_S *= 60.0*
 
@@ -76,19 +92,31 @@ ntfy shows about 4 KB.
 
 How many lost sessions a push names; the tick’s result names them all.
 
+### crowsnest.vanished.SILENT_LIMIT_S *= 21600.0*
+
+a guard silent this long
+(ticks skipped in a memory thrash) still sees the sessions it last saw; an older one
+is a fresh start. Bounded because *gone* needs a registry file left behind, and a
+crash days ago is not today’s collapse.
+
+* **Type:**
+  How old a saved state may be and still be compared (#668)
+
 ### crowsnest.vanished.WINDOW_S *= 1800.0*
 
 How long a session seen is remembered, in seconds; a state older than this, from a
 guard that did not tick, is a fresh start rather than a comparison.
 
-### crowsnest.vanished.check(sessions, \*, homes=None, state_path=None, left=None, closed=<function closed_since>, resume_of=<function \_resume>, notify=None, now=None)
+### crowsnest.vanished.check(sessions, \*, homes=None, state_path=None, left=None, closed=<function closed_since>, resume_of=<function \_resume>, notify=None, now=None, reused=<function pid_reused>)
 
 Fold this tick’s live `sessions` into the window, and say what vanished:
 `{"seen", "now", "gone"}` and, on a collapse, `lost` (name, id and resume line of
 each not told before) and `pushed`. `homes` are the homes this tick read: a
 remembered session of another home is carried, never counted as gone (`None`:
 every home was read). A state it cannot write is `error`, and then nothing is
-pushed; it never raises past that.
+pushed; it never raises past that. `reused(pid, proc_start)` says whether a live
+session’s pid is proven to be another process now (default [`pid_reused()`](#crowsnest.vanished.pid_reused));
+one that is, is not counted live.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -140,6 +168,23 @@ The account home a session’s record belongs to, from its transcript’s path
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.vanished.pid_reused(pid, proc_start, `*`, proc=PosixPath('/proc'))
+
+Is `pid` *proven* to be another process than the one whose record says it
+started at `proc_start` (clock ticks since boot, Linux)? Only when the record’s
+start is a tick count and `/proc/<pid>/stat` was read and differs; anything it
+cannot tell (no `/proc`, another format, an unreadable stat) is `False`. The
+opposite default to `crowsnest.guard.same_process()`, which keeps on doubt: here
+a wrong `True` would raise a collapse alarm (#668’s review).
+
+```pycon
+>>> pid_reused(1, '', proc=Path('/nonexistent'))
+False
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 ### crowsnest.vanished.push_body(lost, `*`, gone, seen, since)
 

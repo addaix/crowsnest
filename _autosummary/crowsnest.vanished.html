@@ -173,11 +173,13 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.vanished.COLLAPSE_SHARE"><code class="docutils literal notranslate"><span class="pre">COLLAPSE_SHARE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.vanished.PUSH_CHARS"><code class="docutils literal notranslate"><span class="pre">PUSH_CHARS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.vanished.PUSH_NAMES"><code class="docutils literal notranslate"><span class="pre">PUSH_NAMES</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.vanished.SILENT_LIMIT_S"><code class="docutils literal notranslate"><span class="pre">SILENT_LIMIT_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.vanished.WINDOW_S"><code class="docutils literal notranslate"><span class="pre">WINDOW_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.vanished.check"><code class="docutils literal notranslate"><span class="pre">check()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.vanished.closed_since"><code class="docutils literal notranslate"><span class="pre">closed_since()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.vanished.collapse"><code class="docutils literal notranslate"><span class="pre">collapse()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.vanished.home_of"><code class="docutils literal notranslate"><span class="pre">home_of()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.vanished.pid_reused"><code class="docutils literal notranslate"><span class="pre">pid_reused()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.vanished.push_body"><code class="docutils literal notranslate"><span class="pre">push_body()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.vanished.registry_left"><code class="docutils literal notranslate"><span class="pre">registry_left()</span></code></a></li>
 </ul>
@@ -229,7 +231,13 @@ next tick would just count fewer of them.</p>
 (<code class="docutils literal notranslate"><span class="pre">data_dir()/guard/seen.json</span></code>). A remembered session is <em>gone</em> when it is no longer
 live, in a home this tick read, crowsnest did not close it (<code class="docutils literal notranslate"><span class="pre">reaped.jsonl</span></code>) and its
 registry file is still there under the same id (<a class="reference internal" href="#crowsnest.vanished.registry_left" title="crowsnest.vanished.registry_left"><code class="xref py py-func docutils literal notranslate"><span class="pre">registry_left()</span></code></a>): a clean exit,
-a <code class="docutils literal notranslate"><span class="pre">/exit</span></code> or crowsnest’s SIGTERM removes that file, a kill leaves it. When the gone
+a <code class="docutils literal notranslate"><span class="pre">/exit</span></code> or crowsnest’s SIGTERM removes that file, a kill leaves it. So does closing
+its terminal: measured on 2026-12-21 with Claude Code 2.1.353 on Linux, a <code class="docutils literal notranslate"><span class="pre">tmux</span>
+<span class="pre">kill-session</span></code> (SIGHUP) removed the file, so closing panes is never a collapse. A kill
+leaves it only until the next session starts: measured the same day, starting a new
+session removed a SIGKILLed session’s file within seconds. So a collapse followed by any
+start (a watchdog bringing the lookout back) reads as clean exits and is missed, never a
+false alarm; the longer a guard is silent, the likelier that is. When the gone
 are more than <a class="reference internal" href="#crowsnest.vanished.COLLAPSE_SHARE" title="crowsnest.vanished.COLLAPSE_SHARE"><code class="xref py py-data docutils literal notranslate"><span class="pre">COLLAPSE_SHARE</span></code></a> of the sessions seen in the window (at least
 <a class="reference internal" href="#crowsnest.vanished.COLLAPSE_MIN" title="crowsnest.vanished.COLLAPSE_MIN"><code class="xref py py-data docutils literal notranslate"><span class="pre">COLLAPSE_MIN</span></code></a> of those), the tick names the ones not yet told, with their
 <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">--resume</span></code> lines, and pushes once. A collapse spread over several ticks still
@@ -238,6 +246,13 @@ own among the sessions gone since (<a class="reference internal" href="#crowsnes
 told ones marked, <em>before</em> the push: a state that cannot be written pushes nothing, so a
 full disk never repeats the push every tick. A push that fails is tried again at the
 next tick, within the window.</p>
+<p>A guard that did not tick for a while (a long memory thrash) still compares: a state up
+to <a class="reference internal" href="#crowsnest.vanished.SILENT_LIMIT_S" title="crowsnest.vanished.SILENT_LIMIT_S"><code class="xref py py-data docutils literal notranslate"><span class="pre">SILENT_LIMIT_S</span></code></a> old keeps the sessions of its own last window, so a collapse
+during the silence is seen at the first tick after it (#668). A live session whose pid
+another process has taken, proven by a different kernel start time (Linux only:
+<a class="reference internal" href="#crowsnest.vanished.pid_reused" title="crowsnest.vanished.pid_reused"><code class="xref py py-func docutils literal notranslate"><span class="pre">pid_reused()</span></code></a>), is not counted live: a dead session’s registry file whose pid
+another <code class="docutils literal notranslate"><span class="pre">claude</span></code> took is not that session alive. Anything short of that proof counts
+it live, as before.</p>
 <p>Everything is a seam of <a class="reference internal" href="#crowsnest.vanished.check" title="crowsnest.vanished.check"><code class="xref py py-func docutils literal notranslate"><span class="pre">check()</span></code></a>: <code class="docutils literal notranslate"><span class="pre">state_path</span></code>, <code class="docutils literal notranslate"><span class="pre">homes</span></code> (the homes this tick
 read), <code class="docutils literal notranslate"><span class="pre">left</span></code> (whether a session’s registry file was left behind), <code class="docutils literal notranslate"><span class="pre">closed</span></code> (the ids
 crowsnest closed since a time), <code class="docutils literal notranslate"><span class="pre">resume_of</span></code> (a lost session’s resume line), <code class="docutils literal notranslate"><span class="pre">notify</span></code>
@@ -259,13 +274,16 @@ and <code class="docutils literal notranslate"><span class="pre">now</span></cod
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.vanished.WINDOW_S" title="crowsnest.vanished.WINDOW_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WINDOW_S</span></code></a></p></td>
 <td><p>How long a session seen is remembered, in seconds; a state older than this, from a guard that did not tick, is a fresh start rather than a comparison.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.vanished.CLOCK_SLACK_S" title="crowsnest.vanished.CLOCK_SLACK_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CLOCK_SLACK_S</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.vanished.SILENT_LIMIT_S" title="crowsnest.vanished.SILENT_LIMIT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SILENT_LIMIT_S</span></code></a></p></td>
+<td><p>a guard silent this long (ticks skipped in a memory thrash) still sees the sessions it last saw; an older one is a fresh start.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.vanished.CLOCK_SLACK_S" title="crowsnest.vanished.CLOCK_SLACK_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CLOCK_SLACK_S</span></code></a></p></td>
 <td><p>How far ahead of this tick's clock a saved time may be (a clock set back) and still be kept.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.vanished.PUSH_NAMES" title="crowsnest.vanished.PUSH_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PUSH_NAMES</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.vanished.PUSH_NAMES" title="crowsnest.vanished.PUSH_NAMES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PUSH_NAMES</span></code></a></p></td>
 <td><p>How many lost sessions a push names; the tick's result names them all.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.vanished.PUSH_CHARS" title="crowsnest.vanished.PUSH_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PUSH_CHARS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.vanished.PUSH_CHARS" title="crowsnest.vanished.PUSH_CHARS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PUSH_CHARS</span></code></a></p></td>
 <td><p>ntfy shows about 4 KB.</p></td>
 </tr>
 </tbody>
@@ -287,10 +305,13 @@ and <code class="docutils literal notranslate"><span class="pre">now</span></cod
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.vanished.home_of" title="crowsnest.vanished.home_of"><code class="xref py py-obj docutils literal notranslate"><span class="pre">home_of</span></code></a>(row)</p></td>
 <td><p>The account home a session's record belongs to, from its transcript's path (<code class="docutils literal notranslate"><span class="pre">&lt;home&gt;/projects/&lt;project&gt;/&lt;id&gt;.jsonl</span></code>); <code class="docutils literal notranslate"><span class="pre">''</span></code> when it has none.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.vanished.push_body" title="crowsnest.vanished.push_body"><code class="xref py py-obj docutils literal notranslate"><span class="pre">push_body</span></code></a>(lost, *, gone, seen, since)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.vanished.pid_reused" title="crowsnest.vanished.pid_reused"><code class="xref py py-obj docutils literal notranslate"><span class="pre">pid_reused</span></code></a>(pid, proc_start, *[, proc])</p></td>
+<td><p>Is <code class="docutils literal notranslate"><span class="pre">pid</span></code> <em>proven</em> to be another process than the one whose record says it started at <code class="docutils literal notranslate"><span class="pre">proc_start</span></code> (clock ticks since boot, Linux)? Only when the record's start is a tick count and <code class="docutils literal notranslate"><span class="pre">/proc/&lt;pid&gt;/stat</span></code> was read and differs; anything it cannot tell (no <code class="docutils literal notranslate"><span class="pre">/proc</span></code>, another format, an unreadable stat) is <code class="docutils literal notranslate"><span class="pre">False</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.vanished.push_body" title="crowsnest.vanished.push_body"><code class="xref py py-obj docutils literal notranslate"><span class="pre">push_body</span></code></a>(lost, *, gone, seen, since)</p></td>
 <td><p>The push: how many vanished in the window, and the resume line of each one not told before (the first <a class="reference internal" href="#crowsnest.vanished.PUSH_NAMES" title="crowsnest.vanished.PUSH_NAMES"><code class="xref py py-data docutils literal notranslate"><span class="pre">PUSH_NAMES</span></code></a>), under <a class="reference internal" href="#crowsnest.vanished.PUSH_CHARS" title="crowsnest.vanished.PUSH_CHARS"><code class="xref py py-data docutils literal notranslate"><span class="pre">PUSH_CHARS</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.vanished.registry_left" title="crowsnest.vanished.registry_left"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registry_left</span></code></a>(row)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.vanished.registry_left" title="crowsnest.vanished.registry_left"><code class="xref py py-obj docutils literal notranslate"><span class="pre">registry_left</span></code></a>(row)</p></td>
 <td><p>Whether the session's registry file (<code class="docutils literal notranslate"><span class="pre">&lt;home&gt;/sessions/&lt;pid&gt;.json</span></code>) is still there under its id: Claude Code removes it on a clean exit and on SIGTERM, so a file left behind by a dead process is a kill (the OOM killer's, or a crash).</p></td>
 </tr>
 </tbody>
@@ -334,6 +355,20 @@ person tidying up.</p>
 </dd></dl>
 
 <dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.vanished.SILENT_LIMIT_S">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.vanished.</span></span><span class="sig-name descname"><span class="pre">SILENT_LIMIT_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">21600.0</span></span><a class="headerlink" href="#crowsnest.vanished.SILENT_LIMIT_S" title="Link to this definition">#</a></dt>
+<dd><p>a guard silent this long
+(ticks skipped in a memory thrash) still sees the sessions it last saw; an older one
+is a fresh start. Bounded because <em>gone</em> needs a registry file left behind, and a
+crash days ago is not today’s collapse.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>How old a saved state may be and still be compared (#668)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.vanished.WINDOW_S">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.vanished.</span></span><span class="sig-name descname"><span class="pre">WINDOW_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1800.0</span></span><a class="headerlink" href="#crowsnest.vanished.WINDOW_S" title="Link to this definition">#</a></dt>
 <dd><p>How long a session seen is remembered, in seconds; a state older than this, from a
@@ -342,13 +377,15 @@ guard that did not tick, is a fresh start rather than a comparison.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.vanished.check">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.vanished.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sessions</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">homes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">left</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">closed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">closed_since&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resume_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_resume&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/vanished.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.vanished.check" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.vanished.</span></span><span class="sig-name descname"><span class="pre">check</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sessions</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">homes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">state_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">left</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">closed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">closed_since&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">resume_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">_resume&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reused</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">pid_reused&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/vanished.html#check"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.vanished.check" title="Link to this definition">#</a></dt>
 <dd><p>Fold this tick’s live <code class="docutils literal notranslate"><span class="pre">sessions</span></code> into the window, and say what vanished:
 <code class="docutils literal notranslate"><span class="pre">{&quot;seen&quot;,</span> <span class="pre">&quot;now&quot;,</span> <span class="pre">&quot;gone&quot;}</span></code> and, on a collapse, <code class="docutils literal notranslate"><span class="pre">lost</span></code> (name, id and resume line of
 each not told before) and <code class="docutils literal notranslate"><span class="pre">pushed</span></code>. <code class="docutils literal notranslate"><span class="pre">homes</span></code> are the homes this tick read: a
 remembered session of another home is carried, never counted as gone (<code class="docutils literal notranslate"><span class="pre">None</span></code>:
 every home was read). A state it cannot write is <code class="docutils literal notranslate"><span class="pre">error</span></code>, and then nothing is
-pushed; it never raises past that.</p>
+pushed; it never raises past that. <code class="docutils literal notranslate"><span class="pre">reused(pid,</span> <span class="pre">proc_start)</span></code> says whether a live
+session’s pid is proven to be another process now (default <a class="reference internal" href="#crowsnest.vanished.pid_reused" title="crowsnest.vanished.pid_reused"><code class="xref py py-func docutils literal notranslate"><span class="pre">pid_reused()</span></code></a>);
+one that is, is not counted live.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -410,6 +447,26 @@ least <code class="docutils literal notranslate"><span class="pre">least</span><
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.vanished.pid_reused">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.vanished.</span></span><span class="sig-name descname"><span class="pre">pid_reused</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pid</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">proc_start</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">proc</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">PosixPath('/proc')</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/vanished.html#pid_reused"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.vanished.pid_reused" title="Link to this definition">#</a></dt>
+<dd><p>Is <code class="docutils literal notranslate"><span class="pre">pid</span></code> <em>proven</em> to be another process than the one whose record says it
+started at <code class="docutils literal notranslate"><span class="pre">proc_start</span></code> (clock ticks since boot, Linux)? Only when the record’s
+start is a tick count and <code class="docutils literal notranslate"><span class="pre">/proc/&lt;pid&gt;/stat</span></code> was read and differs; anything it
+cannot tell (no <code class="docutils literal notranslate"><span class="pre">/proc</span></code>, another format, an unreadable stat) is <code class="docutils literal notranslate"><span class="pre">False</span></code>. The
+opposite default to <code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.guard.same_process()</span></code>, which keeps on doubt: here
+a wrong <code class="docutils literal notranslate"><span class="pre">True</span></code> would raise a collapse alarm (#668’s review).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">pid_reused</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="n">proc</span><span class="o">=</span><span class="n">Path</span><span class="p">(</span><span class="s1">'/nonexistent'</span><span class="p">))</span>
+</span><span data-line="2"><span class="go">False</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
 </dd>
 </dl>
 </dd></dl>
@@ -492,7 +549,7 @@ left behind by a dead process is a kill (the OOM killer’s, or a crash).</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=6d108e8b"></script>
+      <script src="../_static/documentation_options.js?v=850a2d49"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
