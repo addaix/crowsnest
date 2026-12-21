@@ -1757,6 +1757,7 @@ def plan(
                     "session_id": s.session_id,
                     "status": s.status,
                     "cwd": s.cwd,
+                    "home": s.home,
                     "idle_hours": round((ctx.now - _last_active(s)) / 3600, 1),
                 },
                 "close": not reasons,
