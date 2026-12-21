@@ -1080,7 +1080,13 @@ def _is_a_head(unit: str) -> bool:
         or (len(text) > 4 and text.startswith("**") and text.endswith("**"))
         or text.strip("*_ ").endswith(":")
     )
-    return lead_in and bool(_MANUAL_TASK.search(text)) and not _STILL_ASKS.search(text)
+    return (
+        lead_in
+        and bool(_MANUAL_TASK.search(text) and _FILED_ACT.search(text))
+        and not _STILL_ASKS.search(text)
+        # a lead-in ends at its colon: "## Filed manual-task: wipe prod" asks after it
+        and not re.search(r":\s*\S", text.strip("#*_ "))
+    )
 
 
 def _all_filed(text: str) -> bool:

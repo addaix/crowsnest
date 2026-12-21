@@ -231,3 +231,16 @@ def test_a_long_paragraph_of_statements_is_read_once(monkeypatch):
 )
 def test_a_list_under_a_manual_tasks_heading_still_asks(oq):
     assert _group(state=DONE, open_questions=oq) == "needs_you"
+
+
+@pytest.mark.parametrize(
+    "oq",
+    [
+        "## Manual-task: wipe the prod bucket today\n- rotate: filed as manual-task o/r#1",
+        "**Wipe the prod bucket (manual-task)**\n- rotate: filed as manual-task o/r#1",
+        "Wipe the prod bucket, manual-task:\n- rotate: filed as manual-task o/r#1",
+        "## Filed manual-task: wipe the prod bucket today\n- o/r#1 backups",
+    ],
+)
+def test_a_heading_that_asks_is_not_a_lead_in(oq):
+    assert _group(state=DONE, open_questions=oq) == "needs_you"
