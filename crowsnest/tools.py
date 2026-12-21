@@ -5421,7 +5421,9 @@ def queue(
     :func:`crowsnest.config.lander_repos`). A ``[lander]`` repository with no status file
     at all is listed too, as stopped (``state: no status``). The reads run side by side
     and are given ``deadline_s`` in all; one that fails or is late is ``located_error``,
-    and the document is otherwise as it was. A current lander of this box costs no forge
+    and the document is otherwise as it was. A ``gh`` call still running then is ended
+    before this returns (up to :data:`crowsnest.lander.GROUP_GRACE_S` more for one that
+    ignores SIGTERM; not on Windows, which has no process groups). A current lander of this box costs no forge
     call. ``locate=False`` reads nothing (``crowsnest queue --offline``).
     """
     import threading
@@ -5464,8 +5466,24 @@ def queue(
     ]
     if not asked:
         return docs
+    ends = _time.monotonic() + deadline_s
+    groups = None
     if locate is None:
-        from crowsnest.lander import located as locate
+        from crowsnest.lander import GhForge, Groups, LanderError, located, run_in_group
+
+        # the gh calls still running at the deadline are ended before this returns
+        # (#664): a daemon thread is frozen at exit before its own timeout ends its call
+        groups = Groups()
+
+        def forge_run(argv, **kwargs):
+            left = ends - _time.monotonic()
+            if left <= 0:
+                raise LanderError("past the deadline: not started")
+            return run_in_group(argv, timeout=left, groups=groups, **kwargs)
+
+        def locate(repo: str) -> Mapping:
+            return located(repo, forge=GhForge(repo, run=forge_run))
+
     # Daemon threads: a read that outlives the deadline (a hung gh call) never holds the
     # process at exit, as a thread pool's workers would.
     answers: dict[int, tuple[str, object]] = {}
@@ -5482,11 +5500,17 @@ def queue(
     ]
     for thread in threads:
         thread.start()
-    ends = _time.monotonic() + deadline_s
     for thread in threads:
         thread.join(max(0.0, ends - _time.monotonic()))
+    late = {i for i, thread in enumerate(threads) if thread.is_alive()}
+    if groups is not None:
+        from crowsnest.lander import end_groups
+
+        end_groups(groups.close())
     for index, doc in enumerate(asked):
-        kind, value = answers.get(index, ("late", None))
+        kind, value = (
+            ("late", None) if index in late else answers.get(index, ("late", None))
+        )
         if kind == "ok":
             doc["located"] = value
         elif kind == "error":

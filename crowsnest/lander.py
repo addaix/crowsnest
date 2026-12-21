@@ -217,6 +217,129 @@ def _run(argv: Sequence[str], *, cwd: str | None = None, input: str | None = Non
     return done.stdout
 
 
+#: How long a timed-out group has between SIGTERM and SIGKILL.
+GROUP_GRACE_S = 1.0
+
+
+class Groups:
+    """The process groups of calls still running, for a caller that returns before they
+    are done and must end them itself (``crowsnest queue``, #664: a daemon thread is
+    frozen at exit before its own timeout can end its child). Starting a call and
+    recording its group happen under one lock, and so does :meth:`close`, so a call is
+    either recorded before the close (and ended with the rest) or never started."""
+
+    def __init__(self) -> None:
+        import threading
+
+        self._lock = threading.Lock()
+        self._live: set[int] = set()
+        self.closed = False
+
+    def start(self, popen: Callable[[], subprocess.Popen]) -> subprocess.Popen:
+        """``popen()``, recorded; :class:`LanderError` once closed, without starting."""
+        with self._lock:
+            if self.closed:
+                raise LanderError("past the deadline: not started")
+            child = popen()
+            self._live.add(child.pid)
+            return child
+
+    def done(self, pgid: int) -> None:
+        with self._lock:
+            self._live.discard(pgid)
+
+    def close(self) -> list[int]:
+        """Refuse every later start; the groups still running."""
+        with self._lock:
+            self.closed = True
+            return sorted(self._live)
+
+
+def end_groups(pgids: Sequence[int], *, grace: float = GROUP_GRACE_S) -> None:
+    """End the process groups ``pgids``: SIGTERM to all, then SIGKILL to those still
+    there after ``grace``. Nothing where there are no process groups (Windows, where a
+    call left running at a deadline still outlives its caller)."""
+    import signal
+
+    from crowsnest.courier import group_alive
+
+    if not pgids or not hasattr(os, "killpg"):
+        return
+    for pgid in pgids:
+        with contextlib.suppress(OSError):
+            os.killpg(pgid, signal.SIGTERM)
+    end = time.monotonic() + grace
+    while time.monotonic() < end and any(group_alive(p) for p in pgids):
+        time.sleep(0.05)
+    for pgid in pgids:
+        with contextlib.suppress(OSError):
+            os.killpg(pgid, signal.SIGKILL)
+
+
+def _end_own_group(child: subprocess.Popen, *, grace: float = GROUP_GRACE_S) -> None:
+    """End ``child``'s process group: SIGTERM, then SIGKILL once the leader has not
+    exited within ``grace`` (reaping it as it waits, so a leader that dies at once costs
+    no grace: :func:`end_groups` cannot tell a zombie leader from a live one), and to
+    the helpers it leaves behind either way."""
+    import signal
+
+    if not hasattr(os, "killpg"):  # pragma: no cover -- Windows has no process groups
+        child.kill()
+        child.wait()
+        return
+    with contextlib.suppress(OSError):
+        os.killpg(child.pid, signal.SIGTERM)
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        child.wait(timeout=grace)
+    with contextlib.suppress(OSError):
+        os.killpg(child.pid, signal.SIGKILL)
+    child.wait()
+
+
+def run_in_group(
+    argv: Sequence[str],
+    *,
+    cwd: str | None = None,
+    input: str | None = None,
+    timeout: float = CALL_TIMEOUT,
+    groups: Groups | None = None,
+) -> str:
+    """:func:`_run`, with ``argv`` in a process group of its own: past ``timeout`` the
+    whole group is ended (SIGTERM, then SIGKILL), helpers ``gh`` started included, and
+    :class:`LanderError` says so. With ``groups``, the call is started and recorded
+    there, and refused once they are closed."""
+
+    def popen() -> subprocess.Popen:
+        return subprocess.Popen(
+            list(argv),
+            cwd=cwd,
+            stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            start_new_session=True,
+        )
+
+    try:
+        child = groups.start(popen) if groups is not None else popen()
+    except OSError as exc:
+        raise LanderError(f"{argv[0]}: {exc}") from exc
+    try:
+        try:
+            out, err = child.communicate(input, timeout=max(0.0, timeout))
+        except subprocess.TimeoutExpired:
+            _end_own_group(child)
+            raise LanderError(f"{argv[0]}: timed out after {timeout:.1f} s") from None
+    finally:
+        if groups is not None:
+            groups.done(child.pid)
+    if child.returncode and child.returncode < 0:
+        raise LanderError(f"{argv[0]}: ended by signal {-child.returncode}")
+    if child.returncode:
+        raise LanderError(f"{' '.join(argv[:4])} failed: {(err or out).strip()[:400]}")
+    return out
+
+
 #: The PR fields the lander reads.
 PR_FIELDS = (
     "number,title,url,state,isDraft,headRefName,headRefOid,baseRefName,body,labels,"

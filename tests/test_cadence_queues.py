@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import os
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
 
 from crowsnest import cadence
 from crowsnest.config import CadenceSettings
@@ -369,11 +373,92 @@ def test_queue_gives_the_repositories_a_deadline_in_all(tmp_path):
         return {"where": "here"}
 
     try:
-        (doc,) = tools.queue(locate=slow, local_repos=lambda: [], deadline_s=0.1)
+        (doc,) = tools.queue(locate=slow, local_repos=list, deadline_s=0.1)
     finally:
         release.set()
     assert doc["located_error"] == "not read within 0.1 s"
     assert "located" not in doc
+
+
+@pytest.mark.skipif(os.name == "nt", reason="a POSIX shell script stands in for gh")
+def test_no_gh_call_outlives_crowsnest_queue(tmp_path):
+    """#664: a gh call still running at the deadline, and anything it started, is ended
+    before ``queue`` returns, so none outlives the process (whose daemon threads are
+    frozen at exit before their own timeouts could end them)."""
+    import subprocess
+    import sys
+    import time
+
+    data = tmp_path / "data"
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    pids = tmp_path / "pids"
+    gh = bin_dir / "gh"
+    # gh and a helper it starts, both recorded, both hanging
+    gh.write_text(f"#!/bin/sh\nsleep 30 &\necho $! >> {pids}\necho $$ >> {pids}\nwait\n")
+    gh.chmod(0o755)
+    script = (
+        "from crowsnest import tools\n"
+        "from crowsnest.queues import write_status\n"
+        "for r in ('o/a', 'o/b', 'o/c'):\n"
+        "    write_status('lander-' + r.replace('/', '-'),"
+        " {'kind': 'lander', 'repo': r, 'running': False})\n"
+        "docs = tools.queue(local_repos=lambda: [], deadline_s=3)\n"
+        "assert all(d.get('located_error') for d in docs), docs\n"
+    )
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+        "CROWSNEST_DATA_DIR": str(data),
+        "PYTHONPATH": os.pathsep.join(sys.path),
+    }
+    started = time.monotonic()
+    done = subprocess.run(
+        [sys.executable, "-c", script],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    took = time.monotonic() - started
+    found = [int(p) for p in pids.read_text().split()] if pids.exists() else []
+
+    def running(pid: int) -> bool:
+        # a killed helper is a zombie until whoever adopted it reaps it: not running
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text()
+        except OSError:
+            return True
+        return stat.rsplit(")", 1)[-1].split()[0] != "Z"
+
+    alive = [pid for pid in found if running(pid)]
+    for _ in range(30):  # a moment for the signals to land
+        if not alive:
+            break
+        time.sleep(0.1)
+        alive = [pid for pid in alive if running(pid)]
+    for pid in alive:  # never leave one behind, whatever the asserts say
+        os.kill(pid, 9)
+    assert done.returncode == 0, done.stderr
+    assert found and len(found) % 2 == 0  # each gh call recorded with its helper
+    assert alive == []
+    assert took < 3 + 1 + 6  # the deadline, the grace, and a margin for a busy box
+
+
+def test_a_call_after_the_close_is_never_started():
+    from crowsnest.lander import Groups, LanderError
+
+    groups = Groups()
+    assert groups.close() == []
+    started = []
+    with pytest.raises(LanderError, match="not started"):
+        groups.start(lambda: started.append(1))
+    assert started == []
 
 
 def test_the_deadline_is_shared_and_an_error_stays_on_one_line(tmp_path):
@@ -397,7 +482,7 @@ def test_the_deadline_is_shared_and_an_error_stays_on_one_line(tmp_path):
 
     started = time.monotonic()
     try:
-        docs = tools.queue(locate=locate, local_repos=lambda: [], deadline_s=0.3)
+        docs = tools.queue(locate=locate, local_repos=list, deadline_s=0.3)
     finally:
         release.set()
     assert time.monotonic() - started < 1.5  # one deadline for all, not one each
