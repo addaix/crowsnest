@@ -745,9 +745,7 @@ def test_a_sheet_on_a_middle_width_window_keeps_the_drawing_still(browser, tmp_p
     left = "() => document.getElementById('cy').getBoundingClientRect().left"
     before, edge = page.evaluate(on_screen), page.evaluate(left)
     opener = page.locator("#brief button.row, .restb").first  # opens a sheet, no redraw
-    if not opener.count():
-        context.close()
-        pytest.skip("no row on this page opens a sheet without redrawing the map")
+    assert opener.count(), "no row opens a sheet without redrawing the map"
     opener.click()
     page.wait_for_timeout(600)
     assert page.locator("#sheet").is_visible()

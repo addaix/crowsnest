@@ -102,8 +102,8 @@
       else if (k === 'refs') S.refs = v === '1';
       else if (Object.prototype.hasOwnProperty.call(S, k)) S[k] = v;
     });
-    if (S.lens === 'docket') S.lens = 'inbox'; /* its former name, in links made before */
     var unsaid = !given.has('lens'), said = false; /* unsaid: no place, or one this page does not have (#614) */
+    if (S.lens === 'docket') { S.lens = 'inbox'; said = true; } /* its former name, in links made before */
     if (S.lens === 'approvals' && !APPROVALS_ON) { S.lens = OPENS_ON; unsaid = true; said = true; }
     if (S.sel && S.sel.indexOf('bundle:') !== 0 && !N.has(S.sel)) { S.sel = ''; said = true; } /* a session gone since the link was made */
     if (S.view === 'needs') { /* the map's former Needs-you view: Inbox › Asks lists the same sessions (#332) */
@@ -114,7 +114,7 @@
       }
       said = true;
     }
-    if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) S.lens = 'map';
+    if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) { S.lens = 'map'; said = true; }
     if (S.lens !== 'approvals') S.approval = '';
     var lane = ['all', 'asks', 'answers'].indexOf(S.box) >= 0;
     if (lane ? (!ANSWERS && S.box !== 'all') : !(LCFG && LOGIC && S.box.length <= 82 && !/\s/.test(S.box))) S.box = 'all'; /* a label's name is a box too; one nothing holds falls back when the inbox is drawn */
