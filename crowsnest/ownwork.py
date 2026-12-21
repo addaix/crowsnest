@@ -161,7 +161,7 @@ def split_parts(text: str) -> list[str]:
 #: Anything else counts, which errs toward keeping a session.
 _READS = re.compile(
     r"\s*(?:\w+=\S*\s+)*(?:"
-    r"git(?:\s+(?:-[Cc]\s+\S+|--?[\w-]+(?:=\S+)?))*\s+(?:(?:show|log|diff|cat-file|ls-tree"
+    r"git(?:\s+(?:-[Cc]\s+[^\s-]\S*|--?\w[\w-]*(?:=\S+)?))*\s+(?:(?:show|log|diff|cat-file|ls-tree"
     r"|ls-files|rev-parse|rev-list|merge-base|blame|shortlog|describe|name-rev|grep"
     r"|status|for-each-ref|show-ref|cherry|range-diff|whatchanged)(?![\w-])"
     # listings that only print (#663): `git branch -a`, `git worktree list`, ...
@@ -173,7 +173,7 @@ _READS = re.compile(
     r"|show-current|contains|merged|no-merged|points-at))(?![\w-])"
     # `-v` lists only when no name follows: `git branch -v feat main` makes feat
     r"|\s+(?:-v+|--verbose)(?=(?:[^\S\n]+(?:--(?:contains|merged|no-merged|points-at)"
-    r"(?![\w-])(?:[^\S\n]+[^\s-]\S*)?|-(?!-(?:contains|merged|no-merged|points-at)"
+    r"(?:=\S+|(?![\w=-])(?:[^\S\n]+[^\s-]\S*)?)|-(?!-(?:contains|merged|no-merged|points-at)"
     r"(?![\w-]))\S*))*[^\S\n]*$)))"
     r"|gh\s+(?:pr|issue|run|repo)\s+(?:view|list|diff|checks|status)(?![\w-])"
     r"|(?:grep|rg|cat|head|tail|wc|sort|uniq|less|ls|stat|du|tree|pwd|realpath"
@@ -259,7 +259,8 @@ def _quoted_at(line: str, at: int) -> bool:
     quote, escaped, prev = "", False, " "
     for char in line[:at]:
         if escaped:
-            escaped = False
+            escaped, prev = False, "\\"  # an escaped character opens and ends nothing
+            continue
         elif char == "\\" and quote != "'":  # no escape inside '...', one in $'...'
             escaped = True
         elif quote:

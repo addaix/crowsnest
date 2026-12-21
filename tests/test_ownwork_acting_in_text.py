@@ -403,3 +403,28 @@ def test_what_only_looks_like_a_heredoc_swallows_nothing(repo, tmp_path, first):
     _branch(repo, "feat-x")
     cmd = f"{first}\ngit checkout -b feat-x\nEOF"
     assert _found(_bash(tmp_path, cmd, repo), repo)
+
+
+# the sixth reading
+
+
+def test_an_escaped_dollar_opens_a_plain_quote(repo, tmp_path):
+    _branch(repo, "feat-x")
+    cmd = "cat > a.md \\$'\\'' <<EOF\n'; git checkout -b feat-x\nEOF"
+    assert _found(_bash(tmp_path, cmd, repo), repo)
+
+
+@pytest.mark.parametrize(
+    "line", ["git branch -v --merged=main", "git branch -vv --contains=abc123"]
+)
+def test_a_verbose_listing_with_an_equals_value_is_a_read(line):
+    assert ownwork._READS.match(line)
+
+
+def test_git_options_are_linear_time():
+    import time
+
+    began = time.monotonic()
+    ownwork._READS.match("git" + " -C --x" * 30 + " ;x")
+    ownwork._READS.match("git" + " -C a" * 30 + " ;x")
+    assert time.monotonic() - began < 0.5
