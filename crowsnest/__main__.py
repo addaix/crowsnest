@@ -3893,6 +3893,14 @@ GUARD_PASS_NICE = 10
 GUARD_TICK_NICE = 10
 
 
+def _vanished_window() -> str:
+    """The vanished check's window in words, from :data:`crowsnest.vanished.WINDOW_S`."""
+    from crowsnest.vanished import WINDOW_S
+
+    minutes = round(WINDOW_S / 60)
+    return f"{minutes} minutes" if minutes % 60 else f"{minutes // 60} h"
+
+
 def guard_tick(*, home: str | None = None) -> str:
     """What the guard timer runs: OOM tiers, then the reaper in `[guard] reap`'s mode.
 
@@ -3919,8 +3927,9 @@ def guard_tick(*, home: str | None = None) -> str:
     gone = out.get("vanished") or {}
     if gone.get("lost"):
         lines.append(
-            f"  {gone.get('gone')} of {gone.get('seen')} sessions seen in the last 30 "
-            "minutes vanished (killed, not closed by crowsnest); not told before:"
+            f"  {gone.get('gone')} of {gone.get('seen')} sessions seen in the last "
+            f"{_vanished_window()} vanished (killed, not closed by crowsnest); not told "
+            "before:"
         )
         lines += [
             f"    {row['name'] or row['session_id']}: {row['resume']}"

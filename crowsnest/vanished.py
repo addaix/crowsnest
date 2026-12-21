@@ -9,7 +9,13 @@ So each guard tick remembers every session it saw in the last :data:`WINDOW_S`
 (``data_dir()/guard/seen.json``). A remembered session is *gone* when it is no longer
 live, in a home this tick read, crowsnest did not close it (``reaped.jsonl``) and its
 registry file is still there under the same id (:func:`registry_left`): a clean exit,
-a ``/exit`` or crowsnest's SIGTERM removes that file, a kill leaves it. When the gone
+a ``/exit`` or crowsnest's SIGTERM removes that file, a kill leaves it. So does closing
+its terminal: measured on 2026-12-21 with Claude Code 2.1.353 on Linux, a ``tmux
+kill-session`` (SIGHUP) removed the file, so closing panes is never a collapse. A kill
+leaves it only until the next session starts: measured the same day, starting a new
+session removed a SIGKILLed session's file within seconds. So a collapse followed by any
+start (a watchdog bringing the lookout back) reads as clean exits and is missed, never a
+false alarm; the longer a guard is silent, the likelier that is. When the gone
 are more than :data:`COLLAPSE_SHARE` of the sessions seen in the window (at least
 :data:`COLLAPSE_MIN` of those), the tick names the ones not yet told, with their
 ``claude --resume`` lines, and pushes once. A collapse spread over several ticks still
@@ -18,6 +24,14 @@ own among the sessions gone since (:func:`collapse`). The state is written, with
 told ones marked, *before* the push: a state that cannot be written pushes nothing, so a
 full disk never repeats the push every tick. A push that fails is tried again at the
 next tick, within the window.
+
+A guard that did not tick for a while (a long memory thrash) still compares: a state up
+to :data:`SILENT_LIMIT_S` old keeps the sessions of its own last window, so a collapse
+during the silence is seen at the first tick after it (#668). A live session whose pid
+another process has taken, proven by a different kernel start time (Linux only:
+:func:`pid_reused`), is not counted live: a dead session's registry file whose pid
+another ``claude`` took is not that session alive. Anything short of that proof counts
+it live, as before.
 
 Everything is a seam of :func:`check`: ``state_path``, ``homes`` (the homes this tick
 read), ``left`` (whether a session's registry file was left behind), ``closed`` (the ids
@@ -47,6 +61,11 @@ COLLAPSE_MIN = 4
 #: How long a session seen is remembered, in seconds; a state older than this, from a
 #: guard that did not tick, is a fresh start rather than a comparison.
 WINDOW_S = 1800.0
+#: How old a saved state may be and still be compared (#668): a guard silent this long
+#: (ticks skipped in a memory thrash) still sees the sessions it last saw; an older one
+#: is a fresh start. Bounded because *gone* needs a registry file left behind, and a
+#: crash days ago is not today's collapse.
+SILENT_LIMIT_S = 6 * 3600.0
 #: How far ahead of this tick's clock a saved time may be (a clock set back) and still
 #: be kept.
 CLOCK_SLACK_S = 60.0
@@ -198,24 +217,57 @@ def push_body(lost: Sequence[Mapping], *, gone: int, seen: int, since: float) ->
 
 def _load(path: Path, now: float) -> dict[str, dict]:
     """The window as saved, rows older than :data:`WINDOW_S` dropped; ``{}`` when the
-    file is missing, unreadable, or older than the window (a guard that did not tick)."""
+    file is missing, unreadable, or older than :data:`SILENT_LIMIT_S`. A state older than
+    the window, from a guard that did not tick, keeps the window it had when saved, so
+    its sessions are still compared (#668). A row's age runs from when it was last seen
+    or, for one found gone, from when it was found (``gone_at``)."""
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
         at = float(state.get("at") or 0)
         rows = state.get("window") or {}
     except (OSError, ValueError, TypeError, AttributeError):
         return {}
-    if not isinstance(rows, dict) or now - at > WINDOW_S:
+    if not isinstance(rows, dict) or not math.isfinite(at) or now - at > SILENT_LIMIT_S:
         return {}
+    since = now - WINDOW_S if now - at <= WINDOW_S else at - WINDOW_S
     out: dict[str, dict] = {}
     for sid, row in rows.items():
         try:
-            seen = float(row.get("last_seen") or 0)
+            seen = max(float(row.get("last_seen") or 0), float(row.get("gone_at") or 0))
         except (AttributeError, TypeError, ValueError):
             continue
-        if math.isfinite(seen) and now - WINDOW_S <= seen <= now + CLOCK_SLACK_S:
+        if math.isfinite(seen) and since <= seen <= now + CLOCK_SLACK_S:
             out[str(sid)] = row
     return out
+
+
+def pid_reused(pid: int, proc_start: str, *, proc: Path = Path("/proc")) -> bool:
+    """Is ``pid`` *proven* to be another process than the one whose record says it
+    started at ``proc_start`` (clock ticks since boot, Linux)? Only when the record's
+    start is a tick count and ``/proc/<pid>/stat`` was read and differs; anything it
+    cannot tell (no ``/proc``, another format, an unreadable stat) is ``False``. The
+    opposite default to :func:`crowsnest.guard.same_process`, which keeps on doubt: here
+    a wrong ``True`` would raise a collapse alarm (#668's review).
+
+    >>> pid_reused(1, '', proc=Path('/nonexistent'))
+    False
+    """
+    if not str(proc_start).isdigit():
+        return False
+    try:
+        stat = (proc / str(int(pid)) / "stat").read_text()
+    except (OSError, ValueError):
+        return False
+    fields = stat.rsplit(")", 1)[-1].split()
+    return len(fields) > 19 and fields[19].isdigit() and fields[19] != str(proc_start)
+
+
+def _own_record(session: Any, reused: Callable[[int, str], bool]) -> bool:
+    """Is the live session not proven to have lost its pid to another process (#668)?"""
+    try:
+        return not reused(int(session.pid), str(session.proc_start or ""))
+    except Exception:  # noqa: BLE001 -- cannot tell: count it live, as before
+        return True
 
 
 def _save(path: Path, window: Mapping, now: float) -> None:
@@ -237,13 +289,16 @@ def check(
     resume_of: Callable[[Mapping], str] = _resume,
     notify: Callable[[str, str], bool] | None = None,
     now: float | None = None,
+    reused: Callable[[int, str], bool] = pid_reused,
 ) -> dict:
     """Fold this tick's live ``sessions`` into the window, and say what vanished:
     ``{"seen", "now", "gone"}`` and, on a collapse, ``lost`` (name, id and resume line of
     each not told before) and ``pushed``. ``homes`` are the homes this tick read: a
     remembered session of another home is carried, never counted as gone (``None``:
     every home was read). A state it cannot write is ``error``, and then nothing is
-    pushed; it never raises past that."""
+    pushed; it never raises past that. ``reused(pid, proc_start)`` says whether a live
+    session's pid is proven to be another process now (default :func:`pid_reused`);
+    one that is, is not counted live."""
     from crowsnest.paths import data_dir
 
     path = Path(state_path) if state_path else data_dir() / "guard" / "seen.json"
@@ -251,7 +306,7 @@ def check(
     left = registry_left if left is None else left
     read = None if homes is None else {PurePath(str(h)).as_posix() for h in homes}
     window = _load(path, at)
-    live = {s.session_id: s for s in sessions}
+    live = {s.session_id: s for s in sessions if _own_record(s, reused)}
     for sid, s in live.items():
         window[sid] = {**dataclasses.asdict(s), "last_seen": at}
     missing = [
@@ -266,12 +321,17 @@ def check(
             del window[sid]  # the same process under a new id: not gone
     missing = [sid for sid in missing if sid in window]
     if missing:
-        ours = {str(i) for i in closed(at - WINDOW_S)}  # a close takes a while to end
+        # a close takes a while to end; after a silence, look back over all of it
+        oldest = min(
+            (float(window[sid].get("last_seen", at)) for sid in missing), default=at
+        )
+        ours = {str(i) for i in closed(min(oldest, at - WINDOW_S))}
         for sid in missing:
             if sid in ours or not _safely_left(left, window[sid]):
                 del window[sid]  # crowsnest closed it, or it exited cleanly
             else:
                 window[sid]["gone"] = True
+                window[sid]["gone_at"] = at
     out: dict = {
         "seen": len(window),
         "now": len(live),
