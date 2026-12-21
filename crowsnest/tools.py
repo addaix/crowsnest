@@ -5445,7 +5445,11 @@ def queue(
     ran here but that this box knows of (``known_repos``, default
     :func:`_known_landers`: the repositories ``crowsnest land`` handed a change to from
     this box, and ``[queue] landers``), as ``state: not here`` (#674): ``crowsnest
-    queue`` and ``crowsnest land`` then agree on where it runs. The reads run side by side
+    queue`` and ``crowsnest land`` then agree on where it runs. A lander this box neither
+    runs, handed off to nor lists is still not here: ``queue`` is not the authority on
+    whether a repository has a lander; its ``CROWSNEST_LANDER`` variable is (``gh
+    variable get CROWSNEST_LANDER -R owner/name``, which ``crowsnest land`` reads). The
+    reads run side by side
     and are given ``deadline_s`` in all; one that fails or is late is ``located_error``,
     and the document is otherwise as it was. A ``gh`` call still running then is ended
     before this returns (up to :data:`crowsnest.lander.GROUP_GRACE_S` more for one that

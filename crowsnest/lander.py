@@ -72,6 +72,7 @@ import os
 import re
 import socket
 import subprocess
+import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager
@@ -199,37 +200,29 @@ HANDED_KEEP_DAYS = 30
 _REPO = re.compile(r"[\w.-]+/[\w.-]+")
 
 
-def _handed_path(path: str | Path | None = None) -> Path:
+def _handed_dir(path: str | Path | None = None) -> Path:
     from crowsnest.paths import data_dir
 
-    return Path(path) if path else data_dir() / "lander" / "handed.json"
-
-
-def _handed(path: Path) -> dict[str, str]:
-    try:
-        doc = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    if not isinstance(doc, dict):
-        return {}
-    return {str(k): str(v) for k, v in doc.items() if _REPO.fullmatch(str(k))}
+    return Path(path) if path else data_dir() / "lander" / "handed"
 
 
 def remember_hand_off(
     repo: str, *, path: str | Path | None = None, now: datetime | None = None
 ) -> None:
     """Record that a session on this box handed a change to ``repo``'s lander, so
-    ``crowsnest queue`` lists that lander though it never ran here (#674)."""
+    ``crowsnest queue`` lists that lander though it never ran here (#674). One file per
+    repository (:func:`slug`), holding its name and dated by its time, so two sessions
+    handing off at once never lose each other's record."""
     if not _REPO.fullmatch(repo):
         return
-    where = _handed_path(path)
-    doc = _handed(where)
-    doc = {k: v for k, v in doc.items() if k.lower() != repo.lower()}
-    doc[repo] = (now or datetime.now(timezone.utc)).isoformat()
-    where.parent.mkdir(parents=True, exist_ok=True)
-    tmp = where.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_text(json.dumps(doc, indent=1, sort_keys=True), encoding="utf-8")
+    folder = _handed_dir(path)
+    folder.mkdir(parents=True, exist_ok=True)
+    where = folder / slug(repo)
+    tmp = folder / f".{slug(repo)}.{os.getpid()}.{threading.get_ident()}.tmp"
+    tmp.write_text(repo, encoding="utf-8")
     os.replace(tmp, where)
+    if now is not None:
+        os.utime(where, (now.timestamp(), now.timestamp()))
 
 
 def handed_repos(
@@ -238,14 +231,19 @@ def handed_repos(
     """The repositories this box handed a change to within :data:`HANDED_KEEP_DAYS`."""
     since = (now or datetime.now(timezone.utc)) - timedelta(days=HANDED_KEEP_DAYS)
     out = []
-    for repo, at in _handed(_handed_path(path)).items():
-        try:
-            when = datetime.fromisoformat(at)
-        except ValueError:
+    try:
+        files = list(_handed_dir(path).iterdir())
+    except OSError:
+        return []
+    for file in files:
+        if file.name.startswith("."):
             continue
-        if when.tzinfo is None:
-            when = when.replace(tzinfo=timezone.utc)
-        if when >= since:
+        try:
+            repo = file.read_text(encoding="utf-8").strip()
+            when = file.stat().st_mtime
+        except OSError:
+            continue
+        if _REPO.fullmatch(repo) and when >= since.timestamp():
             out.append(repo)
     return sorted(out)
 

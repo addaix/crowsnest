@@ -558,7 +558,7 @@ def test_a_known_lander_with_a_status_here_or_a_table_is_listed_once(tmp_path):
         known_repos=lambda: ["O/A", "o/b", "o/c"],
     )
     assert [(d["name"], d.get("state")) for d in docs] == [
-        ("lander-o-a", docs[0].get("state")),
+        ("lander-o-a", None),  # its status file, as written
         ("lander-o-b", "no status"),
         ("lander-o-c", "not here"),
     ]
@@ -579,7 +579,7 @@ def test_a_hand_off_is_remembered_for_a_while_and_by_repository(tmp_path):
 
     from crowsnest import lander
 
-    path = tmp_path / "handed.json"
+    path = tmp_path / "handed"
     t0 = datetime(2026, 12, 1, tzinfo=timezone.utc)
     lander.remember_hand_off("me/app", path=path, now=t0)
     lander.remember_hand_off("Me/App", path=path, now=t0 + timedelta(days=1))
@@ -587,8 +587,9 @@ def test_a_hand_off_is_remembered_for_a_while_and_by_repository(tmp_path):
     assert lander.handed_repos(path=path, now=t0 + timedelta(days=2)) == ["Me/App"]
     late = t0 + timedelta(days=lander.HANDED_KEEP_DAYS + 2)
     assert lander.handed_repos(path=path, now=late) == []
-    path.write_text("not json")
-    assert lander.handed_repos(path=path) == []
+    (path / "me--junk").write_text("not a repo")
+    assert lander.handed_repos(path=path, now=t0) == ["Me/App"]  # not the junk
+    assert lander.handed_repos(path=tmp_path / "none") == []
 
 
 def test_land_remembers_only_a_hand_off_that_was_queued(tmp_path, monkeypatch):
@@ -623,3 +624,57 @@ def test_the_queue_landers_config(tmp_path, toml, expected):
             queue_landers(path=path)
     else:
         assert queue_landers(path=path) == expected
+
+
+def test_hand_offs_at_once_are_all_remembered(tmp_path):
+    """#674's review: 40 writers at once kept 1 record with one shared file."""
+    import threading
+
+    from crowsnest import lander
+
+    path = tmp_path / "handed"
+    threads = [
+        threading.Thread(
+            target=lander.remember_hand_off, args=(f"me/app{i}",), kwargs={"path": path}
+        )
+        for i in range(40)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(lander.handed_repos(path=path)) == 40
+
+
+@pytest.mark.parametrize(
+    ("located", "said"),
+    [
+        (
+            {"where": "here", "last_tick": "T"},
+            (
+                "lander-me-app: runs on this box by its repository, but no status "
+                "file is here (another data folder or config?); its heartbeat says T"
+            ),
+        ),
+        (
+            {"where": "absent", "last_tick": "T"},
+            "lander-me-app: never ran on this box; no tick on any box since T",
+        ),
+        (
+            {"where": "unknown"},
+            "lander-me-app: never ran on this box; its repository was never switched to a lander",
+        ),
+        ({"where": "off"}, "lander-me-app: off (switched off on the repository)"),
+    ],
+)
+def test_the_line_of_a_lander_that_never_ran_here(located, said):
+    from crowsnest.queues import line
+
+    doc = {
+        "name": "lander-me-app",
+        "kind": "lander",
+        "repo": "me/app",
+        "state": "not here",
+        "stopped": False,
+    }
+    assert line({**doc, "located": located}) == said
