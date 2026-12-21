@@ -2151,12 +2151,18 @@ def watch(
         kept = _watch.cursor_path(cursor or by_name or caller["session_id"] or "default")
         holding = _watch.hold_cursor(kept)
         if holding is None:
+            pid = _watch.cursor_holder(kept)
             print(
-                f"crowsnest watch --once: another run is watching with {kept.name}; "
-                "do not start a second one",
+                f"crowsnest watch --once: another run (pid {pid or 'unknown'}) is "
+                f"watching with {kept.name}; do not start a second one: wait for it "
+                f"to end (while kill -0 {pid or 'PID'}; do sleep 5; done), then start "
+                "--once again",
                 file=sys.stderr,
             )
             raise SystemExit(75)
+    import os
+
+    parent = os.getppid()
     scope = _watch.cursor_scope(home, all_homes)
     stream = _watch.events(
         interval=interval,
@@ -2171,10 +2177,18 @@ def watch(
     )
     try:
         printed = unsaved = False
+        last: dict = {}
         for event in picked_events:
             if isinstance(event, _watch.TickEnd):
+                if _watch.orphaned(parent=parent, session_pid=caller["pid"]):
+                    return  # the session it watched for is gone: its next life re-arms
+                same = {k: v for k, v in event.state.items() if k != "at"}
                 try:
-                    _watch.write_cursor(kept, event.state)
+                    if same == last and kept.exists():
+                        os.utime(kept)  # unchanged: a 74 KB rewrite every tick is waste
+                    else:
+                        _watch.write_cursor(kept, event.state)
+                    last = same
                 except OSError as exc:
                     if not unsaved:  # once: the next run repeats lines, loses none
                         print(f"crowsnest watch: cursor not kept: {exc}", file=sys.stderr)

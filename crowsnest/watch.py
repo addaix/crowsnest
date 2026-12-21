@@ -706,7 +706,8 @@ def read_cursor(
     ``max_age`` seconds."""
     try:
         state = json.loads(Path(path).read_text(encoding="utf-8"))
-        at = float(state["at"])
+        # a cursor unchanged since it was written is only touched (#627's review)
+        at = max(float(state["at"]), Path(path).stat().st_mtime)
     except (OSError, ValueError, TypeError, KeyError):
         return None
     if not isinstance(state, dict) or state.get("v") != CURSOR_VERSION:
@@ -720,12 +721,15 @@ def read_cursor(
 
 def hold_cursor(path: str | Path):
     """Hold the cursor at ``path`` for this process: an open file locked for writing,
-    or ``None`` when another process holds it. Two ``--once`` runs on one cursor would
-    each wake their session for every line, and each exit would start one more run.
-    Where there is no ``fcntl`` (Windows), nothing is held and the file is returned."""
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    held = open(target.with_name(f".{target.name}.lock"), "a")  # noqa: SIM115
+    holding this process's pid, or ``None`` when another process holds it
+    (:func:`cursor_holder` names it). Two ``--once`` runs on one cursor would each wake
+    their session for every line, and each exit would start one more run. Where there is
+    no ``fcntl`` (Windows), nothing is held and the file is returned."""
+    import os
+
+    lock = _lock_path(path)
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    held = open(lock, "a+", encoding="utf-8")  # noqa: SIM115
     try:
         import fcntl
     except ImportError:
@@ -735,7 +739,43 @@ def hold_cursor(path: str | Path):
     except OSError:
         held.close()
         return None
+    held.seek(0)
+    held.truncate()
+    held.write(str(os.getpid()))
+    held.flush()
     return held
+
+
+def cursor_holder(path: str | Path) -> int:
+    """The pid of the run holding the cursor at ``path``, as it wrote it; 0 if unknown."""
+    try:
+        return int(_lock_path(path).read_text(encoding="utf-8").strip() or 0)
+    except (OSError, ValueError):
+        return 0
+
+
+def _lock_path(path: str | Path) -> Path:
+    target = Path(path)
+    return target.with_name(f".{target.name}.lock")
+
+
+def orphaned(
+    *, parent: int, session_pid: int, is_alive: Callable[[int], bool] = pid_alive
+) -> bool:
+    """Has a ``--once`` run lost the session it watches for? Its parent changed (it was
+    re-parented), or the session's process is gone. Such a run would hold the cursor
+    against the session's next life and print to an output file nobody reads (#627's
+    review), so it ends at its next tick, without writing the cursor.
+
+    >>> import os
+    >>> orphaned(parent=os.getppid(), session_pid=0)
+    False
+    """
+    import os
+
+    if os.getppid() != parent:
+        return True
+    return bool(session_pid) and not is_alive(session_pid)
 
 
 def write_cursor(path: str | Path, state: Mapping) -> None:

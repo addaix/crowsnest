@@ -162,7 +162,7 @@ def test_a_second_run_on_a_held_cursor_exits_at_once(monkeypatch, capsys, tmp_pa
         with pytest.raises(SystemExit) as stop:
             cli.watch(once=True, include_self=True, cursor="busy")
         assert stop.value.code == 75
-        assert "another run is watching" in capsys.readouterr().err
+        assert "kill -0" in capsys.readouterr().err
     finally:
         held.close()
     again = _watch.hold_cursor(_watch.cursor_path("busy"))
@@ -212,3 +212,70 @@ def test_the_cursor_is_named_for_the_session_not_its_id(monkeypatch, tmp_path):
     cli.watch(once=True, include_self=True)
     [kept] = list(_watch.cursor_path("x").parent.glob("lookout_*.json"))
     assert "id-after-clear" not in kept.name
+
+
+def test_a_run_whose_session_is_gone_ends_without_writing(monkeypatch, capsys):
+    from crowsnest import __main__ as cli
+    from crowsnest import lineage
+
+    monkeypatch.setattr(
+        lineage,
+        "current_session",
+        lambda home=None: {"name": "lookout", "session_id": "s", "pid": 999_999_999},
+    )
+    monkeypatch.setattr(_watch, "orphaned", lambda **kw: kw["session_pid"] == 999_999_999)
+
+    def events(**_):
+        yield {"kind": "waiting", "name": "b"}
+        yield _watch.TickEnd({"v": 1, "at": time.time(), "scope": "home:"})
+
+    written = []
+    monkeypatch.setattr(_watch, "events", events)
+    monkeypatch.setattr(_watch, "write_cursor", lambda *a: written.append(a))
+    monkeypatch.setattr(_watch, "line", lambda event, plain=False: "x")
+    cli.watch(once=True, include_self=True)
+    assert written == []
+
+
+def test_orphaned_reads_the_parent_and_the_session():
+    import os
+
+    assert not _watch.orphaned(parent=os.getppid(), session_pid=os.getpid())
+    assert _watch.orphaned(parent=os.getppid() + 1, session_pid=0)
+    assert _watch.orphaned(
+        parent=os.getppid(), session_pid=12345, is_alive=lambda pid: False
+    )
+
+
+def test_the_held_lock_names_its_holder(tmp_path):
+    pytest.importorskip("fcntl")
+    import os
+
+    path = tmp_path / "c.json"
+    held = _watch.hold_cursor(path)
+    try:
+        assert _watch.cursor_holder(path) == os.getpid()
+    finally:
+        held.close()
+
+
+def test_an_unchanged_cursor_is_only_touched(monkeypatch, tmp_path):
+    from crowsnest import __main__ as cli
+
+    state = {"v": _watch.CURSOR_VERSION, "scope": "home:", "position": [1, 2]}
+
+    def events(**_):
+        for n in range(3):
+            yield _watch.TickEnd({**state, "at": time.time() + n})
+        yield {"kind": "waiting", "name": "b"}
+        yield _watch.TickEnd({**state, "at": time.time()})
+
+    writes = []
+    real = _watch.write_cursor
+    monkeypatch.setattr(_watch, "events", events)
+    monkeypatch.setattr(
+        _watch, "write_cursor", lambda p, s: (writes.append(s), real(p, s))
+    )
+    monkeypatch.setattr(_watch, "line", lambda event, plain=False: "x")
+    cli.watch(once=True, include_self=True, cursor="same")
+    assert len(writes) == 1
