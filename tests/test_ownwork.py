@@ -207,6 +207,22 @@ def test_a_repository_a_script_made_in_an_untracked_folder_keeps_it(repo, tmp_pa
     assert _found(work, repo)
 
 
+def test_a_clone_with_a_separate_git_dir_keeps_it(repo, tmp_path):
+    """The verifier of #615's round 3: a ``.git`` file is not enough to be another
+    session's worktree; only a linked worktree's (its git dir holds ``commondir``)."""
+    _, folder = _worktree_folder(repo, tmp_path)
+    made = folder / "split"
+    _git(
+        "clone", "-q", "--separate-git-dir", str(tmp_path / "split.git"),
+        str(tmp_path / "remote.git"), str(made), cwd=tmp_path,
+    )  # fmt: skip
+    (made / "s.txt").write_text("s")
+    _git("add", ".", cwd=made)
+    _git("commit", "-qm", "s", cwd=made)
+    work = _work(tmp_path, _tool("Bash", command="python scaffold.py"), cwd=repo)
+    assert _found(work, repo)
+
+
 def test_a_new_folder_it_filled_keeps_it(repo, tmp_path):
     (repo / "pkg").mkdir()
     (repo / "pkg" / "m.py").write_text("x")

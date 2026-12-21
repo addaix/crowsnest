@@ -1396,6 +1396,19 @@ def _its_dirt(run, work: OwnWork, path: str, code: str, wt: str) -> bool:
     return work.owns_dirt(path, plus, minus, landed=landed)
 
 
+def _is_linked_worktree(folder: str) -> bool:
+    """Is ``folder`` a linked worktree of some repository (its ``.git`` a file naming a
+    git dir that holds ``commondir``)? Anything unreadable is not."""
+    try:
+        line = Path(folder, ".git").read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return False
+    if not line.startswith("gitdir:"):
+        return False
+    git_dir = Path(folder, line.removeprefix("gitdir:").strip())
+    return (git_dir / "commondir").is_file()
+
+
 def _owns_a_file_in(run, work: OwnWork, folder: str, wt: str) -> bool:
     """Is the untracked ``folder`` of the checkout at ``wt`` the session's, given that
     :meth:`OwnWork.wrote` says it wrote something in it (#615)?
@@ -1423,9 +1436,9 @@ def _owns_a_file_in(run, work: OwnWork, folder: str, wt: str) -> bool:
         for raw in entries
         if raw.endswith("/")
     ]
-    if any(os.path.isdir(os.path.join(n, ".git")) for n in nested):
-        return True  # a repository of its own, which nothing else may judge (a script
-        # or a `make` can make one); only linked worktrees (a `.git` file) are skipped
+    if not all(_is_linked_worktree(n) for n in nested):
+        return True  # a repository of its own (a script or a `make` can make one, a
+        # submodule, a separate git dir), which nothing else may judge
     if work.writes_inside(nested):
         return True  # it wrote in one of them, maybe by a path no folder of it records
     files = [
