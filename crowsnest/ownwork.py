@@ -115,6 +115,27 @@ def _lines(text) -> frozenset[str]:
     )
 
 
+#: Quotes an editor or the Edit tool may write for a straight one (#641's review).
+_CURLY = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"'})
+
+
+def _bare(text: str) -> str:
+    """``text`` without whitespace and with curly quotes straight, as :meth:`OwnWork.
+    owns_dirt` compares a session's lines with a diff and with HEAD.
+
+    >>> _bare("  msg = \u2018bye\u2019 ")
+    "msg='bye'"
+    """
+    return "".join(str(text).translate(_CURLY).split())
+
+
+def _indented(text) -> frozenset[str]:
+    """The non-blank lines of ``text`` with their indentation kept."""
+    return frozenset(
+        line.rstrip() for line in str(text or "").splitlines() if line.strip()
+    )
+
+
 def _edit_lines(tool: str, given: Mapping) -> tuple[frozenset, frozenset] | None:
     """``(lines added, lines removed)`` by one call of a :data:`LINE_TOOLS` tool, or
     ``None`` when its input does not say (an unknown tool, an edit that adds no line)."""
@@ -127,10 +148,13 @@ def _edit_lines(tool: str, given: Mapping) -> tuple[frozenset, frozenset] | None
     for pair in pairs if isinstance(pairs, list) else ():
         if not isinstance(pair, dict) or not isinstance(pair.get(new_key), str):
             return None
-        new, old = _lines(pair[new_key]), _lines(pair.get(old_key) if old_key else "")
+        given_new, given_old = pair[new_key], pair.get(old_key) if old_key else ""
+        new, old = _lines(given_new), _lines(given_old)
         if not new - old:
             return None  # a deletion or a reorder: its lines prove nothing
-        added |= new - old
+        # a line it re-indented is its change too, though its text is the same
+        moved = {line.strip() for line in _indented(given_new) - _indented(given_old)}
+        added |= (new - old) | moved
         removed |= old - new
     return (frozenset(added), frozenset(removed)) if added else None
 
@@ -617,23 +641,35 @@ class OwnWork:
         (:meth:`wrote` without :attr:`written`)."""
         return path in self.written and not self.wrote(path, root=root, tools=False)
 
-    def owns_dirt(self, path: str, plus: Iterable[str], minus: Iterable[str]) -> bool:
+    def owns_dirt(
+        self, path: str, plus: Iterable[str], minus: Iterable[str], *, landed: str
+    ) -> bool:
         """Is any of ``path``'s uncommitted change (``plus``/``minus``: the lines ``git
-        diff HEAD`` adds and removes) this session's? Yes when a line its edit tools
-        added is among ``plus``, or one they removed among ``minus``, and whenever the
-        lines it wrote are not known (#641: a shared file keeps other sessions' lines
-        after this one's landed)."""
+        diff HEAD`` adds and removes) this session's? It is not only on proof that the
+        session's own change landed (#641: a shared file keeps other sessions' lines
+        after this one's landed): every piece its edit tools added is in ``landed`` (the
+        file at HEAD), none is among ``plus``, and none it removed is among ``minus``.
+        Anything else keeps, and so do lines it wrote that are not known.
+
+        Pieces are compared without whitespace and with curly quotes made straight: a
+        formatter's ``mine = 1`` is the session's ``mine=1``, and the Edit tool writes
+        a file's own quote style. A piece counts when a line holds it: an edit's first
+        and last lines are often part of a line ("timeout=30" in "run(cmd, timeout=30)").
+        """
         mine = self._lines_of.get(path)
         if mine is None:
             return True
-        added, removed = mine
+        added, removed = ({_bare(p) for p in side} - {""} for side in mine)
 
-        def among(pieces: frozenset, lines: Iterable[str]) -> bool:
-            # an edit's first and last lines are often part of a line ("timeout=30" in
-            # "run(cmd, timeout=30)"): a piece counts when a diff line holds it
-            shown = [line.strip() for line in lines]
+        def among(pieces: set, lines: Iterable[str]) -> bool:
+            shown = [_bare(line) for line in lines]
             return any(piece in line for piece in pieces for line in shown)
 
+        if not added:
+            return True
+        at_head = _bare(landed)
+        if not all(piece in at_head for piece in added):
+            return True  # not landed as written: reformatted, or never committed
         return among(added, plus) or among(removed, minus)
 
     @functools.cached_property
@@ -1257,18 +1293,21 @@ def _porcelain_codes(status: str, root: str) -> Iterable[tuple[str, str]]:
 def _its_dirt(run, work: OwnWork, path: str, code: str, wt: str) -> bool:
     """Is ``path``'s uncommitted change (``code``, its porcelain status) this session's?
 
-    Judged by hunks (#641) only for a tracked file modified in place that its edit tools
-    alone wrote, with every line they wrote known: then it is the session's when ``git
-    diff HEAD`` of the file adds a line the session added or removes one it removed. A
-    shared registry file keeps other sessions' lines after this one's landed, and its
-    path alone would keep this session for them. Anything else (a new, deleted, renamed
-    or binary file, a mode change, a file a shell command may have written) is the
-    session's, as the path rule says: keep on doubt."""
-    if code.strip() != "M" or not work.by_tools_only(path, root=wt):
+    Judged by hunks (#641) only for a tracked file modified in the working tree alone
+    (`` M``; a staged change, ``M `` or ``MM``, keeps) that its edit tools alone wrote,
+    with every line they wrote known: then it is not the session's only when
+    :meth:`OwnWork.owns_dirt` finds its change landed in HEAD and none of it in the
+    diff. A shared registry file keeps other sessions' lines after this one's landed,
+    and its path alone would keep this session for them. Anything else (a new, deleted,
+    renamed or binary file, a mode change, a file a shell command may have written) is
+    the session's, as the path rule says: keep on doubt."""
+    if code != " M" or not work.by_tools_only(path, root=wt):
         return True
     diff = run.ask(
-        ["diff", "HEAD", "--no-color", "--no-ext-diff", "-U0", "--", path], cwd=wt
-    )
+        ["diff", "HEAD", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", "--",
+         path],
+        cwd=wt,
+    )  # fmt: skip
     plus, minus = [], []
     hunks = False
     for line in diff.splitlines():
@@ -1283,7 +1322,9 @@ def _its_dirt(run, work: OwnWork, path: str, code: str, wt: str) -> bool:
             minus.append(line[1:])
     if not plus and not minus:
         return True  # binary, or a mode change: nothing to read
-    return work.owns_dirt(path, plus, minus)
+    rel = os.path.relpath(path, wt) if os.path.isabs(path) else path
+    landed = run.ask(["cat-file", "blob", f"HEAD:./{rel}"], cwd=wt)  # ./: from wt
+    return work.owns_dirt(path, plus, minus, landed=landed)
 
 
 @dataclass
