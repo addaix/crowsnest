@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.374] - 2026-12-21
+
+- crowsnest-dispatch: a brief made from a pile item carries its URL and the route-and-close line ([#680](https://github.com/addaix/crowsnest/pull/680))
+
 ## [0.0.373] - 2026-12-21
 
 - tell: warn of a home that may hold or drop the message; --require-accept refuses it ([#679](https://github.com/addaix/crowsnest/pull/679))
