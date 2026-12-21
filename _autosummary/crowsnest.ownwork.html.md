@@ -149,6 +149,14 @@ every line those calls added and removed, or
 * **Type:**
   Per path its edit tools wrote
 
+#### named_by_a_write(path, `*`, root)
+
+Did a writing command name `path` itself, or a folder above it that is
+inside the checkout at `root` (not `root` itself)?
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### names_branch(branch)
 
 Whether a command that may act on it (not a read, `_READS`, nor text it
@@ -207,6 +215,14 @@ Did the session work in this worktree, not only look at it (#663)? It started
 there ([`home`](#crowsnest.ownwork.OwnWork.home)), its edits wrote there, it made commits there, or one of its
 commands that is not a read (`_READS`) ran there or names a path there. An
 `ls`, `git status` or `git log` in another session’s worktree is a look.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### writes_inside(folders)
+
+Did its edits, or a writing command, name a path at or below one of
+`folders`?
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
