@@ -276,6 +276,26 @@ def end_groups(pgids: Sequence[int], *, grace: float = GROUP_GRACE_S) -> None:
             os.killpg(pgid, signal.SIGKILL)
 
 
+def _end_own_group(child: subprocess.Popen, *, grace: float = GROUP_GRACE_S) -> None:
+    """End ``child``'s process group: SIGTERM, then SIGKILL once the leader has not
+    exited within ``grace`` (reaping it as it waits, so a leader that dies at once costs
+    no grace: :func:`end_groups` cannot tell a zombie leader from a live one), and to
+    the helpers it leaves behind either way."""
+    import signal
+
+    if not hasattr(os, "killpg"):  # pragma: no cover -- Windows has no process groups
+        child.kill()
+        child.wait()
+        return
+    with contextlib.suppress(OSError):
+        os.killpg(child.pid, signal.SIGTERM)
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        child.wait(timeout=grace)
+    with contextlib.suppress(OSError):
+        os.killpg(child.pid, signal.SIGKILL)
+    child.wait()
+
+
 def run_in_group(
     argv: Sequence[str],
     *,
@@ -308,11 +328,7 @@ def run_in_group(
         try:
             out, err = child.communicate(input, timeout=max(0.0, timeout))
         except subprocess.TimeoutExpired:
-            if hasattr(os, "killpg"):
-                end_groups([child.pid])
-            else:  # pragma: no cover -- Windows has no process groups to end
-                child.kill()
-            child.wait()
+            _end_own_group(child)
             raise LanderError(f"{argv[0]}: timed out after {timeout:.1f} s") from None
     finally:
         if groups is not None:

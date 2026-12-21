@@ -447,7 +447,7 @@ def test_no_gh_call_outlives_crowsnest_queue(tmp_path):
     assert done.returncode == 0, done.stderr
     assert found and len(found) % 2 == 0  # each gh call recorded with its helper
     assert alive == []
-    assert took < 30
+    assert took < 3 + 1 + 6  # the deadline, the grace, and a margin for a busy box
 
 
 def test_a_call_after_the_close_is_never_started():
