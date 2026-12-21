@@ -942,8 +942,10 @@ def hand_off(
     """Hand PR ``number`` of ``repo`` to the lander; ``{"queued", "why", ...}``.
 
     Refused (``queued`` false, ``why`` says what to do instead) when the repository has
-    no lander ticking, the PR is not open, or it is a draft. Handing off twice is
-    harmless: the label is already there and the marker is rewritten.
+    no lander ticking, the PR is not open, it is a draft, or a ``Depends-On`` line in its
+    description cannot be read (:func:`unreadable_depends`, #675: the tick would only send
+    it back, hours later, with the same words). Handing off twice is harmless: the label
+    is already there and the marker is rewritten.
     """
     forge = forge or GhForge(repo)
     out = {"repo": repo, "number": number, "queued": False}
@@ -957,6 +959,21 @@ def hand_off(
         return out
     if pr.get("isDraft"):
         out["why"] = f"#{number} is a draft: mark it ready first (gh pr ready {number})"
+        return out
+    unreadable = unreadable_depends(pr.get("body") or "", repo=repo)
+    if unreadable:
+        if LABEL in {
+            str(lab.get("name") if isinstance(lab, Mapping) else lab)
+            for lab in pr.get("labels") or ()
+        }:
+            # handed off before the line went bad: the tick would send it back hours
+            # later, which is what this refusal is for
+            forge.remove_label(number, LABEL)
+        out["why"] = (
+            f"#{number}'s description has a Depends-On line the lander cannot read: "
+            f"{unreadable}. Fix the line (gh pr edit {number} -R {repo} --body-file ...) "
+            "and hand it off again."
+        )
         return out
     if session is None:
         from crowsnest.lineage import current_session
@@ -975,6 +992,30 @@ def hand_off(
         "(and here, when this session is alive): Landed, or Sent back with the reason."
     )
     return out
+
+
+def unreadable_depends(body: str, *, repo: str) -> str:
+    """Why a ``Depends-On`` line of ``body`` cannot be read, or ``''``.
+
+    The parser is the tick's own (:func:`mergeset.depends.declared`), so a line accepted
+    here is not sent back for its wording, as long as the hand-off's machine and the
+    tick's run the same mergeset. Without mergeset nothing is checked here: the tick says
+    what it can.
+
+    >>> unreadable_depends('Depends-On: #12', repo='o/app')
+    ''
+    >>> unreadable_depends('Depends-On: #12 (stacked: merged in)', repo='o/app')[:46]  # doctest: +SKIP
+    "cannot read '(stacked: merged in)' in a Depend"
+    """
+    try:
+        from mergeset.depends import declared
+    except ImportError:
+        return ""
+    try:
+        declared(body, repo=repo)
+    except ValueError as exc:
+        return str(exc)
+    return ""
 
 
 # --------------------------------------------------------------------------- choosing
