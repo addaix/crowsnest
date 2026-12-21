@@ -9,7 +9,8 @@ one :func:`sample` of its reading to::
     data_dir()/guard/history/<host>/<YYYY-MM>.jsonl
 
 A line holds figures only (load, memory, swap, disk, the bin, session counts by status,
-the largest sessions by memory, each by session id, name, memory and status), never
+the largest sessions by memory, each by session id, name, memory and status, and the
+guard's line also triage's group counts, #599), never
 transcript text. It is about half
 a kilobyte; at one tick every five minutes that is under 60 MB a year per machine, so
 nothing is pruned. A month is one file, which makes copying the history to another
@@ -131,6 +132,67 @@ def sample(
         "top": largest,
         "crossed": sorted(crossed),
     }
+
+
+#: The groups a line's optional ``triage`` field counts (#599), as
+#: :data:`crowsnest.triage.GROUPS` names them.
+TRIAGE_GROUPS = ("needs_you", "safe_to_close", "working", "assistant", "unclassified")
+
+
+def triage_counts(found: Mapping) -> dict:
+    """``{group: how many sessions}`` from a :func:`crowsnest.tools.triage` answer, the
+    optional ``triage`` field of a line (#599): whether sessions still say where they
+    stand, kept over time.
+
+    >>> triage_counts({"groups": {"working": [1, 2], "unclassified": [3]}})["unclassified"]
+    1
+    """
+    groups = found.get("groups") if isinstance(found.get("groups"), Mapping) else {}
+    return {g: len(groups.get(g) or ()) for g in TRIAGE_GROUPS}
+
+
+def triage_share(rows: Iterable[Mapping], *, bucket_s: float = 86400) -> list[dict]:
+    """The unclassified share over time (#599): per ``bucket_s`` (a day) and host, the
+    lines that carry ``triage`` counts, the mean share of live sessions that had not
+    said where they stand, and the counts summed. Lines without the field, or whose
+    count failed, are left out; a bucket with no session counts no share.
+
+    >>> rows = [{"t": 0, "host": "a", "triage": {"unclassified": 1, "working": 1}},
+    ...         {"t": 60, "host": "a", "triage": {"unclassified": 3, "working": 1}},
+    ...         {"t": 120, "host": "a", "mem": {}}]
+    >>> [(b["samples"], b["unclassified_share"]) for b in triage_share(rows)]
+    [(2, 0.625)]
+    """
+    buckets: dict[tuple[str, int], dict] = {}
+    for row in rows:
+        counts = row.get("triage")
+        if not isinstance(counts, Mapping) or counts.get("error"):
+            continue
+        number = {g: _number(counts.get(g)) or 0 for g in TRIAGE_GROUPS}
+        total = sum(number.values())
+        key = (str(row.get("host") or ""), int(float(row.get("t") or 0) // bucket_s))
+        b = buckets.setdefault(
+            key, {"samples": 0, "shares": [], "counts": dict.fromkeys(TRIAGE_GROUPS, 0)}
+        )
+        b["samples"] += 1
+        if total:
+            b["shares"].append(number["unclassified"] / total)
+        for g in TRIAGE_GROUPS:
+            b["counts"][g] += number[g]
+    out = []
+    for (host, n), b in sorted(buckets.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        shares = b.pop("shares")
+        out.append(
+            {
+                "host": host,
+                "from": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(n * bucket_s)),
+                **b,
+                "unclassified_share": round(sum(shares) / len(shares), 3)
+                if shares
+                else None,
+            }
+        )
+    return out
 
 
 def host_folder(host: str) -> str:

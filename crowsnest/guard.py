@@ -3654,9 +3654,30 @@ def _history_store(settings: GuardSettings) -> Callable[[Mapping], Any] | None:
     from crowsnest import history
 
     append = history.appender()
-    if not settings.beacon:
-        return append
-    return lambda row: append({**row, "host": settings.beacon})
+
+    def keep(row: Mapping) -> Any:
+        row = {**row, "triage": _triage_counts()}
+        return append({**row, "host": settings.beacon} if settings.beacon else row)
+
+    return keep
+
+
+def _triage_counts() -> dict:
+    """``{group: count}`` over this machine's local homes (#599), read from registries
+    and ledgers only (about a tenth of a second; no transcript), for the history line:
+    a fleet whose sessions stop saying where they stand loses its verdicts slowly, and
+    this is how that shows. ``{"error": true}`` when it cannot be read, never a raise."""
+    from crowsnest import history, tools
+
+    try:
+        totals = dict.fromkeys(history.TRIAGE_GROUPS, 0)
+        for root in _local_roots(home=None, config=None):
+            counts = history.triage_counts(tools.triage(home=root, activity=False))
+            for group, n in counts.items():
+                totals[group] += n
+        return totals
+    except Exception:  # noqa: BLE001 -- a history line must never stop the tick
+        return {"error": True}
 
 
 def _beacon(settings: GuardSettings) -> Callable[..., dict] | None:
