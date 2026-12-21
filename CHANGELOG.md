@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.384] - 2026-12-21
+
+- triage: a done session whose asks are all filed as manual-task issues is safe to close ([#697](https://github.com/addaix/crowsnest/pull/697))
+
 ## [0.0.383] - 2026-12-21
 
 - lander: a gate call past its limit is stopped; a tick past its deadline reads as stopped ([#695](https://github.com/addaix/crowsnest/pull/695))
