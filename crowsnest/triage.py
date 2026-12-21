@@ -505,11 +505,20 @@ _UNSAID = re.compile(
     r"|awaits?|queued|in (?:the|a) queue|merge queue|auto-?merg(?:e|ing)|merging|on hold"
     r"|to come|rejected|decides?|approves?|must|follow up|going"
     # waits and leftovers after an answered all-clear (#662): "no PRs open; CI should go
-    # green on the rerun", "#46 parked", "one stash kept", "Karl reviews #45"
-    r"|should|scheduled|tonight|re-?run\w*|retry\w*|retrie[sd]|under review"
-    r"|to (?:review|merge|land|deploy)|stuck|parked|deferred|holds|on green"
-    r"|without a pr|kept|lives on|just (?:the|one)"
-    r"|(?:reviews|merges|lands|deploys)(?=[ \t]+#\d))\b"
+    # green on the rerun", "#46 parked", "one stash kept", "Karl reviews #45". Each in
+    # the form that waits: "kept the old API", "should be fine", "tests rerun green",
+    # "the stuck worker bug is fixed" and "was under review" are finished, and read so.
+    r"|should[ \t]+(?:go[ \t]+green|turn[ \t]+green|pass|land|merge|deploy"
+    r"|be[ \t]+(?:merged|landed|green|deployed|reviewed))"
+    r"|scheduled[ \t]+(?:for|to|on|at)|(?:for|by|until)[ \t]+tonight"
+    r"|re-?run(?:s|ning)?(?![ \t]+(?:green|clean|passed|ok)\b)|retry(?:ing)?|re-?triggered"
+    r"|(?<!was )(?<!were )under review|reviewing|review requested"
+    r"|to (?:review|merge|land|deploy)|stuck[ \t]+(?:on|in|at|behind)"
+    r"|(?:is|are|got|gets)[ \t]+stuck|parked|deferred|shelved|postponed"
+    r"|on green|when green|auto[ \t]merg(?:e|ing)|without a pr|lives on|just (?:the|one)"
+    r"|(?:stash(?:es)?|branch(?:es)?|worktrees?|copy)[ \t]+kept"
+    r"|(?:reviews|merges|lands|deploys|holds)(?=[ \t]+(?:(?:pr|issue)[ \t]+)?"
+    r"(?:[\w.-]+/[\w.-]+)?#\d|[ \t]+it\b))\b"
 )
 
 #: "No" or "nothing" in front of a word answers it: "no open PRs", "nothing pending",
@@ -518,8 +527,11 @@ _UNSAID = re.compile(
 _ANSWERED = re.compile(
     r"(?i)\b(?:no|nothing|none|zero)\s+(?:(?:is|are|else|further)\s+)?"
     r"(?:open|pending|left|remaining|blocking|blocked|waits?|waiting|failing|red|unmerged"
-    r"|unlanded|uncommitted|unpushed|draft|wip|manual|follow-?ups?|needs?|todo)\b"
+    r"|unlanded|uncommitted|unpushed|draft|wip|manual|follow-?ups?|needs?|todo"
+    # the waits of #662 answered: "nothing stuck", "nothing scheduled", "no stash kept"
+    r"|stuck|parked|deferred|shelved|postponed|scheduled|kept)\b"
     r"(?:\s+(?:for|on)\s+(?:the (?:user|owner)|you))?"
+    r"(?:\s+to\s+(?:review|merge|land|deploy|do)\b)?"
 )
 
 #: A failure the evidence hands to a filed issue is answered: "the night-time red is filed
@@ -574,7 +586,7 @@ _CLAUSE_ENDS = r"(?=[ \t]*(?:[.,;:)!—–…(]|[ \t]-[ \t]|$))"
 _ANSWERED_ALONE = re.compile(
     rf"(?im){_NEGATOR}[ \t]+{_NOTHING_LIST}[ \t]+(?:(?:is|are)[ \t]+)?"
     r"(?:left(?:[ \t]+behind)?|remain(?:s|ing)?|open|outstanding|pending|unmerged"
-    rf"|unlanded|uncommitted|unpushed|needed|required){_CLAUSE_ENDS}"
+    rf"|unlanded|uncommitted|unpushed|needed|required|kept|parked){_CLAUSE_ENDS}"
 )
 
 #: "Nothing owed to the owner", "no manual step for the user", "nothing needed from

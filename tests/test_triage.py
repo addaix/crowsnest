@@ -923,33 +923,44 @@ _DONE = "done — PR #7 merged (closes #3), CI green on main; "
 
 
 @pytest.mark.parametrize(
-    "tail",
+    ("tail", "word"),
     [
         # #662: waits in words _UNSAID lacked, after an answered all-clear
-        "no PRs open; CI should go green on the rerun",
-        "no PRs open; deploy scheduled for tonight",
-        "no PRs open; CI rerunning",
-        "no PRs open; Karl to review #45",
-        "no PRs open; #45 under review",
-        "no PRs open (Karl holds #45)",
-        "no PRs open; #46 is stuck on CI",
-        "no PRs open; #46 parked",
-        "no PRs open; #46 deferred",
-        "no PRs pending; #46 approved, merge on green",
-        "no work remaining; just the docs PR #46",
+        ("no PRs open; CI should go green on the rerun", "should go green"),
+        ("no PRs open; deploy scheduled for tonight", "scheduled for"),
+        ("no PRs open; CI rerunning", "rerunning"),
+        ("no PRs open; Karl to review #45", "to review"),
+        ("no PRs open; #45 under review", "under review"),
+        ("no PRs open (Karl holds #45)", "holds"),
+        ("no PRs open; #46 is stuck on CI", "is stuck"),
+        ("no PRs open; #46 parked", "parked"),
+        ("no PRs open; #46 deferred", "deferred"),
+        ("no PRs pending; #46 approved, merge on green", "on green"),
+        ("no work remaining; just the docs PR #46", "just the"),
         # unlanded work stated outright
-        "no stash left; branch fix-x pushed without a PR",
-        "no worktrees left; fix-x lives on in the main checkout",
-        "no worktrees left; one stash kept",
+        ("no stash left; branch fix-x pushed without a PR", "without a pr"),
+        ("no worktrees left; fix-x lives on in the main checkout", "lives on"),
+        ("no worktrees left; one stash kept", "stash kept"),
         # a hand-off to a third person
-        "nothing for the owner: Karl reviews #45",
-        "nothing for you (Karl merges #45 Monday)",
+        ("nothing for the owner: Karl reviews #45", "reviews"),
+        ("nothing for you (Karl merges #45 Monday)", "merges"),
+        ("nothing for you (Karl reviews PR #45)", "reviews"),
+        ("nothing for you (Karl reviews acme/app#45)", "reviews"),
+        ("nothing for you; Karl merges it Monday", "merges"),
+        # the round-1 review's other waits
+        ("no PRs open; Karl is reviewing #45", "reviewing"),
+        ("no PRs open; #46 shelved", "shelved"),
+        ("no PRs open; #46 postponed", "postponed"),
+        ("no PRs open; merge when green", "when green"),
+        ("no PRs open; auto merge set", "auto merge"),
+        ("no PRs open; CI re-triggered", "re-triggered"),
     ],
 )
-def test_a_wait_after_an_answered_all_clear_is_not_done(tail):
-    from crowsnest.triage import _stated_status
+def test_a_wait_after_an_answered_all_clear_is_not_done(tail, word):
+    from crowsnest.triage import _stated_status, _state_and_obstacle
 
     assert _stated_status(_DONE + tail) is None
+    assert _state_and_obstacle(_DONE + tail)[1].lower() == word
 
 
 @pytest.mark.parametrize(
@@ -959,9 +970,27 @@ def test_a_wait_after_an_answered_all_clear_is_not_done(tail):
         "no stash left, no worktrees left",
         "merged cleanly; the review found nothing",
         "the docs were reviewed and merged",
+        # #662's words where they wait for nothing
+        "kept the old API",
+        "should be fine",
+        "the invariant holds",
+        "tests rerun green",
+        "flaky test retried, green",
+        "the stuck worker bug is fixed",
+        "ran tonight's backup",
+        "#45 was under review and is now merged",
+        "the scheduled job ran",
+        "nothing stuck",
+        "none stuck",
+        "no stash kept",
+        "nothing kept",
+        "nothing scheduled",
+        "nothing should block",
+        "nothing left to review",
+        "nothing parked",
     ],
 )
 def test_a_finished_state_with_those_neighbours_is_still_done(tail):
-    from crowsnest.triage import _stated_status
+    from crowsnest.triage import _stated_status, _state_and_obstacle
 
-    assert _stated_status(_DONE + tail) is not None
+    assert _stated_status(_DONE + tail) is not None, _state_and_obstacle(_DONE + tail)
