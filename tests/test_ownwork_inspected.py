@@ -234,3 +234,145 @@ def test_a_background_writer_owns_what_it_writes_hours_later(repo, tmp_path):
     stamp = (start + timedelta(hours=2)).timestamp()
     os.utime(repo / "a.txt", (stamp, stamp))
     assert _found(work, repo)
+
+
+# --- the second review's probes ---------------------------------------------------
+
+
+def _branch_away(repo, name):
+    _branch(repo, name)
+
+
+# echo/printf into a script that is then run: the heredoc fix's sibling
+def test_q1_printf_to_script_then_bash(repo, tmp_path):
+    _branch(repo, "feat-q1")
+    cmd = "printf 'git checkout -b feat-q1\\ngit commit -qm x\\ngit checkout main\\n' > /tmp/q1.sh; bash /tmp/q1.sh"
+    assert _found(_bash(tmp_path, cmd, repo), repo)
+
+
+def test_q1b_echo_to_script_with_and(repo, tmp_path):
+    _branch(repo, "feat-q1b")
+    cmd = "echo 'git checkout -b feat-q1b && git commit -qm x' > /tmp/q1b.sh && bash /tmp/q1b.sh"
+    assert _found(_bash(tmp_path, cmd, repo), repo)
+
+
+def test_q2_echo_command_substitution(repo, tmp_path):
+    _branch(repo, "feat-q2")
+    cmd = "echo $(git checkout -q -b feat-q2 && git commit -qm x && git checkout -q main)"
+    assert _found(_bash(tmp_path, cmd, repo), repo)
+
+
+def test_q2b_echo_backticks(repo, tmp_path):
+    _branch(repo, "feat-q2b")
+    cmd = 'echo "made `git branch feat-q2b`"'
+    assert _found(_bash(tmp_path, cmd, repo), repo)
+
+
+def test_q3_backslash_heredoc_swallows_rest(repo, tmp_path):
+    _branch(repo, "feat-q3")
+    cmd = "cat > notes.md <<\\EOF\nx\nEOF\ngit checkout -b feat-q3 && git commit -qm x"
+    assert _found(_bash(tmp_path, cmd, repo), repo)
+
+
+def test_q3b_heredoc_opener_inside_quoted_message(repo, tmp_path):
+    _branch(repo, "feat-q3b")
+    cmd = 'git commit --allow-empty -qm "x; cat > n.md <<EOF"\ngit checkout -b feat-q3b'
+    assert _found(_bash(tmp_path, cmd, repo), repo)
+
+
+def test_q4_stash_after_bare_cd_line(repo, tmp_path):
+    (repo / "a.txt").write_text("mine\n")
+    _git("stash", "-q", cwd=repo)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    work = _bash(tmp_path, f"cd {repo}\ngit stash -q", elsewhere)
+    assert any("stash" in r for r in _found(work, repo))
+
+
+def test_q5_nohup_job_writes_after_an_hour(repo, tmp_path):
+    now = datetime.now(timezone.utc)
+    start = now - timedelta(hours=3)
+    work = _work(
+        tmp_path,
+        _tool("Bash", command="nohup python job.py > /tmp/job.log 2>&1 &"),
+        _tool("Bash", command="git status"),
+        cwd=repo,
+        stamps=[start, now],
+    )
+    (repo / "a.txt").write_text("written two hours in\n")
+    stamp = (start + timedelta(hours=2)).timestamp()
+    os.utime(repo / "a.txt", (stamp, stamp))
+    assert _found(work, repo)
+
+
+def test_q6_branch_rename_bundled_Mf(repo, tmp_path):
+    _branch(repo, "old-q6")
+    _git("branch", "-a", "-Mf", "old-q6", "feat-q6", cwd=repo)
+    work = _bash(tmp_path, "git branch -a -Mf old-q6 feat-q6", repo)
+    assert _found(work, repo)
+
+
+def test_q7_subshell_cd_reset_in_worktree(repo, tmp_path):
+    wt = tmp_path / "wt"
+    _git("worktree", "add", "-q", "--detach", str(wt), cwd=repo)
+    (wt / "w.txt").write_text("w")
+    _git("add", ".", cwd=wt)
+    _git("commit", "-qm", "w", cwd=wt)
+    work = _bash(tmp_path, f"(cd {wt} && git switch --detach HEAD)", repo)
+    assert any("HEAD" in r for r in _found(work, repo, wt))
+
+
+def test_q7b_pushd_reset_in_worktree(repo, tmp_path):
+    wt = tmp_path / "wt"
+    _git("worktree", "add", "-q", "--detach", str(wt), cwd=repo)
+    (wt / "w.txt").write_text("w")
+    _git("add", ".", cwd=wt)
+    _git("commit", "-qm", "w", cwd=wt)
+    work = _bash(tmp_path, f"pushd {wt}\ngit switch --detach HEAD\npopd", repo)
+    assert any("HEAD" in r for r in _found(work, repo, wt))
+
+
+def test_q8_stash_in_linked_worktree(repo, tmp_path):
+    wt = tmp_path / "wt"
+    _git("worktree", "add", "-q", "-b", "wt-b", str(wt), cwd=repo)
+    (wt / "a.txt").write_text("mine\n")
+    _git("stash", "-q", cwd=wt)
+    work = _bash(tmp_path, "git stash -q", wt)
+    assert any("stash" in r for r in _found(work, repo, wt))
+
+
+def test_q9_sort_o_with_redirect(repo, tmp_path):
+    work = _bash(tmp_path, "sort -o a.txt a.txt > /tmp/sort.log", repo)
+    (repo / "a.txt").write_text("sorted\n")
+    assert _found(work, repo)
+
+
+# --- false keeps: these should NOT keep ---
+@pytest.mark.parametrize(
+    "listing",
+    [
+        "git branch -a --merged",
+        "git branch -vv",
+        "git branch -a --no-merged main",
+        "git branch -r",
+        "git branch --list 'feat*'",
+        "git branch -a | grep feat-l",
+    ],
+)
+def test_f1_listings_are_reads(repo, tmp_path, listing):
+    _branch(repo, "feat-l")
+    work = _bash(tmp_path, f"{listing}\ngit log feat-l", repo)
+    assert not _found(work, repo), listing
+
+
+def test_f2_readonly_audit_in_other_worktree(repo, tmp_path):
+    wt = tmp_path / "wt"
+    _git("worktree", "add", "-q", "-b", "other", str(wt), cwd=repo)
+    (wt / "w.txt").write_text("w")
+    _git("add", ".", cwd=wt)
+    _git("commit", "-qm", "w", cwd=wt)
+    cmd = (
+        f"cd {wt} && git status --short && git log --oneline origin/main..HEAD\n"
+        f"git -C {wt} diff --stat\nls {wt}\ngit -C {wt} rev-list --count origin/main..HEAD 2>/dev/null"
+    )
+    assert not _found(_bash(tmp_path, cmd, repo), repo, wt)

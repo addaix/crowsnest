@@ -163,7 +163,7 @@ _READS = re.compile(
     # listings that only print (#663): `git branch -a`, `git worktree list`, ...
     r"|worktree\s+list|stash\s+(?:list|show)|reflog(?!\s+(?:delete|expire))(?![\w-])"
     r"|remote(?:\s+(?:-v|show|get-url)(?![\w-]))?(?=[^\S\n]*$)"
-    r"|branch(?![^\n]*\s(?:-[a-z]*[mMcCdDfu]|--(?:move|copy|delete|force|set-upstream"
+    r"|branch(?![^\n]*\s(?:-[a-zA-Z]*[mMcCdDfu]|--(?:move|copy|delete|force|set-upstream"
     r"|unset-upstream|edit-description|track))(?![\w-]))"
     r"(?:(?=[^\S\n]*$)|\s+(?:-[arlv]+|-vv|--(?:list|all|remotes|verbose"
     r"|show-current|contains|merged|no-merged|points-at))(?![\w-])))"
@@ -185,14 +185,30 @@ _SAYS_ALONE = re.compile(
     r"(?:^|(?<=[;&\n]))[ \t]*(?:echo|printf)(?![\w-])[^|;&\n]*(?=[;&\n]|$)", re.MULTILINE
 )
 
+#: A command that leaves a job running after it returns: a line ending in a lone ``&``,
+#: or ``nohup``, ``setsid``, ``disown``, ``tmux new -d``, ``screen -d``. Its window for
+#: unnamed changes is not capped at :data:`LAST_WINDOW`, like a background call's.
+_DETACHED = re.compile(
+    r"(?<![&|>])&[ \t]*(?:$|\n)|(?<![\w-])(?:nohup|setsid|disown)(?![\w-])"
+    r"|\btmux[ \t]+new(?:-session)?\b[^\n]*[ \t]-d|\bscreen\b[^\n]*[ \t]-d",
+    re.MULTILINE,
+)
+
+#: A read that also writes with an option (``sort -o``, ``find -fls``, ``tree -o``):
+#: never one that writes only its redirect (#663's second review).
+_READ_THAT_WRITES = re.compile(
+    r"\s*(?:sort|uniq|tree|find)(?![\w-])|.*\s(?:-o|--output(?:=\S*)?|-fls|-fprint\w*)(?:\s|$)"
+)
+
 #: Files a heredoc may write as text, not a script that runs later (#663's review: ``cat
 #: > /tmp/do.sh <<EOF`` then ``bash /tmp/do.sh``).
 _TEXT_FILE = re.compile(
-    r"\.(?:md|markdown|txt|text|json|jsonl|log|ya?ml|toml|csv|tsv|html?|rst|org)$", re.IGNORECASE
+    r"\.(?:md|markdown|txt|text|json|jsonl|log|ya?ml|toml|csv|tsv|html?|rst|org)$",
+    re.IGNORECASE,
 )
 
 #: A heredoc opener (``<<EOF``, ``<<-'EOF'``, ``<< "EOF"``), and its delimiter word.
-_HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*(['\"]?)([^\s'\"<>;|&()]+)\1")
+_HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*\\?(['\"]?)([^\s'\"<>;|&()\\]+)\1")
 
 #: A command whose heredoc is text written to a file (``cat > f <<EOF``, ``tee f
 #: <<EOF``), not a script run by a shell or an interpreter.
@@ -208,10 +224,34 @@ _CD_PART = re.compile(r"\s*cd\s+([^\s;&|()]+)\s*$")
 _ANY_CD = re.compile(r"(?<![\w-])(?:cd|pushd|popd)(?![\w-])")
 
 
+def _said_or_kept(found: re.Match) -> str:
+    """What :data:`_SAYS_ALONE` leaves of an ``echo``/``printf``: nothing when it is
+    text (its quotes balanced, nothing run inside it, every target a text file or none),
+    else the command as it was (#663's second review: ``printf '...' > do.sh; bash
+    do.sh`` and ``echo $(git checkout -b x)`` act)."""
+    said = found.group(0)
+    if any(mark in said for mark in ("$(", "`", ">(", "<(")):
+        return said
+    if said.count("'") % 2 or said.count('"') % 2:
+        return said
+    if not all(_TEXT_FILE.search(w.strip("'\"")) for w in _REDIRECT.findall(said)):
+        return said
+    return " "
+
+
+def _quoted_at(line: str, at: int) -> bool:
+    """Is position ``at`` of ``line`` inside quotes (an odd count of either quote
+    before it)? A rough reading, enough to tell a quoted ``<<`` from a heredoc."""
+    before = line[:at]
+    return bool(before.count("'") % 2 or before.count('"') % 2)
+
+
 def _data_heredoc(line: str, opener: re.Match) -> bool:
     """Is the heredoc this line opens text written to a file, not a script (#663)? Only
     a ``cat``/``tee`` heredoc that is not piped on, whose every target is a text file
     (:data:`_TEXT_FILE`) or which has none (``cat <<EOF`` prints)."""
+    if _quoted_at(line, opener.start()):
+        return False
     head = line[: opener.start()].rsplit("|", 1)[-1]
     head = head.rsplit("&&", 1)[-1].rsplit(";", 1)[-1]
     tail = line[opener.end() :]
@@ -406,6 +446,24 @@ class Command:
                 out.append((line, self.cwd, self.cwd))
         return out
 
+    def part_cwds(self, split: Callable[[str], list[str]] | None = None):
+        """Each part of each line (``split``, default :func:`split_parts`) with the
+        folder it runs in: the line's (:attr:`line_cwds`), moved by a bare ``cd <dir>``
+        part, which holds for the rest of the command's lines, as the shell keeps it
+        (#663's reviews). A ``cd`` it cannot resolve leaves the folder where it was."""
+        split = split or split_parts
+        moved_to = ""
+        for line, here, _ in self.line_cwds:
+            if moved_to and here == self.cwd:
+                here = moved_to
+            for part in split(line):
+                moved = _CD_PART.match(part)
+                if moved:
+                    here = self._resolve(moved.group(1).strip("'\""), here) or here
+                    moved_to = here
+                    continue
+                yield part, here
+
     def paths(self, line: str | None = None, cwd: str | None = None) -> frozenset[str]:
         """The real paths a line (or the whole command) names, relative words read
         against ``cwd`` (default: where the command ran)."""
@@ -429,7 +487,8 @@ class Command:
         # only a known read or text writes nothing but its redirect: `pre-commit run -a
         # > log` still reformats files (#663's review)
         if not all(
-            _READS.match(part) or _SAYS.match(part) or _TEXT_HEREDOC.match(part)
+            (_READS.match(part) or _SAYS.match(part) or _TEXT_HEREDOC.match(part))
+            and not _READ_THAT_WRITES.match(part)
             for split in (split_parts(rest), _PARTS.split(rest))
             for part in split
             if part.strip()
@@ -495,17 +554,20 @@ class OwnWork:
         <<EOF``, ``python - <<EOF``, ``ssh host <<EOF``) is a script and still counts."""
         kept = []
         for cmd in self.commands:
-            lines, end = [], ""
+            lines, end, body = [], "", []
             for line in cmd.text.replace("\\\n", " ").splitlines():
                 if end:
                     if line.strip() == end:
-                        end = ""
+                        end, body = "", []
+                    else:
+                        body.append(line)
                     continue
                 opener = _HEREDOC.search(line)
                 if opener and _data_heredoc(line, opener):
                     end = opener.group(2)
                 lines.append(line)
-            text = _SAYS_ALONE.sub(" ", "\n".join(lines))
+            lines += body  # a heredoc never closed is not text: keep what followed
+            text = _SAYS_ALONE.sub(_said_or_kept, "\n".join(lines))
             kept += [
                 part
                 for split in (split_parts(text), _PARTS.split(text))
@@ -575,24 +637,13 @@ class OwnWork:
         for cmd in self.commands:
             # a part acting under either split counts, as in acting_text
             for split in (split_parts, _PARTS.split):
-                moved_to = ""  # a bare `cd X` holds for the next lines of the command
-                for line, here, _ in cmd.line_cwds:
-                    if moved_to and here == cmd.cwd:
-                        here = moved_to
-                    for part in split(line):
-                        moved = _CD_PART.match(part)
-                        if moved:
-                            # what follows runs there; a folder it cannot read leaves it
-                            # where it was
-                            here = cmd._resolve(moved.group(1).strip("'\""), here) or here
-                            moved_to = here
-                            continue
-                        if not part.strip() or _READS.match(_QUIET.sub("", part)):
-                            continue
-                        if _under(here, wt) or any(
-                            _under(p, wt) for p in cmd.paths(part, here)
-                        ):
-                            return True
+                for part, here in cmd.part_cwds(split):
+                    if not part.strip() or _READS.match(_QUIET.sub("", part)):
+                        continue
+                    if _under(here, wt) or any(
+                        _under(p, wt) for p in cmd.paths(part, here)
+                    ):
+                        return True
         return False
 
     def ran_in(self, worktree: str) -> bool:
@@ -617,7 +668,9 @@ class OwnWork:
         """Whether the session pushed a stash in one of these worktrees: a ``git stash``
         that ran in one, ``cd``'d into one, or names a path in one."""
         roots = [os.path.realpath(r) for r in roots]
-        return any(
+        # a line that names one of them (`W=<root>; cd $W && git stash`), or a part run
+        # in one, a bare `cd` on an earlier line included
+        by_line = any(
             _STASH_PUSH.search(line)
             and any(
                 _under(here, r) or any(_under(p, r) for p in cmd.paths(line, here))
@@ -625,6 +678,16 @@ class OwnWork:
             )
             for cmd in self.commands
             for line, here, _ in cmd.line_cwds
+        )
+        return by_line or any(
+            _STASH_PUSH.search(part)
+            and any(
+                _under(here, r) or any(_under(p, r) for p in cmd.paths(part, here))
+                for r in roots
+            )
+            for cmd in self.commands
+            for split in (split_parts, _PARTS.split)
+            for part, here in cmd.part_cwds(split)
         )
 
 
@@ -696,7 +759,8 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                                 cwd,
                                 at,
                                 background=given.get("run_in_background")
-                                in (True, "true"),
+                                in (True, "true")
+                                or bool(_DETACHED.search(given["command"])),
                                 resolved=resolved,
                             )
                         )
