@@ -106,6 +106,51 @@ def test_a_file_its_edits_wrote_keeps_it(repo, tmp_path):
     assert "mine.py" in _found(work, repo)[0]
 
 
+def _worktree_folder(repo, tmp_path):
+    """A checkout holding another repository's worktree folder, with two older
+    worktrees of other sessions in it (#615)."""
+    other = tmp_path / "other"
+    _git("init", "-q", "-b", "main", str(other), cwd=tmp_path)
+    (other / "o.txt").write_text("o")
+    _git("add", ".", cwd=other)
+    _git("commit", "-qm", "o", cwd=other)
+    folder = repo / "worktrees" / "t" / "other"
+    for name in ("old1", "old2"):
+        _git("worktree", "add", "-q", "--detach", str(folder / name), cwd=other)
+        (folder / name / "scratch.txt").write_text(name)
+    return other, folder
+
+
+def test_a_folder_of_other_sessions_worktrees_is_not_its_change(repo, tmp_path):
+    """#615: it made a worktree in the folder and removed it; the folder still holds
+    others' worktrees, which git reports as one untracked folder of the checkout."""
+    other, folder = _worktree_folder(repo, tmp_path)
+    mine = folder / "mine"
+    work = _work(
+        tmp_path,
+        _tool("Bash", command=f"git -C {other} worktree add {mine} -b mine"),
+        _tool("Bash", command=f"cd {mine} && python -m pytest -q"),
+        _tool("Bash", command=f"git -C {other} worktree remove {mine}"),
+        cwd=repo,
+    )
+    assert work.wrote(os.path.realpath(folder.parent.parent), root=str(repo))
+    assert _found(work, repo) == []
+
+
+def test_a_file_it_wrote_beside_the_worktrees_keeps_it(repo, tmp_path):
+    _, folder = _worktree_folder(repo, tmp_path)
+    (folder / "notes.md").write_text("n")
+    work = _work(tmp_path, _tool("Write", file_path=str(folder / "notes.md")), cwd=repo)
+    assert "worktrees" in _found(work, repo)[0]
+
+
+def test_a_new_folder_it_filled_keeps_it(repo, tmp_path):
+    (repo / "pkg").mkdir()
+    (repo / "pkg" / "m.py").write_text("x")
+    work = _work(tmp_path, _tool("Write", file_path=str(repo / "pkg" / "m.py")), cwd=repo)
+    assert "pkg" in _found(work, repo)[0]
+
+
 def test_a_file_a_writing_shell_command_names_keeps_it(repo, tmp_path):
     (repo / "a.txt").write_text("changed\n")
     work = _work(tmp_path, _tool("Bash", command="sed -i '' s/a/b/ a.txt"), cwd=repo)

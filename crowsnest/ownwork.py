@@ -1335,7 +1335,15 @@ def _its_dirt(run, work: OwnWork, path: str, code: str, wt: str) -> bool:
     diff. A shared registry file keeps other sessions' lines after this one's landed,
     and its path alone would keep this session for them. Anything else (a new, deleted,
     renamed or binary file, a mode change, a file a shell command may have written) is
-    the session's, as the path rule says: keep on doubt."""
+    the session's, as the path rule says: keep on doubt.
+
+    An untracked folder (``??``, which git reports whole) is the session's only when a
+    file in it is (#615): a folder that holds other checkouts, such as a repository's
+    worktree folder, is never one change, and naming a worktree there that is gone
+    since does not make the others the session's. Each nested checkout is judged as a
+    worktree of its own, where the session touched it."""
+    if code == "??" and os.path.isdir(path):
+        return _owns_a_file_in(run, work, path, wt)
     if code != " M" or not work.by_tools_only(path, root=wt):
         return True
     diff = run.ask(
@@ -1360,6 +1368,25 @@ def _its_dirt(run, work: OwnWork, path: str, code: str, wt: str) -> bool:
     rel = os.path.relpath(path, wt) if os.path.isabs(path) else path
     landed = run.ask(["cat-file", "blob", f"HEAD:./{rel}"], cwd=wt)  # ./: from wt
     return work.owns_dirt(path, plus, minus, landed=landed)
+
+
+def _owns_a_file_in(run, work: OwnWork, folder: str, wt: str) -> bool:
+    """Did the session write a file in the untracked ``folder`` of the checkout at
+    ``wt``? ``git status -uall`` lists its files one by one and each nested checkout as
+    a folder (``dir/``), which is not a file of this checkout."""
+    rel = os.path.relpath(folder, wt)
+    if rel == os.curdir or rel.startswith(os.pardir):
+        return True  # a link out of the checkout: keep on doubt
+    inside = run.ask(
+        ["status", "--porcelain", "-z", "-uall", "--", f":(literal){rel}"], cwd=wt
+    )
+    for entry in inside.split("\0"):
+        raw = entry[3:]
+        if len(entry) < 4 or raw.endswith("/"):
+            continue  # a nested checkout, judged where the session touched it
+        if work.wrote(os.path.realpath(os.path.join(wt, raw)), root=wt):
+            return True
+    return False
 
 
 @dataclass
