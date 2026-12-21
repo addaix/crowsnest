@@ -3943,6 +3943,12 @@ def _two_processes_start_a_spell(tmp_path, monkeypatch):
         run.start()
     for run in runs:
         run.join(10)
+    for run in runs:  # a child that hangs is never left behind
+        if run.is_alive():
+            run.terminate()
+            run.join(2)
+        if run.is_alive():
+            run.kill()
     return log.read_text().split() if log.exists() else []
 
 
@@ -3961,6 +3967,7 @@ def test_without_the_lock_overlapping_ticks_push_twice(tmp_path, monkeypatch):
     assert _two_processes_start_a_spell(tmp_path, monkeypatch) == ["1", "1"]
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="no fcntl")
 def test_a_filesystem_without_locks_runs_unheld(tmp_path, monkeypatch):
     import fcntl
 
