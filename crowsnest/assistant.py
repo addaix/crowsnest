@@ -47,7 +47,7 @@ def assistant_marker(cwd: str | None) -> dict | None:
         # bytes: JSON in any of its encodings; one that is not JSON, or not text at all,
         # still marks the folder
         data = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):
         data = None
     if not isinstance(data, dict):
         data = {}

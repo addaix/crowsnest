@@ -153,9 +153,10 @@ def triage_counts(found: Mapping) -> dict:
 
 
 def _count(value: Any) -> float:
-    """A group's count from a line: a finite number, else 0."""
+    """A group's count from a line: a finite number not below 0, else 0."""
     number = _number(value)
-    return number if number is not None and math.isfinite(number) else 0
+    ok = number is not None and math.isfinite(number) and number >= 0
+    return number if ok else 0
 
 
 def triage_share(rows: Iterable[Mapping], *, bucket_s: float = 86400) -> list[dict]:
