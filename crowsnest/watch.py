@@ -43,6 +43,7 @@ session's conversation.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
 from datetime import datetime, timezone
@@ -599,6 +600,114 @@ def attention_wakes(
             seen.add(item)
             found.append(_woke_event(row, record))
     return found
+
+
+#: How long ``crowsnest watch --once`` gathers lines after the first, so a burst (a
+#: session's `waiting` and its hook's `needs-you`, a reboot's exits) is one wake (#627).
+DFLT_GATHER = 2.0
+
+
+def read_patterns(path: str | Path) -> tuple[str, ...]:
+    """The patterns of a pattern file: one ``re`` per line, blank lines and lines
+    starting with ``#`` skipped. Raises ``ValueError`` naming a pattern that does not
+    compile, and ``OSError`` for a file that cannot be read.
+
+    >>> import tempfile, os
+    >>> with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+    ...     _ = f.write("# quiet ones\\n\\n\\\\*\\\\*idle\\\\*\\\\*\\n")
+    >>> read_patterns(f.name)
+    ('\\\\*\\\\*idle\\\\*\\\\*',)
+    >>> os.unlink(f.name)
+    """
+    found = []
+    for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        pattern = raw.strip()
+        if not pattern or pattern.startswith("#"):
+            continue
+        try:
+            re.compile(pattern)
+        except re.error as exc:
+            raise ValueError(f"{path}: pattern {pattern!r}: {exc}") from None
+        found.append(pattern)
+    return tuple(found)
+
+
+def line_filter(
+    *, drop: Iterable[str] = (), keep: Iterable[str] = ()
+) -> Callable[[str], bool]:
+    """Does a printed line pass: no ``drop`` pattern matches it, and one ``keep``
+    pattern does when any is given (#627).
+
+    >>> passes = line_filter(drop=[r"\\*\\*idle\\*\\*"], keep=[r"waiting|error"])
+    >>> passes("**14:12** **x**: waiting"), passes("**14:12** **x**: **idle** waiting")
+    (True, False)
+    >>> passes("**14:12** **x**: busy")
+    False
+    """
+    dropped = [re.compile(p) for p in drop]
+    kept = [re.compile(p) for p in keep]
+
+    def passes(line: str) -> bool:
+        if any(p.search(line) for p in dropped):
+            return False
+        return not kept or any(p.search(line) for p in kept)
+
+    return passes
+
+
+def first_burst(
+    lines: Iterable[str],
+    *,
+    gather: float = DFLT_GATHER,
+    clock: Callable[[], float] = time.monotonic,
+) -> list[str]:
+    """The first line of ``lines`` and every other that arrives within ``gather``
+    seconds of it (#627): ``crowsnest watch --once`` prints them and exits, so a lookout
+    running it in the background wakes once per burst, with no Monitor to re-arm.
+
+    ``lines`` is read on a daemon thread: the stream blocks between ticks, and the
+    gathering window must end on time. ``[]`` when ``lines`` ends before any line. An
+    error raised by ``lines`` before the first line is raised here, so ``--once`` exits
+    non-zero on it; one raised while a burst is gathered ends the burst, which is
+    printed (the next run meets the error again).
+
+    >>> first_burst(iter(["a", "b"]), gather=0.5)
+    ['a', 'b']
+    >>> first_burst(iter([]), gather=0.1)
+    []
+    """
+    import queue
+    import threading
+
+    got: queue.Queue = queue.Queue()
+    done = object()
+
+    def pump() -> None:
+        try:
+            for line in lines:
+                got.put(line)
+        except BaseException as exc:  # noqa: BLE001 -- handed to the caller's thread
+            got.put(exc)
+        finally:
+            got.put(done)
+
+    threading.Thread(target=pump, daemon=True).start()
+    first = got.get()
+    if first is done:
+        return []
+    if isinstance(first, BaseException):
+        raise first
+    burst = [first]
+    ends = clock() + gather
+    while (left := ends - clock()) > 0:
+        try:
+            line = got.get(timeout=left)
+        except queue.Empty:
+            break
+        if line is done or isinstance(line, BaseException):
+            break
+        burst.append(line)
+    return burst
 
 
 def events(

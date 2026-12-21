@@ -147,27 +147,27 @@ dispatch, never as your ongoing notification path — that is tier 3.
 
 ## Tier 3 — be told (arm once, then stop looking)
 
-At the start of a monitoring session, arm the event stream with the `Monitor` tool:
+At the start of a monitoring session, wait for the first event with a background command
+that exits on it and has no deadline, and start it again each time it fires:
 
 ```
-Monitor({ command: "crowsnest watch", description: "session events", persistent: true })
+Bash(run_in_background: true): crowsnest watch --once
 ```
 
-Where `Monitor` has no `persistent` option and expires (30 minutes at most), do not arm it:
-every expiry is a turn, and a day of them fills the context with re-arms. Wait for the first
-event instead, with a background command that exits on it and has no deadline, and arm it
-again only when it fires:
-
-```
-Bash(run_in_background: true): f=$(mktemp); crowsnest watch --kinds loud > "$f" 2>&1 & p=$!;
-  until grep -q '[^[:space:]]' "$f"; do sleep 10; done; sleep 2; kill $p; cat "$f"
-```
+`--once` prints the first line that passes the filters, with every other that follows
+within two seconds (`--gather`), and exits 0: you wake once per burst, and never for a
+line it dropped. Do not use the `Monitor` tool for this stream: it expires at 30 minutes,
+every expiry is a turn, and every line it filters out still wakes you, so a day of re-arms
+fills the context with empty turns (#627). Start the next `--once` in the same turn that
+handles what it printed, before anything else.
 
 To be woken only for what needs the person, filter with the stream's own flags, never
 with a `grep` chain you keep in context (a compaction loses it, a line-format change
 breaks it silently): `crowsnest watch --kinds loud --mute noisy-sweep`, or the same once
 in the config file's `[watch]` table (`kinds = "loud"`, `mute = [...]`), so the command
-stays the bare `crowsnest watch`. `loud` is waiting, error, needs-you, woke, intent, ask
+stays the bare `crowsnest watch`. Patterns on the printed line go in the same table
+(`drop = [...]`, `keep = [...]`, regular expressions) or in pattern files given as
+`--drop FILE` / `--keep FILE`, one pattern a line. `loud` is waiting, error, needs-you, woke, intent, ask
 and stale (the published page is old). An **ask** is a turn that ended asking the person for something ("For the user: ..."),
 promoted from its stop line by the hook, so filtering out `stopped` does not lose it. A
 wait is announced once, by whichever of `waiting` and `needs-you` comes first.
@@ -220,8 +220,8 @@ carries nothing.
 
 Do not re-run the roster in a loop. The stream is the loop.
 
-**Routine loop turns are silent; report changes, never heartbeats.** Re-arming the
-`Monitor` when it expires, a `busy`/`started`/`exited` line you only note, a wake-up that
+**Routine loop turns are silent; report changes, never heartbeats.** Starting the next
+`crowsnest watch --once`, a `busy`/`started`/`exited` line you only note, a wake-up that
 finds nothing new: each ends the turn with no prose at all (one character at most), and
 no reply footer either: a turn with nothing to tell is not a reply. Say
 something only when a line above says to tell the user, or when something failed. Every

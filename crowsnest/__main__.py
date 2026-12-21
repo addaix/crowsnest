@@ -2048,6 +2048,10 @@ def watch(
     mute: str | None = None,
     include_self: bool = False,
     exclude_lookouts: bool = False,
+    once: bool = False,
+    gather: float = _watch.DFLT_GATHER,
+    drop: str = "",
+    keep: str = "",
 ):
     """Print one line per change, forever: started, exited, idle, busy, waiting, error.
 
@@ -2083,8 +2087,19 @@ def watch(
     `[guard] protect` (the lookouts of every account), but never an intent or ask addressed
     to one.
 
-    Built for Claude Code's `Monitor` tool: each line becomes a notification in the
-    watching session. Stop with Ctrl-C.
+    `--drop FILE` and `--keep FILE` are pattern files (one regular expression a line,
+    `#` comments): a printed line matching a `--drop` pattern is not printed, and when
+    `--keep` patterns are given a line must match one. They add to the config file's
+    `[watch] drop` and `keep` lists.
+
+    `--once` exits 0 after the first line that passes, with every other that follows
+    within `--gather` seconds (default 2): run it in the background
+    (`run_in_background`), handle what it printed, and start it again. A lookout then
+    wakes once per event, with no Monitor to re-arm every 30 minutes and no wake for a
+    line it would drop (#627). It exits non-zero only on an error.
+
+    Without `--once` it is built for Claude Code's `Monitor` tool: each line becomes a
+    notification in the watching session. Stop with Ctrl-C.
     """
     from crowsnest.config import watch_settings
 
@@ -2100,6 +2115,13 @@ def watch(
         lookouts = set(courier_settings().watcher) | set(guard_settings().protect)
     from crowsnest import lineage as _lineage
 
+    try:
+        passes = _watch.line_filter(
+            drop=(*table.drop, *(_watch.read_patterns(drop) if drop else ())),
+            keep=(*table.keep, *(_watch.read_patterns(keep) if keep else ())),
+        )
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"crowsnest watch: {exc}") from None
     own = "" if include_self else _lineage.current_session(home=home)["session_id"]
     stream = _watch.events(
         interval=interval,
@@ -2107,11 +2129,19 @@ def watch(
         all_homes=all_homes,
         row_context=_row_context(ledger_dir),
     )
-    try:
+    lines = (
+        line
         for event in _watch.selected(
             stream, kinds=picked, mute=muted, skip_ids=[own], mute_lookouts=lookouts
-        ):
-            line = _json.dumps(event) if json else _watch.line(event, plain=plain)
+        )
+        if passes(line := _json.dumps(event) if json else _watch.line(event, plain=plain))
+    )
+    try:
+        if once:
+            for line in _watch.first_burst(lines, gather=gather):
+                print(line, flush=True)
+            return
+        for line in lines:
             print(line, flush=True)
     except KeyboardInterrupt:
         pass

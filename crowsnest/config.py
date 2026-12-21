@@ -1162,6 +1162,10 @@ class WatchSettings:
 
     kinds: frozenset[str] | None = None
     mute: frozenset[str] = frozenset()
+    #: Patterns (``re``) a printed line must not match, and of which it must match one
+    #: when any is given (#627): what a lookout's ``grep -E -f`` did.
+    drop: tuple[str, ...] = ()
+    keep: tuple[str, ...] = ()
 
 
 def watch_settings(*, path: str | Path | None = None) -> WatchSettings:
@@ -1172,6 +1176,8 @@ def watch_settings(*, path: str | Path | None = None) -> WatchSettings:
         [watch]
         kinds = "loud"            # or a list: ["waiting", "error", "stopped"]; "all"
         mute = ["noisy-sweep"]    # session names, or name@home
+        drop = ["\\*\\*idle\\*\\*"]   # patterns a printed line must not match
+        keep = []                 # patterns it must match one of (empty: any)
 
     ``kinds`` takes the names :func:`crowsnest.watch.kinds_of` knows; an unknown one, or
     a key the table does not know, is an error, as in ``[attention]``.
@@ -1198,7 +1204,20 @@ def watch_settings(*, path: str | Path | None = None) -> WatchSettings:
         kinds = kinds_of(table.get("kinds"))
     except ValueError as exc:
         raise ValueError(f"{file}: [{WATCH_KEY}] {exc}") from None
-    return WatchSettings(kinds=kinds, mute=frozenset(m.strip() for m in mute))
+    patterns = {}
+    for key in ("drop", "keep"):
+        given = table.get(key, [])
+        if not isinstance(given, list) or not all(isinstance(p, str) for p in given):
+            raise ValueError(f"{file}: [{WATCH_KEY}] {key} must be a list of patterns")
+        for pattern in given:
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise ValueError(
+                    f"{file}: [{WATCH_KEY}] {key} pattern {pattern!r}: {exc}"
+                ) from None
+        patterns[key] = tuple(given)
+    return WatchSettings(kinds=kinds, mute=frozenset(m.strip() for m in mute), **patterns)
 
 
 def courier_settings(*, path: str | Path | None = None) -> CourierSettings:

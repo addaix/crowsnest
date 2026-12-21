@@ -48,7 +48,7 @@ That answer is a synthesis. Every row behind it is one the `crowsnest` command p
 |---|---|---|
 | 1. read | `crowsnest`, `crowsnest show X`, `crowsnest turns X` — the registry and the transcript tail | nothing |
 | 2. ask | message a running session (Claude Code's `SendMessage`) and get an answer from its own context | one turn of its context |
-| 3. be told | `crowsnest watch`, one line per change, fed to the watching session's `Monitor` tool — pushed by Claude Code's own hooks when they are wired up | nothing |
+| 3. be told | `crowsnest watch`, one line per change; a lookout runs `crowsnest watch --once` in the background and starts it again each time it exits — pushed by Claude Code's own hooks when they are wired up | nothing |
 
 The skill's rule is to never spend a costlier tier when a cheaper one answers, and never to ask a session that is `busy` or `waiting`.
 
@@ -80,6 +80,7 @@ crowsnest note|undo <session>      a note to yourself; one step back
 crowsnest attention export|import  your attention records as JSON, last write wins
 crowsnest watch                    one line per change, forever (started, exited, idle, busy, waiting, error)
 crowsnest watch --kinds loud       only what needs you; --mute a,b drops sessions; [watch] in the config sets both
+crowsnest watch --once             exit 0 after the first line that passes (and a 2 s burst); --drop/--keep FILE filter lines
 crowsnest ledger [<session>]       one session's durable page, or all of them with ages
 crowsnest ledger <s> --link         its page on the [ledgers] mirror; --push sends them now, --stale lists the late
 crowsnest handoff --out FILE       the page a fresh watcher starts from: asks, sessions and their briefs, the watch filter
