@@ -1002,7 +1002,6 @@ def test_a_wait_after_an_answered_all_clear_is_not_done(tail, word):
         "CI rerun: green",
         "rerun passes",
         "retry passed",
-        "had been under review, now merged",
         "just one commit",
     ],
 )
@@ -1025,3 +1024,34 @@ def test_a_no_never_answers_the_next_line(state):
     from crowsnest.triage import _stated_status
 
     assert _stated_status(state) is None
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "#46 has been under review since Monday",
+        "#46 gets merged on green",
+        "fix-x rebased onto main without a PR",
+        "CI stuck",
+        "deploy stuck",
+    ],
+)
+def test_the_third_reviews_waits_are_not_done(tail):
+    from crowsnest.triage import _stated_status
+
+    assert _stated_status(_DONE + tail) is None
+
+
+@pytest.mark.parametrize(
+    "word", ["rerun", "retry", "scheduled", "stuck", "kept", "reviews", "tonight"]
+)
+def test_a_long_run_of_blanks_after_a_word_is_read_in_linear_time(word):
+    """#662's third review: `[ \\t]*:?[ \\t]+` took 61 s on 50 KB of spaces."""
+    import time
+
+    from crowsnest.triage import _state_and_obstacle
+
+    for blank in (" ", "\t", " :"):
+        started = time.monotonic()
+        _state_and_obstacle(f"done — {word}" + blank * 50_000)
+        assert time.monotonic() - started < 2

@@ -512,14 +512,15 @@ _UNSAID = re.compile(
     r"|be[ \t]+(?:merged|landed|green|deployed|reviewed))"
     r"|scheduled(?![ \t]+(?:jobs?|tasks?|runs?)[ \t]+(?:ran|passed|finished|completed))"
     r"|tonight(?!['\u2019]s)"
-    r"|re-?run(?:s|ning)?(?![ \t]*:?[ \t]+(?:green|clean|pass(?:es|ed)?|ok)\b)"
+    r"|re-?run(?:s|ning)?(?!(?:[ \t]*:)?[ \t]+(?:green|clean|pass(?:es|ed)?|ok)\b)"
     r"|retry(?:ing)?(?![ \t]+pass(?:es|ed)?\b)|re-?triggered"
-    r"|(?<!was )(?<!were )(?<!been )under review|reviewing|review requested"
+    r"|(?<!was )(?<!were )under review|reviewing|review requested"
     r"|to (?:review|merge|land|deploy)|stuck[ \t]+(?:on|in|at|behind)"
-    r"|(?:is|are|got|gets)[ \t]+stuck|(?:\d+|prs?|branch(?:es)?)[ \t]+stuck"
+    r"|(?:is|are|got|gets)[ \t]+stuck"
+    r"|(?:\d+|prs?|branch(?:es)?|ci|deploy\w*|build|job|run)[ \t]+stuck"
     r"|parked|deferred|shelved|postponed"
-    r"|(?<!merged )(?<!landed )on green|when green|auto[ \t]merg(?:e|ing)"
-    r"|(?<!main )without a pr|lives on(?![ \t]+(?:main|master)\b)|just (?:the|one)(?! commit)"
+    r"|gets?[ \t]+merged[ \t]+on green|(?<!merged )(?<!landed )on green|when green|auto[ \t]merg(?:e|ing)"
+    r"|(?<!\bto main )(?<!\bto master )without a pr|lives on(?![ \t]+(?:main|master)\b)|just (?:the|one)(?! commit)"
     r"|(?:stash(?:es)?|branch(?:es)?|worktrees?)[ \t]+(?:(?:was|were|is|are)[ \t]+)?kept"
     r"|kept[ \t]+(?:(?:a|one|the|my|its)[ \t]+)?(?:stash|branch|worktree)"
     r"|(?:reviews|merges|lands|deploys|holds)(?=[ \t]+(?:the[ \t]+)?(?:(?:pr|issue"
@@ -531,7 +532,8 @@ _UNSAID = re.compile(
 #: "nothing left". Removed before :data:`_UNSAID` reads the evidence. A bare ``not`` is
 #: never removed: "not blocking this session" still names something.
 _ANSWERED = re.compile(
-    r"(?i)\b(?:no|nothing|none|zero)\s+(?:(?:is|are|else|further)\s+)?"
+    # the head stays on its line too: "PRs: none\nleft to do: rebase #46" is a wait
+    r"(?i)\b(?:no|nothing|none|zero)[ \t]+(?:(?:is|are|else|further)[ \t]+)?"
     r"(?:open|pending|left|remaining|blocking|blocked|waits?|waiting|failing|red|unmerged"
     r"|unlanded|uncommitted|unpushed|draft|wip|manual|follow-?ups?|needs?|todo"
     # the waits of #662 answered: "nothing stuck", "nothing scheduled", "no stash kept"
