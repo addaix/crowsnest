@@ -4456,3 +4456,36 @@ def test_close_verified_is_refused_with_finished(monkeypatch):
         cli.close(finished=True, verified="read it")
     with pytest.raises(ValueError, match="needs the reason"):
         cli.close("w1", verified="  ")
+
+
+def _plan_row(sid, name, home):
+    return {
+        "session": {
+            "name": name, "pid": 1, "session_id": sid, "status": "idle",
+            "cwd": "/w/" + name, "home": home, "idle_hours": 30.0,
+        },
+        "close": True,
+        "keep_because": [],
+    }  # fmt: skip
+
+
+def test_a_finished_list_read_across_homes_names_each_rows_home():
+    """#613: a reader must not take another account's rows for their own."""
+    from crowsnest.__main__ import _finished_page
+
+    result = {
+        "plan": [_plan_row("s1", "mine", "iq"), _plan_row("s2", "theirs", "tw")],
+        "finished": ["s1", "s2"], "review": [], "archivable": [],
+        "idle_hours": 24, "scope": "every local home", "command": "",
+    }  # fmt: skip
+    page = _finished_page(result)
+    assert "  iq  mine" in page and "  tw  theirs" in page
+    one = {**result, "plan": [_plan_row("s1", "mine", "iq")], "finished": ["s1"]}
+    assert "  mine " in _finished_page(one) and "iq  mine" not in _finished_page(one)
+
+
+def test_a_plan_read_across_homes_names_each_sessions_home(two_accounts):
+    """#613's review: the home must reach the rows, not only the page."""
+    config, _ = two_accounts
+    rows = guard.plan(config=config)
+    assert sorted(r["session"]["home"] for r in rows) == ["a", "b"]
