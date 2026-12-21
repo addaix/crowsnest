@@ -2173,8 +2173,16 @@ GUARD_KEY = "guard"
 
 #: What a session's process gets as ``oom_score_adj``, by what it is doing. A protected
 #: session (the lookout) sits below every worker and above production services, which
-#: their own units pin lower; idle workers are the kernel's first victims.
-DFLT_OOM_TIERS = {"protected": -300, "busy": 300, "waiting": 500, "idle": 800}
+#: their own units pin lower; idle workers are the kernel's first victims. ``outside``
+#: is what an outside memory hog gets while memory is short, when ``bias_outside_gb`` is
+#: set (#646): above every session's tier, so the kernel takes it first.
+DFLT_OOM_TIERS = {
+    "protected": -300,
+    "busy": 300,
+    "waiting": 500,
+    "idle": 800,
+    "outside": 900,
+}
 
 #: Values an OOM tier may not take: ``0`` is a process nobody has biased, and ``700`` is
 #: the bias tw_platform's ``reap-stale-claude.sh`` writes and then reaps by. A tier equal
@@ -2278,6 +2286,7 @@ class GuardSettings:
     serves_apps: bool = False
     handler: str = ""
     handover_after_minutes: float = 30.0
+    bias_outside_gb: float = 0.0
     oom: dict = field(default_factory=lambda: dict(DFLT_OOM_TIERS))
 
     def __post_init__(self) -> None:
@@ -2342,6 +2351,7 @@ class GuardSettings:
             "alert_every_hours",
             "propose_every_hours",
             "propose_idle_days",
+            "bias_outside_gb",
         ):
             value = getattr(self, key)
             if (
@@ -2423,6 +2433,23 @@ class GuardSettings:
                 raise ValueError(
                     f"oom {tier} may not be {value}: 0 is an unmanaged process and 700 is "
                     "what tw_platform's reap-stale-claude.sh writes, and kills at three days"
+                )
+        if self.bias_outside_gb:
+            missing = sorted(set(DFLT_OOM_TIERS) - set(self.oom))
+            if missing:
+                raise ValueError(f"oom needs {', '.join(missing)}")
+            sessions_top = max(v for k, v in self.oom.items() if k != "outside")
+            if self.oom["outside"] <= sessions_top:
+                raise ValueError(
+                    f"oom outside must be above every session's tier ({sessions_top}), "
+                    f"not {self.oom['outside']!r}: an outside hog is to be killed first"
+                )
+            if not self.resources or not (
+                self.pressure_below_percent or self.swap_above_gb
+            ):
+                raise ValueError(
+                    "bias_outside_gb needs resources = true and pressure_below_percent "
+                    "or swap_above_gb: it acts only while memory or swap is crossed"
                 )
 
 
@@ -2584,6 +2611,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         history = true             # keep one line of figures per tick under data_dir()/guard/history/ (needs resources)
         handler = "cn-mac"         # the session a sustained load crossing is handed to (#635; needs resources)
         handover_after_minutes = 30  # how long the load stays over before the handover
+        bias_outside_gb = 8        # while memory or swap is crossed, a user's process outside Claude this big is killed first (#646; 0 = never)
         serves_apps = true         # this machine serves apps: a new session needs --for-app or --owner-asked (default false)
 
         [guard.oom]
@@ -2591,6 +2619,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         busy = 300
         waiting = 500
         idle = 800
+        outside = 900              # an outside hog's bias, when bias_outside_gb is set: above every session
 
     A key the table does not know is an error, as in ``[attention]``.
     """
@@ -2636,6 +2665,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "serves_apps",
         "handler",
         "handover_after_minutes",
+        "bias_outside_gb",
         "oom",
     }
     unknown = sorted(set(table) - known)

@@ -88,6 +88,9 @@ PROPOSE_RETRY_HOURS = 1.0
 #: The figures, in the order a push and the page give them.
 FIGURES = ("load", "memory", "swap", "disk", "bin", "queues")
 
+#: The crossed figures under which an outside memory hog is biased (#646).
+BIAS_ON = ("memory", "swap")
+
 #: How many closes the page lists.
 CLOSED_KEPT = 20
 
@@ -380,6 +383,24 @@ def login_unit(pid: int) -> str:
     except OSError:
         return ""
     return unit_of_cgroup(text)
+
+
+def cgroup_path(pid: int, *, proc: Path = Path("/proc")) -> str:
+    """The whole cgroup path a process runs in (the unified line's, else the first
+    v1 line's), so a caller can tell a user's process (``/user.slice/...``) from a
+    system service (``/system.slice/...``); ``''`` where there is none."""
+    try:
+        text = (proc / str(int(pid)) / "cgroup").read_text(
+            encoding="utf-8", errors="replace"
+        )
+    except (OSError, ValueError):
+        return ""
+    lines = [line.split(":", 2) for line in text.splitlines() if line.count(":") >= 2]
+    lines.sort(key=lambda parts: parts[0] != "0")
+    for _, _, path in lines:
+        if path.strip():
+            return path.strip()
+    return ""
 
 
 def unit_of_cgroup(text: str) -> str:
@@ -1355,6 +1376,7 @@ def check(
     beacon: Callable[..., Mapping] | None = None,
     history: Callable[[Mapping], Any] | None = None,
     handover: Callable[[Mapping, Mapping, float], Mapping] | None = None,
+    bias: Callable[..., Mapping] | None = None,
     state_path: str | Path,
     host: str = "",
     now: float | None = None,
@@ -1378,6 +1400,12 @@ def check(
     crossing that has lasted ``handover_after_minutes`` to an agent (#635,
     ``[guard] handler``): once per crossing, tried again each tick until it is delivered.
     Its result is ``handover`` in the result and the state; ``None`` hands nothing on.
+    ``bias(reading, short=) -> {"set", "restored", "skipped", "errors"}`` runs each tick,
+    ``short`` while memory or swap is crossed (:data:`BIAS_ON`): it moves an outside
+    memory hog ahead of the sessions in the OOM order then, and puts it back after (#646,
+    ``[guard] bias_outside_gb``, :func:`crowsnest.guard.bias_outside`, which keeps its
+    own journal). Its result is ``biased`` when it did or found anything; a failure is
+    ``biased: {"error": ...}``, never the tick's; ``None`` biases nothing.
 
     The pass runs every ``propose_every_hours`` (``0``: never), waits while the load is
     over its threshold until it is twice overdue, and runs early when a memory, swap, disk
@@ -1491,6 +1519,13 @@ def check(
             out["handover"] = handed
             if handed.get("delivered"):
                 alerts["load"] = {**held, "handed_at": now}
+    if bias is not None:
+        try:
+            done = dict(bias(got, short=any(figure in over for figure in BIAS_ON)))
+        except Exception as exc:  # noqa: BLE001 -- the tick goes on; tried next tick
+            done = {"error": f"{type(exc).__name__}: {exc}"}
+        if any(done.values()):
+            out["biased"] = done
     state["alerts"] = alerts
     state["reading"] = got
     state["crossed"] = over
