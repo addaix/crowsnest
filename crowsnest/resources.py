@@ -632,17 +632,22 @@ def dflt_queues(
 ) -> list[dict]:
     """This machine's landers and cadences (``read``, default
     :func:`crowsnest.queues.read_all`), each with ``stopped`` set, less the landers this
-    box no longer carries (:func:`carried_queues` over ``local_repos``, default
-    :func:`crowsnest.config.lander_repos`, a local read: no forge call on a tick)."""
+    box no longer carries (:func:`carried_queues` over ``local_repos``, default every key
+    of ``[lander]``, :func:`crowsnest.config.lander_repos`: a local read, no forge call on
+    a tick)."""
     if read is None:
         from crowsnest.queues import read_all as read
     if local_repos is None:
-        from crowsnest.config import lander_repos as local_repos
+        from functools import partial
+
+        from crowsnest.config import lander_repos
+
+        local_repos = partial(lander_repos, tables_only=False)
     docs = read()
     try:
         landers = list(local_repos())
-    except (OSError, ValueError):
-        return docs  # an unreadable config: keep every queue rather than hide a stall
+    except Exception:  # noqa: BLE001 -- a config it cannot read keeps every queue
+        return docs
     return carried_queues(docs, landers)
 
 

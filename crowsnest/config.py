@@ -1793,12 +1793,19 @@ class LanderSettings:
     setup_fingerprint: str = ""
 
 
-def lander_repos(*, path: str | Path | None = None) -> list[str]:
-    """The repositories this machine's config says how to land (``[lander."owner/name"]``)."""
+def lander_repos(
+    *, path: str | Path | None = None, tables_only: bool = True
+) -> list[str]:
+    """The repositories this machine's config says how to land (``[lander."owner/name"]``).
+
+    ``tables_only=False`` names every key of ``[lander]``, a malformed entry included: a
+    reader asking which landers this box means to carry (the guard's queues, #659) must
+    not take a broken entry for a lander that left.
+    """
     table = _loaded(path).get(LANDER_KEY) or {}
     if not isinstance(table, dict):
         raise ValueError(f"{config_path(path)}: [{LANDER_KEY}] must be a table")  # noqa: TRY004
-    return sorted(k for k, v in table.items() if isinstance(v, dict))
+    return sorted(k for k, v in table.items() if not tables_only or isinstance(v, dict))
 
 
 def lander_settings(repo: str, *, path: str | Path | None = None) -> LanderSettings:

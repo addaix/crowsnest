@@ -727,6 +727,35 @@ def test_a_lander_this_box_no_longer_carries_is_not_its_stalled_queue(tmp_path):
     assert len(resources.dflt_queues(read=read, local_repos=unreadable)) == 3
 
 
+@pytest.mark.parametrize(
+    "toml, kept",
+    [
+        ('[lander."ME/Kept"]\ncheckout = "/x"\n', ["lander-me-kept"]),
+        # a broken entry is still a lander this box means to carry: its stall shows
+        ('[lander]\n"me/kept" = "x"\n', ["lander-me-kept"]),
+        ("[lander\n", ["lander-me-kept", "lander-me-moved"]),  # unreadable: keep all
+        ("", []),
+    ],
+)
+def test_the_config_file_decides_which_landers_this_box_carries(
+    tmp_path, monkeypatch, toml, kept
+):
+    config = tmp_path / "config.toml"
+    config.write_text(toml)
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(config))
+    docs = [
+        {"name": "lander-me-kept", "kind": "lander", "repo": "me/kept", "stopped": True},
+        {
+            "name": "lander-me-moved",
+            "kind": "lander",
+            "repo": "me/moved",
+            "stopped": True,
+        },
+    ]
+    got = resources.dflt_queues(read=lambda: [dict(d) for d in docs])
+    assert [d["name"] for d in got] == kept
+
+
 def test_the_report_names_the_biggest_writers_and_the_free_space_change(tmp_path):
     c = Clock(tmp_path)
     GBs = resources.GB
