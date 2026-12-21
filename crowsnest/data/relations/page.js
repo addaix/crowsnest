@@ -103,9 +103,9 @@
       else if (Object.prototype.hasOwnProperty.call(S, k)) S[k] = v;
     });
     if (S.lens === 'docket') S.lens = 'inbox'; /* its former name, in links made before */
-    var unsaid = !given.has('lens'); /* no place, or one this page does not have (#614) */
-    if (S.lens === 'approvals' && !APPROVALS_ON) { S.lens = OPENS_ON; unsaid = true; }
-    if (S.sel && S.sel.indexOf('bundle:') !== 0 && !N.has(S.sel)) { S.sel = ''; var said = true; } /* a session gone since the link was made */
+    var unsaid = !given.has('lens'), said = false; /* unsaid: no place, or one this page does not have (#614) */
+    if (S.lens === 'approvals' && !APPROVALS_ON) { S.lens = OPENS_ON; unsaid = true; said = true; }
+    if (S.sel && S.sel.indexOf('bundle:') !== 0 && !N.has(S.sel)) { S.sel = ''; said = true; } /* a session gone since the link was made */
     if (S.view === 'needs') { /* the map's former Needs-you view: Inbox › Asks lists the same sessions (#332) */
       S.view = 'all';
       if (unsaid || S.lens === 'map') { /* a view is the map's, whatever the page opens on */
@@ -147,7 +147,6 @@
     readHash();
     FIND.pushed = ours && S.find !== null;
     if (carry) { S.view = carry.view; S.show = carry.show; S.on = carry.on; S.refs = carry.refs; carry = null; writeHash(); }
-    if (S.explore && (WIDE.matches || S.lens !== 'map')) { S.explore = ''; writeHash(); }
     sheetPushed = ours && !!S.sel;
     explorePushed = ours && !!S.explore && !S.sel;
     focusPushed = ours && S.view === 'focus' && !S.sel;
@@ -1960,7 +1959,7 @@
     var box = $('cy').getBoundingClientRect(), near = hit(ev.clientX - box.left, ev.clientY - box.top);
     if (near) select(near); else closeSheet();
   });
-  if (WIDE.addEventListener) WIDE.addEventListener('change', function () { if (WIDE.matches && exploring()) explore(false, true); if (S.lens === 'map') drawMap(); });
+  if (WIDE.addEventListener) WIDE.addEventListener('change', function () { if (WIDE.matches && exploring()) { explore(false, true); writeHash(); } if (S.lens === 'map') drawMap(); });
   $('layers-open').addEventListener('click', function () { press(this); layersOpen($('layers').hidden); });
   $('layers-close').addEventListener('click', function () { layersOpen(false); });
   $('backdrop').addEventListener('click', function () { if (!$('layers').hidden) layersOpen(false); else closeSheet(); });

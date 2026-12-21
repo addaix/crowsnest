@@ -726,6 +726,38 @@ def test_a_link_to_a_session_gone_since_opens_the_asks_and_drops_it(browser, tmp
     context.close()
 
 
+def test_a_sheet_on_a_middle_width_window_keeps_the_drawing_still(browser, tmp_path):
+    """Between 60 and 75rem a sheet hides the brief and moves the map's left edge: the
+    refit pans the drawing back so it stays where it was on the screen (#614)."""
+    doc = R.relations(_rows(), as_of="2026-01-01T12:00:00+00:00")
+    target = tmp_path / "relations.html"
+    target.write_text(render_relations_page(doc, entry="hybrid"), encoding="utf-8")
+    context = browser.new_context(viewport={"width": 1100, "height": 900})
+    page = context.new_page()
+    errors: list[str] = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.goto(target.as_uri() + "#lens=map")
+    page.wait_for_timeout(600)
+    on_screen = (
+        "() => { const box = document.getElementById('cy');"
+        " return box.getBoundingClientRect().left + Number(box.dataset.pan.split(',')[0]); }"
+    )
+    left = "() => document.getElementById('cy').getBoundingClientRect().left"
+    before, edge = page.evaluate(on_screen), page.evaluate(left)
+    opener = page.locator("#brief button.row, .restb").first  # opens a sheet, no redraw
+    if not opener.count():
+        context.close()
+        pytest.skip("no row on this page opens a sheet without redrawing the map")
+    opener.click()
+    page.wait_for_timeout(600)
+    assert page.locator("#sheet").is_visible()
+    moved = page.evaluate(left) != edge
+    assert abs(page.evaluate(on_screen) - before) <= 1 or not moved
+    assert moved, "the brief did not hide: this width no longer tests the refit"
+    assert not errors
+    context.close()
+
+
 def test_a_sheet_on_a_middle_width_window_opens_without_errors(browser, tmp_path):
     """Between 60 and 75rem a sheet narrows the map: the refit keeps the drawing where
     it was on the screen and the selected node in view (#614)."""
