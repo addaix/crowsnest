@@ -2154,7 +2154,10 @@ def tell(
     stdout, refusals too, and exits by the reason (#564): `{"told": true, "to", "status",
     "sender", "at", "inbound", "held_likely"}`, or `{"told": false, "to", "reason", "why"}`
     with exit 67 for `no_session`, 68 `elsewhere`, 69 `not_accepting`, 75 `busy`, 80
-    `waiting`, 77 `mark`, and 2 for `ambiguous` or `refused`.
+    `waiting`, 77 `mark`, and 2 for `ambiguous` or `refused`. A `--home` is a
+    `[[homes]]` name or a path (`./x`, `~/x`, `/x`); one that is neither is `refused`,
+    never `no_session` (#589). Exit 2 with nothing on stdout is not crowsnest's answer:
+    the command line itself was refused (an unknown option, a missing argument).
     Each message sent is a `message` line in the event log (`crowsnest log`).
     Whether the session takes it is its own home's `crossSessionInbound` setting: unless
     it is `accept`, the session may hold the message for its person or drop it unread,

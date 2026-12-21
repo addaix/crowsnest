@@ -2227,9 +2227,15 @@ def tell(
         )
     # Whole names and ids only, always: a message delivered to the session whose name a
     # prefix happened to begin is a message to the wrong session, and nobody stops it.
-    target, found_in = _tell_target(
-        session, home=home, all_homes=all_homes, config=config
-    )
+    named = _tell_home(home, config=config)
+    if named:
+        target, found_in = _tell_target(
+            f"{session.strip()}@{named}", home=None, all_homes=True, config=config
+        )
+    else:
+        target, found_in = _tell_target(
+            session, home=home, all_homes=all_homes, config=config
+        )
     far = deliver is None and _elsewhere(target, config=config)
     elsewhere = switchboard.Refused(
         f"{target.label} runs on another machine; its inbox is not here",
@@ -2300,6 +2306,8 @@ def _tell_target(
     being revived there is the one meant, not its namesake on another account), when
     the config cannot be read, or when the one match is on another machine.
     """
+    from crowsnest import switchboard
+
     try:
         return (
             resolve(session, home=home, all_homes=all_homes, config=config, exact=True),
@@ -2316,6 +2324,8 @@ def _tell_target(
                 for s in sessions(all_homes=True, config=config)
                 if wanted in (s.label, s.session_id) and not _elsewhere(s, config=config)
             ]
+        except switchboard.Refused:
+            raise  # a configuration that cannot say where a session runs (#589)
         except Exception:  # noqa: BLE001 -- doubt leaves the caller's own answer standing
             raise missed from None
         if lived_here:
@@ -2328,6 +2338,39 @@ def _tell_target(
         if not found:
             raise missed from None
         return found[0], found[0].home
+
+
+def _tell_home(home: str | Path | None, *, config: str | Path | None = None) -> str:
+    """The ``[[homes]]`` name ``home`` is, or ``""`` when it is a path (or none).
+
+    A ``--home`` that is neither a ``[[homes]]`` name nor an existing folder is refused
+    (#589): read as a folder that holds no sessions, a typo answered ``no_session``, which
+    tells a ``--json`` caller to deliver somewhere else. A path is a value with a ``/``,
+    or starting with ``~`` or ``.`` (:func:`crowsnest.guard.is_home_path`); a bare word
+    is a name, as for ``reap --home``.
+    """
+    from crowsnest import switchboard
+    from crowsnest.config import configured_homes
+    from crowsnest.guard import is_home_path
+
+    if home is None or str(home) == "":
+        return ""
+    text = str(home)
+    if is_home_path(text) or isinstance(home, Path):
+        if not Path(text).expanduser().is_dir():
+            raise switchboard.Refused(
+                f"--home {text}: no such folder", reason=switchboard.REFUSED
+            )
+        return ""
+    names = {h.name for h in configured_homes(path=config)}
+    if text not in names:
+        known = ", ".join(sorted(names)) or "none: the config file has no [[homes]]"
+        raise switchboard.Refused(
+            f"--home {text}: no [[homes]] entry has that name (they are: {known}); "
+            "a folder is given as a path (./x, ~/x, /x)",
+            reason=switchboard.REFUSED,
+        )
+    return text
 
 
 def _lived_in_own_home(name: str, *, config: str | Path | None = None) -> bool:
@@ -2350,15 +2393,26 @@ def _lived_in_own_home(name: str, *, config: str | Path | None = None) -> bool:
 def _elsewhere(session: LiveSession, *, config: str | Path | None = None) -> bool:
     """Whether ``session`` runs on another machine: its pid domain is not this one's, or
     its home is a ``remote`` one (a synced copy, whose domain may read as local)."""
+    from crowsnest import switchboard
     from crowsnest.config import configured_homes
     from crowsnest.registry import is_local
 
     if not is_local(session.pid_domain):
         return True
     try:
-        far = {h.name for h in configured_homes(path=config) if h.remote}
+        configured = configured_homes(path=config)
     except Exception:  # noqa: BLE001 -- an unreadable config names no far home
         return False
+    far = {h.name for h in configured if h.remote}
+    near = {h.name for h in configured if not h.remote}
+    if session.home and session.home in far and session.home in near:
+        # a name defaults to the folder's (often `.claude`): left unnamed, a local and a
+        # synced home share it, and every local session would read as far (#589)
+        raise switchboard.Refused(
+            f"the home name {session.home!r} names a local and a remote [[homes]] entry, "
+            "so where its sessions run cannot be told; give each entry its own name",
+            reason=switchboard.REFUSED,
+        )
     return bool(session.home) and session.home in far
 
 
