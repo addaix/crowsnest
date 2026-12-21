@@ -100,6 +100,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`SQUASH_RETRIES`](#crowsnest.lander.SQUASH_RETRIES)     | How many more times a stack's child the forge refused right after its parent's squash is tried, and how far apart (#649's review: GitHub answers 405 "Base branch was modified" for a moment after a merge moved it).                             |
 | [`REBASES`](#crowsnest.lander.REBASES)            | How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592). |
 | [`CONFLICTS_NOW`](#crowsnest.lander.CONFLICTS_NOW)      | The reason [`rebased_tree()`](#crowsnest.lander.rebased_tree) gives when the batch conflicts with the moved base: the one case where the next tick will likely send a change back.                                                   |
+| [`DEFERRED_KEEP_DAYS`](#crowsnest.lander.DEFERRED_KEEP_DAYS) | How long a deferral already said on a PR is remembered, so the same head is not told again on every tick the machine stays loaded.                                                                                                                |
 
 ### Functions
 
@@ -189,6 +190,11 @@ boxes that read “nobody” in the same minute both claim, and the later write 
 
 The reason [`rebased_tree()`](#crowsnest.lander.rebased_tree) gives when the batch conflicts with the moved base:
 the one case where the next tick will likely send a change back.
+
+### crowsnest.lander.DEFERRED_KEEP_DAYS *= 7*
+
+How long a deferral already said on a PR is remembered, so the same head is not told
+again on every tick the machine stays loaded.
 
 ### *class* crowsnest.lander.DryForge(forge, `*`, only=())
 

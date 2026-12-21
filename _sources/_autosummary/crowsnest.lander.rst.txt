@@ -34,6 +34,7 @@ crowsnest.lander
       SQUASH_RETRIES
       REBASES
       CONFLICTS_NOW
+      DEFERRED_KEEP_DAYS
    
    .. rubric:: Functions
 

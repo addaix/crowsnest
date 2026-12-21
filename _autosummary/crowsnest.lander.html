@@ -173,6 +173,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.lander.CALL_TIMEOUT"><code class="docutils literal notranslate"><span class="pre">CALL_TIMEOUT</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.CLAIM_SETTLE_S"><code class="docutils literal notranslate"><span class="pre">CLAIM_SETTLE_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.CONFLICTS_NOW"><code class="docutils literal notranslate"><span class="pre">CONFLICTS_NOW</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.DEFERRED_KEEP_DAYS"><code class="docutils literal notranslate"><span class="pre">DEFERRED_KEEP_DAYS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.DryForge"><code class="docutils literal notranslate"><span class="pre">DryForge</span></code></a><ul>
 <li><a class="reference internal" href="#crowsnest.lander.DryForge.queued"><code class="docutils literal notranslate"><span class="pre">DryForge.queued()</span></code></a></li>
 </ul>
@@ -461,6 +462,9 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.CONFLICTS_NOW" title="crowsnest.lander.CONFLICTS_NOW"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CONFLICTS_NOW</span></code></a></p></td>
 <td><p>The reason <a class="reference internal" href="#crowsnest.lander.rebased_tree" title="crowsnest.lander.rebased_tree"><code class="xref py py-func docutils literal notranslate"><span class="pre">rebased_tree()</span></code></a> gives when the batch conflicts with the moved base: the one case where the next tick will likely send a change back.</p></td>
 </tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.DEFERRED_KEEP_DAYS" title="crowsnest.lander.DEFERRED_KEEP_DAYS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DEFERRED_KEEP_DAYS</span></code></a></p></td>
+<td><p>How long a deferral already said on a PR is remembered, so the same head is not told again on every tick the machine stays loaded.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -668,6 +672,13 @@ boxes that read “nobody” in the same minute both claim, and the later write 
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">CONFLICTS_NOW</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'it</span> <span class="pre">does</span> <span class="pre">not</span> <span class="pre">merge</span> <span class="pre">cleanly</span> <span class="pre">on</span> <span class="pre">the</span> <span class="pre">new</span> <span class="pre">default</span> <span class="pre">branch'</span></span><a class="headerlink" href="#crowsnest.lander.CONFLICTS_NOW" title="Link to this definition">#</a></dt>
 <dd><p>The reason <a class="reference internal" href="#crowsnest.lander.rebased_tree" title="crowsnest.lander.rebased_tree"><code class="xref py py-func docutils literal notranslate"><span class="pre">rebased_tree()</span></code></a> gives when the batch conflicts with the moved base:
 the one case where the next tick will likely send a change back.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.lander.DEFERRED_KEEP_DAYS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">DEFERRED_KEEP_DAYS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">7</span></span><a class="headerlink" href="#crowsnest.lander.DEFERRED_KEEP_DAYS" title="Link to this definition">#</a></dt>
+<dd><p>How long a deferral already said on a PR is remembered, so the same head is not told
+again on every tick the machine stays loaded.</p>
 </dd></dl>
 
 <dl class="py class">
@@ -1848,7 +1859,7 @@ textual conflict) with other changes only when every one of them landed.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=efdde983"></script>
+      <script src="../_static/documentation_options.js?v=d82563e9"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
