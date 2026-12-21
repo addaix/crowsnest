@@ -1808,6 +1808,29 @@ def lander_repos(
     return sorted(k for k, v in table.items() if not tables_only or isinstance(v, dict))
 
 
+def queue_landers(*, path: str | Path | None = None) -> list[str]:
+    """The repositories whose landers ``crowsnest queue`` lists though none runs here
+    (#674): ``landers`` in ``[queue]``, ``owner/name`` each. ``ValueError`` when it is
+    not a list of such names.
+
+    .. code-block:: toml
+
+        [queue]
+        landers = ["me/busy-app"]
+    """
+    table = _loaded(path).get("queue") or {}
+    if not isinstance(table, dict):
+        raise ValueError(f"{config_path(path)}: [queue] must be a table")  # noqa: TRY004
+    names = table.get("landers") or []
+    if not isinstance(names, list) or not all(
+        isinstance(n, str) and re.fullmatch(r"[\w.-]+/[\w.-]+", n) for n in names
+    ):
+        raise ValueError(
+            f'{config_path(path)}: [queue] landers must be a list of "owner/name"'
+        )
+    return sorted(names)
+
+
 def lander_settings(repo: str, *, path: str | Path | None = None) -> LanderSettings:
     """``[lander."<repo>"]``, read into :class:`LanderSettings`; ``KeyError`` when absent.
 

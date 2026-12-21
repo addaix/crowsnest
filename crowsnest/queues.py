@@ -162,6 +162,8 @@ def line(doc: Mapping) -> str:
         state = "off"  # switched off on purpose: not a queue that stopped by itself
     elif doc.get("state") == "no status":
         state = "STOPPED (no status written here yet)"
+    elif doc.get("state") == "not here":
+        state = "never ran on this box"
     else:
         state = "STOPPED" if doc.get("stopped") else str(doc.get("state") or "running")
     out = f"{doc.get('name')}: {state}"
@@ -175,6 +177,13 @@ def line(doc: Mapping) -> str:
     found = doc.get("located") or {}
     if found.get("where") == "absent":
         out += f"; no tick on any box since {found.get('last_tick') or 'ever'}"
+    elif found.get("where") == "here" and doc.get("state") == "not here":
+        out = (
+            f"{doc.get('name')}: runs on this box by its repository, but no status "
+            "file is here (another data folder or config?)"
+        )
+        if found.get("last_tick"):
+            out += f"; its heartbeat says {found['last_tick']}"
     elif found.get("where") == "here" and found.get("last_tick"):
         out += f"; its heartbeat says {found['last_tick']}"
     elif found.get("where") == "unknown":

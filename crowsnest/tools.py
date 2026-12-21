@@ -10,6 +10,7 @@ here prints, exits, or knows which surface called it.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -5373,7 +5374,13 @@ def land(number: int | None = None, *, repo: str = "", cwd: str = "") -> dict:
             raise ValueError(
                 f"no open PR for the branch checked out in {where}: pass its number"
             )
-    return _lander.hand_off(int(number), repo)
+    out = _lander.hand_off(int(number), repo)
+    if out.get("queued"):
+        # so `crowsnest queue` lists this lander though it never ran here (#674); a
+        # record that cannot be written costs the hand-off nothing
+        with contextlib.suppress(OSError):
+            _lander.remember_hand_off(repo)
+    return out
 
 
 def lander_tick(
@@ -5404,12 +5411,29 @@ def lander_switch(repo: str, on: bool) -> dict:
 QUEUE_LOCATE_S = 30.0
 
 
+def _known_landers() -> list[str]:
+    """The landers this box knows of without running them (#674): the repositories
+    ``crowsnest land`` handed a change to from here, and ``[queue] landers``. A config
+    it cannot read names only the hand-offs."""
+    from crowsnest.config import queue_landers
+    from crowsnest.lander import handed_repos
+
+    found: set[str] = set()
+    for source in (handed_repos, queue_landers):
+        try:  # each on its own: one that cannot be read hides nothing of the other
+            found.update(source())
+        except (OSError, ValueError):
+            pass
+    return sorted(found)
+
+
 def queue(
     name: str = "",
     *,
     locate: Callable[[str], Mapping] | bool | None = None,
     local_repos: Callable[[], Iterable[str]] | None = None,
     deadline_s: float = QUEUE_LOCATE_S,
+    known_repos: Callable[[], Iterable[str]] | None = None,
 ) -> list[dict]:
     """Every lander's and cadence's status document (#201), each with ``stopped``.
 
@@ -5419,7 +5443,15 @@ def queue(
     repository's own variables say it runs (``locate``, default
     :func:`crowsnest.lander.located`; ``local_repos``, default
     :func:`crowsnest.config.lander_repos`). A ``[lander]`` repository with no status file
-    at all is listed too, as stopped (``state: no status``). The reads run side by side
+    at all is listed too, as stopped (``state: no status``). So is a lander that never
+    ran here but that this box knows of (``known_repos``, default
+    :func:`_known_landers`: the repositories ``crowsnest land`` handed a change to from
+    this box, and ``[queue] landers``), as ``state: not here`` (#674): ``crowsnest
+    queue`` and ``crowsnest land`` then agree on where it runs. A lander this box neither
+    runs, handed off to nor lists is still not here: ``queue`` is not the authority on
+    whether a repository has a lander; its ``CROWSNEST_LANDER`` variable is (``gh
+    variable get CROWSNEST_LANDER -R owner/name``, which ``crowsnest land`` reads). The
+    reads run side by side
     and are given ``deadline_s`` in all; one that fails or is late is ``located_error``,
     and the document is otherwise as it was. A ``gh`` call still running then is ended
     before this returns (up to :data:`crowsnest.lander.GROUP_GRACE_S` more for one that
@@ -5441,6 +5473,24 @@ def queue(
         mine = {}  # an unreadable config: ask the repository about every lander
     listed = {str(d.get("repo")).lower() for d in docs if d.get("kind") == "lander"}
     files = {file_name(str(d.get("name"))) for d in docs if d.get("name")}
+    try:
+        known = {r.lower(): r for r in (known_repos or _known_landers)()}
+    except (OSError, ValueError):
+        known = {}  # an unreadable list names none: the rest is still listed
+    docs += [
+        {
+            "name": queue_name(repo),
+            "kind": "lander",
+            "repo": repo,
+            "state": "not here",
+            "stopped": False,
+        }
+        for key, repo in sorted(known.items())
+        if key not in listed
+        and key not in mine
+        and file_name(queue_name(repo)) not in files
+        and (not name or file_name(queue_name(repo)) == file_name(name))
+    ]
     docs += [
         {
             "name": queue_name(repo),
@@ -5513,6 +5563,10 @@ def queue(
         )
         if kind == "ok":
             doc["located"] = value
+            if doc.get("state") == "not here" and isinstance(value, Mapping):
+                # a lander this box only knows of is stopped when its repository says
+                # nothing ticks it (#674's review: `--json` readers act on `stopped`)
+                doc["stopped"] = value.get("where") in ("absent", "off", "unknown")
         elif kind == "error":
             doc["located_error"] = value
         else:
