@@ -378,3 +378,28 @@ def test_an_echo_span_is_linear_time():
 )
 def test_a_verbose_listing_by_commit_is_a_read(line):
     assert ownwork._READS.match(line)
+
+
+# the fifth reading
+
+
+def test_a_long_verbose_listing_is_linear_time():
+    import time
+
+    began = time.monotonic()
+    ownwork._READS.match("git branch -v" + " --merged" * 40 + " feat x")
+    assert time.monotonic() - began < 0.5
+
+
+@pytest.mark.parametrize(
+    "first",
+    [
+        "cat > a.md $'it\\'s <<EOF'",
+        "cat notes.md # see <<EOF",
+        "cat > a.md \\<<EOF",
+    ],
+)
+def test_what_only_looks_like_a_heredoc_swallows_nothing(repo, tmp_path, first):
+    _branch(repo, "feat-x")
+    cmd = f"{first}\ngit checkout -b feat-x\nEOF"
+    assert _found(_bash(tmp_path, cmd, repo), repo)

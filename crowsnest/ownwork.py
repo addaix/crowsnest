@@ -173,7 +173,8 @@ _READS = re.compile(
     r"|show-current|contains|merged|no-merged|points-at))(?![\w-])"
     # `-v` lists only when no name follows: `git branch -v feat main` makes feat
     r"|\s+(?:-v+|--verbose)(?=(?:[^\S\n]+(?:--(?:contains|merged|no-merged|points-at)"
-    r"(?:[^\S\n]+[^\s-]\S*)?|-\S*))*[^\S\n]*$)))"
+    r"(?![\w-])(?:[^\S\n]+[^\s-]\S*)?|-(?!-(?:contains|merged|no-merged|points-at)"
+    r"(?![\w-]))\S*))*[^\S\n]*$)))"
     r"|gh\s+(?:pr|issue|run|repo)\s+(?:view|list|diff|checks|status)(?![\w-])"
     r"|(?:grep|rg|cat|head|tail|wc|sort|uniq|less|ls|stat|du|tree|pwd|realpath"
     r"|basename|dirname|which|date|jq)(?![\w-])"
@@ -255,17 +256,22 @@ def _quoted_at(line: str, at: int) -> bool:
     """Is position ``at`` of ``line`` inside quotes, as the shell reads them (a
     backslash escapes outside single quotes only)? Enough to tell a quoted ``<<`` from
     a heredoc."""
-    quote, escaped = "", False
+    quote, escaped, prev = "", False, " "
     for char in line[:at]:
         if escaped:
             escaped = False
-        elif char == "\\" and quote != "'":  # no escape inside single quotes
+        elif char == "\\" and quote != "'":  # no escape inside '...', one in $'...'
             escaped = True
         elif quote:
-            quote = "" if char == quote else quote
+            quote = "" if char == quote[-1] else quote
+        elif char == "'" and prev == "$":
+            quote = "$'"
         elif char in "'\"":
             quote = char
-    return bool(quote)
+        elif char == "#" and prev in " \t;&|(":
+            return True  # a comment: nothing after it opens a heredoc
+        prev = char
+    return bool(quote) or escaped  # `\<<EOF` is no heredoc either
 
 
 def _data_heredoc(line: str, opener: re.Match) -> bool:
@@ -476,6 +482,7 @@ class Command:
         folder it may run in: where it was, and where the command ran."""
         split = split or split_parts
         moved_to: tuple[str, ...] = ()
+        lost = False  # once a `cd` cannot be read, every later folder may be the start
         for line, here_, _ in self.line_cwds:
             heres = moved_to if moved_to and here_ == self.cwd else (here_,)
             for part in split(line):
@@ -483,12 +490,15 @@ class Command:
                 if moved:
                     word = moved.group(1).strip("'\"")
                     found = {self._resolve(word, h) for h in heres}
+                    lost = lost or None in found
                     # a `cd` it cannot resolve (`cd -`, `cd "$X"`): the parts after it
                     # count both where it was and where the command ran (doubt keeps)
                     heres = (
                         tuple(dict.fromkeys((*heres, self.cwd)))
                         if None in found
-                        else tuple(dict.fromkeys(found))
+                        else tuple(
+                            dict.fromkeys((*found, *((self.cwd,) if lost else ())))
+                        )
                     )
                     moved_to = heres
                     continue
