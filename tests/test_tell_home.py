@@ -82,3 +82,24 @@ def test_a_name_shared_by_a_local_and_a_remote_home_is_refused(
     got = json.loads(out)
     assert (code, got["reason"]) == (2, "refused"), got
     assert "own name" in got["why"] and sent == []
+
+
+def test_a_session_at_a_home_with_the_same_home_given(
+    tmp_path, monkeypatch, capsys, sent
+):
+    home = demo_home(tmp_path)
+    _config(tmp_path, monkeypatch, f'[[homes]]\nname = "main"\npath = "{home}"\n')
+    code, _ = run(capsys, "fixer@main", "--text", "hi", "--home", "main", "--json")
+    assert code == 0 and sent == ["fixer"]
+    code, out = run(capsys, "fixer@other", "--text", "hi", "--home", "main", "--json")
+    assert (code, json.loads(out)["reason"]) == (2, "refused")
+
+
+def test_a_bare_word_naming_a_folder_here_says_how_to_name_it(
+    tmp_path, monkeypatch, capsys, sent
+):
+    _config(tmp_path, monkeypatch, "")
+    (tmp_path / "claude").mkdir()
+    monkeypatch.chdir(tmp_path)
+    code, out = run(capsys, "fixer", "--text", "hi", "--home", "claude", "--json")
+    assert code == 2 and "./claude" in json.loads(out)["why"]

@@ -2229,8 +2229,17 @@ def tell(
     # prefix happened to begin is a message to the wrong session, and nobody stops it.
     named = _tell_home(home, config=config)
     if named:
+        wanted, at, in_home = session.strip().rpartition("@")
+        if at and in_home != named:
+            raise switchboard.Refused(
+                f"{session!r} names the home {in_home!r} and --home names {named!r}",
+                reason=switchboard.REFUSED,
+            )
         target, found_in = _tell_target(
-            f"{session.strip()}@{named}", home=None, all_homes=True, config=config
+            f"{wanted if at else session.strip()}@{named}",
+            home=None,
+            all_homes=True,
+            config=config,
         )
     else:
         target, found_in = _tell_target(
@@ -2364,10 +2373,13 @@ def _tell_home(home: str | Path | None, *, config: str | Path | None = None) -> 
         return ""
     names = {h.name for h in configured_homes(path=config)}
     if text not in names:
-        known = ", ".join(sorted(names)) or "none: the config file has no [[homes]]"
+        # a name that reads as a path (an unnamed home's `.claude`) cannot be typed
+        usable = sorted(n for n in names if not is_home_path(n))
+        known = ", ".join(usable) or "none that a bare word can name"
+        folder = f"; did you mean the folder ./{text}?" if Path(text).is_dir() else ""
         raise switchboard.Refused(
-            f"--home {text}: no [[homes]] entry has that name (they are: {known}); "
-            "a folder is given as a path (./x, ~/x, /x)",
+            f"--home {text}: no [[homes]] entry has that name (named: {known}); "
+            f"a folder is given as a path (./x, ~/x, /x){folder}",
             reason=switchboard.REFUSED,
         )
     return text
