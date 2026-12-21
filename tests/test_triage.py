@@ -927,7 +927,14 @@ _DONE = "done — PR #7 merged (closes #3), CI green on main; "
     [
         # #662: waits in words _UNSAID lacked, after an answered all-clear
         ("no PRs open; CI should go green on the rerun", "should go green"),
-        ("no PRs open; deploy scheduled for tonight", "scheduled for"),
+        ("no PRs open; deploy scheduled for tonight", "scheduled"),
+        ("no PRs open; deploy is scheduled tonight", "scheduled"),
+        ("no PRs open; deploy runs tonight", "tonight"),
+        ("no PRs open; #46 stuck", "46 stuck"),
+        ("no worktrees left; stash was kept", "stash was kept"),
+        ("no worktrees left; kept one stash", "kept one stash"),
+        ("nothing for you; Thor merges the PR", "merges"),
+        ("nothing for you; Karl reviews pull request #45", "reviews"),
         ("no PRs open; CI rerunning", "rerunning"),
         ("no PRs open; Karl to review #45", "to review"),
         ("no PRs open; #45 under review", "under review"),
@@ -988,9 +995,33 @@ def test_a_wait_after_an_answered_all_clear_is_not_done(tail, word):
         "nothing should block",
         "nothing left to review",
         "nothing parked",
+        "nothing left to do",
+        "merged on green",
+        "the fix lives on main now",
+        "pushed to main without a PR",
+        "CI rerun: green",
+        "rerun passes",
+        "retry passed",
+        "had been under review, now merged",
+        "just one commit",
     ],
 )
 def test_a_finished_state_with_those_neighbours_is_still_done(tail):
+    """#662's words in the form that waits for nothing, and answered by a no."""
     from crowsnest.triage import _stated_status, _state_and_obstacle
 
     assert _stated_status(_DONE + tail) is not None, _state_and_obstacle(_DONE + tail)
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        "done — nothing pending\nto merge: #46 (Karl)",
+        "done — nothing open\nto review: #46",
+    ],
+)
+def test_a_no_never_answers_the_next_line(state):
+    """#662's review: "nothing pending" answers its own line, not a wait on the next."""
+    from crowsnest.triage import _stated_status
+
+    assert _stated_status(state) is None
