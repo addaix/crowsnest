@@ -723,6 +723,7 @@ def triage(
     quiet: bool = False,
     json: bool = False,
     plain: bool = False,
+    history: str = "",
 ):
     """What needs you, what is safe to close, what is still working.
 
@@ -736,9 +737,21 @@ def triage(
     `**14:02** **shipper** (proj, 2h): [question] Squash or rebase?` -- so a watcher can
     relay it as it is. An unclassified item quotes nobody, so it carries no time.
     `--plain` prints the aligned columns instead; `--json` the rows.
+
+    `--history SINCE` (`7d`, `24h`, `all`) shows instead how the unclassified share went,
+    per day: the guard's history keeps the group counts each tick (`guard tick` with
+    `[guard] resources = true`), so sessions that stop saying where they stand show as
+    a rising share rather than as verdicts quietly losing their value (#599).
     """
     import json as _json
 
+    if history:
+        if home or all_homes or quiet or plain:
+            raise ValueError(
+                "--history reads the guard's history, kept per machine: it takes "
+                "only --json"
+            )
+        return _triage_history(history, json=json)
     found = tools.triage(home=home, all_homes=all_homes)
     if json:
         return _json.dumps(found, indent=2)
@@ -4097,6 +4110,32 @@ def guard_report(*, to: str = "", stale: bool = False) -> str:
     command = out["proposal"].get("command")
     if command:
         lines += ["proposed (yours to run):", f"  {command}"]
+    return "\n".join(lines)
+
+
+def _triage_history(since: str, *, json: bool) -> str:
+    """`triage --history SINCE`: the unclassified share per day (#599)."""
+    out = tools.triage_share(since=None if since == "all" else since)
+    if json:
+        return _json.dumps(out, indent=2)
+    if not out["days"]:
+        return (
+            f"no triage counts since {since} under {out['root']} (the guard's history "
+            "keeps them: [guard] resources = true)."
+        )
+    lines = [
+        "day (UTC)   host        samples  unclassified  needs you  working",
+        "                                 (share)       (mean)     (mean)",
+    ]
+    for d in out["days"]:
+        share = d["unclassified_share"]
+        shown = "-" if share is None else f"{share:.0%}"
+        n = max(d["samples"], 1)
+        lines.append(
+            f"{d['from'][:10]:<11} {d['host'][:11]:<11} {d['samples']:>7}  "
+            f"{shown:>12}  {d['counts']['needs_you'] / n:>9.1f}  "
+            f"{d['counts']['working'] / n:>7.1f}"
+        )
     return "\n".join(lines)
 
 

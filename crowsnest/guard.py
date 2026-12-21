@@ -3567,7 +3567,7 @@ def _resources(
         notify=push if url else None,
         causes_of=lambda reading: resources.causes(reading, roots=settings.scratch_roots),
         beacon=_beacon(settings),
-        history=_history_store(settings),
+        history=_history_store(settings, sessions=sessions, config=config),
         handover=_handover(settings, config=config),
         bias=_bias(settings),
         state_path=folder / RESOURCES_STATE,
@@ -3645,18 +3645,60 @@ def _handover(settings: GuardSettings, *, config: str | Path | None):
     return hand
 
 
-def _history_store(settings: GuardSettings) -> Callable[[Mapping], Any] | None:
+def _history_store(
+    settings: GuardSettings,
+    *,
+    sessions: Sequence[LiveSession],
+    config: str | Path | None = None,
+) -> Callable[[Mapping], Any] | None:
     """The tick's metrics history (:func:`crowsnest.history.appender`) unless
     ``[guard] history = false``. Its folder is named by ``[guard] beacon`` when set (a
-    name the person chose, stable across a renamed host), else :func:`host_label`."""
+    name the person chose, stable across a renamed host), else :func:`host_label`. Each
+    line also carries triage's group counts over the tick's own ``sessions`` (#599)."""
     if not settings.history:
         return None
     from crowsnest import history
 
     append = history.appender()
-    if not settings.beacon:
-        return append
-    return lambda row: append({**row, "host": settings.beacon})
+
+    def keep(row: Mapping) -> Any:
+        row = {**row, "triage": _triage_counts(sessions, config=config)}
+        return append({**row, "host": settings.beacon} if settings.beacon else row)
+
+    return keep
+
+
+def _triage_counts(
+    sessions: Sequence[LiveSession], *, config: str | Path | None = None
+) -> dict:
+    """``{group: count}`` of :func:`crowsnest.triage.classify` over the tick's own live
+    sessions (#599), the same ones its ``sessions`` counts by status: so a history
+    merged across machines counts each session once. Rows are the registry record and
+    the ledger only (no transcript, no git, no model lookup: a few milliseconds), for
+    the history line: a fleet whose sessions stop saying where they stand loses its
+    verdicts slowly, and this is how that shows. ``{"error": true}`` when it cannot be
+    read, never a raise. The one file read in a session's folder is its assistant
+    marker, as every roster row reads it: a folder on a hung mount would hold the tick
+    as it already holds the roster."""
+    from crowsnest import history, tools
+    from crowsnest.assistant import assistant_marker
+    from crowsnest.triage import classify
+
+    try:
+        rows = []
+        for s in sessions:
+            row = s.as_dict()
+            marker = assistant_marker(s.cwd)
+            if marker is not None:
+                row["assistant"] = marker
+            rows.append(row)
+        ledgers = tools._ledgers_for(
+            {str(r.get("label") or "") for r in rows},
+            tools._configured_ledgers(None, config=config),
+        )
+        return history.triage_counts(classify(rows, ledgers=ledgers))
+    except Exception:  # noqa: BLE001 -- a history line must never stop the tick
+        return {"error": True}
 
 
 def _beacon(settings: GuardSettings) -> Callable[..., dict] | None:

@@ -4148,6 +4148,27 @@ def guard_history(
     }
 
 
+def triage_share(
+    *,
+    since: float | str | None = "7d",
+    host: str | None = None,
+    root: str | Path | None = None,
+    now: float | None = None,
+) -> dict:
+    """The unclassified share over a window (#599): per day and host, how many of the
+    live sessions had not said where they stand, from the ``triage`` counts the guard's
+    history lines carry (``guard tick`` with ``[guard] resources = true``). Returns
+    ``{days, root, since}``; see :func:`crowsnest.history.triage_share`."""
+    from crowsnest import history
+
+    got = guard_history(since=since, host=host, root=root, now=now)
+    return {
+        "days": history.triage_share(got["rows"]),
+        "root": got["root"],
+        "since": got["since"],
+    }
+
+
 def guard_report(
     *,
     to: str = "",
