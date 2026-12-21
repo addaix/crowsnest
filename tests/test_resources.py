@@ -687,6 +687,79 @@ def test_watch_queues_off_never_alerts_on_a_queue(tmp_path):
     assert c.tick(_settings(watch_queues=False))["crossed"] == {}
 
 
+def test_a_lander_this_box_no_longer_carries_is_not_its_stalled_queue(tmp_path):
+    """#659: a lander moved to another box leaves its last status here, read as stopped."""
+    from datetime import datetime
+
+    from crowsnest import queues
+
+    folder = tmp_path / "queues"
+    old = "2026-12-01T08:00:00+00:00"
+    for repo in ("me/moved", "me/kept"):
+        queues.write_status(
+            f"lander-{repo.replace('/', '-')}",
+            {"kind": "lander", "repo": repo, "state": "waiting", "interval_s": 60},
+            queues_dir=folder,
+            now=datetime.fromisoformat(old),
+        )
+    queues.write_status(
+        "cadence-deploy",
+        {"kind": "cadence", "state": "waiting", "interval_s": 60},
+        queues_dir=folder,
+        now=datetime.fromisoformat(old),
+    )
+
+    def read():
+        return queues.read_all(queues_dir=folder)
+
+    got = resources.dflt_queues(read=read, local_repos=lambda: ["Me/Kept"])
+    assert [d["name"] for d in got] == ["cadence-deploy", "lander-me-kept"]
+    assert all(d["stopped"] for d in got)
+    c = Clock(tmp_path)
+    c.got = _reading(queues=got)
+    crossed = c.tick(_settings())["crossed"]["queues"]
+    assert "lander-me-kept" in crossed and "lander-me-moved" not in crossed
+
+    def unreadable():
+        raise ValueError("[lander] must be a table")
+
+    # a config it cannot read hides nothing: a stall must not go unseen
+    assert len(resources.dflt_queues(read=read, local_repos=unreadable)) == 3
+
+
+@pytest.mark.parametrize(
+    "toml, kept",
+    [
+        ('[lander."ME/Kept"]\ncheckout = "/x"\n', ["lander-me-kept"]),
+        # a broken entry is still a lander this box means to carry: its stall shows
+        ('[lander]\n"me/kept" = "x"\n', ["lander-me-kept"]),
+        ("[lander\n", ["lander-me-kept", "lander-me-moved"]),  # unreadable: keep all
+        ("", []),
+    ],
+)
+def test_the_config_file_decides_which_landers_this_box_carries(
+    tmp_path, monkeypatch, toml, kept
+):
+    config = tmp_path / "config.toml"
+    config.write_text(toml)
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(config))
+    docs = [
+        {"name": "lander-me-kept", "kind": "lander", "repo": "me/kept", "stopped": True},
+        {
+            "name": "lander-me-moved",
+            "kind": "lander",
+            "repo": "me/moved",
+            "stopped": True,
+        },
+    ]
+    got = resources.dflt_queues(read=lambda: [dict(d) for d in docs])
+    assert [d["name"] for d in got] == kept
+    # a config file that is not there says nothing: every queue is kept
+    config.unlink()
+    got = resources.dflt_queues(read=lambda: [dict(d) for d in docs])
+    assert [d["name"] for d in got] == ["lander-me-kept", "lander-me-moved"]
+
+
 def test_the_report_names_the_biggest_writers_and_the_free_space_change(tmp_path):
     c = Clock(tmp_path)
     GBs = resources.GB

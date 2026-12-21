@@ -60,7 +60,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -625,12 +625,62 @@ def bin_figure(
 # The reading and its crossings
 
 
-def dflt_queues() -> list[dict]:
-    """This machine's landers and cadences (:func:`crowsnest.queues.read_all`), each with
-    ``stopped`` set."""
-    from crowsnest import queues
+def dflt_queues(
+    *,
+    read: Callable[[], list[dict]] | None = None,
+    local_repos: Callable[[], Iterable[str]] | None = None,
+) -> list[dict]:
+    """This machine's landers and cadences (``read``, default
+    :func:`crowsnest.queues.read_all`), each with ``stopped`` set, less the landers this
+    box no longer carries (:func:`carried_queues` over ``local_repos``, default every key
+    of ``[lander]``, :func:`crowsnest.config.lander_repos`: a local read, no forge call on
+    a tick)."""
+    if read is None:
+        from crowsnest.queues import read_all as read
+    docs = read()
+    if local_repos is None:
+        from functools import partial
 
-    return queues.read_all()
+        from crowsnest.config import config_path, lander_repos
+
+        if not config_path().is_file():
+            # no config here (or the guard reads another one than the lander): nothing
+            # says which landers this box carries, so keep every queue
+            return docs
+        local_repos = partial(lander_repos, tables_only=False)
+    try:
+        landers = list(local_repos())
+    except Exception:  # noqa: BLE001 -- a config it cannot read keeps every queue
+        return docs
+    return carried_queues(docs, landers)
+
+
+def carried_queues(docs: Any, landers: Iterable[str]) -> list[dict]:
+    """``docs`` less a lander status whose repository has no ``[lander]`` table here (#659).
+
+    A lander that moved to another box leaves its last status file on this one; read
+    as stopped, it would alert about a lander ticking fine elsewhere, again after every
+    ``alert_every_hours``. Cadences, and anything that is not a lander, are kept.
+
+    >>> docs = [{'kind': 'lander', 'repo': 'Me/App'}, {'kind': 'lander', 'repo': 'me/gone'},
+    ...         {'kind': 'cadence', 'name': 'deploy'}, {'kind': 'lander'}]
+    >>> carried_queues(docs, ['me/app'])  # doctest: +NORMALIZE_WHITESPACE
+    [{'kind': 'lander', 'repo': 'Me/App'}, {'kind': 'cadence', 'name': 'deploy'},
+     {'kind': 'lander'}]
+    """
+    if not isinstance(docs, list):
+        return []
+    here = {str(repo).lower() for repo in landers}
+    return [
+        d
+        for d in docs
+        if not (
+            isinstance(d, Mapping)
+            and d.get("kind") == "lander"
+            and d.get("repo")
+            and str(d["repo"]).lower() not in here
+        )
+    ]
 
 
 def stalled_queues(docs: Any) -> list[dict]:
