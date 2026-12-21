@@ -3912,7 +3912,9 @@ def test_a_state_that_cannot_be_kept_pushes_nothing(tmp_path, monkeypatch):
     for t in range(0, 3000, 300):
         guard._say_double_runner_once("two", by="systemd", settings=settings, now=t)
     left = sorted(p.name for p in (tmp_path / "guard").iterdir())
-    assert pushes == [] and left == [".double_runner.lock", "double_runner.json"]
+    assert pushes == [] and [n for n in left if n != ".double_runner.lock"] == [
+        "double_runner.json"
+    ]  # no lock file where there is no fcntl (Windows)
 
 
 def _two_processes_start_a_spell(tmp_path, monkeypatch):
