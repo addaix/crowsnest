@@ -482,6 +482,16 @@ _STATE_TOKEN = re.compile(
     r"(?:[ \t]*(?:\n|$)|[ \t]*[—–:;,.(!·]|[ \t]+-+[ \t])"
 )
 
+#: A later line or clause of the evidence that says the work goes on: "done\nworking on
+#: Y now", "done\n- now investigating Y" (#611). Only where it opens a line or clause,
+#: so "done — verified working on staging" still reads as done.
+_GOES_ON = re.compile(
+    r"(?im)(?:^|[;.])[ \t]*(?:[-*][ \t]+)?(?:now[ \t]+|i'?m[ \t]+|currently[ \t]+)?"
+    r"(?:working[ \t]+on|now[ \t]+on|moving[ \t]+(?:on[ \t]+)?to|starting(?:[ \t]+on)?"
+    r"|continuing(?:[ \t]+with)?|looking[ \t]+into|investigating|implementing"
+    r"|switch(?:ed|ing)[ \t]+to)\b"
+)
+
 #: Evidence after a status token that takes the status back. A wrong ``safe_to_close``
 #: is the expensive error (the reaper acts on it), so this list is wide and errs towards
 #: ``unclassified``: a negation; a wait; something open, running or still to come; a
@@ -498,8 +508,6 @@ _UNSAID = re.compile(
     r"|manual|sign-?here|the (?:user|owner)|for (?:you|thor)"
     # work still in a hand: "I'm fixing it now", "#13 is mine", "held", "blocks the merge" (#356)
     r"|fixing|i'm|i'll|mine|held|blocks|tomorrow"
-    # a later line that says the work goes on: "done\nworking on Y now" (#611)
-    r"|working[ \t]+on"
     # an exception after an all-clear, and a wait the all-clear used to hide (#656's
     # review): "no open PRs left, apart from #44", "no PRs open; #12 awaits review"
     r"|apart from|other than|aside|besides|excluding"
@@ -661,6 +669,14 @@ def _stated_status(text: str) -> re.Match | None:
     False
     >>> bool(_stated_status('done\\nworking on Y now'))
     False
+    >>> bool(_stated_status('done\\n- now investigating Y'))
+    False
+    >>> bool(_stated_status('done — verified working on staging'))
+    True
+    >>> bool(_stated_status('done\\n- now investigating Y'))
+    False
+    >>> bool(_stated_status('done — verified working on staging'))
+    True
 
     A blank line ends it; a "no" in front of a list answers the whole list:
 
@@ -717,7 +733,10 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
         evidence = answered.sub(" ", evidence)
     evidence = _HANDED_OFF.sub(" ", evidence)
     hit = _UNSAID.search(evidence) or _ONLY_PARTLY.search(evidence)
-    return found, hit.group(0).strip() if hit else ""
+    if hit:
+        return found, hit.group(0).strip()
+    going = _GOES_ON.search(evidence)
+    return found, going.group(0).strip(" \t;.-*") if going else ""
 
 
 #: Words that make a request a *decision* rather than an errand -- a choice between named

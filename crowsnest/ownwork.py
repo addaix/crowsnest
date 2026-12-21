@@ -1140,7 +1140,7 @@ def _sets_field(
         # the field's own line changed: an edit of a continuation line alone (deleting
         # a note under it, or the next field's label so its bullet joins the value)
         # changes what the reader reads without writing the words (#611)
-        and _field_line(field, before) != _field_line(field, after)
+        and _field_line(field, before).rstrip() != _field_line(field, after).rstrip()
         and _flat(field_of(before)) != value
         and _flat(field_of(after)) == value
     )
