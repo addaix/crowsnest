@@ -179,7 +179,10 @@ def line(doc: Mapping) -> str:
     if doc.get("waiting_on") and not doc.get("stopped"):
         out += f" (waiting on {doc['waiting_on']})"
     if doc.get("stopped") and doc.get("deadline") and doc.get("running", True):
-        out += f" (still {doc.get('stage') or 'running'} past its deadline {doc['deadline']})"
+        out += (
+            f" ({doc.get('stage') or 'running'} when last written, past its deadline "
+            f"{doc['deadline']}: hung, or ended without a word)"
+        )
     counts = doc.get("counts") or {}
     if counts:
         out += "; " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in counts.items())

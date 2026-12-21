@@ -18,12 +18,11 @@ from crowsnest.lander import LanderSettings
 
 def test_a_deadline_while_landing_stops_nothing():
     stopped = []
-    with lander._Deadline(0.05, stop=lambda: stopped.append(1) or []) as dl:
-        dl.enter("landing")
+    with lander._Deadline(0.05, stop=lambda: stopped.append(1) or [], every=0.02) as dl:
+        dl.land_ready()
         time.sleep(0.3)
-    assert dl.overran.is_set() and stopped == []
-    with pytest.raises(lander.GateDeferred, match="while landing"):
-        dl.check()
+    assert stopped == [] and not dl.overran.is_set() and dl.over == "the tick"
+    dl.check()  # a landing under way is never deferred
 
 
 def test_a_status_past_its_deadline_reads_stopped_and_says_so():
@@ -40,7 +39,7 @@ def test_a_status_past_its_deadline_reads_stopped_and_says_so():
     assert queues.stopped(doc, now=now)
     assert not queues.stopped(doc, now=now - timedelta(minutes=2))
     line = queues.line({**doc, "stopped": True})
-    assert "STOPPED" in line and "still validating past its deadline" in line
+    assert "STOPPED" in line and "validating when last written, past its deadline" in line
 
 
 @pytest.mark.skipif(not hasattr(os, "killpg"), reason="process groups")

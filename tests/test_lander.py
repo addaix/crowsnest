@@ -1672,12 +1672,64 @@ def test_a_tick_past_its_deadline_stops_lands_nothing_and_sends_nothing_back(
         validate=gate,
         deadline_s=0.3,
         stop=lambda: stopped.append(1) or [4242],
+        watch_every=0.05,
     )
     assert out["state"] == "waiting", out
     assert "passed its deadline" in out["note"] and "while validating" in out["note"]
     assert out["landed"] == [] and out["sent_back"] == [] and told == []
-    assert stopped == [1]
+    assert stopped  # stopped, and again at each look while the run was still going
     assert forge.labels[1] == {"lander"} and "Sent back" not in forge.said(1)
+
+
+def test_a_gate_run_past_its_own_limit_is_stopped_though_the_tick_has_time(
+    world, tmp_path
+):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "fine\n"}))
+    stopped = []
+    gate, _ = _slow(1.0, ok=False)
+    out, told = run_tick(
+        world,
+        forge,
+        tmp_path,
+        validate=gate,
+        run_s=0.3,
+        stop=lambda: stopped.append(1) or [4242],
+        watch_every=0.05,
+    )
+    assert out["state"] == "waiting", out
+    assert "a gate run passed its limit" in out["note"]
+    assert out["landed"] == out["sent_back"] == [] and told == [] and stopped
+
+
+def test_a_retry_after_a_stop_is_stopped_too():
+    calls = []
+    with lander._Deadline(0.1, stop=lambda: calls.append(1) or [7], every=0.02) as dl:
+        dl.enter("validating")
+        time.sleep(0.3)  # the first attempt, stopped, then a retry of it still running
+    assert len(calls) > 2 and dl.stopped == [7]
+
+
+def test_an_unrelated_error_after_a_stop_is_still_an_error(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "fine\n"}))
+    gate, _ = _slow(1.0)
+
+    def analyze(*a, **k):  # hung past the deadline, then a bug of its own
+        time.sleep(0.4)
+        raise KeyError("a bug, not a stopped process")
+
+    out, _ = run_tick(
+        world,
+        forge,
+        tmp_path,
+        validate=gate,
+        analyze=analyze,
+        deadline_s=0.3,
+        stop=list,
+        watch_every=0.05,
+    )
+    assert out["state"] == "error" and "KeyError" in out["note"]
 
 
 def test_a_tick_within_its_deadline_is_untouched(world, tmp_path):
