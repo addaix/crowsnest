@@ -90,7 +90,9 @@ def _parse_time(text) -> datetime | None:
 
 
 def stopped(doc: Mapping, *, now: datetime | None = None) -> bool:
-    """True when the queue says it is not running, or its last tick is too old.
+    """True when the queue says it is not running, its last tick is too old, or a tick
+    still running is past its ``deadline`` (#645: a lander's tick validating for hours
+    past what its settings allow is hung, not busy).
 
     >>> stopped({'running': True, 'last_tick': '2026-12-03T10:00:00+00:00', 'interval_s': 600},
     ...         now=datetime(2026, 12, 3, 10, 29, tzinfo=timezone.utc))
@@ -98,8 +100,15 @@ def stopped(doc: Mapping, *, now: datetime | None = None) -> bool:
     >>> stopped({'running': True, 'last_tick': '2026-12-03T10:00:00+00:00', 'interval_s': 600},
     ...         now=datetime(2026, 12, 3, 10, 31, tzinfo=timezone.utc))
     True
+    >>> stopped({'running': True, 'last_tick': '2026-12-03T10:00:00+00:00', 'interval_s': 60000,
+    ...          'deadline': '2026-12-03T16:15:00+00:00'},
+    ...         now=datetime(2026, 12, 3, 16, 16, tzinfo=timezone.utc))
+    True
     """
     if not doc.get("running", True):
+        return True
+    deadline = _parse_time(doc.get("deadline"))
+    if deadline is not None and (now or _now()) > deadline:
         return True
     last = _parse_time(doc.get("last_tick"))
     interval = doc.get("interval_s")
@@ -169,6 +178,11 @@ def line(doc: Mapping) -> str:
     out = f"{doc.get('name')}: {state}"
     if doc.get("waiting_on") and not doc.get("stopped"):
         out += f" (waiting on {doc['waiting_on']})"
+    if doc.get("stopped") and doc.get("deadline") and doc.get("running", True):
+        out += (
+            f" ({doc.get('stage') or 'running'} when last written, past its deadline "
+            f"{doc['deadline']}: hung, or ended without a word)"
+        )
     counts = doc.get("counts") or {}
     if counts:
         out += "; " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in counts.items())
