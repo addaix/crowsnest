@@ -20,14 +20,32 @@ Then, per checkout it touched ([`own_unlanded()`](#crowsnest.ownwork.own_unlande
   named a folder holding it was running (a script, a formatter, `git stash pop`);
 * a **branch** counts when its name is a word of the session’s commands (or the branch of
   a worktree it entered with `EnterWorktree`);
-* a **worktree’s HEAD** counts for a linked worktree the session ran in or named; for a
+* a **worktree’s HEAD** counts for a linked worktree the session worked in (started in,
+  wrote or committed in, or ran a command there that is not a read); for a
   main checkout (shared, left on its last user’s branch) only when the session named the
   branch or made commits or edits there; on a default branch, the same, so commits on
   `main` it never pushed keep it;
 * a **gone worktree** counts only when the session worked there and its HEAD is not
   landed (pruning would lose the commits); any other is what `git worktree prune` drops;
 * an **operation in progress** (merge, rebase…) counts in any worktree it touched;
-* a **stash** counts when the session ran `git stash` and the stash moved after it began.
+* a **stash** counts when the session ran `git stash` in one of the repository’s
+  worktrees and an entry made since it began is still in the stash list (a `git stash;
+  ...; git stash pop` round trip leaves none, #663).
+
+What it only *looked at* attributes nothing (#663): a read (`git status`, `git log`,
+`ls`, a listing such as `git branch -a`) in another session’s worktree does not make
+that worktree’s HEAD the session’s, and a branch named only in text the session wrote
+into a file (the body of a `cat > report.md <<EOF` not piped on, into text files only,
+`_TEXT_FILE`; an `echo ... >> notes` not piped on) is not a branch it made. A
+heredoc fed to a shell, piped on, or written to any other file is a script and counts,
+and so does an unquoted heredoc’s body or an `echo` that runs `$(...)` or backticks.
+`git branch -v` lists only when no name follows it. A line whose one write is a
+redirect writes only its target when the rest is a read or text and runs nothing inside
+it; any other writer keeps its whole scope. A command’s window for unnamed changes ends
+at the next call and, unless it ran in the background or left a job running (a lone
+`&` anywhere, `nohup`, …), never runs past `LAST_WINDOW`. A stash log that
+cannot be read keeps (reftable included), and so does a stash pushed after a `cd` or
+`-C` whose folder cannot be read.
 
 A branch or HEAD is *landed* when merged into a remote’s default branch, or when its tip is
 the head of a merged pull request (a squash merge is never an ancestor of main; GitHub
@@ -65,10 +83,10 @@ pull-request lookup that fails reads as “no pull request”, so nothing is cre
 
 ### Classes
 
-| [`OwnWork`](#crowsnest.ownwork.OwnWork)([written, commands, cwds, names])   | A session's own acts: files its edits wrote, its shell commands, where it ran, and the branch names it named without a command (`EnterWorktree`).   |
-|----------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`OwnWork`](#crowsnest.ownwork.OwnWork)([written, commands, cwds, names, home])   | A session's own acts: files its edits wrote, its shell commands, where it ran, and the branch names it named without a command (`EnterWorktree`).   |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
 
-### *class* crowsnest.ownwork.OwnWork(written=frozenset({}), commands=(), cwds=frozenset({}), names=())
+### *class* crowsnest.ownwork.OwnWork(written=frozenset({}), commands=(), cwds=frozenset({}), names=(), home='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -88,6 +106,16 @@ rebuilds of 17 sessions’ commands, 1.25M quote-aware splits).
 * **Type:**
   [`text`](#crowsnest.ownwork.OwnWork.text) without the read-only parts of its commands (`_READS`)
 
+#### *property* branch_text *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+the
+body of a `cat > report <<EOF` heredoc and an `echo ... >> notes` line name
+branches it wrote *about*. A heredoc fed to a shell or an interpreter (`bash
+<<EOF`, `python - <<EOF`, `ssh host <<EOF`) is a script and still counts.
+
+* **Type:**
+  [`acting_text`](#crowsnest.ownwork.OwnWork.acting_text) without the text the session wrote into files (#663)
+
 #### committed_in(worktree)
 
 Did a commit-making command run in or name this worktree?
@@ -95,10 +123,18 @@ Did a commit-making command run in or name this worktree?
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+#### home *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+the first `cwd` of its main transcript (#663).
+
+* **Type:**
+  Where the session started
+
 #### names_branch(branch)
 
-Whether a command that may act on it (not a read, `_READS`), or a name,
-mentions `branch` as a whole word.
+Whether a command that may act on it (not a read, `_READS`, nor text it
+wrote into a file, [`branch_text`](#crowsnest.ownwork.OwnWork.branch_text)), or a name, mentions `branch` as a
+whole word.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -117,9 +153,27 @@ Whether the session pushed a stash.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+#### stashed_in(roots)
+
+Whether the session pushed a stash in one of these worktrees: a `git stash`
+that ran in one, `cd`’d into one, or names a path in one.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### *property* text *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 Every command the session ran in the checkout, and the names it used, as one text.
+
+#### worked_in(worktree)
+
+Did the session work in this worktree, not only look at it (#663)? It started
+there ([`home`](#crowsnest.ownwork.OwnWork.home)), its edits wrote there, it made commits there, or one of its
+commands that is not a read (`_READS`) ran there or names a path there. An
+`ls`, `git status` or `git log` in another session’s worktree is a look.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
 #### wrote(path, `*`, root)
 

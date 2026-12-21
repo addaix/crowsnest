@@ -170,11 +170,15 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork"><code class="docutils literal notranslate"><span class="pre">OwnWork</span></code></a><ul>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.acting_text"><code class="docutils literal notranslate"><span class="pre">OwnWork.acting_text</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.branch_text"><code class="docutils literal notranslate"><span class="pre">OwnWork.branch_text</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.committed_in"><code class="docutils literal notranslate"><span class="pre">OwnWork.committed_in()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.home"><code class="docutils literal notranslate"><span class="pre">OwnWork.home</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.names_branch"><code class="docutils literal notranslate"><span class="pre">OwnWork.names_branch()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.ran_in"><code class="docutils literal notranslate"><span class="pre">OwnWork.ran_in()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.stashed"><code class="docutils literal notranslate"><span class="pre">OwnWork.stashed()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.stashed_in"><code class="docutils literal notranslate"><span class="pre">OwnWork.stashed_in()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.text"><code class="docutils literal notranslate"><span class="pre">OwnWork.text</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.worked_in"><code class="docutils literal notranslate"><span class="pre">OwnWork.worked_in()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.wrote"><code class="docutils literal notranslate"><span class="pre">OwnWork.wrote()</span></code></a></li>
 </ul>
 </li>
@@ -246,15 +250,32 @@ redirect, <code class="docutils literal notranslate"><span class="pre">git</span
 named a folder holding it was running (a script, a formatter, <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">stash</span> <span class="pre">pop</span></code>);</p></li>
 <li><p>a <strong>branch</strong> counts when its name is a word of the session’s commands (or the branch of
 a worktree it entered with <code class="docutils literal notranslate"><span class="pre">EnterWorktree</span></code>);</p></li>
-<li><p>a <strong>worktree’s HEAD</strong> counts for a linked worktree the session ran in or named; for a
+<li><p>a <strong>worktree’s HEAD</strong> counts for a linked worktree the session worked in (started in,
+wrote or committed in, or ran a command there that is not a read); for a
 main checkout (shared, left on its last user’s branch) only when the session named the
 branch or made commits or edits there; on a default branch, the same, so commits on
 <code class="docutils literal notranslate"><span class="pre">main</span></code> it never pushed keep it;</p></li>
 <li><p>a <strong>gone worktree</strong> counts only when the session worked there and its HEAD is not
 landed (pruning would lose the commits); any other is what <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">worktree</span> <span class="pre">prune</span></code> drops;</p></li>
 <li><p>an <strong>operation in progress</strong> (merge, rebase…) counts in any worktree it touched;</p></li>
-<li><p>a <strong>stash</strong> counts when the session ran <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">stash</span></code> and the stash moved after it began.</p></li>
+<li><p>a <strong>stash</strong> counts when the session ran <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">stash</span></code> in one of the repository’s
+worktrees and an entry made since it began is still in the stash list (a <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">stash;</span>
+<span class="pre">...;</span> <span class="pre">git</span> <span class="pre">stash</span> <span class="pre">pop</span></code> round trip leaves none, #663).</p></li>
 </ul>
+<p>What it only <em>looked at</em> attributes nothing (#663): a read (<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">log</span></code>,
+<code class="docutils literal notranslate"><span class="pre">ls</span></code>, a listing such as <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">branch</span> <span class="pre">-a</span></code>) in another session’s worktree does not make
+that worktree’s HEAD the session’s, and a branch named only in text the session wrote
+into a file (the body of a <code class="docutils literal notranslate"><span class="pre">cat</span> <span class="pre">&gt;</span> <span class="pre">report.md</span> <span class="pre">&lt;&lt;EOF</span></code> not piped on, into text files only,
+<code class="xref py py-data docutils literal notranslate"><span class="pre">_TEXT_FILE</span></code>; an <code class="docutils literal notranslate"><span class="pre">echo</span> <span class="pre">...</span> <span class="pre">&gt;&gt;</span> <span class="pre">notes</span></code> not piped on) is not a branch it made. A
+heredoc fed to a shell, piped on, or written to any other file is a script and counts,
+and so does an unquoted heredoc’s body or an <code class="docutils literal notranslate"><span class="pre">echo</span></code> that runs <code class="docutils literal notranslate"><span class="pre">$(...)</span></code> or backticks.
+<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">branch</span> <span class="pre">-v</span></code> lists only when no name follows it. A line whose one write is a
+redirect writes only its target when the rest is a read or text and runs nothing inside
+it; any other writer keeps its whole scope. A command’s window for unnamed changes ends
+at the next call and, unless it ran in the background or left a job running (a lone
+<code class="docutils literal notranslate"><span class="pre">&amp;</span></code> anywhere, <code class="docutils literal notranslate"><span class="pre">nohup</span></code>, …), never runs past <code class="xref py py-data docutils literal notranslate"><span class="pre">LAST_WINDOW</span></code>. A stash log that
+cannot be read keeps (reftable included), and so does a stash pushed after a <code class="docutils literal notranslate"><span class="pre">cd</span></code> or
+<code class="docutils literal notranslate"><span class="pre">-C</span></code> whose folder cannot be read.</p>
 <p>A branch or HEAD is <em>landed</em> when merged into a remote’s default branch, or when its tip is
 the head of a merged pull request (a squash merge is never an ancestor of main; GitHub
 keeps <code class="docutils literal notranslate"><span class="pre">refs/pull/N/head</span></code>, so deleting such a ref loses nothing). It is <em>held</em> when an
@@ -315,7 +336,7 @@ pull-request lookup that fails reads as “no pull request”, so nothing is cre
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ownwork.OwnWork" title="crowsnest.ownwork.OwnWork"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OwnWork</span></code></a>([written, commands, cwds, names])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ownwork.OwnWork" title="crowsnest.ownwork.OwnWork"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OwnWork</span></code></a>([written, commands, cwds, names, home])</p></td>
 <td><p>A session's own acts: files its edits wrote, its shell commands, where it ran, and the branch names it named without a command (<code class="docutils literal notranslate"><span class="pre">EnterWorktree</span></code>).</p></td>
 </tr>
 </tbody>
@@ -323,7 +344,7 @@ pull-request lookup that fails reads as “no pull request”, so nothing is cre
 </div>
 <dl class="py class">
 <dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.ownwork.</span></span><span class="sig-name descname"><span class="pre">OwnWork</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">written</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">commands</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.ownwork.</span></span><span class="sig-name descname"><span class="pre">OwnWork</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">written</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">commands</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwds</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">names</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>A session’s own acts: files its edits wrote, its shell commands, where it ran, and
 the branch names it named without a command (<code class="docutils literal notranslate"><span class="pre">EnterWorktree</span></code>).</p>
@@ -345,6 +366,20 @@ rebuilds of 17 sessions’ commands, 1.25M quote-aware splits).</p>
 </dl>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.branch_text">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">branch_text</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.ownwork.OwnWork.branch_text" title="Link to this definition">#</a></dt>
+<dd><p>the
+body of a <code class="docutils literal notranslate"><span class="pre">cat</span> <span class="pre">&gt;</span> <span class="pre">report</span> <span class="pre">&lt;&lt;EOF</span></code> heredoc and an <code class="docutils literal notranslate"><span class="pre">echo</span> <span class="pre">...</span> <span class="pre">&gt;&gt;</span> <span class="pre">notes</span></code> line name
+branches it wrote <em>about</em>. A heredoc fed to a shell or an interpreter (<code class="docutils literal notranslate"><span class="pre">bash</span>
+<span class="pre">&lt;&lt;EOF</span></code>, <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-</span> <span class="pre">&lt;&lt;EOF</span></code>, <code class="docutils literal notranslate"><span class="pre">ssh</span> <span class="pre">host</span> <span class="pre">&lt;&lt;EOF</span></code>) is a script and still counts.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="#crowsnest.ownwork.OwnWork.acting_text" title="crowsnest.ownwork.OwnWork.acting_text"><code class="xref py py-attr docutils literal notranslate"><span class="pre">acting_text</span></code></a> without the text the session wrote into files (#663)</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.committed_in">
 <span class="sig-name descname"><span class="pre">committed_in</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">worktree</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.committed_in"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.committed_in" title="Link to this definition">#</a></dt>
@@ -356,11 +391,23 @@ rebuilds of 17 sessions’ commands, 1.25M quote-aware splits).</p>
 </dl>
 </dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.home">
+<span class="sig-name descname"><span class="pre">home</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">''</span></span><a class="headerlink" href="#crowsnest.ownwork.OwnWork.home" title="Link to this definition">#</a></dt>
+<dd><p>the first <code class="docutils literal notranslate"><span class="pre">cwd</span></code> of its main transcript (#663).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Where the session started</p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.names_branch">
 <span class="sig-name descname"><span class="pre">names_branch</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">branch</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.names_branch"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.names_branch" title="Link to this definition">#</a></dt>
-<dd><p>Whether a command that may act on it (not a read, <code class="xref py py-data docutils literal notranslate"><span class="pre">_READS</span></code>), or a name,
-mentions <code class="docutils literal notranslate"><span class="pre">branch</span></code> as a whole word.</p>
+<dd><p>Whether a command that may act on it (not a read, <code class="xref py py-data docutils literal notranslate"><span class="pre">_READS</span></code>, nor text it
+wrote into a file, <a class="reference internal" href="#crowsnest.ownwork.OwnWork.branch_text" title="crowsnest.ownwork.OwnWork.branch_text"><code class="xref py py-attr docutils literal notranslate"><span class="pre">branch_text</span></code></a>), or a name, mentions <code class="docutils literal notranslate"><span class="pre">branch</span></code> as a
+whole word.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
@@ -390,10 +437,36 @@ mentions <code class="docutils literal notranslate"><span class="pre">branch</sp
 </dl>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.stashed_in">
+<span class="sig-name descname"><span class="pre">stashed_in</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">roots</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.stashed_in"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.stashed_in" title="Link to this definition">#</a></dt>
+<dd><p>Whether the session pushed a stash in one of these worktrees: a <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">stash</span></code>
+that ran in one, <code class="docutils literal notranslate"><span class="pre">cd</span></code>’d into one, or names a path in one.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py property">
 <dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.text">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">text</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.ownwork.OwnWork.text" title="Link to this definition">#</a></dt>
 <dd><p>Every command the session ran in the checkout, and the names it used, as one text.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.worked_in">
+<span class="sig-name descname"><span class="pre">worked_in</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">worktree</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.worked_in"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.worked_in" title="Link to this definition">#</a></dt>
+<dd><p>Did the session work in this worktree, not only look at it (#663)? It started
+there (<a class="reference internal" href="#crowsnest.ownwork.OwnWork.home" title="crowsnest.ownwork.OwnWork.home"><code class="xref py py-attr docutils literal notranslate"><span class="pre">home</span></code></a>), its edits wrote there, it made commits there, or one of its
+commands that is not a read (<code class="xref py py-data docutils literal notranslate"><span class="pre">_READS</span></code>) ran there or names a path there. An
+<code class="docutils literal notranslate"><span class="pre">ls</span></code>, <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">status</span></code> or <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">log</span></code> in another session’s worktree is a look.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -592,7 +665,7 @@ records) with no time and no recorded file, and a copy must never stand for the 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=2172a950"></script>
+      <script src="../_static/documentation_options.js?v=d31ba779"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
