@@ -498,6 +498,8 @@ _UNSAID = re.compile(
     r"|manual|sign-?here|the (?:user|owner)|for (?:you|thor)"
     # work still in a hand: "I'm fixing it now", "#13 is mine", "held", "blocks the merge" (#356)
     r"|fixing|i'm|i'll|mine|held|blocks|tomorrow"
+    # a later line that says the work goes on: "done\nworking on Y now" (#611)
+    r"|working[ \t]+on"
     # an exception after an all-clear, and a wait the all-clear used to hide (#656's
     # review): "no open PRs left, apart from #44", "no PRs open; #12 awaits review"
     r"|apart from|other than|aside|besides|excluding"
@@ -656,6 +658,8 @@ def _stated_status(text: str) -> re.Match | None:
     >>> bool(_stated_status('safe_to_close\\n- PR #279 merged (closes #259)'))
     True
     >>> bool(_stated_status('safe_to_close\\n- PR #279 merged\\n- #280 still open'))
+    False
+    >>> bool(_stated_status('done\\nworking on Y now'))
     False
 
     A blank line ends it; a "no" in front of a list answers the whole list:
