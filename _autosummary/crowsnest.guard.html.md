@@ -67,7 +67,7 @@ the free percentage. Without the extra the cap applies only when `max_sessions` 
 | [`last_words`](#crowsnest.guard.last_words)(session)                                | The opening and the end of the session's last reply, on one line; `""` if none.                                                                                                                                                                                                                                                                                                                                                                    |
 | [`meminfo`](#crowsnest.guard.meminfo)([path])                                    | `/proc/meminfo` in bytes, `{}` where there is none (macOS, a test's path).                                                                                                                                                                                                                                                                                                                                                                         |
 | [`memory_now`](#crowsnest.guard.memory_now)(\*[, path, read])                       | This machine's memory in the [`meminfo()`](#crowsnest.guard.meminfo) shape: `MemTotal` and `MemAvailable`.                                                                                                                                                                                                                                                                                                                      |
-| [`notify`](#crowsnest.guard.notify)(url, title, body, \*[, timeout, ...])       | POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.                                                                                                                                                                                                                                                                                                                                                                      |
+| [`notify`](#crowsnest.guard.notify)(url, title, body, \*[, timeout, ...])       | Push `body` to the person's ntfy topic URL through a `notices` channel (#335); `False` (never an exception) when it fails.                                                                                                                                                                                                                                                                                                                         |
 | [`oom_pass`](#crowsnest.guard.oom_pass)(\*[, home, config, settings, ...])        | Write each registered session's tier into its process and every descendant.                                                                                                                                                                                                                                                                                                                                                                        |
 | [`plan`](#crowsnest.guard.plan)(\*[, home, config, settings, sessions, ...])  | Every live session, each `{"session": row, "close": bool, "keep_because": [...]}`.                                                                                                                                                                                                                                                                                                                                                                 |
 | [`reap`](#crowsnest.guard.reap)(\*[, apply, home, config, settings, ...])     | The plan, and -- only with `apply=True` -- the closes, at most `max_closes`.                                                                                                                                                                                                                                                                                                                                                                       |
@@ -351,17 +351,22 @@ floor trips later than on Linux’s stricter `MemAvailable`.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`int`](https://docs.python.org/3/builtins/functions.html#int)]
 
-### crowsnest.guard.notify(url, title, body, `*`, timeout=10.0, click='', priority='', actions='')
+### crowsnest.guard.notify(url, title, body, `*`, timeout=10.0, click='', priority='', actions='', channel_of=None)
 
-POST `body` to an ntfy-style URL; `False` (never an exception) when it fails.
+Push `body` to the person’s ntfy topic URL through a `notices` channel (#335);
+`False` (never an exception) when it fails.
 
-`click` is the link a tap on the notification opens (ntfy’s `Click` header);
-`priority` is ntfy’s `Priority` header (`high` breaks through a quiet topic and,
-on iOS, is delivered as time-sensitive), unset for the server’s default; `actions`
-is ntfy’s `Actions` header (buttons, e.g. `view, Open approval, https://..., clear=true`).
-A header value must be latin-1: `body` carries anything else.
+`click` is the link a tap on the notification opens; `priority` an ntfy priority
+name (`high` breaks through a quiet topic and, on iOS, is time-sensitive; unset is
+the server’s default); `actions` ntfy’s `Actions` header (buttons, e.g. `view,
+Open approval, https://..., clear=true`), read by `push_actions()`. Each push is
+a notice of its own (a fresh id: ntfy replaces a message sent again under one id).
+`channel_of(url)` makes the channel (default `ntfy_channel()`); a test passes a
+`notices.channels.recording.RecordingChannel`. A URL the channel cannot
+represent (a query, a sub-path: `plain_ntfy_url()`) is POSTed as before, with
+`timeout`; the channel applies its own bound.
 
-Under pytest it returns `False` without sending, unless the test sets
+Under pytest, the default channel never sends, unless the test sets
 `CROWSNEST_NOTIFY_ALLOW_UNDER_TEST=1` along with a faked transport.
 
 * **Return type:**
