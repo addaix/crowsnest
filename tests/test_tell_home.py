@@ -52,7 +52,9 @@ def test_a_home_that_is_no_name_and_no_folder_is_refused_not_no_session(
 
 def test_a_homes_name_reads_that_home(tmp_path, monkeypatch, capsys, sent):
     home = demo_home(tmp_path)
-    _config(tmp_path, monkeypatch, f'[[homes]]\nname = "main"\npath = '{home}'\n')
+    _config(
+        tmp_path, monkeypatch, f'[[homes]]\nname = "main"\npath = "{home.as_posix()}"\n'
+    )
     code, out = run(capsys, "fixer", "--text", "hi", "--home", "main", "--json")
     assert code == 0 and json.loads(out)["to"] == "fixer@main" and sent == ["fixer"]
 
@@ -76,7 +78,7 @@ def test_a_name_shared_by_a_local_and_a_remote_home_is_refused(
     _config(
         tmp_path,
         monkeypatch,
-        f'[[homes]]\npath = '{local}'\n\n[[homes]]\npath = '{synced}'\nremote = true\n',
+        f'[[homes]]\npath = "{local.as_posix()}"\n\n[[homes]]\npath = "{synced.as_posix()}"\nremote = true\n',
     )
     code, out = run(capsys, "fixer@.claude", "--text", "hi", "--all-homes", "--json")
     got = json.loads(out)
@@ -88,7 +90,9 @@ def test_a_session_at_a_home_with_the_same_home_given(
     tmp_path, monkeypatch, capsys, sent
 ):
     home = demo_home(tmp_path)
-    _config(tmp_path, monkeypatch, f'[[homes]]\nname = "main"\npath = '{home}'\n')
+    _config(
+        tmp_path, monkeypatch, f'[[homes]]\nname = "main"\npath = "{home.as_posix()}"\n'
+    )
     code, _ = run(capsys, "fixer@main", "--text", "hi", "--home", "main", "--json")
     assert code == 0 and sent == ["fixer"]
     code, out = run(capsys, "fixer@other", "--text", "hi", "--home", "main", "--json")
