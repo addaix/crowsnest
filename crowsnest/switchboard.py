@@ -107,11 +107,16 @@ Deliver = Callable[[LiveSession, str], None]
 WAITING, BUSY, ELSEWHERE, REFUSED = "waiting", "busy", "elsewhere", "refused"
 #: The reason for a name or id no live session has (:class:`crowsnest.tools.NoSuchSession`).
 NO_SESSION = "no_session"
+#: The reason for a session whose home does not ``accept`` peer messages, when the
+#: sender asked for one that does (``require_accept``, #618): such a session holds the
+#: message for its person, or lets it expire unread, and the sender never hears.
+NOT_ACCEPTING = "not_accepting"
 #: ``crowsnest tell --json``'s exit status by reason (#564); any other refusal exits 2,
 #: and a mark that does not hold :data:`EX_NOPERM`. Without ``--json`` every refusal
 #: still exits 2, as callers that read it expect. 67 and 68 are sysexits' "addressee
-#: unknown" and "host unknown", 75 its "try again later"; 80 is crowsnest's own.
-TELL_EXIT = {NO_SESSION: 67, ELSEWHERE: 68, BUSY: 75, WAITING: 80}
+#: unknown" and "host unknown", 69 its "service unavailable", 75 its "try again later";
+#: 80 is crowsnest's own.
+TELL_EXIT = {NO_SESSION: 67, ELSEWHERE: 68, NOT_ACCEPTING: 69, BUSY: 75, WAITING: 80}
 
 
 class Refused(ValueError):
@@ -890,8 +895,10 @@ def tell(
     note: str = "",
     expects_reply: bool = False,
     own: Sequence[str] = (),
+    require_accept: bool = False,
 ) -> dict:
-    """Post ``text`` to ``session``; ``{"to", "status", "sender", "at", "inbound"}``.
+    """Post ``text`` to ``session``; ``{"to", "status", "sender", "at", "inbound",
+    "held_likely"}``.
 
     ``sender`` signs it (default: the calling session's label, else :data:`ANONYMOUS`);
     ``reply`` is a last line telling the receiver how to answer. Raises :class:`Refused`
@@ -906,6 +913,12 @@ def tell(
     message as one the sender waits on an answer to (``"expects_reply": true`` on the event
     line, written only when set; the relations graph draws it as ``waits_on`` until the
     receiver messages the sender back, #387).
+
+    ``held_likely`` is true when ``inbound`` is not ``accept`` (#618): the socket took the
+    message, but such a session may hold it for its person's approval or let it expire
+    unread, and nothing tells the sender. ``require_accept`` refuses that case before
+    anything is sent, with the reason :data:`NOT_ACCEPTING`, for a caller that cannot wait
+    for a person and would rather take another path at once.
 
     Once the transport has delivered, nothing here raises: a log line that cannot be
     written is reported in ``hook.log``, never as a failure, because a caller that retries
@@ -923,6 +936,14 @@ def tell(
     why = deliverable(session, busy_ok=busy_ok)
     if why:
         raise Refused(why, reason=refusal_reason(session))
+    inbound = inbound_of(session)
+    if require_accept and inbound != "accept":
+        raise Refused(
+            f"{session.label}'s home has crossSessionInbound {inbound or 'unset'}, not "
+            "accept, so it may hold the message for its person or drop it unread; "
+            "nothing was sent",
+            reason=NOT_ACCEPTING,
+        )
     caller = _caller()
     sender = sender or caller
     caller_id = (
@@ -973,7 +994,8 @@ def tell(
         "status": session.status,
         "sender": sender,
         "at": at,
-        "inbound": inbound_of(session),
+        "inbound": inbound,
+        "held_likely": inbound != "accept",
     }
 
 

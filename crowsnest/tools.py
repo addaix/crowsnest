@@ -2188,6 +2188,7 @@ def tell(
     expects_reply: bool = False,
     mark: str = "",
     source: str = "",
+    require_accept: bool = False,
 ) -> dict:
     """Message a live session through its inbox socket, from any session or process.
 
@@ -2200,6 +2201,9 @@ def tell(
     (:func:`crowsnest.switchboard.tell`, which also writes the ``message`` event line).
     ``deliver`` is the transport seam, ``(session, text) -> None``. ``expects_reply`` marks
     the message as one the sender waits on an answer to (the relations graph's ``waits_on``).
+    The answer's ``held_likely`` is true when the receiver's home does not ``accept`` peer
+    messages, so it may hold this one for its person or let it expire unread;
+    ``require_accept`` refuses such a session instead (reason ``not_accepting``, #618).
 
     Who the message is from (#572): with ``mark`` and ``source``, the owner mark the
     source's own writer made over :func:`crowsnest.switchboard.direct_doc` is checked
@@ -2257,6 +2261,7 @@ def tell(
             note=note,
             own=own,
             extra=extra,
+            require_accept=require_accept,
         )
         return {**sent, "found_in": found_in} if found_in else sent
     except switchboard.Refused:

@@ -2132,6 +2132,7 @@ def tell(
     expects_reply: bool = False,
     mark: str = "",
     source: str = "",
+    require_accept: bool = False,
     json: bool = False,
 ):
     """Message a live session through its inbox socket, from any session or script.
@@ -2148,11 +2149,15 @@ def tell(
     does not have is looked up in every configured home and told there when exactly one
     session has it (the answer says which home; `found_in` in JSON). `--json` prints the answer as JSON on
     stdout, refusals too, and exits by the reason (#564): `{"told": true, "to", "status",
-    "sender", "at", "inbound"}`, or `{"told": false, "to", "reason", "why"}` with exit 67
-    for `no_session`, 68 `elsewhere`, 75 `busy`, 80 `waiting`, 77 `mark`, and 2 for
-    `ambiguous` or `refused`.
+    "sender", "at", "inbound", "held_likely"}`, or `{"told": false, "to", "reason", "why"}`
+    with exit 67 for `no_session`, 68 `elsewhere`, 69 `not_accepting`, 75 `busy`, 80
+    `waiting`, 77 `mark`, and 2 for `ambiguous` or `refused`.
     Each message sent is a `message` line in the event log (`crowsnest log`).
-    Whether the session accepts it is its own `crossSessionInbound` setting. `--exact`
+    Whether the session takes it is its own home's `crossSessionInbound` setting: unless
+    it is `accept`, the session may hold the message for its person or drop it unread,
+    and nothing tells you (#618). The answer then warns, and `held_likely` is true in
+    JSON; `--require-accept` refuses such a session instead and sends nothing, for a
+    script that cannot wait for a person and would rather take another path. `--exact`
     is accepted for older scripts and changes nothing. `--expects-reply` says you wait on an answer: the relations graph then draws you as
     waiting on that session until it messages you back.
 
@@ -2180,6 +2185,7 @@ def tell(
             expects_reply=expects_reply,
             mark=mark,
             source=source,
+            require_accept=require_accept,
         )
     except (ValueError, tools.NoSuchSession, tools.AmbiguousSession) as exc:
         if not json:
@@ -2200,10 +2206,11 @@ def tell(
         said += (
             f"; it is not in your home, so it was found in the {sent['found_in']} home"
         )
-    if sent["inbound"] != "accept":
+    if sent.get("inbound") != "accept":
         said += (
-            f"; its home's crossSessionInbound is {sent['inbound'] or 'unset'}, so it may "
-            "hold the message for its person's approval"
+            f"; its home's crossSessionInbound is {sent.get('inbound') or 'unset'}, so it "
+            "may hold the message for its person's approval or drop it unread "
+            "(--require-accept refuses such a session instead)"
         )
     return said
 
