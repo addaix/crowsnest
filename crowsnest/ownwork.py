@@ -172,7 +172,8 @@ _READS = re.compile(
     r"(?:(?=[^\S\n]*$)|\s+(?:-v*[arl][arlv]*|--(?:list|all|remotes"
     r"|show-current|contains|merged|no-merged|points-at))(?![\w-])"
     # `-v` lists only when no name follows: `git branch -v feat main` makes feat
-    r"|\s+(?:-v+|--verbose)(?=(?:[^\S\n]+-\S*)*[^\S\n]*$)))"
+    r"|\s+(?:-v+|--verbose)(?=(?:[^\S\n]+(?:--(?:contains|merged|no-merged|points-at)"
+    r"(?:[^\S\n]+[^\s-]\S*)?|-\S*))*[^\S\n]*$)))"
     r"|gh\s+(?:pr|issue|run|repo)\s+(?:view|list|diff|checks|status)(?![\w-])"
     r"|(?:grep|rg|cat|head|tail|wc|sort|uniq|less|ls|stat|du|tree|pwd|realpath"
     r"|basename|dirname|which|date|jq)(?![\w-])"
@@ -188,7 +189,7 @@ _SAYS = re.compile(r"\s*(?:echo|printf)(?![\w-])")
 #: not piped on (``printf feat | xargs git branch`` acts on what it prints), the whole
 #: command between separators. Removed from :attr:`OwnWork.branch_text`.
 _SAYS_ALONE = re.compile(
-    r"(?:^|(?<=[;&\n]))[ \t]*(?:echo|printf)(?![\w-])(?:[^|;&\n]|(?<=>)&|&(?=>))*"
+    r"(?:^|(?<=[;&\n]))[ \t]*(?:echo|printf)(?![\w-])(?:[^|;&\n]|&(?=>)|(?<=>)&(?!>))*"
     r"(?:(?<!>)(?=[;\n]|&(?![>&]?>))|(?<!>)(?=&&)|$)",
     re.MULTILINE,
 )
@@ -251,10 +252,20 @@ def _said_or_kept(found: re.Match) -> str:
 
 
 def _quoted_at(line: str, at: int) -> bool:
-    """Is position ``at`` of ``line`` inside quotes (an odd count of either quote
-    before it)? A rough reading, enough to tell a quoted ``<<`` from a heredoc."""
-    before = re.sub(r"\\.", "", line[:at])  # an escaped quote is no quote
-    return bool(before.count("'") % 2 or before.count('"') % 2)
+    """Is position ``at`` of ``line`` inside quotes, as the shell reads them (a
+    backslash escapes outside single quotes only)? Enough to tell a quoted ``<<`` from
+    a heredoc."""
+    quote, escaped = "", False
+    for char in line[:at]:
+        if escaped:
+            escaped = False
+        elif char == "\\" and quote != "'":  # no escape inside single quotes
+            escaped = True
+        elif quote:
+            quote = "" if char == quote else quote
+        elif char in "'\"":
+            quote = char
+    return bool(quote)
 
 
 def _data_heredoc(line: str, opener: re.Match) -> bool:
@@ -461,21 +472,28 @@ class Command:
         """Each part of each line (``split``, default :func:`split_parts`) with the
         folder it runs in: the line's (:attr:`line_cwds`), moved by a bare ``cd <dir>``
         part, which holds for the rest of the command's lines, as the shell keeps it
-        (#663's reviews). A ``cd`` it cannot resolve leaves the folder where it was."""
+        (#663's reviews). After a ``cd`` it cannot resolve, a part comes once for each
+        folder it may run in: where it was, and where the command ran."""
         split = split or split_parts
-        moved_to = ""
-        for line, here, _ in self.line_cwds:
-            if moved_to and here == self.cwd:
-                here = moved_to
+        moved_to: tuple[str, ...] = ()
+        for line, here_, _ in self.line_cwds:
+            heres = moved_to if moved_to and here_ == self.cwd else (here_,)
             for part in split(line):
                 moved = _CD_PART.match(part)
                 if moved:
-                    # a `cd` it cannot resolve (`cd -`, `cd "$X"`) goes back to where
-                    # the command ran: doubt reads as the session's own folder
-                    here = self._resolve(moved.group(1).strip("'\""), here) or self.cwd
-                    moved_to = here
+                    word = moved.group(1).strip("'\"")
+                    found = {self._resolve(word, h) for h in heres}
+                    # a `cd` it cannot resolve (`cd -`, `cd "$X"`): the parts after it
+                    # count both where it was and where the command ran (doubt keeps)
+                    heres = (
+                        tuple(dict.fromkeys((*heres, self.cwd)))
+                        if None in found
+                        else tuple(dict.fromkeys(found))
+                    )
+                    moved_to = heres
                     continue
-                yield part, here
+                for here in heres:
+                    yield part, here
 
     def paths(self, line: str | None = None, cwd: str | None = None) -> frozenset[str]:
         """The real paths a line (or the whole command) names, relative words read
@@ -689,16 +707,15 @@ class OwnWork:
         roots = [os.path.realpath(r) for r in roots]
         # a stash pushed after a `cd`/`-C` it cannot resolve (`cd "$REPO" && git stash`)
         # may be in any of them: doubt counts it
-        if roots and any(
-            _STASH_PUSH.search(line)
-            and any(
-                cmd._resolve(word.strip("'\""), here) is None
-                for word in _MOVES_TO.findall(line)
-            )
-            for cmd in self.commands
-            for line, here, _ in cmd.line_cwds
-        ):
-            return True
+        for cmd in self.commands if roots else ():
+            lost = False  # once a move cannot be read, every later line may be anywhere
+            for line, here, _ in cmd.line_cwds:
+                lost = lost or any(
+                    cmd._resolve(word.strip("'\""), here) is None
+                    for word in _MOVES_TO.findall(line)
+                )
+                if lost and _STASH_PUSH.search(line):
+                    return True
         # a line that names one of them (`W=<root>; cd $W && git stash`), or a part run
         # in one, a bare `cd` on an earlier line included
         by_line = any(

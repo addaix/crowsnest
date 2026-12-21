@@ -300,3 +300,81 @@ def test_a_lone_ampersand_anywhere_detaches(command, detached):
 )
 def test_an_echo_is_text_only_when_it_ends_at_a_separator(text, left):
     assert ownwork._SAYS_ALONE.sub(ownwork._said_or_kept, text) == left
+
+
+# the fourth reading (a fresh verifier of the third's fixes)
+
+
+def test_a_backslash_in_single_quotes_escapes_nothing(repo, tmp_path):
+    _branch(repo, "feat-p1")
+    cmd = "cat > a.md 'x\\' '<<EOF'\ngit checkout -b feat-p1\nEOF"
+    assert _found(_bash(tmp_path, cmd, repo), repo)
+
+
+def test_an_unresolvable_cd_keeps_the_folder_it_left(repo, tmp_path):
+    wt = tmp_path / "wt"
+    _git("worktree", "add", "-q", "--detach", str(wt), cwd=repo)
+    (wt / "w.txt").write_text("w")
+    _git("add", ".", cwd=wt)
+    _git("commit", "-qm", "w", cwd=wt)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    now = datetime.now(timezone.utc).isoformat()
+    work = _records(
+        tmp_path,
+        [
+            {"timestamp": now, "cwd": str(elsewhere)},
+            {
+                "timestamp": now,
+                "cwd": str(elsewhere),
+                **_tool("Bash", command=f'cd {wt}\ncd "$SUB"\nmake build'),
+            },
+        ],
+    )
+    assert any("HEAD" in r for r in _found(work, repo, wt))
+
+
+def test_a_stash_after_an_unresolvable_cd_on_an_earlier_line_counts(repo, tmp_path):
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (repo / "a.txt").write_text("mine\n")
+    _git("stash", "-q", cwd=repo)
+    now = datetime.now(timezone.utc).isoformat()
+    work = _records(
+        tmp_path,
+        [
+            {"timestamp": now, "cwd": str(elsewhere)},
+            {
+                "timestamp": now,
+                "cwd": str(elsewhere),
+                **_tool("Edit", file_path=str(repo / "b.txt")),
+            },
+            {
+                "timestamp": now,
+                "cwd": str(elsewhere),
+                **_tool("Bash", command='cd "$REPO"\ngit stash -q'),
+            },
+        ],
+    )
+    assert any("stash" in r for r in _found(work, repo))
+
+
+def test_an_echo_span_is_linear_time():
+    import time
+
+    text = "echo " + "&>" * 40 + "|x"
+    began = time.monotonic()
+    ownwork._SAYS_ALONE.sub(ownwork._said_or_kept, text)
+    assert time.monotonic() - began < 0.5
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "git branch -v --contains abc123",
+        "git branch -vv --no-merged main",
+        "git branch -v --merged",
+    ],
+)
+def test_a_verbose_listing_by_commit_is_a_read(line):
+    assert ownwork._READS.match(line)
