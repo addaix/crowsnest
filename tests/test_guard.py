@@ -390,6 +390,67 @@ def _transcript(tmp_path, records, *, asked=True):
     return path
 
 
+def _after_done(tmp_path, *after):
+    """``check_ledger_done`` for a session that wrote done at 15:30, then got ``after``."""
+    from fixtures import assistant, user
+
+    t = _transcript(
+        tmp_path,
+        [
+            user("ship it", at="2026-10-24T15:00:00Z", origin={"kind": "human"}),
+            assistant("shipped", at="2026-10-24T15:20:00Z"),
+            *after,
+        ],
+    )
+    s = _session(transcript=str(t))
+    return guard.check_ledger_done(
+        s, _ctx(verdicts=_done(s, said_at="2026-10-24T15:30:00Z"))
+    )
+
+
+def test_what_another_session_sends_after_done_leaves_the_done_standing(tmp_path):
+    """#643: Claude Code records a delivered message (``crowsnest tell``), a background
+    job's notice and a queued notice as input that is not a prompt, so none re-opens
+    a finished session. Pinned on the shapes Claude Code 2.1 writes."""
+    from fixtures import assistant, user
+
+    peer = (
+        "Another Claude session sent a message:\n"
+        '<cross-session-message from-name="mgr via crowsnest">\n'
+        'From "mgr", through crowsnest\'s switchboard:\n> deployed to prod\n'
+        "</cross-session-message>"
+    )
+    notice = (
+        "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n"
+        "</task-notification>"
+    )
+    after = "2026-10-24T16:00:00Z", "2026-10-24T16:01:00Z"
+    cases = {
+        "a message from another session": user(
+            peer, at=after[0], isMeta=True, origin={"kind": "peer"}
+        ),
+        "a background job's notice": user(
+            notice, at=after[0], origin={"kind": "task-notification"}
+        ),
+    }
+    for k, (name, record) in enumerate(cases.items()):
+        got = _after_done(tmp_path / str(k), record, assistant("Noted.", at=after[1]))
+        assert got is None, name
+
+
+def test_a_prompt_typed_after_done_reopens_it_whoever_typed_it(tmp_path):
+    """A prompt typed into the session (by its person, or relayed into its pane by
+    another program) cannot be told from its person's, so it re-opens the session."""
+    from fixtures import assistant, user
+
+    got = _after_done(
+        tmp_path,
+        user("deployed to prod", at="2026-10-24T16:00:00Z", origin={"kind": "human"}),
+        assistant("Noted.", at="2026-10-24T16:01:00Z"),
+    )
+    assert got and "older than its last prompt" in got
+
+
 def _ctx(**kw):
     kw.setdefault("settings", GuardSettings())
     kw.setdefault("now", NOW)
