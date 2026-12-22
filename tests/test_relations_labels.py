@@ -1165,7 +1165,7 @@ def test_the_count_in_the_sentence_is_the_count_on_the_chip(served):
     page.locator("#lenses .pick", has_text="Sessions").tap()
     expect(page.locator('#strip [data-only="needs"]')).to_have_text("4 need you")
     expect(page.locator("#sentence")).to_contain_text(
-        "3 decisions wait on you. 1 ask archived."
+        "3 decisions wait on you. 1 ask put away."
     )
     assert "Asks 3" in chips(page)
 

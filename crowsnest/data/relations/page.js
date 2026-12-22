@@ -138,7 +138,8 @@
     if (S.find !== null) p.set('find', S.find);
     var url = '#' + p.toString();
     if (url === location.hash) return false;
-    try { if (push) history.pushState({ ours: true }, '', url); else history.replaceState(history.state, '', url); } catch (e) { return false; /* a sandboxed frame: the view still works */ }
+    try { if (push) history.pushState({ ours: true, under: location.hash }, '', url); else history.replaceState(history.state, '', url); } catch (e) { return false; /* a sandboxed frame: the view still works */ }
+    here = history.state;
     tellAround();
     return !!push;
   }
@@ -146,12 +147,15 @@
     try { if (window.parent !== window) window.parent.postMessage({ type: 'place', hash: location.hash }, location.origin); } catch (e) { /* no parent of ours */ }
   }
   var carry = null; /* what was chosen in a mode that is being left by going back: it stays chosen */
+  var here = null; /* the state of the entry being shown: a pane's says which address it was opened over (`under`) */
   window.addEventListener('popstate', function () {
-    var ours = !!(history.state && history.state.ours);
+    var ours = !!(history.state && history.state.ours), kept = here && here.under === location.hash ? S.only : null; /* a pane closed: what was chosen or cleared beside it stays so */
+    here = history.state;
     S.sel = ''; S.focus = ''; S.explore = ''; S.only = ''; S.box = 'all'; S.lens = OPENS_ON; S.approval = ''; S.find = null;
     readHash();
     FIND.pushed = ours && S.find !== null;
     if (carry) { S.view = carry.view; S.show = carry.show; S.on = carry.on; S.refs = carry.refs; S.only = carry.only; carry = null; writeHash(); }
+    if (kept !== null && kept !== S.only) { S.only = kept; writeHash(); }
     sheetPushed = ours && !!S.sel;
     explorePushed = ours && !!S.explore && !S.sel;
     focusPushed = ours && S.view === 'focus' && !S.sel;
@@ -204,11 +208,12 @@
     var lead = mine.length ? mine.join(' and ') + (why.decision + why.action === 1 ? ' waits on you' : ' wait on you') : (why.question ? 'No decision or errand waits on you' : 'Nothing waits on you');
     box.appendChild(el('b', { text: lead + (why.question ? ', and ' + why.question + (why.question === 1 ? ' question.' : ' questions.') : '.') }));
     var kept = BY_CLASS.needs.length - asks().length;
-    if (inSessions() && kept) box.appendChild(document.createTextNode(' ' + kept + (kept === 1 ? ' ask' : ' asks') + ' archived.')); /* the strip counts sessions, archived or not: without this the two numbers disagree */
+    if (inSessions() && kept) box.appendChild(document.createTextNode(' ' + kept + (kept === 1 ? ' ask' : ' asks') + ' put away.')); /* the strip counts sessions, their asks archived, deleted or not: without this the two numbers disagree */
     if (!inSessions()) box.appendChild(document.createTextNode(' ' + BY_CLASS.working.length + ' working, ' + BY_CLASS.closable.length + ' can be closed, ' + BY_CLASS.quiet.length + ' quiet.')); /* over the sessions, the strip says it */
   }
 
   /* ---------- the strip: every live session as one bar, each part of it a filter ---------- */
+  function only() { return S.lens === 'map' && S.view === 'focus' ? '' : S.only; } /* the state chosen, where it counts: around one node, every state is drawn */
   function parts() { return CLASSES.filter(function (c) { return c !== 'gone' && BY_CLASS[c].length; }); }
   function strip() {
     var box = $('strip'), all = parts();
@@ -225,7 +230,7 @@
       return part;
     })));
     all.forEach(function (c) {
-      var part = el('button', { type: 'button', class: 'strip-part', 'data-only': c, on: { click: function () { press(this); showOnly(S.only === c ? '' : c); } } }, partSays(c));
+      var part = el('button', { type: 'button', class: 'strip-part', 'data-only': c, on: { click: function () { press(this); showOnly(only() === c ? '' : c); } } }, partSays(c));
       part.insertAdjacentHTML('beforeend', CROSS);
       box.appendChild(part);
     });
@@ -245,20 +250,23 @@
     if (n) out.note = n + ' of ' + those(S.only) + (n === 1 ? ' has ' : ' have ') + what + '.';
   }
   function stripMarks() { /* which part is chosen: written in place, so the key pressed keeps the keyboard */
-    document.body.classList.toggle('only', !!S.only);
-    $('strip').querySelectorAll('[data-only]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-only') === S.only)); });
-    $('strip').querySelectorAll('[data-part]').forEach(function (b) { b.classList.toggle('off', !!S.only && b.getAttribute('data-part') !== S.only); });
+    var c = only();
+    document.body.classList.toggle('only', !!c);
+    $('strip').querySelectorAll('[data-only]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-only') === c)); });
+    $('strip').querySelectorAll('[data-part]').forEach(function (b) { b.classList.toggle('off', !!c && b.getAttribute('data-part') !== c); });
     var chip = $('only-chip'); /* the opened map has no room for the strip: its filter is one chip in the row of its keys */
     chip.textContent = '';
-    chip.hidden = !S.only;
-    if (!S.only) return;
-    chip.setAttribute('aria-label', 'Only ' + those(S.only) + ': show all');
-    chip.appendChild(el('span', { class: 'dot ' + S.only }));
-    chip.appendChild(el('b', { text: String(BY_CLASS[S.only].length) }));
+    chip.hidden = !c;
+    if (!c) return;
+    chip.setAttribute('aria-label', 'Only ' + those(c) + ': show all');
+    chip.appendChild(el('span', { class: 'dot ' + c }));
+    chip.appendChild(el('b', { text: String(BY_CLASS[c].length) }));
     chip.insertAdjacentHTML('beforeend', CROSS);
   }
   function showOnly(c) {
+    var around = S.lens === 'map' && S.view === 'focus';
     S.only = c;
+    if (around) { S.view = 'all'; S.focus = ''; writeHash(); render(); $('strip').querySelector('[data-only="' + c + '"]').focus({ preventScroll: true }); return; } /* asked of every session, not of what is around one */
     writeHash();
     stripMarks();
     if (S.lens === 'board') drawBoard();
@@ -266,19 +274,20 @@
     else drawMap();
   }
   function dim() { /* fades what the strip leaves out, and hides its rows under the map */
+    var c = only();
     if (cy) cy.batch(function () {
       cy.elements().removeClass('off');
       cy.nodes('[type="box"][name]').forEach(function (box) { /* the Overview's group names count what is looked for: who waits, or the state chosen */
-        var n = box.children('[type="session"]').filter(function (x) { return x.data('cls') === (S.only || 'needs'); }).length;
+        var n = box.children('[type="session"]').filter(function (x) { return x.data('cls') === (c || 'needs'); }).length;
         box.data('label', box.data('name') + (n ? ' \u00b7 ' + n : ''));
       });
-      if (!S.only) return;
-      cy.nodes('[type="session"]').filter(function (n) { return n.data('cls') !== S.only; }).addClass('off');
-      cy.nodes('[type="bundle"]').filter(function (n) { return !((bundles[n.id()] || {}).members || []).some(function (id) { return cls(N.get(id)) === S.only; }); }).addClass('off');
+      if (!c) return;
+      cy.nodes('[type="session"]').filter(function (n) { return n.data('cls') !== c; }).addClass('off');
+      cy.nodes('[type="bundle"]').filter(function (n) { return !((bundles[n.id()] || {}).members || []).some(function (id) { return cls(N.get(id)) === c; }); }).addClass('off');
       cy.edges().filter(function (e) { return e.source().hasClass('off') || e.target().hasClass('off'); }).addClass('off');
     });
     var left = 0;
-    $('rest').querySelectorAll('[data-cls]').forEach(function (row) { row.hidden = !!S.only && row.getAttribute('data-cls') !== S.only; left += row.hidden ? 0 : 1; });
+    $('rest').querySelectorAll('[data-cls]').forEach(function (row) { row.hidden = !!c && row.getAttribute('data-cls') !== c; left += row.hidden ? 0 : 1; });
     $('rest').hidden = !left;
   }
   function linked(text) { /* a line of text, its owner/repo#N references as links */
@@ -474,7 +483,7 @@
   }
   function ringRoom(st) { var r = sessionRing(st); return Math.max(6, Math.min(Math.floor(r.ring.room), r.slim ? 16 : 40)); }
   function visibleSessions(room) {
-    var live = SESSIONS.filter(function (n) { return cls(n) !== 'gone' && (!S.only || cls(n) === S.only); }), picked;
+    var live = SESSIONS.filter(function (n) { return cls(n) !== 'gone' && (!S.only || cls(n) === S.only || n.id === S.sel); }), picked; /* and the one looked at, wherever it was picked */
     if (S.show === 'all') picked = live;
     else if (S.only) picked = S.show === 'more' ? live : BY_CLASS[S.only].slice(0, room || 18);
     else if (S.show === 'more') picked = live.filter(function (n) { var c = cls(n); return n.data.interest >= SHOW.more || c === 'working' || c === 'needs'; });
@@ -485,7 +494,7 @@
       picked = needs.concat(working.slice(0, Math.max(room - needs.length, 2)));
     }
     var ids = new Set(picked.map(function (n) { return n.id; }));
-    live.forEach(function (n) { if (expanded.has(n.id) && !ids.has(n.id)) picked.push(n); });
+    live.forEach(function (n) { if ((expanded.has(n.id) || n.id === S.sel) && !ids.has(n.id)) picked.push(n); });
     return picked.sort(byInterest);
   }
   function side(th) { var c = Math.cos(th); return Math.abs(c) > 0.5 ? { lh: c > 0 ? 'right' : 'left' } : { lv: Math.sin(th) < 0 ? 'top' : 'bottom' }; }

@@ -322,3 +322,102 @@ def test_there_is_no_strip_where_no_session_lives(opened):
     gone = {"session_id": "s1", "label": "gone", "status": "exited", "cwd": "/w/place0"}
     page = opened("#lens=map", rows=[gone])
     expect(page.locator("#strip")).to_be_hidden()
+
+
+TAP = "id => document.getElementById('cy')._cyreg.cy.getElementById(id).emit('tap')"
+LINKED = (R.from_sessions, R.from_verdicts, _linked)
+
+
+@pytest.mark.parametrize("lens", ["map", "board"])
+@pytest.mark.parametrize("start, after", [("", ["quiet"]), ("&only=quiet", [])])
+def test_closing_the_details_keeps_what_was_chosen_beside_them(
+    opened, lens, start, after
+):
+    page = opened(f"#lens={lens}{start}", width=1280, height=760)
+    if lens == "map":
+        page.evaluate(TAP, "session:s0")
+    else:
+        if not start:
+            page.locator("#board summary").first.click()
+        page.locator("#board .card .row").first.click()
+    expect(page.locator("#sheet")).to_be_visible()
+    part(page, "quiet").click()
+    assert chosen(page) == after
+    page.locator("#sheet-close").click()
+    expect(page.locator("#sheet")).to_be_hidden()
+    assert chosen(page) == after
+    assert ("only=" in page.evaluate("location.hash")) == bool(after)
+
+
+def test_a_filter_cleared_on_the_opened_map_stays_cleared_on_back(opened):
+    """Also from a node's details over it: two panes, closed one after the other."""
+    page = opened("#lens=map")
+    part(page, "needs").tap()
+    page.locator("#explore").tap()
+    page.evaluate(TAP, "session:s0")
+    expect(page.locator("#sheet")).to_be_visible()
+    page.go_back()
+    expect(page.locator("#sheet")).to_be_hidden()
+    page.locator("#only-chip").tap()
+    page.go_back()
+    expect(page.locator("#strip")).to_be_visible()
+    assert chosen(page) == []
+
+
+def test_around_one_session_every_state_is_drawn(opened):
+    page = opened("#lens=map&only=quiet", sources=LINKED)
+    page.locator("#lenses .pick", has_text="Inbox").tap()
+    assert "only=" not in page.evaluate("location.hash")
+    assert (
+        "4 working, 6 can be closed, 6 quiet." in page.locator("#sentence").inner_text()
+    )
+    page.locator("#asks .row").first.tap()
+    page.locator("#sheet .btn", has_text="Focus here").tap()
+    expect(page.locator("#views")).to_contain_text("Focus on")
+    drawn, lit = on_the_map(page)
+    assert drawn == lit and "needs" in lit
+    assert chosen(page) == []
+    part(page, "working").tap()  # asked of every session again
+    assert chosen(page) == ["working"] and on_the_map(page) == [
+        sorted(COUNTS),
+        ["working"],
+    ]
+    assert page.evaluate("document.activeElement.dataset.only") == "working"
+    assert "focus=" not in page.evaluate("location.hash")
+
+
+@pytest.mark.parametrize("view", ["places", "free"])
+def test_a_session_picked_outside_the_filter_is_drawn(opened, view):
+    page = opened(f"#lens=map&view={view}&only=quiet&sel=session:s0", width=1280)
+    node = page.evaluate(
+        """() => {
+          const n = document.getElementById('cy')._cyreg.cy.getElementById('session:s0');
+          return [n.length, n.hasClass('off'), n.style('text-opacity')];
+        }"""
+    )
+    assert node == [1, True, "1"]
+
+
+def test_what_is_faded_takes_its_bundles_and_lines_with_it(opened):
+    page = opened("#lens=map&view=family&show=key", sources=LINKED)
+    part(page, "quiet").tap()
+    faded = page.evaluate(
+        """() => {
+          const cy = document.getElementById('cy')._cyreg.cy, off = (n) => n.hasClass('off');
+          const bundles = cy.nodes('[type="bundle"]'), ends = (e) => off(e.source()) || off(e.target());
+          return [bundles.length, bundles.filter(off).length,
+                  cy.edges().filter(e => ends(e) !== off(e)).length, cy.edges().filter(off).length];
+        }"""
+    )
+    assert faded[0] == faded[1] > 0 and faded[2] == 0 < faded[3], faded
+
+
+def test_the_free_view_has_a_row_for_what_it_does_not_draw(opened):
+    page = opened("#lens=map&view=free")
+    drawn = page.evaluate(
+        "document.getElementById('cy')._cyreg.cy.nodes('[type=\"session\"]').length"
+    )
+    rows = page.locator("#rest .restb").all_inner_texts()
+    assert drawn < 30 and drawn + sum(int(row.split()[0]) for row in rows) == 30
+    part(page, "quiet").tap()
+    assert on_the_map(page)[0] == ["quiet"]
