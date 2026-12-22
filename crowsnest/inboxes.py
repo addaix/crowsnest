@@ -18,9 +18,10 @@ inboxes``) and adds them to its own (:func:`elements`, :func:`merged_answers`).
     inboxes = "/srv/crowsnest-inboxes"
 
 **What a snapshot holds**: the sessions that need the owner, with their asks, and the
-unread or labelled answers, already sanitised and capped as the page shows them. Of the
-sessions that do not wait, only the ids of those whose answers are counted, and never a machine's copy of another's sessions: each
-machine speaks for its own. It says on this page only what that machine's own page says,
+unread or labelled answers, already sanitised and capped as the page shows them, with how
+many questions and unread answers each session has. Of the sessions that do not wait,
+only the ids those counts are under, and never a machine's copy of another's sessions:
+each machine speaks for its own. It says on this page only what that machine's own page says,
 so its folder is as private as that page: readable by the owner alone.
 
 **A machine that went quiet stays in the inbox**, with a line saying when it was last heard
@@ -48,6 +49,7 @@ import json
 import os
 import stat
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -69,7 +71,9 @@ from crowsnest.relations import (
 
 __all__ = [
     "VERSION",
+    "Voices",
     "checked",
+    "counted_in",
     "elements",
     "merged_answers",
     "merged_marks",
@@ -95,7 +99,7 @@ MAX_ANSWERS = 200
 #: labelled ones of three thousand characters each, with room to spare.
 MAX_BYTES = 4_000_000
 
-#: How many session ids one machine's answers are counted from.
+#: How many sessions one machine's answers are counted from.
 MAX_SESSIONS = 5000
 
 #: How many machines' files are read from the folder, in name order.
@@ -106,6 +110,12 @@ MAX_MACHINES = 20
 LATE_INTERVALS = 3
 
 _NAME_LIMIT = 80
+
+#: ... and one of a session's node id.
+_NODE_LIMIT = 120
+
+#: How much of a field that comes in is sanitised, in multiples of what is kept of it.
+_RAW_FACTOR = 8
 
 
 def needs_owner(row: Mapping) -> bool:
@@ -130,7 +140,7 @@ def snapshot(
     made_at: str,
     every: float | None = None,
     answers: Mapping | None = None,
-    answered_in: Iterable[str] = (),
+    answered_in: Mapping[str, Sequence[int]] | None = None,
     marks: Mapping[str, Mapping] | None = None,
     line_of: Callable[[Mapping], str] | None = None,
 ) -> dict:
@@ -138,9 +148,10 @@ def snapshot(
 
     ``rows`` are this machine's own triaged roster rows, ``answers`` its inbox's answers
     (:func:`crowsnest.relations_page.inbox_answers`; ``None`` when they were not read,
-    which is not the same as none) and ``answered_in`` the ids of the sessions they were
-    counted from, so that a page with a synced copy counts them once; ``marks`` what the owner's record needs to label each
-    ask, by session node id, and ``line_of(row)`` the generated line an ask leads with.
+    which is not the same as none) and ``answered_in`` how many are unread and how many
+    were asked in each session, by its node id: a page may take one session's count and not
+    another's. ``marks`` is what the owner's record needs to label each ask, by session
+    node id, and ``line_of(row)`` the generated line an ask leads with.
     ``every`` is how many seconds usually pass between two snapshots, when known.
     """
     asks = []
@@ -166,8 +177,50 @@ def snapshot(
         "asks": asks[:MAX_ASKS],
         "answers": None
         if answers is None
-        else {**answers, "sessions": sorted(set(answered_in))[:MAX_SESSIONS]},
+        else {
+            "rows": list(answers.get("rows") or ()),
+            "sessions": {
+                key: [int(unread), int(asked)]
+                for key, (unread, asked) in list((answered_in or {}).items())[
+                    :MAX_SESSIONS
+                ]
+            },
+        },
     }
+
+
+def counted_in(
+    questions: Iterable[Mapping], *, labels: Mapping[str, Mapping] | None = None
+) -> dict[str, tuple[int, int]]:
+    """How many answers are unread, and how many questions were asked, in each session, by
+    its node id (``""`` for the questions of none): the counts of
+    :func:`crowsnest.relations_page.inbox_answers`, session by session.
+
+    >>> counted_in([{"session_id": "a", "unread": True}, {"session_id": "a"}, {}])
+    {'session:a': (1, 2), '': (0, 1)}
+    """
+    from crowsnest.relations_page import inbox_answers
+
+    asked_in: dict[str, list] = {}
+    for each in questions:
+        key = _session_id_of(each) if each.get("session_id") else ""
+        asked_in.setdefault(key, []).append(each)
+    found = {
+        key: inbox_answers(asked, labels=labels, shown=0, kept=0)
+        for key, asked in asked_in.items()
+    }
+    return {key: (one["unread"], one["asked"]) for key, one in found.items()}
+
+
+def _field(value, limit: int) -> str:
+    """``value`` as text the page may show, at most ``limit`` characters: what is far past
+    them is cut first, since the sanitiser reads every character it is given."""
+    return _text(str(value or "")[: limit * _RAW_FACTOR], limit=limit)
+
+
+def _words(value, limit: int) -> str:
+    """:func:`_field` with its line breaks."""
+    return publishable_lines(str(value or "")[: limit * _RAW_FACTOR], limit)
 
 
 def _label(row: Mapping) -> str:
@@ -181,31 +234,26 @@ def _ask(found: Mapping) -> dict:
     """One ask of a snapshot, every string sanitised and bounded: used on the way out and
     again on the way in."""
     verdict = _mapping(found.get("verdict"))
-    asks = [
-        publishable_lines(str(a.get("text") or ""), WHOLE_ASK_LIMIT)
-        for a in _entries(verdict.get("asks"))
-    ]
+    asks = [_words(a.get("text"), WHOLE_ASK_LIMIT) for a in _entries(verdict.get("asks"))]
     return {
-        "session_id": _text(found.get("session_id"), limit=_NAME_LIMIT),
-        "label": _text(found.get("label"), limit=_NAME_LIMIT),
-        "status": _text(found.get("status"), limit=_NAME_LIMIT),
-        "status_since": _text(found.get("status_since"), limit=40),
-        "waiting_for": _text(found.get("waiting_for"), limit=ASK_LIMIT),
-        "model": _text(found.get("model"), limit=_NAME_LIMIT),
-        "project": _text(found.get("project"), limit=_NAME_LIMIT),
-        "cwd": _text(found.get("cwd"), limit=400),
+        "session_id": _field(found.get("session_id"), _NAME_LIMIT),
+        "label": _field(found.get("label"), _NAME_LIMIT),
+        "status": _field(found.get("status"), _NAME_LIMIT),
+        "status_since": _field(found.get("status_since"), 40),
+        "waiting_for": _field(found.get("waiting_for"), ASK_LIMIT),
+        "model": _field(found.get("model"), _NAME_LIMIT),
+        "project": _field(found.get("project"), _NAME_LIMIT),
+        "cwd": _field(found.get("cwd"), 400),
         "repo_url": _web(found.get("repo_url")),
         "url": _web(found.get("url")),
-        "action": _text(found.get("action"), limit=ASK_LIMIT),
+        "action": _field(found.get("action"), ASK_LIMIT),
         "verdict": {
-            "group": _text(verdict.get("group"), limit=40),
-            "why": _text(verdict.get("why"), limit=40),
-            "reason": publishable_lines(
-                str(verdict.get("reason") or ""), WHOLE_ASK_LIMIT
-            ),
+            "group": _field(verdict.get("group"), 40),
+            "why": _field(verdict.get("why"), 40),
+            "reason": _words(verdict.get("reason"), WHOLE_ASK_LIMIT),
             "asks": [{"text": text} for text in asks[:20] if text],
-            "source": _text(verdict.get("source"), limit=_NAME_LIMIT),
-            "said_at": _text(verdict.get("said_at"), limit=40),
+            "source": _field(verdict.get("source"), _NAME_LIMIT),
+            "said_at": _field(verdict.get("said_at"), 40),
         },
         "mark": _mark(found.get("mark")),
     }
@@ -220,12 +268,12 @@ def _mark(found) -> dict | None:
         return None
     mark = {
         "item": found["item"],
-        "rev": _text(found.get("rev"), limit=_NAME_LIMIT),
-        "said": _text(found.get("said"), limit=40),
+        "rev": _field(found.get("rev"), _NAME_LIMIT),
+        "said": _field(found.get("said"), 40),
     }
     if found.get("at"):
         mark["ids"] = _label_ids(found.get("ids"))
-        mark["at"] = _text(found.get("at"), limit=40)
+        mark["at"] = _field(found.get("at"), 40)
     return mark
 
 
@@ -265,14 +313,14 @@ def read(folder: str | Path, *, me: str = "") -> list[dict]:
     >>> [(m["machine"], bool(m["error"])) for m in read("/nonexistent-for-doctest")]
     [('', True)]
     """
-    root = Path(folder).expanduser()
     try:
+        root = Path(folder).expanduser()
         files = sorted(
             f
             for f in root.iterdir()
             if f.suffix == ".json" and not f.name.startswith(".") and f.stem != me
         )
-    except OSError as exc:
+    except (OSError, RuntimeError, ValueError) as exc:  # "~nobody/x", a NUL in the path
         return [_failed("", f"the folder could not be read ({type(exc).__name__})")]
     found = [_read_one(file, me=me) for file in files[:MAX_MACHINES]]
     if left := files[MAX_MACHINES:]:
@@ -349,25 +397,49 @@ def checked(found, *, machine: str) -> dict:
 
 
 def _answers(found) -> dict | None:
-    """A snapshot's answers, checked; ``None`` when that machine did not read them."""
+    """A snapshot's answers, checked; ``None`` when that machine did not read them. A
+    session's count is never less than the rows of it that are listed."""
     if not isinstance(found, Mapping):
         return None
-    rows = found.get("rows")
-    rows = [
-        _answer(r)
-        for r in list(_entries(rows if isinstance(rows, list) else ()))[:MAX_ANSWERS]
-    ]
-    return {
-        "rows": rows,
-        "unread": _count(found.get("unread")),
-        "asked": _count(found.get("asked")),
-        "sessions": _sessions(found.get("sessions")),
-    }
+    listed, rows = set(), []
+    given = found.get("rows")
+    for each in list(_entries(given if isinstance(given, list) else ()))[:MAX_ANSWERS]:
+        row = _answer(each)
+        if row["id"] and row["id"] in listed:
+            continue
+        listed.add(row["id"])
+        rows.append(row)
+    sessions = _sessions(found.get("sessions"))
+    least: dict[str, list[int]] = {}
+    for row in rows:
+        count = least.setdefault(row["node"], [0, 0])
+        count[0] += _counted(row)
+        count[1] += 1
+    for key, (unread, asked) in least.items():
+        had = sessions.get(key, [0, 0])
+        sessions[key] = [max(unread, had[0]), max(asked, had[1])]
+    return {"rows": rows, "sessions": sessions}
 
 
-def _sessions(found) -> list[str]:
-    ids = found[:MAX_SESSIONS] if isinstance(found, list) else ()
-    return [i for i in ids if isinstance(i, str) and 0 < len(i) <= _NAME_LIMIT]
+def _counted(row: Mapping) -> bool:
+    """Whether an answer row is one of the unread count."""
+    from crowsnest.labels import hidden
+
+    return not row.get("read") and not hidden(row.get("labels") or ())
+
+
+def _sessions(found) -> dict[str, list[int]]:
+    """How many answers are unread, and how many questions were asked, in each session."""
+    found = found if isinstance(found, dict) else {}
+    out = {}
+    for key, counts in list(found.items())[:MAX_SESSIONS]:
+        if key and not key.startswith("session:"):
+            continue
+        key = _field(key, _NODE_LIMIT)
+        if isinstance(counts, list) and len(counts) == 2:
+            asked = _count(counts[1])
+            out[key] = [min(_count(counts[0]), asked), asked]
+    return out
 
 
 def _count(value) -> int:
@@ -390,22 +462,22 @@ def _answer(row: Mapping) -> dict:
     asked_in = str(row.get("node") or "")
     out = {
         "id": row["id"] if is_item_id(row.get("id")) else "",
-        "rev": _text(row.get("rev"), limit=_NAME_LIMIT),
-        "q": _text(row.get("q"), limit=QUESTION_LIMIT),
-        "gist": _text(row.get("gist"), limit=QUESTION_LIMIT),
-        "a": _text(row.get("a"))[:ANSWER_LIMIT],
+        "rev": _field(row.get("rev"), _NAME_LIMIT),
+        "q": _field(row.get("q"), QUESTION_LIMIT),
+        "gist": _field(row.get("gist"), QUESTION_LIMIT),
+        "a": _text(str(row.get("a") or "")[: ANSWER_LIMIT * _RAW_FACTOR])[:ANSWER_LIMIT],
         "cut": bool(row.get("cut")),
         "state": state if state in _STATES else "",
-        "who": _text(row.get("who"), limit=_NAME_LIMIT),
-        "node": _text(asked_in, limit=120) if asked_in.startswith("session:") else "",
-        "asked": _text(row.get("asked"), limit=40),
-        "answered": _text(row.get("answered"), limit=40),
-        "by": _text(row.get("by"), limit=_NAME_LIMIT),
+        "who": _field(row.get("who"), _NAME_LIMIT),
+        "node": _field(asked_in, _NODE_LIMIT) if asked_in.startswith("session:") else "",
+        "asked": _field(row.get("asked"), 40),
+        "answered": _field(row.get("answered"), 40),
+        "by": _field(row.get("by"), _NAME_LIMIT),
         "url": _web(row.get("url")),
     }
     if row.get("labelled"):
         out["labels"] = _label_ids(row.get("labels"))
-        out["labelled"] = _text(row.get("labelled"), limit=40)
+        out["labelled"] = _field(row.get("labelled"), 40)
     if row.get("read"):
         out["read"] = True
     return out
@@ -438,9 +510,20 @@ def notices(found: Iterable[Mapping]) -> list[dict]:
     ]
 
 
-def _by_age(found: Iterable[Mapping]) -> list[Mapping]:
-    """The machines' snapshots, the newest first."""
-    return sorted(found, key=lambda m: _seconds(m.get("made_at")), reverse=True)
+@dataclass(frozen=True)
+class Voices:
+    """Who speaks for each session (:func:`spoken_for`)."""
+
+    #: This machine's roster rows, a synced copy's in its own machine's words when those
+    #: are fresh.
+    rows: list[dict]
+    #: The other machines' snapshots, each with only the sessions it speaks for.
+    found: list[dict]
+    #: The questions this machine counts.
+    questions: list[Mapping]
+    #: A synced copy's questions of the sessions their own machine speaks for: listed
+    #: where the owner labelled them here, never counted.
+    copied: list[Mapping]
 
 
 def spoken_for(
@@ -449,41 +532,106 @@ def spoken_for(
     *,
     far: Collection[str],
     as_of: str,
-) -> tuple[list[dict], list[dict]]:
-    """Who speaks for each session: ``rows`` and ``found`` with one voice for each.
+    questions: Sequence[Mapping] = (),
+    items: Mapping[str, str] | None = None,
+) -> Voices:
+    """One voice for each session, for what it asks and for its answers.
 
-    A machine whose Claude home is synced here (``far`` names those homes) has its
-    sessions on this roster already, judged without their ledgers, which are not synced.
-    Its own snapshot knows better, while it is not late: the row takes its words. When it
-    is late the row stands, and the ask is taken out of ``found``, with its action line
-    and its mark, which are about other words. So is an ask for a session of *this*
-    machine, which nobody else speaks for, and one that a newer snapshot has too (a
-    machine that was renamed).
+    - A session of *this* machine (one with a row or a question in a home that is not in
+      ``far``) is spoken for by this machine alone.
+    - A machine whose Claude home is synced here (``far`` names those homes) has its
+      sessions on this roster already, judged without their ledgers, which are not synced.
+      Its own snapshot knows better while it is not late; when it is late, the copy
+      stands: it may be newer.
+    - Of several snapshots with one session (a machine that was renamed) the newest that
+      is not late speaks, else the newest; one whose clock is ahead comes last.
+
+    ``items`` says which session each item of this machine's record is of, by item id: a
+    snapshot that names one for another session, or one that another snapshot named
+    before it, has it taken out, since a label on the page is kept by item.
     """
     now = _when(as_of) or datetime.now(timezone.utc)
-    here = {str(r.get("session_id") or ""): str(r.get("home") or "") for r in rows}
-    told: dict[str, Mapping] = {}
-    kept: dict[int, list] = {}
-    for machine in _by_age(found):
-        made = _when(machine["made_at"])
-        # away from now either way: a clock that is ahead cannot say it is fresh
-        away = abs((now - made).total_seconds()) / 60 if made else None
-        late = away is None or away >= _late_after(machine)
-        asks = kept[id(machine)] = []
+    homes_of: dict[str, set[str]] = {}
+    for each in (*rows, *questions):
+        homes_of.setdefault(_session_id_of(each), set()).add(str(each.get("home") or ""))
+    copies = {key for key, homes in homes_of.items() if homes <= set(far)}
+    owner = dict(items or {})
+
+    def mine_to_name(item: str, key: str) -> bool:
+        return owner.setdefault(item, key) == key
+
+    asking: dict[str, Mapping] = {}
+    answering: set[str] = set()
+    kept: dict[int, dict] = {}
+    for machine in sorted(found, key=lambda m: _standing(m, now)):
+        fresh = _standing(machine, now)[0] == 0
+
+        def speaks(key: str, *, fresh=fresh) -> bool:
+            return key not in homes_of or (fresh and key in copies)
+
+        latest = min(now, _when(machine["made_at"]) or now)
+        asks = []
         for ask in machine["asks"]:
-            sid = ask["session_id"]
-            if sid in told or (sid in here and (late or here[sid] not in far)):
+            key = _session_id_of(ask)
+            if key in asking or not speaks(key):
                 continue
-            told[sid] = ask
+            mark = ask["mark"]
+            if mark and not mine_to_name(mark["item"], key):
+                mark = None
+            asking[key] = ask = {**ask, "mark": mark}
             asks.append(ask)
+        answers = machine["answers"]
+        if answers:
+            counts = {
+                key: count
+                for key, count in answers["sessions"].items()
+                # one that counts no question of a copy's session does not know it
+                if not key or (key not in answering and speaks(key) and count[1])
+            }
+            answering.update(filter(None, counts))
+            listed = []
+            for row in answers["rows"]:
+                if row["node"] not in counts:
+                    continue
+                if row["id"] and not mine_to_name(row["id"], row["node"]):
+                    row = {**row, "id": ""}
+                listed.append(
+                    {**row, **{k: _by(row[k], latest) for k in ("asked", "answered")}}
+                )
+            answers = {"rows": listed, "sessions": counts}
+        kept[id(machine)] = {**machine, "asks": asks, "answers": answers}
     out = []
     for row in rows:
-        ask = told.get(str(row.get("session_id") or ""))
+        ask = asking.get(_session_id_of(row))
         if ask is not None:
             row = {**row, "status": ask["status"], "verdict": ask["verdict"]}
             row["waiting_for"] = ask["waiting_for"]
         out.append(row)
-    return out, [{**m, "asks": kept[id(m)]} for m in found]
+    told = [_session_id_of(q) in answering for q in questions]
+    return Voices(
+        rows=out,
+        found=[kept[id(m)] for m in found],
+        questions=[q for q, by_it in zip(questions, told) if not by_it],
+        copied=[q for q, by_it in zip(questions, told) if by_it],
+    )
+
+
+def _standing(machine: Mapping, now: datetime) -> tuple[int, float]:
+    """Where a snapshot stands among others: the fresh ones first, then the late, then
+    those whose clock is ahead (it cannot say how old they are); in each, the newest."""
+    made = _when(machine["made_at"])
+    if made is None:
+        return 2, 0.0
+    age = (now - made).total_seconds()
+    late = _late_after(machine) * 60
+    return (2 if age <= -late else 1 if age >= late else 0), age
+
+
+def _by(at: str, latest: datetime) -> str:
+    """``at``, or ``latest`` when it says something later: nothing in a snapshot happened
+    after it was made, or has not happened yet."""
+    when = _when(at)
+    return latest.isoformat(timespec="seconds") if when and when > latest else at
 
 
 def elements(
@@ -591,6 +739,7 @@ def merged_answers(
     *,
     me: str = "",
     machine_of: Mapping[str, str] | None = None,
+    copied: Iterable[Mapping] = (),
     store=None,
     shown: int | None = None,
     kept: int | None = None,
@@ -599,17 +748,18 @@ def merged_answers(
     other machines', as one list in the same order and under the same caps, each row
     naming its ``machine``. The counts are of all of them.
 
+    ``found`` is what :func:`spoken_for` left, so no session is counted twice.
     ``machine_of`` names the machine of the rows of a synced copy, by session node id;
-    the others are of ``me``. An answer two machines carry is listed and counted once,
-    this machine's row standing, else the newest snapshot's. A label set here on another machine's answer is in this
-    machine's record; the later of it and that machine's own counts, and the unread count
-    follows what it hides or brings back.
+    the others are of ``me``. ``copied`` are rows of such a copy that its own machine
+    speaks for: listed when that machine does not list them, never counted. A label set
+    here on another machine's answer is in this machine's record; the later of it and that
+    machine's own counts, and the unread count follows what it hides or brings back.
 
-    >>> def row(i, at, **more):
-    ...     return {"id": i, "q": i, "answered": at, "asked": at, "rev": "", **more}
-    >>> mine = {"rows": [row("m1", "2026-01-02T00:00:00Z")], "unread": 1, "asked": 4}
-    >>> theirs = [{"machine": "laptop", "answers": {"unread": 9, "asked": 20, "rows": [
-    ...     row("t1", "2026-01-03T00:00:00Z"), row("m1", "2026-01-02T00:00:00Z")]}}]
+    >>> def row(i, at, node, **more):
+    ...     return {"id": i, "q": i, "answered": at, "asked": at, "rev": "", "node": node, **more}
+    >>> mine = {"rows": [row("m1", "2026-01-02T00:00:00Z", "session:a")], "unread": 1, "asked": 4}
+    >>> theirs = [{"machine": "laptop", "answers": {"sessions": {"session:b": [8, 20]},
+    ...     "rows": [row("t1", "2026-01-03T00:00:00Z", "session:b")]}}]
     >>> out = merged_answers(mine, theirs, me="server", store={})
     >>> [(r["id"], r["machine"]) for r in out["rows"]], out["unread"], out["asked"]
     ([('t1', 'laptop'), ('m1', 'server')], 9, 24)
@@ -620,28 +770,22 @@ def merged_answers(
     shown = ANSWERS_SHOWN if shown is None else shown
     kept = KEPT_SHOWN if kept is None else kept
 
-    def counted(row) -> bool:
-        return not row.get("read") and not _labels.hidden(row.get("labels") or ())
-
     far = machine_of or {}
     rows = [
         {**r, "machine": far.get(r.get("node")) or me} for r in mine.get("rows") or ()
     ]
     unread, asked = int(mine.get("unread") or 0), int(mine.get("asked") or 0)
-    seen = {r["id"] for r in rows if r.get("id")}
-    for machine in _by_age(found):
+    seen = set()
+    for machine in found:
         answers = machine.get("answers")
         if not answers:
             continue
-        unread += answers["unread"]
-        asked += answers["asked"]
+        unread += sum(count[0] for count in answers["sessions"].values())
+        asked += sum(count[1] for count in answers["sessions"].values())
         held = _labels.of_items((r["id"] for r in answers["rows"]), store=store)
         for row in answers["rows"]:
-            was = counted(row)
-            if row["id"] and row["id"] in seen:
-                unread -= was
-                continue
             seen.add(row["id"])
+            was = _counted(row)
             row = {**row, "machine": machine["machine"]}
             mark = {"ids": row.get("labels") or [], "at": row.get("labelled") or ""}
             mark = _later_label(
@@ -649,15 +793,20 @@ def merged_answers(
             )
             if mark["at"]:
                 row["labels"], row["labelled"] = mark["ids"], mark["at"]
-            unread += counted(row) - was
+            unread += _counted(row) - was
             rows.append(row)
+    rows += [
+        {**r, "machine": far.get(r.get("node")) or me, "read": True}
+        for r in copied
+        if r.get("id") not in seen
+    ]
 
     def when(row) -> float:
         return _seconds(row.get("answered") or row.get("asked"))
 
     rows.sort(key=when, reverse=True)
-    first = [r for r in rows if counted(r)][: max(0, shown)]
-    labelled = [r for r in rows if not counted(r) or r.get("labels")]
+    first = [r for r in rows if _counted(r)][: max(0, shown)]
+    labelled = [r for r in rows if not _counted(r) or r.get("labels")]
     taken = {id(r) for r in first}
     labelled = [r for r in labelled if id(r) not in taken][: max(0, kept)]
     return {"rows": [*first, *labelled], "unread": max(0, unread), "asked": asked}

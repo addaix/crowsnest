@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -19,6 +20,7 @@ from crowsnest.relations_page import inbox_answers, moment, render_relations_pag
 
 NOW = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
 AS_OF = NOW.isoformat()
+EARLIER = NOW - timedelta(minutes=3)
 ITEM = [str(uuid.UUID(int=n)) for n in range(1, 400)]
 #: Made up, and built here so that no line of this file reads as a secret itself.
 TOKEN = "ghp_" + "A" * 36
@@ -59,14 +61,24 @@ def question(i, at, *, unread=True, **more):
     }
 
 
-def snap(machine="laptop", rows=(), questions=None, *, made=NOW, every=None, **more):
+def snap(
+    machine="laptop",
+    rows=(),
+    questions=None,
+    *,
+    made=NOW,
+    every=None,
+    labels=None,
+    **more,
+):
     """A machine's file, as another reads it: through JSON, and checked."""
-    answers = None if questions is None else inbox_answers(questions)
+    answers = None if questions is None else inbox_answers(questions, labels=labels)
     out = inboxes.snapshot(
         rows,
         machine=machine,
         made_at=made.isoformat(),
         answers=answers,
+        answered_in=inboxes.counted_in(questions or (), labels=labels),
         every=every,
         **more,
     )
@@ -98,6 +110,12 @@ def drawn(monkeypatch, tmp_path, rows, others, *, questions=None, store=None, cf
         events_path=tmp_path / "events.jsonl",
     )
     return page_data(made["html"])
+
+
+def answers_of(monkeypatch, tmp_path, others, *, questions=(), store=None, cfg=""):
+    cfg = cfg or "[relations]\nmachine = 'server'\n"
+    data = drawn(monkeypatch, tmp_path, [], others, questions=questions, store=store, cfg=cfg)  # fmt: skip
+    return data["config"]["answers"]
 
 
 # ---------------------------------------------------------------------------------------
@@ -150,7 +168,7 @@ def test_what_leaves_a_machine_is_sanitised_and_so_is_what_comes_in():
                     "node": "x",
                 }
             ],
-            "unread": "many",
+            "sessions": "many",
         },
     }
     found = inboxes.checked(raw, machine="laptop")
@@ -158,7 +176,7 @@ def test_what_leaves_a_machine_is_sanitised_and_so_is_what_comes_in():
     assert found["asks"][0]["mark"] is None
     (answer,) = found["answers"]["rows"]
     assert (answer["id"], answer["state"], answer["node"]) == ("", "", "")
-    assert found["answers"]["unread"] == 0
+    assert found["answers"]["sessions"] == {"": [1, 1]}  # the row that is listed
 
 
 @pytest.mark.parametrize(
@@ -208,6 +226,7 @@ def test_a_field_of_the_wrong_shape_costs_that_field_and_no_more(
         ({"made_at": "9999-12-31T23:59:59-14:00"}, "does not say when"),
         ({"every": 10**400}, ""),
         ({"answers": {"rows": [], "sessions": [None, 3, "x" * 500, ["a"], ""]}}, ""),
+        ({"answers": {"sessions": {"x": [1, 1], "session:": 3, "session:y": [1]}}}, ""),
     ],
 )
 def test_no_value_in_a_file_costs_the_page_or_the_other_machines(tmp_path, part, says):
@@ -218,7 +237,7 @@ def test_no_value_in_a_file_costs_the_page_or_the_other_machines(tmp_path, part,
     assert says in got[0]["error"] and bool(says) is bool(got[0]["error"])
     inboxes.notices(got)
     if "answers" in part:
-        assert got[0]["answers"]["sessions"] == []
+        assert got[0]["answers"]["sessions"] == {}
 
 
 @pytest.mark.skipif(os.name == "nt", reason="no pipes in folders there")
@@ -439,7 +458,7 @@ def test_a_snapshot_never_passes_on_what_is_another_machines(tmp_path):
     )
     assert [a["session_id"] for a in made["asks"]] == ["a1"]
     assert [r["id"] for r in made["answers"]["rows"]] == [ITEM[1]]
-    assert (made["answers"]["asked"], made["answers"]["sessions"]) == (1, ["q1"])
+    assert made["answers"]["sessions"] == {"session:q1": [1, 1]}
 
 
 # ---------------------------------------------------------------------------------------
@@ -495,20 +514,8 @@ def test_the_later_of_two_labels_counts_and_the_unread_count_follows():
         ITEM[1]: entry(["archive"], "early", 1),
         ITEM[2]: entry(["archive"], "late", 2),
     }
-    theirs = inboxes.checked(
-        json.loads(
-            json.dumps(
-                inboxes.snapshot(
-                    [],
-                    machine="laptop",
-                    made_at=AS_OF,
-                    answers=inbox_answers(asked, labels=there),
-                )
-            )
-        ),
-        machine="laptop",
-    )
-    assert theirs["answers"]["unread"] == 1
+    theirs = snap(questions=asked, labels=there)
+    assert theirs["answers"]["sessions"] == {"session:q1": [1, 3]}
     here = {
         ITEM[i]: {"id": ITEM[i], "updated_at": at["early"], "ext": {"labels": found}}
         for i, found in {
@@ -548,7 +555,7 @@ def test_a_question_in_a_synced_copy_is_counted_once(monkeypatch, tmp_path):
     asked = [question(i, AS_OF) for i in range(1, 80)]
     since = question(95, "2026-01-01T12:01:00Z", session_id="q9", home="mac")
     mine = [*[{**q, "home": "mac"} for q in asked], question(90, AS_OF, session_id="q8")]
-    theirs = snap(questions=asked, answered_in=["q1"])
+    theirs = snap(questions=asked)
     data = drawn(monkeypatch, tmp_path, [], [theirs], questions=mine, cfg=FAR)
     answers = data["config"]["answers"]
     assert (answers["unread"], answers["asked"]) == (80, 80)
@@ -558,7 +565,7 @@ def test_a_question_in_a_synced_copy_is_counted_once(monkeypatch, tmp_path):
     assert (answers["unread"], answers["asked"]) == (81, 81)
     assert (answers["rows"][0]["q"], answers["rows"][0]["machine"]) == ("question 95?", "mac")  # fmt: skip
     # nor can a file take this machine's own questions off its page
-    claims = snap(questions=asked, answered_in=["q1", "q8"])
+    claims = snap(questions=[*asked, question(91, AS_OF, session_id="q8")])
     data = drawn(monkeypatch, tmp_path, [], [claims], questions=mine, cfg=FAR)
     assert data["config"]["answers"]["unread"] == 80
     # one that sent no answers speaks for none: what is read of its copy stays
@@ -566,19 +573,131 @@ def test_a_question_in_a_synced_copy_is_counted_once(monkeypatch, tmp_path):
     assert data["config"]["answers"]["unread"] == 80
 
 
-def test_two_copies_of_one_answer_are_listed_and_counted_once():
-    asked = [question(1, AS_OF), question(2, AS_OF)]
-    out = inboxes.merged_answers(
-        inbox_answers(asked[:1]),
-        [snap(questions=asked), snap("tower", questions=asked)],
-        me="s",
-        store={},
-    )
-    assert sorted((r["id"], r["machine"]) for r in out["rows"]) == [
-        (ITEM[1], "s"),
-        (ITEM[2], "laptop"),
+def test_a_late_file_does_not_hide_what_the_copy_has_since(monkeypatch, tmp_path):
+    old = question(1, (NOW - timedelta(hours=4)).isoformat())
+    new = question(2, (NOW - timedelta(minutes=5)).isoformat())
+    other = question(3, (NOW - timedelta(hours=5)).isoformat(), session_id="q3")
+    late = snap(questions=[old, other], made=NOW - timedelta(hours=3))
+    copy = [{**q, "home": "mac"} for q in (old, new)]
+    got = answers_of(monkeypatch, tmp_path, [late], questions=copy, cfg=FAR)
+    # the copy speaks for the session it has, the file for the one only it knows
+    assert [r["q"][9] for r in got["rows"]] == ["2", "1", "3"]
+    assert (got["unread"], got["asked"]) == (3, 3)
+
+
+def test_of_two_files_with_one_sessions_answers_one_is_counted(monkeypatch, tmp_path):
+    """A machine that was renamed: its old file is still there."""
+    asked = [question(i, f"2026-01-01T0{i // 60}:{i % 60:02}:00Z") for i in range(1, 81)]
+    files = [snap("a-old", questions=asked, made=EARLIER), snap(questions=asked)]
+    got = answers_of(monkeypatch, tmp_path, files)
+    assert (got["unread"], got["asked"]) == (80, 80)
+    assert {r["machine"] for r in got["rows"]} == {"laptop"}
+    # read since: the old file does not bring it back
+    files[1] = snap(questions=[{**asked[0], "probably_unread": False}])
+    got = answers_of(monkeypatch, tmp_path, [snap("a-old", questions=asked[:1], made=EARLIER), files[1]])  # fmt: skip
+    assert (got["unread"], got["rows"]) == (0, [])
+
+
+def test_a_file_cannot_lower_this_machines_count(monkeypatch, tmp_path):
+    mine = [question(i, AS_OF, session_id="a1") for i in range(1, 81)]
+    theirs = snap(questions=[{**q, "session_id": "zz"} for q in mine[:50]])
+    theirs["answers"]["sessions"] = {"session:zz": [0, 0]}
+    theirs = inboxes.checked({"v": 1, **theirs}, machine="tower")
+    got = answers_of(monkeypatch, tmp_path, [theirs], questions=mine)
+    assert got["unread"] == 130  # its fifty are its own rows: never fewer than are listed
+
+
+def test_a_session_of_this_machine_is_its_own_whatever_copy_there_is(
+    monkeypatch, tmp_path
+):
+    asked = question(1, AS_OF)
+    both = [asked, question(2, AS_OF), {**asked, "home": "mac"}]
+    theirs = snap(questions=[asked], rows=[row("a1", "Give me the keys")])
+    rows = [row("a1", "Mine?"), {**row("a1", "Copy?"), "home": "mac"}]
+    data = drawn(monkeypatch, tmp_path, rows, [theirs], questions=both, cfg=FAR)
+    assert data["config"]["answers"]["unread"] == 3
+    assert "Give me the keys" not in json.dumps(data)
+
+
+def test_a_file_that_counts_nothing_of_a_copys_session_does_not_silence_it(
+    monkeypatch, tmp_path
+):
+    copy = [question(1, AS_OF, home="mac")]
+    tower = snap("tower", questions=[])
+    tower["answers"]["sessions"] = {"session:q1": [0, 0]}
+    got = answers_of(monkeypatch, tmp_path, [tower], questions=copy, cfg=FAR)
+    assert got["unread"] == 1
+
+
+def test_what_was_saved_here_stays_listed_when_it_is_read_there(monkeypatch, tmp_path):
+    held = {"ids": ["saved"], "rev": "r1", "at": "2026-01-01T09:00:00Z"}
+    store = {ITEM[1]: {"id": ITEM[1], "updated_at": AS_OF, "ext": {"labels": held}}}
+    asked = question(1, "2026-01-01T01:00:00Z", unread=False)
+    copy = [{**asked, "home": "mac"}]
+    got = answers_of(monkeypatch, tmp_path, [snap(questions=[asked])], questions=copy, store=store, cfg=FAR)  # fmt: skip
+    assert [(r["labels"], r["machine"]) for r in got["rows"]] == [(["saved"], "mac")]
+    assert (got["unread"], got["asked"]) == (0, 1)
+    # so too when the copy does not know yet that it was read
+    copy[0]["probably_unread"] = True
+    got = answers_of(monkeypatch, tmp_path, [snap(questions=[asked])], questions=copy, store=store, cfg=FAR)  # fmt: skip
+    assert [r.get("read") for r in got["rows"]] == [True] and got["unread"] == 0
+    # and is listed once when its machine lists it too
+    unread = {**asked, "probably_unread": True, "unread": True}
+    got = answers_of(monkeypatch, tmp_path, [snap(questions=[unread])], questions=copy, store=store, cfg=FAR)  # fmt: skip
+    assert [(r["labels"], r["machine"]) for r in got["rows"]] == [(["saved"], "laptop")]
+
+
+def test_a_clock_that_is_ahead_wins_nothing(monkeypatch, tmp_path):
+    ahead = snap("a-old", rows=[row("t1", "Old?")], made=NOW + timedelta(days=400))
+    data = drawn(monkeypatch, tmp_path, [], [ahead, snap(rows=[row("t1", "New?")])])
+    assert "New?" in json.dumps(data) and "Old?" not in json.dumps(data)
+    # nor do its answers push this machine's off the list
+    mine = [question(i, AS_OF, session_id="a1") for i in range(1, 6)]
+    future = [
+        question(i, "2099-01-01T01:00:00Z", session_id="z") for i in range(100, 160)
     ]
-    assert out["unread"] == 2
+    for made in (NOW, NOW + timedelta(days=400)):
+        got = answers_of(monkeypatch, tmp_path, [snap("tower", questions=future, made=made)], questions=mine)  # fmt: skip
+        assert got["unread"] == 65
+        assert sum(r["machine"] == "server" for r in got["rows"]) == 5
+
+
+@pytest.mark.parametrize("through", ["an ask's mark", "an answer's id"])
+def test_a_file_cannot_label_an_item_that_is_not_its_own(monkeypatch, tmp_path, through):
+    """The page keeps labels by item: another's entry under ours would hide our ask."""
+    mine = drawn(monkeypatch, tmp_path, [row("a1", "Mine?")], [])
+    item = mine["config"]["labels"]["asks"]["session:a1"]["item"]
+    mark = {"item": item, "rev": "x", "said": "", "ids": ["archive"], "at": AS_OF}
+    if through == "an ask's mark":
+        theirs = snap(rows=[row("t1", "Theirs?")], marks={"session:t1": mark})
+    else:
+        held = {item: {"ids": ["archive"], "rev": "r1", "at": AS_OF}}
+        theirs = snap(questions=[question(1, AS_OF, item=item)], labels=held)
+        assert theirs["answers"]["rows"][0]["id"] == item
+    data = drawn(monkeypatch, tmp_path, [row("a1", "Mine?")], [theirs], questions=[])
+    asks = data["config"]["labels"]["asks"]
+    assert [key for key, m in asks.items() if m["item"] == item] == ["session:a1"]
+    assert item not in {r["id"] for r in data["config"]["answers"]["rows"]}
+
+
+def test_an_answer_a_file_lists_twice_is_one():
+    made = json.loads(json.dumps(snap(questions=[question(1, AS_OF)])))
+    made["answers"]["rows"] *= 2
+    found = inboxes.checked({"v": 1, **made}, machine="laptop")["answers"]
+    assert (len(found["rows"]), found["sessions"]) == (1, {"session:q1": [1, 1]})
+
+
+@pytest.mark.parametrize("folder", ["~nobody-has-this-name/x", "a\0b"])
+def test_a_folder_that_cannot_be_one_is_said(folder):
+    (only,) = inboxes.read(folder)
+    assert "could not be read" in only["error"]
+
+
+def test_a_field_far_past_its_limit_is_cut_before_it_is_read():
+    began = time.monotonic()
+    ask = row("t1", "password=" * 440_000)
+    inboxes.checked({"v": 1, "made_at": AS_OF, "asks": [ask]}, machine="m")
+    assert time.monotonic() - began < 5
 
 
 # ---------------------------------------------------------------------------------------
