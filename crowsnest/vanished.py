@@ -219,12 +219,17 @@ def collapse(
 def closed_since(since: float, *, log_path: str | Path | None = None) -> set[str]:
     """The ids of the sessions crowsnest closed (``reaped.jsonl``, ``result: closed``)
     at or after ``since`` (epoch seconds); an unreadable log is none."""
+    return set(closed_at(since, log_path=log_path))
+
+
+def closed_at(since: float, *, log_path: str | Path | None = None) -> dict[str, float]:
+    """:func:`closed_since` with when: ``{session id: its last close}`` (epoch seconds)."""
     from datetime import datetime
 
     from crowsnest.paths import data_dir
 
     path = Path(log_path) if log_path else data_dir() / "guard" / "reaped.jsonl"
-    out: set[str] = set()
+    out: dict[str, float] = {}
     try:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
@@ -236,8 +241,38 @@ def closed_since(since: float, *, log_path: str | Path | None = None) -> set[str
         except (ValueError, AttributeError):
             continue
         if row.get("result") == "closed" and at.timestamp() >= since - 1:
-            out.add(str(row.get("session_id")))
+            sid = str(row.get("session_id"))
+            out[sid] = max(at.timestamp(), out.get(sid, 0.0))
     return out
+
+
+def _we_closed(row: Mapping, closed: Collection[str]) -> bool:
+    """Whether crowsnest's close of the row's session ended *this* process of it: a
+    session resumed after a close is a new process, and what ends that one is news.
+    ``closed`` is ids, or ids to when (:func:`closed_at`)."""
+    sid = str(row.get("session_id"))
+    if sid not in closed or not isinstance(closed, Mapping):
+        return sid in closed
+    try:
+        return not float(row.get("started_at") or 0) > closed[sid]
+    except (TypeError, ValueError):
+        return True
+
+
+def _counted(window: Mapping[str, Mapping]) -> dict[str, Mapping]:
+    """The rows a collapse is a share of. A session crowsnest closed counts while a gone
+    one was last seen before it: it was there when that one went, so closing it later
+    does not turn a few kills into a collapse. One closed first was not."""
+
+    def seen(row: Mapping) -> float:
+        return float(row.get("last_seen") or 0)
+
+    first = min((seen(r) for r in window.values() if r.get("gone") is True), default=None)
+    return {
+        sid: row
+        for sid, row in window.items()
+        if row.get("closed") is not True or (first is not None and seen(row) > first)
+    }
 
 
 def _resume(row: Mapping) -> str:
@@ -302,7 +337,7 @@ def _load(path: Path, now: float) -> dict[str, dict]:
         state = json.loads(path.read_text(encoding="utf-8"))
         at = float(state.get("at") or 0)
         rows = state.get("window") or {}
-    except (OSError, ValueError, TypeError, AttributeError):
+    except (OSError, ValueError, TypeError, AttributeError, OverflowError):
         return {}
     if not isinstance(rows, dict) or not math.isfinite(at) or now - at > SILENT_LIMIT_S:
         return {}
@@ -311,7 +346,7 @@ def _load(path: Path, now: float) -> dict[str, dict]:
     for sid, row in rows.items():
         try:
             seen = max(float(row.get("last_seen") or 0), float(row.get("gone_at") or 0))
-        except (AttributeError, TypeError, ValueError):
+        except (AttributeError, TypeError, ValueError, OverflowError):
             continue
         if math.isfinite(seen) and since <= seen <= now + CLOCK_SLACK_S:
             out[str(sid)] = row
@@ -352,7 +387,7 @@ def pid_reused(pid: int, proc_start: str, *, proc: Path = Path("/proc")) -> bool
     if not str(proc_start).isdigit():
         return False
     try:
-        stat = (proc / str(int(pid)) / "stat").read_text()
+        stat = (proc / str(int(pid)) / "stat").read_text(errors="replace")
     except (OSError, ValueError):
         return False
     fields = stat.rsplit(")", 1)[-1].split()
@@ -382,7 +417,7 @@ def check(
     homes: Collection[str] | None = None,
     state_path: str | Path | None = None,
     left: Callable[[Mapping], bool] | None = None,
-    closed: Callable[[float], Iterable[str]] = closed_since,
+    closed: Callable[[float], Iterable[str]] = closed_at,
     resume_of: Callable[[Mapping], str] = _resume,
     notify: Callable[[str, str], bool] | None = None,
     now: float | None = None,
@@ -399,7 +434,8 @@ def check(
     every home was read). A state it cannot write is ``error``, and then nothing is
     pushed; it never raises past that. ``reused(pid, proc_start)`` says whether a live
     session's pid is proven to be another process now (default :func:`pid_reused`);
-    one that is, is not counted live."""
+    one that is, is not counted live. ``closed(since)`` are the ids crowsnest closed;
+    given with when (a mapping, the default), a session resumed since is not one."""
     from crowsnest.paths import data_dir
 
     path = Path(state_path) if state_path else data_dir() / "guard" / "seen.json"
@@ -418,6 +454,7 @@ def check(
         for sid, row in window.items()
         if sid not in live
         and row.get("gone") is not True
+        and row.get("closed") is not True
         and (read is None or home_of(row) in read)
     ]
     for sid in missing:
@@ -430,30 +467,35 @@ def check(
         oldest = min(
             (float(window[sid].get("last_seen", at)) for sid in missing), default=at
         )
-        ours = {str(i) for i in closed(min(oldest, at - WINDOW_S))}
+        said = closed(min(oldest, at - WINDOW_S))
+        ours = said if isinstance(said, Mapping) else {str(i) for i in said}
         kills: Mapping[int, float] | None = None
         started = _safely_booted(booted or machine_started)
         for sid in missing:
-            evidence = sid not in ours and _safely_left(left, window[sid])
-            if sid not in ours and not evidence:
+            if _we_closed(window[sid], ours):
+                window[sid]["closed"] = True
+                continue
+            evidence = _safely_left(left, window[sid])
+            if not evidence:
                 # a session started since sweeps the file. A restart ends every one, and
                 # the log of the boot before it is not read
                 evidence = float(window[sid].get("last_seen") or at) < started <= at
-            if sid not in ours and not evidence:  # ask the kernel's own record
+            if not evidence:  # ask the kernel's own record
                 if kills is None:
                     kills = _safely_killed(killed or kernel_kills, oldest - CLOCK_SLACK_S)
                 evidence = _was_killed(window[sid], kills, now=at)
             if not evidence:
-                del window[sid]  # crowsnest closed it, or it exited cleanly
+                del window[sid]  # it exited cleanly
             else:
                 window[sid]["gone"] = True
                 window[sid]["gone_at"] = at
+    counted = _counted(window)
     out: dict = {
-        "seen": len(window),
+        "seen": len(counted),
         "now": len(live),
         "gone": sum(1 for row in window.values() if row.get("gone") is True),
     }
-    tell = collapse(window)
+    tell = collapse(counted)
     if tell:
         out["lost"] = [
             {
@@ -463,7 +505,7 @@ def check(
             }
             for sid in tell
         ]
-        out["since"] = min(float(r.get("last_seen") or at) for r in window.values())
+        out["since"] = min(float(r.get("last_seen") or at) for r in counted.values())
         seen_last = max(float(window[sid].get("last_seen") or 0) for sid in tell)
         if seen_last < started <= at:
             out["restarted"] = started

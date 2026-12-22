@@ -294,7 +294,7 @@ def same_process(pid: int, record: Mapping, *, proc: Path | None = None) -> bool
     if not started.isdigit():
         return False
     try:
-        stat = (proc / str(pid) / "stat").read_text()
+        stat = _proc_text(proc / str(pid) / "stat")
     except OSError:
         return False
     fields_ = stat.rsplit(")", 1)[-1].split()
@@ -2202,6 +2202,10 @@ def _close_each(
     ``nightly``, ``memory``; or ``verified: <reason>``, the person's word for a
     :func:`close` that skipped a check) and the ``extra`` fields (``verified_by``).
 
+    A log that cannot be written (a full disk) closes nothing: the resume line would be
+    lost. One that fails after a close is ``log_error`` on that entry, which is still
+    pushed and returned, and no more are closed.
+
     With ``[guard] recent_days`` above 0, once every close is logged and pushed, each
     session closed is recorded in the recent-sessions store (:mod:`crowsnest.recent`,
     ``recent_store``, default its files) and the store is pruned once: a record that
@@ -2213,9 +2217,14 @@ def _close_each(
     log = Path(log_path) if log_path else data_dir() / "guard" / "reaped.jsonl"
     closed: list[dict] = []
     who = _acting_session()
+    unlogged = _unwritable(log) if sessions else ""
     for s in sessions:
         try:
-            result = closer(s)
+            result = (
+                f"not closed: the log of closes cannot be written ({unlogged})"
+                if unlogged
+                else closer(s)
+            )
         except Exception as exc:  # noqa: BLE001 -- one failure never stops the others
             result = f"not closed: {type(exc).__name__}: {exc}"
         entry = {
@@ -2232,9 +2241,14 @@ def _close_each(
             **dict(extra or {}),
         }
         closed.append(entry)
-        log.parent.mkdir(parents=True, exist_ok=True)
-        with log.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(entry) + "\n")
+        if unlogged:
+            continue
+        try:
+            with log.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(entry) + "\n")
+        except OSError as exc:
+            unlogged = str(exc)
+            entry["log_error"] = unlogged  # its resume line is in the push and here
     done = [c for c in closed if c["result"] == "closed"]
     if done:
         notify(
@@ -2245,6 +2259,23 @@ def _close_each(
     if done and settings.recent_days:
         _record_recent(sessions, closed, days=settings.recent_days, store=recent_store)
     return closed
+
+
+def _unwritable(log: Path) -> str:
+    """Why nothing can be added to ``log`` (a full disk, a folder that is not ours);
+    ``""`` when it can. A file beside it is tried, never the log itself."""
+    probe = log.with_name(f".{log.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with contextlib.suppress(FileNotFoundError), log.open("r+b"):
+            pass  # there, and ours to write
+        try:
+            probe.write_bytes(b" " * 4096)
+        finally:
+            probe.unlink(missing_ok=True)
+    except OSError as exc:
+        return str(exc)
+    return ""
 
 
 def _acting_session() -> dict[str, Any]:
@@ -3422,13 +3453,20 @@ def _child_tier(tier: int, settings: GuardSettings) -> int:
     return max(tier, value)
 
 
+def _proc_text(path: Path) -> str:
+    """A ``/proc`` file as text. A process may be named anything, and the kernel cuts the
+    name at 15 bytes, inside a letter when it falls so: a byte that is not UTF-8 is
+    replaced, never an error (one such process would stop the whole tick)."""
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
 def _children(proc: Path) -> dict[int, list[int]]:
     kids: dict[int, list[int]] = {}
     for entry in proc.iterdir():
         if not entry.name.isdigit():
             continue
         try:
-            stat = (entry / "stat").read_text()
+            stat = _proc_text(entry / "stat")
         except OSError:
             continue
         # The command name is in parentheses and may hold spaces; ppid follows it.
@@ -3500,9 +3538,7 @@ def oom_pass(
             todo += [k for k in kids.get(pid, ()) if k not in registered]
         server = parent.get(s.pid)
         try:
-            is_tmux = server and (proc / str(server) / "comm").read_text().startswith(
-                "tmux"
-            )
+            is_tmux = server and _proc_text(proc / str(server) / "comm").startswith("tmux")
         except OSError:
             is_tmux = False
         if is_tmux:
@@ -3579,6 +3615,7 @@ def bias_outside(
         hosts = _hosts_of_claude(proc)
         _restore_biases(journal, value=value, proc=proc, out=out, only=hosts)
         _journal_inherited(journal, value=value, proc=proc, out=out)
+        _drop_covered(journal, value=value, proc=proc)
         for row in outside:
             pid = row.get("pid")
             if not _is_pid(pid) or pid <= 1:
@@ -3739,8 +3776,22 @@ def _entries(journal: Path, value: int) -> Iterable[tuple[Path, int, str, int, i
 
 def _session_of(proc: Path, pid: int) -> int:
     """A process's session id (``/proc/<pid>/stat`` field 6)."""
-    stat = (proc / str(pid) / "stat").read_text()
+    stat = _proc_text(proc / str(pid) / "stat")
     return int(stat.rsplit(")", 1)[-1].split()[3])
+
+
+def _processes(proc: Path) -> dict[int, list[tuple[int, str]]]:
+    """Every process by its session id, each as ``(pid, start time)``: ``/proc`` read
+    once, for a call that asks about many journal entries."""
+    found: dict[int, list[tuple[int, str]]] = {}
+    for item in proc.iterdir():
+        if item.name.isdigit():
+            with contextlib.suppress(OSError, ValueError, IndexError):
+                fields_ = _proc_text(item / "stat").rsplit(")", 1)[-1].split()
+                found.setdefault(int(fields_[3]), []).append(
+                    (int(item.name), fields_[19])
+                )
+    return found
 
 
 def _at_value(proc: Path, *, sid: int, value: int) -> list[str]:
@@ -3777,13 +3828,15 @@ def _orphans_of(
     start: str,
     at: int,
     proc: Path,
+    processes: Mapping[int, Sequence[tuple[int, str]]],
     own: Collection[tuple[int, str]] = (),
 ) -> list[int]:
     """The processes a gone hog may have left at its bias (#646's third review): forked
     after the last tick, they were never journalled, and init took them when the kernel
     killed the hog. Those of its session and uid, started after it, still at ``at``,
     not journalled themselves (``own``: another hog keeps its own old value), and not at
-    that value before the hog was biased (its entry's ``others``, #691)."""
+    that value before the hog was biased (its entry's ``others``, #691). ``processes`` is
+    :func:`_processes`; one that has gone since is told by its start time."""
     try:
         entry = json.loads(file.read_text(encoding="utf-8"))
         sid, uid = int(entry["sid"]), int(entry["uid"])
@@ -3791,22 +3844,18 @@ def _orphans_of(
     except (OSError, ValueError, KeyError, TypeError):
         return []
     found = []
-    for item in proc.iterdir():
-        if not item.name.isdigit():
-            continue
-        pid = int(item.name)
+    for pid, began in processes.get(sid, ()):
         try:
-            fields_ = (item / "stat").read_text().rsplit(")", 1)[-1].split()
-            if (pid, fields_[19]) in own or f"{pid}-{fields_[19]}" in others:
+            if (pid, began) in own or f"{pid}-{began}" in others:
                 continue
-            if int(fields_[3]) != sid or int(fields_[19]) <= int(start):
+            if int(began) <= int(start) or _adj(proc, pid) != at:
                 continue
-            status = (item / "status").read_text(encoding="utf-8", errors="replace")
+            status = _proc_text(proc / str(pid) / "status")
             owner = next(
                 (ln.split()[1] for ln in status.splitlines() if ln.startswith("Uid:")),
                 "",
             )
-            if owner == str(uid) and _adj(proc, pid) == at:
+            if owner == str(uid) and _start_of(proc, pid) == began:
                 found.append(pid)
         except (OSError, ValueError, IndexError):
             continue
@@ -3864,6 +3913,32 @@ def _journal_inherited(journal: Path, *, value: int, proc: Path, out: dict) -> N
             out["errors"].append(f"{pid}: {exc}")
 
 
+def _drop_covered(journal: Path, *, value: int, proc: Path) -> None:
+    """Drop the entry of a process that is gone when another entry answers for what it
+    left (:func:`_orphans_of`): one of the same session, user, old value and bias, which
+    started before it and whose process still runs. A hog that forks a worker a second
+    would else fill the journal for as long as memory stays short."""
+    rows = []
+    for file, pid, start, was, at in _entries(journal, value):
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+            entry = json.loads(file.read_text(encoding="utf-8"))
+            kin = (int(entry["sid"]), int(entry["uid"]), was, at)
+            kin = (*kin, tuple(sorted(entry.get("others") or ())))
+            try:
+                runs = _start_of(proc, pid) == start
+            except FileNotFoundError:
+                runs = False
+            rows.append((file, int(start), kin, runs))
+    oldest: dict[tuple, int] = {}
+    for _, start, kin, runs in rows:
+        if runs:
+            oldest[kin] = min(start, oldest.get(kin, start))
+    for file, start, kin, runs in rows:
+        if not runs and kin in oldest and oldest[kin] < start:
+            with contextlib.suppress(OSError):
+                file.unlink()
+
+
 def _not_a_hog(
     proc: Path, pid: int, *, gb: float, uid: int, hosts: Collection[int]
 ) -> str | None:
@@ -3896,7 +3971,7 @@ def _hosts_of_claude(proc: Path) -> set[int]:
         if not entry.name.isdigit():
             continue
         try:
-            stat = (entry / "stat").read_text()
+            stat = _proc_text(entry / "stat")
             argv = (entry / "cmdline").read_bytes().split(b"\0")
         except OSError:
             continue
@@ -3947,17 +4022,21 @@ def _restore_biases(
     its descendants at the value journalled (:func:`bias_outside`) and what it left at
     that value (:func:`_orphans_of`), whether it is alive or gone: once its entry is
     dropped, nobody knows that such a process is ours to put back (#691)."""
-    kids = None
-    for file, pid, start, was, at in list(_entries(journal, value)):
-        if only is not None and pid not in only:
-            continue
+    entries = [
+        e for e in _entries(journal, value) if only is None or e[1] in only
+    ]
+    if not entries:
+        return
+    # read once for the whole call: a long shortage leaves many entries
+    kids, processes = _children(proc), _processes(proc)
+    own = _journalled_families(journal, value=value, proc=proc, kids=kids)
+    for file, pid, start, was, at in entries:
         try:
             try:
                 here = _start_of(proc, pid) == start
             except FileNotFoundError:
                 here = False
             if here:
-                kids = _children(proc) if kids is None else kids
                 family, todo, others = [], [pid], _others_of(file)
                 while todo:
                     step = todo.pop()
@@ -3969,10 +4048,10 @@ def _restore_biases(
             elif only is not None:
                 continue  # a gone hog's leftovers wait for memory to come back
             else:  # gone (killed, as meant)
-                kids = _children(proc) if kids is None else kids
                 family = []
-            own = _journalled_families(journal, value=value, proc=proc, kids=kids)
-            family += _orphans_of(file, start=start, at=at, proc=proc, own=own)
+            family += _orphans_of(
+                file, start=start, at=at, proc=proc, processes=processes, own=own
+            )
             for step in family:
                 with contextlib.suppress(FileNotFoundError):
                     if _adj(proc, step) == at:
@@ -3987,7 +4066,7 @@ def _restore_biases(
 def _start_of(proc: Path, pid: int) -> str:
     """A process's start time in clock ticks (``/proc/<pid>/stat`` field 22), which tells
     it from a later process given the same pid."""
-    stat = (proc / str(pid) / "stat").read_text()
+    stat = _proc_text(proc / str(pid) / "stat")
     return stat.rsplit(")", 1)[-1].split()[19]
 
 
@@ -4133,8 +4212,9 @@ def _resources(
         (folder / RESOURCES_PAGE).write_text(
             resources.render(state, host=host_label()), encoding="utf-8"
         )
-    except (OSError, ValueError):
-        pass
+    except Exception as exc:  # noqa: BLE001 -- a page is never the check's failure
+        if not got.get("state_error"):  # said already: neither can be written
+            got["page_error"] = f"{type(exc).__name__}: {exc}"
     return got
 
 
@@ -4295,6 +4375,29 @@ def from_reap(reaped: Mapping) -> dict:
     return {"finished": ids, "archivable": [], "plan": plan}
 
 
+def _oom_part(settings: GuardSettings, sessions: Sequence[LiveSession]) -> dict:
+    """The tick's :func:`oom_pass`; what it raises is its ``error``, never the tick's."""
+    try:
+        return oom_pass(settings=settings, sessions=sessions)
+    except Exception as exc:  # noqa: BLE001
+        why = f"{type(exc).__name__}: {exc}"
+        return {"set": {}, "errors": [why], "error": why}
+
+
+def failed(tick: Mapping) -> list[str]:
+    """The parts of a :func:`tick` that raised, each with why: the caller's exit status,
+    so a timer still sees a guard that does not work.
+
+    >>> failed({'oom': {'set': {}, 'errors': []}, 'resources': {'error': 'OSError: x'}})
+    ['resources: OSError: x']
+    """
+    return [
+        f"{part}: {tick[part]['error']}"
+        for part in ("oom", "resources")
+        if (tick.get(part) or {}).get("error")
+    ]
+
+
 def tick(
     *,
     home: str | Path | None = None,
@@ -4319,6 +4422,9 @@ def tick(
     ``double_runner`` and pushed once per spell (:func:`double_runner`, the seam
     ``double_runner_of``, which answers ``(runner, why)``; a bare string names no runner,
     so it is noted but never recorded or pushed, #594).
+
+    A part that raises does not stop the others: the OOM pass's and the resource check's
+    failure is that part's ``error``, and :func:`failed` names it.
     """
     settings = guard_settings(path=config) if settings is None else settings
     sessions = _local_sessions(home=home, config=config, is_alive=claude_alive)
@@ -4333,7 +4439,7 @@ def tick(
         },
         "sessions": len(sessions),
         "cap": session_cap(settings, memory),
-        "oom": oom_pass(settings=settings, sessions=sessions),
+        "oom": _oom_part(settings, sessions),
         "vanished": _vanished(
             settings, sessions, homes=_local_roots(home=home, config=config)
         ),
@@ -4347,9 +4453,12 @@ def tick(
         # The resource check (#381) holds the reaper and the memory proposal: they read
         # git for every idle session, so they run in its close pass, at most every
         # `propose_every_hours`, never every tick.
-        out["resources"] = _resources(
-            settings, sessions=sessions, home=home, config=config, nice=nice
-        )
+        try:
+            out["resources"] = _resources(
+                settings, sessions=sessions, home=home, config=config, nice=nice
+            )
+        except Exception as exc:  # noqa: BLE001 -- said by `failed`, tried next tick
+            out["resources"] = {"error": f"{type(exc).__name__}: {exc}"}
     else:
         if settings.reap != "off":
             out["reap"] = reap(

@@ -35,6 +35,7 @@ Seams: ``read=`` (``() -> mapping`` or a dataclass like ``ps.memory.SystemMemory
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import json
 import math
@@ -45,6 +46,7 @@ import sys
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
+from typing import Any
 
 #: macOS pressure levels (``kern.memorystatus_vm_pressure_level``) that count as strain.
 STRAINED_LEVELS = frozenset({2, 4})
@@ -171,10 +173,14 @@ def reading(*, read: Callable[[], object] | None = None) -> dict:
 
 
 def number(value) -> float | None:
-    """``value`` as a finite float, or ``None`` (a bool, a string, NaN are no figure)."""
+    """``value`` as a finite float, or ``None`` (a bool, a string, NaN, an integer too
+    large for one are no figure)."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return float(value) if math.isfinite(value) else None
+    try:
+        return float(value) if math.isfinite(value) else None
+    except OverflowError:
+        return None
 
 
 def strained(got: Mapping, *, below_percent: float) -> str | None:
@@ -235,15 +241,37 @@ def _load(path: Path) -> dict:
     return got if isinstance(got, dict) else {}
 
 
-def _save(path: Path, state: Mapping) -> None:
-    """Write ``state`` atomically (a temporary file, then ``os.replace``); never raises."""
+def write_state(path: Path, state: Mapping, **dumps: Any) -> str:
+    """Write ``state`` atomically (a temporary file, then ``os.replace``); never raises:
+    why it could not be written, else ``""``. ``dumps`` goes to :func:`json.dumps`."""
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(state))
-        os.replace(tmp, path)
+        try:
+            tmp.write_text(json.dumps(state, **dumps))
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+    except OSError as exc:
+        return str(exc)
+    return ""
+
+
+def may_say_unsaved(path: Path, *, now: float, hours: float) -> bool:
+    """Whether to push although the state at ``path`` cannot be written, so nothing there
+    remembers it: once per ``hours``. The time is an empty file's date, which a full
+    disk can still change; where even that fails, nothing is pushed rather than the same
+    push at every tick."""
+    mark = path.with_name(f".{path.name}.unsaved")
+    try:
+        with contextlib.suppress(FileNotFoundError):
+            if 0 <= now - mark.stat().st_mtime < hours * 3600:
+                return False
+        mark.touch()
+        os.utime(mark, (now, now))
     except OSError:
-        pass
+        return False
+    return True
 
 
 def _waiting(state: Mapping, now: float, every_hours: float) -> float | None:
@@ -295,16 +323,19 @@ def check(
     last = _waiting(_load(path), now, every_hours)
     if last is not None:
         return {**out, "cooling": True, "last_looked_at": last}
+    unsaved = write_state(path, {"checked_at": now, "why": why})
+    if unsaved:  # the look and the push would come again at every tick
+        out["state_error"] = unsaved
+        if not may_say_unsaved(path, now=now, hours=every_hours):
+            return out
     try:
         found = finished()
         line, ids = close_line(found)
     except Exception as exc:  # noqa: BLE001 -- the tick goes on without a proposal
-        _save(path, {"checked_at": now, "why": why})
         return {**out, "error": f"finished: {type(exc).__name__}: {exc}"}
     archived = [str(i) for i in found.get("archivable") or ()]
     archive = str(found.get("archive_command") or "") if archived else ""
     if not ids and not archive:
-        _save(path, {"checked_at": now, "why": why})
         return {**out, "proposed": "", "sessions": [], "archive": ""}
     title = f"Memory is short: {len(ids) + len(archived)} finished session(s) can close"
     parts = [f"{why}."]
@@ -319,7 +350,7 @@ def check(
     sent = bool(notify and notify(title, body))
     # A push that did not go out is looked at again soon, not in `every_hours`.
     key = "proposed_at" if sent or notify is None else "checked_at"
-    _save(path, {key: now, "line": line, "archive": archive, "why": why})
+    write_state(path, {key: now, "line": line, "archive": archive, "why": why})
     return {
         **out,
         "proposed": line,

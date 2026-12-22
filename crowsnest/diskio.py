@@ -77,7 +77,7 @@ def _linux(
     for pid in pids:
         try:
             io = (proc / str(pid) / "io").read_text()
-            stat = (proc / str(pid) / "stat").read_text()
+            stat = (proc / str(pid) / "stat").read_text(errors="replace")
         except OSError:
             continue
         fields = dict(line.split(":", 1) for line in io.splitlines() if ":" in line)
