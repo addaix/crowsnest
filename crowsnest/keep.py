@@ -20,6 +20,11 @@ Remote Control link, else a fresh one), and paces itself:
 - **an outage ends** only when the session has run for ``stable_after`` since the last
   try: until then a session that dies again counts against the same outage.
 
+Before a try, ``login`` is asked (:func:`crowsnest.login.login_status`, #718). When Claude
+Code says the account is not logged in, nothing is started and nothing is counted: one
+push says so, and the next tick asks again, so the session comes back by itself once the
+person has logged in. No answer is no reason to wait: the try goes on.
+
 A leftover tmux session with the same name blocks a restart (spawn refuses a name whose
 tmux session exists). ``set_aside`` deals with it: by default
 :func:`set_aside_pane` renames it ``NAME-stale-<time>`` (never kills it), and only when
@@ -28,7 +33,8 @@ resuming beside a live one would put two processes on one conversation.
 
 Its state is one JSON document per name (``data_dir()/keep/NAME.json``, :func:`dflt_store`):
 ``state`` is ``up``, ``restarting``, ``gave_up`` or ``off``, with ``down_since``,
-``tries``, ``next_try``, ``last_try``, ``last_error``. The page reads it (:func:`down`)
+``tries``, ``next_try``, ``last_try``, ``last_error``, ``no_login`` (why nothing is
+started) and ``warning``. The page reads it (:func:`down`)
 and says plainly when a kept session is not running. **The document is stored data**:
 add a field only as optional.
 """
@@ -50,6 +56,7 @@ __all__ = [
     "DFLT_MAX_WAIT_S",
     "DFLT_STABLE_AFTER_S",
     "DFLT_STALE_PANE_S",
+    "SAY_EVERY_S",
     "STATES",
     "dflt_store",
     "down",
@@ -76,6 +83,12 @@ DFLT_STABLE_AFTER_S = 10 * 60.0
 #: still be registering in a younger one.
 DFLT_STALE_PANE_S = 5 * 60.0
 
+#: How often the same news is worth another line in a scheduler's log.
+SAY_EVERY_S = 60 * 60.0
+
+#: What a tick does that is no news: all is well, or it is as the last line said.
+QUIET = ("alive", "off", "waiting")
+
 STATES = ("up", "restarting", "gave_up", "off")
 
 #: What becomes of a message for a session that is down, in the keeper's words.
@@ -85,6 +98,17 @@ HELD_WORDS = "Messages to it are held for the courier's hold, then marked not de
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
 
 VERSION = 1
+
+#: What a document holds about one outage, forgotten when it is over.
+OUTAGE = (
+    "down_since",
+    "tries",
+    "next_try",
+    "last_error",
+    "alerted",
+    "no_login",
+    "told_login",
+)
 
 
 def keep_dir(root: str | Path | None = None) -> Path:
@@ -142,6 +166,7 @@ def tick(
     restart: Callable[[str], dict],
     notify: Callable[[str, str], Any] = lambda title, body: False,
     set_aside: Callable[[str], str] = lambda name: "",
+    login: Callable[[], dict] | None = None,
     store: MutableMapping[str, dict] | None = None,
     now: datetime | None = None,
     first_wait: float = DFLT_FIRST_WAIT_S,
@@ -159,9 +184,12 @@ def tick(
     ``set_aside(name)`` clears a leftover pane: ``''`` when there was none, the new name
     when one was moved, or raises ``ValueError`` saying why it must not be (a ``claude``
     still runs in it), which counts as a failed try. ``notify(title, body)`` pushes.
+    ``login()`` is :func:`crowsnest.login.login_status`'s answer, asked only before a try
+    (``None``: never).
 
-    ``action`` is ``alive``, ``off``, ``waiting`` (backing off), ``gave_up``,
-    ``restarted`` or ``failed``.
+    ``action`` is ``alive``, ``off``, ``waiting`` (backing off), ``no_login``,
+    ``gave_up``, ``restarted`` or ``failed``. ``news`` is whether it is worth a line in a
+    log: not when all is well, and the same thing again only every :data:`SAY_EVERY_S`.
     """
     store = dflt_store() if store is None else store
     if not NAME.match(name or ""):
@@ -175,8 +203,20 @@ def tick(
     doc.update(v=VERSION, name=name, checked_at=stamp)
 
     def done(action: str) -> dict:
+        said = doc.get("said") if isinstance(doc.get("said"), dict) else {}
+        before = _at(said.get("at"))
+        news = action not in QUIET and (
+            said.get("action") != action
+            or before is None
+            or before > now  # the clock was set back: never silent until it catches up
+            or (now - before).total_seconds() >= SAY_EVERY_S
+        )
+        if news:
+            doc["said"] = {"action": action, "at": stamp}
+        elif action == "alive":
+            doc.pop("said", None)  # what happens after this is news again
         store[name] = doc
-        return {**doc, "action": action}
+        return {**doc, "action": action, "news": news}
 
     if doc.get("state") == "off":
         return done("off")
@@ -192,13 +232,13 @@ def tick(
         if doc.get("down_since") and (
             last is None or (now - last).total_seconds() >= stable_after
         ):
-            if doc.get("alerted"):
+            if doc.get("alerted") or doc.get("told_login"):
                 notify(
                     f"{name} is running again",
                     f"{name} is back (pid {doc['pid']}) after {doc.get('tries', 0)} "
                     f"restart(s); it was down from {_hhmm(doc['down_since'])}.",
                 )
-            for key in ("down_since", "tries", "next_try", "last_error", "alerted"):
+            for key in OUTAGE:
                 doc.pop(key, None)
             doc["up_since"] = stamp
         doc.setdefault("up_since", stamp)
@@ -237,6 +277,23 @@ def tick(
         doc["state"] = "restarting"
         return done("waiting")
 
+    account = login() if login else {}
+    if account.get("ok") is False:
+        doc.update(state="restarting", no_login=_one_line(account.get("why") or ""))
+        if not doc.get("told_login"):
+            told = notify(
+                f"{name} is down: not logged in",
+                f"{name} is not running here since {_hhmm(doc['down_since'])}, and is not "
+                f"restarted: {doc['no_login']}. It comes back by itself after that. "
+                f"{HELD_WORDS}",
+            )
+            doc["told_login"] = told is not False  # a push that failed is tried again
+        return done("no_login")
+    doc.pop("no_login", None)
+    doc["warning"] = _one_line(account.get("why") or "")
+    if not doc["warning"]:
+        del doc["warning"]
+
     tries = int(doc.get("tries") or 0) + 1
     try:
         moved = set_aside(name)
@@ -249,7 +306,7 @@ def tick(
         if isinstance(result, dict) and result.get("action") == "alive":
             # It was running all along (under another name, or registered since the
             # look above): nothing was started, so it is no try and no outage.
-            for key in ("down_since", "tries", "next_try", "last_error", "alerted"):
+            for key in OUTAGE:
                 doc.pop(key, None)
             doc.update(
                 state="up",
@@ -279,8 +336,7 @@ def tick(
         doc["last_error"] = error
         action = "failed"
         if tries >= give_up_after:
-            give_up(error)
-            return {**doc, "action": action}
+            return {**give_up(error), "action": action}
         doc["state"] = "restarting"
         doc["next_try"] = wait(tries)
     if tries == alert_after and not doc.get("alerted"):
@@ -367,6 +423,8 @@ def line(doc: dict) -> str:
             f"{name} is not running since {since}: {tries} restarts did not hold, so the keeper "
             f"stopped. {HELD_WORDS} To try again: crowsnest keep {name} --reset"
         )
+    if doc.get("no_login"):
+        return f"{name} is not running since {since}: {doc['no_login']}. {HELD_WORDS}"
     if not tries:
         return f"{name} is not running since {since}: restarting it. {HELD_WORDS}"
     return (

@@ -465,6 +465,16 @@ After a reboot, `crowsnest revive-killed` lists every unfinished session whose p
 
 **Keeping the lookout running (#561).** `crowsnest keep NAME --cwd DIR --prompt-file BRIEF`, from a scheduler every minute or few, is the watchdog: it costs a registry read when the session runs. NAME runs when a live session has the name and its process is a running `claude`, never because a tmux pane of that name exists (a pane whose `claude` exited is not a lookout). When it is not running, `keep` revives it (below), backing off between tries (1, 2, 4… minutes, at most 30, from every try, so a session that comes up and dies at once is not restarted every minute). After 3 tries you get one push; after 8 tries of one outage (counting starts that did not stay up) it stops trying, pushes again, and waits for `crowsnest keep NAME --reset`. One tick at a time per name: a tick that finds another still restarting does nothing. When it is back after a push, you get one more. A leftover tmux session of that name, older than five minutes, with no `claude` process in it, is renamed `NAME-stale-<time>` out of the way, never killed; one with a `claude` in it is never restarted beside. `--off` stops keeping a session you closed on purpose (`--on` resumes), and `--rewatch` also re-arms a running lookout's watch. While a kept session is not running, the crowsnest page says so at the top, with how many tries and the next one. Its state is one small JSON document per name under the data directory (`keep/`).
 
+Before each restart `keep` asks `claude auth status`, with the binary and the environment the new session will get (a running tmux server's token, not the scheduler's). When Claude Code says the account is not logged in, nothing is started, one push says so, and the session comes back by itself after `claude auth login`. A login by a long-lived token (`CLAUDE_CODE_OAUTH_TOKEN`) starts the session with a note: Remote Control needs a full claude.ai login, so the Claude app cannot reach it. With `--quiet` only news is printed (a restart, a failure, no login; the same thing at most once an hour), so an empty log means the session is running. What to start can live in the config file, and the scheduler's line is then `crowsnest keep lookout --quiet`:
+
+```toml
+[keep.lookout]
+cwd = "~/projects"
+prompt_file = "~/.config/crowsnest/lookout.md"
+model = "sonnet"
+rewatch = true
+```
+
 `crowsnest revive NAME --cwd DIR -p BRIEF` is the watchdog's restart. If the session is live, it does nothing. Otherwise it **resumes** the last session that had that name, which keeps its Remote Control link, so a phone still open on it reconnects instead of facing a dead link. Only when there is nothing recent to resume does it start fresh with the brief, and then it pushes the new link to `notify`. `crowsnest spawn --resume SESSION_ID` does the same resume for one session.
 
 ## The ledger: what a session leaves behind

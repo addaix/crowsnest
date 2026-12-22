@@ -1827,6 +1827,55 @@ def lander_repos(
     return sorted(k for k, v in table.items() if not tables_only or isinstance(v, dict))
 
 
+KEEP_KEY = "keep"
+
+
+@dataclass(frozen=True)
+class KeepSettings:
+    """What ``crowsnest keep NAME`` starts when the session is gone (``[keep.NAME]``)."""
+
+    #: The folder a fresh start runs in.
+    cwd: str = ""
+    #: A file with the brief of a fresh start.
+    prompt_file: str = ""
+    model: str = ""
+    #: The account: a ``[[homes]]`` name or a path.
+    home: str = ""
+    #: Also make sure the running session's ``crowsnest watch`` runs.
+    rewatch: bool = False
+
+
+def keep_settings(name: str, *, path: str | Path | None = None) -> KeepSettings:
+    """``[keep.<name>]``, or the defaults (nothing) when the file has none (#718).
+
+    .. code-block:: toml
+
+        [keep.lookout]
+        cwd = "~/projects"
+        prompt_file = "~/.config/crowsnest/lookout.md"
+        model = "sonnet"
+        rewatch = true
+    """
+    file = config_path(path)
+    tables = _loaded(path).get(KEEP_KEY)
+    if tables is None:
+        return KeepSettings()
+    table = tables.get(name, {}) if isinstance(tables, dict) else None
+    if not isinstance(table, dict):
+        raise ValueError(f"{file}: [{KEEP_KEY}.{name}] must be a table")  # noqa: TRY004
+    known = {f.name: type(f.default) for f in fields(KeepSettings)}
+    if unknown := sorted(set(table) - set(known)):
+        raise ValueError(
+            f"{file}: [{KEEP_KEY}.{name}] has no {', '.join(unknown)}; "
+            f"it knows {', '.join(sorted(known))}"
+        )
+    for key, value in table.items():
+        if not isinstance(value, known[key]):
+            kind = "true or false" if known[key] is bool else "a string"
+            raise ValueError(f"{file}: [{KEEP_KEY}.{name}] {key} must be {kind}")  # noqa: TRY004
+    return KeepSettings(**table)
+
+
 def queue_landers(*, path: str | Path | None = None) -> list[str]:
     """The repositories whose landers ``crowsnest queue`` lists though none runs here
     (#674): ``landers`` in ``[queue]``, ``owner/name`` each. ``ValueError`` when it is
