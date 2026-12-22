@@ -13,9 +13,10 @@ a ``/exit`` or crowsnest's SIGTERM removes that file, a kill leaves it. So does 
 its terminal: measured on 2026-12-21 with Claude Code 2.1.353 on Linux, a ``tmux
 kill-session`` (SIGHUP) removed the file, so closing panes is never a collapse. A kill
 leaves it only until the next session starts: measured the same day, starting a new
-session removed a SIGKILLed session's file within seconds. So a collapse followed by any
-start (a watchdog bringing the lookout back) reads as clean exits and is missed, never a
-false alarm; the longer a guard is silent, the likelier that is. When the gone
+session removed a SIGKILLed session's file within seconds. So where the file is gone, the
+kernel's log is asked for its own record of killing that pid since the session was last
+seen (:func:`kernel_kills`, Linux, #687); a kill it does not hold (a person's ``kill
+-9``) before any start still reads as a clean exit, never a false alarm. When the gone
 are more than :data:`COLLAPSE_SHARE` of the sessions seen in the window (at least
 :data:`COLLAPSE_MIN` of those), the tick names the ones not yet told, with their
 ``claude --resume`` lines, and pushes once. A collapse spread over several ticks still
@@ -31,10 +32,12 @@ during the silence is seen at the first tick after it (#668). A live session who
 another process has taken, proven by a different kernel start time (Linux only:
 :func:`pid_reused`), is not counted live: a dead session's registry file whose pid
 another ``claude`` took is not that session alive. Anything short of that proof counts
-it live, as before.
+it live, as before. When the machine started after the lost sessions were last seen
+(:func:`machine_started`), the push says so: a restart ended them, not the OOM killer.
 
 Everything is a seam of :func:`check`: ``state_path``, ``homes`` (the homes this tick
-read), ``left`` (whether a session's registry file was left behind), ``closed`` (the ids
+read), ``left`` (whether a session's registry file was left behind), ``killed`` (the pids
+the kernel killed since a time), ``booted`` (when the machine started), ``closed`` (the ids
 crowsnest closed since a time), ``resume_of`` (a lost session's resume line), ``notify``
 and ``now``.
 
@@ -48,6 +51,9 @@ import dataclasses
 import json
 import math
 import os
+import re
+import subprocess
+import sys
 import time
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from pathlib import Path, PurePath
@@ -110,6 +116,60 @@ def registry_left(row: Mapping) -> bool:
     except (OSError, ValueError, TypeError):
         return False
     return isinstance(rec, dict) and rec.get("sessionId") == row.get("session_id")
+
+
+#: The kernel's line for a process its OOM killer ended, as ``journalctl -o short-unix``
+#: prints it; a memory limit of a cgroup writes the same words.
+_KERNEL_KILL = re.compile(r"^(\d+(?:\.\d+)?) .*\bKilled process (\d+) ")
+#: How long the kernel's log may take to read.
+JOURNAL_TIMEOUT_S = 10.0
+
+
+def kernel_kills(
+    since: float,
+    *,
+    run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+    platform: str | None = None,
+) -> dict[int, float]:
+    """``{pid: when}`` for each process the kernel's OOM killer ended since ``since``
+    (epoch seconds), its latest kill of that pid; ``{}`` where there is no such log to
+    read (no systemd journal, no right to it, another system)."""
+    if (platform or sys.platform) != "linux":
+        return {}
+    argv = ["journalctl", "-k", "--no-pager", "-q", "-o", "short-unix"]
+    try:
+        done = run(
+            [*argv, "--since", f"@{int(since)}"],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=JOURNAL_TIMEOUT_S,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    found = (_KERNEL_KILL.match(line) for line in (done.stdout or "").splitlines())
+    return {int(m[2]): float(m[1]) for m in found if m}
+
+
+def machine_started(*, stat: str | Path = "/proc/stat") -> float:
+    """When this machine started, in epoch seconds; ``0.0`` where it cannot be told."""
+    try:
+        if sys.platform == "darwin":
+            said = subprocess.run(
+                ["sysctl", "-n", "kern.boottime"],
+                capture_output=True,
+                text=True,
+                timeout=JOURNAL_TIMEOUT_S,
+                check=False,
+            ).stdout
+            found = re.search(r"\bsec = (\d+)", said)
+        else:
+            text = Path(stat).read_text(encoding="utf-8")
+            found = re.search(r"^btime (\d+)", text, re.MULTILINE)
+    except (OSError, subprocess.SubprocessError):
+        return 0.0
+    return float(found[1]) if found else 0.0
 
 
 def _same_process(row: Mapping, live: Iterable[Any]) -> bool:
@@ -189,19 +249,36 @@ def _resume(row: Mapping) -> str:
     return resume_line(LiveSession(**{k: v for k, v in row.items() if k in names}))
 
 
-def push_body(lost: Sequence[Mapping], *, gone: int, seen: int, since: float) -> str:
+def utc(at: float) -> str:
+    """``at`` (epoch seconds) as a person reads it.
+
+    >>> utc(0)
+    '1970-01-01 00:00 UTC'
+    """
+    return time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(at))
+
+
+def push_body(
+    lost: Sequence[Mapping],
+    *,
+    gone: int,
+    seen: int,
+    since: float,
+    restarted: float = 0.0,
+) -> str:
     """The push: how many vanished in the window, and the resume line of each one not
-    told before (the first :data:`PUSH_NAMES`), under :data:`PUSH_CHARS`.
+    told before (the first :data:`PUSH_NAMES`), under :data:`PUSH_CHARS`. ``restarted``:
+    when the machine started again, if that is what ended them.
 
     >>> print(push_body([{'name': 'w1', 'session_id': 'a', 'resume': 'claude --resume a'}],
     ...                 gone=3, seen=5, since=0))
     3 of 5 sessions seen since 1970-01-01 00:00 UTC vanished, not closed by crowsnest (an OOM kill?). Resume:
     w1: claude --resume a
     """
-    when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(since))
+    why = f"the machine restarted at {utc(restarted)}" if restarted else "an OOM kill?"
     head = (
-        f"{gone} of {seen} sessions seen since {when} vanished, not closed by crowsnest "
-        "(an OOM kill?). Resume:"
+        f"{gone} of {seen} sessions seen since {utc(since)} vanished, not closed by "
+        f"crowsnest ({why}). Resume:"
     )
     lines = [head]
     lines += [
@@ -241,10 +318,28 @@ def _load(path: Path, now: float) -> dict[str, dict]:
     return out
 
 
+#: ``ps -o lstart`` in UTC, which is how Claude Code records a start on macOS.
+_LSTART = re.compile(r"[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d\d:\d\d:\d\d \d{4}")
+
+
+def _started_differently(pid: int, proc_start: str) -> bool:
+    """macOS's :func:`pid_reused`: both starts are ``ps``'s and are not the same."""
+    from crowsnest.switchboard import _started_darwin
+
+    recorded = " ".join(str(proc_start).split())
+    if not _LSTART.fullmatch(recorded):
+        return False
+    try:
+        now = _started_darwin(int(pid))
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+    return bool(_LSTART.fullmatch(now)) and now != recorded
+
+
 def pid_reused(pid: int, proc_start: str, *, proc: Path = Path("/proc")) -> bool:
     """Is ``pid`` *proven* to be another process than the one whose record says it
-    started at ``proc_start`` (clock ticks since boot, Linux)? Only when the record's
-    start is a tick count and ``/proc/<pid>/stat`` was read and differs; anything it
+    started at ``proc_start`` (clock ticks since boot on Linux, ``ps``'s start time on
+    macOS)? Only when both starts were read in the same form and differ; anything it
     cannot tell (no ``/proc``, another format, an unreadable stat) is ``False``. The
     opposite default to :func:`crowsnest.guard.same_process`, which keeps on doubt: here
     a wrong ``True`` would raise a collapse alarm (#668's review).
@@ -252,6 +347,8 @@ def pid_reused(pid: int, proc_start: str, *, proc: Path = Path("/proc")) -> bool
     >>> pid_reused(1, '', proc=Path('/nonexistent'))
     False
     """
+    if sys.platform == "darwin" and not str(proc_start).isdigit():
+        return _started_differently(pid, proc_start)
     if not str(proc_start).isdigit():
         return False
     try:
@@ -290,10 +387,14 @@ def check(
     notify: Callable[[str, str], bool] | None = None,
     now: float | None = None,
     reused: Callable[[int, str], bool] = pid_reused,
+    killed: Callable[[float], Mapping[int, float]] | None = None,
+    booted: Callable[[], float] | None = None,
 ) -> dict:
     """Fold this tick's live ``sessions`` into the window, and say what vanished:
     ``{"seen", "now", "gone"}`` and, on a collapse, ``lost`` (name, id and resume line of
-    each not told before) and ``pushed``. ``homes`` are the homes this tick read: a
+    each not told before), ``since`` (when the first of the window was last seen),
+    ``restarted`` (when the machine started again, if that is what ended them) and
+    ``pushed``. ``homes`` are the homes this tick read: a
     remembered session of another home is carried, never counted as gone (``None``:
     every home was read). A state it cannot write is ``error``, and then nothing is
     pushed; it never raises past that. ``reused(pid, proc_start)`` says whether a live
@@ -306,7 +407,10 @@ def check(
     left = registry_left if left is None else left
     read = None if homes is None else {PurePath(str(h)).as_posix() for h in homes}
     window = _load(path, at)
-    live = {s.session_id: s for s in sessions if _own_record(s, reused)}
+    own = [s for s in sessions if _own_record(s, reused)]
+    if len(sessions) > 1 and not own:
+        own = sessions  # every one "reused" is a start time read in another form
+    live = {s.session_id: s for s in own}
     for sid, s in live.items():
         window[sid] = {**dataclasses.asdict(s), "last_seen": at}
     missing = [
@@ -320,14 +424,26 @@ def check(
         if _same_process(window[sid], live.values()):
             del window[sid]  # the same process under a new id: not gone
     missing = [sid for sid in missing if sid in window]
+    started = 0.0
     if missing:
         # a close takes a while to end; after a silence, look back over all of it
         oldest = min(
             (float(window[sid].get("last_seen", at)) for sid in missing), default=at
         )
         ours = {str(i) for i in closed(min(oldest, at - WINDOW_S))}
+        kills: Mapping[int, float] | None = None
+        started = _safely_booted(booted or machine_started)
         for sid in missing:
-            if sid in ours or not _safely_left(left, window[sid]):
+            evidence = sid not in ours and _safely_left(left, window[sid])
+            if sid not in ours and not evidence:
+                # a session started since sweeps the file. A restart ends every one, and
+                # the log of the boot before it is not read
+                evidence = float(window[sid].get("last_seen") or at) < started <= at
+            if sid not in ours and not evidence:  # ask the kernel's own record
+                if kills is None:
+                    kills = _safely_killed(killed or kernel_kills, oldest - CLOCK_SLACK_S)
+                evidence = _was_killed(window[sid], kills, now=at)
+            if not evidence:
                 del window[sid]  # crowsnest closed it, or it exited cleanly
             else:
                 window[sid]["gone"] = True
@@ -347,6 +463,10 @@ def check(
             }
             for sid in tell
         ]
+        out["since"] = min(float(r.get("last_seen") or at) for r in window.values())
+        seen_last = max(float(window[sid].get("last_seen") or 0) for sid in tell)
+        if seen_last < started <= at:
+            out["restarted"] = started
         for sid in tell:
             window[sid]["told"] = True
     try:
@@ -355,9 +475,18 @@ def check(
         out["error"] = f"{type(exc).__name__}: {exc}"
         return out  # never push what the next tick would push again
     if tell and notify is not None:
-        since = min(float(row.get("last_seen") or at) for row in window.values())
-        body = push_body(out["lost"], gone=out["gone"], seen=out["seen"], since=since)
-        out["pushed"] = notify(f"{out['gone']} of {out['seen']} sessions vanished", body)
+        restarted = out.get("restarted", 0.0)
+        body = push_body(
+            out["lost"],
+            gone=out["gone"],
+            seen=out["seen"],
+            since=out["since"],
+            restarted=restarted,
+        )
+        title = f"{out['gone']} of {out['seen']} sessions vanished"
+        out["pushed"] = notify(
+            f"the machine restarted: {title}" if restarted else title, body
+        )
         if not out["pushed"]:  # tried again at the next tick, while the window holds them
             for sid in tell:
                 window[sid].pop("told", None)
@@ -373,6 +502,35 @@ def _safely_left(left: Callable[[Mapping], bool], row: Mapping) -> bool:
         return bool(left(row))
     except Exception:  # noqa: BLE001 -- unknown is not a kill: no alarm on doubt
         return False
+
+
+def _safely_killed(
+    killed: Callable[[float], Mapping[int, float]], since: float
+) -> Mapping[int, float]:
+    try:
+        return killed(since) or {}
+    except Exception:  # noqa: BLE001 -- no log to read is no evidence
+        return {}
+
+
+def _was_killed(row: Mapping, kills: Mapping[int, float], *, now: float) -> bool:
+    """Whether the kernel killed the row's pid after the row was last seen alive. The
+    pid was the session's then, so a kill since is the session's; one before is of an
+    earlier process of that number."""
+    try:
+        when = float(kills[int(row.get("pid") or 0)])
+        seen = float(row.get("last_seen") or 0)
+    except (KeyError, TypeError, ValueError):
+        return False
+    # the sessions were listed a moment before the time they are stamped with
+    return seen - CLOCK_SLACK_S <= when <= now + CLOCK_SLACK_S
+
+
+def _safely_booted(booted: Callable[[], float]) -> float:
+    try:
+        return float(booted() or 0)
+    except Exception:  # noqa: BLE001 -- unknown: the push asks about an OOM kill
+        return 0.0
 
 
 def _safely(resume_of: Callable[[Mapping], str], row: Mapping) -> str:
