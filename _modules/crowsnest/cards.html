@@ -540,10 +540,10 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="308">
 </span><span data-line="309"><span class="k">def</span><span class="w"> </span><span class="nf">_lines_clipped</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 </span><span data-line="310"><span class="w">    </span><span class="sd">"""``text`` sanitised with its lines kept, cut after the last whole line that fits."""</span>
-</span><span data-line="311">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.live</span><span class="w"> </span><span class="kn">import</span> <span class="n">publishable</span>
+</span><span data-line="311">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.live</span><span class="w"> </span><span class="kn">import</span> <span class="n">publishable</span><span class="p">,</span> <span class="n">withhold_lines</span>
 </span><span data-line="312">
 </span><span data-line="313">    <span class="n">out</span><span class="p">,</span> <span class="n">size</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
-</span><span data-line="314">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">publishable</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+</span><span data-line="314">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">publishable</span><span class="p">(</span><span class="n">withhold_lines</span><span class="p">(</span><span class="n">text</span><span class="p">))</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
 </span><span data-line="315">        <span class="n">size</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
 </span><span data-line="316">        <span class="k">if</span> <span class="n">size</span> <span class="o">&gt;</span> <span class="n">limit</span><span class="p">:</span>
 </span><span data-line="317">            <span class="k">break</span>
@@ -1066,7 +1066,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=02792852"></script>
+      <script src="../../_static/documentation_options.js?v=e15d4f00"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

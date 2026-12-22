@@ -370,9 +370,9 @@ data-aria-dark="Switch to auto color mode">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.halves.html#crowsnest.halves.brief_of">[docs]</a>
 </span><span data-line="140"><span class="k">def</span><span class="w"> </span><span class="nf">brief_of</span><span class="p">(</span><span class="n">reply</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 </span><span data-line="141"><span class="w">    </span><span class="sd">"""What the model is shown: the reply, sanitised whole and clipped."""</span>
-</span><span data-line="142">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.live</span><span class="w"> </span><span class="kn">import</span> <span class="n">publishable</span><span class="p">,</span> <span class="n">withhold_blocks</span>
+</span><span data-line="142">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.live</span><span class="w"> </span><span class="kn">import</span> <span class="n">publishable</span><span class="p">,</span> <span class="n">withhold_lines</span>
 </span><span data-line="143">
-</span><span data-line="144">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">publishable</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">withhold_blocks</span><span class="p">(</span><span class="n">reply</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()]</span>
+</span><span data-line="144">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">publishable</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">withhold_lines</span><span class="p">(</span><span class="n">reply</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()]</span>
 </span><span data-line="145">    <span class="k">return</span> <span class="p">{</span><span class="s2">"reply"</span><span class="p">:</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">lines</span><span class="p">)[:</span><span class="n">REPLY_LIMIT</span><span class="p">]}</span></div>
 
 </span><span data-line="146">
@@ -565,7 +565,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=02792852"></script>
+      <script src="../../_static/documentation_options.js?v=e15d4f00"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

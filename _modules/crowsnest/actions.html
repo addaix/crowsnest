@@ -371,16 +371,16 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="154"><span class="sd">    {'kind': 'decision', 'asks': ['squash or rebase?'], 'refs': []}</span>
 </span><span data-line="155"><span class="sd">    """</span>
 </span><span data-line="156">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.links</span><span class="w"> </span><span class="kn">import</span> <span class="n">label_for</span>
-</span><span data-line="157">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.live</span><span class="w"> </span><span class="kn">import</span> <span class="n">publishable</span>
+</span><span data-line="157">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.live</span><span class="w"> </span><span class="kn">import</span> <span class="n">publishable_line</span>
 </span><span data-line="158">
 </span><span data-line="159">    <span class="n">verdict</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"verdict"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"verdict"</span><span class="p">),</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
 </span><span data-line="160">    <span class="n">asks</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="161">        <span class="n">publishable</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">),</span> <span class="n">limit</span><span class="o">=</span><span class="n">ASK_LIMIT</span><span class="p">)</span>
+</span><span data-line="161">        <span class="n">publishable_line</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">),</span> <span class="n">limit</span><span class="o">=</span><span class="n">ASK_LIMIT</span><span class="p">)</span>
 </span><span data-line="162">        <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">verdict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"asks"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
 </span><span data-line="163">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
 </span><span data-line="164">    <span class="p">]</span>
 </span><span data-line="165">    <span class="k">if</span> <span class="ow">not</span> <span class="n">asks</span> <span class="ow">and</span> <span class="n">verdict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reason"</span><span class="p">):</span>
-</span><span data-line="166">        <span class="n">asks</span> <span class="o">=</span> <span class="p">[</span><span class="n">publishable</span><span class="p">(</span><span class="n">verdict</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">],</span> <span class="n">limit</span><span class="o">=</span><span class="n">ASK_LIMIT</span><span class="p">)]</span>
+</span><span data-line="166">        <span class="n">asks</span> <span class="o">=</span> <span class="p">[</span><span class="n">publishable_line</span><span class="p">(</span><span class="n">verdict</span><span class="p">[</span><span class="s2">"reason"</span><span class="p">],</span> <span class="n">limit</span><span class="o">=</span><span class="n">ASK_LIMIT</span><span class="p">)]</span>
 </span><span data-line="167">    <span class="n">refs</span> <span class="o">=</span> <span class="p">[]</span>
 </span><span data-line="168">    <span class="k">for</span> <span class="n">link</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"links"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">():</span>
 </span><span data-line="169">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">link</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">link</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">):</span>
@@ -389,236 +389,238 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="172">        <span class="n">ref</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"ref"</span><span class="p">:</span> <span class="n">label_for</span><span class="p">(</span><span class="n">url</span><span class="p">,</span> <span class="n">link</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))}</span>
 </span><span data-line="173">        <span class="n">known</span> <span class="o">=</span> <span class="n">ref_state</span><span class="p">(</span><span class="n">url</span><span class="p">)</span> <span class="k">if</span> <span class="n">ref_state</span> <span class="k">else</span> <span class="kc">None</span>
 </span><span data-line="174">        <span class="k">if</span> <span class="n">known</span><span class="p">:</span>
-</span><span data-line="175">            <span class="n">ref</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="n">known</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="n">state</span><span class="o">=</span><span class="n">known</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="176">        <span class="n">refs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
-</span><span data-line="177">    <span class="k">return</span> <span class="p">{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">verdict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"why"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="s2">"asks"</span><span class="p">:</span> <span class="n">asks</span><span class="p">,</span> <span class="s2">"refs"</span><span class="p">:</span> <span class="n">refs</span><span class="p">[:</span><span class="mi">12</span><span class="p">]}</span>
-</span><span data-line="178">
-</span><span data-line="179">
-</span><span data-line="180"><span class="k">def</span><span class="w"> </span><span class="nf">kept</span><span class="p">(</span><span class="n">answer</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="181"><span class="w">    </span><span class="sd">"""The part of a synthesiser's answer that is kept: a line the rules allow, or none.</span>
-</span><span data-line="182">
-</span><span data-line="183"><span class="sd">    &gt;&gt;&gt; kept({'line': 'Approve the history rewrite', 'verdict': 'ok'})['line']</span>
-</span><span data-line="184"><span class="sd">    'Approve the history rewrite'</span>
-</span><span data-line="185"><span class="sd">    &gt;&gt;&gt; kept({'line': 'one two three four five six seven eight nine', 'verdict': 'ok'})</span>
-</span><span data-line="186"><span class="sd">    {'line': None, 'cites': [], 'verdict': 'null'}</span>
-</span><span data-line="187"><span class="sd">    &gt;&gt;&gt; kept({'line': 'Say yes.', 'verdict': 'ok'})['line']</span>
-</span><span data-line="188"><span class="sd">    'Say yes'</span>
-</span><span data-line="189"><span class="sd">    """</span>
-</span><span data-line="190">    <span class="n">verdict</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"verdict"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"null"</span><span class="p">)</span>
-</span><span data-line="191">    <span class="n">line</span> <span class="o">=</span> <span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"line"</span><span class="p">)</span>
-</span><span data-line="192">    <span class="n">cites</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cites"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()][:</span><span class="mi">4</span><span class="p">]</span>
-</span><span data-line="193">    <span class="k">if</span> <span class="n">verdict</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">VERDICTS</span> <span class="ow">or</span> <span class="n">verdict</span> <span class="o">!=</span> <span class="s2">"ok"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span data-line="194">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="195">            <span class="s2">"line"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="196">            <span class="s2">"cites"</span><span class="p">:</span> <span class="p">[],</span>
-</span><span data-line="197">            <span class="s2">"verdict"</span><span class="p">:</span> <span class="n">verdict</span> <span class="k">if</span> <span class="n">verdict</span> <span class="ow">in</span> <span class="n">VERDICTS</span> <span class="k">else</span> <span class="s2">"null"</span><span class="p">,</span>
-</span><span data-line="198">        <span class="p">}</span>
-</span><span data-line="199">    <span class="n">line</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
-</span><span data-line="200">    <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"line"</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">&gt;</span> <span class="n">MAX_WORDS</span><span class="p">:</span>
-</span><span data-line="201">        <span class="k">return</span> <span class="p">{</span><span class="s2">"line"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"cites"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"verdict"</span><span class="p">:</span> <span class="s2">"null"</span><span class="p">}</span>
-</span><span data-line="202">    <span class="k">return</span> <span class="p">{</span><span class="s2">"line"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span> <span class="s2">"cites"</span><span class="p">:</span> <span class="n">cites</span><span class="p">,</span> <span class="s2">"verdict"</span><span class="p">:</span> <span class="s2">"ok"</span><span class="p">}</span>
-</span><span data-line="203">
-</span><span data-line="204">
-</span><span data-line="205"><span class="c1">#: How long a run may spend generating lines (actions, gists, half pages, pairings) before</span>
-</span><span data-line="206"><span class="c1">#: the rest are skipped for this run (#221). The page is rendered without them and says so.</span>
-</span><span data-line="207"><span class="n">DFLT_BUDGET_S</span> <span class="o">=</span> <span class="mf">300.0</span>
-</span><span data-line="208">
-</span><span data-line="209">
-</span><span data-line="210"><span class="k">class</span><span class="w"> </span><span class="nc">GenerationSkipped</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="211"><span class="w">    </span><span class="sd">"""A line was not generated: the run's budget is spent, or ``claude`` cannot start."""</span>
-</span><span data-line="212">
-</span><span data-line="213">
-</span><span data-line="214"><span class="k">class</span><span class="w"> </span><span class="nc">Budget</span><span class="p">:</span>
-</span><span data-line="215"><span class="w">    </span><span class="sd">"""The generation budget of one run: wall-clock seconds from its start, shared by every</span>
-</span><span data-line="216"><span class="sd">    synthesiser the run makes, and a latch for "``claude`` cannot start at all".</span>
-</span><span data-line="217">
-</span><span data-line="218"><span class="sd">    Callers already treat a synthesiser that raises as a failed line and carry on, so the</span>
-</span><span data-line="219"><span class="sd">    budget needs no change to them: once spent, each further call raises</span>
-</span><span data-line="220"><span class="sd">    :class:`GenerationSkipped` at once and is counted in :attr:`skipped`.</span>
-</span><span data-line="221"><span class="sd">    """</span>
-</span><span data-line="222">
-</span><span data-line="223">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_BUDGET_S</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="224">        <span class="bp">self</span><span class="o">.</span><span class="n">seconds</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">seconds</span><span class="p">)</span>
-</span><span data-line="225">        <span class="bp">self</span><span class="o">.</span><span class="n">_clock</span> <span class="o">=</span> <span class="n">clock</span>
-</span><span data-line="226">        <span class="bp">self</span><span class="o">.</span><span class="n">_began</span> <span class="o">=</span> <span class="n">clock</span><span class="p">()</span>
-</span><span data-line="227">        <span class="bp">self</span><span class="o">.</span><span class="n">unavailable</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="228">        <span class="bp">self</span><span class="o">.</span><span class="n">skipped</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="229">        <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
-</span><span data-line="230">
-</span><span data-line="231">    <span class="nd">@property</span>
-</span><span data-line="232">    <span class="k">def</span><span class="w"> </span><span class="nf">spent</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="233">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clock</span><span class="p">()</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_began</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds</span>
-</span><span data-line="234">
-</span><span data-line="235">    <span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="236">        <span class="n">reason</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">unavailable</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">"budget spent"</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">spent</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="237">        <span class="k">if</span> <span class="n">reason</span><span class="p">:</span>
-</span><span data-line="238">            <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
-</span><span data-line="239">                <span class="bp">self</span><span class="o">.</span><span class="n">skipped</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="240">            <span class="k">raise</span> <span class="n">GenerationSkipped</span><span class="p">(</span><span class="n">reason</span><span class="p">)</span>
-</span><span data-line="241">
-</span><span data-line="242">    <span class="k">def</span><span class="w"> </span><span class="nf">mark_unavailable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="243">        <span class="bp">self</span><span class="o">.</span><span class="n">unavailable</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">unavailable</span> <span class="ow">or</span> <span class="n">why</span>
-</span><span data-line="244">
-</span><span data-line="245">    <span class="k">def</span><span class="w"> </span><span class="nf">report</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="246">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="247">            <span class="s2">"budget_s"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds</span><span class="p">,</span>
-</span><span data-line="248">            <span class="s2">"spent"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">spent</span><span class="p">,</span>
-</span><span data-line="249">            <span class="s2">"skipped"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">skipped</span><span class="p">,</span>
-</span><span data-line="250">            <span class="s2">"unavailable"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">unavailable</span><span class="p">,</span>
-</span><span data-line="251">        <span class="p">}</span>
-</span><span data-line="252">
-</span><span data-line="253">
-</span><span data-line="254"><span class="n">_ACTIVE</span><span class="p">:</span> <span class="n">Budget</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="175">            <span class="n">ref</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+</span><span data-line="176">                <span class="n">title</span><span class="o">=</span><span class="n">publishable_line</span><span class="p">(</span><span class="n">known</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)),</span> <span class="n">state</span><span class="o">=</span><span class="n">known</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="177">            <span class="p">)</span>
+</span><span data-line="178">        <span class="n">refs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">ref</span><span class="p">)</span>
+</span><span data-line="179">    <span class="k">return</span> <span class="p">{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">verdict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"why"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="s2">"asks"</span><span class="p">:</span> <span class="n">asks</span><span class="p">,</span> <span class="s2">"refs"</span><span class="p">:</span> <span class="n">refs</span><span class="p">[:</span><span class="mi">12</span><span class="p">]}</span>
+</span><span data-line="180">
+</span><span data-line="181">
+</span><span data-line="182"><span class="k">def</span><span class="w"> </span><span class="nf">kept</span><span class="p">(</span><span class="n">answer</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="183"><span class="w">    </span><span class="sd">"""The part of a synthesiser's answer that is kept: a line the rules allow, or none.</span>
+</span><span data-line="184">
+</span><span data-line="185"><span class="sd">    &gt;&gt;&gt; kept({'line': 'Approve the history rewrite', 'verdict': 'ok'})['line']</span>
+</span><span data-line="186"><span class="sd">    'Approve the history rewrite'</span>
+</span><span data-line="187"><span class="sd">    &gt;&gt;&gt; kept({'line': 'one two three four five six seven eight nine', 'verdict': 'ok'})</span>
+</span><span data-line="188"><span class="sd">    {'line': None, 'cites': [], 'verdict': 'null'}</span>
+</span><span data-line="189"><span class="sd">    &gt;&gt;&gt; kept({'line': 'Say yes.', 'verdict': 'ok'})['line']</span>
+</span><span data-line="190"><span class="sd">    'Say yes'</span>
+</span><span data-line="191"><span class="sd">    """</span>
+</span><span data-line="192">    <span class="n">verdict</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"verdict"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"null"</span><span class="p">)</span>
+</span><span data-line="193">    <span class="n">line</span> <span class="o">=</span> <span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"line"</span><span class="p">)</span>
+</span><span data-line="194">    <span class="n">cites</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cites"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span> <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()][:</span><span class="mi">4</span><span class="p">]</span>
+</span><span data-line="195">    <span class="k">if</span> <span class="n">verdict</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">VERDICTS</span> <span class="ow">or</span> <span class="n">verdict</span> <span class="o">!=</span> <span class="s2">"ok"</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span data-line="196">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="197">            <span class="s2">"line"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="198">            <span class="s2">"cites"</span><span class="p">:</span> <span class="p">[],</span>
+</span><span data-line="199">            <span class="s2">"verdict"</span><span class="p">:</span> <span class="n">verdict</span> <span class="k">if</span> <span class="n">verdict</span> <span class="ow">in</span> <span class="n">VERDICTS</span> <span class="k">else</span> <span class="s2">"null"</span><span class="p">,</span>
+</span><span data-line="200">        <span class="p">}</span>
+</span><span data-line="201">    <span class="n">line</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
+</span><span data-line="202">    <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">answer</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"line"</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">&gt;</span> <span class="n">MAX_WORDS</span><span class="p">:</span>
+</span><span data-line="203">        <span class="k">return</span> <span class="p">{</span><span class="s2">"line"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"cites"</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">"verdict"</span><span class="p">:</span> <span class="s2">"null"</span><span class="p">}</span>
+</span><span data-line="204">    <span class="k">return</span> <span class="p">{</span><span class="s2">"line"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span> <span class="s2">"cites"</span><span class="p">:</span> <span class="n">cites</span><span class="p">,</span> <span class="s2">"verdict"</span><span class="p">:</span> <span class="s2">"ok"</span><span class="p">}</span>
+</span><span data-line="205">
+</span><span data-line="206">
+</span><span data-line="207"><span class="c1">#: How long a run may spend generating lines (actions, gists, half pages, pairings) before</span>
+</span><span data-line="208"><span class="c1">#: the rest are skipped for this run (#221). The page is rendered without them and says so.</span>
+</span><span data-line="209"><span class="n">DFLT_BUDGET_S</span> <span class="o">=</span> <span class="mf">300.0</span>
+</span><span data-line="210">
+</span><span data-line="211">
+</span><span data-line="212"><span class="k">class</span><span class="w"> </span><span class="nc">GenerationSkipped</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="213"><span class="w">    </span><span class="sd">"""A line was not generated: the run's budget is spent, or ``claude`` cannot start."""</span>
+</span><span data-line="214">
+</span><span data-line="215">
+</span><span data-line="216"><span class="k">class</span><span class="w"> </span><span class="nc">Budget</span><span class="p">:</span>
+</span><span data-line="217"><span class="w">    </span><span class="sd">"""The generation budget of one run: wall-clock seconds from its start, shared by every</span>
+</span><span data-line="218"><span class="sd">    synthesiser the run makes, and a latch for "``claude`` cannot start at all".</span>
+</span><span data-line="219">
+</span><span data-line="220"><span class="sd">    Callers already treat a synthesiser that raises as a failed line and carry on, so the</span>
+</span><span data-line="221"><span class="sd">    budget needs no change to them: once spent, each further call raises</span>
+</span><span data-line="222"><span class="sd">    :class:`GenerationSkipped` at once and is counted in :attr:`skipped`.</span>
+</span><span data-line="223"><span class="sd">    """</span>
+</span><span data-line="224">
+</span><span data-line="225">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_BUDGET_S</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="226">        <span class="bp">self</span><span class="o">.</span><span class="n">seconds</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">seconds</span><span class="p">)</span>
+</span><span data-line="227">        <span class="bp">self</span><span class="o">.</span><span class="n">_clock</span> <span class="o">=</span> <span class="n">clock</span>
+</span><span data-line="228">        <span class="bp">self</span><span class="o">.</span><span class="n">_began</span> <span class="o">=</span> <span class="n">clock</span><span class="p">()</span>
+</span><span data-line="229">        <span class="bp">self</span><span class="o">.</span><span class="n">unavailable</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="230">        <span class="bp">self</span><span class="o">.</span><span class="n">skipped</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="231">        <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Lock</span><span class="p">()</span>
+</span><span data-line="232">
+</span><span data-line="233">    <span class="nd">@property</span>
+</span><span data-line="234">    <span class="k">def</span><span class="w"> </span><span class="nf">spent</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="235">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">_clock</span><span class="p">()</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_began</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds</span>
+</span><span data-line="236">
+</span><span data-line="237">    <span class="k">def</span><span class="w"> </span><span class="nf">check</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="238">        <span class="n">reason</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">unavailable</span> <span class="ow">or</span> <span class="p">(</span><span class="s2">"budget spent"</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">spent</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="239">        <span class="k">if</span> <span class="n">reason</span><span class="p">:</span>
+</span><span data-line="240">            <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_lock</span><span class="p">:</span>
+</span><span data-line="241">                <span class="bp">self</span><span class="o">.</span><span class="n">skipped</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="242">            <span class="k">raise</span> <span class="n">GenerationSkipped</span><span class="p">(</span><span class="n">reason</span><span class="p">)</span>
+</span><span data-line="243">
+</span><span data-line="244">    <span class="k">def</span><span class="w"> </span><span class="nf">mark_unavailable</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="245">        <span class="bp">self</span><span class="o">.</span><span class="n">unavailable</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">unavailable</span> <span class="ow">or</span> <span class="n">why</span>
+</span><span data-line="246">
+</span><span data-line="247">    <span class="k">def</span><span class="w"> </span><span class="nf">report</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="248">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="249">            <span class="s2">"budget_s"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">seconds</span><span class="p">,</span>
+</span><span data-line="250">            <span class="s2">"spent"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">spent</span><span class="p">,</span>
+</span><span data-line="251">            <span class="s2">"skipped"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">skipped</span><span class="p">,</span>
+</span><span data-line="252">            <span class="s2">"unavailable"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">unavailable</span><span class="p">,</span>
+</span><span data-line="253">        <span class="p">}</span>
+</span><span data-line="254">
 </span><span data-line="255">
-</span><span data-line="256">
-</span><span data-line="257"><span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
-</span><span data-line="258"><span class="k">def</span><span class="w"> </span><span class="nf">generation_budget</span><span class="p">(</span><span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">):</span>
-</span><span data-line="259"><span class="w">    </span><span class="sd">"""Bound the generation inside the block: every :func:`claude_synthesiser` call made</span>
-</span><span data-line="260"><span class="sd">    in it (in any thread) draws on one :class:`Budget`. ``seconds=0`` is no bound."""</span>
-</span><span data-line="261">    <span class="k">global</span> <span class="n">_ACTIVE</span>
-</span><span data-line="262">    <span class="n">budget</span> <span class="o">=</span> <span class="n">Budget</span><span class="p">(</span><span class="n">DFLT_BUDGET_S</span> <span class="k">if</span> <span class="n">seconds</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">seconds</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="n">clock</span><span class="p">)</span>
-</span><span data-line="263">    <span class="n">before</span><span class="p">,</span> <span class="n">_ACTIVE</span> <span class="o">=</span> <span class="n">_ACTIVE</span><span class="p">,</span> <span class="n">budget</span>
-</span><span data-line="264">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="265">        <span class="k">yield</span> <span class="n">budget</span>
-</span><span data-line="266">    <span class="k">finally</span><span class="p">:</span>
-</span><span data-line="267">        <span class="n">_ACTIVE</span> <span class="o">=</span> <span class="n">before</span>
-</span><span data-line="268">
-</span><span data-line="269">
+</span><span data-line="256"><span class="n">_ACTIVE</span><span class="p">:</span> <span class="n">Budget</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="257">
+</span><span data-line="258">
+</span><span data-line="259"><span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
+</span><span data-line="260"><span class="k">def</span><span class="w"> </span><span class="nf">generation_budget</span><span class="p">(</span><span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">):</span>
+</span><span data-line="261"><span class="w">    </span><span class="sd">"""Bound the generation inside the block: every :func:`claude_synthesiser` call made</span>
+</span><span data-line="262"><span class="sd">    in it (in any thread) draws on one :class:`Budget`. ``seconds=0`` is no bound."""</span>
+</span><span data-line="263">    <span class="k">global</span> <span class="n">_ACTIVE</span>
+</span><span data-line="264">    <span class="n">budget</span> <span class="o">=</span> <span class="n">Budget</span><span class="p">(</span><span class="n">DFLT_BUDGET_S</span> <span class="k">if</span> <span class="n">seconds</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">seconds</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="n">clock</span><span class="p">)</span>
+</span><span data-line="265">    <span class="n">before</span><span class="p">,</span> <span class="n">_ACTIVE</span> <span class="o">=</span> <span class="n">_ACTIVE</span><span class="p">,</span> <span class="n">budget</span>
+</span><span data-line="266">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="267">        <span class="k">yield</span> <span class="n">budget</span>
+</span><span data-line="268">    <span class="k">finally</span><span class="p">:</span>
+</span><span data-line="269">        <span class="n">_ACTIVE</span> <span class="o">=</span> <span class="n">before</span>
+</span><span data-line="270">
+</span><span data-line="271">
 <div class="viewcode-block" id="claude_synthesiser">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.actions.html#crowsnest.actions.claude_synthesiser">[docs]</a>
-</span><span data-line="270"><span class="k">def</span><span class="w"> </span><span class="nf">claude_synthesiser</span><span class="p">(</span>
-</span><span data-line="271">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="272">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_MODEL</span><span class="p">,</span>
-</span><span data-line="273">    <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="274">    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">90</span><span class="p">,</span>
-</span><span data-line="275">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">PROMPT</span><span class="p">,</span>
-</span><span data-line="276"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Synthesiser</span><span class="p">:</span>
-</span><span data-line="277"><span class="w">    </span><span class="sd">"""A synthesiser that asks ``claude -p`` (``model``, JSON out, no session kept), run in</span>
-</span><span data-line="278"><span class="sd">    an empty directory with its hooks quiet, so it reads no project's instructions and</span>
-</span><span data-line="279"><span class="sd">    wakes no watcher. ``prompt`` is the instruction the brief's JSON is appended to</span>
-</span><span data-line="280"><span class="sd">    (:data:`PROMPT` by default; :mod:`crowsnest.gists` passes its own)."""</span>
-</span><span data-line="281">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">QUIET_ENV_VAR</span>
-</span><span data-line="282">
-</span><span data-line="283">    <span class="k">def</span><span class="w"> </span><span class="nf">synthesise</span><span class="p">(</span><span class="n">brief</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">:</span>
-</span><span data-line="284">        <span class="n">budget</span> <span class="o">=</span> <span class="n">_ACTIVE</span>
-</span><span data-line="285">        <span class="k">if</span> <span class="n">budget</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="286">            <span class="n">budget</span><span class="o">.</span><span class="n">check</span><span class="p">()</span>
-</span><span data-line="287">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="288">            <span class="k">return</span> <span class="n">_ask</span><span class="p">(</span><span class="n">brief</span><span class="p">,</span> <span class="n">budget</span><span class="p">)</span>
-</span><span data-line="289">        <span class="k">except</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">PermissionError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="290">            <span class="c1"># `claude` cannot start (not on a scheduler's PATH): not again this run.</span>
-</span><span data-line="291">            <span class="k">if</span> <span class="n">budget</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="292">                <span class="n">budget</span><span class="o">.</span><span class="n">mark_unavailable</span><span class="p">(</span><span class="sa">f</span><span class="s2">"claude cannot start: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="293">            <span class="k">raise</span>
-</span><span data-line="294">
-</span><span data-line="295">    <span class="k">def</span><span class="w"> </span><span class="nf">_ask</span><span class="p">(</span><span class="n">brief</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">budget</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">:</span>
-</span><span data-line="296">        <span class="n">claude</span> <span class="o">=</span> <span class="n">binary</span>
-</span><span data-line="297">        <span class="k">if</span> <span class="n">claude</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="298">            <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.account</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_bin</span>
-</span><span data-line="299">
-</span><span data-line="300">            <span class="n">claude</span> <span class="o">=</span> <span class="n">claude_bin</span><span class="p">()</span>
-</span><span data-line="301">        <span class="n">asked</span> <span class="o">=</span> <span class="n">prompt</span> <span class="o">+</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">brief</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span data-line="302">        <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="303">            <span class="n">claude</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="n">asked</span><span class="p">,</span> <span class="s2">"--model"</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span>
-</span><span data-line="304">            <span class="s2">"--output-format"</span><span class="p">,</span> <span class="s2">"json"</span><span class="p">,</span> <span class="s2">"--no-session-persistence"</span><span class="p">,</span>
-</span><span data-line="305">        <span class="p">]</span>  <span class="c1"># fmt: skip</span>
-</span><span data-line="306">        <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="n">QUIET_ENV_VAR</span><span class="p">:</span> <span class="s2">"1"</span><span class="p">}</span>
-</span><span data-line="307">        <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"crowsnest-action-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">empty</span><span class="p">:</span>
-</span><span data-line="308">            <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-</span><span data-line="309">                <span class="n">argv</span><span class="p">,</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
-</span><span data-line="310">                <span class="n">cwd</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="311">            <span class="p">)</span>  <span class="c1"># fmt: skip</span>
-</span><span data-line="312">        <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="p">:</span>
-</span><span data-line="313">            <span class="n">said</span> <span class="o">=</span> <span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
-</span><span data-line="314">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="315">                <span class="sa">f</span><span class="s2">"claude -p exited </span><span class="si">{</span><span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">said</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">said</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="316">            <span class="p">)</span>
-</span><span data-line="317">        <span class="n">envelope</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
-</span><span data-line="318">        <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">envelope</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">envelope</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="n">envelope</span><span class="p">)</span>
-</span><span data-line="319">        <span class="n">found</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\{.*\}"</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">)</span>
-</span><span data-line="320">        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
-</span><span data-line="321">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"claude -p answered no JSON"</span><span class="p">)</span>
-</span><span data-line="322">        <span class="n">answer</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-</span><span data-line="323">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">answer</span><span class="p">,</span> <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">}</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">answer</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span data-line="324">
-</span><span data-line="325">    <span class="k">return</span> <span class="n">synthesise</span></div>
-
+</span><span data-line="272"><span class="k">def</span><span class="w"> </span><span class="nf">claude_synthesiser</span><span class="p">(</span>
+</span><span data-line="273">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="274">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_MODEL</span><span class="p">,</span>
+</span><span data-line="275">    <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="276">    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">90</span><span class="p">,</span>
+</span><span data-line="277">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">PROMPT</span><span class="p">,</span>
+</span><span data-line="278"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Synthesiser</span><span class="p">:</span>
+</span><span data-line="279"><span class="w">    </span><span class="sd">"""A synthesiser that asks ``claude -p`` (``model``, JSON out, no session kept), run in</span>
+</span><span data-line="280"><span class="sd">    an empty directory with its hooks quiet, so it reads no project's instructions and</span>
+</span><span data-line="281"><span class="sd">    wakes no watcher. ``prompt`` is the instruction the brief's JSON is appended to</span>
+</span><span data-line="282"><span class="sd">    (:data:`PROMPT` by default; :mod:`crowsnest.gists` passes its own)."""</span>
+</span><span data-line="283">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">QUIET_ENV_VAR</span>
+</span><span data-line="284">
+</span><span data-line="285">    <span class="k">def</span><span class="w"> </span><span class="nf">synthesise</span><span class="p">(</span><span class="n">brief</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">:</span>
+</span><span data-line="286">        <span class="n">budget</span> <span class="o">=</span> <span class="n">_ACTIVE</span>
+</span><span data-line="287">        <span class="k">if</span> <span class="n">budget</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="288">            <span class="n">budget</span><span class="o">.</span><span class="n">check</span><span class="p">()</span>
+</span><span data-line="289">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="290">            <span class="k">return</span> <span class="n">_ask</span><span class="p">(</span><span class="n">brief</span><span class="p">,</span> <span class="n">budget</span><span class="p">)</span>
+</span><span data-line="291">        <span class="k">except</span> <span class="p">(</span><span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">PermissionError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="292">            <span class="c1"># `claude` cannot start (not on a scheduler's PATH): not again this run.</span>
+</span><span data-line="293">            <span class="k">if</span> <span class="n">budget</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="294">                <span class="n">budget</span><span class="o">.</span><span class="n">mark_unavailable</span><span class="p">(</span><span class="sa">f</span><span class="s2">"claude cannot start: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="295">            <span class="k">raise</span>
+</span><span data-line="296">
+</span><span data-line="297">    <span class="k">def</span><span class="w"> </span><span class="nf">_ask</span><span class="p">(</span><span class="n">brief</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">budget</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">:</span>
+</span><span data-line="298">        <span class="n">claude</span> <span class="o">=</span> <span class="n">binary</span>
+</span><span data-line="299">        <span class="k">if</span> <span class="n">claude</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="300">            <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.account</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_bin</span>
+</span><span data-line="301">
+</span><span data-line="302">            <span class="n">claude</span> <span class="o">=</span> <span class="n">claude_bin</span><span class="p">()</span>
+</span><span data-line="303">        <span class="n">asked</span> <span class="o">=</span> <span class="n">prompt</span> <span class="o">+</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">brief</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="304">        <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="305">            <span class="n">claude</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="n">asked</span><span class="p">,</span> <span class="s2">"--model"</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span>
+</span><span data-line="306">            <span class="s2">"--output-format"</span><span class="p">,</span> <span class="s2">"json"</span><span class="p">,</span> <span class="s2">"--no-session-persistence"</span><span class="p">,</span>
+</span><span data-line="307">        <span class="p">]</span>  <span class="c1"># fmt: skip</span>
+</span><span data-line="308">        <span class="n">env</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">,</span> <span class="n">QUIET_ENV_VAR</span><span class="p">:</span> <span class="s2">"1"</span><span class="p">}</span>
+</span><span data-line="309">        <span class="k">with</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">TemporaryDirectory</span><span class="p">(</span><span class="n">prefix</span><span class="o">=</span><span class="s2">"crowsnest-action-"</span><span class="p">)</span> <span class="k">as</span> <span class="n">empty</span><span class="p">:</span>
+</span><span data-line="310">            <span class="n">done</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span data-line="311">                <span class="n">argv</span><span class="p">,</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+</span><span data-line="312">                <span class="n">cwd</span><span class="o">=</span><span class="n">empty</span><span class="p">,</span> <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="313">            <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+</span><span data-line="314">        <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="p">:</span>
+</span><span data-line="315">            <span class="n">said</span> <span class="o">=</span> <span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
+</span><span data-line="316">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="317">                <span class="sa">f</span><span class="s2">"claude -p exited </span><span class="si">{</span><span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">said</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">said</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">''</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="318">            <span class="p">)</span>
+</span><span data-line="319">        <span class="n">envelope</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
+</span><span data-line="320">        <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">envelope</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"result"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">envelope</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="n">envelope</span><span class="p">)</span>
+</span><span data-line="321">        <span class="n">found</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\{.*\}"</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">)</span>
+</span><span data-line="322">        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+</span><span data-line="323">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"claude -p answered no JSON"</span><span class="p">)</span>
+</span><span data-line="324">        <span class="n">answer</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+</span><span data-line="325">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">answer</span><span class="p">,</span> <span class="s2">"model"</span><span class="p">:</span> <span class="n">model</span><span class="p">}</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">answer</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
 </span><span data-line="326">
-</span><span data-line="327">
-</span><span data-line="328"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="329"><span class="c1"># Refreshing and reading</span>
-</span><span data-line="330">
-</span><span data-line="331">
+</span><span data-line="327">    <span class="k">return</span> <span class="n">synthesise</span></div>
+
+</span><span data-line="328">
+</span><span data-line="329">
+</span><span data-line="330"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="331"><span class="c1"># Refreshing and reading</span>
+</span><span data-line="332">
+</span><span data-line="333">
 <div class="viewcode-block" id="refresh">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.actions.html#crowsnest.actions.refresh">[docs]</a>
-</span><span data-line="332"><span class="k">def</span><span class="w"> </span><span class="nf">refresh</span><span class="p">(</span>
-</span><span data-line="333">    <span class="n">rows</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span>
-</span><span data-line="334">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="335">    <span class="n">item</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
-</span><span data-line="336">    <span class="n">rev</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
-</span><span data-line="337">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="338">    <span class="n">synthesiser</span><span class="p">:</span> <span class="n">Synthesiser</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="339">    <span class="n">ref_state</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="340">    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_LIMIT</span><span class="p">,</span>
-</span><span data-line="341">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="342"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="343"><span class="w">    </span><span class="sd">"""Write a line for each Needs-you row whose stored line is for another revision, the</span>
-</span><span data-line="344"><span class="sd">    freshest ask first, at most ``limit`` of them.</span>
-</span><span data-line="345">
-</span><span data-line="346"><span class="sd">    ``item`` and ``rev`` are the row's attention id and revision</span>
-</span><span data-line="347"><span class="sd">    (:class:`crowsnest.rows.RowContext`'s), so a line follows the item the person marks.</span>
-</span><span data-line="348"><span class="sd">    A synthesiser that fails leaves the store as it was. Returns ``{"made", "failed",</span>
-</span><span data-line="349"><span class="sd">    "current"}`` counts.</span>
-</span><span data-line="350"><span class="sd">    """</span>
-</span><span data-line="351">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
-</span><span data-line="352">    <span class="n">synthesiser</span> <span class="o">=</span> <span class="n">claude_synthesiser</span><span class="p">()</span> <span class="k">if</span> <span class="n">synthesiser</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">synthesiser</span>
-</span><span data-line="353">    <span class="n">asks</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="354">        <span class="n">row</span>
-</span><span data-line="355">        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span>
-</span><span data-line="356">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">verdict</span> <span class="o">:=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"verdict"</span><span class="p">),</span> <span class="n">Mapping</span><span class="p">)</span>
-</span><span data-line="357">        <span class="ow">and</span> <span class="n">verdict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"group"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"needs_you"</span>
-</span><span data-line="358">    <span class="p">]</span>
-</span><span data-line="359">    <span class="n">asks</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"said_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="360">    <span class="n">got</span> <span class="o">=</span> <span class="n">generated</span><span class="o">.</span><span class="n">refresh</span><span class="p">(</span>
-</span><span data-line="361">        <span class="p">(</span>
-</span><span data-line="362">            <span class="n">generated</span><span class="o">.</span><span class="n">Job</span><span class="p">(</span>
-</span><span data-line="363">                <span class="n">item</span><span class="p">(</span><span class="n">row</span><span class="p">),</span> <span class="n">rev</span><span class="p">(</span><span class="n">row</span><span class="p">),</span> <span class="n">partial</span><span class="p">(</span><span class="n">brief_of</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">ref_state</span><span class="o">=</span><span class="n">ref_state</span><span class="p">)</span>
-</span><span data-line="364">            <span class="p">)</span>
-</span><span data-line="365">            <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">asks</span>
-</span><span data-line="366">        <span class="p">),</span>
-</span><span data-line="367">        <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
-</span><span data-line="368">        <span class="n">synthesiser</span><span class="o">=</span><span class="n">synthesiser</span><span class="p">,</span>
-</span><span data-line="369">        <span class="n">kept</span><span class="o">=</span><span class="k">lambda</span> <span class="n">job</span><span class="p">,</span> <span class="n">answer</span><span class="p">:</span> <span class="n">kept</span><span class="p">(</span><span class="n">answer</span><span class="p">),</span>
-</span><span data-line="370">        <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span>
-</span><span data-line="371">        <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
-</span><span data-line="372">    <span class="p">)</span>
-</span><span data-line="373">    <span class="n">asked</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">limit</span><span class="p">),</span> <span class="n">got</span><span class="p">[</span><span class="s2">"made"</span><span class="p">]</span> <span class="o">+</span> <span class="n">got</span><span class="p">[</span><span class="s2">"failed"</span><span class="p">]</span> <span class="o">+</span> <span class="n">got</span><span class="p">[</span><span class="s2">"waiting"</span><span class="p">])</span>
-</span><span data-line="374">    <span class="c1"># here a line skipped for the run's budget counts as failed: the page is without it</span>
-</span><span data-line="375">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="376">        <span class="s2">"made"</span><span class="p">:</span> <span class="n">got</span><span class="p">[</span><span class="s2">"made"</span><span class="p">],</span>
-</span><span data-line="377">        <span class="s2">"failed"</span><span class="p">:</span> <span class="n">asked</span> <span class="o">-</span> <span class="n">got</span><span class="p">[</span><span class="s2">"made"</span><span class="p">],</span>
-</span><span data-line="378">        <span class="s2">"current"</span><span class="p">:</span> <span class="n">got</span><span class="p">[</span><span class="s2">"current"</span><span class="p">],</span>
-</span><span data-line="379">    <span class="p">}</span></div>
+</span><span data-line="334"><span class="k">def</span><span class="w"> </span><span class="nf">refresh</span><span class="p">(</span>
+</span><span data-line="335">    <span class="n">rows</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span>
+</span><span data-line="336">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="337">    <span class="n">item</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
+</span><span data-line="338">    <span class="n">rev</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
+</span><span data-line="339">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="340">    <span class="n">synthesiser</span><span class="p">:</span> <span class="n">Synthesiser</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="341">    <span class="n">ref_state</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="342">    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_LIMIT</span><span class="p">,</span>
+</span><span data-line="343">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="344"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="345"><span class="w">    </span><span class="sd">"""Write a line for each Needs-you row whose stored line is for another revision, the</span>
+</span><span data-line="346"><span class="sd">    freshest ask first, at most ``limit`` of them.</span>
+</span><span data-line="347">
+</span><span data-line="348"><span class="sd">    ``item`` and ``rev`` are the row's attention id and revision</span>
+</span><span data-line="349"><span class="sd">    (:class:`crowsnest.rows.RowContext`'s), so a line follows the item the person marks.</span>
+</span><span data-line="350"><span class="sd">    A synthesiser that fails leaves the store as it was. Returns ``{"made", "failed",</span>
+</span><span data-line="351"><span class="sd">    "current"}`` counts.</span>
+</span><span data-line="352"><span class="sd">    """</span>
+</span><span data-line="353">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+</span><span data-line="354">    <span class="n">synthesiser</span> <span class="o">=</span> <span class="n">claude_synthesiser</span><span class="p">()</span> <span class="k">if</span> <span class="n">synthesiser</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">synthesiser</span>
+</span><span data-line="355">    <span class="n">asks</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="356">        <span class="n">row</span>
+</span><span data-line="357">        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span>
+</span><span data-line="358">        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">verdict</span> <span class="o">:=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"verdict"</span><span class="p">),</span> <span class="n">Mapping</span><span class="p">)</span>
+</span><span data-line="359">        <span class="ow">and</span> <span class="n">verdict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"group"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"needs_you"</span>
+</span><span data-line="360">    <span class="p">]</span>
+</span><span data-line="361">    <span class="n">asks</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">row</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"said_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="362">    <span class="n">got</span> <span class="o">=</span> <span class="n">generated</span><span class="o">.</span><span class="n">refresh</span><span class="p">(</span>
+</span><span data-line="363">        <span class="p">(</span>
+</span><span data-line="364">            <span class="n">generated</span><span class="o">.</span><span class="n">Job</span><span class="p">(</span>
+</span><span data-line="365">                <span class="n">item</span><span class="p">(</span><span class="n">row</span><span class="p">),</span> <span class="n">rev</span><span class="p">(</span><span class="n">row</span><span class="p">),</span> <span class="n">partial</span><span class="p">(</span><span class="n">brief_of</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">ref_state</span><span class="o">=</span><span class="n">ref_state</span><span class="p">)</span>
+</span><span data-line="366">            <span class="p">)</span>
+</span><span data-line="367">            <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">asks</span>
+</span><span data-line="368">        <span class="p">),</span>
+</span><span data-line="369">        <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span>
+</span><span data-line="370">        <span class="n">synthesiser</span><span class="o">=</span><span class="n">synthesiser</span><span class="p">,</span>
+</span><span data-line="371">        <span class="n">kept</span><span class="o">=</span><span class="k">lambda</span> <span class="n">job</span><span class="p">,</span> <span class="n">answer</span><span class="p">:</span> <span class="n">kept</span><span class="p">(</span><span class="n">answer</span><span class="p">),</span>
+</span><span data-line="372">        <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">,</span>
+</span><span data-line="373">        <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
+</span><span data-line="374">    <span class="p">)</span>
+</span><span data-line="375">    <span class="n">asked</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">limit</span><span class="p">),</span> <span class="n">got</span><span class="p">[</span><span class="s2">"made"</span><span class="p">]</span> <span class="o">+</span> <span class="n">got</span><span class="p">[</span><span class="s2">"failed"</span><span class="p">]</span> <span class="o">+</span> <span class="n">got</span><span class="p">[</span><span class="s2">"waiting"</span><span class="p">])</span>
+</span><span data-line="376">    <span class="c1"># here a line skipped for the run's budget counts as failed: the page is without it</span>
+</span><span data-line="377">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="378">        <span class="s2">"made"</span><span class="p">:</span> <span class="n">got</span><span class="p">[</span><span class="s2">"made"</span><span class="p">],</span>
+</span><span data-line="379">        <span class="s2">"failed"</span><span class="p">:</span> <span class="n">asked</span> <span class="o">-</span> <span class="n">got</span><span class="p">[</span><span class="s2">"made"</span><span class="p">],</span>
+</span><span data-line="380">        <span class="s2">"current"</span><span class="p">:</span> <span class="n">got</span><span class="p">[</span><span class="s2">"current"</span><span class="p">],</span>
+</span><span data-line="381">    <span class="p">}</span></div>
 
-</span><span data-line="380">
-</span><span data-line="381">
+</span><span data-line="382">
+</span><span data-line="383">
 <div class="viewcode-block" id="line_for">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.actions.html#crowsnest.actions.line_for">[docs]</a>
-</span><span data-line="382"><span class="k">def</span><span class="w"> </span><span class="nf">line_for</span><span class="p">(</span>
-</span><span data-line="383">    <span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span data-line="384">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="385">    <span class="n">item</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
-</span><span data-line="386">    <span class="n">rev</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
-</span><span data-line="387">    <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="388"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="389"><span class="w">    </span><span class="sd">"""The stored line for this row's revision (``{"line", "cites", "verdict", ...}``), or</span>
-</span><span data-line="390"><span class="sd">    ``None`` when there is none for it yet."""</span>
-</span><span data-line="391">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
-</span><span data-line="392">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="393">        <span class="n">doc</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">item</span><span class="p">(</span><span class="n">row</span><span class="p">)]</span>
-</span><span data-line="394">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-</span><span data-line="395">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="396">    <span class="k">return</span> <span class="n">doc</span> <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rev"</span><span class="p">)</span> <span class="o">==</span> <span class="n">rev</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span></div>
+</span><span data-line="384"><span class="k">def</span><span class="w"> </span><span class="nf">line_for</span><span class="p">(</span>
+</span><span data-line="385">    <span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="386">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="387">    <span class="n">item</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
+</span><span data-line="388">    <span class="n">rev</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span>
+</span><span data-line="389">    <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="390"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="391"><span class="w">    </span><span class="sd">"""The stored line for this row's revision (``{"line", "cites", "verdict", ...}``), or</span>
+</span><span data-line="392"><span class="sd">    ``None`` when there is none for it yet."""</span>
+</span><span data-line="393">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+</span><span data-line="394">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="395">        <span class="n">doc</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">item</span><span class="p">(</span><span class="n">row</span><span class="p">)]</span>
+</span><span data-line="396">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span data-line="397">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="398">    <span class="k">return</span> <span class="n">doc</span> <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"rev"</span><span class="p">)</span> <span class="o">==</span> <span class="n">rev</span><span class="p">(</span><span class="n">row</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -647,7 +649,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=02792852"></script>
+      <script src="../../_static/documentation_options.js?v=e15d4f00"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
