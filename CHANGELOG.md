@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.435] - 2026-12-22
+
+- Event lines can be CloudEvents, and every reader takes both ([#765](https://github.com/addaix/crowsnest/pull/765))
+
 ## [0.0.434] - 2026-12-22
 
 - Lander: a full disk, a lost merge answer and an unread parent no longer cost a change its place ([#767](https://github.com/addaix/crowsnest/pull/767))
