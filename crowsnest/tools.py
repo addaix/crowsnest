@@ -4402,6 +4402,45 @@ def reaped(*, hours: float = 24.0) -> dict:
     return guard.reaped(hours=hours)
 
 
+def after_close(
+    *,
+    tell_them: bool = False,
+    config: str | Path | None = None,
+    sessions: Iterable[LiveSession] | None = None,
+    fetch: Callable[..., Any] | None = None,
+    ref_store: MutableMapping[str, dict] | None = None,
+    **seams,
+) -> dict:
+    """What this machine's sessions wait on, and which of it has closed (#215):
+    :func:`crowsnest.afterclose.tick`'s ``{"waiting", "due"}`` and the ``refresh`` before it.
+
+    Only ``tell_them`` tells the idle sessions, and remembers what was seen open. The states
+    come from the refstate store, after asking GitHub again about the repositories named
+    (:func:`crowsnest.refstate.refresh`: each at most every half hour, a few per call;
+    ``fetch`` lists one). ``sessions`` defaults to every live session of the local homes;
+    ``seams`` go to the tick.
+    """
+    from crowsnest import afterclose, refstate
+    from crowsnest.guard import _held as _locked
+    from crowsnest.guard import _local_sessions, claude_alive
+    from crowsnest.paths import data_dir
+
+    if sessions is None:
+        sessions = _local_sessions(home=None, config=config, is_alive=claude_alive)
+    sessions = list(sessions)
+    named = {k: seams[k] for k in ("ledger_of", "repo_of") if k in seams}
+    store = refstate.dflt_store() if ref_store is None else ref_store
+    refreshed = refstate.refresh(
+        afterclose.repos_named(sessions, **named), store=store, fetch=fetch
+    )
+    seams.setdefault("ref_state", lambda url: refstate.state_of(url, store=store))
+    lock = data_dir() / "after-close" / ".lock"
+    # two ticks at once would tell twice; one that only looks leaves no file behind
+    with _locked(lock) if tell_them else contextlib.nullcontext():
+        found = afterclose.tick(sessions, tell_them=tell_them, **seams)
+    return {**found, "refresh": refreshed}
+
+
 def recent(
     query: str = "",
     *,
