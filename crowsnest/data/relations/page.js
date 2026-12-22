@@ -152,7 +152,7 @@
   var here = null; /* that, of the entry shown */
   function depth() { return (here && here.at) || 0; }
   function stamp(more) { here = Object.assign({}, history.state, more); try { history.replaceState(here, ''); } catch (e) { /* a sandboxed frame */ } }
-  function unsaid() { if (here.pane && !inSessions()) S.only = here.only || ''; } /* the filter of a pane over the Inbox */
+  function filterOfPane() { if (here.pane && !inSessions()) S.only = here.only || ''; } /* the filter of a pane over the Inbox */
   window.addEventListener('popstate', function () {
     var was = here, now = history.state, closed = !!(was && was.pane && now && now.at === was.at - 1);
     var chosen = S.only, kept = closed && S.only !== was.had ? S.only : null; /* what was chosen or cleared beside a pane stays so when it closes */
@@ -164,7 +164,7 @@
     if (carry) { S.view = carry.view; S.show = carry.show; S.on = carry.on; S.refs = carry.refs; S.only = carry.only; carry = null; writeHash(); }
     if (kept !== null && kept !== S.only) { S.only = kept; writeHash(); }
     if (closed && !inSessions()) S.only = chosen; /* it waits for the map */
-    else if (was && here.at < was.at) unsaid();
+    else if (was && here.at < was.at) filterOfPane();
     if (closed && was.left && S.view === 'focus' && S.focus === was.left) { /* that one, not another it was opened over */
       S.view = 'all'; S.focus = ''; writeHash();
       if (here.pane) stamp({ left: was.left }); /* it may be under this pane too */
@@ -2429,7 +2429,7 @@
   if (window.matchMedia) { var dark = window.matchMedia('(prefers-color-scheme: dark)'); var restyle = function () { if (cy) cy.style(style()); }; if (dark.addEventListener) dark.addEventListener('change', restyle); }
   readHash();
   if (history.state && typeof history.state.at === 'number') here = history.state; else stamp({ at: 0 });
-  unsaid();
+  filterOfPane();
   tellAround(); /* the address bar says where this opened */
   apStart();
   plStart();
