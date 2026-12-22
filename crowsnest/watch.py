@@ -422,40 +422,60 @@ def tail_events(path: str | Path, position: Position) -> tuple[list[dict], Posit
     finished -- is left for the next read, except in a retired file, which no one writes.
     """
     path = Path(path)
-    try:
-        stat = path.stat()
-    except OSError:
-        return [], _NOWHERE
     inode, offset = position
-    carried: list[dict] = []
-    if stat.st_ino != inode:
-        old = _retired_with_inode(path, inode)
-        if old is not None:
-            from crowsnest import eventlog
-
-            ordered = eventlog.files(path)
-            # the file that was rotated away from the remembered offset, then every
-            # retired file that came after it (two rotations between reads, #399), whole
-            after = ordered[ordered.index(old) :] if old in ordered else [old]
-            for n, retired in enumerate(f for f in after if f != path):
-                try:
-                    with retired.open("rb") as stream:
-                        if n == 0:
-                            stream.seek(offset)
-                        carried += _json_lines(stream.read())
-                except OSError:
-                    continue
-        offset = 0
-    elif stat.st_size < offset:
-        offset = 0
     try:
-        with path.open("rb") as stream:
+        stream = path.open("rb")
+    except FileNotFoundError:
+        # between a rotation's rename and the next line there is no file: the place in
+        # the one that was renamed is kept, or its last lines would never be read
+        kept = _retired_with_inode(path, inode) is not None
+        return [], (position if kept else _NOWHERE)
+    except OSError:
+        return [], position  # the log is there and could not be opened this once
+    with stream:
+        # the opened file's own inode, not the path's: a rotation may come in between
+        stat = os.fstat(stream.fileno())
+        carried: list[dict] = []
+        if stat.st_ino != inode:
+            carried = _retired_since(path, inode, offset, until=stat.st_ino)
+            offset = 0
+        elif stat.st_size < offset:
+            offset = 0
+        try:
             stream.seek(offset)
             data = stream.read()
-    except OSError:
-        return carried, (stat.st_ino, offset)
+        except OSError:
+            return carried, (stat.st_ino, offset)
     consumed = data.rfind(b"\n") + 1
     return carried + _json_lines(data[:consumed]), (stat.st_ino, offset + consumed)
+
+
+def _retired_since(path: Path, inode: int, offset: int, *, until: int) -> list[dict]:
+    """The records of the file that was rotated away with ``inode``, from ``offset`` on,
+    and of every file retired after it (two rotations between reads, #399), whole; up to
+    the one whose inode is ``until``, which the caller reads itself: a rotation may have
+    retired that one too since it was opened."""
+    old = _retired_with_inode(path, inode)
+    if old is None:
+        return []
+    from crowsnest import eventlog
+
+    ordered = eventlog.files(path)
+    after = ordered[ordered.index(old) :] if old in ordered else [old]
+    records: list[dict] = []
+    # never the live file, even one that was not the live one a moment ago: its place is
+    # the caller's to keep
+    for n, retired in enumerate(f for f in after if f != path):
+        try:
+            with retired.open("rb") as stream:
+                if os.fstat(stream.fileno()).st_ino == until:
+                    break
+                if n == 0:
+                    stream.seek(offset)
+                records += _json_lines(stream.read())
+        except OSError:
+            continue
+    return records
 
 
 def _json_lines(data: bytes) -> list[dict]:
