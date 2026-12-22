@@ -308,10 +308,10 @@ def _clear_failure(store: MutableMapping[str, dict], url: str) -> None:
 
 def _lines_clipped(text: str, limit: int) -> str:
     """``text`` sanitised with its lines kept, cut after the last whole line that fits."""
-    from crowsnest.live import publishable
+    from crowsnest.live import publishable, withhold_lines
 
     out, size = [], 0
-    for line in publishable(text).splitlines():
+    for line in publishable(withhold_lines(text)).splitlines():
         size += len(line) + 1
         if size > limit:
             break

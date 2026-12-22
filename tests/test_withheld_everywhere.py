@@ -1,0 +1,309 @@
+"""A secret that only shows over several lines is withheld on every page, not only on the
+relations page: the report, a question's card, the digest and the recap (#759 did one).
+Every value here is made up, and put together at run time."""
+
+from __future__ import annotations
+
+import random
+import string
+
+import pytest
+from test_digest import _found, _row, _triage
+from test_halves import drawn
+
+from crowsnest import actions, digest, gists, halves
+from crowsnest.live import (
+    publishable_line,
+    publishable_lines,
+    recap_lines,
+    squeezed_note,
+    withhold_lines,
+)
+from crowsnest.report import render_report
+
+TOKEN = "gh" + "p_" + "a1B2c3D4e5F6" * 3
+A, B = TOKEN[:20], TOKEN[20:]
+PASSWORD = "hunter2" + "madeup" + "value9"
+LABEL = "pass" + "word:"
+
+#: A text, and what of it no page may show.
+CUT = (f"Use this one:\n{A}\n{B}\nfor the upload.", (A, B))
+FENCED = (f"The {LABEL}\n\n```\n{PASSWORD}\n```\nis it right?", (PASSWORD,))
+BOTH = pytest.mark.parametrize("text, secret", [CUT, FENCED], ids=["cut", "fenced"])
+
+
+def web_token(rng, *lengths):
+    chars = string.ascii_letters + string.digits
+    parts = ["".join(rng.choice(chars) for _ in range(n)) for n in lengths]
+    return "ey" + "J" + ".".join(parts)
+
+
+@BOTH
+@pytest.mark.parametrize("part", ['<details class="half">', '<div class="a-full">', None])
+def test_a_questions_card(tmp_path, text, secret, part):
+    page = drawn(tmp_path, text + "\n\n" + "Filler words here. " * 20)
+    if part:
+        assert part in page
+        page = page.split(part, 1)[1].split("</details>", 1)[0]
+    assert "withheld" in page and not any(s in page for s in secret)
+
+
+@BOTH
+def test_the_report(text, secret):
+    row = {
+        "label": "w",
+        "name": "w",
+        "session_id": "s1",
+        "status": "idle",
+        "cwd": "/w/demo",
+        "status_since": 1.0,
+        "verdict": {
+            "group": "needs_you",
+            "why": "decision",
+            "reason": " ".join(text.split()),
+            "asks": [{"text": text}],
+        },
+        "activity": {"last_assistant_text": text, "last_user_prompt": "go"},
+    }
+    page = render_report(
+        {"sessions": [row], "groups": {"needs_you": [row]}},
+        made_at="2026-12-22T12:00:00+00:00",
+    )
+    assert "withheld" in page
+    assert not any(s in page for s in secret)
+    assert 'class="withheld"' in page  # and the footer counts it
+
+
+@BOTH
+def test_the_digest_and_the_recap(text, secret):
+    page = digest.render(_found(_row("a", text)))
+    assert "withheld" in page and not any(s in page for s in secret)
+    said = recap_lines({"label": "f"}, {"last_assistant_text": text}, None)
+    assert not any(s in " ".join(said) for s in secret)
+
+
+@BOTH
+def test_what_a_model_is_shown(text, secret):
+    """It runs here, but what it writes is published."""
+    shown = [
+        halves.brief_of(text),
+        gists.brief_of({"prompt": text, "reply": text}),
+        gists.pair_brief("which?", [{"reply": text}]),
+        actions.brief_of({"verdict": {"asks": [{"text": text}]}}),
+    ]
+    for brief in shown:
+        assert not any(s in str(brief) for s in secret), brief
+
+
+@pytest.mark.parametrize("width", [60, 76, 100])
+@pytest.mark.parametrize("lead", ["", "Authorization: " + "Bearer ", "Here: "])
+@pytest.mark.parametrize("open_", ["", "> ", "    ", "\u2502 "])
+def test_a_long_token_wrapped_over_many_lines(width, lead, open_):
+    whole = lead + web_token(random.Random(7), 34, 400, 342)
+    rows = [open_ + whole[i : i + width] for i in range(0, len(whole), width)]
+    text = "\n".join(["Here it is", *rows, "thanks a lot"])
+    shown = publishable_lines(text, 10**6)
+    assert shown.startswith("Here it is\n") and shown.endswith("\nthanks a lot")
+    for row in rows:
+        assert len(row) < 12 or row[-30:].strip() not in shown
+    assert rows[1] not in publishable_line(text)  # squeezed onto one line
+    for limit in range(20, 400, 40):  # the cut falls inside it
+        assert rows[0][-30:] not in publishable_lines(text, limit)
+
+
+def test_a_label_on_the_line_above_a_wrapped_token_is_shown():
+    token = web_token(random.Random(7), 34, 400, 342)
+    rows = [token[i : i + 76] for i in range(0, len(token), 76)]
+    shown = withhold_lines("\n".join(["The token:", *rows])).splitlines()
+    assert shown[0] == "The token:"
+    assert all(line.startswith("[withheld") for line in shown[1:])
+
+
+def test_long_words_in_a_row_that_are_no_secret_are_shown():
+    rng = random.Random(3)
+    shas = "\n".join(f"{rng.getrandbits(160):040x}" for _ in range(9))
+    paths = "\n".join(f"tests/data/of_a_long_name/case_{n}.json" for n in range(9))
+    links = "\n".join(f"https://github.com/o/r/pull/{n}00/files" for n in range(9))
+    for text in (shas, paths, links):
+        assert withhold_lines(text) == text
+        assert squeezed_note(" ".join(text.split())) == ""
+
+
+def test_marks_a_terminal_leaves_hide_no_cut_token():
+    red, off = "\x1b[31m", "\x1b[0m"
+    for one, two in [
+        (f"\u2502 {A} \u2502", f"\u2502 {B} \u2502"),
+        (red + A + off, red + B + off),
+        (f"\u201c{A}", f"{B}\u201d"),
+        (f"\u201c{A}\u201d", f"\u201c{B}\u201d"),
+    ]:
+        shown = withhold_lines(f"see\n{one}\n{two}")
+        assert A not in shown and B not in shown
+
+
+def test_a_boxed_token_squeezed_onto_one_line():
+    for bar in ("\u2502 ", "\u2502"):  # a space inside it or none
+        shown = publishable_line(f"see {bar}{A} \u2502 {bar}{B} \u2502 there")
+        assert A not in shown and B not in shown
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Rotate the npm token: expires 2026-12-30 at noon. Shall I do it, or do you?",
+        "Which token: fix/issue-1234 or fix/issue-1235?",
+        "Decide on token: keep 30-day expiry or 90-day expiry",
+        "api_key: see docs/ops/runbook-2026.md section 4",
+    ],
+)
+def test_an_ask_about_a_token_is_shown(text):
+    assert squeezed_note(text) == "" and withhold_lines(text) == text
+
+
+def test_a_secret_further_down_withholds_no_list_above_it():
+    shas = "\n".join(f"{n:040x}" for n in range(10**40, 10**40 + 5))
+    text = f"These changed:\n{shas}\nAll good.\n{LABEL} {PASSWORD}"
+    assert withhold_lines(text).splitlines()[:-1] == text.splitlines()[:-1]
+    assert PASSWORD not in withhold_lines(text)
+
+
+@pytest.mark.parametrize(
+    "form", ["\x1b[31m{}\x1b[0m \x1b[31m{}\x1b[0m", "**{}** **{}**", "{}<br>{}"]
+)
+def test_a_cut_token_squeezed_with_its_marks(form):
+    shown = publishable_line(f"see {form.format(A, B)} there")
+    assert A not in shown and B not in shown
+
+
+def test_long_lines_are_not_read_again_from_each_line_on(monkeypatch):
+    """80 lines of 5,000 characters took 21 s: each start read all that follows it."""
+    from crowsnest import live
+
+    read, real = [], live._judged
+    monkeypatch.setattr(live, "_judged", lambda t, *a: read.append(len(t)) or real(t, *a))
+    text = "\n".join(["ab1" * 1700] * 80)
+    live._wrapped_runs(text.splitlines())
+    assert 0 < sum(read) < 4 * len(text)  # it was 40 times
+
+
+@pytest.mark.parametrize(
+    "end", ["the pass" + "word:\n  " + PASSWORD, f"{A}\n  {B} for it?"]
+)
+def test_an_asks_lines_are_judged_before_they_part(end):
+    row = _row("a", f"o/r#3 needs {end}")
+    page = digest.render(_found(row))
+    assert "withheld" in page and not any(s in page for s in (PASSWORD, A, B))
+
+
+def test_a_blocked_sessions_question_in_the_digest():
+    assert "withheld" in digest._quote(f"use {A} {B}?")[0]
+
+
+@BOTH
+def test_a_cards_issue_and_the_days_page(text, secret):
+    from crowsnest import cards, day
+
+    line = " ".join(text.replace("```", "").split())
+    for shown in (cards._lines_clipped(text, 900), day._line(line)):
+        assert "withheld" in shown and not any(s in shown for s in secret)
+
+
+def test_the_short_last_line_of_a_wrapped_token():
+    token = web_token(random.Random(5), 30, 400, 43)
+    lines = [token[n : n + 67] for n in range(0, len(token), 67)]
+    assert len(lines[-1]) < 20
+    shown = withhold_lines("Here:\n" + "\n".join(lines) + "\nthen this")
+    assert lines[-1] not in shown and shown.endswith("then this")
+
+
+def test_a_reason_and_a_title_shown_to_the_model():
+    row = {
+        "verdict": {"reason": f"use {A} {B}"},
+        "links": [{"url": "https://github.com/o/r/issues/3"}],
+    }
+    brief = actions.brief_of(row, ref_state=lambda u: {"title": f"use {A} {B}"})
+    assert A not in str(brief) and B not in str(brief)
+
+
+HEX = "1cd173182939e881" + "322eabdafea4a6b"
+
+
+@pytest.mark.parametrize(
+    "text, parts",
+    [
+        (f"The {LABEL} corrects taple872", ["taple872"]),
+        (f"The {LABEL} corrects sept/oct maple8", ["maple8"]),
+        (f"The {LABEL} zzqqwert corrects k9!x", ["k9!x"]),
+        ("tok" + "en=PAS2ZHLX4QL7V UQY", ["UQY", "PAS2"]),
+        ("tok" + f"en: `a` `{HEX}`", [HEX]),
+    ],
+)
+def test_a_labelled_secret_cut_by_a_space(text, parts):
+    shown = publishable_line(text)
+    assert not any(part in shown for part in parts)
+
+
+def test_a_labelled_secret_cut_anywhere_on_one_line():
+    rng, missed = random.Random(11), []
+    chars = string.ascii_letters + string.digits
+    for _ in range(400):
+        value = "".join(rng.choice(chars) for _ in range(rng.randint(14, 32)))
+        if "withheld" not in publishable_line(f"The {LABEL} {value}"):
+            continue  # shown even when nothing cuts it
+        at = rng.randint(3, len(value) - 3)
+        for gap in (" ", "<br>"):
+            text = f"The {LABEL} {value[:at]}{gap}{value[at:]}"
+            if value[at:] in publishable_line(text):
+                missed.append(text)
+    assert not missed
+
+
+@pytest.mark.parametrize("on, off", [("\u201c", "\u201d"), ("\x1b[31m", "\x1b[0m")])
+def test_the_short_rest_of_a_marked_secret(on, off):
+    rest = ["37d7", "a0d747862"]
+    lines = [f"{LABEL} {HEX[:21]}", *rest]
+    shown = publishable_lines("\n".join(on + x + off for x in lines), 4000)
+    assert not any(part in shown for part in rest)
+
+
+def test_a_long_wrapped_web_token():
+    token = web_token(random.Random(8), 30, 2500, 43)
+    lines = [token[n : n + 70] for n in range(0, len(token), 70)]
+    assert not any(line in withhold_lines("\n".join(lines)) for line in lines)
+
+
+def test_a_line_withheld_keeps_its_issue():
+    """Its card, and closed when its issue is."""
+    row = _row("a", f"merge o/r#3, the {LABEL} {PASSWORD}")
+    found = _found(row)
+    assert [c["rows"] for c in found["by_ref"]] == [[row]] and not found["no_ref"]
+    assert PASSWORD not in digest.render(found)
+
+
+def test_a_question_and_a_line_of_a_prompt_the_model_sees():
+    text = f"use {A} {B}?"
+    shown = gists.brief_of({"prompt": text, "reply": "ok", "questions": [text]})
+    assert B not in str(shown) and B not in str(gists.pair_brief(text, []))
+
+
+@pytest.mark.parametrize("label", [LABEL, "tok" + "en:", "sec" + "ret:"])
+def test_a_secret_of_parts_after_its_label(label):
+    """A UUID, words joined by hyphens, a key with slashes: "x-y" alone is no date."""
+    parts = "0f1e2d3c", "4b5a", "4c6d", "8e7f", "a1b2c3d4e5f6"
+    for value in ("-".join(parts), "abcde-fghij-klmno-" + "pqrst-47"):
+        assert value not in publishable_line(f"The {label} is {value}")
+        cut = f"The {label} {value[:15]} {value[15:]}"
+        assert value[15:] not in publishable_line(cut)
+
+
+def test_a_withheld_line_makes_no_link_of_what_it_hides():
+    odd = "Zq7Kx2" + "Lm9Pw4"
+    row = _row("a", f"the {LABEL}\n  {odd}/{odd}#77")
+    found = digest.collect(_triage(row), ref_state=lambda url: None)  # no such issue
+    assert odd not in digest.render(found)
+
+
+def test_a_key_in_an_ask_takes_no_other_lines_issue():
+    key = "-----BEGIN PRIVATE " + "KEY-----\nabc\nabd\n-----END PRIVATE " + "KEY-----"
+    found = _found(_row("a", f"merge o/r#3, the {LABEL} {PASSWORD}\n{key}"))
+    assert len(found["by_ref"]) == 1 and PASSWORD not in digest.render(found)

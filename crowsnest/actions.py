@@ -154,16 +154,16 @@ def brief_of(row: Mapping, *, ref_state: Callable | None = None) -> dict:
     {'kind': 'decision', 'asks': ['squash or rebase?'], 'refs': []}
     """
     from crowsnest.links import label_for
-    from crowsnest.live import publishable
+    from crowsnest.live import publishable_line
 
     verdict = row.get("verdict") if isinstance(row.get("verdict"), Mapping) else {}
     asks = [
-        publishable(a.get("text"), limit=ASK_LIMIT)
+        publishable_line(a.get("text"), limit=ASK_LIMIT)
         for a in verdict.get("asks") or ()
         if isinstance(a, Mapping) and str(a.get("text") or "").strip()
     ]
     if not asks and verdict.get("reason"):
-        asks = [publishable(verdict["reason"], limit=ASK_LIMIT)]
+        asks = [publishable_line(verdict["reason"], limit=ASK_LIMIT)]
     refs = []
     for link in row.get("links") or ():
         if not isinstance(link, Mapping) or not link.get("url"):
@@ -172,7 +172,9 @@ def brief_of(row: Mapping, *, ref_state: Callable | None = None) -> dict:
         ref = {"ref": label_for(url, link.get("text", ""))}
         known = ref_state(url) if ref_state else None
         if known:
-            ref.update(title=known.get("title", ""), state=known.get("state", ""))
+            ref.update(
+                title=publishable_line(known.get("title")), state=known.get("state", "")
+            )
         refs.append(ref)
     return {"kind": str(verdict.get("why") or ""), "asks": asks, "refs": refs[:12]}
 

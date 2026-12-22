@@ -443,8 +443,11 @@ def _line(text: str) -> str:
     digest's own cleaning."""
     from crowsnest.courier import printable
     from crowsnest.digest import clean
+    from crowsnest.live import squeezed_note
 
     text = " ".join(printable(str(text)).split())
+    if note := squeezed_note(text):
+        return note
     return clean(text if len(text) <= LINE_SHOWN else text[: LINE_SHOWN - 1] + "…")
 
 

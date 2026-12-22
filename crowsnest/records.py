@@ -168,10 +168,10 @@ def _session(node: Mapping, page: str) -> dict:
 
 
 def _approval(row: Mapping, page: str) -> dict:
-    from crowsnest.live import publishable
+    from crowsnest.live import publishable_line
 
     def said(key: str, other: str = "") -> str:
-        return publishable(str(row.get(key) or "")) or other
+        return publishable_line(str(row.get(key) or "")) or other
 
     kind = row.get("kind")
     if kind == "limit":
@@ -196,9 +196,11 @@ def _approval(row: Mapping, page: str) -> dict:
 
 
 def _answer(row: Mapping, page: str) -> dict:
-    from crowsnest.live import publishable
+    from crowsnest.live import publishable, publishable_line
 
-    asked, said = (publishable(str(row.get(k) or "")) for k in ("question", "answer"))
+    asked, said = (
+        publishable_line(str(row.get(k) or "")) for k in ("question", "answer")
+    )
     state = str(row.get("state") or "")
     if state == "answered":
         state = "unread" if row.get("probably_unread") else "read"

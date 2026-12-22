@@ -127,16 +127,19 @@ def revision_of(exchange: Mapping) -> str:
 def brief_of(exchange: Mapping) -> dict:
     """What the model is shown: the message and the reply, sanitised and clipped, and the
     sentences the heuristics flagged."""
-    from crowsnest.live import publishable
+    from crowsnest.live import publishable, squeezed_note, withhold_lines
 
     def clean(text, limit):
         return "\n".join(
-            publishable(line, limit=limit) for line in str(text or "").splitlines()
+            squeezed_note(line) or publishable(line, limit=limit)
+            for line in withhold_lines(text).splitlines()
         )[:limit]
 
     return {
         "message": clean(exchange.get("prompt"), MESSAGE_LIMIT),
-        "candidates": [publishable(q) for q in exchange.get("questions") or ()],
+        "candidates": [
+            squeezed_note(q) or publishable(q) for q in exchange.get("questions") or ()
+        ],
         "reply": clean(exchange.get("reply"), REPLY_LIMIT),
     }
 
@@ -257,13 +260,15 @@ def pair_revision(question: str, found: Iterable[Mapping]) -> str:
 
 def pair_brief(question: str, found: Iterable[Mapping]) -> dict:
     """What the model is shown: the question and each candidate reply, sanitised first."""
-    from crowsnest.live import publishable
+    from crowsnest.live import publishable, squeezed_note, withhold_lines
+
+    def shown(reply) -> str:  # one that shows a secret anywhere is not needed: none of it
+        whole = squeezed_note(str(reply or ""))
+        return whole or publishable(withhold_lines(reply), limit=REPLY_LIMIT // 2)
 
     return {
-        "question": publishable(question),
-        "replies": [
-            publishable(str(c.get("reply") or ""), limit=REPLY_LIMIT // 2) for c in found
-        ],
+        "question": squeezed_note(question) or publishable(question),
+        "replies": [shown(c.get("reply")) for c in found],
     }
 
 

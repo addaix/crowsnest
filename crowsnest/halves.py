@@ -139,9 +139,9 @@ def cut(reply: str, *, limit: int = HALF_PAGE_CHARS) -> str:
 
 def brief_of(reply: str) -> dict:
     """What the model is shown: the reply, sanitised whole and clipped."""
-    from crowsnest.live import publishable, withhold_blocks
+    from crowsnest.live import publishable, withhold_lines
 
-    lines = [publishable(line) for line in withhold_blocks(reply).splitlines()]
+    lines = [publishable(line) for line in withhold_lines(reply).splitlines()]
     return {"reply": "\n".join(lines)[:REPLY_LIMIT]}
 
 

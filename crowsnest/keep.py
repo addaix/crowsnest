@@ -103,6 +103,8 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
 
 VERSION = 1
 
+#: What a document notes of a push that did not go out: which, how often, when to try again.
+UNSENT = ("unsent_title", "unsent", "next_push")
 #: What a document holds about one outage, forgotten when it is over.
 OUTAGE = (
     "down_since",
@@ -112,6 +114,8 @@ OUTAGE = (
     "alerted",
     "no_login",
     "told_login",
+    "told_gave_up",
+    *UNSENT,
 )
 
 
@@ -259,26 +263,46 @@ def tick(
             now + timedelta(seconds=wait_after(tries, first=first_wait, most=max_wait))
         )
 
+    def push(title: str, body: str) -> bool:
+        """Whether the person is told now. One that failed is tried again, less and less
+        often: it may have reached them all the same."""
+        due = _at(doc.get("next_push")) if doc.get("unsent_title") == title else None
+        if due is not None and now < due <= now + timedelta(seconds=max_wait):
+            return False
+        if notify(title, body) is not False:
+            for key in UNSENT:
+                doc.pop(key, None)
+            return True
+        again = doc.get("unsent_title") == title
+        doc["unsent"] = int(doc.get("unsent") or 0) * again + 1
+        doc["unsent_title"] = title
+        doc["next_push"] = wait(doc["unsent"])
+        return False
+
     def give_up(error: str) -> dict:
         doc["state"] = "gave_up"
         doc.pop("next_try", None)
-        notify(
+        told = push(
             f"{name} is down: stopped trying",
             f"{name} has not stayed up here since {_hhmm(doc['down_since'])}; "
             f"{doc.get('tries', 0)} restarts (last: {error}). {HELD_WORDS} "
             f"To try again: crowsnest keep {name} --reset",
         )
         doc["alerted"] = True
+        doc["told_gave_up"] = told  # a push that failed is tried again
         return done("gave_up")
 
     if doc.get("state") == "gave_up":
+        if doc.get("told_gave_up") is False:
+            return give_up(str(doc.get("last_error") or "it did not stay up"))
         return done("gave_up")
     if int(doc.get("tries") or 0) >= give_up_after:
         # Every try of this outage counts, the ones that seemed to work too: a session
         # that comes up and dies each time is not restarted forever.
         return give_up(str(doc.get("last_error") or "it did not stay up"))
     nxt = _at(doc.get("next_try"))
-    if nxt is not None and now < nxt:
+    # further off than any wait: the clock was set back since
+    if nxt is not None and now < nxt <= now + timedelta(seconds=max_wait):
         doc["state"] = "restarting"
         return done("waiting")
 
@@ -286,13 +310,13 @@ def tick(
     if account.get("ok") is False:
         doc.update(state="restarting", no_login=_one_line(account.get("why") or ""))
         if not doc.get("told_login"):
-            told = notify(
+            told = push(
                 f"{name} is down: not logged in",
                 f"{name} is not running here since {_hhmm(doc['down_since'])}, and is not "
                 f"restarted: {doc['no_login']}. It comes back by itself after that. "
                 f"{HELD_WORDS}",
             )
-            doc["told_login"] = told is not False  # a push that failed is tried again
+            doc["told_login"] = told  # a push that failed is tried again
         return done("no_login")
     doc.pop("no_login", None)
     doc["warning"] = _one_line(account.get("why") or "")
@@ -344,14 +368,14 @@ def tick(
             return {**give_up(error), "action": action}
         doc["state"] = "restarting"
         doc["next_try"] = wait(tries)
-    if tries == alert_after and not doc.get("alerted"):
+    if tries >= alert_after and not doc.get("alerted"):
         last = f" (last: {error})" if error else ""
-        notify(
+        told = push(
             f"{name} is down",
             f"{name} has not stayed up since {_hhmm(doc['down_since'])}; {tries} "
             f"restarts so far{last}. Next try {_hhmm(doc.get('next_try'))}. {HELD_WORDS}",
         )
-        doc["alerted"] = True
+        doc["alerted"] = told
     return done(action)
 
 

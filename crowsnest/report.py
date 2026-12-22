@@ -83,12 +83,13 @@ from openloops.dashboard import register as _ol_register
 import crowsnest.attention as _attention
 from crowsnest import said as _said
 from crowsnest.config import DFLT_STALE_AFTER, AttentionSettings
-from crowsnest.egress import Sanitizer as _Sanitizer
+from crowsnest.egress import Sanitizer as _TextSanitizer
 from crowsnest.groupings import Place, placer, project_of
 from crowsnest.lineage import address as _address
 from crowsnest.lineage import open_command as _open_command
 from crowsnest.links import label_for as _label_for
 from crowsnest.live import publishable as _publishable
+from crowsnest.live import squeezed_note as _squeezed_note
 from crowsnest.registry import SHOWN, shown_status
 from crowsnest.rows import RowContext
 from crowsnest.tree import TREE_CSS as _TREE_CSS
@@ -2179,8 +2180,30 @@ _ID_RE = re.compile(r"[^A-Za-z0-9_-]+")
 
 
 # --------------------------------------------------------------------------------
-# The egress choke point is openloops.dashboard.Sanitizer, imported above as
-# `_Sanitizer`. Nothing reaches the page except through its `.text()`.
+# The egress choke point is openloops.dashboard.Sanitizer, through crowsnest.egress's.
+# Nothing reaches the page except through its `.text()`.
+
+
+class _Sanitizer(_TextSanitizer):
+    """The page's sanitiser, which also withholds what lines squeezed into one still show:
+    a row's reason and last words were several lines, with a token wrapped over two of
+    them or a password in a code fence under its label.
+
+    >>> safe = _Sanitizer()
+    >>> safe.text("Use gh" "p_a1B2c3D4e5F6 a1B2c3D4e5F6a1B2c3D4e5F6"), safe.withheld
+    ('[withheld: credential-shaped text (github_token)]', ['github_token'])
+    """
+
+    def text(self, value: Any) -> str:
+        """One field, safe to place in the document."""
+        text = "" if value is None else str(value)
+        note = _squeezed_note(text) if len(text.split()) > 1 else ""
+        if not note:
+            return super().text(text)
+        self.withheld.append(note.rpartition("(")[2].rstrip(")]"))
+        return _html.escape(note, quote=True)
+
+
 # --------------------------------------------------------------------------------
 
 
@@ -3827,9 +3850,9 @@ def _noted(row: Mapping[str, Any]) -> str:
 
 def _published(value: Any, limit: int) -> str:
     """``value`` sanitised, clipped, and escaped for the page, on one line."""
-    from crowsnest.live import publishable
+    from crowsnest.live import publishable_line
 
-    return _html.escape(publishable(str(value or ""), limit=limit), quote=False)
+    return _html.escape(publishable_line(str(value or ""), limit=limit), quote=False)
 
 
 def _published_lines(value: Any, limit: int) -> str:
@@ -4027,12 +4050,12 @@ def _half_page(row: Mapping[str, Any], *, lean: bool, limit: int) -> str:
     text = answer if kind == "full" else str(row.get("half_text") or "")
     if not text.strip():
         return ""
-    # A private-key block is withheld whole (it spans lines), then the renderer sanitises
-    # each line, and again with its markup marks removed. No `limit` on the sanitiser:
+    # What only shows as a secret over several lines is withheld first, then the renderer
+    # sanitises each line, and again with its markup marks removed. No `limit` on the sanitiser:
     # clipping squeezes a line's spaces, and a code block needs its indentation.
-    from crowsnest.live import withhold_blocks
+    from crowsnest.live import withhold_lines
 
-    drawn = markdown(withhold_blocks(text)[: 2 * HALF_PAGE_LIMIT], clean=publishable)
+    drawn = markdown(withhold_lines(text)[: 2 * HALF_PAGE_LIMIT], clean=publishable)
     if not drawn:
         return ""
     tag = {

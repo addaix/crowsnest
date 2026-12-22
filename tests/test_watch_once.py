@@ -71,6 +71,54 @@ def test_a_wait_that_began_between_two_runs_is_told(tmp_path):
     assert fresh == []
 
 
+def _asks(log, detail):
+    import json
+
+    line = {
+        "event": "notification",
+        "notification_type": "permission_prompt",
+        "at": "2026-01-05T12:00:00Z",
+        "session_id": "s2",
+        "name": "parser",
+        "detail": detail,
+    }
+    with log.open("a") as out:
+        out.write(json.dumps(line) + "\n")
+
+
+@pytest.mark.parametrize("hooks", [True, False])
+def test_a_second_wait_that_began_between_two_runs_is_told_once(tmp_path, hooks):
+    """Answered, it worked, and it waits again: waiting then and now, for another thing."""
+    home, log = demo_home(tmp_path), tmp_path / "events.jsonl"
+    log.write_text("")
+    _, cursor = _run(home, log)
+
+    def waits(since, what):
+        write_registry(
+            home,
+            registry_record(
+                102,
+                "s2",
+                name="parser",
+                status="waiting",
+                waiting_for=what,
+                status_at_ms=since,
+            ),
+        )
+        if hooks:
+            _asks(log, what)
+
+    waits(1_000, "may I push?")
+    got, cursor = _run(home, log, resume=cursor)
+    assert len(got) == 1 and "may I push?" in str(got)
+    got, cursor = _run(home, log, resume=cursor)
+    assert got == []  # the same wait
+    waits(2_000, "may I delete it?")
+    got, cursor = _run(home, log, resume=cursor)
+    assert len(got) == 1 and "may I delete it?" in str(got)
+    assert _run(home, log, resume=cursor)[0] == []
+
+
 def test_a_hook_line_written_between_two_runs_is_read(tmp_path):
     import json
 

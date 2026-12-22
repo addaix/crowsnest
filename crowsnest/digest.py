@@ -335,8 +335,10 @@ def collect(
 
     for row in groups.get("needs_you") or []:
         leftovers, on_cards, closed = [], False, False
-        for line in (x for ask in asks_of(row) for x in lines_of(ask)):
-            refs = refs_of(row, line, resolve=resolve)
+        for line, said in (x for ask in asks_of(row) for x in _judged_lines(ask)):
+            refs = refs_of(row, said, resolve=resolve)
+            if line != said.strip():  # withheld: no part of it as a link nobody knows
+                refs = [u for u in refs if state(u) is not None]
             open_refs = [u for u in refs if _is_open(state(u))]
             if open_refs:
                 on_cards = True
@@ -432,8 +434,23 @@ def _who(row: Mapping) -> str:
     return _code(label)
 
 
+def _judged_lines(ask: str) -> list[tuple[str, str]]:
+    """Each of an ask's lines as it may be shown, judged while they are together, and as
+    it was said: what it names is read there."""
+    from crowsnest.live import withhold_blocks, withhold_lines
+
+    said = withhold_blocks(ask).splitlines()
+    shown = withhold_lines(ask).splitlines()
+    if len(shown) != len(said):
+        said = shown
+    return [(a.strip(), b) for a, b in zip(shown, said) if a.strip()]
+
+
 def _quote(text: str) -> list[str]:
-    return [f"> {clean(line)}" for line in text.strip().splitlines() if line.strip()]
+    from crowsnest.live import squeezed_note, withhold_lines
+
+    lines = withhold_lines(text.strip()).splitlines()
+    return [f"> {squeezed_note(x) or clean(x)}" for x in lines if x.strip()]
 
 
 def _open_hint(row: Mapping) -> str:

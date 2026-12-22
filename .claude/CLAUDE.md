@@ -154,6 +154,7 @@ Not seams: rendering, the status vocabulary, tail size, the ledger's field names
   never a CDN: `render`'s docstring promises "no stylesheet, script, or request to anywhere",
   and `tests/test_tree.py` asserts it. Colours are the page's own `--ink`/`--needs`/… tokens
   with a `currentColor` fallback, so it is theme-aware without a second palette.
+- **A text of several lines is judged whole, on every page and before every model.** A secret may only show over two lines (a wrapped token, a password in a fence under its label), so nothing splits a text and sanitises each line alone: it goes through `live.withhold_lines` (or `publishable_lines`) first, and a text already squeezed onto one line through `publishable_line` (`squeezed_note`), which the report's `_Sanitizer` does for every field. `tests/test_withheld_everywhere.py` walks the pages; a new one that shows a session's words gets a case there.
 - `triage` never guesses. Silence is `unclassified`, never `safe_to_close` — a person who
   trusts a wrong "safe to close" closes a terminal on live work and nothing tells them.
   Measured 2026-09: 180 of 181 ledgers had an empty `state:` and none had `open questions:`,
