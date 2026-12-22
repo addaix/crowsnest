@@ -60,6 +60,7 @@ from pathlib import Path
 from typing import Any
 
 from crowsnest.activity import Activity, read_activity
+from crowsnest.cloudevent import unwrap
 from crowsnest.hook import events_path as _events_path
 from crowsnest.registry import LiveSession, live_sessions, pid_alive, shown_status
 
@@ -465,7 +466,7 @@ def _json_lines(data: bytes) -> list[dict]:
         except ValueError:
             continue
         if isinstance(record, dict):
-            records.append(record)
+            records.append(unwrap(record))
     return records
 
 

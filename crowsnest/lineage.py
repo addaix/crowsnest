@@ -71,6 +71,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
+from crowsnest.cloudevent import unwrap
 from crowsnest.hook import events_path as _events_path
 from crowsnest.jsonl import loads as _loads
 from crowsnest.paths import data_dir
@@ -1058,6 +1059,7 @@ def names_by_session_id(
                 continue
             if not isinstance(rec, dict):
                 continue
+            rec = unwrap(rec)
             session_id = str(rec.get("session_id") or "")
             name = str(rec.get("name") or "")
             if session_id and name and name != session_id[:8]:
