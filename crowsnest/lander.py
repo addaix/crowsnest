@@ -2792,9 +2792,11 @@ def tick(
         if result["landed"] and not dry_run:
             today = now.date().isoformat()
             counts = _read_state(folder).get("landed_today", {})
-            _update_state(
-                folder, landed_today={today: counts.get(today, 0) + len(result["landed"])}
-            )
+            counts = {today: counts.get(today, 0) + len(result["landed"])}
+            with contextlib.suppress(
+                OSError
+            ):  # a full disk costs a count, not the status
+                _update_state(folder, landed_today=counts)
         publish(state, waiting_on)
         if dry_run:
             result["dry_run"] = True
@@ -3207,6 +3209,11 @@ def _tick_locked(
         from crowsnest.gatehost import clear_leftovers, dflt_tmpdir
 
         clear_leftovers(dflt_tmpdir(repo))  # before room is asked for: it may be why not
+    if os.path.exists(os.path.join(worktree, ".git")):
+        # and what the last gate run left in the checkout, which mergeset clears only as
+        # the next one starts
+        with contextlib.suppress(LanderError):
+            git(worktree, "clean", "-fdq")
     full = room()
     if full:
         raise GateDeferred(full, "room on the disk")
@@ -3573,12 +3580,14 @@ def _tick_locked(
             landing = f"landing {count} change{'s' if count > 1 else ''}"
             publish("landing", landing)
             # it may run the gate again on a base that moved, for as long as a run may
+            usual_s = int(settings.interval_minutes * 60)
+            longest_s = int(run_deadline_s(settings) // STOPPED_AFTER) + 1
             unpaced = _around(
                 unpaced,
                 before=lambda: publish(
                     "landing",
                     landing,
-                    interval_s=int(run_deadline_s(settings) // STOPPED_AFTER) + 1,
+                    interval_s=max(usual_s, longest_s),
                 ),
                 after=lambda: publish("landing", landing),
             )

@@ -3640,21 +3640,89 @@ def test_a_batch_put_off_while_the_state_cannot_be_written_says_nothing_twice(
     assert status["state"] == "waiting"
 
 
-def test_a_recheck_while_landing_does_not_read_as_a_stopped_lander(world, tmp_path):
+@pytest.mark.parametrize("timeout", [120, 2])
+def test_a_recheck_while_landing_does_not_read_as_a_stopped_lander(
+    world, tmp_path, monkeypatch, timeout
+):
+    """Nor sooner than usual when the gate is quick."""
     forge = FakeForge(world)
     forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
     seen, ok = [], files_ok()
 
     def gate(worktree):
-        late = datetime.now(timezone.utc) + timedelta(hours=3)
-        (doc,) = read_all(queues_dir=tmp_path / "queues", now=late)
-        seen.append((doc["state"], doc["stopped"]))
+        (doc,) = read_all(queues_dir=tmp_path / "queues")
+        seen.append((doc["state"], queues.STOPPED_AFTER * doc["interval_s"]))
         return ok(worktree)
 
     gate.validator_fingerprint = "g"
     moving = _moving_main(world, {"c.txt": "hotfix\n"})
-    run_tick(world, forge, tmp_path, validate=gate, analyze=moving)
-    assert seen[-1] == ("landing", False)
+    after, real = [], forge.squash
+
+    def squash(number, **kwargs):  # the recheck is over: the usual time again
+        late = datetime.now(timezone.utc) + timedelta(hours=1)
+        (doc,) = read_all(queues_dir=tmp_path / "queues", now=late)
+        after.append((doc["state"], doc["stopped"]))
+        return real(number, **kwargs)
+
+    monkeypatch.setattr(forge, "squash", squash)
+    given = settings(world, timeout_minutes=timeout)
+    run_tick(world, forge, tmp_path, validate=gate, analyze=moving, settings=given)
+    late_s = {120: 3 * 3600, 2: 40 * 60}[timeout]
+    assert seen[-1][0] == "landing" and seen[-1][1] > late_s
+    assert after == [("landing", True)]
+
+
+def test_a_disk_that_fills_while_landing_leaves_a_status_and_a_reply(
+    world, tmp_path, monkeypatch
+):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    real = forge.squash
+
+    def full(*args, **kwargs):
+        raise OSError(28, "No space left on device")
+
+    def squash(number, **kwargs):
+        monkeypatch.setattr(lander, "_update_state", full)
+        monkeypatch.setattr(lander, "_append_run", full)
+        return real(number, **kwargs)
+
+    monkeypatch.setattr(forge, "squash", squash)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["landed"]] == ["#1"]
+    assert "**Landed**" in forge.said(1)
+    (status,) = read_all(queues_dir=tmp_path / "queues")
+    assert status["state"] == out["state"] != "landing"
+
+
+def test_what_a_gate_run_left_in_the_checkout_does_not_hold_the_queue_for_good(
+    world, tmp_path, monkeypatch
+):
+    """Its tests passed and left big files beside the code: the next change still lands."""
+    from crowsnest import gatehost
+
+    ok, left = files_ok(), []
+
+    def gate(worktree):
+        if (Path(worktree) / "a.txt").read_text() == "one\n":
+            left.append(Path(worktree) / "out" / "big.bin")
+            left[-1].parent.mkdir(exist_ok=True)
+            left[-1].write_text("x")
+        return ok(worktree)
+
+    gate.validator_fingerprint = "leaves"
+    monkeypatch.setattr(
+        gatehost,
+        "room_problem",
+        lambda *a, **kw: "the disk is full" if left and left[-1].exists() else "",
+    )
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    out, _ = run_tick(world, forge, tmp_path, validate=gate)
+    assert [x["id"] for x in out["landed"]] == ["#1"] and left
+    forge.add_pr(2, "f2", world.branch("f2", {"b.txt": "two\n"}))
+    out, _ = run_tick(world, forge, tmp_path, validate=gate)
+    assert [x["id"] for x in out["landed"]] == ["#2"], out
 
 
 def test_a_lander_that_dies_while_landing_reads_as_stopped_at_the_usual_time(
