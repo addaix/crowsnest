@@ -813,21 +813,48 @@ def test_a_file_full_of_labels_or_asks_costs_no_more_than_what_is_kept(
     assert len(found["asks"][0]["verdict"]["asks"]) == 20
 
 
-def test_a_file_of_short_lines_costs_no_more_than_its_first_thousand(monkeypatch):
-    """Each line is sanitised by itself: 160 KB of them took a minute."""
-    read = []
-    monkeypatch.setattr(
-        inboxes,
-        "publishable_lines",
-        lambda text, limit: read.append(len(text.splitlines())) or text,
-    )
+@pytest.mark.parametrize(
+    ("text", "most"), [("|a|\n" * 200, 1000), (("|" + "b|" * 1700 + "\n") * 4, 1000), ("| a1 " * 3000, 1000)]
+)  # fmt: skip
+def test_no_file_costs_more_than_so_many_lines_and_characters(monkeypatch, text, most):
+    """Every line and every cell is judged: a file under the size cap took a minute."""
+    lines, characters = [], []
+
+    def judged(value, limit):
+        lines.append(len(value.splitlines()))
+        characters.append(len(value))
+        return value
+
+    monkeypatch.setattr(inboxes, "publishable_lines", judged)
     first = {"session_id": "a", "status": "waiting", "verdict": {"reason": "one\ntwo"}}
-    many = {**first, "verdict": {"reason": "|a|\n" * 900, "asks": [{"text": "|a|\n" * 200}] * 20}}  # fmt: skip
+    many = {**first, "verdict": {"asks": [{"text": text}] * 20}}
     made = {"v": inboxes.VERSION, "made_at": AS_OF, "asks": [first, *[many] * 100]}
     found = inboxes.checked(made, machine="laptop")
-    assert sum(read) <= 1000 and len(found["asks"]) == 101
+    assert sum(lines) <= most and sum(characters) <= 300_000
     assert found["asks"][0]["verdict"]["reason"] == "one\ntwo"
-    assert "\n" not in found["asks"][-1]["verdict"]["reason"]
+    last = [a["text"] for a in found["asks"][-1]["verdict"]["asks"]]
+    assert len(found["asks"]) == 101 and set(last) == {inboxes._NOT_READ}
+    assert sum(lines) > most / 2 or sum(characters) > 150_000
+
+
+def test_what_is_past_the_first_lines_shows_no_secret():
+    """Read as one line, the two halves of a token would not be known for one."""
+    halves = "ghp_" + "a1B2c3D4e5F6" + "\n" + "g7H8i9J0k1L2m3N4o5P6q7R8"
+    long = {"session_id": "a", "status": "waiting", "verdict": {"reason": "x\n" * 995}}
+    ask = {**long, "verdict": {"reason": "one\ntwo\nthree\nfour\n" + halves}}
+    made = {"v": inboxes.VERSION, "made_at": AS_OF, "asks": [long, ask]}
+    shown = inboxes.checked(made, machine="laptop")["asks"][1]["verdict"]["reason"]
+    assert shown == inboxes._NOT_READ
+
+
+def test_a_text_that_fits_after_one_that_does_not_is_read(monkeypatch):
+    monkeypatch.setattr(inboxes, "publishable_lines", lambda text, limit: text)
+    first = {"session_id": "a", "status": "waiting", "verdict": {"reason": "one\ntwo"}}
+    many = {**first, "verdict": {"reason": "|a|\n" * 900}}
+    made = {"v": inboxes.VERSION, "made_at": AS_OF, "asks": [first, many, many, first]}
+    reasons = [a["verdict"]["reason"] for a in inboxes.checked(made, machine="laptop")["asks"]]  # fmt: skip
+    assert reasons[0] == "one\ntwo" and reasons[1].count("|a|") == 900
+    assert reasons[2:] == [inboxes._NOT_READ, "one\ntwo"]
 
 
 @pytest.mark.parametrize("ages", [(1, 2), (2, 1)])
@@ -838,6 +865,12 @@ def test_a_session_that_moved_to_another_machine_still_asks(monkeypatch, tmp_pat
     files = [snap("a", questions=[was], made=old), snap("b", rows=[row("s1", "Ship it?")], questions=[was], made=new)]  # fmt: skip
     data = drawn(monkeypatch, tmp_path, [], files, questions=[], cfg="[relations]\nmachine = 'server'\n")  # fmt: skip
     assert "Ship it?" in json.dumps(data)
+    # ... from this machine, which knows it by its old answers alone
+    data = drawn(monkeypatch, tmp_path, [], files[1:], questions=[was], cfg="[relations]\nmachine = 'server'\n")  # fmt: skip
+    assert "Ship it?" in json.dumps(data)
+    # ... and not while it runs here
+    data = drawn(monkeypatch, tmp_path, [row("s1", group="working")], files[1:], questions=[was], cfg="[relations]\nmachine = 'server'\n")  # fmt: skip
+    assert "Ship it?" not in json.dumps(data)
 
 
 def test_a_renamed_machine_that_no_longer_asks_silences_its_old_file(
@@ -885,11 +918,33 @@ def test_a_label_time_that_has_not_come_yet_does_not_beat_one_set_here(
     assert got["rows"][0]["labels"] == ["archive"] and got["unread"] == 0
     got = answers_of(monkeypatch, tmp_path, [theirs], store={})
     assert got["rows"][0]["labels"] == ["saved"]  # nothing here says otherwise
+    assert got["rows"][0]["labelled"] == inboxes._LONG_AGO  # a page shows no undated one
 
     mark = {"item": ITEM[2], "rev": "r", "said": "", "ids": ["saved"], "at": later}
     asks = snap(rows=[row("s1")], marks={"session:s1": mark})
     said = inboxes.spoken_for([], [asks], far=(), as_of=AS_OF)
-    assert said.found[0]["asks"][0]["mark"]["at"] == ""
+    assert said.found[0]["asks"][0]["mark"]["at"] == inboxes._LONG_AGO
+
+
+@pytest.mark.parametrize("minutes", [-1, 2])
+def test_a_label_set_while_its_file_was_made_counts(monkeypatch, tmp_path, minutes):
+    """``made_at`` is when a publish began, and its labels are read when it ends; a clock
+    may be a little ahead too."""
+    at = (NOW + timedelta(minutes=minutes)).isoformat()
+    theirs = snap(
+        questions=[question(1, "2026-01-01T01:00:00Z", session_id="s1")],
+        labels={ITEM[1]: {"ids": ["archive"], "rev": "r1", "at": at}},
+        made=NOW - timedelta(minutes=5),
+    )
+    earlier = (NOW - timedelta(minutes=30)).isoformat()
+    store = {ITEM[1]: {"id": ITEM[1], "updated_at": earlier, "ext": {"labels": {"ids": ["saved"], "at": earlier, "rev": "r1"}}}}  # fmt: skip
+    got = answers_of(monkeypatch, tmp_path, [theirs], store=store)
+    assert got["rows"][0]["labels"] == ["archive"] and got["unread"] == 0
+    later = (NOW - timedelta(seconds=30)).isoformat()
+    store[ITEM[1]]["ext"]["labels"]["at"] = later  # here later than there: this one counts
+    if minutes < 0:
+        got = answers_of(monkeypatch, tmp_path, [theirs], store=store)
+        assert got["rows"][0]["labels"] == ["saved"]
 
 
 def test_a_snapshot_in_any_script_is_about_as_large_as_its_text(tmp_path):

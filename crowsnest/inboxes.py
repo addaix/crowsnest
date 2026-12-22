@@ -122,9 +122,16 @@ _RAW_FACTOR = 8
 _MAX_IDS = 200
 _MAX_PARTS = 20
 
-#: How many lines of a file's asks are read as lines: each is sanitised by itself, which
-#: takes milliseconds. A text that comes after them is read as one line.
+#: How much of all the texts of a file's asks is read: every line and every character is
+#: judged, a few milliseconds a line and up to twenty microseconds a character.
 _MAX_LINES = 1000
+_MAX_CHARACTERS = 300_000
+
+#: What stands for a text that is past them.
+_NOT_READ = "[too long to be read here]"
+
+#: The time of a label whose own cannot be right: any other label is later.
+_LONG_AGO = "1970-01-01T00:00:00Z"
 
 
 def needs_owner(row: Mapping) -> bool:
@@ -233,17 +240,19 @@ def _words(value, limit: int) -> str:
 
 
 def _words_of_a_file() -> Callable[[object, int], str]:
-    """:func:`_words` for one file: past :data:`_MAX_LINES` lines in all, a text comes as
-    one line, so no arrangement of short lines costs the page more than that."""
-    left = _MAX_LINES
+    """:func:`_words` for one file: a text that does not fit in what is left of
+    :data:`_MAX_LINES` lines and :data:`_MAX_CHARACTERS` characters is not read, and says
+    so. It is never cut there, nor read as one line: a secret that a line break cut is only
+    seen in all its lines."""
+    lines_left, left = _MAX_LINES, _MAX_CHARACTERS
 
     def words(value, limit: int) -> str:
-        nonlocal left
+        nonlocal lines_left, left
         text = str(value or "")[: limit * _RAW_FACTOR]
         lines = len(text.splitlines())
-        if lines > left:
-            return _field(text, limit)
-        left -= lines
+        if lines > lines_left or len(text) > left:
+            return _NOT_READ
+        lines_left, left = lines_left - lines, left - len(text)
         return _words(text, limit)
 
     return words
@@ -597,6 +606,7 @@ def spoken_for(
         homes_of.setdefault(_session_id_of(each), set()).add(str(each.get("home") or ""))
     copies = {key for key, homes in homes_of.items() if homes <= set(far)}
     machine_of = {key: _text(min(homes_of[key])) for key in copies}
+    here = {_session_id_of(row) for row in rows}
     owner = dict(items or {})
 
     def mine_to_name(item: str, key: str) -> bool:
@@ -611,17 +621,21 @@ def spoken_for(
         def speaks(key: str, *, fresh=fresh) -> bool:
             return key not in homes_of or (fresh and key in copies)
 
+        def asks_there(key: str, *, fresh=fresh) -> bool:
+            # it ran here once and does not now, whatever is known of it from then
+            return speaks(key) or (fresh and key not in here)
+
         latest = min(now, _when(machine["made_at"]) or now)
         asks = []
         for ask in machine["asks"]:
             key = _session_id_of(ask)
-            if key in asking or (key in answering and not fresh) or not speaks(key):
+            if key in asking or (key in answering and not fresh) or not asks_there(key):
                 continue
             mark = ask["mark"]
             if mark and not mine_to_name(mark["item"], key):
                 mark = None
             if mark and mark.get("at"):
-                mark = {**mark, "at": _unless_later(mark["at"], latest)}
+                mark = {**mark, "at": _label_time(mark["at"], machine, now)}
             asking[key] = ask = {**ask, "mark": mark}
             asks.append(ask)
         answers = machine["answers"]
@@ -641,7 +655,7 @@ def spoken_for(
                     row = {**row, "id": ""}
                 times = {k: _by(row[k], latest) for k in ("asked", "answered") if row.get(k)}
                 if row.get("labelled"):
-                    times["labelled"] = _unless_later(row["labelled"], latest)
+                    times["labelled"] = _label_time(row["labelled"], machine, now)
                 listed.append({**row, **times})
             answers = {"rows": listed, "sessions": counts}
         kept[id(machine)] = {**machine, "asks": asks, "answers": answers}
@@ -680,10 +694,15 @@ def _by(at: str, latest: datetime) -> str:
     return latest.isoformat(timespec="seconds") if when and when > latest else at
 
 
-def _unless_later(at: str, latest: datetime) -> str:
-    """``at``, or ``""`` when it says something later than ``latest``: a label whose time
-    cannot be right gives way to one set here, whose time is known."""
-    return at if _by(at, latest) == at else ""
+def _label_time(at: str, machine: Mapping, now: datetime) -> str:
+    """When a label of a snapshot was set. A clock a little ahead is ``now`` (and a label
+    may be set while the snapshot is made, so after its ``made_at``); a time further ahead
+    cannot be right, and gives way to a label set here, whose time is known."""
+    when = _when(at)
+    if when is None or when <= now:
+        return at
+    ahead = (when - now).total_seconds() > _late_after(machine) * 60
+    return _LONG_AGO if ahead else now.isoformat(timespec="seconds")
 
 
 def elements(
