@@ -178,7 +178,9 @@ def _outside_fences(text: str) -> str:
 #: What a shipped line must name: ``owner/repo#4``, ``#4`` or a URL. "closed: not yet" ships
 #: nothing.
 _NAMES_WORK = re.compile(r"#\d+\b|https?://\S")
-_NOT_DONE = re.compile(r"(?:not|nothing|never)\b|no\s*[,.;:]", re.IGNORECASE)
+_NOT_DONE = re.compile(
+    r"(?:not|nothing|never)\b|no(?:\s*[,.;:]|\s+[-(\u2013\u2014])", re.IGNORECASE
+)
 
 
 def _labelled(text: str, labels: Iterable[str]) -> list[str]:
@@ -325,7 +327,8 @@ def from_mirrors(folder: str | Path, *, skip: Iterable[str] | None = None) -> So
                 continue
             try:
                 told = where / MIRROR_STAMP
-                stamp = {} if told.is_symlink() else json.loads(told.read_text("utf-8"))
+                plain = told.is_file() and not told.is_symlink()  # a pipe would hang
+                stamp = json.loads(told.read_text("utf-8")) if plain else {}
             except (OSError, ValueError, RecursionError):
                 stamp = {}
             stamp = stamp if isinstance(stamp, dict) else {}

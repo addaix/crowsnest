@@ -427,6 +427,7 @@ def test_a_line_that_starts_with_no_can_still_have_shipped(tmp_path):
     text = (
         "~~~\nclosed: o/r#1\n~~~\nnoissue: No more flicker, https://e.org/pull/9\n"
         "closed: No-op release fixed o/r#3\nclosed: No, o/r#4 is open\n"
+        "closed: no - o/r#5 is open\nclosed: no (o/r#6 is open)\n"
     )
     one, _ = _session(tmp_path, text)
     assert one["shipped"] == [
@@ -478,6 +479,14 @@ def test_a_long_line_is_cut_on_the_page_only(tmp_path):
     one, got = _session(tmp_path, f"closed: o/r#4 {'word ' * 200}end\n")
     assert one["shipped"][0].endswith("end")
     assert "word" in day.render(got) and "end" not in day.render(got).split("## ")[1]
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no pipes in folders here")
+def test_a_stamp_that_is_a_pipe_does_not_hang(tmp_path):
+    ledger(tmp_path / "m2")
+    os.mkfifo(tmp_path / "m2" / "_mirror.json")
+    got = day.collect(WINDOW, sources={"m": day.from_mirrors(tmp_path)})
+    assert [s["machine"] for s in got["sessions"]] == ["m2"]
 
 
 def test_a_mirror_folder_is_read_for_what_it_is(tmp_path):
