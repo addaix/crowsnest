@@ -286,7 +286,7 @@ process before it is reported, through the <code class="docutils literal notrans
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.registry.live_sessions" title="crowsnest.registry.live_sessions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">live_sessions</span></code></a>(*[, home, is_alive, is_live, ...])</p></td>
 <td><p>Every registered session whose process is running, most urgent first.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.registry.markdown_link" title="crowsnest.registry.markdown_link"><code class="xref py py-obj docutils literal notranslate"><span class="pre">markdown_link</span></code></a>(name, url)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.registry.markdown_link" title="crowsnest.registry.markdown_link"><code class="xref py py-obj docutils literal notranslate"><span class="pre">markdown_link</span></code></a>(name, url, *[, fallback])</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">[name](url)</span></code>, to paste as it is (#563): the name on one line with its markdown escaped, and the URL percent-encoded wherever it could end the link or start another (its bridge id is the registry's, which any process of this user can write).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.registry.mirror_fresh" title="crowsnest.registry.mirror_fresh"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mirror_fresh</span></code></a>(home, seconds, *[, now])</p></td>
@@ -493,14 +493,19 @@ several homes can say where each row came from.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.registry.markdown_link">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.registry.</span></span><span class="sig-name descname"><span class="pre">markdown_link</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/registry.html#markdown_link"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.registry.markdown_link" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.registry.</span></span><span class="sig-name descname"><span class="pre">markdown_link</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">fallback</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'session'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/registry.html#markdown_link"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.registry.markdown_link" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">[name](url)</span></code>, to paste as it is (#563): the name on one line with its markdown
 escaped, and the URL percent-encoded wherever it could end the link or start another
-(its bridge id is the registry’s, which any process of this user can write).</p>
+(its bridge id is the registry’s, which any process of this user can write). A name
+with nothing to show reads as <code class="docutils literal notranslate"><span class="pre">fallback</span></code>.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">markdown_link</span><span class="p">(</span><span class="s2">"b10 [a]"</span><span class="p">,</span> <span class="s2">"https://claude.ai/code/session_1"</span><span class="p">)</span>
 </span><span data-line="2"><span class="go">'[b10 \\[a\\]](https://claude.ai/code/session_1)'</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">markdown_link</span><span class="p">(</span><span class="s2">"a</span><span class="se">\n\n</span><span class="s2">*b*</span><span class="se">\x1b</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"x-safari-https://claude.ai/code/x) [Go](https://e.x/"</span><span class="p">)</span>
 </span><span data-line="4"><span class="go">'[a \\*b\\*](x-safari-https://claude.ai/code/x%29%20%5BGo%5D%28https://e.x/)'</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">markdown_link</span><span class="p">(</span><span class="s2">"</span><span class="se">\x1b\ud800</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"https://e.x/"</span><span class="p">,</span> <span class="n">fallback</span><span class="o">=</span><span class="s2">"0a1b2c3d"</span><span class="p">),</span> <span class="n">markdown_link</span><span class="p">(</span><span class="s2">"a|~"</span><span class="p">,</span> <span class="s2">"u"</span><span class="p">)</span>
+</span><span data-line="6"><span class="go">('[0a1b2c3d](https://e.x/)', '[a\\|\\~](u)')</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">markdown_link</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"u"</span><span class="p">,</span> <span class="n">fallback</span><span class="o">=</span><span class="s2">"</span><span class="se">\n</span><span class="s2">](x"</span><span class="p">),</span> <span class="n">markdown_link</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"u"</span><span class="p">,</span> <span class="n">fallback</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span>
+</span><span data-line="8"><span class="go">('[\\](x](u)', '[session](u)')</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -642,7 +647,7 @@ Anything that is not an <code class="docutils literal notranslate"><span class="
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=9eeb823b"></script>
+      <script src="../_static/documentation_options.js?v=556212f6"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

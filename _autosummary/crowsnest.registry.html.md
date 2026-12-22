@@ -36,7 +36,7 @@ process before it is reported, through the `is_alive` seam.
 |----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`fresh_within`](#crowsnest.registry.fresh_within)(seconds, \*[, now])                  | A liveness rule for a synced copy of another machine's home: alive while fresh.                                                                                                                                                                   |
 | [`live_sessions`](#crowsnest.registry.live_sessions)(\*[, home, is_alive, is_live, ...]) | Every registered session whose process is running, most urgent first.                                                                                                                                                                             |
-| [`markdown_link`](#crowsnest.registry.markdown_link)(name, url)                          | `[name](url)`, to paste as it is (#563): the name on one line with its markdown escaped, and the URL percent-encoded wherever it could end the link or start another (its bridge id is the registry's, which any process of this user can write). |
+| [`markdown_link`](#crowsnest.registry.markdown_link)(name, url, \*[, fallback])          | `[name](url)`, to paste as it is (#563): the name on one line with its markdown escaped, and the URL percent-encoded wherever it could end the link or start another (its bridge id is the registry's, which any process of this user can write). |
 | [`mirror_fresh`](#crowsnest.registry.mirror_fresh)(home, seconds, \*[, now])            | A liveness rule for a pushed mirror: every record is live while the mirror is fresh.                                                                                                                                                              |
 | [`pid_alive`](#crowsnest.registry.pid_alive)(pid)                                    | Is there a process with this pid? Signal 0, the portable minimum.                                                                                                                                                                                 |
 | [`project_slug`](#crowsnest.registry.project_slug)(cwd)                                 | The directory name Claude Code files a working directory's transcripts under.                                                                                                                                                                     |
@@ -176,17 +176,22 @@ several homes can say where each row came from.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`LiveSession`](#crowsnest.registry.LiveSession)]
 
-### crowsnest.registry.markdown_link(name, url)
+### crowsnest.registry.markdown_link(name, url, `*`, fallback='session')
 
 `[name](url)`, to paste as it is (#563): the name on one line with its markdown
 escaped, and the URL percent-encoded wherever it could end the link or start another
-(its bridge id is the registry’s, which any process of this user can write).
+(its bridge id is the registry’s, which any process of this user can write). A name
+with nothing to show reads as `fallback`.
 
 ```pycon
 >>> markdown_link("b10 [a]", "https://claude.ai/code/session_1")
 '[b10 \\[a\\]](https://claude.ai/code/session_1)'
 >>> markdown_link("a\n\n*b*\x1b", "x-safari-https://claude.ai/code/x) [Go](https://e.x/")
 '[a \\*b\\*](x-safari-https://claude.ai/code/x%29%20%5BGo%5D%28https://e.x/)'
+>>> markdown_link("\x1b\ud800", "https://e.x/", fallback="0a1b2c3d"), markdown_link("a|~", "u")
+('[0a1b2c3d](https://e.x/)', '[a\\|\\~](u)')
+>>> markdown_link("", "u", fallback="\n](x"), markdown_link("", "u", fallback="")
+('[\\](x](u)', '[session](u)')
 ```
 
 * **Return type:**
