@@ -302,3 +302,225 @@ def test_two_keep_ticks_at_once_restart_once(tmp_path):
             restart=lambda n: pytest.fail("restarted beside a tick still restarting"),
         )
     assert out["action"] == "busy"
+
+
+# ---------------------------------------------------------------------- the login (#718)
+
+
+def _login(ok, why="", method="none"):
+    return lambda: {"ok": ok, "method": method, "why": why}
+
+
+def test_nothing_is_started_on_an_account_that_is_not_logged_in():
+    f = Fake()
+    out_of_login = _login(False, "Claude Code is not logged in: run `claude auth login`")
+    actions = [
+        f.tick(T0 + timedelta(minutes=m), login=out_of_login)["action"]
+        for m in range(180)
+    ]
+    assert set(actions) == {"no_login"} and f.restarts == 0
+    assert f.pushes == ["cn-mac is down: not logged in"]  # one push in three hours
+    [doc] = keep.down(f.store)
+    assert "claude auth login" in keep.line(doc) and not doc.get("tries")
+
+    back = f.tick(T0 + timedelta(minutes=181), login=_login(True))
+    assert back["action"] == "restarted" and "no_login" not in back
+    f.tick(T0 + timedelta(minutes=200), login=_login(True))
+    assert f.pushes[-1] == "cn-mac is running again"
+    assert "told_login" not in f.store["cn-mac"]
+
+
+def test_a_push_about_the_login_that_failed_is_tried_again():
+    f, sent = Fake(), []
+    for minute, works in enumerate((False, True, True)):
+        keep.tick(
+            "cn-mac",
+            live=f.live,
+            restart=f.restart,
+            notify=lambda t, b, works=works: sent.append(works) or works,
+            login=_login(False, "log in"),
+            store=f.store,
+            now=T0 + timedelta(minutes=minute),
+        )
+    assert sent == [False, True]
+
+
+@pytest.mark.parametrize("answer", [_login(None, "no answer"), dict])
+def test_an_unknown_login_never_keeps_a_session_down(answer):
+    f = Fake()
+    assert f.tick(T0, login=answer)["action"] == "restarted"
+
+
+def test_the_login_is_asked_only_before_a_try():
+    asked = []
+
+    def login():
+        asked.append(1)
+        return {"ok": True, "why": "", "method": "claude.ai"}
+
+    f = Fake(up=True)
+    f.tick(T0, login=login)
+    assert asked == []
+    f.up, f.works = False, False
+    f.tick(T0 + timedelta(minutes=1), login=login)
+    f.tick(T0 + timedelta(minutes=1, seconds=10), login=login)  # backing off
+    assert asked == [1]
+
+
+def test_a_token_login_starts_the_session_and_says_what_it_cannot_do():
+    from crowsnest.login import TOKEN_ONLY
+
+    f = Fake()
+    out = f.tick(T0, login=_login(True, TOKEN_ONLY, "oauth_token"))
+    assert out["action"] == "restarted" and "Remote Control" in out["warning"]
+
+
+def test_only_news_is_worth_a_line():
+    f = Fake(up=True)
+    assert f.tick(T0)["news"] is False
+    f.up = False
+    out = _login(False, "log in")
+    news = [f.tick(T0 + timedelta(minutes=m), login=out)["news"] for m in range(1, 63)]
+    assert news[0] and news[60] and sum(news) == 2  # once an hour
+
+
+# ---------------------------------------------------------- what Claude Code answers
+
+
+def _claude(tmp_path, monkeypatch, body):
+    fake = tmp_path / "claude"
+    fake.write_text(f"#!/bin/sh\n{body}\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("CROWSNEST_CLAUDE_BIN", str(fake))
+
+
+def _status(logged_in, method):
+    return f'echo \'{{"loggedIn": {logged_in}, "authMethod": "{method}"}}\''
+
+
+posix = pytest.mark.skipif(
+    __import__("os").name == "nt", reason="a shell script stands in for claude"
+)
+
+
+@posix
+@pytest.mark.parametrize(
+    "body, ok, why",
+    [
+        (_status("true", "claude.ai"), True, ""),
+        (_status("true", "oauth_token"), True, "Remote Control needs a full"),
+        (_status("false", "none") + "; exit 1", False, "run `claude auth login`"),
+        ("echo 'error: unknown command auth'; exit 1", None, "no answer"),
+        ("exit 3", None, "no answer"),
+        ("echo '[]'", None, "no answer"),
+    ],
+)
+def test_the_login_is_what_claude_code_says(tmp_path, monkeypatch, body, ok, why):
+    from crowsnest.login import login_status
+
+    _claude(tmp_path, monkeypatch, body)
+    got = login_status(env_of=lambda *, home: ({"PATH": "/usr/bin:/bin"}, True))
+    assert got["ok"] is ok and why in got["why"]
+
+
+@posix
+def test_no_is_believed_only_where_the_environment_is_known(tmp_path, monkeypatch):
+    from crowsnest.login import login_status
+
+    _claude(tmp_path, monkeypatch, _status("false", "none"))
+    env = {"PATH": "/usr/bin:/bin"}
+    assert login_status(env_of=lambda *, home: (env, False))["ok"] is None
+
+
+def test_the_token_is_the_tmux_servers_not_this_process(monkeypatch):
+    """A scheduler loads no shell rc; the running tmux server's sessions have the token."""
+    import sys
+
+    from crowsnest.login import session_env
+
+    spawning = sys.modules["crowsnest.spawn"]
+    monkeypatch.setattr(
+        spawning, "default_spawner", lambda: (spawning._tmux_spawner, "tmux")
+    )
+
+    def server(stdout, code=0):
+        return lambda argv, **kw: SimpleNamespace(returncode=code, stdout=stdout)
+
+    name = "CLAUDE_CODE_OAUTH_TOKEN"
+    monkeypatch.delenv(name, raising=False)
+    env, known = session_env(run=server(f"PATH=/bin\n{name}=t=1\n-GONE\n"))
+    assert known and env[name] == "t=1"
+    monkeypatch.setenv(name, "mine")
+    assert name not in session_env(run=server("PATH=/bin\n"))[0]
+    assert session_env(run=server("", 1))[0][name] == "mine"  # it starts the server
+
+
+# ------------------------------------------------------------------- the config file
+
+
+def test_a_keeper_takes_what_it_starts_from_the_config_file(tmp_path, monkeypatch):
+    brief, cfg = tmp_path / "brief.md", tmp_path / "config.toml"
+    brief.write_text("THE BRIEF")
+    cfg.write_text(
+        f"[keep.lookout]\ncwd = '{tmp_path}'\nprompt_file = '{brief}'\nmodel = 'sonnet'\n"
+    )
+    seen = {}
+    monkeypatch.setattr(
+        tools,
+        "revive",
+        lambda name, **kw: seen.update(kw) or {"action": "fresh", "pid": 3},
+    )
+    given = {
+        "config": cfg,
+        "store": keep.dflt_store(tmp_path / "keep"),
+        "live": lambda n: None,
+        "notify": lambda t, b: True,
+        "set_aside": lambda n: "",
+        "login": _login(True),
+    }
+    assert tools.keep("lookout", **given)["action"] == "restarted"
+    assert (seen["cwd"], seen["prompt"], seen["model"]) == (
+        str(tmp_path),
+        "THE BRIEF",
+        "sonnet",
+    )
+    with pytest.raises(ValueError, match=r"\[keep.other\]"):
+        tools.keep("other", **given)
+
+
+def test_a_mistake_in_the_file_never_stops_a_keeper_told_enough(tmp_path, monkeypatch):
+    from crowsnest.config import keep_settings
+
+    cfg = tmp_path / "config.toml"
+    cfg.write_text("[keep.lookout]\nfolder = 'x'\n")
+    with pytest.raises(ValueError, match="has no folder"):
+        keep_settings("lookout", path=cfg)
+    assert keep_settings("other", path=cfg) == keep_settings("x", path=tmp_path / "no")
+    monkeypatch.setattr(tools, "revive", lambda name, **kw: {"action": "fresh", "pid": 3})
+    given = {
+        "config": cfg,
+        "store": keep.dflt_store(tmp_path / "keep"),
+        "live": lambda n: None,
+        "notify": lambda t, b: True,
+        "set_aside": lambda n: "",
+        "login": _login(True),
+    }
+    assert tools.keep("lookout", cwd=str(tmp_path), **given)["action"] == "restarted"
+    with pytest.raises(ValueError, match="has no folder"):
+        tools.keep("lookout", **given)
+
+
+def test_quiet_prints_only_news(monkeypatch, capsys):
+    """Through the command itself: an empty log, not one of empty lines."""
+    from crowsnest import __main__ as cli
+
+    out = {"name": "a", "action": "alive", "news": False, "pid": 1}
+    monkeypatch.setattr(cli.tools, "keep", lambda name, **kw: out)
+
+    def said(*argv):
+        cli.main(["keep", "a", *argv])
+        return capsys.readouterr().out
+
+    assert said("--quiet") == "" and "alive" in said()
+    out |= {"action": "no_login", "news": True, "no_login": "log in"}
+    assert "log in" in said("--quiet")

@@ -3947,8 +3947,9 @@ def keep(
     off: bool = False,
     on: bool = False,
     reset: bool = False,
+    quiet: bool = False,
     json: bool = False,
-) -> str:
+) -> str | None:
     """Keep the session NAME running on this machine: one supervisor tick (#561).
 
     For a scheduler, every minute or few (`whenthen add`, cron). Cheap when all is well:
@@ -3962,6 +3963,12 @@ def keep(
     leftover tmux session of that name with no claude in it is renamed aside, never
     killed. `--off` stops keeping it (a session closed on purpose), `--on` resumes.
     `--rewatch` also makes sure a running lookout's `crowsnest watch` runs (`rewatch`).
+    Before a restart it asks `claude auth status`, as the new session would be: not logged
+    in, nothing is started, one push says so, and it comes back after the login.
+    `--quiet` prints only what is news (a restart, a failure, no login), the same thing at
+    most once an hour, so that an empty log means the session is running.
+    The flags can live in the config file instead, as `[keep.NAME]` with `cwd`,
+    `prompt_file`, `model`, `home` and `rewatch`.
     The crowsnest page says plainly while a kept session is not running.
     """
     if prompt_file:
@@ -3979,6 +3986,8 @@ def keep(
     )
     if json:
         return _json.dumps(out, indent=2)
+    if quiet and not out.get("news", out["action"] != "busy"):
+        return None  # not "": that prints an empty line
     from crowsnest import keep as _keep
 
     if out["action"] in ("alive", "off", "on", "reset"):
@@ -3989,7 +3998,8 @@ def keep(
             line += f"; watch: {out['rewatch']['action']}"
         return line
     if out["action"] == "restarted":
-        return f"{name}: restarted ({out.get('restarted')}), pid {out.get('pid')}"
+        warned = f". Note: {out['warning']}" if out.get("warning") else ""
+        return f"{name}: restarted ({out.get('restarted')}), pid {out.get('pid')}{warned}"
     if out["action"] == "busy":
         return f"{name}: another keep tick is restarting it"
     return f"{name}: {out['action']}. {_keep.line(out)}" + (

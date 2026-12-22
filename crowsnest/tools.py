@@ -4824,6 +4824,7 @@ def keep(
     restart: Callable[[str], dict] | None = None,
     notify: Callable[[str, str], Any] | None = None,
     set_aside: Callable[[str], str] | None = None,
+    login: Callable[[], dict] | None = None,
 ) -> dict:
     """Keep the session ``name`` running here: one supervisor tick (:mod:`crowsnest.keep`).
 
@@ -4835,9 +4836,14 @@ def keep(
     keeping it (closed on purpose), ``on`` starts again. Returns the kept document with
     ``action``; ``rewatch`` holds :func:`rewatch`'s answer when asked.
 
-    ``live``, ``restart``, ``notify`` and ``set_aside`` are :func:`crowsnest.keep.tick`'s
-    seams; their defaults read this machine's registry, call :func:`revive`, push to
-    ``[guard] notify`` and rename a leftover tmux pane aside.
+    What is not given is read from ``[keep.NAME]`` in the config file
+    (:func:`crowsnest.config.keep_settings`), so a scheduler's line can be ``crowsnest
+    keep NAME`` alone.
+
+    ``live``, ``restart``, ``notify``, ``set_aside`` and ``login`` are
+    :func:`crowsnest.keep.tick`'s seams; their defaults read this machine's registry, call
+    :func:`revive`, push to ``[guard] notify``, rename a leftover tmux pane aside and ask
+    ``claude auth status`` (with a ``restart`` of the caller's own: nothing is asked).
     """
     from crowsnest import guard
     from crowsnest import keep as _keep
@@ -4849,10 +4855,32 @@ def keep(
     if off or on or reset:
         doc = _keep.switch(name, on=not off, store=store, now=now)
         return {**doc, "action": "off" if off else "reset" if reset else "on"}
+    from crowsnest.config import KeepSettings, keep_settings
+
+    try:
+        said = keep_settings(name, path=config)
+    except ValueError:
+        if not cwd:
+            raise
+        said = KeepSettings()  # a mistake in the file never stops a keeper told enough
+    cwd = os.path.expanduser(cwd or said.cwd)
+    model, home = model or said.model or None, home or said.home or None
+    rewatch_too = rewatch_too or said.rewatch
+    if not prompt and said.prompt_file and restart is None:
+        prompt = Path(said.prompt_file).expanduser().read_text(encoding="utf-8")
     if restart is None and not cwd:
         # A fresh start (nothing to resume) in the home folder, with no brief, would be a
         # blank session under the kept name, which the keeper then reports as running.
-        raise ValueError("keep needs cwd: the folder a fresh start of it would run in")
+        raise ValueError(
+            "keep needs cwd: the folder a fresh start of it would run in (--cwd, or cwd "
+            f"in [keep.{name}] in the config file)"
+        )
+    if login is None and restart is None:
+        from crowsnest.login import login_status
+
+        def login() -> dict:
+            return login_status(home=home, config=config)
+
     home = guard.scoped_home(home, config=config) if home else home
 
     def live_now(n: str):
@@ -4886,6 +4914,7 @@ def keep(
             set_aside,
             store,
             now,
+            login=login,
             cwd=cwd,
             prompt=prompt,
             model=model,
@@ -4908,6 +4937,7 @@ def _keep_tick(
     store,
     now,
     *,
+    login,
     cwd,
     prompt,
     model,
@@ -4933,6 +4963,7 @@ def _keep_tick(
         ),
         notify=notify or push,
         set_aside=set_aside or _keep.set_aside_pane,
+        login=login,
         store=store,
         now=now,
     )
