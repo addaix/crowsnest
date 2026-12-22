@@ -27,8 +27,11 @@ optionally, ``runs``) functions
 
 from __future__ import annotations
 
+import os
 import re
 import shlex
+import shutil
+import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePath
@@ -98,6 +101,69 @@ def crowsnest_args(argv: Sequence[str]) -> list[str] | None:
     if argv and PurePath(argv[0]).stem.lower() == "crowsnest":
         return argv[1:]
     return None
+
+
+def why_it_may_move(program: str) -> str:
+    """Why the file ``program`` may be gone one day (``""``: no reason seen): it is in the
+    temporary folder, a git worktree or a virtual environment, each removed as a whole
+    once its work is done.
+
+    >>> why_it_may_move("/w/worktrees/a/bin/crowsnest")
+    'a git worktree'
+    >>> why_it_may_move("/usr/local/bin/crowsnest")
+    ''
+    """
+    path = Path(program)
+    if path.is_relative_to(tempfile.gettempdir()):
+        return "the temporary folder"
+    if {"worktrees", ".worktrees"} & set(path.parts):
+        return "a git worktree"
+    if (path.parent.parent / "pyvenv.cfg").is_file():
+        return "a virtual environment"
+    return ""
+
+
+def lasting_program(name: str = "crowsnest", *, path: str | None = None) -> str:
+    """The ``name`` a job made now should run for months: the first on ``path`` (default:
+    ``PATH``, then ``~/.local/bin``, where ``uv tool`` and pipx put commands) that
+    :func:`why_it_may_move` has nothing against, else the first at all, else ``name``.
+
+    whenthen keeps the absolute path of the program a job runs, so a job added from a
+    worktree's own environment stopped at every tick once that was removed (#373).
+    """
+    if path is None:
+        home = os.path.expanduser(os.path.join("~", ".local", "bin"))
+        path = os.pathsep.join([os.environ.get("PATH", os.defpath), home])
+    found = [
+        program
+        for folder in path.split(os.pathsep)
+        if folder and (program := shutil.which(name, path=folder))
+    ]
+    steady = (program for program in found if not why_it_may_move(program))
+    return next(steady, found[0] if found else name)
+
+
+def job_notes(program: str, scheduler) -> list[str]:
+    """What the person adding a job should know of its failures: that ``program`` may
+    move, and that nothing would report it. whenthen reports a job that fails several
+    runs in a row (a refused tick and its retries are one run), to the one command set
+    with ``whenthen on-failure``; with none set, only a look finds out."""
+    notes = []
+    if why := why_it_may_move(program):
+        notes.append(
+            f"each run starts {program}, which is in {why}: once that is removed, "
+            "every run fails"
+        )
+    try:
+        silent = not scheduler.on_failure().get("set")
+    except Exception:  # noqa: BLE001 -- a scheduler that cannot say: no note
+        silent = False
+    if silent:
+        notes.append(
+            "nothing reports it if its runs keep failing: `whenthen on-failure "
+            "--command ...` sets who is told, once for every job"
+        )
+    return notes
 
 
 def job_rows(
@@ -484,7 +550,9 @@ def add(
     watch of the same name, never another session's (:func:`_check_not_anothers`);
     ``dry_run`` checks and stores nothing. A refused tick (exit 2, nothing sent) is
     retried within its period (:data:`TICK_RETRIES`, :func:`retry_after` apart); any other
-    failure is not, since the message may have gone (:data:`TICK_RETRY_ON`).
+    failure is not, since the message may have gone (:data:`TICK_RETRY_ON`). ``binary`` is
+    the program each tick runs (:func:`lasting_program` finds one that stays); the answer's
+    ``warnings`` also carry :func:`job_notes`.
     """
     from crowsnest.switchboard import MAX_TEXT
 
@@ -513,7 +581,8 @@ def add(
         replace=replace,
         dry_run=dry_run,
     )
-    return {**out, "name": name, "session": session}
+    warnings = [*(out.get("warnings") or []), *job_notes(binary, sched)]
+    return {**out, "name": name, "session": session, "warnings": warnings}
 
 
 def remove(name: str, *, scheduler=None) -> dict:

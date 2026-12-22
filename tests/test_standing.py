@@ -507,3 +507,56 @@ def test_replace_refuses_the_same_name_in_another_home():
     standing.add("lookout", "d", every="2h", replace=True, scheduler=sched)  # unpinned
     (job,) = sched.jobs.values()
     assert job["task"]["argv"][-1] == "--text=d"
+
+
+def _program(folder, name="crowsnest"):
+    folder.mkdir(parents=True)
+    import os
+
+    path = folder / (f"{name}.exe" if os.name == "nt" else name)
+    path.write_text("#!/bin/sh\n", encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def test_a_job_runs_a_program_that_stays(tmp_path, monkeypatch):
+    """#373: a watch added from a worktree's environment died with the worktree."""
+    import os
+
+    monkeypatch.setattr(standing.tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
+    in_tmp = _program(tmp_path / "tmp" / "bin")
+    in_tree = _program(tmp_path / "worktrees" / "a" / "bin")
+    in_venv = _program(tmp_path / "repo" / ".venv" / "bin")
+    (tmp_path / "repo" / ".venv" / "pyvenv.cfg").write_text("", encoding="utf-8")
+    steady = _program(tmp_path / "local" / "bin")
+
+    def pick(*programs):
+        path = os.pathsep.join(str(p.parent) for p in programs)
+        return standing.lasting_program(path=path)
+
+    assert pick(in_tmp, in_tree, in_venv, steady) == str(steady)
+    assert pick(in_tree, in_venv) == str(in_tree)  # nothing better: said, not refused
+    assert standing.lasting_program(path=str(tmp_path)) == "crowsnest"
+    for program, why in (
+        (in_tmp, "temporary"),
+        (in_tree, "worktree"),
+        (in_venv, "virtual environment"),
+    ):
+        (note,) = standing.job_notes(str(program), FakeScheduler())
+        assert why in note and str(program) in note
+    assert standing.job_notes(str(steady), FakeScheduler()) == []
+
+
+def test_adding_a_watch_says_when_nobody_would_hear_of_its_failures():
+    class Telling(FakeScheduler):
+        told = False
+
+        def on_failure(self):
+            return {"set": self.told}
+
+    sched = Telling()
+    out = standing.add("cn", "scan", every="2h", scheduler=sched)
+    assert ["on-failure" in w for w in out["warnings"]] == [True]
+    sched.told = True
+    out = standing.add("cn", "scan", every="2h", replace=True, scheduler=sched)
+    assert out["warnings"] == []

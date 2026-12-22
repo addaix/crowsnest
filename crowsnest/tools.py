@@ -5780,6 +5780,7 @@ def schedule_add(
     from crowsnest.account import account_home
     from crowsnest.guard import app_server_gate
     from crowsnest.spawn import pick_permission_mode, trusted
+    from crowsnest.standing import lasting_program
 
     folder = Path(cwd).expanduser()
     if not folder.is_dir():
@@ -5831,6 +5832,7 @@ def schedule_add(
         replace=replace,
         dry_run=dry_run,
         scheduler=scheduler,
+        binary=lasting_program(),
     )
 
 
@@ -5893,6 +5895,7 @@ def standing_add(
         replace=replace,
         dry_run=dry_run,
         scheduler=scheduler,
+        binary=standing.lasting_program(),
     )
 
 
