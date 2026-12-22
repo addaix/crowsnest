@@ -139,7 +139,7 @@ SSOT is `crowsnest.__main__.spawn`: every keyword-only parameter of it that is n
 not import the CLI, and kept honest by
 `test_spawn_value_flags_matches_the_cli` rather than by hope.
 
-### *class* crowsnest.lineage.SpawnEdge(child, parent, at='', source='event', confidence='recorded', child_session_id='', parent_session_id='')
+### *class* crowsnest.lineage.SpawnEdge(child, parent, at='', source='event', confidence='recorded', child_session_id='', parent_session_id='', parent_pid=0)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -160,6 +160,11 @@ JSON-ready form.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+#### parent_pid *: [int](https://docs.python.org/3/builtins/functions.html#int)* *= 0*
+
+The parent’s process, which a `/clear` keeps while its session id changes; 0
+when the source did not know it. Not part of [`as_dict()`](#crowsnest.lineage.SpawnEdge.as_dict).
 
 #### *property* rank *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 
