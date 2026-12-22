@@ -65,6 +65,7 @@ from collections.abc import (
     Sequence,
 )
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -208,8 +209,9 @@ def session_cap(settings: GuardSettings, mem: Mapping[str, int]) -> int | None:
 
 def _is_claude(argv: Sequence[bytes]) -> bool:
     """Is this command line Claude Code: a ``claude`` binary (or one under a ``claude``
-    folder, as its versioned installs are), or node/bun running Claude Code's script?
-    A hook script under ``~/.claude/`` run by a shell is not."""
+    folder, as its versioned installs are), or node/bun running Claude Code's script (its
+    package's, or a file named ``claude``)? A hook script under ``~/.claude/`` run by a
+    shell is not, nor another program's whose path only mentions claude (#590)."""
     if not argv or not argv[0]:
         return False
     first = Path(argv[0].decode(errors="replace"))
@@ -217,8 +219,48 @@ def _is_claude(argv: Sequence[bytes]) -> bool:
         return True
     if first.name not in ("node", "bun"):
         return False
-    script = next((a for a in argv[1:] if a and not a.startswith(b"-")), b"")
-    return b"claude" in script  # the script, after any flags (node --no-warnings cli.js)
+    script = Path(_script_run(argv[1:]).decode(errors="replace"))
+    folders = script.parts
+    return (
+        script.stem == "claude"
+        or any(_CLAUDE_FOLDER.fullmatch(p) for p in folders)
+        or any(
+            scope == "@anthropic-ai" and package.startswith("claude")
+            for scope, package in pairwise(folders)
+        )
+    )
+
+
+#: The folders Claude Code's own script is installed under: with a version after the name,
+#: or a store's hash before it. Not any name that begins so (``claude-web-terminal``).
+_CLAUDE_FOLDER = re.compile(
+    r"([0-9a-z]{32}-)?claude(-code)?([-@](\d.*|latest|next|stable))?"
+)
+
+#: The flags of node and bun that take the next word as their value.
+_VALUE_FLAGS = frozenset(
+    b"-r --require --import --loader --experimental-loader -C --conditions "
+    b"--env-file --env-file-if-exists --title --input-type --preload --cwd --config -c "
+    b"--disable-warning --redirect-warnings --diagnostic-dir --report-directory "
+    b"--icu-data-dir --trace-event-categories".split()
+)
+
+#: The flags that run the text given to them: there is no script then.
+_EVAL_FLAGS = frozenset(b"-e --eval -p --print -pe".split())
+
+
+def _script_run(words: Sequence[bytes]) -> bytes:
+    """The script a node or bun command line runs (``words``: what follows the runtime),
+    past its flags and their values; ``b""`` when it runs none."""
+    rest = iter(words)
+    for word in rest:
+        if word in _EVAL_FLAGS:
+            return b""
+        if word in _VALUE_FLAGS:
+            next(rest, None)
+        elif word and not word.startswith(b"-") and word not in (b"run", b"x"):
+            return word
+    return b""
 
 
 def claude_alive(pid: int, *, proc: Path | None = None) -> bool:
@@ -1426,10 +1468,10 @@ def _check_name(check: Callable) -> str:
     """A check's name for a reason or a stage; a partial or a callable object has none
     of its own, so its type's (#558 review)."""
     try:
-        name = getattr(check, "__name__", None) or type(check).__name__
+        name = str(getattr(check, "__name__", None) or type(check).__name__)
+        return name.removeprefix("check_")
     except Exception:  # noqa: BLE001 -- a check object whose attributes raise
-        name = type(check).__name__
-    return name.removeprefix("check_")
+        return str(type(check).__name__)
 
 
 def _reasons(

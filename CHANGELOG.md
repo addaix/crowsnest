@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.414] - 2026-12-22
+
+- find: look an item up from the terminal, and a link to any one item ([#745](https://github.com/addaix/crowsnest/pull/745))
+
 ## [0.0.413] - 2026-12-22
 
 - lander: why the check of a rebased batch stays a single gate run ([#741](https://github.com/addaix/crowsnest/pull/741))
@@ -237,6 +241,10 @@ Newest first. The version is bumped by CI on every merge to `main`, so one merge
 ## [0.0.355] - 2026-12-14
 
 - guard: skip folders that hold other apps' data before running git ([#636](https://github.com/addaix/crowsnest/pull/636))
+
+## 0.0.30 to 0.0.354 (2026-09-12 to 2026-12-13)
+
+- No entries were kept for these releases. Each is one merged pull request: read `git log --oneline` between the two dates, or the [merged pull requests](https://github.com/addaix/crowsnest/pulls?q=is%3Apr+is%3Amerged). From 0.0.355 on, the release writes the entry itself.
 
 ## 0.0.29 (2026-09-09)
 
