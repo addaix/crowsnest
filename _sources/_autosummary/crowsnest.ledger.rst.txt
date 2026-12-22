@@ -24,6 +24,7 @@ crowsnest.ledger
       ledger_path
       list_ledgers
       read_ledger
+      read_ledger_file
       record_session
       safe_name
       session_entries

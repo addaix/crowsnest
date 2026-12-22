@@ -87,6 +87,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.configset.html">crowsnest.configset</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.day.html">crowsnest.day</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.digest.html">crowsnest.digest</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.diskio.html">crowsnest.diskio</a></li>
@@ -190,6 +191,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.ledger.ledger_path"><code class="docutils literal notranslate"><span class="pre">ledger_path()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger.list_ledgers"><code class="docutils literal notranslate"><span class="pre">list_ledgers()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger.read_ledger"><code class="docutils literal notranslate"><span class="pre">read_ledger()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ledger.read_ledger_file"><code class="docutils literal notranslate"><span class="pre">read_ledger_file()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger.record_session"><code class="docutils literal notranslate"><span class="pre">record_session()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger.safe_name"><code class="docutils literal notranslate"><span class="pre">safe_name()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ledger.session_entries"><code class="docutils literal notranslate"><span class="pre">session_entries()</span></code></a></li>
@@ -331,22 +333,25 @@ somewhere else.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.read_ledger" title="crowsnest.ledger.read_ledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_ledger</span></code></a>(name, *[, ledger_dir])</p></td>
 <td><p>One session's ledger as a JSON-able dict; a shaped empty one when there is none.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.record_session" title="crowsnest.ledger.record_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">record_session</span></code></a>(name, session_id, *[, home, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.read_ledger_file" title="crowsnest.ledger.read_ledger_file"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_ledger_file</span></code></a>(path, *[, name])</p></td>
+<td><p><a class="reference internal" href="#crowsnest.ledger.read_ledger" title="crowsnest.ledger.read_ledger"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_ledger()</span></code></a> for a file already found: this very path is read, whatever it is called.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.record_session" title="crowsnest.ledger.record_session"><code class="xref py py-obj docutils literal notranslate"><span class="pre">record_session</span></code></a>(name, session_id, *[, home, ...])</p></td>
 <td><p>Append <code class="docutils literal notranslate"><span class="pre">session_id</span></code> to the ledger's <code class="docutils literal notranslate"><span class="pre">sessions</span></code> unless it is already there.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.safe_name" title="crowsnest.ledger.safe_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">safe_name</span></code></a>(name)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.safe_name" title="crowsnest.ledger.safe_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">safe_name</span></code></a>(name)</p></td>
 <td><p>A session name as a file stem: anything outside <code class="docutils literal notranslate"><span class="pre">[A-Za-z0-9._-]</span></code> becomes a dash.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.session_entries" title="crowsnest.ledger.session_entries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_entries</span></code></a>(value)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.session_entries" title="crowsnest.ledger.session_entries"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_entries</span></code></a>(value)</p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">sessions</span></code> field's entries as <code class="docutils literal notranslate"><span class="pre">{id,</span> <span class="pre">home,</span> <span class="pre">name,</span> <span class="pre">first_seen}</span></code> dicts.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.split_stamp" title="crowsnest.ledger.split_stamp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_stamp</span></code></a>(value)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.split_stamp" title="crowsnest.ledger.split_stamp"><code class="xref py py-obj docutils literal notranslate"><span class="pre">split_stamp</span></code></a>(value)</p></td>
 <td><p>A stamped value back into <code class="docutils literal notranslate"><span class="pre">(when,</span> <span class="pre">what)</span></code>; <code class="docutils literal notranslate"><span class="pre">('',</span> <span class="pre">value)</span></code> when it carries no time.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.stamped" title="crowsnest.ledger.stamped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stamped</span></code></a>(text[, at])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.stamped" title="crowsnest.ledger.stamped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">stamped</span></code></a>(text[, at])</p></td>
 <td><p>A one-line field value carrying its time: <code class="docutils literal notranslate"><span class="pre">&lt;when&gt;</span> <span class="pre">·</span> <span class="pre">&lt;what&gt;</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.ledger.update_ledger" title="crowsnest.ledger.update_ledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_ledger</span></code></a>(name, *[, ledger_dir, restamp])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ledger.update_ledger" title="crowsnest.ledger.update_ledger"><code class="xref py py-obj docutils literal notranslate"><span class="pre">update_ledger</span></code></a>(name, *[, ledger_dir, restamp])</p></td>
 <td><p>Rewrite the named fields of one ledger and leave every other byte of it alone.</p></td>
 </tr>
 </tbody>
@@ -484,6 +489,18 @@ and reads only the ledgers that matter.</p>
 <p><code class="docutils literal notranslate"><span class="pre">fields</span></code> always carries all of <a class="reference internal" href="#crowsnest.ledger.FIELDS" title="crowsnest.ledger.FIELDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">FIELDS</span></code></a>, missing ones as <code class="docutils literal notranslate"><span class="pre">''</span></code>, so a caller
 never has to test for a key. <code class="docutils literal notranslate"><span class="pre">free</span></code> is the part below the first heading, and
 <code class="docutils literal notranslate"><span class="pre">text</span></code> is the file exactly as it is on disk.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.ledger.read_ledger_file">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ledger.</span></span><span class="sig-name descname"><span class="pre">read_ledger_file</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ledger.html#read_ledger_file"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ledger.read_ledger_file" title="Link to this definition">#</a></dt>
+<dd><p><a class="reference internal" href="#crowsnest.ledger.read_ledger" title="crowsnest.ledger.read_ledger"><code class="xref py py-func docutils literal notranslate"><span class="pre">read_ledger()</span></code></a> for a file already found: this very path is read, whatever it is
+called. <code class="docutils literal notranslate"><span class="pre">name</span></code> defaults to its stem.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -636,7 +653,7 @@ silently wrote nothing would be worse than a stack trace.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=38853667"></script>
+      <script src="../_static/documentation_options.js?v=0f7dbc0d"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

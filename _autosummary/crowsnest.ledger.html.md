@@ -79,6 +79,7 @@ somewhere else.
 | [`ledger_path`](#crowsnest.ledger.ledger_path)(name, \*[, ledger_dir])               | The file one session's ledger lives in, whether or not it exists yet.                                                                                                       |
 | [`list_ledgers`](#crowsnest.ledger.list_ledgers)(\*[, ledger_dir])                    | Every ledger, most recently written first: name, path, state, and how old it is.                                                                                            |
 | [`read_ledger`](#crowsnest.ledger.read_ledger)(name, \*[, ledger_dir])               | One session's ledger as a JSON-able dict; a shaped empty one when there is none.                                                                                            |
+| [`read_ledger_file`](#crowsnest.ledger.read_ledger_file)(path, \*[, name])                | [`read_ledger()`](#crowsnest.ledger.read_ledger) for a file already found: this very path is read, whatever it is called.                                     |
 | [`record_session`](#crowsnest.ledger.record_session)(name, session_id, \*[, home, ...]) | Append `session_id` to the ledger's `sessions` unless it is already there.                                                                                                  |
 | [`safe_name`](#crowsnest.ledger.safe_name)(name)                                   | A session name as a file stem: anything outside `[A-Za-z0-9._-]` becomes a dash.                                                                                            |
 | [`session_entries`](#crowsnest.ledger.session_entries)(value)                            | The `sessions` field's entries as `{id, home, name, first_seen}` dicts.                                                                                                     |
@@ -194,6 +195,14 @@ One session’s ledger as a JSON-able dict; a shaped empty one when there is non
 `fields` always carries all of [`FIELDS`](#crowsnest.ledger.FIELDS), missing ones as `''`, so a caller
 never has to test for a key. `free` is the part below the first heading, and
 `text` is the file exactly as it is on disk.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.ledger.read_ledger_file(path, `*`, name=None)
+
+[`read_ledger()`](#crowsnest.ledger.read_ledger) for a file already found: this very path is read, whatever it is
+called. `name` defaults to its stem.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

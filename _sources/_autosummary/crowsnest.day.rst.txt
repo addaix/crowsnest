@@ -1,0 +1,28 @@
+crowsnest.day
+=============
+
+.. automodule:: crowsnest.day
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SHIPPED
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      collect
+      from_github
+      from_ledgers
+      from_mirrors
+      render
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Window
+   

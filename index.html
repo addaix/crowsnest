@@ -87,6 +87,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.configset.html">crowsnest.configset</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.day.html">crowsnest.day</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.digest.html">crowsnest.digest</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.diskio.html">crowsnest.diskio</a></li>
@@ -347,17 +348,18 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="30">crowsnest handoff --out FILE       the page a fresh watcher starts from: asks, sessions and their briefs, the watch filter
 </span><span data-line="31">crowsnest hook &lt;event&gt;             called by your Stop and Notification hooks; reads their JSON on stdin
 </span><span data-line="32">crowsnest digest [--cards]         what you have to do, as Markdown: one card per open issue, with every session waiting on it
-</span><span data-line="33">crowsnest tell &lt;session&gt; --text T  message a live session through its inbox (--expects-reply: you wait on its answer)
-</span><span data-line="34">crowsnest spawn &lt;name&gt; --cwd &lt;dir&gt; start a named session in &lt;dir&gt;, and wait for it to show up
-</span><span data-line="35">                                   (--profile NAME: on another account; --binary PATH: another claude)
-</span><span data-line="36">crowsnest schedule add|ls|rm       start a session on a calendar; standing add|ls|rm: a watch that tells a session on one
-</span><span data-line="37">crowsnest close NAME...            close exactly those sessions, after the reaper's safety checks (--finished: what could be)
-</span><span data-line="38">crowsnest revive-killed            after a reboot, resume the unfinished sessions whose process is gone
-</span><span data-line="39">crowsnest keep NAME --cwd DIR      keep a session (the lookout) running: one tick, for a scheduler
-</span><span data-line="40">crowsnest changeset show|validate  the changes that need each other across repositories, and a test of them together
-</span><span data-line="41">crowsnest open &lt;session&gt;           raise its terminal on the desktop, or say where it runs
-</span><span data-line="42">crowsnest init                     this session's CLAUDE.md, the data directory, the hook lines
-</span><span data-line="43">crowsnest install-skills           link the skills and the scout subagent into ~/.claude
+</span><span data-line="33">crowsnest day [--since 24h]       what your sessions did since a time, on every machine that sends its ledgers here
+</span><span data-line="34">crowsnest tell &lt;session&gt; --text T  message a live session through its inbox (--expects-reply: you wait on its answer)
+</span><span data-line="35">crowsnest spawn &lt;name&gt; --cwd &lt;dir&gt; start a named session in &lt;dir&gt;, and wait for it to show up
+</span><span data-line="36">                                   (--profile NAME: on another account; --binary PATH: another claude)
+</span><span data-line="37">crowsnest schedule add|ls|rm       start a session on a calendar; standing add|ls|rm: a watch that tells a session on one
+</span><span data-line="38">crowsnest close NAME...            close exactly those sessions, after the reaper's safety checks (--finished: what could be)
+</span><span data-line="39">crowsnest revive-killed            after a reboot, resume the unfinished sessions whose process is gone
+</span><span data-line="40">crowsnest keep NAME --cwd DIR      keep a session (the lookout) running: one tick, for a scheduler
+</span><span data-line="41">crowsnest changeset show|validate  the changes that need each other across repositories, and a test of them together
+</span><span data-line="42">crowsnest open &lt;session&gt;           raise its terminal on the desktop, or say where it runs
+</span><span data-line="43">crowsnest init                     this session's CLAUDE.md, the data directory, the hook lines
+</span><span data-line="44">crowsnest install-skills           link the skills and the scout subagent into ~/.claude
 </span></pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">open</span></code> is a desktop command – it looks for an iTerm tab or a tmux session and has nothing to raise from a web page. So wherever <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">report</span></code> cannot link a session (no Remote Control, so no claude.ai URL), the page shows the <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">open</span></code> command that reaches it. You paste that into a terminal; the page never brings the terminal to the front for you.</p>
@@ -399,6 +401,8 @@ data-aria-dark="Switch to auto color mode">
 <section id="the-digest-what-you-have-to-do">
 <h2>The digest: what you have to do<a class="headerlink" href="#the-digest-what-you-have-to-do" title="Link to this heading">#</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">digest</span></code> is the same triage turned into a to-do list, as Markdown: the sessions that need you, regrouped by what they ask. First the ones blocked on an open prompt; then one card per open issue or pull request their asks name, with every session waiting on it, so ten sessions asking about one issue are one card; then asks that name no open issue; and, folded, the rows that ask for nothing or whose issues are all closed. <code class="docutils literal notranslate"><span class="pre">--finished</span></code> adds the reaper’s close line for the finished sessions (slower: it reads git). <code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">PATH</span></code> writes the file for you to publish.</p>
+<p><code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">day</span></code> looks back instead: what the sessions that wrote their ledger since a time (<code class="docutils literal notranslate"><span class="pre">today</span></code>, <code class="docutils literal notranslate"><span class="pre">24h</span></code>, an ISO time, on this machine’s clock when it names no zone; <code class="docutils literal notranslate"><span class="pre">--until</span></code> ends it) shipped, left open and decided, one page for all of them. On a machine that receives other machines’ ledgers, set <code class="docutils literal notranslate"><span class="pre">[ledgers]</span> <span class="pre">mirrors</span></code> to the folder that holds them (or pass <code class="docutils literal notranslate"><span class="pre">--mirrors</span> <span class="pre">DIR</span></code>) and they are read too; a machine that has not sent its ledgers lately is named as such. <code class="docutils literal notranslate"><span class="pre">--github</span></code> adds your pull requests that were merged and the issues you opened, <code class="docutils literal notranslate"><span class="pre">--json</span></code> gives the records, <code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">PATH</span></code> writes the page. What a session shipped is the lines of its ledger that start with <code class="docutils literal notranslate"><span class="pre">closed:</span></code> or <code class="docutils literal notranslate"><span class="pre">noissue:</span></code> and name an issue, a pull request or a URL (<code class="docutils literal notranslate"><span class="pre">closed:</span> <span class="pre">owner/repo#4</span> <span class="pre">&lt;url&gt;</span></code>); <code class="docutils literal notranslate"><span class="pre">partial:</span></code> is listed apart, and <code class="docutils literal notranslate"><span class="pre">needs-check:</span></code> and <code class="docutils literal notranslate"><span class="pre">needs-deploy:</span></code> are what it left for somebody else.</p>
+<p><strong>Two limits, both said on the page.</strong> A ledger’s lines carry no date, so a session whose ledger covers more than the window is marked †: some of its lines may be older or newer. And a ledger is dated by its last writing only, so for a window that is over, a session that has written again since is listed when a time inside its ledger falls in the window, and otherwise named as one that may have worked then.</p>
 <p>Whether an issue is open comes from the store <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">publish</span> <span class="pre">--refs</span></code> fills, so the digest itself never fetches; <code class="docutils literal notranslate"><span class="pre">--refresh</span></code> asks GitHub first about the repositories the asks name, one listing each. An issue whose state is unknown counts as open and says so.</p>
 <p><code class="docutils literal notranslate"><span class="pre">--cards</span></code> adds, for the issues with the most sessions waiting, what to do, a recommendation and a command, made by a local <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code> from the issue, the last comments by its owner, members or collaborators, and the asks, and cached until one of them changes. <strong>A command is copied, never composed</strong>: it appears only when it is one whole code span, or whole lines of one fenced block, in the asks or in an issue written by its owner, a member or a collaborator, and never when its own text, or a later comment, says not to run it. A card’s other lines may quote only code and links that same trusted text holds, so a stranger’s issue cannot put a command or a link on your card.</p>
 </section>
@@ -996,7 +1000,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 10:02 UTC from <a href="https://github.com/addaix/crowsnest/commit/488cb51a726eebd18da8ca297d23f872a17362a0">488cb51</a> (main) · crowsnest 0.0.435 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 10:40 UTC from <a href="https://github.com/addaix/crowsnest/commit/1c1e9b220f52268e18d2624fdc32e0781de829f8">1c1e9b2</a> (main) · crowsnest 0.0.436 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -1031,7 +1035,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=38853667"></script>
+      <script src="_static/documentation_options.js?v=0f7dbc0d"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

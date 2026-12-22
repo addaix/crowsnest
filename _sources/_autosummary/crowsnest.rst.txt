@@ -58,6 +58,7 @@
    configset
    conflictwarn
    courier
+   day
    dependsguard
    digest
    diskio
