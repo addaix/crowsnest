@@ -4402,6 +4402,53 @@ def reaped(*, hours: float = 24.0) -> dict:
     return guard.reaped(hours=hours)
 
 
+def after_close(
+    *,
+    tell_them: bool = False,
+    config: str | Path | None = None,
+    sessions: Iterable[LiveSession] | None = None,
+    fetch: Callable[..., Any] | None = None,
+    ref_store: MutableMapping[str, dict] | None = None,
+    **seams,
+) -> dict:
+    """What this machine's sessions wait on, and which of it has closed (#215):
+    :func:`crowsnest.afterclose.tick`'s ``{"waiting", "due"}`` and the ``refresh`` before it.
+
+    Only ``tell_them`` tells the idle sessions, and remembers what was seen open. The states
+    come from the refstate store, after asking GitHub again about the repositories named
+    (:func:`crowsnest.refstate.refresh`: each at most every half hour, a few per call;
+    ``fetch`` lists one). ``sessions`` defaults to every live session of the local homes;
+    ``seams`` go to the tick.
+    """
+    from crowsnest import afterclose, guard, refstate
+    from crowsnest.paths import data_dir
+
+    given = None if sessions is None else list(sessions)
+
+    def listed() -> list[LiveSession]:
+        if given is not None:
+            return given
+        return guard._local_sessions(
+            home=None, config=config, is_alive=guard.claude_alive
+        )
+
+    named = {k: seams[k] for k in ("ledger_of", "repo_of") if k in seams}
+    store = refstate.dflt_store() if ref_store is None else ref_store
+    refreshed = refstate.refresh(
+        afterclose.repos_named(listed(), **named),
+        store=store,
+        fetch=fetch,
+        wait_after_failure=True,
+    )
+    seams.setdefault("ref_state", lambda url: refstate.state_of(url, store=store))
+    lock = data_dir() / "after-close" / ".lock"
+    # two ticks at once would tell twice; one that only looks leaves no file behind
+    with guard._held(lock) if tell_them else contextlib.nullcontext():
+        # listed again: asking GitHub takes long enough for an idle session to start work
+        found = afterclose.tick(listed(), tell_them=tell_them, **seams)
+    return {**found, "refresh": refreshed}
+
+
 def recent(
     query: str = "",
     *,

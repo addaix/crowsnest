@@ -67,6 +67,49 @@ def test_a_repository_that_cannot_be_listed_keeps_what_the_store_had():
     assert store["o/a"]["fetched_at"] == "2026-01-01T00:00:00+00:00"
 
 
+def test_repositories_that_cannot_be_listed_never_take_the_others_turns():
+    store, calls = {}, []
+    gone = [f"o/{i}" for i in range(3)]
+    for minutes in (0, 5, 10):
+        refstate.refresh(
+            [*gone, "o/z"],
+            store=store,
+            fetch=fetcher(calls, fail=set(gone)),
+            now=NOW + timedelta(minutes=minutes),
+            limit=3,
+            wait_after_failure=True,
+        )
+    assert calls == [*gone, "o/z"]
+    assert refstate.state_of("https://github.com/o/0/issues/1", store=store) is None
+
+
+def test_a_repository_waiting_after_a_failure_still_reads_as_failed():
+    store, calls = {}, []
+    fetch = fetcher(calls, fail={"o/a"})
+    kw = {"store": store, "fetch": fetch, "now": NOW}
+    first = refstate.refresh(["o/a"], **kw, wait_after_failure=True)
+    again = refstate.refresh(["o/a"], **kw, wait_after_failure=True)
+    assert calls == ["o/a"]
+    assert again == {"refreshed": [], "failed": first["failed"], "fresh": 0}
+    refstate.refresh(["o/a"], **kw)  # an explicit refresh asks, whatever failed before
+    assert calls == ["o/a", "o/a"]
+
+
+def test_a_failure_leaves_the_store_alone_unless_asked_to_wait():
+    class Full(dict):
+        def __setitem__(self, key, doc):
+            raise OSError(28, "No space left on device")
+
+    fetch = fetcher([], fail={"o/a"})
+    store: dict = {}
+    refstate.refresh(["o/a"], store=store, fetch=fetch, now=NOW)
+    assert store == {}
+    got = refstate.refresh(
+        ["o/a"], store=Full(), fetch=fetch, now=NOW, wait_after_failure=True
+    )
+    assert list(got["failed"]) == ["o/a"]
+
+
 def test_a_state_is_shown_only_while_fresh_and_only_for_issues_and_prs():
     store = {
         "o/r": {
@@ -172,3 +215,20 @@ def test_publish_refs_is_a_yes_or_no_in_the_config_file(tmp_path):
     cfg.write_text('[publish]\nrefs = "yes"\n')
     with pytest.raises(ValueError, match="refs must be true or false"):
         publish_settings(path=cfg)
+
+
+def test_a_repository_that_failed_lately_waits_behind_one_asked_longer_ago():
+    asked = []
+    store = {
+        "o/failed": {"failed_at": "2026-09-22T10:00:00Z", "failure": "404"},
+        "o/older": {"fetched_at": "2026-09-22T09:00:00Z", "items": {}},
+    }
+    refstate.refresh(
+        ["o/failed", "o/older"],
+        store=store,
+        fetch=lambda owner, repo: asked.append(repo) or {},
+        now=datetime(2026, 9, 22, 12, 0, tzinfo=timezone.utc),
+        limit=1,
+        wait_after_failure=True,
+    )
+    assert asked == ["older"]
