@@ -338,24 +338,43 @@ _HARMLESS = re.compile(
     r"(?:sleep|wait|true|false|exit|cd|pushd|popd|export|unset|set|test|\[|\[\[|echo|printf"
     r"|kill|pkill|pgrep|ps|lsof|free|df|uptime|whoami|hostname|uname|type|command\s+-v"
     r"|cut|tr|diff|cmp|comm|paste|column|nl|od|strings|file|readlink|seq"
-    r"|read|let|id|nproc|printenv|ss|netstat|egrep|fgrep"
+    r"|read|let|id|nproc|printenv|netstat|egrep|fgrep"
     r"|md5sum|cksum|sha\d*sum|crowsnest|cw|annals|ping|dig|systemctl|journalctl|ssh"
     r"|for|fi|do|done|esac|break|continue|return)(?![\w./-])"
-    r"|:(?=\s|$)|\(\([^()]*\)\)|(?:\.|source)\s+\S*/activate(?=\s|$)"
-    # awk's `-i inplace`, `system()` and `print | "cmd"`, sed's `-i`, `w file` and `e command` write
-    r"|awk(?![^\n]*(?:\s-i|\s--include|\bsystem\b|\|&?\s*getline"
-    r"|\bprintf?\b(?:[^;}|\"\n]|\"[^\"\n]*\"){0,999}\|(?!\|)))(?![\w-])"
-    r"|sed(?![^\n]*(?:\s(?:-[a-zA-Z]*i|--in-place)|(?<![A-Za-z])[gpiImM\d]*[we]\s|/\w*[we]\s))(?![\w-])"
+    r"|:(?=\s|$)|\(\([^()]*\)\)|(?:\.|source)\s+\S*bin/activate(?=\s|$)"
+    # awk's `-i inplace`, `-o` and `system()`, sed's `-i`, `w file` and `e command` write;
+    # a pipe in awk's program or after sed's `s|a|b|` is judged by `_judged_split`
+    r"|awk(?![^\n]*(?:\s-[iodp]|\s--(?:include|pretty|dump|profile)|\bsystem\b))(?![\w-])"
+    r"|sed(?![^\n]*(?:\s(?:-[a-zA-Z]*i|--in-place)|(?<![A-Za-z])[we]\s|/\w*[we]\s))(?![\w-])"
     r"|curl(?![^\n]*\s(?:-[^\s-]*[oODcK]|--output|--remote-name|--dump-header|--cookie-jar"
     r"|--config))(?![\w-])"
     r"|gh(?!\s+(?:\S+\s+)?(?:checkout|co|clone|sync|fork|download)(?![\w-])"
     r"|[^\n]*\s(?:--clone|--checkout)(?![\w-])"
-    r"|\s+(?:repo|issue)\s[^\n]*\s-\w*c(?![\w-]))(?![\w-])"
+    # `-c` clones or checks out, but is the comment of `gh pr close`
+    r"|(?!\s+pr\s+(?:close|reopen)\s)[^\n]*\s-\w*c(?![\w-]))(?![\w-])"
     r"|docker\s+(?:compose\s+)?(?:ps|images|logs|inspect|info|version|stats|top|port)(?![\w-])"
     r"|tmux\s+(?:capture-pane|list-\w+|ls|has-session|display-message|show-\w+)(?![\w-])"
     r"|git(?:\s+(?:-[Cc]\s+[^\s-]\S*|(?!-[Cc]\s)--?\w[\w-]*(?:=\S+)?))*\s+"
     r"(?:push|fetch|tag|config|branch|remote|ls-remote|gc|prune)(?![\w-])"
     r")(?![^>]*>)"
+)
+
+#: A command whose arguments are text and nothing it runs: a separator its quotes hold
+#: separates nothing (``grep -E 'a|b'``). Of ``sed`` and ``awk`` only programs that plainly
+#: print; every other command (``ssh h 'a && b'``, ``tmux ls \\; new-window x``, ``sed
+#: 's|a|b|e'``) is read as if the separator were a real one, which errs toward a write.
+_SED_PRINTS = (
+    r"(?:[\d,$ ]{0,40}[pdq]|s([|/#])[^'\\|/#\n]{0,400}\1[^'\\|/#\n]{0,400}\1[gpI\d]{0,9})"
+)
+_TEXT_ARGUMENTS = re.compile(
+    r"\s*(?:\w+=\S*\s+)*(?:"
+    r"(?:grep|egrep|fgrep|echo|printf|jq|cut|tr|test|\[|\[\[|gh|date)(?![\w./-])"
+    r"|rg(?![\w./-])(?![^\n]*--pre)"
+    r"|git(?![\w-])"  # one that only reads: anything else is no `_READS` or `_HARMLESS`
+    r"|sed(?:\s+-[nEr]+){0,3}\s+'" + _SED_PRINTS + r"(?:;\s?[\d,$ ]{0,40}[pdq]){0,99}'"
+    r"(?![^\n]*\s-)(?=\s|$)"
+    r"|awk(?![\w-])(?![^\n]*(?:\bgetline\b|\bsystem\b|>|\s-[^Fv\s]|(?<!\|)\|(?!\|)))"
+    r")"
 )
 
 #: What stands before the command a part runs: a loop's or a branch's keyword (``do
@@ -376,6 +395,9 @@ _SUBSTITUTES = re.compile(r"\$\(|`|[<>]\(")
 _SUM = re.compile(r"\$\(\([^()]*\)\)")
 _SUBSTITUTED = re.compile(r"[$<>]\(([^()]*)\)|`([^`]*)`")
 
+#: Without the marks that quote.
+_NO_MARKS = str.maketrans("", "", "'\"\\")
+
 #: How deep :func:`may_write` follows substitutions; past it, what is left is judged whole.
 _MAX_NESTED = 8
 
@@ -390,6 +412,7 @@ def _unquoted(line: str) -> str | None:
     True
     """
     out, quote, escaped, prev, comment = [], "", False, " ", False
+    braces = 0  # `${x%% #*}` holds no comment
     for char in line:
         held = True
         if comment and char != "\n":
@@ -402,13 +425,33 @@ def _unquoted(line: str) -> str | None:
             quote = "" if char == quote[-1] else quote
         elif char in "'\"":
             quote = "$'" if char == "'" and prev == "$" else char
-        elif char == "#" and prev in " \t\n;&|(":
+        elif char == "#" and prev in " \t\n;&|(" and not braces:
             comment = True
         else:
             held = comment = False
+            if char == "{" and prev == "$":
+                braces += 1
+            elif char == "}" and braces:
+                braces -= 1
         out.append("\0" if held else char)
         prev = char
     return None if quote or escaped else "".join(out)
+
+
+def _without_comments(line: str, plain: str) -> str:
+    """``line``, as long as it was, with its comments blank, by its ``plain``.
+
+    >>> _without_comments("a '#' # b; c", _unquoted("a '#' # b; c"))
+    "a '#'       "
+    """
+    out, comment = [], False
+    for i, (char, mark) in enumerate(zip(line, plain, strict=True)):
+        if char == "\n" and mark == "\n":
+            comment = False
+        elif char == "#" and mark == "\0" and (i == 0 or plain[i - 1] in " \t\n;&|("):
+            comment = True
+        out.append(" " if comment else char)
+    return "".join(out)
 
 
 def _said_as_text(line: str, plain: str) -> str:
@@ -483,21 +526,46 @@ def may_write(line: str) -> bool:
         if any(may_write(m[1] or m[2] or "") for m in _SUBSTITUTED.finditer(line)):
             return True
         line = _SUBSTITUTED.sub("0", line)
-    plain = _unquoted(line)
-    # `grep -E 'a|b'` is one command; where a quote runs on, a part of either way counts
-    for split in _SPLITS if plain is None else (lambda _: _split_at(line, plain),):
-        for part in split(line):
-            at = 0
-            while (before := _BEFORE.match(part, at)) and before.end() > at:
-                at = before.end()
-            part = part[at:]
-            if not part.strip(" \t;)}&") or part.lstrip().startswith("#"):
-                continue
-            known = _READS.match(part) or _RECORDS.match(part) or _HARMLESS.match(part)
-            if not known or _READ_INTO_A_FILE.match(part):
-                return True
-            if any(may_write(held) for held in _SUBSTITUTES.split(part)[1:]):
-                return True
+    # a quote that runs on, or a substitution left standing (it may hold quotes of its
+    # own): nothing says what is quoted, so a part of either way counts
+    plain = None if _SUBSTITUTES.search(line) else _unquoted(line)
+    if plain is None:
+        return any(_part_may_write(part) for split in _SPLITS for part in split(line))
+    line = _without_comments(line, plain)
+    return any(_judged_split(part) for part in _split_at(line, plain))
+
+
+def _judged_split(part: str) -> bool:
+    """:func:`_part_may_write` of a part split where nothing is quoted; and of each piece of
+    it, where its quotes hold a separator and it may run what they hold."""
+    part = _after_openers(part)
+    if _part_may_write(part):
+        return True
+    return not _TEXT_ARGUMENTS.match(part) and any(
+        _part_may_write(piece) for split in _SPLITS for piece in split(part)
+    )
+
+
+def _after_openers(part: str) -> str:
+    """``part`` from the command it runs on (:data:`_BEFORE`)."""
+    at = 0
+    while (before := _BEFORE.match(part, at)) and before.end() > at:
+        at = before.end()
+    return part[at:]
+
+
+def _part_may_write(part: str) -> bool:
+    # an assignment's value may hold a command too, and is dropped with the openers
+    if any(may_write(held) for held in _SUBSTITUTES.split(part)[1:]):
+        return True
+    part = _after_openers(part)
+    if not part.strip(" \t;)}&") or part.lstrip().startswith("#"):
+        return False
+    # `find . "-delete"`, `sort \\-o f`: an option is one however it is written
+    for said in {part, part.translate(_NO_MARKS)}:
+        known = _READS.match(said) or _RECORDS.match(said) or _HARMLESS.match(said)
+        if not known or _READ_INTO_A_FILE.match(said):
+            return True
     return False
 
 
@@ -533,7 +601,7 @@ _READ_THAT_WRITES = re.compile(
 #: A read told to write a file: ``sort -o f``, ``uniq in out``, ``git diff --output=f``.
 _READ_INTO_A_FILE = re.compile(
     r"\s*(?:(?:sort|tree)(?![\w-])[^\n]*\s['\"]?(?:-[^\s-]*o|--o)"
-    r"|uniq\s+(?:-\S+\s+)*[^\s-]\S*\s+\S"
+    r"|uniq\s+(?:-\S+\s+)*(?:-|[^\s-]\S*)\s+\S"
     r"|find(?![\w-])[^\n]*\s['\"]?-(?:fls|fprint)"
     r"|git(?![\w-])[^\n]*\s['\"]?--out)"
 )
