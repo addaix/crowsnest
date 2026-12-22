@@ -327,6 +327,16 @@ The model `--model` names. Left out, `spawn_model` from the config file, else `s
 spawn_model = "sonnet"   # or "haiku", "opus", ...; "" = the account's default
 ```
 
+### A memory limit for each session (Linux)
+
+`crowsnest spawn NAME --memory-max 8G` holds a session and everything it starts to that much memory. A test that runs away is stopped at the limit; the session carries on, and nothing else on the machine pays for it. In the config file it applies to every spawn, resumes included:
+
+```toml
+spawn_memory_max = "8G"   # off when left out; "" = no limit
+```
+
+A limited session's own spawns get its limit, and a resumed session keeps the one it was started with. The limit is a systemd scope in `crowsnest.slice`, tried before each spawn: a machine where it would not hold (macOS, no systemd, a user manager that may not limit memory) refuses the spawn and says why. `systemctl set-property crowsnest.slice MemoryMax=24G` caps all such sessions together. What a tmux server or systemd starts on a session's behalf is outside its limit.
+
 ### Which permission mode a spawned session starts in
 
 By default, the mode of the session that spawned it. A session started with `--dangerously-skip-permissions` spawns sessions that skip permissions too, and one in a normal mode spawns them in that mode. Crowsnest reads that mode off the spawning session's command line. A spawn from *outside* any session (a watchdog's cron job, your shell) has no spawning session, so it takes `spawn_permission_mode` from the config file, and falls back to Claude Code's own default when that is unset:

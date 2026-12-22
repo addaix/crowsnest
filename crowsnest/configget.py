@@ -58,6 +58,7 @@ TOP_LEVEL: dict[str, Callable[..., Any]] = {
     _config.CLAUDE_BIN_KEY: _config.claude_bin_setting,
     _config.SPAWN_PERMISSION_MODE_KEY: _config.spawn_permission_mode_setting,
     _config.SPAWN_MODEL_KEY: _config.spawn_model_setting,
+    _config.SPAWN_MEMORY_MAX_KEY: _config.spawn_memory_max_setting,
     _config.ROOT_BYPASS_OK_KEY: _config.root_bypass_ok_setting,
 }
 

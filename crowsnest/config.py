@@ -124,6 +124,7 @@ __all__ = [
     "publish_settings",
     "report_settings",
     "root_bypass_ok_setting",
+    "spawn_memory_max_setting",
     "spawn_model_setting",
     "spawn_permission_mode_setting",
     "watch_settings",
@@ -140,6 +141,7 @@ SPAWN_PERMISSION_MODE_KEY = "spawn_permission_mode"
 #: The top-level config key naming the model a spawn starts on when none is given (#160).
 #: See :func:`crowsnest.spawn.pick_model`.
 SPAWN_MODEL_KEY = "spawn_model"
+SPAWN_MEMORY_MAX_KEY = "spawn_memory_max"
 
 #: The top-level config key saying that, on this machine, the bypass flag works as root
 #: (a launcher sets ``IS_SANDBOX=1``). See :func:`crowsnest.spawn.pick_permission_mode`.
@@ -362,6 +364,35 @@ def spawn_model_setting(*, path: str | Path | None = None) -> str | None:
             f"{config_path(path)}: {SPAWN_MODEL_KEY} must be a string naming a model, "
             f"not {type(value).__name__} ({value!r})"
         )
+    return value.strip()
+
+
+def spawn_memory_max_setting(*, path: str | Path | None = None) -> str | None:
+    """The ``spawn_memory_max`` the config file names, or ``None`` when it names none.
+
+    .. code-block:: toml
+
+        spawn_memory_max = "8G"   # each session and all it starts; "" = no limit
+
+    The hard memory limit of a session started here that is given none
+    (:func:`crowsnest.spawn.pick_memory_max`). It needs Linux's systemd.
+    """
+    from crowsnest.memlimit import parse_size
+
+    data = _loaded(path)
+    value = data.get(SPAWN_MEMORY_MAX_KEY)
+    if value is None:
+        _refuse_a_misplaced_key(data, path, SPAWN_MEMORY_MAX_KEY)
+        return None
+    if not isinstance(value, str):
+        raise TypeError(
+            f"{config_path(path)}: {SPAWN_MEMORY_MAX_KEY} must be a string such as "
+            f'"8G", not {type(value).__name__} ({value!r})'
+        )
+    try:
+        parse_size(value)
+    except ValueError as exc:
+        raise ValueError(f"{config_path(path)}: {SPAWN_MEMORY_MAX_KEY}: {exc}") from None
     return value.strip()
 
 
