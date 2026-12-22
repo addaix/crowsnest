@@ -12,6 +12,9 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
+from crowsnest import triage
 from crowsnest.report import render_report
 from crowsnest.triage import Verdict, classify_row
 
@@ -232,3 +235,55 @@ def test_a_long_run_of_emphasis_is_read_in_linear_time():
     start = time.monotonic()
     _stated_status("done\n" + "*" * 50_000)
     assert time.monotonic() - start < 1.0
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        "done, merged #12, working on #13",
+        "done — merged #12 — working on #13",
+        "done — merged #12, now working on the parser",
+        "done — merged #12, then rebase #13",
+        "done\non to #12",
+        "done — merged\nthen rebase #12",
+        "done; picking up #12",
+        "done. back to #13",
+        "done — merged #12. now debugging",
+        "done — merged #12, now refactoring the store",
+        "done\nfocusing on the parser",
+        # an answered list ends with its line (#686)
+        "done\nworktrees: none\nopen or draft PRs: #46",
+        "done\nbranches: none\npending or blocked: #46 CI",
+    ],
+)
+def test_more_ways_to_say_the_work_goes_on(state):
+    """#705, #686."""
+    assert not triage._stated_status(state)
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        "done — verified working on staging",
+        "done — merged #12 — working on staging",
+        "done — merged #12, now passing",
+        "done — merged #12, now using the new store",
+        "done — merged #12. now working",
+        "done — rebased, then merged #12",
+        "done — starting from a clean tree, merged #12",
+        "done: investigating showed no bug",
+        "done — merged #12, back to green",
+        "done — no branch, worktree or draft PR, merged #12",
+    ],
+)
+def test_what_is_finished_still_reads_as_done(state):
+    assert triage._stated_status(state)
+
+
+def test_the_openers_are_read_in_linear_time():
+    import time
+
+    text = "done — " + ", now — then [ ] **" * 4000
+    began = time.perf_counter()
+    triage._stated_status(text)
+    assert time.perf_counter() - began < 2

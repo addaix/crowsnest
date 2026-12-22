@@ -482,6 +482,22 @@ _STATE_TOKEN = re.compile(
     r"(?:[ \t]*(?:\n|$)|[ \t]*[—–:;,.(!·]|[ \t]+-+[ \t])"
 )
 
+#: What names a piece of work: "#13", "the parser", "issue 4", "o/r#5", a link.
+_TO_A_REF = (
+    r"[ \t]+(?:(?:the|a|an|issue|pr|step|phase)\b|[\w.-]*(?:/[\w.-]+)?#\d|https?://)"
+)
+#: The next step as an order: "then rebase #12". "then merged" is over.
+_THEN = (
+    r"then[ \t]+(?:rebase|merge|land|fix|review|close|deploy|publish|test|open|start"
+    r"|move|work|write|add|update|check|run|look)\b"
+)
+#: After "now", how the finished thing behaves: "now passing", "now using the new store".
+_BEHAVES = (
+    r"(?:pass|work|us|match|show|return|render|serv|build|compil|support|follow|read"
+    r"|point|report|handl|send|gett|answer|liv|track|exist|includ|noth|anyth|morn"
+    r"|even)ing\b(?![ \t]+on[ \t]+(?:#|the\b|a\b))"
+)
+
 #: A later line or clause of the evidence that says the work goes on: "done\nworking on
 #: Y now", "done\n- now investigating Y" (#611). Only where it opens a line or clause,
 #: so "done — verified working on staging" still reads as done.
@@ -490,9 +506,20 @@ _GOES_ON = re.compile(
     # one emphasis run per position: two in a row would backtrack quadratically
     r"(?im)(?:^|[;.])[ \t]*(?:[-*+\u2022>][ \t]+)?(?:\[[ xX]?\][ \t]+)?[*_`]*"
     r"(?:(?:now[ \t]+|i'?m[ \t]+|currently:?[ \t]+)[*_`]*)?"
-    r"(?:working[ \t]+on|now[ \t]+on|moving[ \t]+(?:on[ \t]+)?to|starting(?:[ \t]+on)?"
+    r"(?:working[ \t]+on|now[ \t]+on|moving[ \t]+(?:on[ \t]+)?to"
+    r"|starting(?![ \t]+(?:from|with|at)\b)(?:[ \t]+on)?"
+    r"|continuing(?:[ \t]+with)?|looking[ \t]+into|implementing|picking[ \t]+up"
+    r"|investigating(?![ \t]+(?:it[ \t]+)?(?:showed|found|turned)\b)"
+    rf"|focus+ing[ \t]+on|switching[ \t]+to|(?:on|back)[ \t]+to(?={_TO_A_REF})|{_THEN})\b"
+    # "now debugging": any verb but those that say how the finished thing behaves
+    rf"|(?:^|[;.,—])[ \t]*now[ \t]+(?!{_BEHAVES})[a-z]+ing\b"
+    # after a comma or a dash only with what is worked on: "merged #12, working on #13",
+    # never "deployed — working on staging"
+    r"|[,—–][ \t]*(?:now[ \t]+)?(?:working[ \t]+on|moving[ \t]+(?:on[ \t]+)?to|starting"
     r"|continuing(?:[ \t]+with)?|looking[ \t]+into|investigating|implementing"
-    r"|switching[ \t]+to)\b"
+    r"|picking[ \t]+up|focus+ing[ \t]+on|switching[ \t]+to|on[ \t]+to|back[ \t]+to)"
+    rf"(?={_TO_A_REF})"
+    rf"|[,—–][ \t]*{_THEN}(?={_TO_A_REF})"
 )
 
 #: Evidence after a status token that takes the status back. A wrong ``safe_to_close``
@@ -628,9 +655,9 @@ _ANSWERED_FOR = re.compile(
 #: ends at punctuation, at ``and``/``with``/``while``, or at a word that brings a
 #: remainder back: "no tests yet, but PR open" answers only "tests".
 _ANSWERED_LIST = re.compile(
-    rf"(?i)\b(?:no|nothing|none)\s+{_ITEM}(?:\s+{_ITEM})?"
-    rf"(?:(?:,\s*{_ITEM}(?:\s+{_ITEM})?)+,?\s+(?:or|and|nor)|\s+(?:or|nor))\s+"
-    rf"{_ITEM}(?:\s+(?!(?:and|with|while)\b){_ITEM}){{0,4}}"
+    rf"(?i)\b(?:no|nothing|none)[ \t]+{_ITEM}(?:[ \t]+{_ITEM})?"
+    rf"(?:(?:,[ \t]*{_ITEM}(?:[ \t]+{_ITEM})?)+,?[ \t]+(?:or|and|nor)|[ \t]+(?:or|nor))[ \t]+"
+    rf"{_ITEM}(?:[ \t]+(?!(?:and|with|while)\b){_ITEM}){{0,4}}"
 )
 
 
