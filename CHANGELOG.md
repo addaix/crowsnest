@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.439] - 2026-12-22
+
+- The page tests run in a browser in CI ([#220](https://github.com/addaix/crowsnest/issues/220), part) ([#773](https://github.com/addaix/crowsnest/pull/773))
+
 ## [0.0.438] - 2026-12-22
 
 - The board and crowsnest groups draw from one grouping; the board groups by the session that started them ([#108](https://github.com/addaix/crowsnest/issues/108)) ([#772](https://github.com/addaix/crowsnest/pull/772))
