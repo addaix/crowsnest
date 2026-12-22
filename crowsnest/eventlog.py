@@ -26,9 +26,11 @@ by who writes them (:data:`EVENTS`):
   delivered, with ``from`` and the target in ``name``.
 
 A reader must ignore an event it does not know: new ones are added, never renamed.
-``at`` is always when the line was written, so the file is in time order. Writers put no
-id on a line: it is never rewritten, so its own bytes identify it, and :func:`read`
-gives each record that hash as ``id`` (:func:`line_id`).
+``at`` is always when the line was written, so the file is in time order. A flat line has no
+id: it is never rewritten, so its own bytes identify it, and :func:`read` gives each record
+that hash as ``id`` (:func:`line_id`). With ``[event_log] cloudevents = true`` a line is a
+CloudEvent with an id of its own, which :func:`read` opens into the same flat record
+(:mod:`crowsnest.cloudevent`); one file may hold both.
 
 >>> import os, tempfile
 >>> where = tempfile.mkdtemp()
@@ -54,6 +56,7 @@ from dataclasses import asdict, fields
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from crowsnest.cloudevent import unwrap
 from crowsnest.hook import append_event
 from crowsnest.hook import events_path as _events_path
 from crowsnest.registry import LiveSession
@@ -177,6 +180,7 @@ def _records(path: Path) -> Iterator[dict]:
             except ValueError:
                 continue  # a torn or foreign line is skipped, never fatal
             if isinstance(record, dict):
+                record = unwrap(record)
                 record.setdefault("id", line_id(raw))
                 yield record
 

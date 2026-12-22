@@ -1653,6 +1653,33 @@ def conflict_warn_settings(*, path: str | Path | None = None) -> ConflictWarnSet
     return _typed_table(path, CONFLICT_WARN_KEY, ConflictWarnSettings)
 
 
+#: The config file's table for the event log's lines (:mod:`crowsnest.cloudevent`).
+EVENT_LOG_KEY = "event_log"
+
+
+@dataclass(frozen=True)
+class EventLogSettings:
+    """The ``[event_log]`` table: how a line is written (#180). ``cloudevents``, off by
+    default, writes each as a CloudEvent; readers take both.
+
+    >>> EventLogSettings()
+    EventLogSettings(cloudevents=False)
+    """
+
+    cloudevents: bool = False
+
+
+def event_log_settings(*, path: str | Path | None = None) -> EventLogSettings:
+    """The config file's ``[event_log]`` table, or the defaults.
+
+    .. code-block:: toml
+
+        [event_log]
+        cloudevents = true   # first restart every running `crowsnest watch`, and any program importing it
+    """
+    return _typed_table(path, EVENT_LOG_KEY, EventLogSettings)
+
+
 #: The config file's table for the push when a session waits (:mod:`crowsnest.waitpush`).
 WAIT_PUSH_KEY = "wait_push"
 
