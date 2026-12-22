@@ -14,6 +14,7 @@ import contextlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 import warnings
@@ -1602,6 +1603,10 @@ def publish(
     if relations_publisher is None:
         if wanted.command:
             relations_publisher = _publish.command_publisher(wanted.command)
+            if shutil.which(wanted.command[0]) is None:  # before the report goes out
+                raise ValueError(
+                    f"[relations] command: there is no program {wanted.command[0]!r} to run"
+                )
         elif beside_to:
             relations_publisher = _publish.dflt_publisher(beside_to)
     name = Path(page_path).name if page_path else ""

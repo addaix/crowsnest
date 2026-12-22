@@ -387,3 +387,9 @@ def test_a_run_record_with_a_garbled_length_still_reads(tmp_path):
     )
     got = publish.state(tmp_path, now=publish._moment("2026-01-01T12:05:00+00:00"))
     assert got["known"] is True and got["seconds"] == 0.0
+
+
+def test_a_program_that_does_not_start_is_said_as_any_other_failure(tmp_path):
+    send = publish.command_publisher(["no-such-program-here", "{page}"])
+    with pytest.raises(ValueError, match="no-such-program-here did not start"):
+        send(tmp_path / "page.html", "")

@@ -607,6 +607,7 @@ def test_a_publisher_for_the_report_is_never_handed_the_relations_page(
         ("to = 'x.html'\ncommand = ['send', '{page}']", "both to and command"),
         ("command = 'send {page}'", "list of strings"),
         ("command = ['send']", "must name the page"),
+        ("command = ['no-such-program-here', '{page}']", "there is no program"),
     ],
 )
 def test_a_relations_command_that_cannot_send_the_page_is_refused_first(

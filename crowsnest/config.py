@@ -992,9 +992,10 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
         "Notes" = "https://example.org/notes/"
 
     A key the table does not know is an error, as in ``[publish]``, and so is giving both
-    ``to`` and ``command``. The page names
-    sessions and folders and quotes what the sessions asked and answered, so ``to`` is a place only
-    its owner can read, as ``[publish] to`` is.
+    ``to`` and ``command``. The page names sessions and folders and quotes what the sessions
+    asked and answered, so either sends it to a place only its owner can read, as ``[publish]
+    to`` is. A ``to`` that is the report's own is refused; a ``command`` cannot be checked,
+    so it must name another file than the report's.
     """
     file = config_path(path)
     table = _loaded(path).get(RELATIONS_KEY)
