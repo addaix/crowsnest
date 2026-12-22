@@ -400,6 +400,28 @@ def test_a_synced_copy_is_one_session_in_its_own_machines_words(monkeypatch, tmp
     assert one["group"] == "unclassified"
 
 
+def test_a_synced_copy_waits_since_when_its_own_machine_says(monkeypatch, tmp_path):
+    """Its copy still says since when it worked: with it the ask would read as new again
+    once the copy has caught up."""
+    waits = {"status": "waiting", "status_since": NOW.timestamp() - 60}
+    copy = {**row("t1", "x", group="working"), "home": "mac", "status": "busy"}
+    copy["status_since"] = NOW.timestamp() - 900
+    fresh = snap(rows=[{**row("t1", "Ship it?"), **waits}])
+    data = drawn(monkeypatch, tmp_path, [copy], [fresh], cfg=FAR)
+    (one,) = [n["data"] for n in data["data"]["nodes"] if n["type"] == "session"]
+    assert one["status"] == "waiting"
+    assert datetime.fromisoformat(one["since"]) == NOW - timedelta(seconds=60)
+
+
+def test_the_page_knows_which_asks_are_of_a_synced_copy(monkeypatch, tmp_path):
+    """Without a file from its machine, a copy that leaves the page says nothing of its ask."""
+    rows = [{**row("t1"), "home": "mac"}, row("a1")]
+    rows.append({**row("t2", group="working"), "home": "mac"})
+    data = drawn(monkeypatch, tmp_path, rows, [], cfg=FAR)
+    assert data["config"]["copied_asks"] == ["session:t1"]
+    assert "copied_asks" not in drawn(monkeypatch, tmp_path, [row("a1")], [])["config"]
+
+
 def test_a_machine_cannot_speak_for_a_session_of_this_one(monkeypatch, tmp_path):
     mark = {"session:a1": {"item": ITEM[9], "rev": "x", "said": ""}}
     theirs = snap(
