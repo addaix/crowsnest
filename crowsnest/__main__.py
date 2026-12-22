@@ -434,6 +434,9 @@ def show(
         + (f" · branch {act['git_branch']}" if act["git_branch"] else "")
         + (" · remote control on" if s["remote_control"] else "")
     )
+    if held := result.get("memory"):
+        used = f"{held['used'] / 1024**3:.1f} of " if "used" in held else ""
+        out.append(f"memory: {used}{held['limit'] / 1024**3:.1f} GB (its limit)")
     if act["pending_question"]:
         out += ["", "## Waiting on you", act["pending_question"]]
     if act["in_flight"]:
@@ -4723,6 +4726,7 @@ def schedule_add(
     close_finished: bool = False,
     for_app: str = "",
     owner_asked: str = "",
+    memory_max: str | None = None,
     replace: bool = False,
     dry_run: bool = False,
     json: bool = False,
@@ -4741,6 +4745,7 @@ def schedule_add(
     `crowsnest close --archivable` agree.
     On a machine that serves apps, `--for-app` or `--owner-asked` says why its runs
     belong there, as for `spawn`; without one, `add` refuses.
+    `--memory-max 8G` holds each run to that much memory, as for `spawn`.
     `crowsnest schedule ls` lists them.
     """
     if not cwd:
@@ -4766,6 +4771,7 @@ def schedule_add(
         close_finished=close_finished,
         for_app=for_app,
         owner_asked=owner_asked,
+        memory_max=memory_max,
         replace=replace,
         dry_run=dry_run,
     )

@@ -3395,6 +3395,30 @@ def tier_of(session: LiveSession, settings: GuardSettings) -> int:
     return settings.oom["busy"]
 
 
+#: How far before ``claude`` in the kernel's order what a memory-limited session started
+#: goes (#731). At the limit the kernel adds this to a process's share of the limit in
+#: thousandths, so ``claude`` at a third of it still outlasts a small child.
+LIMITED_CHILD_STEP = 350
+
+
+def _child_tier(tier: int, settings: GuardSettings) -> int:
+    """The ``oom_score_adj`` of what a memory-limited session started: above the
+    session's own, below an outside memory hog's, and never a reserved value.
+
+    >>> [_child_tier(t, GuardSettings()) for t in (300, 350, 800, 950)]
+    [650, 701, 899, 1000]
+    """
+    from crowsnest.config import RESERVED_OOM_VALUES
+
+    outside = settings.oom.get("outside", 0)
+    top = outside - 1 if outside > tier else 1000
+    value = min(tier + LIMITED_CHILD_STEP, top)
+    step = 1 if value < top else -1
+    while value in RESERVED_OOM_VALUES:
+        value += step
+    return max(tier, value)
+
+
 def _children(proc: Path) -> dict[int, list[int]]:
     kids: dict[int, list[int]] = {}
     for entry in proc.iterdir():
@@ -3418,16 +3442,22 @@ def oom_pass(
     settings: GuardSettings | None = None,
     sessions: Sequence[LiveSession] | None = None,
     proc: Path | None = None,
+    cgroups: str | Path = "/sys/fs/cgroup",
 ) -> dict:
     """Write each registered session's tier into its process and every descendant.
 
-    A descendant that is itself a registered session keeps its own tier. Only registered
+    A descendant that is itself a registered session keeps its own tier. What a session
+    under a memory limit started goes before the session itself (:func:`_child_tier`,
+    #731), since the limit's own victim is chosen among them; one started between two
+    ticks holds its parent's value until the next. Only registered
     sessions are touched: an unregistered ``claude -p`` is left to whatever else manages
     it. The one exception is a session's ``tmux`` server holding a *negative* value --
     inherited when the lookout's tree started it, and passed to every pane opened after
     -- which is reset to ``0``. A process that exits mid-pass is skipped. A no-op without
     ``/proc``. Returns ``{"set": {pid: value}, "errors": [...]}``.
     """
+    from crowsnest.memlimit import usage
+
     proc = PROC if proc is None else proc
     if not proc.is_dir():
         return {"set": {}, "errors": [], "skipped": "no /proc"}
@@ -3458,10 +3488,12 @@ def oom_pass(
 
     for s in sessions:
         value = tier_of(s, settings)
+        limited = usage(proc=proc / str(s.pid) / "cgroup", root=cgroups)
+        below = _child_tier(value, settings) if limited else value
         todo = [s.pid]
         while todo:
             pid = todo.pop()
-            put(pid, value)
+            put(pid, value if pid == s.pid else below)
             todo += [k for k in kids.get(pid, ()) if k not in registered]
         server = parent.get(s.pid)
         try:
