@@ -653,7 +653,9 @@ def spoken_for(
                     continue
                 if row["id"] and not mine_to_name(row["id"], row["node"]):
                     row = {**row, "id": ""}
-                times = {k: _by(row[k], latest) for k in ("asked", "answered") if row.get(k)}
+                times = {
+                    k: _by(row[k], latest) for k in ("asked", "answered") if row.get(k)
+                }
                 if row.get("labelled"):
                     times["labelled"] = _label_time(row["labelled"], machine, now)
                 listed.append({**row, **times})

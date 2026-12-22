@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.442] - 2026-12-22
+
+- relations: one inbox across machines ([#770](https://github.com/addaix/crowsnest/pull/770))
+
 ## [0.0.441] - 2026-12-22
 
 - guard: why another session's message withdraws an archivable claim ([#775](https://github.com/addaix/crowsnest/pull/775))
