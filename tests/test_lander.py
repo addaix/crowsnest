@@ -1286,6 +1286,76 @@ def test_a_merge_nobody_saw_gets_its_reply_at_the_next_tick(world, tmp_path, mon
     assert not out["landed"] and forge.said(1).count("**Landed**") == 1
 
 
+def test_a_merge_still_unread_while_another_lands_is_not_forgotten(
+    world, tmp_path, monkeypatch
+):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    back = lose_the_merge(forge, monkeypatch)
+    run_tick(world, forge, tmp_path)
+    back()
+    monkeypatch.undo()
+    forge.add_pr(2, "f2", world.branch("f2", {"b.txt": "two\n"}))
+    read, once = forge.pr, [1]
+
+    def pr(n):
+        if n in once:
+            once.remove(n)
+            raise lander.LanderError("gh: HTTP 502")
+        return read(n)
+
+    monkeypatch.setattr(forge, "pr", pr)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["landed"]] == ["#2"] and out["settle_errors"]
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["landed"]] == ["#1"] and forge.labels[1] == set()
+
+
+def test_a_branch_pushed_to_since_the_merge_is_not_deleted(world, tmp_path, monkeypatch):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    back = lose_the_merge(forge, monkeypatch)
+    run_tick(world, forge, tmp_path)
+    back()
+    world.branch("f1", {"c.txt": "more\n"}, base="f1")  # its session was told nothing
+    run_tick(world, forge, tmp_path)
+    assert forge.said(1).count("**Landed**") == 1 and forge.deleted == []
+
+
+def test_what_landed_inside_an_unseen_squash_is_closed_not_sent_back(
+    world, tmp_path, monkeypatch
+):
+    forge = FakeForge(world)
+    parent = world.branch("p", {"a.txt": "parent\n"})
+    child = world.branch("c", {"a.txt": "child\n"}, base="p")
+    forge.add_pr(10, "p", parent, handed="2026-12-03T10:01:00+00:00")
+    forge.add_pr(9, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
+    back = lose_the_merge(forge, monkeypatch, number=9)
+    run_tick(world, forge, tmp_path)
+    assert forge.squashed == [9] and "Landed" not in forge.said(9)
+    back()
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["landed"]] == ["#9", "#10"] and not out["sent_back"]
+    assert "inside #9's squash commit" in forge.said(10) and forge.closed == [10]
+    assert sorted(forge.deleted) == ["c", "p"]
+
+
+def test_a_step_that_fails_while_settling_loses_no_reply(world, tmp_path, monkeypatch):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    back = lose_the_merge(forge, monkeypatch)
+    run_tick(world, forge, tmp_path)
+    back()
+
+    def children(branch):
+        raise ValueError("not JSON")
+
+    monkeypatch.setattr(forge, "children", children)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] != "error" and forge.said(1).count("**Landed**") == 1
+    assert forge.labels[1] == set()
+
+
 @pytest.mark.parametrize("state, label", [("CLOSED", True), ("MERGED", False)])
 def test_a_change_seen_to_by_someone_else_is_forgotten_in_silence(
     world, tmp_path, state, label
@@ -1298,6 +1368,16 @@ def test_a_change_seen_to_by_someone_else_is_forgotten_in_silence(
     out, _ = run_tick(world, forge, tmp_path)
     assert not out["landed"] and not forge.said(1)
     assert not lander._read_state(folder).get("unmerged")
+
+
+def test_a_change_merged_into_another_branch_is_not_said_to_have_landed(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}), base="release")
+    forge.prs[1]["state"] = "MERGED"
+    folder = lander._state_dir("o/app", tmp_path / "lander")
+    lander._update_state(folder, unmerged={"#1": {"head": "x", "count": 1}})
+    out, _ = run_tick(world, forge, tmp_path)
+    assert not out["landed"] and not forge.said(1) and forge.deleted == []
 
 
 def test_a_refusal_is_quoted_in_the_forges_words_alone(world, tmp_path):
