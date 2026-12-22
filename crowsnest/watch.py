@@ -48,7 +48,6 @@ import re
 import time
 from collections.abc import (
     Callable,
-    Collection,
     Iterable,
     Iterator,
     Mapping,
@@ -727,9 +726,10 @@ def read_cursor(
     return state
 
 
-def hold_cursor(path: str | Path, *, session_pid: int = 0):
+def hold_cursor(path: str | Path, *, session_pid: int = 0, scope: str = ""):
     """Hold the cursor at ``path`` for this process: an open file locked for writing,
-    holding this process's pid and that of the session it watches for, or ``None`` when
+    holding this process's pid, that of the session it watches for and what it watches
+    (:func:`cursor_scope`), or ``None`` when
     another process holds it (:func:`cursor_holder` names it). Two ``--once`` runs on one
     cursor would each wake their session for every line, and each exit would start one
     more run. Where there is no ``fcntl`` (Windows), nothing is held and the file is
@@ -741,7 +741,7 @@ def hold_cursor(path: str | Path, *, session_pid: int = 0):
         return held
     held.seek(0)
     held.truncate()
-    held.write(f"{os.getpid()} {session_pid or 0}")
+    held.write(f"{os.getpid()} {session_pid or 0} {scope}".rstrip())
     held.flush()
     return held
 
@@ -799,21 +799,26 @@ def cursor_holder(path: str | Path) -> int:
     return _holder(path)[0]
 
 
-def _holder(path: str | Path) -> tuple[int, int]:
-    """``(run's pid, its session's pid)`` from the lock file; 0 for what it does not say."""
+def _holder(path: str | Path) -> tuple[int, int, str]:
+    """``(run's pid, its session's pid, its scope)`` from the lock file; 0 and ``""``
+    for what it does not say."""
     try:
-        said = _lock_path(path).read_text(encoding="utf-8").split()
-        return int(said[0]), int(said[1]) if len(said) > 1 else 0
+        said = _lock_path(path).read_text(encoding="utf-8").split(maxsplit=2)
+        return (
+            int(said[0]),
+            int(said[1]) if len(said) > 1 else 0,
+            said[2].strip() if len(said) > 2 else "",
+        )
     except (OSError, ValueError, IndexError):
-        return 0, 0
+        return 0, 0, ""
 
 
-def session_pids(home: str | Path | None) -> set[int]:
-    """The pids of the sessions alive in ``home``; none when they cannot be read."""
+def live_here(home: str | Path | None) -> list[LiveSession]:
+    """The sessions alive in ``home``; none when they cannot be read."""
     try:
-        return {s.pid for s in live_sessions(home=home)}
+        return live_sessions(home=home)
     except OSError:
-        return set()
+        return []
 
 
 @dataclass(frozen=True)
@@ -828,68 +833,97 @@ class PickedCursor:
 
 def pick_cursor(
     named: Path,
+    own: Path,
     *,
     session_id: str,
     session_pid: int,
     scope: str,
-    live_pids: Collection[int] = (),
+    live: Iterable[LiveSession] = (),
 ) -> PickedCursor:
     """The cursor a session's ``--once`` run keeps, and the one it goes on from (#701).
 
     Every cursor says whose it is (:func:`owned`), and that decides, never who holds it
     at this instant: a ``--once`` run lets go of its cursor after every event, so two
-    sessions of one name (#42) would otherwise take each other's and lose lines.
+    sessions of one name (#42) would otherwise take each other's and lose lines. ``live``
+    are the home's sessions. A cursor is a live session's when it has that session's id,
+    or its process (pid and start time) under an id no longer live (a ``/clear``).
 
-    * One of this session's cursors is held: a run already watches for it (``busy``).
+    * A run already watches this ``scope`` for this session: ``busy`` is its cursor. One
+      started with a cursor the person named (``--cursor``) is a watch of its own: it
+      says no session, and neither blocks this one nor is gone on from.
     * It keeps ``named``, the cursor of its name, which its next life under that name
-      finds again; but one by its id when ``named`` is another live session's, and it
-      stays on that one while it is resumable.
-    * It goes on from the newest of its own cursors, whatever its name was then, else
-      from ``named`` when that is nobody else's (a session started again).
+      finds again; but ``own``, one by its id, when ``named`` is another live session's,
+      and it stays on that one while it is resumable.
+    * It goes on from the newest of its own cursors of this scope, whatever its name was
+      then, else from ``named`` when that is nobody else's (a session started again).
     """
-    own = cursor_path(session_id) if session_id else named
-    mine: list[tuple[float, Path]] = []
-    for path in named.parent.glob("*.json"):
-        says = _owner(path)
-        if (session_id and says[0] == session_id) or (
-            session_pid and says[1] == session_pid
-        ):
+    alive = [s for s in live if s.session_id]
+    ids = {s.session_id for s in alive} | {session_id} - {""}
+    by_process = {(s.pid, s.proc_start): s.session_id for s in alive if s.proc_start}
+    by_pid = {s.pid: s.session_id for s in alive}
+    if session_pid and session_id:
+        by_pid[session_pid] = session_id
+
+    says = {path: _said(path) for path in named.parent.glob("*.json")}
+
+    def owner(path: Path) -> str:
+        """The live session's id ``path`` is kept for, or ``""``."""
+        said = says.get(path, {})
+        sid = str(said.get("session") or "")
+        process = said.get("session_pid"), said.get("session_start")
+        return sid if sid in ids else by_process.get(process, "")
+
+    mine = []
+    for path in says if session_id else ():
+        if owner(path) == session_id and says[path].get("scope") == scope:
             with contextlib.suppress(OSError):
                 mine.append((path.stat().st_mtime, path))
-    for _, path in mine:
-        if is_held(path):
+    # told by the lock, since a run writes its cursor at the end of its first tick only
+    for lock in named.parent.glob(".*.json.lock") if session_id else ():
+        path = lock.with_name(lock.name[1 : -len(".lock")])
+        _, watched_for, watched = _holder(path)
+        if (
+            by_pid.get(watched_for) == session_id
+            and (watched == scope or path in (named, own))
+            and is_held(path)
+        ):
             return PickedCursor(path, busy=path)
 
     def anothers() -> bool:
-        pids = {_owner(named)[1], _holder(named)[1] if is_held(named) else 0}
-        return bool((pids - {0, session_pid}) & set(live_pids))
+        holder = by_pid.get(_holder(named)[1], "") if is_held(named) else ""
+        return bool({owner(named), holder} - {"", session_id})
 
-    newest = None, None
+    resume, newest = None, None
     for _, path in sorted(mine, reverse=True):
-        state = read_cursor(path, scope=scope)
-        if state is not None:
-            newest = path, state
+        resume = read_cursor(path, scope=scope)
+        if resume is not None:
+            newest = path
             break
-    if newest[0] == own:
-        return PickedCursor(own, resume=newest[1])
-    if session_id and anothers():
-        return PickedCursor(own, resume=newest[1])
-    return PickedCursor(named, resume=newest[1] or read_cursor(named, scope=scope))
+    if newest == own or (session_id and anothers()):
+        return PickedCursor(own, resume=resume)
+    return PickedCursor(named, resume=resume or read_cursor(named, scope=scope))
 
 
-def owned(state: Mapping, *, session_id: str, session_pid: int) -> dict:
-    """``state`` marked as the cursor of that session."""
-    return {**state, "session": session_id, "session_pid": session_pid}
+def owned(
+    state: Mapping,
+    *,
+    session_id: str,
+    session_pid: int,
+    live: Iterable[LiveSession] = (),
+) -> dict:
+    """``state`` marked as the cursor of that session: its id, and its process."""
+    start = next((s.proc_start for s in live if s.pid == session_pid), "")
+    mark = {"session_pid": session_pid, "session_start": start}
+    return {**state, "session": session_id, **mark}
 
 
-def _owner(path: Path) -> tuple[str, int]:
-    """``(session id, session pid)`` a cursor was kept for; ``("", 0)`` if it does not
-    say (one an older version wrote)."""
+def _said(path: Path) -> dict:
+    """A cursor document as it is, whatever its age; ``{}`` when it cannot be read."""
     try:
         state = json.loads(path.read_text(encoding="utf-8"))
-        return str(state.get("session") or ""), int(state.get("session_pid") or 0)
-    except (OSError, ValueError, TypeError, AttributeError):
-        return "", 0
+    except (OSError, ValueError):
+        return {}
+    return state if isinstance(state, dict) else {}
 
 
 #: How long an unused cursor and its lock file are kept: well past

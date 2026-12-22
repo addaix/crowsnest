@@ -17,6 +17,7 @@ import json as _json
 import os as _os
 import posixpath
 import sys
+import time as _time
 import warnings
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
@@ -2176,17 +2177,23 @@ def watch(
                 )
             return _watch.pick_cursor(
                 kept,
+                _watch.cursor_path(f"{caller['session_id']}@{claude_home(home)}"),
                 session_id=caller["session_id"],
                 session_pid=caller["pid"],
                 scope=scope,
-                live_pids=_watch.session_pids(home),
+                live=_watch.live_here(home),
             )
 
-        for _ in range(2):  # one taken between the choice and the hold: choose again
+        # one taken between the choice and the hold: choose again, once its holder has
+        # had the moment it needs to write whose it is
+        for wait in (0, 0.05, 0.2):
+            _time.sleep(wait)
             picked_cursor = pick()
             if picked_cursor.busy is None:
                 holding = _watch.hold_cursor(
-                    picked_cursor.path, session_pid=caller["pid"]
+                    picked_cursor.path,
+                    session_pid=0 if cursor else caller["pid"],
+                    scope="" if cursor else scope,
                 )
             if holding is not None or picked_cursor.busy is not None:
                 break
@@ -2231,11 +2238,14 @@ def watch(
                     if same == last and kept.exists():
                         os.utime(kept)  # unchanged: a 74 KB rewrite every tick is waste
                     else:
-                        marked = _watch.owned(
-                            event.state,
-                            session_id=caller["session_id"],
-                            session_pid=caller["pid"],
-                        )
+                        marked = event.state
+                        if not cursor:
+                            marked = _watch.owned(
+                                marked,
+                                session_id=caller["session_id"],
+                                session_pid=caller["pid"],
+                                live=_watch.live_here(home),
+                            )
                         _watch.write_cursor(kept, marked)
                     last = same
                 except OSError as exc:
