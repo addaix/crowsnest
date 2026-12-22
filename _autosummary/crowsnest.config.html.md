@@ -107,6 +107,7 @@ and nothing in this module pretends otherwise.
 | [`publish_settings`](#crowsnest.config.publish_settings)(\*[, path])              | The config file's `[publish]` table, or the defaults when it has none.             |
 | [`report_settings`](#crowsnest.config.report_settings)(\*[, path])               | The config file's `[report]` table, or the defaults when it has none.              |
 | [`root_bypass_ok_setting`](#crowsnest.config.root_bypass_ok_setting)(\*[, path])        | Whether the config file says the bypass flag works as root here (default `False`). |
+| [`spawn_memory_max_setting`](#crowsnest.config.spawn_memory_max_setting)(\*[, path])      | The `spawn_memory_max` the config file names, or `None` when it names none.        |
 | [`spawn_model_setting`](#crowsnest.config.spawn_model_setting)(\*[, path])           | The `spawn_model` the config file names, or `None` when it names none.             |
 | [`spawn_permission_mode_setting`](#crowsnest.config.spawn_permission_mode_setting)(\*[, path]) | The `spawn_permission_mode` the config file names, or `None` when it names none.   |
 | [`watch_settings`](#crowsnest.config.watch_settings)(\*[, path])                | The config file's `[watch]` table, or the defaults (everything) when it has none.  |
@@ -438,6 +439,20 @@ here, and this key is how a person says so (#161).
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.config.spawn_memory_max_setting(`*`, path=None)
+
+The `spawn_memory_max` the config file names, or `None` when it names none.
+
+```toml
+spawn_memory_max = "8G"   # each session and all it starts; "" = no limit
+```
+
+The hard memory limit of a session started here that is given none
+(`crowsnest.spawn.pick_memory_max()`). It needs Linux’s systemd.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.config.spawn_model_setting(`*`, path=None)
 

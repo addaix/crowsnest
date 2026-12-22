@@ -1,0 +1,21 @@
+crowsnest.memlimit
+==================
+
+.. automodule:: crowsnest.memlimit
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SLICE
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      checked_scope
+      own_limit
+      parse_size
+      scope_argv
+   

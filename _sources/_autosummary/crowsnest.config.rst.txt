@@ -31,6 +31,7 @@ crowsnest.config
       publish_settings
       report_settings
       root_bypass_ok_setting
+      spawn_memory_max_setting
       spawn_model_setting
       spawn_permission_mode_setting
       watch_settings

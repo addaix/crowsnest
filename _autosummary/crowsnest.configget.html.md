@@ -49,7 +49,7 @@ A file key -> the settings field it is read into, where the two differ.
 Section name -> loader. Built from the config module’s own keys and loaders, so a new
 section reaches `config get` by one line here.
 
-### crowsnest.configget.TOP_LEVEL *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= {'claude_bin': <function claude_bin_setting>, 'root_bypass_ok': <function root_bypass_ok_setting>, 'spawn_model': <function spawn_model_setting>, 'spawn_permission_mode': <function spawn_permission_mode_setting>}*
+### crowsnest.configget.TOP_LEVEL *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= {'claude_bin': <function claude_bin_setting>, 'root_bypass_ok': <function root_bypass_ok_setting>, 'spawn_memory_max': <function spawn_memory_max_setting>, 'spawn_model': <function spawn_model_setting>, 'spawn_permission_mode': <function spawn_permission_mode_setting>}*
 
 The keys above every table, by their reader (`crowsnest config get spawn_model`).
 

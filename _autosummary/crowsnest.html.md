@@ -403,7 +403,7 @@ every [`roster()`](#crowsnest.roster) row does – the two things a page naming 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.spawn(name, `*`, cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None, reports_to='', auto_trust=None, for_app='', owner_asked='')
+### crowsnest.spawn(name, `*`, cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None, reports_to='', auto_trust=None, for_app='', owner_asked='', memory_max=None)
 
 Start a session named `name` in `cwd`, and wait for the registry to see it.
 
@@ -486,6 +486,12 @@ raises to refuse; the default, with one of this module’s own spawners, is
 config file’s `[guard]`). A caller’s `spawner` is gated only by a `gate` it
 passes. Once the session registers, its process gets its OOM tier at once
 ([`crowsnest.guard.tier_of()`](crowsnest.guard.html.md#crowsnest.guard.tier_of)) rather than at the guard’s next tick.
+
+`memory_max` (`"8G"`) is a hard limit on the session and all it starts, held by
+the kernel ([`crowsnest.memlimit`](crowsnest.memlimit.html.md#module-crowsnest.memlimit), #723): what goes over it is stopped, and
+nothing outside the session is touched. Left out, `pick_memory_max()` decides.
+Where the limit cannot hold (no Linux systemd) the spawn is refused. A caller’s
+`spawner` cannot take one: it may start the session on another machine.
 
 `resume` continues that session id instead of starting a new one: same transcript,
 same Remote Control link (measured, #171), `prompt` its next message.
@@ -575,6 +581,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`locks`](crowsnest.locks.html.md#module-crowsnest.locks)                   | One process at a time: a non-blocking file lock for a tick (the lander, a cadence).                                                                                             |
 | [`login`](crowsnest.login.html.md#module-crowsnest.login)                   | Is Claude Code logged in, as a session started from here would be? (#718)                                                                                                       |
 | [`mdlite`](crowsnest.mdlite.html.md#module-crowsnest.mdlite)                 | A small, safe markdown to HTML renderer for a session's reply (#234).                                                                                                           |
+| [`memlimit`](crowsnest.memlimit.html.md#module-crowsnest.memlimit)             | A hard memory limit for a whole session, held by the kernel (#723).                                                                                                             |
 | [`memory`](crowsnest.memory.html.md#module-crowsnest.memory)                 | What each live session holds in memory: its process tree's resident size (#516).                                                                                                |
 | [`modelscreen`](crowsnest.modelscreen.html.md#module-crowsnest.modelscreen)       | A model screen for the courier's owner-source messages: it can only tighten (#434).                                                                                             |
 | [`offload`](crowsnest.offload.html.md#module-crowsnest.offload)               | Moving work off an overloaded box (#635).                                                                                                                                       |

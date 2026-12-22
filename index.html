@@ -113,6 +113,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.locks.html">crowsnest.locks</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.login.html">crowsnest.login</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.memlimit.html">crowsnest.memlimit</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.memory.html">crowsnest.memory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.modelscreen.html">crowsnest.modelscreen</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.offload.html">crowsnest.offload</a></li>
@@ -183,6 +184,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#changing-one-setting-without-opening-the-file">Changing one setting without opening the file</a></li>
 <li><a class="reference internal" href="#which-claude-gets-started">Which <code class="docutils literal notranslate"><span class="pre">claude</span></code> gets started</a></li>
 <li><a class="reference internal" href="#which-model-a-spawned-session-starts-on">Which model a spawned session starts on</a></li>
+<li><a class="reference internal" href="#a-memory-limit-for-each-session-linux">A memory limit for each session (Linux)</a></li>
 <li><a class="reference internal" href="#which-permission-mode-a-spawned-session-starts-in">Which permission mode a spawned session starts in</a></li>
 <li><a class="reference internal" href="#folders-a-spawn-trusts-by-itself-559">Folders a spawn trusts by itself (#559)</a></li>
 </ul>
@@ -526,6 +528,14 @@ data-aria-dark="Switch to auto color mode">
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">spawn_model</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"sonnet"</span><span class="w">   </span><span class="c1"># or "haiku", "opus", ...; "" = the account's default</span>
 </span></pre></div>
 </div>
+</section>
+<section id="a-memory-limit-for-each-session-linux">
+<h3>A memory limit for each session (Linux)<a class="headerlink" href="#a-memory-limit-for-each-session-linux" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">spawn</span> <span class="pre">NAME</span> <span class="pre">--memory-max</span> <span class="pre">8G</span></code> holds a session and everything it starts to that much memory. At the limit the kernel stops the largest process inside, which is the test that ran away: the session carries on, and nothing else on the machine pays for it. (Where many small processes fill the limit together, the largest can be Claude Code itself, and the session ends.) In the config file it applies to every spawn, resumes included:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="n">spawn_memory_max</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"8G"</span><span class="w">   </span><span class="c1"># off when left out; "" = no limit</span>
+</span></pre></div>
+</div>
+<p>A limited session’s own spawns get its limit, and a resumed session keeps the one it was started with. The limit is a systemd scope in <code class="docutils literal notranslate"><span class="pre">crowsnest.slice</span></code>, tried before each spawn: a machine where it would not hold (macOS, no systemd or one older than 254, a user manager that may not limit memory) refuses the spawn and says why. <code class="docutils literal notranslate"><span class="pre">systemctl</span> <span class="pre">set-property</span> <span class="pre">crowsnest.slice</span> <span class="pre">MemoryMax=24G</span></code> caps all such sessions together. What a tmux server or systemd starts on a session’s behalf is outside its limit.</p>
 </section>
 <section id="which-permission-mode-a-spawned-session-starts-in">
 <h3>Which permission mode a spawned session starts in<a class="headerlink" href="#which-permission-mode-a-spawned-session-starts-in" title="Link to this heading">#</a></h3>
@@ -967,7 +977,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 03:07 UTC from <a href="https://github.com/addaix/crowsnest/commit/dcc01a58b202416aa2aa425d809571f1d6d5c4db">dcc01a5</a> (main) · crowsnest 0.0.406 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 03:14 UTC from <a href="https://github.com/addaix/crowsnest/commit/f502d51ef5271ef165e7d3e1581c95f7f001b472">f502d51</a> (main) · crowsnest 0.0.407 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -1002,7 +1012,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=a22dccc1"></script>
+      <script src="_static/documentation_options.js?v=065548d8"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

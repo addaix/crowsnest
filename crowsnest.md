@@ -1,4 +1,4 @@
-> built 2026-12-22 03:07 UTC from dcc01a5 (main) · crowsnest 0.0.406. Details: build_info.json
+> built 2026-12-22 03:14 UTC from f502d51 (main) · crowsnest 0.0.407. Details: build_info.json
 
 # index.html.md
 
@@ -329,6 +329,16 @@ The model `--model` names. Left out, `spawn_model` from the config file, else `s
 ```toml
 spawn_model = "sonnet"   # or "haiku", "opus", ...; "" = the account's default
 ```
+
+### A memory limit for each session (Linux)
+
+`crowsnest spawn NAME --memory-max 8G` holds a session and everything it starts to that much memory. At the limit the kernel stops the largest process inside, which is the test that ran away: the session carries on, and nothing else on the machine pays for it. (Where many small processes fill the limit together, the largest can be Claude Code itself, and the session ends.) In the config file it applies to every spawn, resumes included:
+
+```toml
+spawn_memory_max = "8G"   # off when left out; "" = no limit
+```
+
+A limited session’s own spawns get its limit, and a resumed session keeps the one it was started with. The limit is a systemd scope in `crowsnest.slice`, tried before each spawn: a machine where it would not hold (macOS, no systemd or one older than 254, a user manager that may not limit memory) refuses the spawn and says why. `systemctl set-property crowsnest.slice MemoryMax=24G` caps all such sessions together. What a tmux server or systemd starts on a session’s behalf is outside its limit.
 
 ### Which permission mode a spawned session starts in
 
@@ -1224,7 +1234,7 @@ every [`roster()`](_autosummary/crowsnest.html.md#crowsnest.roster) row does –
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.spawn(name, `*`, cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None, reports_to='', auto_trust=None, for_app='', owner_asked='')
+### crowsnest.spawn(name, `*`, cwd, prompt='', model=None, effort='', remote_control=True, spawner=None, home=None, profile='', config=None, wait=20.0, add_dirs=(), binary='', lineage_path=None, trust=False, peek=None, permission_mode=None, press=None, close=None, resume='', gate=None, reports_to='', auto_trust=None, for_app='', owner_asked='', memory_max=None)
 
 Start a session named `name` in `cwd`, and wait for the registry to see it.
 
@@ -1307,6 +1317,12 @@ raises to refuse; the default, with one of this module’s own spawners, is
 config file’s `[guard]`). A caller’s `spawner` is gated only by a `gate` it
 passes. Once the session registers, its process gets its OOM tier at once
 ([`crowsnest.guard.tier_of()`](_autosummary/crowsnest.guard.html.md#crowsnest.guard.tier_of)) rather than at the guard’s next tick.
+
+`memory_max` (`"8G"`) is a hard limit on the session and all it starts, held by
+the kernel ([`crowsnest.memlimit`](_autosummary/crowsnest.memlimit.html.md#module-crowsnest.memlimit), #723): what goes over it is stopped, and
+nothing outside the session is touched. Left out, `pick_memory_max()` decides.
+Where the limit cannot hold (no Linux systemd) the spawn is refused. A caller’s
+`spawner` cannot take one: it may start the session on another machine.
 
 `resume` continues that session id instead of starting a new one: same transcript,
 same Remote Control link (measured, #171), `prompt` its next message.
@@ -1396,6 +1412,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`locks`](_autosummary/crowsnest.locks.html.md#module-crowsnest.locks)                   | One process at a time: a non-blocking file lock for a tick (the lander, a cadence).                                                                                             |
 | [`login`](_autosummary/crowsnest.login.html.md#module-crowsnest.login)                   | Is Claude Code logged in, as a session started from here would be? (#718)                                                                                                       |
 | [`mdlite`](_autosummary/crowsnest.mdlite.html.md#module-crowsnest.mdlite)                 | A small, safe markdown to HTML renderer for a session's reply (#234).                                                                                                           |
+| [`memlimit`](_autosummary/crowsnest.memlimit.html.md#module-crowsnest.memlimit)             | A hard memory limit for a whole session, held by the kernel (#723).                                                                                                             |
 | [`memory`](_autosummary/crowsnest.memory.html.md#module-crowsnest.memory)                 | What each live session holds in memory: its process tree's resident size (#516).                                                                                                |
 | [`modelscreen`](_autosummary/crowsnest.modelscreen.html.md#module-crowsnest.modelscreen)       | A model screen for the courier's owner-source messages: it can only tighten (#434).                                                                                             |
 | [`offload`](_autosummary/crowsnest.offload.html.md#module-crowsnest.offload)               | Moving work off an overloaded box (#635).                                                                                                                                       |
@@ -4148,6 +4165,7 @@ and nothing in this module pretends otherwise.
 | [`publish_settings`](_autosummary/crowsnest.config.html.md#crowsnest.config.publish_settings)(\*[, path])              | The config file's `[publish]` table, or the defaults when it has none.             |
 | [`report_settings`](_autosummary/crowsnest.config.html.md#crowsnest.config.report_settings)(\*[, path])               | The config file's `[report]` table, or the defaults when it has none.              |
 | [`root_bypass_ok_setting`](_autosummary/crowsnest.config.html.md#crowsnest.config.root_bypass_ok_setting)(\*[, path])        | Whether the config file says the bypass flag works as root here (default `False`). |
+| [`spawn_memory_max_setting`](_autosummary/crowsnest.config.html.md#crowsnest.config.spawn_memory_max_setting)(\*[, path])      | The `spawn_memory_max` the config file names, or `None` when it names none.        |
 | [`spawn_model_setting`](_autosummary/crowsnest.config.html.md#crowsnest.config.spawn_model_setting)(\*[, path])           | The `spawn_model` the config file names, or `None` when it names none.             |
 | [`spawn_permission_mode_setting`](_autosummary/crowsnest.config.html.md#crowsnest.config.spawn_permission_mode_setting)(\*[, path]) | The `spawn_permission_mode` the config file names, or `None` when it names none.   |
 | [`watch_settings`](_autosummary/crowsnest.config.html.md#crowsnest.config.watch_settings)(\*[, path])                | The config file's `[watch]` table, or the defaults (everything) when it has none.  |
@@ -4480,6 +4498,20 @@ here, and this key is how a person says so (#161).
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+### crowsnest.config.spawn_memory_max_setting(`*`, path=None)
+
+The `spawn_memory_max` the config file names, or `None` when it names none.
+
+```toml
+spawn_memory_max = "8G"   # each session and all it starts; "" = no limit
+```
+
+The hard memory limit of a session started here that is given none
+(`crowsnest.spawn.pick_memory_max()`). It needs Linux’s systemd.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### crowsnest.config.spawn_model_setting(`*`, path=None)
 
 The `spawn_model` the config file names, or `None` when it names none.
@@ -4582,7 +4614,7 @@ A file key -> the settings field it is read into, where the two differ.
 Section name -> loader. Built from the config module’s own keys and loaders, so a new
 section reaches `config get` by one line here.
 
-### crowsnest.configget.TOP_LEVEL *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= {'claude_bin': <function claude_bin_setting>, 'root_bypass_ok': <function root_bypass_ok_setting>, 'spawn_model': <function spawn_model_setting>, 'spawn_permission_mode': <function spawn_permission_mode_setting>}*
+### crowsnest.configget.TOP_LEVEL *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[..., [Any](https://docs.python.org/3/library/typing.html#typing.Any)]]* *= {'claude_bin': <function claude_bin_setting>, 'root_bypass_ok': <function root_bypass_ok_setting>, 'spawn_memory_max': <function spawn_memory_max_setting>, 'spawn_model': <function spawn_model_setting>, 'spawn_permission_mode': <function spawn_permission_mode_setting>}*
 
 The keys above every table, by their reader (`crowsnest config get spawn_model`).
 
@@ -5507,7 +5539,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_c089b28f-ac39-4424-b673-99966084694f', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1928', 'RUNNER_NAME': 'GitHub Actions 1000028087', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_c089b28f-ac39-4424-b673-99966084694f', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1785', 'GITHUB_SHA': '4f8f874150683aad518b8f217a5ddeaa0cc618a6', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_1a7a0cda-23cd-47fd-b4f8-da119580e7d4', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_c089b28f-ac39-4424-b673-99966084694f', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_c089b28f-ac39-4424-b673-99966084694f', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '505ffe8312bd48de9bcc6cf6465a487f', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '50959170867', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_c089b28f-ac39-4424-b673-99966084694f', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '0d79e226-4dca-86b8-9324-7186172e535e.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_c089b28f-ac39-4424-b673-99966084694f', 'GITHUB_WORKFLOW_SHA': '4f8f874150683aad518b8f217a5ddeaa0cc618a6', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:15697', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_c089b28f-ac39-4424-b673-99966084694f', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T03:07:17Z", "package": {"name": "crowsnest", "version": "0.0.406", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "dcc01a58b202416aa2aa425d809571f1d6d5c4db", "short_commit": "dcc01a5", "branch": "main", "tags": ["0.0.406"], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/dcc01a58b202416aa2aa425d809571f1d6d5c4db", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "4f8f874150683aad518b8f217a5ddeaa0cc618a6", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "50959170867", "run_url": "https://github.com/addaix/crowsnest/actions/runs/50959170867", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.406", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout dcc01a58b202416aa2aa425d809571f1d6d5c4db\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_019669c8-f0f1-49f2-bace-12bd0b22edae', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1932', 'RUNNER_NAME': 'GitHub Actions 1000028164', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_019669c8-f0f1-49f2-bace-12bd0b22edae', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1784', 'GITHUB_SHA': '773b2a2dcaee38e41730b56a34ab6f55e8882fec', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_43828c58-ad95-4e8b-b8b1-f37d2a330ee1', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_019669c8-f0f1-49f2-bace-12bd0b22edae', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_019669c8-f0f1-49f2-bace-12bd0b22edae', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '3ab6f3e793614ce3b11c20ce1873c77f', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '50960438252', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_019669c8-f0f1-49f2-bace-12bd0b22edae', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '58c9d979-4009-8134-bc68-57818a412999.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_019669c8-f0f1-49f2-bace-12bd0b22edae', 'GITHUB_WORKFLOW_SHA': '773b2a2dcaee38e41730b56a34ab6f55e8882fec', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:17661', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'aws', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_019669c8-f0f1-49f2-bace-12bd0b22edae', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T03:14:58Z", "package": {"name": "crowsnest", "version": "0.0.407", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "f502d51ef5271ef165e7d3e1581c95f7f001b472", "short_commit": "f502d51", "branch": "main", "tags": ["0.0.407"], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/f502d51ef5271ef165e7d3e1581c95f7f001b472", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "773b2a2dcaee38e41730b56a34ab6f55e8882fec", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "50960438252", "run_url": "https://github.com/addaix/crowsnest/actions/runs/50960438252", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.407", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout f502d51ef5271ef165e7d3e1581c95f7f001b472\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -10646,7 +10678,7 @@ The event name a spawn record carries in `events.jsonl`. Chosen so that
 [`crowsnest.watch.hook_event()`](_autosummary/crowsnest.watch.html.md#crowsnest.watch.hook_event) and every existing reader skip it unchanged: an
 event kind nobody knows is already specified to be logged and ignored.
 
-### crowsnest.lineage.SPAWN_VALUE_FLAGS *= frozenset({'--add-dirs', '--binary', '--cwd', '--effort', '--for-app', '--home', '--max-live', '--model', '--owner-asked', '--permission-mode', '--profile', '--prompt', '--reports-to', '--resume', '--touches', '--wait', '-p'})*
+### crowsnest.lineage.SPAWN_VALUE_FLAGS *= frozenset({'--add-dirs', '--binary', '--cwd', '--effort', '--for-app', '--home', '--max-live', '--memory-max', '--model', '--owner-asked', '--permission-mode', '--profile', '--prompt', '--reports-to', '--resume', '--touches', '--wait', '-p'})*
 
 The `crowsnest spawn` flags that take a separate value, so the backfill knows which
 token after a flag is that flag’s and which is the session name.
@@ -11979,6 +12011,96 @@ is withheld too.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+
+# _autosummary/crowsnest.memlimit.html.md
+
+# crowsnest.memlimit
+
+A hard memory limit for a whole session, held by the kernel (#723).
+
+The guard acts between ticks and on the whole machine: a process that takes gigabytes in
+seconds falls between two ticks, and the kernel then picks a victim among every session.
+A limit on the session’s own cgroup acts at once and only inside it. [`scope_argv()`](_autosummary/crowsnest.memlimit.html.md#crowsnest.memlimit.scope_argv) is
+the `systemd-run --scope` line a spawner puts before `claude`: the session and
+everything it starts, subagents’ shells included, share the limit. At the limit the kernel
+stops the largest process inside: the runaway one, and the session carries on; where many
+small processes fill it together, that can be `claude` itself, and the session ends.
+
+* [`parse_size()`](_autosummary/crowsnest.memlimit.html.md#crowsnest.memlimit.parse_size) reads a size (`8G`, `1500M`);
+* [`checked_scope()`](_autosummary/crowsnest.memlimit.html.md#crowsnest.memlimit.checked_scope) is the line, after proving on this machine that it holds;
+* [`own_limit()`](_autosummary/crowsnest.memlimit.html.md#crowsnest.memlimit.own_limit) is the limit this process runs under, which a spawn hands on.
+
+A process that systemd or a tmux server starts for the session is that server’s child,
+not the session’s, and is outside the limit.
+
+### Module Attributes
+
+| [`SLICE`](_autosummary/crowsnest.memlimit.html.md#crowsnest.memlimit.SLICE)   | The slice every limited session runs in, so that one limit can be set on all of them together (`systemctl set-property crowsnest.slice MemoryMax=...`).   |
+|----------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
+
+### Functions
+
+| [`checked_scope`](_autosummary/crowsnest.memlimit.html.md#crowsnest.memlimit.checked_scope)(limit, \*[, platform, user, run])   | [`scope_argv()`](_autosummary/crowsnest.memlimit.html.md#crowsnest.memlimit.scope_argv) for this machine, proven: a scope is started with it, reads its own limit back and returns an argument unchanged.   |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`own_limit`](_autosummary/crowsnest.memlimit.html.md#crowsnest.memlimit.own_limit)(\*[, proc, root])                       | The limit in bytes of the [`SLICE`](_autosummary/crowsnest.memlimit.html.md#crowsnest.memlimit.SLICE) scope this process runs in, `0` when it is in none.                                              |
+| [`parse_size`](_autosummary/crowsnest.memlimit.html.md#crowsnest.memlimit.parse_size)(text)                                  | `text` in bytes, units of 1024 as systemd reads them; `0` for none.                                                                                                               |
+| [`scope_argv`](_autosummary/crowsnest.memlimit.html.md#crowsnest.memlimit.scope_argv)(limit, \*[, swap, user])               | What to put before a command to run it, and all it starts, within `limit` bytes.                                                                                                  |
+
+### crowsnest.memlimit.SLICE *= 'crowsnest.slice'*
+
+The slice every limited session runs in, so that one limit can be set on all of them
+together (`systemctl set-property crowsnest.slice MemoryMax=...`).
+
+### crowsnest.memlimit.checked_scope(limit, \*, platform=None, user=None, run=<function run>)
+
+[`scope_argv()`](_autosummary/crowsnest.memlimit.html.md#crowsnest.memlimit.scope_argv) for this machine, proven: a scope is started with it, reads
+its own limit back and returns an argument unchanged. `ValueError` with the reason where the limit would not hold (no
+systemd, no cgroup v2, a service manager that may not limit memory), since a session
+started without the limit it was asked for is what the limit is there to prevent.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.memlimit.own_limit(`*`, proc='/proc/self/cgroup', root='/sys/fs/cgroup')
+
+The limit in bytes of the [`SLICE`](_autosummary/crowsnest.memlimit.html.md#crowsnest.memlimit.SLICE) scope this process runs in, `0` when it
+is in none.
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### crowsnest.memlimit.parse_size(text)
+
+`text` in bytes, units of 1024 as systemd reads them; `0` for none.
+
+```pycon
+>>> parse_size('1500M'), parse_size('8G') == 8 * 1024**3, parse_size('')
+(1572864000, True, 0)
+>>> parse_size('10M')
+Traceback (most recent call last):
+    ...
+ValueError: a memory limit of '10M' would stop Claude Code itself: give at least 512M
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### crowsnest.memlimit.scope_argv(limit, `*`, swap=134217728, user=False)
+
+What to put before a command to run it, and all it starts, within `limit` bytes.
+
+`OOMPolicy=continue`: the process that goes over is stopped, not the whole scope.
+`--expand-environment=no` (systemd 254): the command’s own `$` stays as written.
+`user` asks the person’s own service manager, for one who is not root.
+
+```pycon
+>>> scope_argv(2**30)[:3], scope_argv(2**30, user=True)[-7]
+(['systemd-run', '--scope', '--quiet'], '-p')
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # _autosummary/crowsnest.memory.html.md
@@ -20912,7 +21034,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 03:07 UTC** from commit dcc01a5 on branch main, for **crowsnest 0.0.406** (from pyproject.toml).
+This documentation was built on **2026-12-22 03:14 UTC** from commit f502d51 on branch main, for **crowsnest 0.0.407** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -20921,9 +21043,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | dcc01a58b202416aa2aa425d809571f1d6d5c4db |
+| Commit              | f502d51ef5271ef165e7d3e1581c95f7f001b472 |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.406                                  |
+| Tags at this commit | 0.0.407                                  |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/crowsnest      |
 
@@ -20932,9 +21054,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/crowsnest                                                              |
-| Run          | 50959170867                                                                   |
+| Run          | 50960438252                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 4f8f874150683aad518b8f217a5ddeaa0cc618a6 (in the history of the built commit) |
+| Event commit | 773b2a2dcaee38e41730b56a34ab6f55e8882fec (in the history of the built commit) |
 
 ## Tools
 
@@ -20959,13 +21081,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.406, the same as the documented version.
+Latest release: 0.0.407, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout dcc01a58b202416aa2aa425d809571f1d6d5c4db
+git checkout f502d51ef5271ef165e7d3e1581c95f7f001b472
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -84,6 +84,7 @@
    locks
    login
    mdlite
+   memlimit
    memory
    modelscreen
    offload

@@ -52,6 +52,7 @@
 - [crowsnest.locks](crowsnest.locks.html.md): One process at a time: a non-blocking file lock for a tick (the lander, a cadence).
 - [crowsnest.login](crowsnest.login.html.md): Is Claude Code logged in, as a session started from here would be? (#718)
 - [crowsnest.mdlite](crowsnest.mdlite.html.md): A small, safe markdown to HTML renderer for a session’s reply (#234).
+- [crowsnest.memlimit](crowsnest.memlimit.html.md): A hard memory limit for a whole session, held by the kernel (#723).
 - [crowsnest.memory](crowsnest.memory.html.md): What each live session holds in memory: its process tree’s resident size (#516).
 - [crowsnest.modelscreen](crowsnest.modelscreen.html.md): A model screen for the courier’s owner-source messages: it can only tighten (#434).
 - [crowsnest.offload](crowsnest.offload.html.md): Moving work off an overloaded box (#635).
