@@ -2940,6 +2940,7 @@ def test_the_next_batch_leaves_out_half_of_what_failed_together():
 
     assert left() == [1, 2, 3, 4]
     assert left({"#1": "h1", "#3": "h3"}) == [1, 2]  # 4 is stacked on 3
+    assert left({"#2": "h2", "#4": "h4"}) == [1, 2]  # and 3 never goes without 4
     assert left({"#1": "h1", "#3": "moved"}) == [1, 2, 3, 4]
     assert left({"#1": "h1", "#9": "h9"}) == [1, 2, 3, 4]
     assert left({"#1": "h1"}) == [1, 2, 3, 4]
@@ -3041,6 +3042,56 @@ def test_a_tick_cut_short_does_not_use_up_the_fix_s_turn(world, tmp_path):
     before = len(runs)
     out, _ = run_tick(world, forge, tmp_path, load=lambda: 0, **given)
     assert runs[before] == ["b.txt"] and [x["id"] for x in out["landed"]] == ["#3"]
+
+
+def test_a_stack_s_parent_is_not_gated_alone_as_the_likely_fix(world, tmp_path):
+    """3 edits the file that fails and needs 4, stacked on it: alone it would fail and
+    be sent back, though the two pass together."""
+    forge, runs = FakeForge(world), []
+    _numbered(world, forge, 4, on={4: 3}, files={3: {"flaky.txt": "x"}})
+
+    def verdict(ids, _run):
+        return (3 in ids) == (4 in ids) and (1 not in ids or 3 in ids), ["flaky.txt"]
+
+    given = {
+        "settings": settings(world, batch=2, decompose=False),
+        "validate": _named_gate(verdict, runs),
+    }
+    run_tick(world, forge, tmp_path, **given)
+    assert [3] not in runs and "Sent back" not in forge.said(3)
+
+
+@pytest.mark.parametrize("tests", [7, True, None, "x", {"a": 1}])
+def test_a_damaged_list_of_tests_never_stops_the_lander(world, tmp_path, tests):
+    forge, runs = FakeForge(world), []
+    _two_and_a_fix(world, forge)
+    given = {
+        "settings": settings(world, batch=2, decompose=False),
+        "validate": _flaky(runs),
+    }
+    folder = tmp_path / "lander" / "o--app"
+    folder.mkdir(parents=True)
+    due = {"id": "#3", "head": forge.prs[3]["headRefOid"], "tests": tests}
+    (folder / "state.json").write_text(json.dumps({"fix_first": {"next": due}}))
+    out, _ = run_tick(world, forge, tmp_path, **given)
+    assert [x["id"] for x in out["landed"]] == ["#3"]
+
+
+def test_on_a_red_base_the_batch_that_stepped_aside_is_tried_too(world, tmp_path):
+    """The likely fix is still due when the default branch turns red, and it is the
+    oldest change that mends it."""
+    forge, runs = FakeForge(world), []
+    _numbered(world, forge, 6)
+    folder = tmp_path / "lander" / "o--app"
+    folder.mkdir(parents=True)
+    due = {"id": "#6", "head": forge.prs[6]["headRefOid"], "tests": []}
+    (folder / "state.json").write_text(json.dumps({"fix_first": {"next": due}}))
+    given = {
+        "settings": settings(world, batch=2, decompose=False),
+        "validate": _named_gate(lambda ids, k: 1 in ids, runs),
+    }
+    out, _ = run_tick(world, forge, tmp_path, **given)
+    assert [x["id"] for x in out["landed"]] == ["#1", "#2"]
 
 
 @pytest.mark.parametrize(

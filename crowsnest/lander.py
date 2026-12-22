@@ -1848,7 +1848,7 @@ class _Search:
         *,
         slow_s: float,
         last_s: float = 0.0,
-        worth: Callable[[frozenset[str]], bool] = lambda ids: True,
+        worth: Callable[..., bool] = lambda ids, failed: True,
         on_failure: Callable[[object], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -1896,7 +1896,7 @@ class _Search:
             and all(passed <= ids for passed in self._passed)
             and ids not in self.declined
             and (self.longest if self.runs else self.last_s) >= self.slow_s
-            and self.worth(ids)
+            and self.worth(ids, self.failed)
         ):
             raise _Proven(ids)
 
@@ -1935,7 +1935,8 @@ def without_known_failures(
 ) -> list[Queued]:
     """``batch`` without the second half of each set in ``failed`` it holds whole, at the
     same heads: that set would fail again, and its first half goes on with the search
-    where the last tick left it. A change stacked on one left out goes with it."""
+    where the last tick left it. A stack is left out whole: a parent gated without its
+    child can fail alone and be sent back for it."""
     kept = list(batch)
     for hint in failed:
         inside = [c for c in kept if hint.get(c.id) == c.head]
@@ -1944,7 +1945,12 @@ def without_known_failures(
         out = {c.id for c in inside[(len(inside) + 1) // 2 :]}
         while True:
             branches = {c.branch for c in batch if c.id in out}
-            more = {c.id for c in kept if c.base != default and c.base in branches}
+            bases = {c.base for c in batch if c.id in out} - {default}
+            more = {
+                c.id
+                for c in kept
+                if (c.base != default and c.base in branches) or c.branch in bases
+            }
             if more <= out:
                 break
             out |= more
@@ -3220,12 +3226,15 @@ def _tick_locked(
 
     tried, waited = still(fixes.get("tried")), still(fixes.get("aside"))
     inside = {c.id for c in batch}
-    # a stack's change brings others along, one tried first already had its turn, and a
+    # a stack is never gated in part (its parent may need the child), one tried first already had its turn, and a
     # batch steps aside once: however many changes edit a popular test file, it is next
     outside = [
         c
         for c in sorted(ready, key=_sort_key)
-        if c.id not in inside and c.base == default and c.id not in tried
+        if c.id not in inside
+        and c.base == default
+        and c.id not in tried
+        and not any(q.base == c.branch for q in ready)
     ]
     if inside & set(waited):
         outside = []
@@ -3238,14 +3247,22 @@ def _tick_locked(
             if found:
                 raise _FixFirst(*found)
 
-    def worth(ids: frozenset[str]) -> bool:
+    def worth(ids: frozenset[str], failed: Iterable[frozenset[str]] = ()) -> bool:
         """May ``ids`` land before the rest? Half of the batch at least, never a parent
-        without the change stacked on it, and not when one change is left: naming it
-        takes a run or two here, and more from the start on the next base."""
+        without the change stacked on it, and not when one change at most is left to
+        search: naming it takes a run or two here, and more from the start on the next
+        base. A change that a set in ``failed`` already names (it failed alone, or with
+        what passed) is not left to search."""
         landing = {c.branch for c in batch if c.id in ids}
+        failed = list(failed)
+        left = [
+            c
+            for c in batch
+            if c.id not in ids and not any(f <= ids | {c.id} for f in failed)
+        ]
         return (
             2 * len(ids) >= len(batch)
-            and len(batch) - len(ids) > 1
+            and len(left) > 1
             and not any(c.id not in ids and c.base in landing for c in batch)
         )
 
@@ -3278,7 +3295,9 @@ def _tick_locked(
     due = fixes.get("next") if isinstance(fixes.get("next"), dict) else {}
     for change in outside:
         if (change.id, change.head) == (due.get("id"), due.get("head")):
-            go_first(_FixFirst(change, [str(t) for t in due.get("tests") or ()]))
+            tests = due.get("tests")
+            tests = [str(t) for t in tests] if isinstance(tests, list) else []
+            go_first(_FixFirst(change, tests))
             break
     while True:
         try:
@@ -3350,7 +3369,10 @@ def _tick_locked(
         if progress:
             once = _watched(once, progress)
         mend = None
-        for group in [batch] + [g for g in alone if g != batch][: settings.batch]:
+        # with a likely fix going first, the batch that stepped aside is tried whole too
+        whole_ones = [batch] + ([aside] if aside else [])
+        others = [g for g in alone if g not in whole_ones][: settings.batch]
+        for group in whole_ones + others:
             fixed = analyze(
                 checkout,
                 [change_of(c) for c in group],
