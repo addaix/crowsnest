@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import contextlib
 import hashlib
+import itertools
 import os
 import re
 import shutil
@@ -40,16 +41,19 @@ MACHINE_MARKS: tuple[tuple[str, re.Pattern], ...] = (
     ),
     (
         "its disk or temporary folder is full",
-        re.compile(r"\bENOSPC\b|No space left on device|\bEDQUOT\b|Disk quota exceeded"),
+        re.compile(
+            r"\bENOSPC\b|\bEDQUOT\b"
+            r"|(?i:no space left on device|disk quota exceeded|database or disk is full)"
+        ),
     ),
     (
         "it is out of memory",
-        re.compile(r"\bENOMEM\b|Cannot allocate memory"),
+        re.compile(r"\bENOMEM\b|(?i:cannot allocate memory)"),
     ),
     (
         "its test runner lost a worker",
         re.compile(
-            r"\[vitest-(?:worker|pool)\]: (?:Timeout|Failed to)"
+            r"\[vitest-(?:worker|pool(?:-runner)?)\]: (?:Timeout|Failed to)"
             r"|Worker exited unexpectedly"
         ),
     ),
@@ -67,9 +71,15 @@ _STATES_ERROR = re.compile(
     r"|^\s+\d+\) \[|JavaScript heap out of memory",
 )
 
+#: Of those, the ones that only name what failed, with the reason on the lines below:
+#: go, cargo, jest and playwright.
+_HEADS_A_FAILURE = re.compile(r"^\s*--- FAIL|\bpanicked at |^\s+● |^\s+\d+\) \[")
+#: cargo's heading says its reason on the next lines, set no deeper than itself.
+_PANICKED, _PANIC_LINES = "panicked at ", 2
+
 #: An error that only says another one happened: it decides nothing.
 _FOLLOWS = re.compile(
-    r"error: could not compile |ld returned \d+ exit status|\]: Worker \S+ emitted error"
+    r"error: could not compile |error: test failed, to rerun|ld returned \d+ exit status|\]: Worker \S+ emitted error"
 )
 
 #: pytest's summary line, whose error it cuts to the terminal's width (``FAILED
@@ -112,7 +122,11 @@ def machine_failure(outcome) -> str:
     if _TIMED_OUT in log:
         return ""
     lines = [line for line in log.splitlines() if not _FOLLOWS.search(line)]
-    stated = [line for line in lines if _STATES_ERROR.search(line)]
+    stated = [
+        _with_reason(lines, i)
+        for i, line in enumerate(lines)
+        if _STATES_ERROR.search(line) or (_SUMMED_UP.match(line) and _mark(line))
+    ]
     if not all(_mark(line) for line in stated):
         return ""
     in_full = [_IN_FULL.sub("", line) for line in stated if _IN_FULL.match(line)]
@@ -135,6 +149,24 @@ def machine_failure(outcome) -> str:
     if code in _KILLED and not failing and not stated:
         return "it is out of memory"
     return ""
+
+
+def _with_reason(lines: list[str], at: int) -> str:
+    """The line that states an error; one that only heads a failure, with the lines below
+    it that belong to it: those set deeper than it, blank ones among them."""
+    line = lines[at]
+    if not _HEADS_A_FAILURE.search(line):
+        return line
+    if _PANICKED in line:
+        return "\n".join(lines[at : at + 1 + _PANIC_LINES])
+
+    def depth(text: str) -> int:
+        return len(text) - len(text.lstrip())
+
+    below = itertools.takewhile(
+        lambda x: not x.strip() or depth(x) > depth(line), lines[at + 1 :]
+    )
+    return "\n".join([line, *below])
 
 
 def _explained(line: str, in_full: list[str]) -> bool:
@@ -245,9 +277,9 @@ def _made(folder: Path, *, private: bool) -> bool:
 def gate_tmpdir(folder: str | Path | None, *, empty: bool) -> Iterator[None]:
     """Run a gate with ``TMPDIR`` set to ``folder`` (``None``: left as it is).
 
-    ``empty`` clears it first, and is only for a folder that is the caller's own (it is
-    made private): what a run left there is what fills the disk for the next one. A
-    process an earlier run left behind loses its files too. A folder that cannot be made
+    ``empty`` clears it before and after, and is only for a folder that is the caller's
+    own (it is made private): what a run left there is what fills the disk for the next
+    one. A process a run left behind loses its files too. A folder that cannot be made
     leaves ``TMPDIR`` as it is: the gate still runs."""
     if folder is None:
         yield
@@ -267,15 +299,42 @@ def gate_tmpdir(folder: str | Path | None, *, empty: bool) -> Iterator[None]:
             os.environ.pop("TMPDIR", None)
         else:
             os.environ["TMPDIR"] = before
+        if empty:
+            _empty(path)
+
+
+def clear_leftovers(folder: str | Path | None) -> None:
+    """Empty a gate's own ``folder`` (:func:`dflt_tmpdir`) if it is there: a run that was
+    killed could not, and what it left may be what keeps the next one from starting."""
+    if folder is not None and Path(folder).is_dir():
+        path = Path(os.path.abspath(folder))
+        if _made(path, private=True):
+            _empty(path)
+
+
+def _mounts_under(folder: Path, *, mounts: str | Path = "/proc/mounts") -> list[Path]:
+    """What is mounted below ``folder``; ``[]`` where there is no mount table to read."""
+    try:
+        table = Path(mounts).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    points = [line.split()[1:2] for line in table.splitlines()]
+    found = [Path(at[0].replace("\\040", " ")) for at in points if at]
+    real = Path(os.path.realpath(folder))
+    return [at for at in found if real in at.parents]
 
 
 def _empty(folder: Path) -> None:
-    """Remove what is in ``folder``; what cannot be removed stays, and a link is removed,
-    never followed."""
+    """Remove what is in ``folder``; what cannot be removed stays, a link is removed,
+    never followed, and an entry with a file system mounted in it is left alone."""
     entries: list[Path] = []
     with contextlib.suppress(OSError):
         entries = [] if folder.is_symlink() else list(folder.iterdir())
+    real = Path(os.path.realpath(folder))
+    held = {at.relative_to(real).parts[0] for at in _mounts_under(folder)}
     for entry in entries:
+        if entry.name in held:
+            continue
         with contextlib.suppress(OSError):
             if entry.is_symlink() or not entry.is_dir():
                 entry.unlink()

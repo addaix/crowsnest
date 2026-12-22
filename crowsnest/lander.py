@@ -1814,9 +1814,9 @@ def _machine_note(outcome) -> str:
 
     why = machine_failure(outcome)
     return why and (
-        f" (the log reads as a failure of the machine it ran on, {why}, but it came back "
-        f"{MACHINE_TRIES + 1} times; if the code is not the cause, a new commit has it "
-        "run again)"
+        f" (the log reads as a failure of the machine it ran on, {why}, but gate runs "
+        f"here have ended that way {MACHINE_TRIES + 1} times in a row; if the code is not "
+        "the cause, a new commit has it run again)"
     )
 
 
@@ -1832,19 +1832,23 @@ def _failure_of(analysis, conflict) -> str:
         ):
             tests = list(outcome.failing_tests or outcome.failing_files or ())[:5]
             line = without_folders(failure_line(outcome.stdout_tail or ""))
-            said = ", ".join(f"`{t}`" for t in tests) or (f"`{line}`" if line else "")
+            said = ", ".join(f"`{without_folders(t)}`" for t in tests) or (
+                f"`{line}`" if line else ""
+            )
             return (f": {said}" if said else "") + _machine_note(outcome)
     return ""
 
 
 #: What :func:`without_folders` looks at: the URLs, ``git@`` addresses, web routes and
 #: closing tags it leaves alone, then a quoted absolute path (spaces and all) and any
-#: other of two parts or more. A relative path is neither.
+#: other of two parts or more, a compiler's ``-I/...`` and one reached by ``../`` among
+#: them. Another relative path is neither.
 _LOCAL_PATH = re.compile(
     r"(?P<kept>(?<![\w+.-])(?!file:)[A-Za-z][\w+.-]*://[^\s'\"`<>]*|\bgit@[\w.-]+:[^\s'\"`]*"
     r"|\b(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) /\S*|</\w+>)"
     r"|(?<=['\"`])(?:file://)?(?:…|~|[A-Za-z]:|\\)?[/\\][^'\"`\n]*[/\\][^'\"`\n]*(?=['\"`])"
-    r"|(?:(?:file://|(?<![\w/\\.~-]))(?:…|~|[A-Za-z]:|\\)?/|(?<!\w)(?:[A-Za-z]:|\\)\\)"
+    r"|(?:(?:file://|(?<![\w/\\.~-])|(?<=\s-[ILF]))(?:…|~|[A-Za-z]:|\\)?/"
+    r"|(?<![\w/.])(?:\.\./)+|(?<!\w)(?:[A-Za-z]:|\\)\\)"
     r"[^\s/\\'\"`:(),]+(?:[/\\][^\s/\\'\"`:(),]+)+[/\\]?"
 )
 
@@ -1866,7 +1870,9 @@ def without_folders(text: str, *, home: str | Path | None = None) -> str:
 
     def cut(found: re.Match) -> str:
         if found["kept"]:
-            return found[0]
+            # a dev server's address for a file outside its project holds the whole path
+            route, served, path = found[0].partition("/@fs/")
+            return route + served + "…/" + path.split("/")[-1] if served else found[0]
         return "…/" + re.split(r"[/\\]", found[0].rstrip("/\\"))[-1]
 
     return _LOCAL_PATH.sub(cut, text)
@@ -2875,6 +2881,10 @@ def _tick_locked(
             [worktree, tmp or tempfile.gettempdir()], min_free_gb=settings.min_free_gb
         )
 
+    if not settings.tmpdir:
+        from crowsnest.gatehost import clear_leftovers, dflt_tmpdir
+
+        clear_leftovers(dflt_tmpdir(repo))  # before room is asked for: it may be why not
     full = room()
     if full:
         return finish("waiting", "room on the disk", note=full)

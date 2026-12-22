@@ -26,6 +26,15 @@ def _said(log, *, returncode=1, **more):
         "fork: Cannot allocate memory",
         "Error: ENOSPC: System limit for number of file watchers reached, watch '/x'",
         'Error: [vitest-worker]: Timeout calling "onTaskUpdate"',
+        "Error: [vitest-pool-runner]: Timeout waiting for worker to respond",
+        "sqlite3.OperationalError: database or disk is full",
+        "  ● cache › writes\n\n    ENOSPC: no space left on device, write\n\n      at a.js:3",
+        "  1) [chromium] › a.spec.ts:3:1 › home\n\n    Error: ENOSPC: no space left on device",
+        "--- FAIL: TestA (0.00s)\n    --- FAIL: TestA/b (0.00s)\n"
+        "        a_test.go:9: write /tmp/x: no space left on device\nFAIL",
+        "thread 'a' panicked at src/lib.rs:5:5:\ncalled `Result::unwrap()` on an `Err` "
+        'value: Os { code: 28, message: "No space left on device" }\n'
+        "error: test failed, to rerun pass `--lib`",
     ],
 )
 def test_a_log_whose_every_error_is_the_machines(log):
@@ -81,10 +90,22 @@ def test_pytests_cut_summary_is_read_with_the_error_in_full():
         "a.py:3:1: F821 Undefined name `x`\nFound 1 error.",
         "  1) [chromium] › a.spec.ts:3:1 › home\n    Test timeout of 30000ms exceeded.",
         "FAILED tests/t.py::test_a\n1 failed",
+        # the reason is below the heading, and the mark is not part of it
+        "--- FAIL: TestSum (0.00s)\n    sum_test.go:9: got 4 want 3\nwrite: ENOSPC",
+        "--- FAIL: TestA (0.00s)\n    a_test.go:9: no space left on device\n"
+        "--- FAIL: TestB (0.00s)\n    a_test.go:19: got 4 want 3",
     ],
 )
 def test_a_mark_in_passing_does_not_excuse_a_failed_check(log):
     assert _said("stderr: cache write skipped: ENOSPC\n" + log) == ""
+
+
+def test_a_summary_line_that_carries_the_mark_states_the_error():
+    names = {"failing_tests": ["t.py::a"]}
+    summary = "FAILED t.py::a - OSError: [Errno 28] No space left on device"
+    assert "disk" in _said(summary + "\n1 failed", **names)
+    assert "disk" in _said("\n".join([summary] * 80), **names)
+    assert _said(summary + "\nFAILED t.py::b - assert 1 == 2", **names) == ""
 
 
 def test_a_named_failing_test_needs_the_mark_on_an_error():
@@ -201,3 +222,40 @@ def test_room_is_asked_of_the_nearest_folder_that_exists(tmp_path):
     said = gatehost.room_problem([tmp_path / "a" / "b"], min_free_gb=1, usage=usage)
     assert asked == [str(tmp_path)] and said == "the disk has 0.0 GB free (under 1)"
     assert gatehost.room_problem([tmp_path], min_free_gb=0, usage=usage) == ""
+
+
+def test_the_own_folder_is_emptied_when_a_run_ends_or_was_killed(tmp_path):
+    own = tmp_path / "ours" / "app"
+    with gatehost.gate_tmpdir(own, empty=True):
+        (own / "left").write_text("x")
+    assert list(own.iterdir()) == []
+    (own / "left").write_text("x")  # as a killed run leaves it
+    gatehost.clear_leftovers(own)
+    assert list(own.iterdir()) == []
+    gatehost.clear_leftovers(tmp_path / "ours" / "none")
+    gatehost.clear_leftovers(None)
+    assert not (tmp_path / "ours" / "none").exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX modes")
+def test_a_folder_others_can_write_to_is_left_alone(tmp_path):
+    own = tmp_path / "ours" / "app"
+    own.mkdir(parents=True)
+    (own / "keep").write_text("x")
+    own.chmod(0o777)
+    gatehost.clear_leftovers(own)
+    assert (own / "keep").exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX paths")
+def test_what_is_mounted_in_the_folder_is_never_emptied(tmp_path, monkeypatch):
+    own = tmp_path / "ours" / "app"
+    (own / "a" / "data").mkdir(parents=True)
+    (own / "a" / "data" / "precious").write_text("x")
+    (own / "b").mkdir()
+    table = tmp_path / "mounts"
+    table.write_text(f"/dev/sda1 {own}/a/data ext4 rw 0 0\n/dev/sda1 / ext4 rw 0 0\n")
+    real = gatehost._mounts_under
+    monkeypatch.setattr(gatehost, "_mounts_under", lambda f: real(f, mounts=table))
+    gatehost._empty(own)
+    assert (own / "a" / "data" / "precious").exists() and not (own / "b").exists()

@@ -2493,12 +2493,66 @@ def test_a_gate_that_fails_only_for_a_full_disk_leaves_the_default_branch_alone(
         (r"\\server\share\me\x.py", "…/x.py"),
         ("in /srv/x/", "in …/x"),
         ("GET /api/v1/users answered 500", None),
+        ("../../../srv/me/checks/test_x.py failed", "…/test_x.py failed"),
+        ("cc -I/srv/me/include x.c", "cc -I…/include x.c"),
+        ("http://localhost:5173/@fs/srv/me/x.js", "http://localhost:5173/@fs/…/x.js"),
+        ("see ./a/b.py and a-b/c.py", None),
         (r"</b></p> is not \d+\w+ at tests/a/b.py", None),
     ],
 )
 def test_a_quoted_log_line_names_no_folder(text, said):
     found = lander.without_folders(text, home="/home/my name")
     assert found == (text if said is None else said)
+
+
+def test_the_forges_words_and_the_tests_names_name_no_folder(world, tmp_path):
+    from types import SimpleNamespace as N
+
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    forge.refuse[1] = "gh api failed: gh: Hook /srv/me/hooks/x.sh said no (HTTP 405)"
+    run_tick(world, forge, tmp_path)
+    assert "Hook …/x.sh said no" in forge.said(1)
+
+    outcome = N(ok=False, failing_tests=["/srv/me/t/test_x.py::a"], stdout_tail="")
+    log = N(rows=[N(subset=("#1",), validation=outcome)])
+    assert lander._failure_of(N(log=log), ("#1",)) == ": `…/test_x.py::a`"
+
+
+def test_what_a_gate_left_never_keeps_the_next_one_from_starting(
+    world, tmp_path, monkeypatch
+):
+    """A gate that fills the disk with its own temporary files, on a small disk."""
+    from types import SimpleNamespace as N
+
+    from crowsnest import gatehost
+
+    disk = tmp_path / "disk"
+    disk.mkdir()
+    monkeypatch.setattr(gatehost, "ON_DISK", str(disk))
+    monkeypatch.setattr(gatehost, "held_in_memory", lambda f: str(f) != str(disk))
+    monkeypatch.setattr(os, "getuid", lambda: 7, raising=False) if os.name == "nt" else 0
+
+    def usage(path):
+        return N(free=0 if list(disk.rglob("big")) else 100 * gatehost.GB)
+
+    given = {**gatehost.room_problem.__kwdefaults__, "usage": usage}
+    monkeypatch.setattr(gatehost.room_problem, "__kwdefaults__", given)
+    # a killed tick left its files behind; this one's gate leaves some too
+    left = gatehost.dflt_tmpdir("o/app")
+    left.mkdir(parents=True, mode=0o700)
+    left.parent.chmod(0o700)
+    (left / "big").write_text("x")
+
+    def check(worktree):
+        (Path(os.environ["TMPDIR"]) / "big").write_text("x")
+        return True
+
+    check.fingerprint = "leaves-files"
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    out, _ = run_tick(world, forge, tmp_path, validate=callable_validation(check))
+    assert out["state"] == "landed", out
 
 
 def test_a_failure_put_down_to_the_machine_is_believed_after_a_few_ticks(world, tmp_path):
@@ -2564,12 +2618,15 @@ def test_a_dry_run_leaves_the_count_alone(world, tmp_path):
 
 
 def test_a_run_the_tick_stopped_counts_for_nothing(world, tmp_path):
+    from mergeset.base import ValidationOutcome
+
     forge = FakeForge(world)
     forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
 
     def gate(worktree):
         time.sleep(1)
-        return _outcome("", -9)
+        # killed with no test named: read alone, the machine's failure
+        return ValidationOutcome(ok=False, stdout_tail="", returncode=-9)
 
     gate.validator_fingerprint = "stopped"
     out, _ = run_tick(
