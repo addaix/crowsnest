@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.420] - 2026-12-22
+
+- relations: show the messages sessions send each other with SendMessage ([#751](https://github.com/addaix/crowsnest/pull/751))
+
 ## [0.0.419] - 2026-12-22
 
 - relations page: tick several asks and answers in the inbox itself, with every action in a form for several ([#750](https://github.com/addaix/crowsnest/pull/750))
