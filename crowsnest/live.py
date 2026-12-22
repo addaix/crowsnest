@@ -51,6 +51,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime, timezone
+from functools import lru_cache
 
 from openloops.dashboard import Sanitizer as _Sanitizer
 
@@ -190,9 +191,11 @@ def withhold_blocks(text: str) -> str:
     return text
 
 
-#: The marks a line may carry around a secret or its label: emphasis, code, a table's bars, a
-#: tag, a line break's backslash.
-_INLINE_MARKS = re.compile(r"[`*|]+|(?<!\w)[_~]+|[_~]+(?!\w)|</?[a-zA-Z]{1,10} ?/?>|\\$")
+#: The marks a line may carry around a secret or its label: emphasis, code, a table's bars
+#: (a terminal's box too), curly quotes, a terminal's colours, a tag, a line break's backslash.
+_INLINE_MARKS = re.compile(
+    r"[`*|\u2502\u201c\u201d]+|\x1b\[[0-9;]*m|(?<!\w)[_~]+|[_~]+(?!\w)|</?[a-zA-Z]{1,10} ?/?>|\\$"
+)
 
 #: What a line may open with before its words: a bullet, a box to tick, a number or a
 #: letter, a quote, a heading.
@@ -388,10 +391,10 @@ class _LineJudge:
 #: What a line may open with before a part of a secret: a comment's or a diff's mark, a
 #: quote; and the marks one may close with.
 _OPENS = re.compile(r"^(?:(?://+|--?|[+#>])\s*(?=\S))?[\"'`]*")
-_CLOSING_MARKS = "\"'`,;\\ "
+_CLOSING_MARKS = "\"'`,;\\ \u201d\u2502"
 
 #: What a word may open with when lines were squeezed into one.
-_OPENING_MARKS = "\"'`*|>#+-"
+_OPENING_MARKS = "\"'`*|>#+-\u201c\u2502"
 
 #: How many kinds of mark in a row may close a line.
 _MOST_CLOSINGS = 4
@@ -481,13 +484,83 @@ def _glued_words(text: str) -> str:
                     and (found := _note(glued))
                 ):
                     return found
-    return ""
+    return next(iter(_wrapped_runs(bare).values()), "")
+
+
+#: The least a full line of a wrapped secret holds, and the most lines of one read together.
+_WRAPPED_LINE = 20
+_LONGEST_WRAP = 80
+
+
+def _wrapped_runs(parts: list[str]) -> dict[int, str]:
+    """``{place: note}`` for a secret wrapped over more parts than :data:`_LOOK_BACK`
+    reaches: a run of parts of one long word each, the last maybe shorter, after a part
+    that may only end in the secret's beginning (``Authorization: Bearer eyJ...``).
+
+    >>> _wrapped_runs(["see", "a" * 30, "b" * 30, "c" * 30, "d" * 30, "then"])
+    {}
+    """
+
+    def is_word(at: int) -> bool:
+        return at < len(parts) and bool(parts[at]) and " " not in parts[at]
+
+    notes: dict[int, str] = {}
+    start = 0
+    while start < len(parts):
+        end = start + 1
+        while is_word(end) and len(parts[end]) >= _WRAPPED_LINE:
+            end += 1
+        if parts[start] and end - start > _LOOK_BACK:
+            end += is_word(end)
+            head = " ".join(parts[start].split()[-_TAIL_WORDS:])
+            # each place it may begin at; a very long run is read from its first two only
+            begins = range(start, end - _LOOK_BACK)[
+                : _LONGEST_WRAP if end - start <= _LONGEST_WRAP else 2
+            ]
+            for at in begins:
+                rest = "".join(parts[at + 1 : at + _LONGEST_WRAP])
+                if note := _note((head if at == start else parts[at]) + rest):
+                    # a label may be shown: only its value is withheld
+                    at += at == start and head[-1] in ":="
+                    notes.update(dict.fromkeys(range(at, end), note))
+                    break
+        start = end if end - start > 1 else start + 1
+    return notes
 
 
 def _note(text: str) -> str:
     """The sanitiser's note when it withholds ``text``, else ``""``."""
     shown, withheld = _judged(text)
     return shown if withheld else ""
+
+
+def _notes(lines: list[str]) -> list[str]:
+    """For each of ``lines`` the note that stands in its place, or ``""`` for one that may
+    be shown: judged by itself, without its markdown, and with the lines around it."""
+    notes, judge = [], _LineJudge()
+    for line in lines:
+        note = judge.note(line)
+        if note and judge.with_above:
+            notes[-judge.with_above :] = [note] * judge.with_above
+        notes.append(note)
+    bare = [
+        min(_ways_to_read(x, b), key=len) if (b := _unmarked(x)) else "" for x in lines
+    ]
+    for at, note in _wrapped_runs(bare).items():
+        notes[at] = notes[at] or note
+    return notes
+
+
+def withhold_lines(value) -> str:
+    """``value`` with each line that shows a secret, by itself or read with the lines
+    around it, replaced by the sanitiser's note; every other line stays as it was. What a
+    text of several lines passes before anything reads its lines one at a time.
+
+    >>> withhold_lines("one\\n  two")
+    'one\\n  two'
+    """
+    lines = withhold_blocks(value).splitlines()
+    return "\n".join(note or line for note, line in zip(_notes(lines), lines))
 
 
 def publishable_lines(value, limit: int) -> str:
@@ -505,25 +578,19 @@ def publishable_lines(value, limit: int) -> str:
     >>> publishable_lines("first\\nsecond\\nthird", 8)
     'first\\ns\u2026\\n\u2026'
     """
-    out: list[str] = []
-    judge = _LineJudge()
-    left = limit
     lines = withhold_blocks(value).splitlines()
-    for at, line in enumerate(lines):
-        if left <= 0:
-            # a secret whose first parts are the last thing shown
-            for unshown, below in enumerate(lines[at : at + _LOOK_BACK]):
-                note = judge.note(below)
-                if (shown := judge.with_above - unshown) > 0:
-                    out[-shown:] = [note] * shown
-                    break
-            out.append("\u2026")
-            break
-        note = judge.note(line)
-        if note and judge.with_above:
-            out[-judge.with_above :] = [note] * judge.with_above
+    shown, room = 0, limit
+    while shown < len(lines) and room > 0:
+        room -= len(lines[shown]) + 1
+        shown += 1
+    # read past what is shown too: a secret whose first parts are the last thing shown
+    notes = _notes(lines[: shown + _LONGEST_WRAP])
+    out, left = [], limit
+    for line, note in zip(lines[:shown], notes):
         out.append(note or publishable(line, limit=left))
         left -= len(line) + 1
+    if shown < len(lines):
+        out.append("\u2026")
     return "\n".join(out)
 
 
@@ -536,12 +603,18 @@ def publishable_line(value, *, limit: int | None = None) -> str:
     'merge `a_b` - then **ship**'
     """
     text = withhold_blocks(value)
-    return (
-        _note(text)
-        or _note(_squeezed(text))
-        or _glued_words(text)
-        or publishable(text, limit=limit)
-    )
+    return squeezed_note(text) or publishable(text, limit=limit)
+
+
+@lru_cache(maxsize=4096)
+def squeezed_note(text: str) -> str:
+    """The sanitiser's note for a text that was squeezed onto one line and shows a secret,
+    as :func:`publishable_line` judges it, else ``""``.
+
+    >>> squeezed_note("merge `a_b` - then **ship**")
+    ''
+    """
+    return _note(text) or _note(_squeezed(text)) or _glued_words(text)
 
 
 #: A sentence's end inside a clip window: where a clip would rather stop.
@@ -732,4 +805,4 @@ def recap_lines(
         doing,
         told,
     ]
-    return [publishable(line, limit=text_limit) for line in lines]
+    return [publishable_line(line, limit=text_limit) for line in lines]

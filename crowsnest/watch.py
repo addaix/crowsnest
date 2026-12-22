@@ -54,7 +54,7 @@ from collections.abc import (
     Mapping,
     MutableMapping,
 )
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -1088,6 +1088,20 @@ def _resumed(state: Mapping) -> tuple[Position, dict, set, set] | None:
         return None
 
 
+def _waiting_again(
+    before: Mapping[str, LiveSession], after: Mapping[str, LiveSession]
+) -> set[str]:
+    """The sessions that waited at both snapshots, but not for the same thing: the wait
+    they are in began later than the one seen before (it was answered in between)."""
+    return {
+        sid
+        for sid, cur in after.items()
+        if (prev := before.get(sid)) is not None
+        and prev.status == cur.status == "waiting"
+        and (cur.status_since or 0) > (prev.status_since or 0) > 0
+    }
+
+
 def events(
     *,
     interval: float = DFLT_INTERVAL,
@@ -1144,6 +1158,9 @@ def events(
         records, position = tail_events(log, position)
         pushed = [event for event in map(hook_event, records) if event]
         this_tick: set[str] = set()
+        after = snapshot(home=home, is_alive=is_alive, all_homes=all_homes, config=config)
+        again = _waiting_again(before, after)
+        announced -= again
         for event in pushed:
             if event["kind"] == "needs-you":
                 if event["session_id"] in announced:
@@ -1152,8 +1169,8 @@ def events(
                 announced.add(event["session_id"])
             yield event
         stopped = {e["session_id"] for e in pushed if e["kind"] == "stopped"}
-        after = snapshot(home=home, is_alive=is_alive, all_homes=all_homes, config=config)
-        for event in diff(before, after):
+        was = {**before, **{sid: replace(before[sid], status="") for sid in again}}
+        for event in diff(was, after):
             # A hook already said this turn ended, and said why. One line, not two.
             if event["kind"] == "idle" and event["session_id"] in stopped:
                 continue

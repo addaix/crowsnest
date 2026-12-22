@@ -112,6 +112,7 @@ OUTAGE = (
     "alerted",
     "no_login",
     "told_login",
+    "told_gave_up",
 )
 
 
@@ -262,23 +263,27 @@ def tick(
     def give_up(error: str) -> dict:
         doc["state"] = "gave_up"
         doc.pop("next_try", None)
-        notify(
+        told = notify(
             f"{name} is down: stopped trying",
             f"{name} has not stayed up here since {_hhmm(doc['down_since'])}; "
             f"{doc.get('tries', 0)} restarts (last: {error}). {HELD_WORDS} "
             f"To try again: crowsnest keep {name} --reset",
         )
         doc["alerted"] = True
+        doc["told_gave_up"] = told is not False  # a push that failed is tried again
         return done("gave_up")
 
     if doc.get("state") == "gave_up":
+        if doc.get("told_gave_up") is False:
+            return give_up(str(doc.get("last_error") or "it did not stay up"))
         return done("gave_up")
     if int(doc.get("tries") or 0) >= give_up_after:
         # Every try of this outage counts, the ones that seemed to work too: a session
         # that comes up and dies each time is not restarted forever.
         return give_up(str(doc.get("last_error") or "it did not stay up"))
     nxt = _at(doc.get("next_try"))
-    if nxt is not None and now < nxt:
+    # further off than any wait: the clock was set back since
+    if nxt is not None and now < nxt <= now + timedelta(seconds=max_wait):
         doc["state"] = "restarting"
         return done("waiting")
 
@@ -344,14 +349,14 @@ def tick(
             return {**give_up(error), "action": action}
         doc["state"] = "restarting"
         doc["next_try"] = wait(tries)
-    if tries == alert_after and not doc.get("alerted"):
+    if tries >= alert_after and not doc.get("alerted"):
         last = f" (last: {error})" if error else ""
-        notify(
+        told = notify(
             f"{name} is down",
             f"{name} has not stayed up since {_hhmm(doc['down_since'])}; {tries} "
             f"restarts so far{last}. Next try {_hhmm(doc.get('next_try'))}. {HELD_WORDS}",
         )
-        doc["alerted"] = True
+        doc["alerted"] = told is not False
     return done(action)
 
 

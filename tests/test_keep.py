@@ -565,6 +565,37 @@ def test_a_clock_set_back_silences_nothing():
     assert f.tick(T0, login=out)["news"] is True
 
 
+@pytest.mark.parametrize("fails", ["is down", "stopped trying"])
+def test_a_push_that_failed_is_tried_again_and_then_not_repeated(fails):
+    f, sent = Fake(works=False), []
+
+    def notify(title, body):
+        kind = "stopped trying" if "stopped" in title else "is down"
+        sent.append(kind)
+        return not (kind == fails and sent.count(kind) == 1)
+
+    for n in range(60):
+        at = T0 + timedelta(hours=n)
+        keep.tick(
+            "cn-mac", live=f.live, restart=f.restart, notify=notify, store=f.store, now=at
+        )
+    other = "is down" if fails == "stopped trying" else "stopped trying"
+    assert sent.count(fails) == 2 and sent.count(other) == 1
+    f.up = True  # an outage that is over forgets it
+    f.tick(T0 + timedelta(hours=70))
+    assert "told_gave_up" not in f.store["cn-mac"]
+
+
+def test_a_clock_set_back_does_not_hold_the_next_try():
+    f = Fake(works=False)
+    f.tick(T0)
+    tried = f.restarts
+    f.tick(T0 - timedelta(hours=6))
+    assert f.restarts == tried + 1
+    f.tick(T0 - timedelta(hours=6) + timedelta(seconds=1))
+    assert f.restarts == tried + 1  # and the wait holds from there
+
+
 def test_quiet_prints_only_news(monkeypatch, capsys):
     """Through the command itself: an empty log, not one of empty lines."""
     from crowsnest import __main__ as cli

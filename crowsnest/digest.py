@@ -433,7 +433,10 @@ def _who(row: Mapping) -> str:
 
 
 def _quote(text: str) -> list[str]:
-    return [f"> {clean(line)}" for line in text.strip().splitlines() if line.strip()]
+    from crowsnest.live import withhold_lines
+
+    lines = withhold_lines(text.strip()).splitlines()
+    return [f"> {clean(line)}" for line in lines if line.strip()]
 
 
 def _open_hint(row: Mapping) -> str:

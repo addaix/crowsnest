@@ -127,11 +127,11 @@ def revision_of(exchange: Mapping) -> str:
 def brief_of(exchange: Mapping) -> dict:
     """What the model is shown: the message and the reply, sanitised and clipped, and the
     sentences the heuristics flagged."""
-    from crowsnest.live import publishable
+    from crowsnest.live import publishable, withhold_lines
 
     def clean(text, limit):
         return "\n".join(
-            publishable(line, limit=limit) for line in str(text or "").splitlines()
+            publishable(line, limit=limit) for line in withhold_lines(text).splitlines()
         )[:limit]
 
     return {
@@ -257,12 +257,13 @@ def pair_revision(question: str, found: Iterable[Mapping]) -> str:
 
 def pair_brief(question: str, found: Iterable[Mapping]) -> dict:
     """What the model is shown: the question and each candidate reply, sanitised first."""
-    from crowsnest.live import publishable
+    from crowsnest.live import publishable, withhold_lines
 
     return {
         "question": publishable(question),
         "replies": [
-            publishable(str(c.get("reply") or ""), limit=REPLY_LIMIT // 2) for c in found
+            publishable(withhold_lines(c.get("reply")), limit=REPLY_LIMIT // 2)
+            for c in found
         ],
     }
 
