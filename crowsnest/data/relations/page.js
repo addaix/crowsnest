@@ -1165,23 +1165,32 @@
     return pinnedFirst(list, askItem);
   }
   /* What is new since the owner last looked. This browser keeps which asks its last visit
-     showed (ids and revisions, never a word of one). Opening the page again within half an
-     hour is the same visit: a reload must not make "new" go away before it was read. */
+     showed (ids and revisions, never a word of one). Away for less than half an hour is the
+     same visit: a reload must not make "new" go away before it was read. */
   var LOOKED = (function () {
-    var KEY = 'crowsnest.looked.v1', SAME_VISIT = 30 * 6e4, now = Date.now(), box = null, was = null;
+    var KEY = 'crowsnest.looked.v1', SAME_VISIT = 30 * 6e4, box = null, was = null, last = 0, mine = AS_OF.getTime() || 0;
     var marks = {}; /* every ask of this page, put away or not: node -> its revision */
     BY_CLASS.needs.forEach(function (n) { var m = ((LCFG && LCFG.asks) || {})[n.id] || {}; marks[n.id] = String(m.rev || n.data.said_at || ''); });
     function plain(v) { return v && typeof v === 'object' && !Array.isArray(v); }
-    try { box = window.localStorage; was = JSON.parse(box.getItem(KEY) || 'null'); } catch (e) { was = null; }
-    if (!plain(was) || !plain(was.seen) || typeof was.at !== 'number' || was.at > now) was = null;
-    var same = was && now - was.at < SAME_VISIT;
-    var base = !was ? null : !same ? was.seen : plain(was.base) ? was.base : null;
-    var since = !was ? 0 : !same ? was.at : typeof was.since === 'number' ? was.since : 0;
-    if (!since) base = null;
     function has(all, id) { return Object.prototype.hasOwnProperty.call(all, id); }
+    function read() {
+      var v = null;
+      try { v = JSON.parse(box.getItem(KEY) || 'null'); } catch (e) { v = null; }
+      return plain(v) && plain(v.seen) && typeof v.at === 'number' && v.at <= Date.now() ? v : null;
+    }
+    try { box = window.localStorage; } catch (e) { box = null; }
+    was = read();
+    var same = was && Date.now() - was.at < SAME_VISIT;
+    var since = !was ? 0 : !same ? was.at : typeof was.since === 'number' ? was.since : 0;
+    var base = !since ? null : !same ? was.seen : plain(was.base) ? was.base : null;
+    var keptBase = base, keptSince = since; /* what a reload compares with: this page's own, until the owner comes back to it after a while */
     function keep() {
-      if (document.hidden) return; /* a tab opened behind was not looked at */
-      try { if (box) box.setItem(KEY, JSON.stringify({ at: Date.now(), seen: marks, base: base, since: since })); } catch (e) { /* a private window: nothing is kept, so nothing reads as new */ }
+      var now = Date.now(), there = read();
+      if (document.hidden && !last) return; /* a tab opened behind was not looked at */
+      if (last && !document.hidden && now - last >= SAME_VISIT) { keptBase = marks; keptSince = last; } /* back to a page left open: another visit, which has seen all of it */
+      last = now;
+      if (there && there.of > mine) return; /* a newer copy of the page was looked at since, in another tab */
+      try { if (box) box.setItem(KEY, JSON.stringify({ at: now, of: mine, seen: marks, base: keptBase, since: keptSince })); } catch (e) { /* a private window: nothing is kept, so nothing reads as new */ }
     }
     keep();
     document.addEventListener('visibilitychange', keep);
