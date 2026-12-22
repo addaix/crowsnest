@@ -75,6 +75,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -559,7 +560,14 @@ def _resolve(token: str, cwd: str) -> str | None:
         if not cwd:
             return None
         token = os.path.join(cwd, token)
-    return os.path.realpath(token)
+    try:
+        return os.path.realpath(token)
+    except ValueError:  # a NUL or half a character: no path, and never a raise (#642)
+        return None
+
+
+#: The two ways a line is cut into parts; one that acts under either counts.
+_SPLITS: tuple[Callable[[str], list[str]], ...] = (split_parts, _PARTS.split)
 
 
 @dataclass(frozen=True)
@@ -579,6 +587,8 @@ class Command:
     #: Each line's paths (``None``: the whole command), computed on first ask: the
     #: unlanded check asks once per checkout and once per changed path.
     _named: dict = field(default_factory=dict, init=False, compare=False, repr=False)
+    #: :meth:`part_cwds` per way of splitting.
+    _parts: dict = field(default_factory=dict, init=False, compare=False, repr=False)
 
     def ran_when(self, changed: float | None) -> bool:
         """Could a change at ``changed`` (``None``: the path is gone) be this command's?
@@ -592,7 +602,7 @@ class Command:
     def lines(self) -> list[str]:
         return self.text.replace("\\\n", " ").splitlines()
 
-    @property
+    @functools.cached_property
     def line_cwds(self) -> list[tuple[str, str, str]]:
         """Each line as ``(text, folder, joined)``: the folder it runs in, which is the
         command's own unless the line opens with ``cd <dir> &&`` (#583: a session working
@@ -623,8 +633,14 @@ class Command:
         folder it runs in: the line's (:attr:`line_cwds`), moved by a bare ``cd <dir>``
         part, which holds for the rest of the command's lines, as the shell keeps it
         (#663's reviews). After a ``cd`` it cannot resolve, a part comes once for each
-        folder it may run in: where it was, and where the command ran."""
+        folder it may run in: where it was, and where the command ran. Kept per split:
+        the check asks again for every worktree (#642)."""
         split = split or split_parts
+        if split not in self._parts:
+            self._parts[split] = tuple(self._part_cwds(split))
+        return self._parts[split]
+
+    def _part_cwds(self, split: Callable[[str], list[str]]):
         moved_to: tuple[str, ...] = ()
         lost = False  # once a `cd` cannot be read, every later folder may be the start
         for line, here_, _ in self.line_cwds:
@@ -877,17 +893,33 @@ class OwnWork:
             return True
         if any(_under(w, wt) for w in self.written) or self.committed_in(wt):
             return True
+        return any(_under(p, wt) for p in self._acted_on)
+
+    @functools.cached_property
+    def _acted_on(self) -> frozenset[str]:
+        """The folders its commands that are not reads ran in, and the paths they name:
+        made once, since :meth:`worked_in` is asked of every worktree (#642: splitting
+        each command again for each of them was most of the check's time)."""
+        out: set[str] = set()
         for cmd in self.commands:
             # a part acting under either split counts, as in acting_text
-            for split in (split_parts, _PARTS.split):
+            for split in _SPLITS:
                 for part, here in cmd.part_cwds(split):
-                    if not part.strip() or _READS.match(_QUIET.sub("", part)):
-                        continue
-                    if _under(here, wt) or any(
-                        _under(p, wt) for p in cmd.paths(part, here)
-                    ):
-                        return True
-        return False
+                    if part.strip() and not _READS.match(_QUIET.sub("", part)):
+                        out.add(here)
+                        out |= cmd.paths(part, here)
+        return frozenset(out)
+
+    @functools.cached_property
+    def _reached(self) -> frozenset[str]:
+        """Where its commands ran and every path they name (:meth:`Command.reaches`)."""
+        return frozenset().union(*({c.cwd, *c.paths()} for c in self.commands))
+
+    @functools.cached_property
+    def _committed(self) -> frozenset[str]:
+        """:attr:`_reached`, of its commit-making commands alone."""
+        making = [c for c in self.commands if _COMMITS.search(c.text)]
+        return frozenset().union(*({c.cwd, *c.paths()} for c in making))
 
     def ran_in(self, worktree: str) -> bool:
         """Did the session run in, edit in, or name this worktree?"""
@@ -895,13 +927,13 @@ class OwnWork:
         return (
             any(_under(c, wt) for c in self.cwds)
             or any(_under(w, wt) for w in self.written)
-            or any(cmd.reaches(wt) for cmd in self.commands)
+            or any(_under(p, wt) for p in self._reached)
         )
 
     def committed_in(self, worktree: str) -> bool:
         """Did a commit-making command run in or name this worktree?"""
         wt = os.path.realpath(worktree)
-        return any(_COMMITS.search(cmd.text) and cmd.reaches(wt) for cmd in self.commands)
+        return any(_under(p, wt) for p in self._committed)
 
     def stashed(self) -> bool:
         """Whether the session pushed a stash."""
@@ -939,7 +971,9 @@ class OwnWork:
         roots = [os.path.realpath(r) for r in roots]
         # a stash pushed after a `cd`/`-C` it cannot resolve (`cd "$REPO" && git stash`)
         # may be in any of them: doubt counts it
-        for cmd in self.commands if roots else ():
+        # a command without the word pushes none, and most have none (#642)
+        stashing = [c for c in self.commands if "stash" in c.text.lower()]
+        for cmd in stashing if roots else ():
             lost = False  # once a move cannot be read, every later line may be anywhere
             for line, here, _ in cmd.line_cwds:
                 lost = lost or any(
@@ -956,7 +990,7 @@ class OwnWork:
                 _under(here, r) or any(_under(p, r) for p in cmd.paths(line, here))
                 for r in roots
             )
-            for cmd in self.commands
+            for cmd in stashing
             for line, here, _ in cmd.line_cwds
         )
         return by_line or any(
@@ -965,8 +999,8 @@ class OwnWork:
                 _under(here, r) or any(_under(p, r) for p in cmd.paths(part, here))
                 for r in roots
             )
-            for cmd in self.commands
-            for split in (split_parts, _PARTS.split)
+            for cmd in stashing
+            for split in _SPLITS
             for part, here in cmd.part_cwds(split)
         )
 
@@ -1514,6 +1548,18 @@ def _owns_a_file_in(run, work: OwnWork, folder: str, wt: str) -> bool:
     return any(work.wrote(f, root=wt) or work.named_by_a_write(f, root=wt) for f in files)
 
 
+#: How long a session waits for another's scan of a checkout they share, before it is
+#: kept as "could not tell": longer than a scan may take, so only a stuck one gets there.
+SCAN_WAIT_S = 30.0
+
+
+@dataclass(frozen=True)
+class _TimedOut:
+    """A scan that outlasted its ``timeout``, as :meth:`_Run.ask` remembers it."""
+
+    after: float
+
+
 @dataclass
 class _Run:
     """What :func:`own_unlanded` reads, with the git answers memoised per run."""
@@ -1522,12 +1568,33 @@ class _Run:
     is_landed: Callable[[Path, str], bool]
     prs: Callable[[str, str], list[dict]]
     memo: MutableMapping = field(default_factory=dict)
+    step: Callable[[str], None] | None = None
 
     def ask(self, args: Sequence[str], *, cwd) -> str:
+        """git's answer, asked once per run: sessions checked at the same time that share
+        a checkout wait for one scan of it instead of each starting its own (#642). A
+        scan that timed out is not tried again by the next of them; another failure is."""
         key = ("git", str(cwd), tuple(args))
         if key not in self.memo:
-            self.memo[key] = self.git(list(args), cwd=cwd)
-        return self.memo[key]
+            asking = self.memo.setdefault(("asking", key), threading.Lock())
+            if not asking.acquire(blocking=False):
+                if self.step:  # a timeout names what it waited on
+                    self.step(f"git {args[0]} in {cwd}, which another session asked for")
+                if not asking.acquire(timeout=SCAN_WAIT_S):
+                    raise subprocess.TimeoutExpired(["git", *args], SCAN_WAIT_S)
+            try:
+                if key not in self.memo:
+                    try:
+                        self.memo[key] = self.git(list(args), cwd=cwd)
+                    except subprocess.TimeoutExpired as exc:
+                        self.memo[key] = _TimedOut(exc.timeout)
+            finally:
+                asking.release()
+        found = self.memo[key]
+        if isinstance(found, _TimedOut):
+            # a new one each time: one kept and raised again holds every caller's frames
+            raise subprocess.TimeoutExpired(["git", *args], found.after)
+        return found
 
     def standing(self, repo: Path, rev: str, branch: str) -> str | None:
         return standing(
@@ -1625,7 +1692,13 @@ def own_unlanded(
     whose uncommitted state is a package manager's (default :func:`tool_roots`), where
     only ``git status`` is skipped.
     """
-    run = _Run(git=git, is_landed=is_landed, prs=prs, memo={} if memo is None else memo)
+    run = _Run(
+        git=git,
+        is_landed=is_landed,
+        prs=prs,
+        memo={} if memo is None else memo,
+        step=step,
+    )
     roots = data_roots() if not_work is None else tuple(not_work)
     tools = tool_roots() if tool_homes is None else tuple(tool_homes)
     reasons: list[str] = []
