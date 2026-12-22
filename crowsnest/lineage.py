@@ -237,6 +237,9 @@ class SpawnEdge:
     confidence: str = "recorded"
     child_session_id: str = ""
     parent_session_id: str = ""
+    #: The parent's process, which a ``/clear`` keeps while its session id changes; 0
+    #: when the source did not know it. Not part of :meth:`as_dict`.
+    parent_pid: int = 0
 
     @property
     def rank(self) -> int:
@@ -248,7 +251,9 @@ class SpawnEdge:
 
     def as_dict(self) -> dict:
         """JSON-ready form."""
-        return asdict(self)
+        said = asdict(self)
+        del said["parent_pid"]
+        return said
 
 
 # --------------------------------------------------------------------------------------
@@ -494,6 +499,7 @@ def _edge_from_record(rec: Mapping) -> SpawnEdge | None:
         confidence=confidence if confidence in CONFIDENCE else "inferred",
         child_session_id=str(rec.get("session_id") or ""),
         parent_session_id=str(parent.get("session_id") or ""),
+        parent_pid=pid if isinstance(pid := parent.get("pid"), int) else 0,
     )
 
 

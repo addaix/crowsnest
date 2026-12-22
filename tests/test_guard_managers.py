@@ -21,7 +21,7 @@ def _at(minutes_ago):
 
 def _session(sid, home):
     return LiveSession(
-        pid=1,
+        pid=sum(map(ord, sid)),
         session_id=sid,
         name=f"n-{sid}",
         cwd="/srv",
@@ -82,6 +82,32 @@ def test_starts_and_closes_count_together_each_session_once():
     (row,) = _found(starts, _closes("lead", IQ, "gone"))
     assert (row["started"], row["closed"]) == (2, 1)
     assert _found(starts, _closes("lead", IQ, "i1")) == []  # closed, then revived
+
+
+def test_a_manager_that_ran_clear_since_is_still_named():
+    pid = _session("lead", "iq").pid
+    starts = [
+        replace(e, parent_session_id="before-clear", parent_pid=pid)
+        for e in _starts("x", "i1", "i2")
+    ]
+    closes = [
+        {**c, "by_session": {"session_id": "before-clear", "pid": pid}}
+        for c in _closes("x", IQ, "gone")
+    ]
+    (row,) = _found(starts, closes)
+    assert (row["name"], row["started"], row["closed"]) == ("n-lead", 2, 1)
+
+
+def test_the_lineage_reader_knows_the_parent_s_process():
+    from crowsnest.lineage import _edge_from_record
+
+    record = {"event": "spawn", "name": "c", "parent": {"name": "p", "pid": 7}}
+    edge = _edge_from_record(record)
+    assert edge.parent_pid == 7 and "parent_pid" not in edge.as_dict()
+
+
+def test_a_home_that_cannot_be_told_costs_no_close_its_log_line():
+    assert guard._root_of(replace(HOMES[IQ][0], transcript="a\0b/c/d/e/f")) == ""
 
 
 @pytest.mark.parametrize(
