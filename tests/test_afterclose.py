@@ -82,7 +82,13 @@ def test_an_issue_already_closed_when_first_named_is_never_told():
 
 def test_reopened_and_closed_again_is_told_again():
     w = World()
-    for state, at in (("open", ""), ("closed", "T1"), ("open", ""), ("closed", "T2"), ("closed", "T2")):
+    for state, at in (
+        ("open", ""),
+        ("closed", "T1"),
+        ("open", ""),
+        ("closed", "T2"),
+        ("closed", "T2"),
+    ):
         w.states[ONE], w.closed_at = state, at
         w.tick()
     assert len(w.sent) == 2
@@ -411,7 +417,9 @@ def test_the_tool_does_not_ask_again_at_once_about_a_repository_that_failed(one_
         raise OSError("offline")
 
     for _ in range(2):
-        assert "o/r" in tools.after_close(fetch=fetch, ref_store=refs)["refresh"]["failed"]
+        assert (
+            "o/r" in tools.after_close(fetch=fetch, ref_store=refs)["refresh"]["failed"]
+        )
     assert asked == ["r"]
 
 

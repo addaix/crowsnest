@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.432] - 2026-12-22
+
+- after-close: tell the sessions that waited on an issue that it has closed ([#763](https://github.com/addaix/crowsnest/pull/763))
+
 ## [0.0.431] - 2026-12-22
 
 - Lander: a version bump does not get the base gated again; a revived watcher keeps its place ([#762](https://github.com/addaix/crowsnest/pull/762))
