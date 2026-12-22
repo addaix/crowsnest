@@ -604,7 +604,7 @@ enabled = true
 notify = "https://ntfy.sh/<topic>"   # default: the [guard] notify one
 ```
 
-One push per wait, naming the session and whether it needs a permission or an answer, with a link when it runs with Remote Control; never the request itself, nor a title Claude Code made from the conversation (an unnamed session is its folder and the head of its id). A push that fails is not retried; `hook.log` in the data folder says so. Claude Code sends the event after about six seconds without an answer, so a prompt you answer at the keyboard pushes nothing. With the `beacon` extra, `beaconry list crowsnest-waits` shows them, and `beaconry silence crowsnest-waits <session> --for 4h --reason "at my desk" --by me` quiets one.
+One push per wait, naming the session and whether it needs a permission or an answer, with a link when it runs with Remote Control; never the request itself, nor a title Claude Code made from the conversation, except one you asked for with a bare `/rename` (an unnamed session is its folder and the head of its id). A push that fails is not retried; `hook.log` in the data folder says so. Claude Code sends the event after about six seconds without an answer, so a prompt you answer at the keyboard pushes nothing. With the `beacon` extra, `beaconry list crowsnest-waits` shows them, and `beaconry silence crowsnest-waits <session> --for 4h --reason "at my desk" --by me` quiets one.
 
 ## The event log, and messaging from anywhere
 

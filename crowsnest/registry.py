@@ -271,7 +271,8 @@ class LiveSession:
     def public_label(self) -> str:
         """The label for words that leave the machine: the name only when a person gave it
         or it comes from the folder, else the project and the head of the id. Claude Code
-        titles an unnamed session from what was asked in it.
+        titles an unnamed session from what was asked in it; a title the person asked for
+        with a bare ``/rename`` is recorded as theirs and cannot be told apart.
 
         >>> s = LiveSession(1, 'abcdef0123', 'Rotate the bank key', '/w/demo', '', '', '',
         ...                 0, 0, False, '', '')

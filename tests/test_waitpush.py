@@ -28,7 +28,21 @@ def either(request, monkeypatch):
 
 
 def waiting(since=NOW - 10, **changes):
-    s = LiveSession(1, "s-1", "my fixer", "/w/demo", "", "waiting", "", since, 0, False, "", "", name_source="user")
+    s = LiveSession(
+        1,
+        "s-1",
+        "my fixer",
+        "/w/demo",
+        "",
+        "waiting",
+        "",
+        since,
+        0,
+        False,
+        "",
+        "",
+        name_source="user",
+    )
     return dataclasses.replace(s, **changes)
 
 
@@ -42,14 +56,18 @@ class Phone:
 
 
 def push(phone, tmp_path, session, kind="permission_prompt", now=NOW):
-    return waitpush.push_wait(session, kind, push=phone, folder=tmp_path / "waits", now=now)
+    return waitpush.push_wait(
+        session, kind, push=phone, folder=tmp_path / "waits", now=now
+    )
 
 
 def test_one_push_per_wait(tmp_path, either):
     phone = Phone()
     first = waiting(bridge_session_id="session_01")
     assert push(phone, tmp_path, first) == "pushed"
-    assert phone.got == [("my fixer waits for you", "It needs a permission.", first.session_url)]
+    assert phone.got == [
+        ("my fixer waits for you", "It needs a permission.", first.session_url)
+    ]
     assert push(phone, tmp_path, first, "agent_needs_input", NOW + 9000) == "told"
     later = waiting(since=NOW + 60)
     assert push(phone, tmp_path, later, "elicitation_dialog", NOW + 70) == "pushed"
@@ -99,13 +117,27 @@ def test_two_hooks_at_once_make_one_mark(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("kind", sorted(waitpush.WAITS))
 def test_every_kind_of_wait_the_hooks_reference_names_is_pushed(tmp_path, kind):
-    named = {"permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input"}
+    named = {
+        "permission_prompt",
+        "elicitation_dialog",
+        "elicitation_url_dialog",
+        "agent_needs_input",
+    }
     assert set(waitpush.WAITS) == named
     assert push(Phone(), tmp_path, waiting(), kind) == "pushed"
 
 
 @pytest.mark.parametrize(
-    ("source", "said"), [("user", "my fixer"), ("derived", "my fixer"), ("ai", "demo s-1"), ("", "demo s-1")]
+    ("source", "said"),
+    [
+        ("user", "my fixer"),
+        ("derived", "my fixer"),
+        ("auto", "demo s-1"),
+        ("collision", "demo s-1"),
+        ("hook", "demo s-1"),
+        ("peer", "demo s-1"),
+        ("", "demo s-1"),
+    ],
 )
 def test_a_title_made_from_the_conversation_never_leaves(tmp_path, source, said):
     phone = Phone()
@@ -174,7 +206,10 @@ def asked(tmp_path, monkeypatch):
         file = tmp_path / "config.toml"
         file.write_text(config, encoding="utf-8")
         payload = hook_payload(
-            "Notification", session=session, message="run `secret`?", notification_type=kind
+            "Notification",
+            session=session,
+            message="run `secret`?",
+            notification_type=kind,
         )
         return hook.handle("notification", payload, home=home, config=file), sent
 
@@ -204,23 +239,37 @@ def test_the_hook_pushes_a_wait_once_and_never_the_request(asked):
     assert asked(GUARD + ON)[0]["wait_push"] == "told" and len(sent) == 1
     write_registry(
         asked.home,
-        registry_record(103, "s3", name="shipper", status="waiting", status_at_ms=9_000_000_000_000),
+        registry_record(
+            103, "s3", name="shipper", status="waiting", status_at_ms=9_000_000_000_000
+        ),
     )
-    assert asked(GUARD + ON + 'notify = "https://ntfy.example/w"\n')[0]["wait_push"] == "pushed"
+    assert (
+        asked(GUARD + ON + 'notify = "https://ntfy.example/w"\n')[0]["wait_push"]
+        == "pushed"
+    )
     assert sent[1][0] == "https://ntfy.example/w"
 
 
 @pytest.mark.parametrize(
     ("config", "session"),
-    [(ON, "s3"), (GUARD + ON, "unknown"), ("[wait_push]\nenabled = 1\n", "s3"), ("][", "s3")],
+    [
+        (ON, "s3"),
+        (GUARD + ON, "unknown"),
+        ("[wait_push]\nenabled = 1\n", "s3"),
+        ("][", "s3"),
+    ],
 )
-def test_the_hook_records_its_event_whatever_becomes_of_the_push(asked, tmp_path, config, session):
+def test_the_hook_records_its_event_whatever_becomes_of_the_push(
+    asked, tmp_path, config, session
+):
     done, sent = asked(config, session=session)
     assert done["ok"] and done["wait_push"] == "failed" and not sent
     assert "wait push" in (tmp_path / "data" / "hook.log").read_text(encoding="utf-8")
 
 
-def test_a_push_that_fails_is_in_the_hooks_log_and_nothing_is_printed(asked, tmp_path, capsys):
+def test_a_push_that_fails_is_in_the_hooks_log_and_nothing_is_printed(
+    asked, tmp_path, capsys
+):
     def down():
         print("beaconry: could not record it", file=sys.stderr)
         return False
@@ -246,7 +295,9 @@ def test_a_name_outside_ascii_still_makes_a_header(monkeypatch):
 
     sent = []
     monkeypatch.setattr(
-        urllib.request, "urlopen", lambda req, **kw: sent.append(req) or contextlib.nullcontext()
+        urllib.request,
+        "urlopen",
+        lambda req, **kw: sent.append(req) or contextlib.nullcontext(),
     )
     given = {"timeout": 1, "click": "", "priority": "", "actions": ""}
     for title in ("déploy → 🚀 waits for you", "fixer waits for you"):
