@@ -83,6 +83,7 @@ __all__ = [
     "LIBRARY",
     "TOAST_LIBRARY",
     "inbox_answers",
+    "moment",
     "render_relations_page",
 ]
 
@@ -269,6 +270,27 @@ def _nav(nav: Sequence[Sequence[str]] | Mapping[str, str], current: str) -> str:
     return "".join(out)
 
 
+def moment(text) -> float:
+    """An ISO time in Unix seconds, 0 for one that cannot be read, so that a row with no
+    readable time is listed last and never ahead of today's.
+
+    >>> moment("1970-01-01T00:01:00Z"), moment("1970-01-01T00:01:00.5"), moment("soon")
+    (60.0, 60.5, 0.0)
+    """
+    text = str(text or "").strip()
+    if text.endswith(("Z", "z")):
+        text = text[:-1] + "+00:00"
+    # Python 3.10 reads a fraction of seconds only as 3 or 6 digits: pad it.
+    text = re.sub(r"\.(\d{1,6})\d*", lambda m: "." + m.group(1).ljust(6, "0"), text)
+    try:
+        found = datetime.fromisoformat(text)
+    except ValueError:
+        return 0.0
+    if found.tzinfo is None:
+        found = found.replace(tzinfo=timezone.utc)
+    return found.timestamp()
+
+
 def inbox_answers(
     questions: Sequence[Mapping],
     *,
@@ -320,20 +342,8 @@ def inbox_answers(
     from crowsnest.relations import _session_id_of, _text, _web
 
     def when(row) -> float:
-        """When the row was answered (else asked), in Unix seconds; 0 when unknown, so
-        a row with no readable time is listed last and never ahead of today's."""
-        text = str(row.get("answered_at") or row.get("asked_at") or "").strip()
-        if text.endswith(("Z", "z")):
-            text = text[:-1] + "+00:00"
-        # Python 3.10 reads a fraction of seconds only as 3 or 6 digits: pad it.
-        text = re.sub(r"\.(\d{1,6})\d*", lambda m: "." + m.group(1).ljust(6, "0"), text)
-        try:
-            found = datetime.fromisoformat(text)
-        except ValueError:
-            return 0.0
-        if found.tzinfo is None:
-            found = found.replace(tzinfo=timezone.utc)
-        return found.timestamp()
+        """When the row was answered (else asked)."""
+        return moment(row.get("answered_at") or row.get("asked_at"))
 
     asked = list(questions)
     # An answer the owner has probably not read (#233: nothing typed after it, and not
@@ -434,6 +444,8 @@ def render_relations_page(
     reference: str = "",
     pile: str = "",
     pile_app: str = "",
+    machine: str = "",
+    machines: Sequence[Mapping] = (),
 ) -> str:
     """``doc`` (:func:`crowsnest.relations.relations`'s document) as one self-contained
     HTML page.
@@ -473,6 +485,13 @@ def render_relations_page(
     search finds them. The count is read from the board's ``pile.json``, outbox and
     receipts by openloops' own script (:func:`openloops.board.pile_kit`), inlined, never a
     copy; the page writes nothing to the pile.
+
+    ``machines`` are the other machines whose inboxes are on this page
+    (:func:`crowsnest.inboxes.notices`: each its ``name``, ``as_of``, ``late_after`` in
+    minutes and ``error``), and ``machine`` is this one's name. With any, every row of the
+    inbox says which machine it is from, and a line above them names each machine that has
+    not been heard from in time or whose inbox could not be read. With none, the page says
+    nothing of machines.
     """
     from crowsnest import labels as _labels
     from crowsnest.relations import _text
@@ -515,6 +534,17 @@ def render_relations_page(
         "no_record_at": _labels.NO_RECORD_AT,
         "max": _labels.MAX_LABELS,
     }
+    if machines:
+        config["machine"] = _text(machine, limit=80)
+        config["machines"] = [
+            {
+                "name": _text(m.get("name"), limit=80),
+                "as_of": _text(m.get("as_of"), limit=40),
+                "late_after": int(m.get("late_after") or stale_minutes),
+                "error": _text(m.get("error"), limit=160),
+            }
+            for m in machines
+        ]
     store = ""
     if console is not None:
         from crowsnest.report import HTTP_STORE_SCRIPT, ConsoleStore

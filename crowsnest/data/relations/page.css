@@ -107,6 +107,8 @@ body[data-lens="inbox"] .boxes:not([hidden])~.sentence{display:none}
 .reg h2.quiet{font-family:inherit;font-size:.875rem;font-weight:600;color:var(--ink-soft)}
 .reg h3{margin:.9rem 0 0;font-family:var(--mono);font-size:.75rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-soft)}
 .reg-note{margin:0 0 .15rem;font-size:.75rem;color:var(--ink-soft)}
+.late{margin:0 0 .75rem;font-size:.875rem;color:var(--unsure)}
+.late p{margin:0 0 .25rem;overflow-wrap:anywhere}
 .row-kind{display:flex;justify-content:space-between;align-items:baseline;gap:.5rem;font-size:.75rem;color:var(--ink-soft)}
 .row-kind b{font-weight:600;color:var(--ink)}
 .row-kind time{font-family:var(--mono)}

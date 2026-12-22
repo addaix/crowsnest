@@ -924,6 +924,16 @@ class RelationsSettings:
     #: The Pile app's address on the same site, such as ``/pile/``. Empty: the page the
     #: board's own app serves, ``<pile>/pile/``.
     pile_app: str = ""
+    #: Where this machine's inbox goes for the other machines' pages
+    #: (:mod:`crowsnest.inboxes`): a folder, local or ``[user@]host:path``, in which it
+    #: writes ``<machine>.json``, or a file name ending in ``.json`` (``{machine}`` is
+    #: replaced). Empty: not sent.
+    share: str = ""
+    #: The local folder the other machines' inboxes are in: the page then lists them
+    #: too. Empty: this machine's inbox alone.
+    inboxes: str = ""
+    #: This machine's name on those pages. Empty: its short host name.
+    machine: str = ""
 
 
 def is_same_site_path(value: str) -> bool:
@@ -969,6 +979,9 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
         questions_page = "/all/#questions"   # the full record of your questions
         pile = "/api/openloops"   # the phone board's mount: the bar links to the Pile app
         pile_app = "/pile/"       # the Pile app's address (default: <pile>/pile/)
+        share = "me@myserver:/srv/crowsnest-inboxes/"   # send this machine's inbox there
+        inboxes = "/srv/crowsnest-inboxes"   # show the inboxes other machines sent here
+        machine = "laptop"        # this machine's name on them (default: its host name)
 
         [relations.nav]        # links the page shows to your other pages
         "Every session" = "/crowsnest/all/"
@@ -992,7 +1005,7 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
             f"it knows {', '.join(sorted(known))}"
         )
     texts = {}
-    for key in ("to", "entry", "since", "title", "questions_page", "pile", "pile_app"):
+    for key in sorted(known - {"nav"}):
         value = table.get(key, getattr(RelationsSettings, key))
         if not isinstance(value, str):
             raise ValueError(  # noqa: TRY004
@@ -1019,6 +1032,13 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
         raise ValueError(
             f"{file}: [{RELATIONS_KEY}] pile_app must be a path on the same site "
             f"(/pile/), not {texts['pile_app']!r}"
+        )
+    if texts["machine"] and not re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9._-]{0,62}", texts["machine"]
+    ):
+        raise ValueError(
+            f"{file}: [{RELATIONS_KEY}] machine must be a short name of letters, digits, "
+            f"dots, dashes and underscores, not {texts['machine']!r}"
         )
     nav = table.get("nav", {})
     if not isinstance(nav, dict) or not all(isinstance(v, str) for v in nav.values()):

@@ -1669,6 +1669,19 @@ def publish(
             "bytes": beside.stat().st_size,
             "counts": drawn["counts"],
         }
+    if wanted.share:
+        result["inbox"] = _share_inbox(
+            wanted.share,
+            folder=page.parent,
+            machine=wanted.machine or _machine_name(),
+            rows=made["rows"],
+            questions=made.get("questions"),
+            home=home,
+            all_homes=all_homes,
+            config=config,
+            as_of=made["made_at"],
+            row_context=row_context,
+        )
     if sent_pages is not None:
         result["pages"] = sent_pages
     # Cards go where the page went, so only when the page went by `to` (a `command` or a
@@ -3182,8 +3195,21 @@ def _relations_action_lines(
 ):
     """The relations reader of the action lines the report has made
     (:func:`crowsnest.relations.from_action_lines`), ``None`` when there are none."""
-    from crowsnest import actions as _actions
     from crowsnest.relations import from_action_lines
+
+    line_of = _action_line_of(row_context=row_context, config=config, store=store)
+    return None if line_of is None else from_action_lines(line_of)
+
+
+def _action_line_of(
+    *,
+    row_context: RowContext | None = None,
+    config: str | Path | None = None,
+    store: Mapping[str, dict] | None = None,
+) -> Callable[[Mapping], str] | None:
+    """``line_of(row)``, the action line the report has made for what a row asks now, or
+    ``""``; ``None`` when it has made none at all."""
+    from crowsnest import actions as _actions
 
     store = _actions.dflt_store() if store is None else store
     if not len(store):
@@ -3197,7 +3223,7 @@ def _relations_action_lines(
             return ""
         return str((made or {}).get("line") or "")
 
-    return from_action_lines(line_of)
+    return line_of
 
 
 def _ask_marks(
@@ -3404,6 +3430,98 @@ def _snapshot_period() -> float | None:
     return found["seconds"] + SCHEDULE_PAUSE if found.get("known") else None
 
 
+def _machine_name() -> str:
+    """This machine's name on a page several machines share, as the ledger mirror has it."""
+    from crowsnest.ledger import safe_name
+    from crowsnest.ledger_mirror import machine_name
+
+    return safe_name(machine_name())
+
+
+def inbox_snapshot(
+    *,
+    rows: Sequence[Mapping] | None = None,
+    questions: Sequence[Mapping] | None = None,
+    home: str | Path | None = None,
+    all_homes: bool = False,
+    config: str | Path | None = None,
+    as_of: str | None = None,
+    store: MutableMapping[str, Any] | None = None,
+    action_store: Mapping[str, dict] | None = None,
+    row_context: RowContext | None = None,
+) -> dict:
+    """What this machine's inbox holds, for another machine's page to list with its own
+    (:func:`crowsnest.inboxes.snapshot`; the arguments are :func:`relations_page`'s).
+
+    Only this machine's own sessions are in it: a synced copy of another's
+    (``remote = true``) is that machine's to send. ``questions`` left out means the
+    snapshot says it did not read them, and the page counts none for it.
+    """
+    from crowsnest import inboxes as _inboxes
+    from crowsnest import labels as _labels
+    from crowsnest.config import relations_settings
+    from crowsnest.relations_page import inbox_answers
+
+    if rows is None:
+        rows = _triaged_rows(
+            home=home, all_homes=all_homes, config=config, row_context=row_context
+        )
+    far = {h.name for h in homes(path=config) if h.remote}
+    rows = [r for r in rows if str(r.get("home") or "") not in far]
+    answers = None
+    if questions is not None:
+        questions = [q for q in questions if str(q.get("home") or "") not in far]
+        held = _labels.of_items(
+            (str(q.get("item") or "") for q in questions), store=store
+        )
+        answers = inbox_answers(questions, labels=held)
+    return _inboxes.snapshot(
+        rows,
+        machine=relations_settings(path=config).machine or _machine_name(),
+        made_at=as_of or datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        every=_snapshot_period(),
+        answers=answers,
+        marks=_ask_marks(rows, row_context=row_context, config=config, store=store),
+        line_of=_action_line_of(
+            row_context=row_context, config=config, store=action_store
+        ),
+    )
+
+
+def _share_inbox(to: str, *, folder: Path, machine: str, **given) -> dict:
+    """Send this machine's inbox to ``to`` (``[relations] share``), keeping a copy in
+    ``folder``. A failure is a result, never an exception: the page beside it stays
+    delivered, and the other machine's page says this one has gone quiet."""
+    from crowsnest import inboxes as _inboxes
+    from crowsnest import publish as _publish
+
+    try:
+        dest = _inbox_destination(to, machine=machine)
+        made = inbox_snapshot(**given)
+        kept = _inboxes.write(made, folder / "inbox.json")
+        sent = _publish.dflt_publisher(dest)(kept, dest)
+    except Exception as exc:  # noqa: BLE001 -- see above
+        return {"error": f"{type(exc).__name__}: {exc}"}
+    return {"to": sent, "bytes": kept.stat().st_size, "asks": len(made["asks"])}
+
+
+def _inbox_destination(to: str, *, machine: str) -> str:
+    """The file this machine's inbox goes to: ``to`` itself when it names a ``.json``
+    file, else ``<machine>.json`` in the folder it names.
+
+    >>> _inbox_destination("me@box:/srv/inboxes/", machine="laptop")
+    'me@box:/srv/inboxes/laptop.json'
+    >>> _inbox_destination("~/inboxes/{machine}.json", machine="laptop")
+    '~/inboxes/laptop.json'
+    """
+    dest = to.strip().replace("{machine}", machine)
+    if dest.startswith("-"):
+        raise ValueError(f"[relations] share {to!r} is not a folder or a file")
+    return (
+        dest if dest.endswith(".json") else dest.rstrip("/" + os.sep) + f"/{machine}.json"
+    )
+
+
 def relations_page(
     *,
     rows: Sequence[Mapping] | None = None,
@@ -3419,6 +3537,7 @@ def relations_page(
     store: MutableMapping[str, Any] | None = None,
     action_store: Mapping[str, dict] | None = None,
     row_context: RowContext | None = None,
+    inboxes: Sequence[Mapping] | None = None,
     **read,
 ) -> dict:
     """The relations document as one self-contained page: ``{"html", "made_at", "counts"}``.
@@ -3450,9 +3569,16 @@ def relations_page(
     An ask's row leads with the generated "what you must do" line when the report has made
     one for what the session asks now (``action_store``, the machine's own by default);
     this page never makes one. The details show the session's own words, whole.
+
+    ``inboxes`` are the other machines' inboxes (:func:`crowsnest.inboxes.read`), whose
+    asks and answers the page lists with its own, each row naming its machine. By default
+    they are read from the folder ``[relations] inboxes`` names, and there are none when
+    it names none.
     """
+    from crowsnest import inboxes as _inboxes
     from crowsnest import labels as _labels
     from crowsnest.config import relations_settings
+    from crowsnest.relations import _session_id_of
     from crowsnest.relations_page import inbox_answers, render_relations_page
 
     settings = relations_settings(path=config)
@@ -3461,6 +3587,16 @@ def relations_page(
             home=home, all_homes=all_homes, config=config, row_context=row_context
         )
     rows = list(rows)
+    me = settings.machine or _machine_name()
+    if inboxes is None:
+        inboxes = _inboxes.read(settings.inboxes, me=me) if settings.inboxes else []
+    far: set[str] = set()
+    if inboxes:
+        as_of = as_of or datetime.now(timezone.utc).isoformat(timespec="seconds")
+        far = {h.name for h in homes(path=config) if h.remote}
+        rows = _inboxes.spoken_for(rows, inboxes, far=far, as_of=as_of)
+        theirs = _inboxes.elements(inboxes, me=me, far=far)
+        read["extra_sources"] = (*read.get("extra_sources", ()), theirs)
     lines = _relations_action_lines(
         row_context=row_context, config=config, store=action_store
     )
@@ -3471,10 +3607,20 @@ def relations_page(
     )
     answers = None
     if questions is not None:
+        # a machine that sent its answers speaks for its own sessions: the copy of its
+        # home that is synced here would count each of them twice
+        told = {m["machine"] for m in inboxes if m["answers"]} & far
+        questions = [q for q in questions if str(q.get("home") or "") not in told]
         held = _labels.of_items(
             (str(q.get("item") or "") for q in questions), store=store
         )
         answers = inbox_answers(questions, labels=held)
+        if inboxes:
+            answers = _inboxes.merged_answers(answers, inboxes, me=me, store=store)
+    marks = _ask_marks(rows, row_context=row_context, config=config, store=store)
+    if inboxes:
+        local = {_session_id_of(r) for r in rows if str(r.get("home") or "") not in far}
+        marks = _inboxes.merged_marks(marks, inboxes, local=local, store=store)
     html = render_relations_page(
         doc,
         title=settings.title if title is None else title,
@@ -3484,10 +3630,12 @@ def relations_page(
         answers=answers,
         questions_href=settings.questions_page,
         console=console,
-        asks=_ask_marks(rows, row_context=row_context, config=config, store=store),
+        asks=marks,
         reference=ITEM_COMMAND,
         pile=settings.pile,
         pile_app=settings.pile_app,
+        machine=me,
+        machines=_inboxes.notices(inboxes),
     )
     return {
         "html": html,
