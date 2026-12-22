@@ -69,9 +69,9 @@ pull-request lookup that fails reads as “no pull request”, so nothing is cre
 
 ### Module Attributes
 
-| [`READ_ONLY_TOOLS`](#crowsnest.ownwork.READ_ONLY_TOOLS)   | Tools whose `file_path` is read, never written.   |
-|--------------------------------------------------------------------|---------------------------------------------------|
-| [`WRITE_VERB`](#crowsnest.ownwork.WRITE_VERB)        | A shell command line that may write files.        |
+| [`READ_ONLY_TOOLS`](#crowsnest.ownwork.READ_ONLY_TOOLS)   | Tools whose `file_path` is read, never written.       |
+|--------------------------------------------------------------------|-------------------------------------------------------|
+| [`WRITE_VERB`](#crowsnest.ownwork.WRITE_VERB)        | What a shell command line that may write files holds. |
 
 ### Functions
 
@@ -235,6 +235,8 @@ Yes when its edits wrote it (or a file inside it, for an untracked folder), when
 writing command names it, or when a writing command ran in or named a folder
 holding it and the path changed while that command ran (a script, a formatter, a
 `git stash pop`). A path that no longer exists counts under such a folder.
+`tools=False` asks only of the shell, and whether it may have changed what the
+path *holds*: staging and committing a file its edit tools wrote does not.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -244,11 +246,12 @@ holding it and the path changed while that command ran (a script, a formatter, a
 Tools whose `file_path` is read, never written. Any other tool’s counts as a write,
 which errs toward keeping a session.
 
-### crowsnest.ownwork.WRITE_VERB *= re.compile('\\\\bsed\\\\b[^\\\\n]\*\\\\s-i|\\\\bperl\\\\s+-[a-z]\*i|(?<![<>&\\\\d])>{1,2}\\\\s\*[^\\\\s&>]|\\\\btee\\\\b\\\\bgit\\\\b[^\\\\n;&|]\*?\\\\b(?:add|mv|rm|apply|am|commit|checkout|restore|reset|stash|merge|rebase|cherry-pick|pull|rever)*
+### crowsnest.ownwork.WRITE_VERB *= re.compile('\\\\bsed\\\\b(?:(?!\\\\bsed\\\\b)[^\\\\n])\*?\\\\s-i|\\\\bperl\\\\s+-[a-z]\*i|(?<![<>&\\\\d])>{1,2}\\\\s\*[^\\\\s&>]|\\\\btee\\\\b|\\\\bgit\\\\b(?:(?!\\\\bgit\\\\b)[^\\\\n;&|])\*?\\\\b(?:add|mv|rm|apply|am|commit|checkout|restore|reset|stash)*
 
-A shell command line that may write files. A read (`cat`, `rg`, `sed -n`)
-attributes nothing. Broad on purpose: a write is attributed only to paths the line
-names, or that changed while it ran, under a folder the line names or ran in.
+What a shell command line that may write files holds. A read (`cat`, `rg`, `sed
+-n`) attributes nothing. Broad on purpose: a write is attributed only to paths the
+line names, or that changed while it ran, under a folder the line names or ran in.
+Asked through `writes()`, which leaves out the reads a verb’s name slips into.
 
 ### crowsnest.ownwork.data_roots()
 

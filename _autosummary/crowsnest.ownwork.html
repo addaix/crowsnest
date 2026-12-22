@@ -307,7 +307,7 @@ pull-request lookup that fails reads as “no pull request”, so nothing is cre
 <td><p>Tools whose <code class="docutils literal notranslate"><span class="pre">file_path</span></code> is read, never written.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.ownwork.WRITE_VERB" title="crowsnest.ownwork.WRITE_VERB"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WRITE_VERB</span></code></a></p></td>
-<td><p>A shell command line that may write files.</p></td>
+<td><p>What a shell command line that may write files holds.</p></td>
 </tr>
 </tbody>
 </table>
@@ -552,7 +552,9 @@ commands that is not a read (<code class="xref py py-data docutils literal notra
 <p>Yes when its edits wrote it (or a file inside it, for an untracked folder), when a
 writing command names it, or when a writing command ran in or named a folder
 holding it and the path changed while that command ran (a script, a formatter, a
-<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">stash</span> <span class="pre">pop</span></code>). A path that no longer exists counts under such a folder.</p>
+<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">stash</span> <span class="pre">pop</span></code>). A path that no longer exists counts under such a folder.
+<code class="docutils literal notranslate"><span class="pre">tools=False</span></code> asks only of the shell, and whether it may have changed what the
+path <em>holds</em>: staging and committing a file its edit tools wrote does not.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
@@ -571,10 +573,11 @@ which errs toward keeping a session.</p>
 
 <dl class="py data">
 <dt class="sig sig-object py" id="crowsnest.ownwork.WRITE_VERB">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.ownwork.</span></span><span class="sig-name descname"><span class="pre">WRITE_VERB</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('\\bsed\\b[^\\n]*\\s-i|\\bperl\\s+-[a-z]*i|(?&lt;![&lt;&gt;&amp;\\d])&gt;{1,2}\\s*[^\\s&amp;&gt;]|\\btee\\b\\bgit\\b[^\\n;&amp;|]*?\\b(?:add|mv|rm|apply|am|commit|checkout|restore|reset|stash|merge|rebase|cherry-pick|pull|rever)</span></span><a class="headerlink" href="#crowsnest.ownwork.WRITE_VERB" title="Link to this definition">#</a></dt>
-<dd><p>A shell command line that may write files. A read (<code class="docutils literal notranslate"><span class="pre">cat</span></code>, <code class="docutils literal notranslate"><span class="pre">rg</span></code>, <code class="docutils literal notranslate"><span class="pre">sed</span> <span class="pre">-n</span></code>)
-attributes nothing. Broad on purpose: a write is attributed only to paths the line
-names, or that changed while it ran, under a folder the line names or ran in.</p>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.ownwork.</span></span><span class="sig-name descname"><span class="pre">WRITE_VERB</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('\\bsed\\b(?:(?!\\bsed\\b)[^\\n])*?\\s-i|\\bperl\\s+-[a-z]*i|(?&lt;![&lt;&gt;&amp;\\d])&gt;{1,2}\\s*[^\\s&amp;&gt;]|\\btee\\b|\\bgit\\b(?:(?!\\bgit\\b)[^\\n;&amp;|])*?\\b(?:add|mv|rm|apply|am|commit|checkout|restore|reset|stash)</span></span><a class="headerlink" href="#crowsnest.ownwork.WRITE_VERB" title="Link to this definition">#</a></dt>
+<dd><p>What a shell command line that may write files holds. A read (<code class="docutils literal notranslate"><span class="pre">cat</span></code>, <code class="docutils literal notranslate"><span class="pre">rg</span></code>, <code class="docutils literal notranslate"><span class="pre">sed</span>
+<span class="pre">-n</span></code>) attributes nothing. Broad on purpose: a write is attributed only to paths the
+line names, or that changed while it ran, under a folder the line names or ran in.
+Asked through <code class="xref py py-func docutils literal notranslate"><span class="pre">writes()</span></code>, which leaves out the reads a verb’s name slips into.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -741,7 +744,7 @@ records) with no time and no recorded file, and a copy must never stand for the 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=94474432"></script>
+      <script src="../_static/documentation_options.js?v=303fc02b"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
