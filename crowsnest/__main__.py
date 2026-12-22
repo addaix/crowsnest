@@ -4418,8 +4418,9 @@ def open(session: str, *, home: str | None = None, all_homes: bool = False) -> s
 
 # `--profile` collides with `--prompt` on `p`, and the parser drops the short flag from
 # both rather than guess. `--prompt` is the flag this verb exists for, so it keeps `-p`
-# and `--profile` gets no short form; `--cwd` keeps `-c` beside `--close-finished`. `_cw` is the parser's documented function-attribute
-# tier, a plain dict so declaring this costs no import.
+# and `--profile` gets no short form; `--cwd` keeps `-c` beside `--close-finished`. `_cw`
+# is the parser's documented function-attribute tier, a plain dict so declaring this costs
+# no import.
 spawn._cw = {
     "params": {
         "prompt": {"flags": ["-p", "--prompt"]},
