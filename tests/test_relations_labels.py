@@ -17,6 +17,7 @@ import re
 import uuid
 
 import pytest
+from browsers import expect
 
 from crowsnest import attention, labels
 from crowsnest import relations as R
@@ -483,20 +484,7 @@ Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
   writeText: (text) => { window.__copied.push(text); return Promise.resolve(); } } });
 """
 
-sync_api = pytest.importorskip("playwright.sync_api")
-expect = sync_api.expect
 expect.set_options(timeout=20_000)  # a loaded machine answers late
-
-
-@pytest.fixture(scope="module")
-def browser():
-    with sync_api.sync_playwright() as play:
-        try:
-            found = play.chromium.launch(args=["--mute-audio"])
-        except Exception as exc:  # noqa: BLE001 -- no browser on this machine
-            pytest.skip(f"no Chromium for Playwright here: {exc}")
-        yield found
-        found.close()
 
 
 @pytest.fixture

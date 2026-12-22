@@ -10,19 +10,15 @@ made-up store of the approvals tests. Skipped where Playwright or its Chromium i
 # ruff: noqa: F811  (the fixtures imported below are used by name)
 from __future__ import annotations
 
-import pytest
 from test_relations_approvals import (  # noqa: F401  (the fixtures are used by name)
     ORIGIN,
     PHONE,
     TARGET,
-    browser,
     expect,
     held,
     lens_is,
     served,
 )
-
-sync_api = pytest.importorskip("playwright.sync_api")
 
 HERE = "20260101T111400Z-3f9a1c2e"
 

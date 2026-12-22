@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 import time
 
-from tests.test_ownwork import _found, _git, _tool, _work, git_env, repo  # noqa: F401
+from test_ownwork import _found, _git, _tool, _work, git_env, repo  # noqa: F401
 
 
 def _edit(path, old, new):

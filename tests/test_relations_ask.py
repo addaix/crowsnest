@@ -261,20 +261,6 @@ def test_the_action_line_is_for_what_the_session_asks_now(tmp_path):
     assert "Something it asked before." not in made["html"]
 
 
-sync_api = pytest.importorskip("playwright.sync_api")
-
-
-@pytest.fixture(scope="module")
-def browser():
-    with sync_api.sync_playwright() as play:
-        try:
-            found = play.chromium.launch(args=["--mute-audio"])
-        except Exception as exc:  # noqa: BLE001 -- no browser on this machine
-            pytest.skip(f"no Chromium for Playwright here: {exc}")
-        yield found
-        found.close()
-
-
 def test_the_row_says_what_to_do_and_the_details_say_all_of_it(browser, tmp_path):
     rows = [_row(1, "Two things to settle:", asks=[LONG])]
     action = R.from_action_lines(lambda row: "Settle the two things.")

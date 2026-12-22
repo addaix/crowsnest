@@ -16,8 +16,6 @@ import pytest
 from crowsnest import relations as R
 from crowsnest.relations_page import inbox_answers, render_relations_page
 
-sync_api = pytest.importorskip("playwright.sync_api")
-
 PHONE = {"width": 390, "height": 844}
 TARGET = 44  # the least a thumb can hit, in CSS pixels
 
@@ -52,17 +50,6 @@ def _rows():
             verdict = {"group": "unclassified", "reason": ""}
         rows.append(row(i, verdict=verdict, status="busy" if 14 <= i < 18 else "idle"))
     return rows
-
-
-@pytest.fixture(scope="module")
-def browser():
-    with sync_api.sync_playwright() as play:
-        try:
-            found = play.chromium.launch(args=["--mute-audio"])
-        except Exception as exc:  # noqa: BLE001 -- no browser on this machine
-            pytest.skip(f"no Chromium for Playwright here: {exc}")
-        yield found
-        found.close()
 
 
 @pytest.fixture(scope="module")
