@@ -3081,6 +3081,8 @@ def _tick_locked(
     started = time.monotonic() if started is None else started
     checkout = os.path.expanduser(settings.checkout)
     default = forge.default_branch()
+    if not dry_run:
+        _settle_unmerged(repo, forge, folder, default=default, tell=tell, result=result)
     ready = _collect(
         repo, forge, default=default, tell=tell, depends=depends, result=result
     )
@@ -3549,6 +3551,41 @@ def _reads_merged(forge, change_id: str) -> bool:
     except Exception:  # noqa: BLE001 -- unknown: said as if it were not
         return False
     return str(state or "").upper() == "MERGED"
+
+
+def _settle_unmerged(repo, forge, folder, *, default, tell, result) -> None:
+    """The reply and cleanup owed to a change an earlier tick merged without learning of
+    it: the forge never answered, and could not be read again before that tick ended
+    (#730). It reads merged now and left the queue with its label on, so nothing else
+    looks at it. One that is still open stays queued as before; one closed is forgotten.
+    A forge that cannot be read leaves them all for the next tick."""
+    known = _read_state(folder).get("unmerged")
+    waiting = dict(known) if isinstance(known, dict) else {}
+    for change_id in list(waiting):
+        try:
+            pr = forge.pr(int(change_id.lstrip("#")))
+            state = str(pr.get("state") or "").upper()
+            if state == "OPEN":
+                continue
+            labels = {lb.get("name") for lb in pr.get("labels") or []}
+            # without its label it was seen to already, by a person or another tick
+            owed = state == "MERGED" and LABEL in labels
+            change = Queued(
+                pr, parse_handoff(forge.comments(int(pr["number"]))) if owed else {}
+            )
+        except (LanderError, ValueError, KeyError, TypeError):
+            continue
+        del waiting[change_id]
+        # forgotten before the reply: said twice is worse than an error in this result
+        _update_state(folder, unmerged=waiting)
+        if owed:
+            text = (
+                f"**Landed**: it reads merged into `{default}`. An earlier run asked for "
+                "the merge and could not see it finish."
+            )
+            result["landed"].append(
+                _cleanup(forge, change, text, default=default, tell=tell, repo=repo)
+            )
 
 
 def _land(

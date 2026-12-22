@@ -1242,6 +1242,64 @@ def test_a_merge_never_answered_stops_the_queue_for_a_few_ticks_only(
     assert not lander._read_state(tmp_path / "lander" / "o--app").get("unmerged")
 
 
+def lose_the_merge(forge, monkeypatch, number=1):
+    """A forge that merges ``number`` without answering, then cannot be read at all.
+    Returns what brings it back."""
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    real_squash, real_pr, down = forge.squash, forge.pr, []
+
+    def squash(n, **kwargs):
+        real_squash(n, **kwargs)
+        down.append(n)
+        raise lander.Unanswered("gh: The read operation timed out")
+
+    def pr(n):
+        if down:
+            raise lander.LanderError("gh: no route to host")
+        return real_pr(n)
+
+    monkeypatch.setattr(forge, "squash", squash)
+    monkeypatch.setattr(forge, "pr", pr)
+    monkeypatch.setattr(
+        lander, "tree_of", lambda *a, _real=lander.tree_of: "" if down else _real(*a)
+    )
+    return down.clear
+
+
+def test_a_merge_nobody_saw_gets_its_reply_at_the_next_tick(world, tmp_path, monkeypatch):
+    """#730: the merge went through, the answer was lost and so was every read after."""
+    forge = FakeForge(world)
+    head = world.branch("f1", {"a.txt": "one\n"})
+    forge.add_pr(1, "f1", head, handed="2026-12-01T00:00:00+00:00")
+    back = lose_the_merge(forge, monkeypatch)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert forge.squashed == [1] and not out["landed"] and "Landed" not in forge.said(1)
+    # still down at the next tick: it is not forgotten
+    out, _ = run_tick(world, forge, tmp_path)
+    assert not out["landed"]
+    back()
+    out, told = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["landed"]] == ["#1"]
+    assert forge.said(1).count("**Landed**") == 1 and len(told) == 1
+    assert forge.labels[1] == set() and forge.deleted == ["f1"]
+    out, _ = run_tick(world, forge, tmp_path)
+    assert not out["landed"] and forge.said(1).count("**Landed**") == 1
+
+
+@pytest.mark.parametrize("state, label", [("CLOSED", True), ("MERGED", False)])
+def test_a_change_seen_to_by_someone_else_is_forgotten_in_silence(
+    world, tmp_path, state, label
+):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}), label=label)
+    forge.prs[1]["state"] = state
+    folder = lander._state_dir("o/app", tmp_path / "lander")
+    lander._update_state(folder, unmerged={"#1": {"head": "x", "count": 1}})
+    out, _ = run_tick(world, forge, tmp_path)
+    assert not out["landed"] and not forge.said(1)
+    assert not lander._read_state(folder).get("unmerged")
+
+
 def test_a_refusal_is_quoted_in_the_forges_words_alone(world, tmp_path):
     forge = FakeForge(world)
     forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
