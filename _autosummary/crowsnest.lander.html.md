@@ -98,6 +98,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`LIST_TIMEOUT_S`](#crowsnest.lander.LIST_TIMEOUT_S)     | the watcher holds its lock through a stop, and a stop must end before the tick does.                                                                                                                                                              |
 | [`CLAIM_SETTLE_S`](#crowsnest.lander.CLAIM_SETTLE_S)     | two boxes that read "nobody" in the same minute both claim, and the later write wins.                                                                                                                                                             |
 | [`SQUASH_RETRIES`](#crowsnest.lander.SQUASH_RETRIES)     | How many more times a stack's child the forge refused right after its parent's squash is tried, and how far apart (#649's review: GitHub answers 405 "Base branch was modified" for a moment after a merge moved it).                             |
+| [`MERGE_TICKS`](#crowsnest.lander.MERGE_TICKS)        | How many ticks in a row a change's merge may go without an answer from the forge before the change is sent back, so the ones behind it land.                                                                                                      |
 | [`REBASES`](#crowsnest.lander.REBASES)            | How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592). |
 | [`CONFLICTS_NOW`](#crowsnest.lander.CONFLICTS_NOW)      | The reason [`rebased_tree()`](#crowsnest.lander.rebased_tree) gives when the batch conflicts with the moved base: the one case where the next tick will likely send a change back.                                                   |
 | [`DEFERRED_KEEP_DAYS`](#crowsnest.lander.DEFERRED_KEEP_DAYS) | How long a deferral already said on a PR is remembered, so the same head is not told again on every tick the machine stays loaded.                                                                                                                |
@@ -156,10 +157,11 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 
 ### Exceptions
 
-| [`GateDeferred`](#crowsnest.lander.GateDeferred)(why, waiting_on)   | A gate run the tick will not start: the machine is loaded, or the tick's time is spent.                                    |
-|----------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| [`LanderError`](#crowsnest.lander.LanderError)                     | A forge or git call failed in a way the tick must not paper over.                                                          |
-| [`Unreproducible`](#crowsnest.lander.Unreproducible)(change_id, why)  | Landing the tips one squash at a time would not give the validated tree; `change_id` is the change at which it goes wrong. |
+| [`GateDeferred`](#crowsnest.lander.GateDeferred)(why, waiting_on)   | A gate run the tick will not start: the machine is loaded, or the tick's time is spent.                                                                    |
+|----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`LanderError`](#crowsnest.lander.LanderError)                     | A forge or git call failed in a way the tick must not paper over.                                                                                          |
+| [`Unanswered`](#crowsnest.lander.Unanswered)                      | A forge call that got no answer about what it asked: the network, a timeout, the forge's own trouble (5xx), or this machine's credentials (401, 403, 429). |
+| [`Unreproducible`](#crowsnest.lander.Unreproducible)(change_id, why)  | Landing the tips one squash at a time would not give the validated tree; `change_id` is the change at which it goes wrong.                                 |
 
 ### crowsnest.lander.BASE_TRUST_HOURS *= 12.0*
 
@@ -418,6 +420,11 @@ Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#Runti
 
 A forge or git call failed in a way the tick must not paper over.
 
+### crowsnest.lander.MERGE_TICKS *= 3*
+
+How many ticks in a row a change’s merge may go without an answer from the forge
+before the change is sent back, so the ones behind it land.
+
 ### crowsnest.lander.OVERRUN_GRACE_S *= 10.0*
 
 How long a tick’s processes have between SIGTERM and SIGKILL when its deadline stops
@@ -515,6 +522,14 @@ deadline then (#645). Any other state is published as the tick ends.
 
 * **Type:**
   The states a tick publishes while it is still running
+
+### *exception* crowsnest.lander.Unanswered
+
+Bases: [`LanderError`](#crowsnest.lander.LanderError)
+
+A forge call that got no answer about what it asked: the network, a timeout, the
+forge’s own trouble (5xx), or this machine’s credentials (401, 403, 429). It says
+nothing about a change, and its words are this machine’s, never a comment’s.
 
 ### *exception* crowsnest.lander.Unreproducible(change_id, why)
 
@@ -628,7 +643,7 @@ manager’s warning; `''` when there is none.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.lander.hand_off(number, repo, `*`, forge=None, session=None, host=None, now=None)
+### crowsnest.lander.hand_off(number, repo, `*`, forge=None, session=None, host=None, now=None, tell=None)
 
 Hand PR `number` of `repo` to the lander; `{"queued", "why", ...}`.
 
@@ -636,7 +651,9 @@ Refused (`queued` false, `why` says what to do instead) when the repository has
 no lander ticking, the PR is not open, it is a draft, or a `Depends-On` line in its
 description cannot be read ([`unreadable_depends()`](#crowsnest.lander.unreadable_depends), #675: the tick would only send
 it back, hours later, with the same words). Handing off twice is harmless: the label
-is already there and the marker is rewritten.
+is already there and the marker is rewritten. A PR already in the queue whose line went
+bad since is sent back ([`send_back()`](#crowsnest.lander.send_back): a comment on it, and `tell`, default
+`_tell_session()`, to the session that handed it off, unless that is this one).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -681,14 +698,16 @@ does a merge the forge refuses (its message is in `refused`, keyed by id).
 A stack’s child the forge refuses right after its parent landed in this run is
 tried [`SQUASH_RETRIES`](#crowsnest.lander.SQUASH_RETRIES) more times, `SQUASH_RETRY_S` apart, and then
 `held` (`{id: message}`), never `refused`: the forge may only be catching up
-with the moved base, and the next tick lands it (#649). After every refusal it reads
+with the moved base, and the next tick lands it (#649). So is any change whose merge
+the forge did not answer ([`Unanswered`](#crowsnest.lander.Unanswered)). After every such refusal it reads
 the default branch and the change again: one that a timed-out try merged counts as
 landed, and a base that moved otherwise, or cannot be read, holds it at once.
 
 Returns `{"landed": [(id, sha)], "halted": str, "refused": {id: message},
-"unreproducible": id, "moved_to": sha}` (`unreproducible` only when nothing was
-merged because the squash sequence would not give the validated tree, `moved_to`
-only when it stopped because the default branch had moved there); it never raises
+"unreproducible": id, "moved_to": sha, "unread": True}` (`unreproducible` only
+when nothing was merged because the squash sequence would not give the validated
+tree, `moved_to` only when it stopped because the default branch had moved there,
+`unread` only when it or the change could not be read); it never raises
 once a merge may have happened, so the caller always replies for what landed.
 
 * **Return type:**
@@ -825,7 +844,7 @@ one run with every retry at `timeout_minutes`, plus one `interval_minutes`.
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### crowsnest.lander.rebased_tree(checkout, `*`, old, new, heads, validate, worktree=None)
+### crowsnest.lander.rebased_tree(checkout, `*`, old, new, heads, validate, worktree=None, note=None)
 
 The tree of the batch `heads` rebased from `old` onto `new`, checked once by
 `validate`: `(tree, "")`, or `("", why)` when it cannot be landed this run.
@@ -835,6 +854,9 @@ the commits between them may change no file the batch changes (a change there ma
 break what the batch relies on in ways its own files do not show), the batch must
 still merge cleanly, and the gate must pass on the result. Anything else, the batch
 stays queued for the next tick, which validates it from the start.
+
+`why` is posted on the pull request, so it names a failure’s kind only (#716): its
+own words, which can name this machine’s folders, go to `note`.
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

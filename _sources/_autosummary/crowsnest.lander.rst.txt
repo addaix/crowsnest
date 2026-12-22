@@ -32,6 +32,7 @@ crowsnest.lander
       LIST_TIMEOUT_S
       CLAIM_SETTLE_S
       SQUASH_RETRIES
+      MERGE_TICKS
       REBASES
       CONFLICTS_NOW
       DEFERRED_KEEP_DAYS
@@ -96,5 +97,6 @@ crowsnest.lander
    
       GateDeferred
       LanderError
+      Unanswered
       Unreproducible
    
