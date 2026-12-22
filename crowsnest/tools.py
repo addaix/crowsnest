@@ -91,7 +91,7 @@ ROSTER_LOCATORS = 4
 #: waiting on -- rather than the pull requests alone.
 ROSTER_LINKS = 8
 
-_SSH_REMOTE = re.compile(r"^(?:ssh://)?(?:[\w.-]+@)?([\w.-]+)[:/](.+?)(?:\.git)?/?$")
+_SSH_REMOTE = re.compile(r"^([\w.-]+)[:/](.+)$")
 
 
 def _normalise_remote(raw: str) -> str:
@@ -105,13 +105,22 @@ def _normalise_remote(raw: str) -> str:
     'https://github.com/o/r'
     >>> _normalise_remote('/local/bare/repo.git')
     ''
+
+    A name or a token written into the address is no part of the link:
+
+    >>> _normalise_remote('https://' + 'me:made-up' + '@github.com/o/r.git/')
+    'https://github.com/o/r'
+    >>> _normalise_remote('ssh://' + 'me:made/up' + '@github.com/o/r?token=x')
+    'https://github.com/o/r'
     """
-    raw = raw.strip()
-    if raw.startswith(("http://", "https://")):
-        return raw.removesuffix(".git")
-    if raw.startswith("/") or not raw:
+    scheme, _, rest = raw.strip().rpartition("://")
+    # up to the last `@` before the path's end: a password may hold a slash
+    rest = re.split(r"[?#]", rest.rsplit("@", 1)[-1])[0].rstrip("/").removesuffix(".git")
+    if scheme.lower() in ("http", "https"):
+        return f"{scheme.lower()}://{rest}"
+    if rest.startswith("/") or not rest:
         return ""
-    m = _SSH_REMOTE.match(raw)
+    m = _SSH_REMOTE.match(rest)
     return f"https://{m.group(1)}/{m.group(2)}" if m else ""
 
 
@@ -3073,18 +3082,25 @@ def relations(
         events = eventlog.read(
             since=since or None, events=("message", "intent"), events_path=events_path
         )
+        from crowsnest.edits import changed_elsewhere
         from crowsnest.lineage import spawn_records
         from crowsnest.messages import native_messages
 
-        native = native_messages(
+        locate = _transcript_locator(home=home, all_homes=all_homes, config=config)
+        start = eventlog.since_of(since).isoformat() if since else ""
+        native = native_messages(rows, locate=locate, since=start)
+        # another machine's folders cannot be told to be a repository's from here
+        far = {h.name for h in homes(path=config) if h.remote} if all_homes else set()
+        changed = changed_elsewhere(
             rows,
-            locate=_transcript_locator(home=home, all_homes=all_homes, config=config),
-            since=eventlog.since_of(since).isoformat() if since else "",
+            locate=lambda row: None if (row.get("home") or "") in far else locate(row),
+            since=start,
         )
         sources = _relations.dflt_sources(
             lineage=forest,
             events=[*events, *native],
             spawns=spawn_records(lineage_path=lineage_path),
+            changed=changed,
         )
     sources = [*sources, *extra_sources]
     return _relations.relations(
