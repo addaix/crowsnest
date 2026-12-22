@@ -1786,6 +1786,11 @@ class LanderSettings:
     change failed a UI timing test at a load average of 25). The label
     that hands a change off is not here: it is the protocol between machines
     (:data:`crowsnest.lander.LABEL`).
+    ``tmpdir`` is the ``TMPDIR`` a gate run gets, used as it is and never emptied; by
+    default a folder of the lander's own on disk, emptied as each run starts, where the
+    system's temporary folder is held in memory, and the system's elsewhere.
+    ``min_free_gb`` (0: off) holds the batch while the disk under the worktree or the
+    temporary folder has less room (#717).
 
     >>> s = LanderSettings(); s.batch, s.landing
     (4, 'squash')
@@ -1810,6 +1815,8 @@ class LanderSettings:
     decompose: bool = True
     setup: str = ""
     setup_fingerprint: str = ""
+    tmpdir: str = ""
+    min_free_gb: float = 1.0
 
 
 def lander_repos(

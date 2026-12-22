@@ -2423,3 +2423,121 @@ def test_a_merge_whose_title_git_folded_still_counts(world, tmp_path, monkeypatc
     )
     out, _ = run_tick(world, forge, tmp_path)
     assert not out["held"], out
+
+
+# ----------------------------------------------------------- the machine, not the code
+
+
+VITEST_FULL_DISK = """
+ FAIL  src/web/a.test.ts [ src/web/a.test.ts ]
+Error: ENOSPC: no space left on device, open '/tmp/a1b2c3/web/3f9e'
+ \u276f Object.writeFileSync node:fs:2412:20
+
+ Test Files  1 failed | 3120 passed (3121)
+      Tests  28110 passed (28110)
+
+Node.js v22.11.0
+"""
+
+
+def _outcome(log, returncode=1):
+    from mergeset.base import ValidationOutcome
+
+    return ValidationOutcome(
+        ok=returncode == 0,
+        failing_files=["src/web/a.test.ts"] if returncode else [],
+        stdout_tail=log,
+        returncode=returncode,
+    )
+
+
+def _failing_gate(log):
+    def gate(worktree):
+        gate.runs += 1
+        return _outcome(log)
+
+    gate.runs, gate.validator_fingerprint = 0, "always-fails"
+    return gate
+
+
+def test_a_gate_that_fails_only_for_a_full_disk_leaves_the_default_branch_alone(
+    world, tmp_path
+):
+    """#717: no red base, no change blamed or tried; the queue waits on the machine."""
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    gate = _failing_gate(VITEST_FULL_DISK)
+    out, _ = run_tick(world, forge, tmp_path, validate=gate)
+    assert out["state"] == "waiting" and gate.runs == 1, out
+    assert "disk or temporary folder is full" in out["waiting_on"]
+    state = json.loads(next((tmp_path / "lander").rglob("state.json")).read_text())
+    assert not state.get("red") and state["machine_failures"] == 1
+    assert forge.labels[1] == {"lander"} and "Sent back" not in forge.said(1)
+    assert "/tmp" not in forge.said(1)
+
+
+def test_a_failure_put_down_to_the_machine_is_believed_after_a_few_ticks(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    gate = _failing_gate(VITEST_FULL_DISK)
+    states = [
+        run_tick(world, forge, tmp_path, validate=gate)[0]["state"]
+        for _ in range(lander.MACHINE_TRIES + 1)
+    ]
+    assert states == ["waiting"] * lander.MACHINE_TRIES + ["base-red"]
+    state = json.loads(next((tmp_path / "lander").rglob("state.json")).read_text())
+    assert state["red"] and state["machine_failures"] == 0
+
+
+def test_a_gate_runs_with_a_temporary_folder_on_disk_emptied_each_run(
+    world, tmp_path, monkeypatch
+):
+    from crowsnest import gatehost
+
+    monkeypatch.setattr(gatehost, "held_in_memory", lambda folder: True)
+    before, seen = os.environ.get("TMPDIR"), []
+
+    def check(worktree):
+        folder = Path(os.environ["TMPDIR"])
+        seen.append((folder, sorted(p.name for p in folder.iterdir())))
+        (folder / "left").write_text("x")
+        return True
+
+    check.fingerprint = "tmpdir"
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    out, _ = run_tick(world, forge, tmp_path, validate=callable_validation(check))
+    assert out["state"] == "landed" and len(seen) > 1
+    assert {names == [] for _, names in seen} == {True}
+    assert {f.parent.name for f, _ in seen} == {"gate-tmp"}
+    assert os.environ.get("TMPDIR") == before
+
+
+def test_a_configured_temporary_folder_is_used_and_never_emptied(world, tmp_path):
+    mine, seen = tmp_path / "mine", []
+    mine.mkdir()
+    (mine / "keep").write_text("x")
+
+    def check(worktree):
+        seen.append(os.environ["TMPDIR"])
+        return True
+
+    check.fingerprint = "configured-tmpdir"
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    run_tick(
+        world, forge, tmp_path, validate=callable_validation(check),
+        settings=settings(world, tmpdir=str(mine)),
+    )  # fmt: skip
+    assert set(seen) == {str(mine)} and (mine / "keep").exists()
+
+
+def test_a_nearly_full_disk_holds_the_batch_before_any_gate_run(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    gate = _failing_gate("never run")
+    out, _ = run_tick(
+        world, forge, tmp_path, validate=gate, settings=settings(world, min_free_gb=1e9)
+    )
+    assert out["state"] == "waiting" and out["waiting_on"] == "room on the disk"
+    assert gate.runs == 0 and "GB free" in out["note"]
