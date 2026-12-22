@@ -188,8 +188,10 @@ _PS_LINE = re.compile(r"^\s*(\d+)\s+(\d+)\s+(.*)$")
 #: What a session name may look like. The same character set
 #: :func:`crowsnest.ledger.safe_name` keeps, so anything the backfill accepts is
 #: addressable by every other verb. It is also the last guard against a stray shell token
-#: -- a redirection left over from splitting ``2>&1`` -- being read as a name.
-_NAME_SHAPE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+#: -- a redirection left over from splitting ``2>&1`` -- being read as a name. The reference
+#: for the rule is ``lacing.id_slug``, which also caps the length; written out here because
+#: that package would double what crowsnest installs, for this one filter (#690).
+_NAME_SHAPE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
 def _now() -> str:
@@ -859,7 +861,7 @@ def _spawn_names(command: str) -> list[str]:
         if PurePosixPath(tokens[0]).name not in SPAWN_COMMANDS:
             continue
         name = _first_positional(tokens[2:])
-        if _NAME_SHAPE.match(name or ""):
+        if _NAME_SHAPE.fullmatch(name or ""):
             found.append(name)
     return found
 

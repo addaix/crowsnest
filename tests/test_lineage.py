@@ -790,3 +790,18 @@ def test_a_spawn_without_a_brief_records_none(tmp_path):
     path = tmp_path / "lineage.jsonl"
     record_spawn("kid", environ={}, home=tmp_path, lineage_path=path)
     assert "brief" not in json.loads(path.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(
+    ("name", "taken"),
+    [("cn-x", True), ("a.b_c-1", True), ("9lives", True), ("A" * 300, True),
+     ("", False), (".hidden", False), ("-x", False), ("_x", False), ("a b", False),
+     ("a/b", False), ("caf\u00e9", False), ("cn-x\n", False)],
+)  # fmt: skip
+def test_the_shape_of_a_session_name(name, taken):
+    assert bool(lineage._NAME_SHAPE.fullmatch(name)) is taken
+
+
+def test_a_quoted_name_with_a_line_break_is_no_spawn():
+    assert lineage._spawn_names("crowsnest spawn cn-x --cwd /w") == ["cn-x"]
+    assert lineage._spawn_names("crowsnest spawn 'cn-x\n' --cwd /w") == []

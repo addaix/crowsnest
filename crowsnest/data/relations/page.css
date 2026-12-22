@@ -283,9 +283,19 @@ body.finding{overflow:hidden}
   /* either form would be a strip between the brief and the sheet */
   body.sheet-open.hybrid[data-lens="board"] #brief,body.sheet-open.hybrid[data-lens="map"] #brief{display:none}
 }
+.pick-start{display:none} /* a mouse only, below */
 @media (hover:hover) and (pointer:fine){
+  /* a mouse: the tick box of a card under the pointer, and the key beside each action that has one */
+  .pick-start{display:inline-flex;flex:none;align-self:flex-start;width:2rem;height:2.75rem;margin:.15rem 0 0;padding:0;border:0;background:none;align-items:center;justify-content:center;opacity:0;cursor:pointer}
+  .pick-start::before{content:"";width:1.05rem;height:1.05rem;border:1.5px solid var(--ink-soft);border-radius:.25rem}
+  .pick-start:hover::before{border-color:var(--ink)}
+  .item:hover .pick-start,.item:focus-within .pick-start,.pick-start:focus-visible{opacity:1}
+  .zodal-sheet-item[data-label="archive"]::after,.zodal-sheet-item[data-label="saved"]::after{margin-left:auto;padding:0 .35rem;border:1px solid var(--rule);border-radius:.25rem;font-family:var(--mono);font-size:.75rem;color:var(--ink-soft)}
+  .zodal-sheet-item[data-label="archive"]::after{content:"E"}
+  .zodal-sheet-item[data-label="saved"]::after{content:"S"}
   .picks .pick:hover,.btn:hover,.tool:hover,.iconbtn:hover,.restb:hover{border-color:var(--ink)}
   .row:hover,.rel-row:hover{background:var(--sunk)}
+  .item:not(:has(.ans[open])):hover{--zodal-row-bg:var(--sunk)} /* the whole card, its menu too */
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 
@@ -329,8 +339,14 @@ body .undo-toast-region{--undo-toast-bg:var(--ink);--undo-toast-fg:var(--ground)
 .pickbar::-webkit-scrollbar{display:none}
 .pick-count{flex:1 1 auto;font-size:.875rem;font-weight:600;white-space:nowrap}
 .pickbar .tool{min-width:2.75rem;justify-content:center;padding:0 .6rem}
+.pickbar #pick-off{position:sticky;right:0;box-shadow:-.35rem 0 0 var(--surface)} /* the way out never leaves the screen, however long the bar */
+.pick-note{flex-basis:100%;margin:0;padding:0 .75rem .5rem;font-size:.875rem}
+@media (max-width:30rem){.pickbar.tight .pick-word{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}}
+#pick-on{border-color:transparent;background:none;font-weight:600}
+dialog.zodal-sheet .zodal-sheet-hint{opacity:1}
+@media (min-width:60rem){.pickbar{padding-inline:max(.75rem,calc(50% - 25.25rem))}} /* over the list it acts on */
 body.picking .boxes,body.picking .fresh,body.picking .sentence{display:none}
-body.picking .under{position:sticky;top:var(--pick-top,0px);z-index:2}
+body.picking .under{flex-wrap:wrap;position:sticky;top:var(--pick-top,0px);z-index:2}
 .pickbar .tool[aria-disabled="true"]{opacity:.45;cursor:default}
 .unsent{margin:0 0 .6rem;padding:.5rem .7rem;border:1px solid var(--rule);border-radius:.5rem;color:var(--ink)}
 .unsent[hidden]{display:none}
@@ -338,5 +354,7 @@ body.picking .under{position:sticky;top:var(--pick-top,0px);z-index:2}
 .pick-row{display:flex;align-items:flex-start;gap:.5rem;cursor:pointer}
 .pick-row>input{flex:none;width:1.25rem;height:1.25rem;margin:1.25rem .25rem 0;accent-color:var(--ink)}
 .pick-row>.item{flex:1 1 auto;min-width:0;pointer-events:none}
+.pick-row>.item{border-bottom:1px solid var(--rule)} /* a card that is itself a row loses it above */
 .pick-row:has(input:checked)>.item{border-color:var(--ink)}
 .pick-row:has(input:focus-visible)>.item{outline:2px solid var(--ink);outline-offset:2px}
+@media (pointer:coarse){.item button.row,.item summary{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}} /* holding a card starts a selection, never the text's own */
