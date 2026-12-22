@@ -28,7 +28,7 @@ here prints, exits, or knows which surface called it.
 | [`live`](#crowsnest.tools.live)(\*[, home, all_homes, config, activity, ...]) | What every live session is doing now, as the page's `live/roster` document.                                                                                                                                                               |
 | [`log`](#crowsnest.tools.log)(\*[, since, sessions, events, limit, ...])     | The event log's records, oldest first: `{"path", "files", "records"}`.                                                                                                                                                                    |
 | [`note`](#crowsnest.tools.note)(session, text, \*[, home, all_homes, ...])    | Set the note on `session`'s item; empty text removes it.                                                                                                                                                                                  |
-| [`publish`](#crowsnest.tools.publish)(\*[, to, command, publisher, home, ...])   | Render the report as a whole page and deliver it where its owner reads it.                                                                                                                                                                |
+| [`publish`](#crowsnest.tools.publish)(\*[, to, command, publisher, ...])         | Render the report as a whole page and deliver it where its owner reads it.                                                                                                                                                                |
 | [`reap`](#crowsnest.tools.reap)(\*[, apply, home, config, why, peek, ...])    | Which sessions the reaper would close, and why every other one is kept.                                                                                                                                                                   |
 | [`recap`](#crowsnest.tools.recap)(session, \*[, home, all_homes, config, ...]) | Five lines about one live session, read from disk: the answer to a `recap` intent.                                                                                                                                                        |
 | [`repo_url`](#crowsnest.tools.repo_url)(cwd)                                      | The browser URL of the repository at `cwd`'s `origin`, or `''`.                                                                                                                                                                           |
@@ -250,7 +250,7 @@ instruction.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.publish(`*`, to=None, command=None, publisher=None, home=None, all_homes=False, config=None, tz=None, plain=False, row_context=None, page_path=None, console=None, refs=None, actions=None, owed=None, owed_check=None, blocked=None, questions=None, pages_root=None, generation_budget=None)
+### crowsnest.tools.publish(`*`, to=None, command=None, publisher=None, relations_publisher=None, home=None, all_homes=False, config=None, tz=None, plain=False, row_context=None, page_path=None, console=None, refs=None, actions=None, owed=None, owed_check=None, blocked=None, questions=None, pages_root=None, generation_budget=None)
 
 Render the report as a whole page and deliver it where its owner reads it.
 
@@ -268,6 +268,11 @@ config file’s `[publish]` table ([`crowsnest.config.publish_settings()`](crows
 ([`crowsnest.publish`](crowsnest.publish.html.md#module-crowsnest.publish)). The page is the static one with the open helper
 (`open_helper=True` on [`report()`](#crowsnest.tools.report)), so run this on a schedule for a page that
 stays fresh with nothing awake but the scheduler.
+
+The relations page is sent beside it when `[relations]` says where (`to`, or a
+`command` as above), or to `relations_publisher`, a callable of the same shape
+given `[relations] to` (which may be empty). It is never handed to `publisher`:
+one made for a single page would put it over the report.
 
 `console` (default: the `[publish]` table’s `console`) is the base URL of a
 console store the destination serves behind its owner’s login
