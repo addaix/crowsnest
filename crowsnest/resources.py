@@ -731,13 +731,15 @@ def reading(
     memory: Callable[[], Mapping] | None = None,
     disk: Callable[[], dict] = disk_figure,
     bin_list: Callable[[], list[dict] | None] = dflt_bin_list,
-    queue_list: Callable[[], list[dict]] = dflt_queues,
+    queue_list: Callable[[], list[dict]] | None = None,
     writes: Callable[[Sequence[int]], Mapping] | None = None,
     swap: Callable[[], int | None] | None = None,
+    config: str | Path | None = None,
     now: float | None = None,
 ) -> dict:
     """One reading of the machine: ``load``, ``memory``, ``disk``, ``bin``, ``queues``
-    (its landers and cadences), ``claude`` (the sessions' share), ``top`` (all
+    (its landers and cadences, ``queue_list()``, default :func:`dflt_queues` over the
+    ``config`` file), ``claude`` (the sessions' share), ``top`` (all
     processes), ``outside`` (the largest processes in no Claude tree, #646), and ``writes``: each process's bytes written so far (``writes(pids)``,
     default :func:`crowsnest.diskio.written`), which :func:`check` turns into the biggest
     writers since the last tick. The disk figure adds ``swap_gb``, the disk swap takes
@@ -788,7 +790,7 @@ def reading(
         "bin": safely(
             "bin", lambda: bin_figure(bin_list=bin_list, keep_days=keep_days, now=now)
         ),
-        "queues": safely("queues", queue_list),
+        "queues": safely("queues", queue_list or (lambda: dflt_queues(config=config))),
         "claude": usage,
         "top": safely("top", lambda: top_processes(procs)),
         "outside": safely("outside", lambda: outside_claude(procs, sessions)),

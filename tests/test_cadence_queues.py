@@ -287,6 +287,15 @@ def test_queue_asks_the_repository_only_about_a_lander_that_is_not_this_boxs(tmp
     assert "located" not in docs["cadence-deploy"]
 
 
+def test_a_lander_switched_off_that_never_wrote_a_status_is_not_stopped(tmp_path):
+    from crowsnest import tools
+
+    (doc,) = tools.queue(
+        locate=lambda repo: {"where": "off"}, local_repos=lambda: ["o/quiet"]
+    )
+    assert doc["state"] == "no status" and not doc["stopped"]
+
+
 def test_queue_lists_a_lander_of_this_box_that_never_wrote_a_status(tmp_path):
     """#655: a [lander] table here and a paused job: queue lists it, and where it runs."""
     from crowsnest import tools
@@ -696,7 +705,7 @@ def test_a_stray_file_hides_no_other_record(tmp_path):
         ("here", False),
         ("absent", True),
         ("off", False),  # switched off is not stalled (#683)
-        ("unknown", True),
+        ("unknown", False),  # never switched to a lander
     ],
 )
 def test_a_known_lander_is_stopped_when_its_repository_says_nothing_ticks_it(

@@ -318,27 +318,49 @@ def test_hand_off_refuses_a_depends_on_line_the_tick_could_not_read(world):
     assert lander.hand_off(1, "o/app", forge=forge, session={})["queued"]
     # handed off, then the line went bad: handing off again takes it out of the queue
     forge.prs[1]["body"] = body
-    out = lander.hand_off(1, "o/app", forge=forge, session={})
+    out = lander.hand_off(1, "o/app", forge=forge, session={}, tell=told_list()[1])
     assert not out["queued"] and "-R o/app" in out["why"]
     assert forge.labels[1] == set()
 
 
-@pytest.mark.parametrize("again, told", [("s2", 1), ("s1", 0)])
-def test_a_queued_pr_whose_line_went_bad_is_sent_back_with_a_reply(world, again, told):
-    """#683: a comment on it, and its session told unless it is the one asking."""
+def test_a_queued_pr_whose_line_went_bad_is_sent_back_with_a_reply(world):
+    """#683: a comment on it, and its session told."""
     pytest.importorskip("mergeset")
     forge = FakeForge(world)
     body = "Depends-On: #12 (stacked: the other branch is merged in)\n"
     head = world.branch("f1", {"a.txt": "one\n"})
     forge.add_pr(1, "f1", head, body=body, handed="2026-12-03T10:01:00+00:00")
     heard, tell = told_list()
-    session = {"session_id": again, "name": "n"}
-    if again == "s1":  # the session the marker names
-        assert lander.parse_handoff(forge.comments(1))["session"] == "s1"
-    out = lander.hand_off(1, "o/app", forge=forge, session=session, tell=tell)
+    out = lander.hand_off(1, "o/app", forge=forge, session={}, tell=tell)
     assert not out["queued"] and forge.labels[1] == set()
     assert "Sent back" in forge.said(1) and "(stacked" in forge.said(1)
-    assert len(heard) == told
+    assert [who for who, _ in heard] == ["s1"]
+
+
+@pytest.mark.parametrize("marker", ["s1", "-", "gone", ""])
+def test_the_session_handing_off_again_is_not_told_what_it_reads(
+    world, monkeypatch, marker
+):
+    """By the marker, or as the one that has the branch checked out."""
+    pytest.importorskip("mergeset")
+    from types import SimpleNamespace
+
+    from crowsnest import conflictwarn, guard, switchboard
+
+    asking = SimpleNamespace(session_id="s1", cwd=str(world.checkout))
+    other = SimpleNamespace(session_id="s2", cwd=str(world.checkout))
+    told = []
+    monkeypatch.setattr(guard, "_local_sessions", lambda **kw: [asking, other])
+    monkeypatch.setattr(conflictwarn, "_accepts", lambda s: True)
+    monkeypatch.setattr(conflictwarn, "owners", lambda r, b, ss: {"f1": list(ss)})
+    monkeypatch.setattr(switchboard, "tell", lambda s, *a, **k: told.append(s.session_id))
+    forge = FakeForge(world)
+    head = world.branch("f1", {"a.txt": "one\n"})
+    forge.add_pr(1, "f1", head, body="Depends-On: #12 (stacked: x)\n")
+    if marker:
+        forge.comments_[1].append(f"{lander.HANDOFF_MARK} session={marker} -->")
+    lander.hand_off(1, "o/app", forge=forge, session={"session_id": "s1"})
+    assert told == ([] if marker == "s1" else ["s2"])
 
 
 def test_a_label_the_forge_will_not_remove_is_said_in_the_refusal(world):

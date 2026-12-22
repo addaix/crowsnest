@@ -1433,8 +1433,8 @@ def hand_off(
         out["why"] = (
             f"#{number}'s description has a Depends-On line the lander cannot read: "
             f"{unreadable}. Fix the line (gh pr edit {number} -R {repo} --body-file ...) "
-            f"and hand it off again. (Read with this machine's mergeset"
-            f"{_mergeset_version()}; the lander's may be another version.)"
+            "and hand it off again. (Read with this machine's mergeset; the lander's may "
+            "be another version.)"
         )
         if (out.get("sent_back") or {}).get("error"):
             out["why"] += (
@@ -1463,28 +1463,19 @@ def _send_back_unreadable(
     """Send a queued PR back for its ``Depends-On`` line (#683); :func:`send_back`'s
     answer. The session handing it off again reads the refusal, so it is not told too."""
     change = Queued(dict(pr))
-    with contextlib.suppress(
-        LanderError
-    ):  # without the marker, the comment still says it
+    # without the marker, the comment still says it
+    with contextlib.suppress(LanderError, ValueError):
         change.handoff = parse_handoff(forge.comments(change.number))
-    mine = str((session or {}).get("session_id") or "")
-    if mine and change.handoff.get("session") == mine:
-        tell = _no_tell
+    if tell is None:
+        import functools
+
+        mine = str((session or {}).get("session_id") or "")
+        tell = functools.partial(_tell_session, exclude=mine)
     why = (
         f"its description has a Depends-On line the lander cannot read: {unreadable}. "
         "Fix the line and hand it off again."
     )
-    return send_back(forge, change, why, tell=tell or _tell_session, repo=repo)
-
-
-def _mergeset_version() -> str:
-    """``' 1.2.3'``, or ``''`` when its metadata cannot be read."""
-    from importlib.metadata import PackageNotFoundError, version
-
-    try:
-        return f" {version('mergeset')}"
-    except PackageNotFoundError:
-        return ""
+    return send_back(forge, change, why, tell=tell, repo=repo)
 
 
 def unreadable_depends(body: str, *, repo: str) -> str:
@@ -2106,10 +2097,11 @@ def _default_depends(repo: str, number: int, body: str):
 
 
 def _tell_session(
-    handoff: Mapping, text: str, *, repo: str = "", branch: str = ""
+    handoff: Mapping, text: str, *, repo: str = "", branch: str = "", exclude: str = ""
 ) -> str:
     """Tell the session that handed a change off, when it is alive on this machine and
-    takes messages; ``'told'`` or why not. Never raises."""
+    takes messages; ``'told'`` or why not. Never raises. ``exclude`` is a session id not
+    to tell: the one that is asking, and reads the answer itself."""
     try:
         from crowsnest.conflictwarn import _accepts
         from crowsnest.guard import _local_sessions
@@ -2120,6 +2112,10 @@ def _tell_session(
             return f"handed off on {handoff['host']}"
         sessions = _local_sessions(home=None, config=None, is_alive=pid_alive)
         wanted = handoff.get("session")
+        if exclude:
+            if wanted == exclude:
+                return "it is the session asking"
+            sessions = [s for s in sessions if s.session_id != exclude]
         match = [s for s in sessions if wanted and s.session_id == wanted]
         if not match and repo and branch:
             from crowsnest.conflictwarn import owners

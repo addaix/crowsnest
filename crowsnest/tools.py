@@ -4189,6 +4189,7 @@ def guard_report(
     :func:`crowsnest.publish.dflt_publisher`). The page names sessions: send it only
     where you alone can read it. Returns ``{path, to, crossed, proposal}``.
     """
+    import functools as _functools
     import json as _json
     import time as _time
 
@@ -4208,7 +4209,8 @@ def guard_report(
         sessions = _guard._local_sessions(
             home=home, config=config, is_alive=_guard.claude_alive
         )
-        got = (read or _resources.reading)(sessions=sessions, settings=settings)
+        read = read or _functools.partial(_resources.reading, config=config)
+        got = read(sessions=sessions, settings=settings)
         state = {
             **state,
             "reading": got,
@@ -5657,7 +5659,9 @@ def queue(
                 # a lander this box only knows of is stopped when its repository says
                 # nothing ticks it though it is on (#674's review: `--json` readers act
                 # on `stopped`; one switched off is not stalled, #683)
-                doc["stopped"] = value.get("where") in ("absent", "unknown")
+                doc["stopped"] = value.get("where") == "absent"
+            elif doc.get("state") == "no status" and isinstance(value, Mapping):
+                doc["stopped"] = value.get("where") != "off"
         elif kind == "error":
             doc["located_error"] = value
         else:
