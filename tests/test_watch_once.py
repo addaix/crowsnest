@@ -485,12 +485,11 @@ def test_a_session_revived_after_its_name_was_taken_goes_on_from_its_own_place(l
     lookout.live.clear()
     assert lookout("lead", "L2", OTHER) == 1  # started again: it goes on from there
     assert lookout("lead", "L2", OTHER) == 2
-    assert lookout("lead", "L1", 71) == 1  # beside L2
+    assert lookout("lead", "L1", ME, start="t9") == 1  # beside L2
     lookout.live.clear()
-    assert lookout("lead", "L1", 72) == 4
+    assert lookout("lead", "L1", ME, start="t10") == 4
     lookout.live.clear()
-    lookout.live["L2"] = _live("L2", 73, "t9")
-    assert lookout("lead", "L2", 73, start="t9") == 3
+    assert lookout("lead", "L2", OTHER, start="t9") == 3
 
 
 def test_a_cleared_session_leaves_no_second_cursor(lookout):
