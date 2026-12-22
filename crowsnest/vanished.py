@@ -407,7 +407,10 @@ def check(
     left = registry_left if left is None else left
     read = None if homes is None else {PurePath(str(h)).as_posix() for h in homes}
     window = _load(path, at)
-    live = {s.session_id: s for s in sessions if _own_record(s, reused)}
+    own = [s for s in sessions if _own_record(s, reused)]
+    if len(sessions) > 1 and not own:
+        own = sessions  # every one "reused" is a start time read in another form
+    live = {s.session_id: s for s in own}
     for sid, s in live.items():
         window[sid] = {**dataclasses.asdict(s), "last_seen": at}
     missing = [
@@ -421,6 +424,7 @@ def check(
         if _same_process(window[sid], live.values()):
             del window[sid]  # the same process under a new id: not gone
     missing = [sid for sid in missing if sid in window]
+    started = 0.0
     if missing:
         # a close takes a while to end; after a silence, look back over all of it
         oldest = min(
@@ -428,10 +432,14 @@ def check(
         )
         ours = {str(i) for i in closed(min(oldest, at - WINDOW_S))}
         kills: Mapping[int, float] | None = None
+        started = _safely_booted(booted or machine_started)
         for sid in missing:
             evidence = sid not in ours and _safely_left(left, window[sid])
             if sid not in ours and not evidence:
-                # a session started since sweeps the file: ask the kernel's own record
+                # a session started since sweeps the file. A restart ends every one, and
+                # the log of the boot before it is not read
+                evidence = float(window[sid].get("last_seen") or at) < started <= at
+            if sid not in ours and not evidence:  # ask the kernel's own record
                 if kills is None:
                     kills = _safely_killed(killed or kernel_kills, oldest - CLOCK_SLACK_S)
                 evidence = _was_killed(window[sid], kills, now=at)
@@ -456,7 +464,6 @@ def check(
             for sid in tell
         ]
         out["since"] = min(float(r.get("last_seen") or at) for r in window.values())
-        started = _safely_booted(booted or machine_started)
         seen_last = max(float(window[sid].get("last_seen") or 0) for sid in tell)
         if seen_last < started <= at:
             out["restarted"] = started

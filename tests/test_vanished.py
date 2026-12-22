@@ -517,6 +517,32 @@ def test_kernel_kills_reads_the_log_line():
     assert vanished.kernel_kills(0.0, run=missing, platform="linux") == {}
 
 
+def test_a_restart_counts_when_the_files_were_swept(tmp_path):
+    """A session that starts with the machine sweeps them, and the log is the new boot's."""
+    pushes = []
+    _tick(tmp_path, [_s(i) for i in range(6)], now=1000.0)
+    given = {"left": lambda row: False, "killed": lambda since: {}, "pushes": pushes}
+    got = _tick(tmp_path, [], now=1300.0, booted=lambda: 1100.0, **given)
+    assert got["gone"] == 6 and got["restarted"] == 1100.0
+    assert pushes[0][0].startswith("the machine restarted")
+
+
+def test_no_restart_since_and_no_files_is_a_clean_exit(tmp_path):
+    pushes = []
+    _tick(tmp_path, [_s(i) for i in range(6)], now=1000.0)
+    given = {"left": lambda row: False, "killed": lambda since: {}, "pushes": pushes}
+    assert _tick(tmp_path, [], now=1300.0, booted=lambda: 900.0, **given)["gone"] == 0
+    assert pushes == []
+
+
+def test_when_every_session_reads_as_reused_none_is(tmp_path):
+    """That is a start time written in another form, not every pid taken over at once."""
+    rows, pushes = [_s(i) for i in range(6)], []
+    _tick(tmp_path, rows, now=1000.0)
+    got = _tick(tmp_path, rows, now=1060.0, pushes=pushes, reused=lambda pid, at: True)
+    assert got["now"] == 6 and pushes == []
+
+
 def test_machine_started_reads_the_boot_time(tmp_path, monkeypatch):
     monkeypatch.setattr(vanished.sys, "platform", "linux")
     stat = tmp_path / "stat"
