@@ -3527,8 +3527,8 @@ def bias_outside(
                 entry["uid"] = uid
                 entry["boot"] = _boot_of(proc)
                 known = (journal / name).exists()
-                if not known:  # at the value already, by someone else's hand (#691)
-                    entry["others"] = _at_value(proc, sid=entry["sid"], value=value)
+                # at the value already, by someone else's hand (#691)
+                entry["others"] = _at_value(proc, sid=entry["sid"], value=value)
                 if not known:  # journalled before the write: a crash loses nothing
                     _keep(journal, name, entry)
                 if _start_of(proc, pid) != start:
@@ -3581,26 +3581,39 @@ def _sweep_journal(journal: Path, *, proc: Path) -> None:
                     file.unlink()
 
 
-def _parses(file: Path) -> bool:
-    """Does a journal entry say the two values a restore needs?"""
+def _unwritten(file: Path) -> bool:
+    """Is a journal entry missing, or damaged so that a restore cannot use it? One that
+    cannot be read just now raises: it may be sound, and is never written over."""
     try:
         entry = json.loads(file.read_text(encoding="utf-8"))
         int(entry["was"]), int(entry["value"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
-    return True
+    except FileNotFoundError:
+        return True
+    except (ValueError, KeyError, TypeError):
+        return True
+    return False
 
 
-def _keep(journal: Path, name: str, entry: Mapping) -> None:
+def _others_of(file: Path) -> frozenset[str]:
+    """The ``<pid>-<start>`` of an entry's ``others``; none when it does not say."""
+    try:
+        return frozenset(json.loads(file.read_text(encoding="utf-8")).get("others") or ())
+    except (OSError, ValueError, TypeError, AttributeError):
+        return frozenset()
+
+
+def _keep(journal: Path, name: str, entry: Mapping, *, damaged_was: int = 0) -> None:
     """:func:`_keep_entry`, whose "no such file" is the journal's, never the process's:
     callers read ``FileNotFoundError`` as "it exited" and would say nothing (#691)."""
     try:
-        _keep_entry(journal, name, entry)
+        _keep_entry(journal, name, entry, damaged_was=damaged_was)
     except FileNotFoundError as exc:
         raise OSError(f"journal: {exc.strerror}: {exc.filename}") from exc
 
 
-def _keep_entry(journal: Path, name: str, entry: Mapping) -> None:
+def _keep_entry(
+    journal: Path, name: str, entry: Mapping, *, damaged_was: int = 0
+) -> None:
     """Put ``entry`` in the journal as ``name``, whole. One there already keeps the old
     value it found first (``was``) and takes the rest of ``entry``: a tier raised since
     is the value to look for when putting it back."""
@@ -3616,10 +3629,8 @@ def _keep_entry(journal: Path, name: str, entry: Mapping) -> None:
             kept = json.loads((journal / name).read_text(encoding="utf-8"))
             was = int(kept["was"])
         except (OSError, ValueError, KeyError, TypeError):
-            kept, was = (
-                None,
-                0,
-            )  # unreadable: put back to an unbiased 0, as a restore would
+            # unreadable: what the caller knows, else an unbiased 0, as a restore would
+            kept, was = None, damaged_was
         merged = {**(kept or {}), **entry, "was": was}  # fields it had stay
         if kept == merged:
             return
@@ -3726,18 +3737,35 @@ def _journal_inherited(journal: Path, *, value: int, proc: Path, out: dict) -> N
                 family_of = {}
             kids = _children(proc) if kids is None else kids
             todo = list(kids.get(pid, ()))
+            others = _others_of(file)
             while todo:
                 step = todo.pop()
-                todo += kids.get(step, ())
                 with contextlib.suppress(FileNotFoundError, IndexError):
-                    if _adj(proc, step) == at:
-                        name = f"{step}-{_start_of(proc, step)}"
-                        # its own entry knows it best, unless it cannot be read: then
-                        # nobody would know the value it holds once the tier changes
-                        if not _parses(journal / name):
-                            (journal / name).unlink(missing_ok=True)
-                            entry = {**family_of, "was": was, "value": at}
-                            _keep(journal, name, entry)
+                    name = f"{step}-{_start_of(proc, step)}"
+                    if name in others:
+                        continue  # someone else put it there, and what it forked since
+                    todo += kids.get(step, ())
+                    # its own entry knows it best, unless that is damaged: then nobody
+                    # would know the value it holds once the tier changes
+                    if _adj(proc, step) == at and _unwritten(journal / name):
+                        entry = {**family_of, "was": was, "value": at}
+                        _keep(journal, name, entry, damaged_was=was)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, IndexError) as exc:
+            out["errors"].append(f"{pid}: {exc}")
+    # a damaged entry no hog above it could repair (a hog's own): the tier may change
+    # before memory comes back, and then only the entry says what the process holds
+    for file, pid, start, *_ in list(_entries(journal, value)):
+        try:
+            if (
+                _unwritten(file)
+                and _start_of(proc, pid) == start
+                and _adj(proc, pid) == value
+            ):
+                entry = {"was": 0, "value": value, "sid": _session_of(proc, pid)}
+                uid = (proc / str(pid)).stat().st_uid
+                _keep(journal, file.name, {**entry, "uid": uid, "boot": _boot_of(proc)})
         except FileNotFoundError:
             pass
         except (OSError, ValueError, IndexError) as exc:
@@ -3815,9 +3843,12 @@ def _restore_biases(
                 here = False
             if here:
                 kids = _children(proc) if kids is None else kids
-                family, todo = [], [pid]
+                family, todo, others = [], [pid], _others_of(file)
                 while todo:
                     step = todo.pop()
+                    with contextlib.suppress(OSError, IndexError):
+                        if step != pid and f"{step}-{_start_of(proc, step)}" in others:
+                            continue  # not the hog's to put back (#691)
                     family.append(step)
                     todo += kids.get(step, ())
             elif only is not None:

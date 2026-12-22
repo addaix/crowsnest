@@ -603,3 +603,75 @@ def test_a_process_someone_else_put_at_the_value_is_not_a_leftover(
     proc.add(62, gb=0.1, adj=900)  # forked by the hog after the last tick
     restored = proc.bias([], short=False)["restored"]
     assert restored == {62: 100} and proc.adj(60) == 900
+
+
+def test_a_damaged_entry_is_never_lost_while_it_is_written_again(tmp_path, monkeypatch):
+    """The disk is full just then: the damaged entry stays, so a later restore still
+    finds the process, which left the hog's session."""
+    import shutil
+
+    proc = Proc(tmp_path)
+    proc.add(50)
+    proc.bias([50])
+    proc.add(51, ppid=50, gb=0.1, adj=900, sid=8)
+    proc.bias([50])
+    entry = proc.journal / "51-1051"
+    entry.write_text("{damaged")
+    real = guard.os.replace
+
+    def full(src, dst):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(guard.os, "replace", full)
+    assert proc.bias([50])["errors"] and entry.exists()
+    monkeypatch.setattr(guard.os, "replace", real)
+    shutil.rmtree(proc.root / "50")
+    proc.bias([], short=False)
+    assert proc.adj(51) == 0
+
+
+def test_an_entry_that_cannot_be_read_just_now_is_left_alone(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.bias([50])
+    entry = proc.journal / "50-1050"
+    before, real = entry.read_text(), Path.read_text
+
+    def busy(self, *a, **k):
+        if self == entry:
+            raise OSError(5, "Input/output error")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, "read_text", busy)
+    assert proc.bias([50])["errors"]
+    monkeypatch.setattr(Path, "read_text", real)
+    assert entry.read_text() == before
+
+
+@pytest.mark.parametrize("killed", [False, True])
+def test_a_hog_s_own_child_someone_else_biased_keeps_its_value(tmp_path, killed):
+    import shutil
+
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.add(55, ppid=50, gb=0.1, adj=900)  # before the hog was biased
+    proc.bias([50])
+    proc.bias([50])
+    if killed:
+        shutil.rmtree(proc.root / "50")
+        proc.stat(55, ppid=1, start=1055)
+    proc.bias([], short=False)
+    assert proc.adj(55) == 900
+
+
+def test_a_hog_s_own_damaged_entry_survives_a_change_of_tier(tmp_path):
+    proc = Proc(tmp_path)
+    proc.add(50)
+    proc.bias([50])
+    (proc.journal / "50-1050").write_text("")
+    proc.bias([50])
+    assert json.loads((proc.journal / "50-1050").read_text())["value"] == 900
+    proc.bias([], short=False, value=950)
+    assert proc.adj(50) == 0
