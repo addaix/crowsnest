@@ -52,6 +52,7 @@ State is ``data_dir()/guard/resources.json``; ``crowsnest guard report`` renders
 
 from __future__ import annotations
 
+import contextlib
 import html
 import json
 import os
@@ -84,6 +85,9 @@ DFLT_SCRATCH_ROOTS = ("~/Library/Caches", "~/.cache")
 #: How long after a figure crossed the close pass may run again for it (a new crossing
 #: right after a pass does not start another).
 PROPOSE_RETRY_HOURS = 1.0
+
+#: How long a bias stays while the figure memory was short by cannot be read.
+BIAS_UNKNOWN_HOURS = 1.0
 
 #: The figures, in the order a push and the page give them.
 FIGURES = ("load", "memory", "swap", "disk", "bin", "queues")
@@ -1168,14 +1172,55 @@ def _load_state(path: Path) -> dict:
     return got
 
 
-def _save_state(path: Path, state: Mapping) -> None:
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-        tmp.write_text(json.dumps(state, indent=1, default=str))
-        os.replace(tmp, path)
-    except OSError:
-        pass
+def _save_state(path: Path, state: Mapping) -> str:
+    """Write the state whole; why it could not be written, else ``""``."""
+    from crowsnest.pressure import write_state
+
+    return write_state(path, state, indent=1, default=str)
+
+
+def _damage(
+    state: Mapping, got: Mapping, settings: Any, *, sessions: Sequence[Any], now: float
+) -> str:
+    """Why this tick cannot be worked out from ``state`` (a value :func:`_load_state`
+    does not look into), else ``""``. Tried on a copy; what fails without a state too is
+    not the state's fault."""
+
+    def attempt(doc: dict) -> str:
+        every = dict.fromkeys(FIGURES, "")
+        try:
+            writers(
+                doc, got, now=now, hours=getattr(settings, "writers_window_hours", 3.0)
+            )
+            _alerts(every, doc.get("alerts") or {}, now=now, every_hours=1.0)
+            still_proposed(doc.get("proposal") or {}, got, settings, sessions=sessions)
+            _push_body(got, every, doc, fresh=FIGURES)
+        except Exception as exc:  # noqa: BLE001 -- the question asked
+            return f"{type(exc).__name__}: {exc}"
+        return ""
+
+    why = attempt(json.loads(json.dumps(state)))
+    return why if why and not attempt({}) else ""
+
+
+def _bias_unknown(got: Mapping, state: Mapping, settings: Any, *, now: float) -> bool:
+    """Whether a figure memory was short by at the last look cannot be read now: then
+    nobody knows that memory is back, and the bias stays as it is, for at most
+    :data:`BIAS_UNKNOWN_HOURS` after memory was last read as short."""
+    from crowsnest.pressure import number
+
+    was_short = state.get("bias_short")
+    if not isinstance(was_short, list) or not settings.bias_outside_gb:
+        return False
+    if not _recent(state.get("bias_short_at"), now, BIAS_UNKNOWN_HOURS):
+        return False
+    memory = got.get("memory") or {}
+    unread = {
+        "memory": number(memory.get("available_percent")) is None
+        and number(memory.get("pressure")) is None,
+        "swap": number(memory.get("swap_used")) is None,
+    }
+    return any(unread.get(figure) for figure in was_short if isinstance(figure, str))
 
 
 def _recent(value: Any, now: float, hours: float) -> bool:
@@ -1408,7 +1453,13 @@ def check(
     memory hog ahead of the sessions in the OOM order then, and puts it back after (#646,
     ``[guard] bias_outside_gb``, :func:`crowsnest.guard.bias_outside`, which keeps its
     own journal). Its result is ``biased`` when it did or found anything; a failure is
-    ``biased: {"error": ...}``, never the tick's; ``None`` biases nothing.
+    ``biased: {"error": ...}``, never the tick's; ``None`` biases nothing. It runs before
+    everything slow, and not at all when the figure memory was short by cannot be read.
+
+    A state that cannot be written (a full disk) is ``state_error``: no close pass and no
+    handover run, and the pushes say so. What was pushed is then remembered by
+    :class:`crowsnest.pressure.Unsaved`, or, where that cannot be, pushed again. One whose values stop
+    the check is kept beside it as ``.damaged`` and begun again (``state_reset`` says why).
 
     The pass runs every ``propose_every_hours`` (``0``: never), waits while the load is
     over its threshold until it is twice overdue, and runs early when a memory, swap, disk
@@ -1416,10 +1467,17 @@ def check(
     :data:`PROPOSE_RETRY_HOURS`), and not while the load waits it. Its time is saved
     before it starts, so a tick killed during it does not run it again at once.
     """
+    from crowsnest import pressure
+
     now = time.time() if now is None else now
     path = Path(state_path)
     state = _load_state(path)
     got = (read or reading)(sessions=sessions, settings=settings, now=now)
+    damage = _damage(state, got, settings, sessions=sessions, now=now) if state else ""
+    if damage:  # it would stop every later tick too: kept aside, and begun again
+        state = {}
+        with contextlib.suppress(OSError):
+            os.replace(path, path.with_name(f"{path.name}.damaged"))
     got["writes"] = writers(
         state, got, now=now, hours=getattr(settings, "writers_window_hours", 3.0)
     )
@@ -1428,6 +1486,40 @@ def check(
         over, state.get("alerts") or {}, now=now, every_hours=settings.alert_every_hours
     )
     out: dict = {"reading": got, "crossed": over, "fresh": fresh}
+    unsaved = pressure.Unsaved(path)
+    for name in fresh:  # said while the state could not be written, which forgot it
+        # still pending: it may have cleared and crossed again since, which nothing knows
+        if unsaved.recently(name, now=now, hours=settings.alert_every_hours):
+            alerts[name] = {**alerts[name], "pushed_at": unsaved.said_at(name)}
+    tell = [
+        name
+        for name in fresh
+        if not _recent(alerts[name].get("pushed_at"), now, settings.alert_every_hours)
+    ]
+    told: list[str] = []
+    if damage:
+        out["state_reset"] = damage
+
+    def kept() -> bool:
+        """Write the state now; whether it could be. What must happen once only is done
+        after this says yes: the next tick reads what was done from the state."""
+        why = _save_state(path, state)
+        out.pop("state_error", None)
+        if why:
+            out["state_error"] = why
+        return not why
+
+    if bias is not None:  # first: what follows may take minutes, or be stopped
+        short = [figure for figure in BIAS_ON if figure in over]
+        if short or not _bias_unknown(got, state, settings, now=now):
+            state["bias_short"] = short
+            state["bias_short_at"] = now if short else None
+            try:
+                done = dict(bias(got, short=bool(short)))
+            except Exception as exc:  # noqa: BLE001 -- the tick goes on; tried next tick
+                done = {"error": f"{type(exc).__name__}: {exc}"}
+            if any(done.values()):
+                out["biased"] = done
 
     last_pass = state.get("passed_at")
     every = settings.propose_every_hours
@@ -1445,7 +1537,11 @@ def check(
     closed: list[dict] = list(state.get("closed") or [])
     if due:
         state["passed_at"] = now
-        _save_state(path, state)
+        if not kept():  # the pass would run again at every tick
+            due = False
+            state["passed_at"] = last_pass
+            out["pass_deferred"] = "the guard's state cannot be written: no close pass"
+    if due:
         found, gone = None, []
         try:
             found = finished()
@@ -1476,7 +1572,11 @@ def check(
         )
     out["proposal"] = state["proposal"]
 
-    if "disk" in new and causes_of is not None:
+    if new or fresh:
+        state["alerts"] = alerts
+        kept()
+    # without a state the crossing is new at every tick: only for the push it goes with
+    if "disk" in new and causes_of and ("disk" in tell or not out.get("state_error")):
         try:
             state["causes"] = causes_of(got)
         except Exception as exc:  # noqa: BLE001
@@ -1485,14 +1585,22 @@ def check(
         state.pop("causes", None)
     out["causes"] = state.get("causes")
 
-    if fresh:
-        title = ((host + ": ") if host else "") + "; ".join(over[n] for n in fresh)
-        body = _push_body(got, over, state, fresh=fresh)
+    if tell:
+        title = ((host + ": ") if host else "") + "; ".join(over[n] for n in tell)
+        body = _push_body(got, over, state, fresh=tell)
+        if out.get("state_error"):
+            body = (
+                f"The guard cannot write its state ({out['state_error']}): no close pass "
+                f"until it can.\n{body}"
+            )
         sent = bool(notify and notify(title[:200], body))
         out["notified"] = sent
         if sent or notify is None:
-            for name in fresh:
+            told = tell
+            for name in told:
                 alerts[name] = {**alerts[name], "pushed_at": now, "pending": False}
+                if out.get("state_error"):  # now: what follows may take long
+                    unsaved.note(name, now=now)
     if handover is not None and "load" in over:
         from crowsnest.pressure import number
 
@@ -1512,6 +1620,7 @@ def check(
             held.get("handed_at") is None
             and lasted >= after
             and not _recent(number(last.get("at")), now, quiet)
+            and kept()
         ):
             try:
                 handed = dict(handover(got, over, lasted))
@@ -1522,19 +1631,16 @@ def check(
             out["handover"] = handed
             if handed.get("delivered"):
                 alerts["load"] = {**held, "handed_at": now}
-    if bias is not None:
-        try:
-            done = dict(bias(got, short=any(figure in over for figure in BIAS_ON)))
-        except Exception as exc:  # noqa: BLE001 -- the tick goes on; tried next tick
-            done = {"error": f"{type(exc).__name__}: {exc}"}
-        if any(done.values()):
-            out["biased"] = done
     state["alerts"] = alerts
     state["reading"] = got
     state["crossed"] = over
     state["closed"] = closed[:CLOSED_KEPT]
     state["at"] = now
-    _save_state(path, state)
+    if kept():
+        unsaved.forget()
+    else:
+        for name in told:
+            unsaved.note(name, now=now)
     if history is not None:
         from crowsnest import history as _history
 
