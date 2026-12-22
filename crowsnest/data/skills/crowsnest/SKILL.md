@@ -74,6 +74,7 @@ crowsnest turns <session> -l 5 --before 12   # page further back
 crowsnest log --since 2h      # the event log: every stop, ask, message (and registry change), one line each
 crowsnest triage              # what needs the user, one verdict per session, with its source's time
 crowsnest digest --refresh --cards   # what the user has to do, as Markdown: one card per open issue the asks name (--cards: what to do, the recommendation, the command copied from the issue), the blocked, the rest folded (--out FILE, then annals publish)
+crowsnest day --since 24h     # what every session did in the window: shipped, left open, decided (--github, --json)
 crowsnest questions --all-homes   # the user's own questions and what each got back (--unanswered, --json)
 crowsnest item <id>               # one ask or answer whole, from a reference copied off the page (--json); the owner's private text: never paste it into a public issue, PR or commit
 ```

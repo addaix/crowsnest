@@ -716,14 +716,42 @@ def digest(
         refresh=refresh,
         cards=cards,
     )["markdown"]
-    if out:
-        target = Path(out).expanduser().resolve()
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding="utf-8")
-        return (
-            f"wrote {target} ({len(text.splitlines())} lines; replaces any earlier copy)"
-        )
-    return text
+    return _written(text, out)
+
+
+def _written(text: str, out: str) -> str:
+    """``text``, or, with ``--out PATH``, the line that says it was written there."""
+    if not out:
+        return text
+    target = Path(out).expanduser().resolve()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    return f"wrote {target} ({len(text.splitlines())} lines; replaces any earlier copy)"
+
+
+def day(
+    *,
+    since: str = "today",
+    until: str = "",
+    mirrors: str = "",
+    github: bool = False,
+    json: bool = False,
+    out: str = "",
+) -> str:
+    """What your sessions did since a time, as Markdown: shipped, left open, decided.
+
+    `crowsnest day`, `crowsnest day --since 24h`, `--since 2026-11-13 --until 2026-11-14`.
+    Read from the ledgers written in the window: this machine's, and every machine's that
+    pushes its ledgers here (`--mirrors DIR`, else `[ledgers] mirrors` in the config
+    file). `--github` adds the pull requests you merged and the issues you opened, private
+    repositories' too (two `gh` searches). `--json` prints the records, `--out PATH`
+    writes the page, replacing it. `today` starts at this machine's midnight.
+    """
+    import json as _json
+
+    got = tools.day(since, until=until, mirrors=mirrors or None, github=github)
+    text = _json.dumps(got["found"], indent=2) if json else got["markdown"]
+    return _written(text, out)
 
 
 def triage(
@@ -4886,6 +4914,7 @@ _commands = [
     relations,
     triage,
     digest,
+    day,
     groups,
     synopsis,
     handoff,

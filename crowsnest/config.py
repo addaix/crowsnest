@@ -2015,7 +2015,8 @@ class LedgerSettings:
 
     ``mirror`` is a directory or ``[user@]host:path`` that ``crowsnest publish`` pushes the
     ledger folder into; ``url`` is one ledger's page with ``{name}`` for its stem; ``page``
-    lists them all.
+    lists them all. ``mirrors``, on the machine that *receives* them, is the folder holding
+    one mirror per machine (``crowsnest day`` reads it).
 
     >>> LedgerSettings().mirror, LedgerSettings().url
     ('', '')
@@ -2024,6 +2025,7 @@ class LedgerSettings:
     mirror: str = ""
     url: str = ""
     page: str = ""
+    mirrors: str = ""
 
 
 def ledger_settings(*, path: str | Path | None = None) -> LedgerSettings:
@@ -2035,6 +2037,7 @@ def ledger_settings(*, path: str | Path | None = None) -> LedgerSettings:
         mirror = "me@myserver:/srv/ledger-hosts/laptop"
         url = "https://example.com/ledgers/laptop/{name}.md"
         page = "https://example.com/ledgers"
+        mirrors = "/srv/ledger-hosts"   # on the receiving machine: every machine's ledgers
     """
     file = config_path(path)
     table = _loaded(path).get(LEDGERS_KEY)
