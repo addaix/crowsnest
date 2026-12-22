@@ -324,7 +324,8 @@ def test_there_is_no_strip_where_no_session_lives(opened):
     expect(page.locator("#strip")).to_be_hidden()
 
 
-TAP = "id => document.getElementById('cy')._cyreg.cy.getElementById(id).emit('tap')"
+# returns nothing: `emit` gives the graph back, and copying that out takes gigabytes
+TAP = "id => { document.getElementById('cy')._cyreg.cy.getElementById(id).emit('tap'); }"
 LINKED = (R.from_sessions, R.from_verdicts, _linked)
 
 
