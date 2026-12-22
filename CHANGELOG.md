@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.419] - 2026-12-22
+
+- relations page: tick several asks and answers in the inbox itself, with every action in a form for several ([#750](https://github.com/addaix/crowsnest/pull/750))
+
 ## [0.0.418] - 2026-12-22
 
 - Relations page: an ask can be read whole; two pages no longer write over each other's marks ([#747](https://github.com/addaix/crowsnest/pull/747))

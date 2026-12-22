@@ -1634,6 +1634,7 @@ def publish(
             as_of=made["made_at"],
             questions=made.get("questions"),
             console=console or None,
+            row_context=row_context,
         )
         beside = page.with_name("relations.html")
         beside.write_text(drawn["html"], encoding="utf-8")
@@ -3100,10 +3101,11 @@ def _triaged_rows(
     home: str | Path | None = None,
     all_homes: bool = False,
     config: str | Path | None = None,
+    row_context: RowContext | None = None,
 ) -> list[dict]:
     """The live sessions as the report's rows, triaged: what the relations document is
     made from when no rows are handed to it."""
-    ctx = dflt_row_context(config=config)
+    ctx = dflt_row_context(config=config) if row_context is None else row_context
     found = sessions(home=home, all_homes=all_homes, config=config)
     return list(
         ctx.rows(
@@ -3141,6 +3143,7 @@ def _spoke_at(row: Mapping) -> str:
 
 def _relations_action_lines(
     *,
+    row_context: RowContext | None = None,
     config: str | Path | None = None,
     store: Mapping[str, dict] | None = None,
 ):
@@ -3152,7 +3155,7 @@ def _relations_action_lines(
     store = _actions.dflt_store() if store is None else store
     if not len(store):
         return None
-    ctx = dflt_row_context(config=config)
+    ctx = dflt_row_context(config=config) if row_context is None else row_context
 
     def line_of(row: Mapping) -> str:
         try:
@@ -3167,6 +3170,7 @@ def _relations_action_lines(
 def _ask_marks(
     rows: Sequence[Mapping],
     *,
+    row_context: RowContext | None = None,
     config: str | Path | None = None,
     store: MutableMapping[str, Any] | None = None,
 ) -> dict[str, dict]:
@@ -3181,7 +3185,7 @@ def _ask_marks(
     from crowsnest import labels as _labels
     from crowsnest.relations import _session_id_of
 
-    ctx = dflt_row_context(config=config)
+    ctx = dflt_row_context(config=config) if row_context is None else row_context
     marks: dict[str, dict] = {}
     for row in rows:
         if not row.get("session_id"):
@@ -3381,6 +3385,7 @@ def relations_page(
     console=None,
     store: MutableMapping[str, Any] | None = None,
     action_store: Mapping[str, dict] | None = None,
+    row_context: RowContext | None = None,
     **read,
 ) -> dict:
     """The relations document as one self-contained page: ``{"html", "made_at", "counts"}``.
@@ -3405,6 +3410,9 @@ def relations_page(
     :mod:`crowsnest.labels`). The labels are read from the owner's record and drawn into
     the page; with ``console`` a label set on the page is written back to that record.
     ``store`` is that record (the attention store), the machine's own by default.
+    ``row_context`` says which item and revision each row is there
+    (:class:`crowsnest.rows.RowContext`; the config file's by default): give the one the
+    report beside this page was made with, or the two name the same ask differently.
 
     An ask's row leads with the generated "what you must do" line when the report has made
     one for what the session asks now (``action_store``, the machine's own by default);
@@ -3416,9 +3424,13 @@ def relations_page(
 
     settings = relations_settings(path=config)
     if rows is None:
-        rows = _triaged_rows(home=home, all_homes=all_homes, config=config)
+        rows = _triaged_rows(
+            home=home, all_homes=all_homes, config=config, row_context=row_context
+        )
     rows = list(rows)
-    lines = _relations_action_lines(config=config, store=action_store)
+    lines = _relations_action_lines(
+        row_context=row_context, config=config, store=action_store
+    )
     if lines is not None:
         read["extra_sources"] = (*read.get("extra_sources", ()), lines)
     doc = relations(
@@ -3439,7 +3451,7 @@ def relations_page(
         answers=answers,
         questions_href=settings.questions_page,
         console=console,
-        asks=_ask_marks(rows, config=config, store=store),
+        asks=_ask_marks(rows, row_context=row_context, config=config, store=store),
         reference=ITEM_COMMAND,
         pile=settings.pile,
         pile_app=settings.pile_app,
