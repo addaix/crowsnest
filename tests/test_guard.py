@@ -1080,6 +1080,43 @@ def test_a_registered_descendant_keeps_its_own_tier(tmp_path):
     assert (proc / "11" / "oom_score_adj").read_text() == "300"
 
 
+def test_what_a_limited_session_started_goes_before_it(tmp_path):
+    """At its own memory limit the kernel must not pick ``claude`` (#731)."""
+    tree = {
+        10: (1, ["claude"]),
+        11: (10, ["pytest"]),
+        12: (11, ["python"]),
+        13: (10, ["claude"]),
+        20: (1, ["claude"]),
+        21: (20, ["bash"]),
+    }
+    proc = _proc(tmp_path, tree)
+    scope = tmp_path / "cg" / "crowsnest.slice" / "run-1.scope"
+    scope.mkdir(parents=True)
+    (scope / "memory.max").write_text("1073741824\n")
+    (proc / "10" / "cgroup").write_text("0::/crowsnest.slice/run-1.scope\n")
+    (proc / "20" / "cgroup").write_text("0::/user.slice/x.scope\n")
+    sessions = [_session(p, name=f"s{p}", status="busy") for p in (10, 13, 20)]
+    guard.oom_pass(
+        settings=GuardSettings(), sessions=sessions, proc=proc, cgroups=tmp_path / "cg"
+    )
+    adj = {p: int((proc / str(p) / "oom_score_adj").read_text()) for p in tree}
+    assert adj == {10: 300, 11: 650, 12: 650, 13: 300, 20: 300, 21: 300}
+
+
+def test_a_limited_childs_tier_is_never_reserved_nor_the_outside_one():
+    from crowsnest.config import DFLT_OOM_TIERS, RESERVED_OOM_VALUES
+
+    for outside in (1, 351, 700 + 1, 702, 900, 1000):
+        settings = GuardSettings(oom={**DFLT_OOM_TIERS, "outside": outside})
+        for tier in range(-1000, 1001):
+            if tier in RESERVED_OOM_VALUES:
+                continue
+            child = guard._child_tier(tier, settings)
+            assert tier <= child <= 1000 and child not in RESERVED_OOM_VALUES
+            assert child < outside or tier >= outside, (tier, outside)
+
+
 def test_claude_alive_reads_the_command_line(tmp_path):
     proc = _proc(
         tmp_path, {10: (1, ["/root/.local/bin/claude"]), 11: (1, ["python3", "x.py"])}

@@ -5,12 +5,15 @@ seconds falls between two ticks, and the kernel then picks a victim among every 
 A limit on the session's own cgroup acts at once and only inside it. :func:`scope_argv` is
 the ``systemd-run --scope`` line a spawner puts before ``claude``: the session and
 everything it starts, subagents' shells included, share the limit. At the limit the kernel
-stops the largest process inside: the runaway one, and the session carries on; where many
-small processes fill it together, that can be ``claude`` itself, and the session ends.
+stops the largest process inside: the runaway one, and the session carries on. Where many
+small processes fill it together, that could be ``claude`` itself, which ends the session,
+so the guard's tick (:func:`crowsnest.guard.oom_pass`) puts what a limited session started
+before ``claude`` in the kernel's order (#731).
 
 * :func:`parse_size` reads a size (``8G``, ``1500M``);
 * :func:`checked_scope` is the line, after proving on this machine that it holds;
-* :func:`own_limit` is the limit this process runs under, which a spawn hands on.
+* :func:`own_limit` is the limit this process runs under, which a spawn hands on;
+* :func:`usage` is a session's limit and how much of it is used.
 
 A process that systemd or a tmux server starts for the session is that server's child,
 not the session's, and is outside the limit.
@@ -23,14 +26,17 @@ import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
-__all__ = ["SLICE", "checked_scope", "own_limit", "parse_size", "scope_argv"]
+__all__ = ["SLICE", "checked_scope", "own_limit", "parse_size", "scope_argv", "usage"]
 
 #: The slice every limited session runs in, so that one limit can be set on all of them
 #: together (``systemctl set-property crowsnest.slice MemoryMax=...``).
 SLICE = "crowsnest.slice"
+
+#: Where systemd makes each person's runtime folder.
+RUNTIME_DIRS = "/run/user"
 
 #: The swap a limited session may use on top. Without a limit of its own a runaway
 #: process moves to swap and slows the machine instead of being stopped.
@@ -109,12 +115,16 @@ def checked_scope(
     *,
     platform: str | None = None,
     user: bool | None = None,
+    environ: Mapping[str, str] | None = None,
     run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
 ) -> list[str]:
     """:func:`scope_argv` for this machine, proven: a scope is started with it, reads
     its own limit back and returns an argument unchanged. ``ValueError`` with the reason where the limit would not hold (no
     systemd, no cgroup v2, a service manager that may not limit memory), since a session
-    started without the limit it was asked for is what the limit is there to prevent."""
+    started without the limit it was asked for is what the limit is there to prevent.
+
+    ``environ`` (default: this process's) is where the person's service manager is looked
+    up; one that says nothing of it, a scheduler's, gets the place systemd puts it."""
     platform = platform or sys.platform
     if platform != "linux":
         raise ValueError(
@@ -127,12 +137,16 @@ def checked_scope(
             "(spawn_memory_max in the config file) out here"
         )
     user = os.geteuid() != 0 if user is None else user
+    environ = os.environ if environ is None else environ
     argv = scope_argv(limit, user=user)
     # where the person's manager listens; a tmux server may not have it
     for name in ("XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"):
-        if user and (value := os.environ.get(name)):
+        if user and (value := environ.get(name)):
             argv = ["env", f"{name}={value}", *argv]
             break
+    else:
+        if user and os.path.isdir(place := f"{RUNTIME_DIRS}/{os.geteuid()}"):
+            argv = ["env", f"XDG_RUNTIME_DIR={place}", *argv]
     try:
         done = run(
             [*argv, "sh", "-c", _PROBE, "sh", _LITERAL],
@@ -163,14 +177,30 @@ def own_limit(
     *, proc: str | Path = "/proc/self/cgroup", root: str | Path = "/sys/fs/cgroup"
 ) -> int:
     """The limit in bytes of the :data:`SLICE` scope this process runs in, ``0`` when it
-    is in none."""
+    is in none. ``proc`` is the cgroup file of the process to ask about."""
+    return usage(proc=proc, root=root).get("limit", 0)
+
+
+def usage(
+    *, proc: str | Path = "/proc/self/cgroup", root: str | Path = "/sys/fs/cgroup"
+) -> dict[str, int]:
+    """``{"limit", "used"}`` in bytes of the :data:`SLICE` scope a process runs in, all
+    it started included (``used`` left out where the kernel does not say); ``{}`` when it
+    is in none. ``used`` counts file cache, which the kernel gives back before the limit
+    stops anything."""
     try:
         lines = Path(proc).read_text(encoding="utf-8").splitlines()
         path = next(x[3:] for x in lines if x.startswith("0::"))
         parts = path.strip("/").split("/")
         if SLICE not in parts:
-            return 0
-        scope = parts[: parts.index(SLICE) + 2]  # what is under the slice: the scope
-        return int(Path(root, *scope, "memory.max").read_text(encoding="utf-8"))
+            return {}
+        # what is right under the slice: the scope
+        scope = Path(root, *parts[: parts.index(SLICE) + 2])
+        found = {"limit": int((scope / "memory.max").read_text(encoding="utf-8"))}
     except (OSError, ValueError, StopIteration):
-        return 0
+        return {}
+    try:
+        found["used"] = int((scope / "memory.current").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    return found

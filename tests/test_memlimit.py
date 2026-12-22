@@ -74,6 +74,25 @@ def test_a_person_who_is_not_root_asks_their_own_manager(monkeypatch):
     assert argv[:2] == ["env", "DBUS_SESSION_BUS_ADDRESS=unix:path=/x"]
 
 
+def test_a_scheduler_that_hands_on_no_manager_finds_it_where_systemd_puts_it(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(memlimit.shutil, "which", lambda name: name)
+    monkeypatch.setattr(memlimit.os, "geteuid", lambda: 7, raising=False)
+    monkeypatch.setattr(memlimit, "RUNTIME_DIRS", str(tmp_path))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", "/of/the/adder")
+
+    def run(argv, **kw):
+        out = f"{GB}\n{argv[-1]}\n"
+        return memlimit.subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
+
+    asked = {"platform": "linux", "user": True, "run": run, "environ": {}}
+    assert memlimit.checked_scope(GB, **asked)[0] == "systemd-run"
+    (tmp_path / "7").mkdir()
+    argv = memlimit.checked_scope(GB, **asked)
+    assert argv[:2] == ["env", f"XDG_RUNTIME_DIR={tmp_path}/7"]
+
+
 def test_the_limit_this_process_runs_under(tmp_path):
     cgroup = tmp_path / "cgroup"
     scope = tmp_path / "sys" / "user.slice" / memlimit.SLICE / "run-1.scope"
@@ -90,6 +109,20 @@ def test_the_limit_this_process_runs_under(tmp_path):
     (scope / "memory.max").write_text("max\n")
     assert own(inside) == 0
     assert memlimit.own_limit(proc=tmp_path / "none") == 0
+
+
+def test_how_much_of_its_limit_a_session_uses(tmp_path):
+    scope = tmp_path / "sys" / memlimit.SLICE / "run-1.scope"
+    scope.mkdir(parents=True)
+    (scope / "memory.max").write_text(f"{GB}\n")
+    cgroup = tmp_path / "cgroup"
+    cgroup.write_text(f"0::/{memlimit.SLICE}/run-1.scope\n")
+    asked = {"proc": cgroup, "root": tmp_path / "sys"}
+    assert memlimit.usage(**asked) == {"limit": GB}
+    (scope / "memory.current").write_text("4096\n")
+    assert memlimit.usage(**asked) == {"limit": GB, "used": 4096}
+    cgroup.write_text("0::/user.slice\n")
+    assert memlimit.usage(**asked) == {}
 
 
 def test_what_decides_the_limit_of_a_spawn(tmp_path):

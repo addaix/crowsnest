@@ -262,6 +262,7 @@ def spawn_argv(
     close_finished: bool = False,
     for_app: str = "",
     owner_asked: str = "",
+    memory_max: str | None = None,
     binary: str = "crowsnest",
 ) -> list[str]:
     """The command one run executes. Values are joined to their flags. ``max_live`` (0:
@@ -287,6 +288,8 @@ def spawn_argv(
         argv.append(f"--max-live={max_live}")
     if close_finished:
         argv.append("--close-finished")
+    if memory_max is not None:
+        argv.append(f"--memory-max={memory_max}")
     if for_app.strip():
         argv.append(f"--for-app={for_app.strip()}")
     if owner_asked.strip():
@@ -335,6 +338,7 @@ def add(
     close_finished: bool = False,
     for_app: str = "",
     owner_asked: str = "",
+    memory_max: str | None = None,
     replace: bool = False,
     dry_run: bool = False,
     scheduler=None,
@@ -342,7 +346,8 @@ def add(
 ) -> dict:
     """Start session ``name`` in ``cwd`` with ``prompt`` every ``every`` (or on ``cron``).
     ``max_live`` (0: :data:`MAX_LIVE`) caps the runs open at once; ``close_finished``
-    has each run first close the earlier ones that can be archived.
+    has each run first close the earlier ones that can be archived; ``memory_max`` is each
+    run's ``--memory-max`` (``None``: what the config file says at the run).
 
     A schedule starts an agent unattended, so a real one (not ``dry_run``) needs
     ``confirmed_by``: who asked for it. Returns whenthen's answer (``echo``,
@@ -373,6 +378,7 @@ def add(
         close_finished=close_finished,
         for_app=for_app,
         owner_asked=owner_asked,
+        memory_max=memory_max,
         binary=binary,
     )
     job = job_name(name)
