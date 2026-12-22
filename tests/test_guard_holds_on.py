@@ -237,6 +237,56 @@ def test_a_disk_that_was_freed_and_filled_again_is_said_again(tmp_path, monkeypa
     assert len(c.pushes) == 2
 
 
+def test_no_temporary_folder_either(tmp_path, no_new_file, monkeypatch):
+    """What `tempfile` does where every folder it knows is on the full disk."""
+
+    def none_usable():
+        raise FileNotFoundError(2, "No usable temporary directory found")
+
+    monkeypatch.setattr(pressure.tempfile, "gettempdir", none_usable)
+    c = Checks(tmp_path, **LOW_DISK)
+    c.tick()
+    c.tick()
+    assert len(c.pushes) == 1
+    no_new_file.append(tmp_path / "guard")
+    c.got.update(LOW_MEMORY)
+    out = c.tick(pressure_below_percent=10)
+    assert len(c.pushes) == 2 and "memory" in c.pushes[1] and "error" not in out
+
+
+def test_what_crossed_again_while_nothing_could_be_kept_is_said_in_the_end(tmp_path, monkeypatch):  # fmt: skip
+    c = Checks(tmp_path, **LOW_MEMORY)
+    on = {"pressure_below_percent": 10, "alert_every_hours": 6}
+    with monkeypatch.context() as m:
+        m.setattr(os, "replace", lambda *a: (_ for _ in ()).throw(OSError(28, "full")))
+        c.tick(**on)
+        c.got.update(memory=CALM["memory"])
+        c.tick(**on)
+        c.got.update(LOW_MEMORY)
+        c.tick(**on)
+    for _ in range(100):  # the disk is freed, and memory stays short
+        c.tick(**on)
+    assert len(c.pushes) == 2
+
+
+def test_a_disk_that_fills_again_soon_has_its_causes_read_again(tmp_path):
+    c = Checks(tmp_path, **LOW_DISK)
+    c.tick()
+    c.got.update(disk=CALM["disk"])
+    c.tick()
+    c.got.update(LOW_DISK)
+    c.tick()
+    c.tick()
+    assert c.order.count("causes") == 2 and len(c.pushes) == 1
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no pipes in a folder here")
+def test_a_pipe_in_the_marks_place_does_not_hold_the_guard(tmp_path):
+    said = pressure.Unsaved(tmp_path / "s.json", elsewhere=tmp_path / "none")
+    os.mkfifo(said._marks("disk")[0])
+    assert said.note("disk", now=NOW) is False and said.said_at("disk") is None
+
+
 def test_a_mark_somebody_else_left_is_not_ours(tmp_path):
     said = pressure.Unsaved(tmp_path / "s.json", elsewhere=tmp_path / "t")
     (tmp_path / "file").write_text("")
@@ -260,6 +310,9 @@ def test_once_the_state_can_be_written_the_guard_goes_on(tmp_path, monkeypatch):
     assert "state_error" not in out
     assert c.order.count("pass") == 1 and len(c.pushes) == 1  # said, and now kept too
     assert json.loads(c.path.read_text())["alerts"]["disk"]["pushed_at"] == NOW + 300
+    for _ in range(3):
+        c.tick(minutes=6 * 60)
+    assert len(c.pushes) == 2  # nobody could tell it from a second crossing
     assert list(c.path.parent.glob(".*unsaved*")) == []
 
 

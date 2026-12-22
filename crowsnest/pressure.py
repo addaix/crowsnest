@@ -270,11 +270,12 @@ class Unsaved:
 
     def __init__(self, path: str | Path, *, elsewhere: str | Path | None = None):
         path = Path(path)
-        whose = hashlib.sha256(os.fsencode(path.absolute())).hexdigest()[:12]
-        self._stems = [
-            path.with_name(f".{path.name}.unsaved"),
-            Path(elsewhere or tempfile.gettempdir()) / f".crowsnest-{whose}.unsaved",
-        ]
+        self._stems = [path.with_name(f".{path.name}.unsaved")]
+        # `gettempdir` writes to each folder it tries, and raises where all are full
+        with contextlib.suppress(OSError):
+            whose = hashlib.sha256(os.fsencode(path.absolute())).hexdigest()[:12]
+            folder = Path(elsewhere or tempfile.gettempdir())
+            self._stems.append(folder / f".crowsnest-{whose}.unsaved")
 
     def _marks(self, what: str) -> list[Path]:
         return [stem.with_name(f"{stem.name}-{what}") for stem in self._stems]
@@ -300,6 +301,7 @@ class Unsaved:
         for mark in self._marks(what):
             with contextlib.suppress(OSError):
                 flags = os.O_CREAT | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0)
+                flags |= getattr(os, "O_NONBLOCK", 0)  # a pipe would hold it for good
                 os.close(os.open(mark, flags, 0o600))
                 os.utime(mark, (now, now))
                 return True

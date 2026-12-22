@@ -1488,10 +1488,14 @@ def check(
     out: dict = {"reading": got, "crossed": over, "fresh": fresh}
     unsaved = pressure.Unsaved(path)
     for name in fresh:  # said while the state could not be written, which forgot it
+        # still pending: it may have cleared and crossed again since, which nothing knows
         if unsaved.recently(name, now=now, hours=settings.alert_every_hours):
-            at = unsaved.said_at(name)
-            alerts[name] = {**alerts[name], "pushed_at": at, "pending": False}
-    tell = [name for name in fresh if alerts[name].get("pending")]
+            alerts[name] = {**alerts[name], "pushed_at": unsaved.said_at(name)}
+    tell = [
+        name
+        for name in fresh
+        if not _recent(alerts[name].get("pushed_at"), now, settings.alert_every_hours)
+    ]
     told: list[str] = []
     if damage:
         out["state_reset"] = damage
@@ -1571,7 +1575,8 @@ def check(
     if new or fresh:
         state["alerts"] = alerts
         kept()
-    if "disk" in new and causes_of is not None and "disk" in tell:
+    # without a state the crossing is new at every tick: only for the push it goes with
+    if "disk" in new and causes_of and ("disk" in tell or not out.get("state_error")):
         try:
             state["causes"] = causes_of(got)
         except Exception as exc:  # noqa: BLE001
