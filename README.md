@@ -153,7 +153,7 @@ To be reported well, a session writes the ledger's `open questions` field, or sa
 
 Whether an issue is open comes from the store `crowsnest publish --refs` fills, so the digest itself never fetches; `--refresh` asks GitHub first about the repositories the asks name, one listing each. An issue whose state is unknown counts as open and says so.
 
-`--cards` adds, for the issues with the most sessions waiting, what to do, a recommendation and a command, made by a local `claude -p` from the issue and the asks and cached until either changes. **A command is copied, never composed**: it appears only when it is one whole code span, or whole lines of one fenced block, in the asks or in an issue written by its owner, a member or a collaborator, and never when its own text says not to run it. A card's other lines may quote only code and links that same trusted text holds, so a stranger's issue cannot put a command or a link on your card.
+`--cards` adds, for the issues with the most sessions waiting, what to do, a recommendation and a command, made by a local `claude -p` from the issue, the last comments by its owner, members or collaborators, and the asks, and cached until one of them changes. **A command is copied, never composed**: it appears only when it is one whole code span, or whole lines of one fenced block, in the asks or in an issue written by its owner, a member or a collaborator, and never when its own text, or a later comment, says not to run it. A card's other lines may quote only code and links that same trusted text holds, so a stranger's issue cannot put a command or a link on your card.
 
 ## What you have already dealt with
 

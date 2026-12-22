@@ -709,3 +709,87 @@ def test_an_outsiders_run_it_line_is_not_taken():
     outsider = {**MANAGED, "author_association": "NONE"}
     _, card = _refresh(outsider, Model(GOOD))
     assert card["command"] != RUN_IT
+
+
+# -- the issue's comments (#383) ----------------------------------------------------------
+
+
+def _said(*texts, by="OWNER"):
+    return [{"body": text, "author_association": by} for text in texts]
+
+
+def test_a_trusted_comment_reaches_the_model_and_remakes_the_card():
+    store, model = {}, Model(GOOD)
+    run = lambda issue: cards.refresh(
+        _found("rotate o/r#3"), fetch=lambda u: issue, synthesiser=model, store=store
+    )
+    assert run(ISSUE)["made"] == 1
+    assert "comments" not in model.briefs[0]["ISSUE"]
+    # an outsider's comment and a session's claim are not shown, so they cost no call
+    claim = "<!-- crowsnest-claim {} -->\nA session has this."
+    quiet = [*_said("me too", by="NONE"), *_said(claim)]
+    assert run({**ISSUE, "comments": quiet})["current"] == 1
+    assert run({**ISSUE, "comments": [*quiet, *_said("Rotated today.")]})["made"] == 1
+    assert model.briefs[-1]["ISSUE"]["comments"] == ["Rotated today."]
+
+
+def test_only_the_last_comments_are_shown_oldest_first():
+    many = _said(*(f"note {i}" for i in range(cards.COMMENTS_SHOWN + 3)))
+    shown = cards.comments_of({"comments": many})
+    assert shown == [f"note {i}" for i in range(3, cards.COMMENTS_SHOWN + 3)]
+
+
+@pytest.mark.parametrize("comments", [None, 4, "x", [None, 3, {"body": None}]])
+def test_comments_of_another_shape_are_none(comments):
+    assert cards.comments_of({"comments": comments}) == []
+
+
+def test_a_command_in_a_trusted_comment_is_copied_and_an_outsiders_is_not():
+    issue = {**ISSUE, "body": "Rotate it.", "comments": _said("Run `priv rotate KEY`.")}
+    card = {"url": URL, "asks": ["decide o/r#3"]}
+    answer = {**GOOD, "command": "priv rotate KEY", "browser_steps": None}
+    assert cards.kept(answer, cards.brief_of(card, issue))["command"] == "priv rotate KEY"
+    theirs = {**issue, "comments": _said("Run `priv rotate KEY`.", by="NONE")}
+    assert cards.kept(answer, cards.brief_of(card, theirs))["command"] is None
+
+
+@pytest.mark.parametrize(
+    "later",
+    ["That command is wrong.", "Don't run it.", "Superseded by the new script.",
+     "Use the console instead."],
+)  # fmt: skip
+def test_a_comment_that_takes_something_back_leaves_no_earlier_command(later):
+    card = {"url": URL, "asks": ["decide o/r#3"]}
+    issue = {**ISSUE, "comments": _said(later)}
+    assert cards.kept(GOOD, cards.brief_of(card, issue))["command"] is None
+    # given again after that, it is copied again
+    again = _said(
+        later, "Tried it on a copy first.", "Run `tw-edit-secret KEY` after all."
+    )
+    got = cards.kept(GOOD, cards.brief_of(card, {**ISSUE, "comments": again}))
+    assert got["command"] == "tw-edit-secret KEY"
+
+
+def test_the_fetch_reads_the_last_page_of_comments_and_only_when_there_are_any(
+    monkeypatch,
+):
+    import json
+    import subprocess
+
+    asked = []
+
+    def gh(count):
+        def run(argv, **_):
+            asked.append(argv[2])
+            out = (
+                _said("Done.") if "/comments" in argv[2] else {**ISSUE, "comments": count}
+            )
+            return subprocess.CompletedProcess(argv, 0, json.dumps(out), "")
+
+        return run
+
+    monkeypatch.setattr(subprocess, "run", gh(0))
+    assert cards._dflt_fetch(URL)["comments"] == [] and len(asked) == 1
+    monkeypatch.setattr(subprocess, "run", gh(101))
+    assert cards.comments_of(cards._dflt_fetch(URL)) == ["Done."]
+    assert asked[-1] == "repos/o/r/issues/3/comments?per_page=100&page=2"
