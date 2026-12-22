@@ -115,9 +115,9 @@ def test_the_envelopes_own_fields():
     from urllib.parse import urlsplit
 
     event = wrap(
-        {"event": "stop", "at": "x", "name": "fixer"}, machine="Zo\u00e9's box #1"
+        {"event": "stop", "at": "x", "name": "fixer"}, machine="Zo\u00e9's box/#1"
     )
-    assert event["source"] == "/crowsnest/Zo%C3%A9%27s%20box%20%231"
+    assert event["source"] == "/crowsnest/Zo%C3%A9%27s%20box%2F%231"
     assert urlsplit(event["source"]).fragment == ""
     assert event["subject"] == "fixer"
     assert event["datacontenttype"] == "application/json"
