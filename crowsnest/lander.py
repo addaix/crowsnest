@@ -259,7 +259,7 @@ class Unanswered(LanderError):
 
 
 #: What ``gh`` prints for an error the forge answered: its words and the status.
-_FORGE_SAID = re.compile(r"(?:^|\bgh: )([^\n]*\(HTTP (\d{3})\))", re.M)
+_FORGE_SAID = re.compile(r"(?:^|\bgh: )([^\n]*\(HTTP (\d{3})\))", re.MULTILINE)
 
 
 def _unanswered(argv: Sequence[str], said: str) -> bool:
