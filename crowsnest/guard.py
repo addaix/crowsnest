@@ -3527,6 +3527,8 @@ def bias_outside(
                 entry["uid"] = uid
                 entry["boot"] = _boot_of(proc)
                 known = (journal / name).exists()
+                if not known:  # at the value already, by someone else's hand (#691)
+                    entry["others"] = _at_value(proc, sid=entry["sid"], value=value)
                 if not known:  # journalled before the write: a crash loses nothing
                     _keep(journal, name, entry)
                 if _start_of(proc, pid) != start:
@@ -3652,6 +3654,20 @@ def _session_of(proc: Path, pid: int) -> int:
     return int(stat.rsplit(")", 1)[-1].split()[3])
 
 
+def _at_value(proc: Path, *, sid: int, value: int) -> list[str]:
+    """The processes of session ``sid`` that hold ``value`` now, as ``<pid>-<start>``:
+    read before a hog is biased, so none of them got it from the hog (#691)."""
+    found = []
+    for item in proc.iterdir():
+        if not item.name.isdigit():
+            continue
+        pid = int(item.name)
+        with contextlib.suppress(OSError, ValueError, IndexError):
+            if _adj(proc, pid) == value and _session_of(proc, pid) == sid:
+                found.append(f"{pid}-{_start_of(proc, pid)}")
+    return sorted(found)
+
+
 def _orphans_of(
     file: Path,
     *,
@@ -3663,10 +3679,12 @@ def _orphans_of(
     """The processes a gone hog may have left at its bias (#646's third review): forked
     after the last tick, they were never journalled, and init took them when the kernel
     killed the hog. Those of its session and uid, started after it, still at ``at``,
-    and not journalled themselves (``own``: another hog keeps its own old value)."""
+    not journalled themselves (``own``: another hog keeps its own old value), and not at
+    that value before the hog was biased (its entry's ``others``, #691)."""
     try:
         entry = json.loads(file.read_text(encoding="utf-8"))
         sid, uid = int(entry["sid"]), int(entry["uid"])
+        others = set(entry.get("others") or ())
     except (OSError, ValueError, KeyError, TypeError):
         return []
     found = []
@@ -3676,7 +3694,7 @@ def _orphans_of(
         pid = int(item.name)
         try:
             fields_ = (item / "stat").read_text().rsplit(")", 1)[-1].split()
-            if (pid, fields_[19]) in own:
+            if (pid, fields_[19]) in own or f"{pid}-{fields_[19]}" in others:
                 continue
             if int(fields_[3]) != sid or int(fields_[19]) <= int(start):
                 continue
@@ -3703,8 +3721,7 @@ def _journal_inherited(journal: Path, *, value: int, proc: Path, out: dict) -> N
             try:  # the hog's session and uid, so its children's leftovers are found too
                 parent = json.loads(file.read_text(encoding="utf-8"))
                 family_of = {k: int(parent[k]) for k in ("sid", "uid") if k in parent}
-                if parent.get("boot"):
-                    family_of["boot"] = str(parent["boot"])
+                family_of |= {k: parent[k] for k in ("boot", "others") if parent.get(k)}
             except (OSError, ValueError, TypeError, AttributeError):
                 family_of = {}
             kids = _children(proc) if kids is None else kids

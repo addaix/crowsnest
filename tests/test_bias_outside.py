@@ -583,3 +583,23 @@ def test_a_box_without_proc_says_the_setting_does_nothing(tmp_path, monkeypatch)
     (tmp_path / "there").mkdir()
     monkeypatch.setattr(guard, "PROC", tmp_path / "there")
     assert "unsupported" not in guard._bias(settings, **given)({}, short=True)
+
+
+@pytest.mark.parametrize("through_a_child", [False, True])
+def test_a_process_someone_else_put_at_the_value_is_not_a_leftover(
+    tmp_path, through_a_child
+):
+    import shutil
+
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.add(60, gb=0.1, adj=900)  # the same session, biased by another tool
+    proc.bias([50])
+    if through_a_child:
+        proc.add(61, ppid=50, gb=0.1, adj=900)
+        proc.bias([50])
+        shutil.rmtree(proc.root / "61")
+    shutil.rmtree(proc.root / "50")
+    proc.add(62, gb=0.1, adj=900)  # forked by the hog after the last tick
+    restored = proc.bias([], short=False)["restored"]
+    assert restored == {62: 100} and proc.adj(60) == 900
