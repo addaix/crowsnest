@@ -1,4 +1,4 @@
-> built 2026-12-22 05:39 UTC from 09836e4 (main) · crowsnest 0.0.420. Details: build_info.json
+> built 2026-12-22 05:48 UTC from dcc32ea (main) · crowsnest 0.0.421. Details: build_info.json
 
 # index.html.md
 
@@ -156,7 +156,7 @@ To be reported well, a session writes the ledger’s `open questions` field, or 
 
 Whether an issue is open comes from the store `crowsnest publish --refs` fills, so the digest itself never fetches; `--refresh` asks GitHub first about the repositories the asks name, one listing each. An issue whose state is unknown counts as open and says so.
 
-`--cards` adds, for the issues with the most sessions waiting, what to do, a recommendation and a command, made by a local `claude -p` from the issue and the asks and cached until either changes. **A command is copied, never composed**: it appears only when it is one whole code span, or whole lines of one fenced block, in the asks or in an issue written by its owner, a member or a collaborator, and never when its own text says not to run it. A card’s other lines may quote only code and links that same trusted text holds, so a stranger’s issue cannot put a command or a link on your card.
+`--cards` adds, for the issues with the most sessions waiting, what to do, a recommendation and a command, made by a local `claude -p` from the issue, the last comments by its owner, members or collaborators, and the asks, and cached until one of them changes. **A command is copied, never composed**: it appears only when it is one whole code span, or whole lines of one fenced block, in the asks or in an issue written by its owner, a member or a collaborator, and never when its own text, or a later comment, says not to run it. A card’s other lines may quote only code and links that same trusted text holds, so a stranger’s issue cannot put a command or a link on your card.
 
 ## What you have already dealt with
 
@@ -3382,13 +3382,17 @@ span, or whole consecutive lines of one fenced block, never prose that happens t
 contain it, a span the text says not to run, or a span cut short. The source is the
 asks, which sessions wrote, and the issue’s title and body only when its author is the
 repository’s owner, a member or a collaborator (`author_association`): an outsider’s
-issue gives no command and no browser steps. The free-text fields may name no URL,
+issue gives no command and no browser steps. The same holds for its comments, of which
+only a trusted author’s are read at all ([`comments_of()`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.comments_of)): a “done” or a
+recommendation posted there reaches the card, and a later comment that warns or takes
+something back leaves nothing written before it to copy. The free-text fields may name no URL,
 `www.` host or code span that source does not hold (an outsider’s words, not their
 code or links), and carry no markdown link or image. A command that
 the sanitiser had to rewrite (a withheld credential, another person’s home) is dropped:
 it would not run as shown.
 
-Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association}`),
+Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association,
+comments}`, the last being `[{body, author_association}]`, oldest first, optional),
 `synthesiser=`, `store=`.
 
 ### Module Attributes
@@ -3397,6 +3401,7 @@ Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association}`
 |------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`TRUSTED_AUTHORS`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.TRUSTED_AUTHORS) | The issue authors whose body may supply a command or browser steps.                                                                                                                                                                                        |
 | [`BODY_LIMIT`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.BODY_LIMIT)      | How much of the issue body and of each ask the model is shown.                                                                                                                                                                                             |
+| [`COMMENTS_SHOWN`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.COMMENTS_SHOWN)  | How many of the issue's last trusted comments it is shown, and how much of each.                                                                                                                                                                           |
 | [`WHAT_WORDS`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.WHAT_WORDS)      | Word limits on what is kept.                                                                                                                                                                                                                               |
 | [`NAMESPACE`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.NAMESPACE)       | The namespace of a card's store key (`uuid5` of the issue's identity).                                                                                                                                                                                     |
 | [`PROMPT_VERSION`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.PROMPT_VERSION)  | Bumped when the prompt or the kept fields change, so every card is remade once.                                                                                                                                                                            |
@@ -3409,13 +3414,14 @@ Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association}`
 |------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`card_for`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.card_for)(url, \*[, store])                    | The stored card for `url`, whatever its revision, or `None`.                                                                                                                                   |
 | [`code_in`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.code_in)(source)                               | The code `source` holds that nothing takes back: its whole code spans and its fenced blocks, as lists of stripped lines.                                                                       |
+| [`comments_of`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.comments_of)(issue)                            | The last [`COMMENTS_SHOWN`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.COMMENTS_SHOWN) comments a trusted author wrote, oldest first.                                                                        |
 | [`copied`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.copied)(text, source)                          | Whether `text` is a piece of code in `source`: one whole code span, or whole consecutive lines of one fenced block, in order (see [`code_in()`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.code_in)). |
 | [`dflt_store`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.dflt_store)([root])                            | One JSON file per card under `root` (default `<data dir>/digest/cards`).                                                                                                                       |
 | [`kept`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.kept)(answer, brief)                           | The part of a synthesiser's answer that is kept (see the module docstring).                                                                                                                    |
 | [`key_of`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.key_of)(url)                                   | A card's store key: the same for `/issues/N` and `/pull/N`.                                                                                                                                    |
 | [`managed_command`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.managed_command)(brief)                        | The command of the issue's `**Run it:**` line, from a trusted author, else `None`.                                                                                                             |
 | [`refresh`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.refresh)(found, \*[, fetch, synthesiser, ...]) | Make the card of each of the first `limit` cards in `found["by_ref"]` (the digest's order: most sessions first) whose stored card is for another revision.                                     |
-| [`rev_of`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.rev_of)(issue, asks)                           | What a card is made from: the issue's text and the asks quoted on it.                                                                                                                          |
+| [`rev_of`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.rev_of)(issue, asks)                           | What a card is made from: the issue's text, its trusted comments, and the asks quoted on it.                                                                                                   |
 | [`template_answer`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.template_answer)(brief)                        | A card's answer read straight off an issue already written in the needs-human shape, with no model call (#383); `None` when the issue is not in that shape.                                    |
 
 ### Exceptions
@@ -3433,6 +3439,10 @@ slot of `limit` meanwhile, so one dead link cannot starve the cards behind it.
 ### crowsnest.cards.BODY_LIMIT *= 6000*
 
 How much of the issue body and of each ask the model is shown.
+
+### crowsnest.cards.COMMENTS_SHOWN *= 4*
+
+How many of the issue’s last trusted comments it is shown, and how much of each.
 
 ### crowsnest.cards.DFLT_LIMIT *= 10*
 
@@ -3458,7 +3468,7 @@ this one issue): the card’s own failure, which earns a back-off note.
 
 The namespace of a card’s store key (`uuid5` of the issue’s identity).
 
-### crowsnest.cards.PROMPT_VERSION *= '3'*
+### crowsnest.cards.PROMPT_VERSION *= '4'*
 
 Bumped when the prompt or the kept fields change, so every card is remade once.
 
@@ -3509,6 +3519,21 @@ it, inside it, or in the first line after it (#406).
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]
+
+### crowsnest.cards.comments_of(issue)
+
+The last [`COMMENTS_SHOWN`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.COMMENTS_SHOWN) comments a trusted author wrote, oldest first. A
+session’s claim on the issue ([`crowsnest.ghclaims`](_autosummary/crowsnest.ghclaims.html.md#module-crowsnest.ghclaims)) says nothing of the ask, and
+changes daily, so it is none of them.
+
+```pycon
+>>> comments_of({"comments": [{"body": "Done.", "author_association": "OWNER"},
+...                           {"body": "Me too", "author_association": "NONE"}]})
+['Done.']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### crowsnest.cards.copied(text, source)
 
@@ -3612,10 +3637,11 @@ since any other may describe an issue that has changed since.
 
 ### crowsnest.cards.rev_of(issue, asks)
 
-What a card is made from: the issue’s text and the asks quoted on it.
+What a card is made from: the issue’s text, its trusted comments, and the asks
+quoted on it.
 
-The issue’s `updated_at` is not in it: a comment, a label or a reaction moves that
-and changes nothing the model is shown, so it would spend a call for no new input.
+The issue’s `updated_at` is not in it: a label, a reaction or a session’s claim moves
+that and changes nothing the model is shown, so it would spend a call for no new input.
 
 ```pycon
 >>> a = rev_of({'title': 't', 'body': 'b', 'updated_at': '1'}, ['x'])
@@ -3637,7 +3663,8 @@ The shape: a trusted author, an `**Ask:**` (or `**Do:**`) line, and at most one
 fenced shell block outside `<details>` (the command; two or more are left to the
 model to choose from). `**Recommendation:**` or else `**Default if no answer:**`
 is the recommendation. A `**Run it:**` line ([`managed_command()`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.managed_command)) is the command
-whatever blocks follow it. The answer still goes through [`kept()`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.kept).
+whatever blocks follow it. An issue with comments is the model’s: one of them may say
+it is done. The answer still goes through [`kept()`](_autosummary/crowsnest.cards.html.md#crowsnest.cards.kept).
 
 ```pycon
 >>> body = ('**Ask:** Set the token on the server.\n\n**Recommendation:** do it today.'
@@ -5544,7 +5571,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_0426aef9-1372-4f97-a1df-40c66d4133a2', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2032', 'RUNNER_NAME': 'GitHub Actions 1000028877', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_0426aef9-1372-4f97-a1df-40c66d4133a2', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1886', 'GITHUB_SHA': '09836e4d09674b38c419240b5399db2798c635dc', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_0104c945-2ebc-4e9e-89ce-4082ac69c5ee', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_0426aef9-1372-4f97-a1df-40c66d4133a2', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_0426aef9-1372-4f97-a1df-40c66d4133a2', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '907b4665531349ae94fd3af4396072c8', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '50982021113', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_0426aef9-1372-4f97-a1df-40c66d4133a2', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'fdea03e2-2945-82ed-bdfb-62c95f34d621.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_0426aef9-1372-4f97-a1df-40c66d4133a2', 'GITHUB_WORKFLOW_SHA': '09836e4d09674b38c419240b5399db2798c635dc', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:17504', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_0426aef9-1372-4f97-a1df-40c66d4133a2', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T05:39:30Z", "package": {"name": "crowsnest", "version": "0.0.420", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "09836e4d09674b38c419240b5399db2798c635dc", "short_commit": "09836e4", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/09836e4d09674b38c419240b5399db2798c635dc", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "09836e4d09674b38c419240b5399db2798c635dc", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "50982021113", "run_url": "https://github.com/addaix/crowsnest/actions/runs/50982021113", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.420", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 09836e4d09674b38c419240b5399db2798c635dc\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_1f20910b-3e63-4f07-9693-1f9be5353235', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2035', 'RUNNER_NAME': 'GitHub Actions 1000028967', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_1f20910b-3e63-4f07-9693-1f9be5353235', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1682', 'GITHUB_SHA': 'dcc32ea608f1b65310d3afcf347cb92cdb38e1fa', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_cd7fcf55-e39f-4d51-a2ae-af980e237553', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_1f20910b-3e63-4f07-9693-1f9be5353235', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_1f20910b-3e63-4f07-9693-1f9be5353235', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '437b9e1bdad6440dbd79813b6e668a45', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '50983233077', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_1f20910b-3e63-4f07-9693-1f9be5353235', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '18bf1360-60ad-899a-8498-a268b08cee90.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_1f20910b-3e63-4f07-9693-1f9be5353235', 'GITHUB_WORKFLOW_SHA': 'dcc32ea608f1b65310d3afcf347cb92cdb38e1fa', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:13840', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_1f20910b-3e63-4f07-9693-1f9be5353235', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T05:48:04Z", "package": {"name": "crowsnest", "version": "0.0.421", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "dcc32ea608f1b65310d3afcf347cb92cdb38e1fa", "short_commit": "dcc32ea", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/dcc32ea608f1b65310d3afcf347cb92cdb38e1fa", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "dcc32ea608f1b65310d3afcf347cb92cdb38e1fa", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "50983233077", "run_url": "https://github.com/addaix/crowsnest/actions/runs/50983233077", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.421", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout dcc32ea608f1b65310d3afcf347cb92cdb38e1fa\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -21370,7 +21397,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 05:39 UTC** from commit 09836e4 on branch main, for **crowsnest 0.0.420** (from pyproject.toml).
+This documentation was built on **2026-12-22 05:48 UTC** from commit dcc32ea on branch main, for **crowsnest 0.0.421** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -21379,7 +21406,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 09836e4d09674b38c419240b5399db2798c635dc |
+| Commit              | dcc32ea608f1b65310d3afcf347cb92cdb38e1fa |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -21390,9 +21417,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/crowsnest                                                              |
-| Run          | 50982021113                                                                   |
+| Run          | 50983233077                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 09836e4d09674b38c419240b5399db2798c635dc (in the history of the built commit) |
+| Event commit | dcc32ea608f1b65310d3afcf347cb92cdb38e1fa (in the history of the built commit) |
 
 ## Tools
 
@@ -21417,13 +21444,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.420, the same as the documented version.
+Latest release: 0.0.421, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 09836e4d09674b38c419240b5399db2798c635dc
+git checkout dcc32ea608f1b65310d3afcf347cb92cdb38e1fa
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

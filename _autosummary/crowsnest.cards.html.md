@@ -22,13 +22,17 @@ span, or whole consecutive lines of one fenced block, never prose that happens t
 contain it, a span the text says not to run, or a span cut short. The source is the
 asks, which sessions wrote, and the issue’s title and body only when its author is the
 repository’s owner, a member or a collaborator (`author_association`): an outsider’s
-issue gives no command and no browser steps. The free-text fields may name no URL,
+issue gives no command and no browser steps. The same holds for its comments, of which
+only a trusted author’s are read at all ([`comments_of()`](#crowsnest.cards.comments_of)): a “done” or a
+recommendation posted there reaches the card, and a later comment that warns or takes
+something back leaves nothing written before it to copy. The free-text fields may name no URL,
 `www.` host or code span that source does not hold (an outsider’s words, not their
 code or links), and carry no markdown link or image. A command that
 the sanitiser had to rewrite (a withheld credential, another person’s home) is dropped:
 it would not run as shown.
 
-Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association}`),
+Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association,
+comments}`, the last being `[{body, author_association}]`, oldest first, optional),
 `synthesiser=`, `store=`.
 
 ### Module Attributes
@@ -37,6 +41,7 @@ Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association}`
 |------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`TRUSTED_AUTHORS`](#crowsnest.cards.TRUSTED_AUTHORS) | The issue authors whose body may supply a command or browser steps.                                                                                                                                                                                        |
 | [`BODY_LIMIT`](#crowsnest.cards.BODY_LIMIT)      | How much of the issue body and of each ask the model is shown.                                                                                                                                                                                             |
+| [`COMMENTS_SHOWN`](#crowsnest.cards.COMMENTS_SHOWN)  | How many of the issue's last trusted comments it is shown, and how much of each.                                                                                                                                                                           |
 | [`WHAT_WORDS`](#crowsnest.cards.WHAT_WORDS)      | Word limits on what is kept.                                                                                                                                                                                                                               |
 | [`NAMESPACE`](#crowsnest.cards.NAMESPACE)       | The namespace of a card's store key (`uuid5` of the issue's identity).                                                                                                                                                                                     |
 | [`PROMPT_VERSION`](#crowsnest.cards.PROMPT_VERSION)  | Bumped when the prompt or the kept fields change, so every card is remade once.                                                                                                                                                                            |
@@ -49,13 +54,14 @@ Seams: `fetch=` (`(url) -> {title, body, state, updated_at, author_association}`
 |------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`card_for`](#crowsnest.cards.card_for)(url, \*[, store])                    | The stored card for `url`, whatever its revision, or `None`.                                                                                                                                   |
 | [`code_in`](#crowsnest.cards.code_in)(source)                               | The code `source` holds that nothing takes back: its whole code spans and its fenced blocks, as lists of stripped lines.                                                                       |
+| [`comments_of`](#crowsnest.cards.comments_of)(issue)                            | The last [`COMMENTS_SHOWN`](#crowsnest.cards.COMMENTS_SHOWN) comments a trusted author wrote, oldest first.                                                                        |
 | [`copied`](#crowsnest.cards.copied)(text, source)                          | Whether `text` is a piece of code in `source`: one whole code span, or whole consecutive lines of one fenced block, in order (see [`code_in()`](#crowsnest.cards.code_in)). |
 | [`dflt_store`](#crowsnest.cards.dflt_store)([root])                            | One JSON file per card under `root` (default `<data dir>/digest/cards`).                                                                                                                       |
 | [`kept`](#crowsnest.cards.kept)(answer, brief)                           | The part of a synthesiser's answer that is kept (see the module docstring).                                                                                                                    |
 | [`key_of`](#crowsnest.cards.key_of)(url)                                   | A card's store key: the same for `/issues/N` and `/pull/N`.                                                                                                                                    |
 | [`managed_command`](#crowsnest.cards.managed_command)(brief)                        | The command of the issue's `**Run it:**` line, from a trusted author, else `None`.                                                                                                             |
 | [`refresh`](#crowsnest.cards.refresh)(found, \*[, fetch, synthesiser, ...]) | Make the card of each of the first `limit` cards in `found["by_ref"]` (the digest's order: most sessions first) whose stored card is for another revision.                                     |
-| [`rev_of`](#crowsnest.cards.rev_of)(issue, asks)                           | What a card is made from: the issue's text and the asks quoted on it.                                                                                                                          |
+| [`rev_of`](#crowsnest.cards.rev_of)(issue, asks)                           | What a card is made from: the issue's text, its trusted comments, and the asks quoted on it.                                                                                                   |
 | [`template_answer`](#crowsnest.cards.template_answer)(brief)                        | A card's answer read straight off an issue already written in the needs-human shape, with no model call (#383); `None` when the issue is not in that shape.                                    |
 
 ### Exceptions
@@ -73,6 +79,10 @@ slot of `limit` meanwhile, so one dead link cannot starve the cards behind it.
 ### crowsnest.cards.BODY_LIMIT *= 6000*
 
 How much of the issue body and of each ask the model is shown.
+
+### crowsnest.cards.COMMENTS_SHOWN *= 4*
+
+How many of the issue’s last trusted comments it is shown, and how much of each.
 
 ### crowsnest.cards.DFLT_LIMIT *= 10*
 
@@ -98,7 +108,7 @@ this one issue): the card’s own failure, which earns a back-off note.
 
 The namespace of a card’s store key (`uuid5` of the issue’s identity).
 
-### crowsnest.cards.PROMPT_VERSION *= '3'*
+### crowsnest.cards.PROMPT_VERSION *= '4'*
 
 Bumped when the prompt or the kept fields change, so every card is remade once.
 
@@ -149,6 +159,21 @@ it, inside it, or in the first line after it (#406).
 
 * **Return type:**
   [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)], [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]]
+
+### crowsnest.cards.comments_of(issue)
+
+The last [`COMMENTS_SHOWN`](#crowsnest.cards.COMMENTS_SHOWN) comments a trusted author wrote, oldest first. A
+session’s claim on the issue ([`crowsnest.ghclaims`](crowsnest.ghclaims.html.md#module-crowsnest.ghclaims)) says nothing of the ask, and
+changes daily, so it is none of them.
+
+```pycon
+>>> comments_of({"comments": [{"body": "Done.", "author_association": "OWNER"},
+...                           {"body": "Me too", "author_association": "NONE"}]})
+['Done.']
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 ### crowsnest.cards.copied(text, source)
 
@@ -252,10 +277,11 @@ since any other may describe an issue that has changed since.
 
 ### crowsnest.cards.rev_of(issue, asks)
 
-What a card is made from: the issue’s text and the asks quoted on it.
+What a card is made from: the issue’s text, its trusted comments, and the asks
+quoted on it.
 
-The issue’s `updated_at` is not in it: a comment, a label or a reaction moves that
-and changes nothing the model is shown, so it would spend a call for no new input.
+The issue’s `updated_at` is not in it: a label, a reaction or a session’s claim moves
+that and changes nothing the model is shown, so it would spend a call for no new input.
 
 ```pycon
 >>> a = rev_of({'title': 't', 'body': 'b', 'updated_at': '1'}, ['x'])
@@ -277,7 +303,8 @@ The shape: a trusted author, an `**Ask:**` (or `**Do:**`) line, and at most one
 fenced shell block outside `<details>` (the command; two or more are left to the
 model to choose from). `**Recommendation:**` or else `**Default if no answer:**`
 is the recommendation. A `**Run it:**` line ([`managed_command()`](#crowsnest.cards.managed_command)) is the command
-whatever blocks follow it. The answer still goes through [`kept()`](#crowsnest.cards.kept).
+whatever blocks follow it. An issue with comments is the model’s: one of them may say
+it is done. The answer still goes through [`kept()`](#crowsnest.cards.kept).
 
 ```pycon
 >>> body = ('**Ask:** Set the token on the server.\n\n**Recommendation:** do it today.'

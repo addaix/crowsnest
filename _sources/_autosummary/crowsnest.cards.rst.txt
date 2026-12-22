@@ -11,6 +11,7 @@ crowsnest.cards
       DFLT_LIMIT
       TRUSTED_AUTHORS
       BODY_LIMIT
+      COMMENTS_SHOWN
       WHAT_WORDS
       NAMESPACE
       PROMPT_VERSION
@@ -24,6 +25,7 @@ crowsnest.cards
       brief_of
       card_for
       code_in
+      comments_of
       copied
       dflt_store
       kept
