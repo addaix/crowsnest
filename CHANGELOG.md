@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.405] - 2026-12-22
+
+- lander: a gate that fails because the machine did is no verdict on the code ([#736](https://github.com/addaix/crowsnest/pull/736))
+
 ## [0.0.404] - 2026-12-22
 
 - triage: more ways a done state says the work goes on, and gaps in reading the asks ([#734](https://github.com/addaix/crowsnest/pull/734))
