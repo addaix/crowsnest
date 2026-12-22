@@ -2225,12 +2225,13 @@ def watch(
                 file=sys.stderr,
             )
             raise SystemExit(75)
-        if resume and not cursor:
+        if not cursor:  # whatever it goes on from: it writes over what is there
             _watch.leave_place(
                 kept,
                 session_id=caller["session_id"],
                 session_pid=caller["pid"],
                 path_of=lambda sid: _watch.cursor_path(f"{sid}@{claude_home(home)}"),
+                live=_watch.live_here(home),
             )
     import os
 

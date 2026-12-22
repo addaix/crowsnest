@@ -2988,7 +2988,8 @@ def _gated_is_trusted(
     """Whether the last batch gated one of ``trees`` (:func:`_as_checked`), by the same
     validator, recently enough to skip checking the base again. Trust costs little when
     it is wrong: a batch is gated on the tree that lands, and one that fails on a base
-    not checked this tick is blamed only after the base is."""
+    not checked this tick is blamed only after the base is. A ``[skip ci]`` commit that
+    does break it costs that batch's gate runs and one more tick."""
     gated = state.get("gated") or {}
     at = _parse(gated.get("at"))
     return (
@@ -3004,9 +3005,13 @@ def _as_checked(checkout: str, base: str) -> list[str]:
     says that no check needs to run on it (:data:`NO_CHECK`): a release pushes its
     version bump after every merge, and the base was gated again for it (#743)."""
     count = f"--max-count={MOST_UNCHECKED + 1}"
-    said = git(checkout, "log", "--first-parent", count, "--format=%T %s", base)
+    try:
+        said = git(checkout, "log", "--first-parent", count, "--format=%T %s", base)
+    except (LanderError, UnicodeDecodeError):
+        # a subject of other bytes costs a check of the base, never the tick
+        return [tree_of(checkout, base)]
     trees = []
-    for line in said.splitlines():
+    for line in said.split("\n"):
         tree, _, subject = line.partition(" ")
         trees.append(tree)
         if not NO_CHECK.search(subject):

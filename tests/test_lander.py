@@ -1537,6 +1537,31 @@ def test_a_version_bump_after_the_merge_does_not_get_the_base_gated_again(
     assert json.loads(log[-1])["checked_base"] is checked
 
 
+def test_a_subject_that_is_not_utf_8_costs_a_check_of_the_base_not_the_tick(
+    world, tmp_path
+):
+    tree = sh(world.origin, "rev-parse", "main^{tree}")
+    parent = sh(world.origin, "rev-parse", "main")
+    who = b"A <a@b.c> 1767000000 +0000"
+    raw = b"tree %s\nparent %s\nauthor %s\ncommitter %s\n\ncaf\xe9 fix\n" % (
+        tree.encode(),
+        parent.encode(),
+        who,
+        who,
+    )
+    made = subprocess.run(
+        ["git", "hash-object", "-t", "commit", "-w", "--stdin"],
+        cwd=world.origin,
+        input=raw,
+        capture_output=True,
+        check=True,
+    )
+    sha = made.stdout.decode().strip()
+    sh(world.origin, "update-ref", "refs/heads/main", sha)
+    sh(world.checkout, "fetch", "-q", "origin")
+    assert lander._as_checked(str(world.checkout), "origin/main") == [tree]
+
+
 def test_a_red_base_lands_a_fix_that_is_not_in_the_oldest_batch(world, tmp_path):
     forge = FakeForge(world)
     sh(world.work, "fetch", "-q", "origin")
