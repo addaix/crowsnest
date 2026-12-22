@@ -138,7 +138,7 @@
     if (S.find !== null) p.set('find', S.find);
     var url = '#' + p.toString();
     if (url === location.hash) return false;
-    try { if (push) history.pushState({ at: depth() + 1, pane: push === 'pane', had: S.only }, '', url); else history.replaceState(history.state, '', url); } catch (e) { return false; /* a sandboxed frame: the view still works */ }
+    try { if (push) history.pushState({ at: depth() + 1, pane: push === 'pane', had: S.only, only: S.only }, '', url); else history.replaceState(here && here.pane ? Object.assign({}, history.state, { only: S.only }) : history.state, '', url); } catch (e) { return false; /* a sandboxed frame: the view still works */ }
     here = history.state;
     if (push && push !== 'pane') sheetPushed = explorePushed = focusPushed = FIND.pushed = false; /* a place: what shows over it closes there, not by going back */
     tellAround();
@@ -148,10 +148,11 @@
     try { if (window.parent !== window) window.parent.postMessage({ type: 'place', hash: location.hash }, location.origin); } catch (e) { /* no parent of ours */ }
   }
   var carry = null; /* what was chosen in a mode that is being left by going back: it stays chosen */
-  /* What each entry of the history holds: its depth (`at`); for a pane (the details, the opened map, Focus, search) `pane`, and the filter it was opened with (`had`); `left`, when the Focus under it was left meanwhile. */
+  /* What each entry of the history holds: its depth (`at`); for a pane (the details, the opened map, Focus, search) `pane`, the filter it was opened with (`had`) and has now (`only`: the Inbox's address does not say it); `left`, the Focus under it that was left meanwhile. */
   var here = null; /* that, of the entry shown */
   function depth() { return (here && here.at) || 0; }
   function stamp(more) { here = Object.assign({}, history.state, more); try { history.replaceState(here, ''); } catch (e) { /* a sandboxed frame */ } }
+  function unsaid() { if (here.pane && !inSessions()) S.only = here.only || ''; } /* the filter of a pane over the Inbox */
   window.addEventListener('popstate', function () {
     var was = here, now = history.state, closed = !!(was && was.pane && now && now.at === was.at - 1);
     var chosen = S.only, kept = closed && S.only !== was.had ? S.only : null; /* what was chosen or cleared beside a pane stays so when it closes */
@@ -162,10 +163,11 @@
     FIND.pushed = over && S.find !== null;
     if (carry) { S.view = carry.view; S.show = carry.show; S.on = carry.on; S.refs = carry.refs; S.only = carry.only; carry = null; writeHash(); }
     if (kept !== null && kept !== S.only) { S.only = kept; writeHash(); }
-    if (closed && !inSessions()) S.only = chosen; /* the Inbox's address does not say it: it waits for the map */
-    if (closed && was.left) {
-      if (S.view === 'focus') { S.view = 'all'; S.focus = ''; writeHash(); }
-      if (here.pane) stamp({ left: true }); /* a Focus may be under this pane too */
+    if (closed && !inSessions()) S.only = chosen; /* it waits for the map */
+    else if (was && here.at < was.at) unsaid();
+    if (closed && was.left && S.view === 'focus' && S.focus === was.left) { /* that one, not another it was opened over */
+      S.view = 'all'; S.focus = ''; writeHash();
+      if (here.pane) stamp({ left: was.left }); /* it may be under this pane too */
     }
     if (here.pane && was && here.at > was.at) stamp({ had: S.only }); /* gone forward to it: opened anew */
     sheetPushed = over && !!S.sel;
@@ -278,7 +280,7 @@
   function showOnly(c) {
     var around = S.lens === 'map' && S.view === 'focus';
     S.only = c;
-    if (around) { if (S.sel && here && here.pane) stamp({ left: true }); S.view = 'all'; S.focus = ''; writeHash(); render(); $('strip').querySelector('[data-only="' + c + '"]').focus({ preventScroll: true }); return; } /* asked of every session, not of what is around one */
+    if (around) { if (S.sel && here && here.pane) stamp({ left: S.focus }); S.view = 'all'; S.focus = ''; writeHash(); render(); $('strip').querySelector('[data-only="' + c + '"]').focus({ preventScroll: true }); return; } /* asked of every session, not of what is around one */
     writeHash();
     stripMarks();
     if (S.lens === 'board') drawBoard();
@@ -2427,6 +2429,7 @@
   if (window.matchMedia) { var dark = window.matchMedia('(prefers-color-scheme: dark)'); var restyle = function () { if (cy) cy.style(style()); }; if (dark.addEventListener) dark.addEventListener('change', restyle); }
   readHash();
   if (history.state && typeof history.state.at === 'number') here = history.state; else stamp({ at: 0 });
+  unsaid();
   tellAround(); /* the address bar says where this opened */
   apStart();
   plStart();

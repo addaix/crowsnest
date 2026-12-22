@@ -568,6 +568,80 @@ def test_a_part_tapped_beside_search_is_kept_and_focus_stays_left(opened):
     assert chosen(page) == ["working"]
 
 
+def test_leaving_one_focus_leaves_no_other(opened):
+    """Focus on one session, and from there on another: a part tapped ends the second."""
+    page = opened("#lens=map", width=1280, height=760, sources=LINKED)
+    for name in ("s0", "s1"):
+        beside(page, name)
+        page.locator("#sheet .btn", has_text="Focus here").click()
+        expect(page.locator("#views")).to_contain_text("Focus on")
+    beside(page)
+    part(page, "working").click()
+    closed(page)
+    expect(page.locator("#views")).not_to_contain_text("Focus on")
+    page.go_back()  # the details the second was opened from, over the first
+    expect(page.locator("#sheet")).to_be_visible()
+    expect(page.locator("#views")).to_contain_text("Focus on")
+    page.go_back()
+    expect(page.locator("#sheet")).to_be_hidden()
+    expect(page.locator("#views")).to_contain_text("Focus on")
+
+
+@pytest.mark.parametrize("cleared", [False, True])
+def test_a_reload_in_the_inbox_keeps_the_maps_filter(opened, cleared):
+    page = opened("#lens=map", width=1280, height=760)
+    part(page, "quiet").click()
+    beside(page)
+    if cleared:
+        part(page, "quiet").click()
+    page.locator("#lenses .pick", has_text="Inbox").click()
+    page.reload()
+    page.go_back()
+    expect(page.locator("#strip")).to_be_visible()
+    assert chosen(page) == ([] if cleared else ["quiet"])
+
+
+def test_a_reload_beside_an_ask_keeps_the_maps_filter(opened):
+    page = opened("#lens=map", width=1280, height=760)
+    part(page, "quiet").click()
+    page.locator("#lenses .pick", has_text="Inbox").click()
+    page.locator("#asks .row").first.click()
+    expect(page.locator("#sheet")).to_be_visible()
+    page.reload()
+    closed(page)
+    in_sessions(page)
+    assert chosen(page) == ["quiet"]
+
+
+def test_two_steps_back_to_the_inbox_keep_the_maps_filter(opened):
+    page = opened("#lens=map", width=1280, height=760)
+    part(page, "quiet").click()
+    beside(page)
+    page.locator("#lenses .pick", has_text="Inbox").click()
+    in_the_inbox = page.evaluate("location.hash")
+    page.evaluate("location.hash = '#lens=map&view=places'")
+    expect(page.locator("#strip")).to_be_visible()
+    beside(page)
+    page.evaluate("history.go(-2)")
+    page.wait_for_function("h => location.hash === h", arg=in_the_inbox)
+    page.go_back()
+    expect(page.locator("#strip")).to_be_visible()
+    assert chosen(page) == ["quiet"]
+
+
+def test_a_place_picked_from_search_over_the_opened_map_stays(opened):
+    page = opened("#lens=map")
+    page.locator("#explore").tap()
+    page.keyboard.press("/")
+    page.locator("#find-q").fill("inbox")
+    page.locator("#find-list .find-row").first.tap()
+    expect(page.locator("#finder")).to_be_hidden()
+    assert "lens=inbox" in page.evaluate("location.hash")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(200)
+    assert "lens=inbox" in page.evaluate("location.hash")
+
+
 def test_back_from_an_address_followed_is_no_pane_closing(opened):
     page = opened("#lens=map", width=1280, height=760)
     beside(page)
