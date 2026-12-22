@@ -74,6 +74,7 @@ pull-request lookup that fails reads as "no pull request", so nothing is credite
 from __future__ import annotations
 
 import functools
+import itertools
 import json
 import math
 import os
@@ -83,7 +84,14 @@ import shutil
 import subprocess
 import threading
 import unicodedata
-from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
+from collections.abc import (
+    Callable,
+    Iterable,
+    Iterator,
+    Mapping,
+    MutableMapping,
+    Sequence,
+)
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -274,9 +282,13 @@ def split_parts(text: str) -> list[str]:
             quote = ch
         # a separator inside quotes is masked so the split skips it
         masked.append("\0" if quote and ch in "&|;\n" else ch)
+    return _split_at(text, "".join(masked))
+
+
+def _split_at(text: str, plain: str) -> list[str]:
+    """``text`` split where ``plain``, as long and with what is quoted masked, separates."""
     out, start = [], 0
-    flat = "".join(masked)
-    for m in _PARTS.finditer(flat):
+    for m in _PARTS.finditer(plain):
         out.append(text[start : m.start()])
         start = m.end()
     out.append(text[start:])
@@ -326,30 +338,53 @@ _HARMLESS = re.compile(
     r"(?:sleep|wait|true|false|exit|cd|pushd|popd|export|unset|set|test|\[|\[\[|echo|printf"
     r"|kill|pkill|pgrep|ps|lsof|free|df|uptime|whoami|hostname|uname|type|command\s+-v"
     r"|cut|tr|diff|cmp|comm|paste|column|nl|od|strings|file|readlink|seq"
+    r"|read|let|id|nproc|printenv|netstat|egrep|fgrep"
     r"|md5sum|cksum|sha\d*sum|crowsnest|cw|annals|ping|dig|systemctl|journalctl|ssh"
     r"|for|fi|do|done|esac|break|continue|return)(?![\w./-])"
-    # awk's `-i inplace` and `system()`, sed's `-i`, `w file` and `e command` write
-    r"|awk(?![^\n]*(?:\s-i|\s--include|\bsystem\b))(?![\w-])"
+    r"|:(?=\s|$)|\(\([^()]*\)\)|(?:\.|source)\s+\S*bin/activate(?=\s|$)"
+    # awk's `-i inplace`, `-o` and `system()`, sed's `-i`, `w file` and `e command` write;
+    # a pipe in awk's program or after sed's `s|a|b|` is judged by `_judged_split`
+    r"|awk(?![^\n]*(?:\s-[iodp]|\s--(?:include|pretty|dump|profile)|\bsystem\b))(?![\w-])"
     r"|sed(?![^\n]*(?:\s(?:-[a-zA-Z]*i|--in-place)|(?<![A-Za-z])[we]\s|/\w*[we]\s))(?![\w-])"
     r"|curl(?![^\n]*\s(?:-[^\s-]*[oODcK]|--output|--remote-name|--dump-header|--cookie-jar"
     r"|--config))(?![\w-])"
     r"|gh(?!\s+(?:\S+\s+)?(?:checkout|co|clone|sync|fork|download)(?![\w-])"
-    r"|[^\n]*\s(?:--clone|--checkout|-c)(?![\w-]))(?![\w-])"
-    r"|docker\s+(?:ps|images|logs|inspect|info|version|stats|top|port)(?![\w-])"
+    r"|[^\n]*\s(?:--clone|--checkout)(?![\w-])"
+    # `-c` clones or checks out, but is the comment of `gh pr close`
+    r"|(?!\s+pr\s+(?:close|reopen)\s)[^\n]*\s-\w*c(?![\w-]))(?![\w-])"
+    r"|docker\s+(?:compose\s+)?(?:ps|images|logs|inspect|info|version|stats|top|port)(?![\w-])"
     r"|tmux\s+(?:capture-pane|list-\w+|ls|has-session|display-message|show-\w+)(?![\w-])"
     r"|git(?:\s+(?:-[Cc]\s+[^\s-]\S*|(?!-[Cc]\s)--?\w[\w-]*(?:=\S+)?))*\s+"
     r"(?:push|fetch|tag|config|branch|remote|ls-remote|gc|prune)(?![\w-])"
     r")(?![^>]*>)"
 )
 
+#: A command whose arguments are text and nothing it runs: a separator its quotes hold
+#: separates nothing (``grep -E 'a|b'``). Of ``sed`` and ``awk`` only programs that plainly
+#: print; every other command (``ssh h 'a && b'``, ``tmux ls \\; new-window x``, ``sed
+#: 's|a|b|e'``) is read as if the separator were a real one, which errs toward a write.
+_SED_PRINTS = (
+    r"(?:[\d,$ ]{0,40}[pdq]|s([|/#])[^'\\|/#\n]{0,400}\1[^'\\|/#\n]{0,400}\1[gpI\d]{0,9})"
+)
+_TEXT_ARGUMENTS = re.compile(
+    r"\s*(?:\w+=\S*\s+)*(?:"
+    r"(?:grep|egrep|fgrep|echo|printf|jq|cut|tr|test|\[|\[\[|gh|date)(?![\w./-])"
+    r"|rg(?![\w./-])(?![^\n]*--pre)"
+    r"|git(?![\w-])"  # one that only reads: anything else is no `_READS` or `_HARMLESS`
+    r"|sed(?:\s+-[nEr]+){0,3}\s+'" + _SED_PRINTS + r"(?:;\s?[\d,$ ]{0,40}[pdq]){0,99}'"
+    r"(?![^\n]*\s-)(?=\s|$)"
+    r"|awk(?![\w-])(?![^\n]*(?:\bgetline\b|\bsystem\b|>|\s-[^Fv\s]|(?<!\|)\|(?!\|)))"
+    r")"
+)
+
 #: What stands before the command a part runs: a loop's or a branch's keyword (``do
 #: ./fix.sh``), an arm of a ``case``, a runner (``env X=1``, ``timeout 60``) and an
 #: assignment, which alone runs nothing (``i=0``).
 _BEFORE = re.compile(
-    r"\s*(?:(?:then|else|elif|do|if|while|until|time|sudo|command)(?=\s|$)|!(?=\s)|[({]"
+    r"\s*(?:(?:then|else|elif|do|if|while|until|time|sudo|command)(?=\s|$)|!(?=\s)|\{|\((?!\()"
     r"|case\s[^\n]*?\sin(?=\s|$)|\(?[\w*?.-]+\)(?=\s+\S)"
     r"|env(?=\s|$)(?:\s+(?:-[uC]\s+\S+|-\S+|\w+=\S*))*"
-    r"|timeout(?:\s+(?:-[ks]\s+\S+|-\S+))*\s+[\d.]+[smhd]?(?=\s|$)"
+    r"|timeout(?:\s+(?:-[ks]\s+\S+|-(?![ks]\s)\S+))*\s+[\d.]+[smhd]?(?=\s|$)"
     r"|\w+\+?=(?:\"[^\"]*\"|'[^']*'|\\.|[^\s\"'\\])*(?=\s|$))\s*"
 )
 
@@ -359,6 +394,19 @@ _SUBSTITUTES = re.compile(r"\$\(|`|[<>]\(")
 #: A sum, and a whole innermost substitution with the command it runs.
 _SUM = re.compile(r"\$\(\([^()]*\)\)")
 _SUBSTITUTED = re.compile(r"[$<>]\(([^()]*)\)|`([^`]*)`")
+
+#: Where what stands in quotes is not told apart, or is run by something further on: quotes
+#: inside ``${...}``, a ``$(`` in single quotes, text piped into ``ssh`` or ``sed -f``, a
+#: program held in a variable (``awk "$P"``), a function that may be named ``grep``.
+_IN_DOUBT = re.compile(
+    r"\$\{[^{}\n]{0,400}['\"][^{}\n]{0,400}\}"
+    r"|'[^'\n]{0,400}?(?:\$\(|`)[^'\n]{0,400}'|\\\$\("
+    r"|\|\s*(?:(?:timeout\s+\S+|env|sudo|nohup)\s+)?(?:ssh\s|sed\s[^\n|;]{0,400}-\w*f)|\b(?:awk|sed)\s[^\n|;'$]{0,400}\$"
+    r"|\w\s*\(\)\s*[{(]"
+)
+
+#: Without the marks that quote.
+_NO_MARKS = str.maketrans("", "", "'\"\\")
 
 #: How deep :func:`may_write` follows substitutions; past it, what is left is judged whole.
 _MAX_NESTED = 8
@@ -373,10 +421,13 @@ def _unquoted(line: str) -> str | None:
     >>> _unquoted("echo 'a > b") is None
     True
     """
-    out, quote, escaped, prev = [], "", False, " "
-    for i, char in enumerate(line):
+    out, quote, escaped, prev, comment = [], "", False, " ", False
+    braces = 0  # `${x%% #*}` holds no comment
+    for char in line:
         held = True
-        if escaped:
+        if comment and char != "\n":
+            pass
+        elif escaped:
             escaped, char = False, "\\"
         elif char == "\\" and quote != "'":
             escaped = True
@@ -384,13 +435,33 @@ def _unquoted(line: str) -> str | None:
             quote = "" if char == quote[-1] else quote
         elif char in "'\"":
             quote = "$'" if char == "'" and prev == "$" else char
-        elif char == "#" and prev in " \t;&|(":
-            return "".join(out) + "\0" * (len(line) - i)
+        elif char == "#" and prev in " \t\n;&|(" and not braces:
+            comment = True
         else:
-            held = False
+            held = comment = False
+            if char == "{" and prev == "$":
+                braces += 1
+            elif char == "}" and braces:
+                braces -= 1
         out.append("\0" if held else char)
         prev = char
     return None if quote or escaped else "".join(out)
+
+
+def _without_comments(line: str, plain: str) -> str:
+    """``line``, as long as it was, with its comments blank, by its ``plain``.
+
+    >>> _without_comments("a '#' # b; c", _unquoted("a '#' # b; c"))
+    "a '#'       "
+    """
+    out, comment = [], False
+    for i, (char, mark) in enumerate(zip(line, plain, strict=True)):
+        if char == "\n" and mark == "\n":
+            comment = False
+        elif char == "#" and mark == "\0" and (i == 0 or plain[i - 1] in " \t\n;&|("):
+            comment = True
+        out.append(" " if comment else char)
+    return "".join(out)
 
 
 def _said_as_text(line: str, plain: str) -> str:
@@ -452,30 +523,69 @@ def may_write(line: str) -> bool:
     True
     >>> may_write("i=$((i+1)); s=$(gh pr view 3)"), may_write("env X=1 ./gen.sh")
     (False, True)
+    >>> may_write("grep -E 'a|b' log"), may_write("grep -E 'a|b' log | ./gen.sh")
+    (False, True)
     """
-    line = _QUIET.sub("", line)
-    if ">" in line and "awk" not in line and (plain := _unquoted(line)) is not None:
-        line = _said_as_text(line, plain)  # `rg 'a => b'`; awk writes to a quoted one
+    line = _NO_OUTPUT.sub("", _QUIET.sub("", line))
+    doubt = bool(_IN_DOUBT.search(line))
+    if doubt and _any_part_may_write(line):  # as it stands: a `$(` in quotes takes a
+        return True  # command after it away below
     for _ in range(_MAX_NESTED):
         if not _SUBSTITUTES.search(line):
             break
         line = _SUM.sub("0", line)
-        if any(may_write(m[1] or m[2] or "") for m in _SUBSTITUTED.finditer(line)):
-            return True
+        for m in _SUBSTITUTED.finditer(line):
+            held = m[1] or m[2] or ""
+            if may_write(held):
+                return True
+            # `$(tr -d ')'; ./gen)`: it was cut at a bracket in quotes
+            doubt = doubt or _unquoted(held) is None
         line = _SUBSTITUTED.sub("0", line)
-    for split in _SPLITS:
-        for part in split(line):
-            at = 0
-            while (before := _BEFORE.match(part, at)) and before.end() > at:
-                at = before.end()
-            part = part[at:]
-            if not part.strip(" \t;)}&") or part.lstrip().startswith("#"):
-                continue
-            known = _READS.match(part) or _RECORDS.match(part) or _HARMLESS.match(part)
-            if not known or _READ_THAT_WRITES.match(part):
-                return True
-            if any(may_write(held) for held in _SUBSTITUTES.split(part)[1:]):
-                return True
+    if ">" in line and "awk" not in line and (plain := _unquoted(line)) is not None:
+        line = _said_as_text(line, plain)  # `rg 'a => b'`; awk writes to a quoted one
+    # a quote that runs on, or a substitution left standing (it may hold quotes of its
+    # own): nothing says what is quoted, so a part of either way counts
+    plain = None if doubt or _SUBSTITUTES.search(line) else _unquoted(line)
+    if plain is None:
+        return _any_part_may_write(line)
+    line = _without_comments(line, plain)
+    return any(_judged_split(part) for part in _split_at(line, plain))
+
+
+def _judged_split(part: str) -> bool:
+    """:func:`_part_may_write` of a part split where nothing is quoted; and of each piece of
+    it, where its quotes hold a separator and it may run what they hold."""
+    part = _after_openers(part)
+    if _part_may_write(part):
+        return True
+    return not _TEXT_ARGUMENTS.match(part) and _any_part_may_write(part)
+
+
+def _any_part_may_write(text: str) -> bool:
+    """:func:`_part_may_write` of each part of ``text``, split either way."""
+    return any(_part_may_write(part) for split in _SPLITS for part in split(text))
+
+
+def _after_openers(part: str) -> str:
+    """``part`` from the command it runs on (:data:`_BEFORE`)."""
+    at = 0
+    while (before := _BEFORE.match(part, at)) and before.end() > at:
+        at = before.end()
+    return part[at:]
+
+
+def _part_may_write(part: str) -> bool:
+    # an assignment's value may hold a command too, and is dropped with the openers
+    if any(may_write(held) for held in _SUBSTITUTES.split(part)[1:]):
+        return True
+    part = _after_openers(part)
+    if not part.strip(" \t;)}&") or part.lstrip().startswith("#"):
+        return False
+    # `find . "-delete"`, `sort \\-o f`: an option is one however it is written
+    for said in {part, part.translate(_NO_MARKS)}:
+        known = _READS.match(said) or _RECORDS.match(said) or _HARMLESS.match(said)
+        if not known or _READ_INTO_A_FILE.match(said):
+            return True
     return False
 
 
@@ -506,6 +616,14 @@ _DETACHED = re.compile(
 #: never one that writes only its redirect (#663's second review).
 _READ_THAT_WRITES = re.compile(
     r"\s*(?:sort|uniq|tree|find)(?![\w-])|.*\s(?:-o|--output(?:=\S*)?|-fls|-fprint\w*)(?:\s|$)"
+)
+
+#: A read told to write a file: ``sort -o f``, ``uniq in out``, ``git diff --output=f``.
+_READ_INTO_A_FILE = re.compile(
+    r"\s*(?:(?:sort|tree)(?![\w-])[^\n]*\s['\"]?(?:-[^\s-]*o|--o)"
+    r"|uniq\s+(?:-\S+\s+)*(?:-|[^\s-]\S*)\s+\S"
+    r"|find(?![\w-])[^\n]*\s['\"]?-(?:fls|fprint)"
+    r"|git(?![\w-])[^\n]*\s['\"]?--out)"
 )
 
 #: Files a heredoc may write as text, not a script that runs later (#663's review: ``cat
@@ -554,8 +672,14 @@ def _quoted_at(line: str, at: int) -> bool:
     """Is position ``at`` of ``line`` inside quotes, as the shell reads them (a
     backslash escapes outside single quotes only)? Enough to tell a quoted ``<<`` from
     a heredoc."""
+    return next(itertools.islice(_quoted_from_start(line), at, None))
+
+
+def _quoted_from_start(line: str) -> Iterator[bool]:
+    """:func:`_quoted_at` of each position of ``line`` and of its end, in turn."""
     quote, escaped, prev = "", False, " "
-    for char in line[:at]:
+    for i, char in enumerate(line):
+        yield bool(quote) or escaped  # `\<<EOF` is no heredoc either
         if escaped:
             escaped, prev = False, "\\"  # an escaped character opens and ends nothing
             continue
@@ -568,9 +692,11 @@ def _quoted_at(line: str, at: int) -> bool:
         elif char in "'\"":
             quote = char
         elif char == "#" and prev in " \t;&|(":
-            return True  # a comment: nothing after it opens a heredoc
+            # a comment: nothing after it opens a heredoc
+            yield from itertools.repeat(True, len(line) - i)
+            return
         prev = char
-    return bool(quote) or escaped  # `\<<EOF` is no heredoc either
+    yield bool(quote) or escaped
 
 
 def _data_heredoc(line: str, opener: re.Match) -> bool:
@@ -615,10 +741,13 @@ def _joined(word: str, cwd: str) -> str:
 _QUIET = re.compile(r"\d?>{1,2}\s*(?:&\d|/dev/null)")
 
 #: A redirect to a file, as :data:`WRITE_VERB` reads one, with its target.
-_REDIRECT = re.compile(r"(?<![<>&\d])>{1,2}\s*([^\s&>;|()]+)")
+_REDIRECT = re.compile(r"(?<![<>&\d])>{1,2}\s*([^\s&<>;|()]+)")
 
 #: Any redirect to a file, ``&> out`` and ``2> err`` too.
-_TO_A_FILE = re.compile(r"(?<![<>])(?:&|\d+)?>{1,2}\|?\s*([^\s&>;|()]+)")
+_TO_A_FILE = re.compile(r"(?<![<>])(?:&|(?<!\d)\d{1,3})?>{1,2}\|?\s*([^\s&<>;|()]+)")
+
+#: What sends a download nowhere.
+_NO_OUTPUT = re.compile(r"\s(?:-[sSLfkIv]*o|--output)[ =]?/dev/null(?![\w./-])")
 
 #: A hold stated in a pull request (thorwhalen/my_skills#224): a body line ``Held: <why>``,
 #: or a title opening ``HELD``, ``Held:`` or ``[Held]``.
@@ -760,10 +889,9 @@ def _is_dir(path: str) -> bool:
 _SPLITS: tuple[Callable[[str], list[str]], ...] = (split_parts, _PARTS.split)
 
 
-#: What stands before a heredoc although the line is inside double quotes there (``"$(cat
-#: <<EOF``), and before two angle brackets that shift a number (``$((1<<20))``).
-_RUN_IN_QUOTES = re.compile(r"\$\(\s*[\w-]+[^()'\"]*$")
-_IN_SUM = re.compile(r"\(\([^()]*$")
+#: What stands before a heredoc although the line is inside double quotes there: ``"$(cat
+#: <<EOF``.
+_RUNS_IN_QUOTES = re.compile(r"\$\(\s*[\w-]+[^()'\"]*")
 
 
 def _held_lines(lines: Sequence[str]) -> list[tuple[int, str] | None]:
@@ -837,13 +965,30 @@ def _open_quote(line: str) -> str:
 
 def _heredoc_ends(line: str) -> Iterable[tuple[str, bool]]:
     """Each heredoc ``line`` opens: the word that ends it, and whether tabs may precede."""
-    for opener in _HEREDOC.finditer(line):
-        before = line[: opener.start()]
-        if _IN_SUM.search(before):
-            continue
-        if _quoted_at(line, opener.start()) and not _RUN_IN_QUOTES.search(before):
+    openers = list(_HEREDOC.finditer(line))
+    quoted = list(_quoted_from_start(line)) if openers else []
+    for opener in openers:
+        at = opener.start()
+        paren = max(line.rfind(c, 0, at) for c in "()")
+        if paren > 0 and line[paren - 1 : paren + 1] == "((":
+            continue  # `$((1<<20))` shifts a number
+        if quoted[at] and not _RUNS_IN_QUOTES.fullmatch(line, max(paren - 1, 0), at):
             continue
         yield opener.group(2), opener[0].startswith("<<-")
+
+
+def _leaves_a_command_open(line: str) -> bool:
+    """Does ``line`` end inside a substitution, so that the next lines run
+    (``x="$(cd docs``)?"""
+    for _ in range(_MAX_NESTED):
+        line = _SUM.sub("0", line)
+        held = [m[1] or m[2] or "" for m in _SUBSTITUTED.finditer(line)]
+        if any(_unquoted(text) is None for text in held):
+            return True  # cut at a bracket in quotes: it may go on
+        if not held:
+            break
+        line = _SUBSTITUTED.sub("0", line)
+    return bool(_SUBSTITUTES.search(line))
 
 
 def _only_says(line: str) -> bool:
@@ -852,12 +997,18 @@ def _only_says(line: str) -> bool:
 
     >>> _only_says("cat > do.sh <<EOF"), _only_says("bash <<EOF")
     (True, False)
+    >>> _only_says('gh pr create --body "Two'), _only_says('echo "$(ls')
+    (True, False)
     """
     opener = _HEREDOC.search(line)
     if opener and "|" not in line[opener.end() :]:
         head = re.split(r"&&|[|;]", line[: opener.start()])[-1]
         if _TEXT_HEREDOC.match(head):
             return True
+    if _IN_DOUBT.search(line) or (
+        not any(_heredoc_ends(line)) and _leaves_a_command_open(line)
+    ):
+        return False
     return not may_write(line)
 
 
@@ -964,6 +1115,13 @@ class Command:
         return self._parts[split]
 
     @functools.cached_property
+    def _after_quote(self) -> list[str]:
+        """For a line that starts in a quote it was not taken as the text of
+        (:attr:`_held`), what comes after that quote; else ``""``."""
+        found = zip(_held_lines(self.lines), self._held)
+        return [held[1] if held and not text else "" for held, text in found]
+
+    @functools.cached_property
     def _held(self) -> list[tuple[int, str] | None]:
         """:func:`_held_lines`, only for what holds text: a script's lines run."""
         lines = self.lines
@@ -989,7 +1147,11 @@ class Command:
         for k, (line, here, joined) in enumerate(self.line_cwds):
             runs = held[1] if (held := self._held[k]) else line
             out.append((line, here, joined, runs))
-            out += [(line, h, h, runs) for h in moved.get(k, ()) if h != here]
+            others = [h for h in moved.get(k, ()) if h != here]
+            out += [(line, h, h, runs) for h in others]
+            if after := self._after_quote[k]:  # as if it began in the quote, too
+                out.append((line, here, joined, after))
+                out += [(line, h, h, after) for h in others]
         return out
 
     def _part_cwds(self, split: Callable[[str], list[str]]):
@@ -1510,6 +1672,7 @@ def _stamp(value) -> float:
 def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
     """The session's own acts, read from its tool *calls* in these transcripts (the main
     one and its subagents'). Raises ``OSError`` when the first cannot be read."""
+    _is_dir.cache_clear()  # what was not there at the last read may be now
     written: set[str] = set()
     lines: dict[str, tuple[frozenset, frozenset] | None] = {}
     commands: list[Command] = []
