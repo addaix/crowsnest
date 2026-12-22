@@ -37,6 +37,7 @@ and ``store=`` (a ``MutableMapping`` by session id, by default one JSON file eac
 
 from __future__ import annotations
 
+import contextlib
 import re
 import time
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
@@ -86,16 +87,17 @@ _NO_WAIT = re.compile(
     re.IGNORECASE,
 )
 
-#: What opens a list item (its indent is group 1), and a ticked one, which is done.
-_ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
+#: What opens a list item, and a ticked one, which is done.
+_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 _TICKED = re.compile(r"^\[[xX]\]\s")
 
 
 def _asking(text: str) -> list[str]:
     """The lines of an ``open questions`` field that ask something, bullets off.
 
-    A line that asks nothing speaks for the list under it as well, when it is a paragraph
-    or ends in a colon: ``none for you. Follow-ups filed:`` and then three issues.
+    A paragraph that asks nothing ends the field's asks: what follows it is its list, or the
+    ledger's free text, which often names the session's own issue. A list item that asks
+    nothing speaks for what is indented under it.
 
     >>> _asking('none for you.\\nFollow-ups filed:\\n- tidy o/r#1\\n- flaky o/r#2')
     []
@@ -103,19 +105,20 @@ def _asking(text: str) -> list[str]:
     ['squash o/r#1?', 'Also: approve o/r#3']
     """
     asking: list[str] = []
-    silenced: int | None = None  # list items indented deeper than this ask nothing
-    for raw in text.splitlines():
+    silenced: int | None = None  # lines indented deeper than this ask nothing
+    for raw in text.expandtabs(4).splitlines():
         if not raw.strip():
             continue
         item = _ITEM.match(raw)
-        depth = len(item[1]) if item else -1
+        depth = len(raw) - len(raw.lstrip())
         line = (raw[item.end() :] if item else raw).strip()
         if silenced is not None and depth > silenced:
             continue
         silenced = None
         if _NO_WAIT.match(line) or _TICKED.match(line):
-            if item is None or line.endswith(":"):
-                silenced = depth
+            if item is None:
+                break
+            silenced = depth
             continue
         asking.append(line)
     return asking
@@ -247,7 +250,8 @@ def _prune(store: MutableMapping[str, dict], *, live: set[str], now: float) -> N
         doc = store.get(key)
         at = _epoch(doc.get("at")) if isinstance(doc, Mapping) else None
         if at is None or now - at > KEEP_DAYS * 86400:
-            store.pop(key, None)
+            with contextlib.suppress(KeyError):  # gone, or it cannot be deleted
+                del store[key]
 
 
 def tick(

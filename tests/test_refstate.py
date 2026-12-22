@@ -215,3 +215,20 @@ def test_publish_refs_is_a_yes_or_no_in_the_config_file(tmp_path):
     cfg.write_text('[publish]\nrefs = "yes"\n')
     with pytest.raises(ValueError, match="refs must be true or false"):
         publish_settings(path=cfg)
+
+
+def test_a_repository_that_failed_lately_waits_behind_one_asked_longer_ago():
+    asked = []
+    store = {
+        "o/failed": {"failed_at": "2026-09-22T10:00:00Z", "failure": "404"},
+        "o/older": {"fetched_at": "2026-09-22T09:00:00Z", "items": {}},
+    }
+    refstate.refresh(
+        ["o/failed", "o/older"],
+        store=store,
+        fetch=lambda owner, repo: asked.append(repo) or {},
+        now=datetime(2026, 9, 22, 12, 0, tzinfo=timezone.utc),
+        limit=1,
+        wait_after_failure=True,
+    )
+    assert asked == ["older"]

@@ -365,6 +365,56 @@ def test_the_default_checks_keep_a_message_from_a_session_that_cannot_take_it(tm
     assert "busy" in afterclose.not_now(dataclasses.replace(s, status="busy"))
 
 
+@pytest.mark.parametrize(
+    "questions",
+    [
+        "none\n\nDispatched for o/r#1 (its Done when is the acceptance).",
+        "none\nbranch: fix/x (PR o/r#1)",
+        "**Follow-ups:**\n- tidy o/r#1",
+        "Follow-ups:\n\u2022 tidy o/r#1",
+        "- none for you\n- Follow-ups filed\n  - o/r#1 tidy",
+        "- Follow-ups filed, all small:\n  o/r#1, o/r#2",
+        "- [x] keys\n  - o/r#1",
+        " - done, see\n\t- o/r#1",
+    ],
+)
+def test_what_comes_under_a_line_that_asks_nothing_is_no_wait(questions):
+    assert afterclose._asking(questions) == []
+    w = World(questions=questions)
+    assert w.tick()["waiting"] == []
+
+
+def test_a_close_told_long_ago_is_not_repeated_while_its_line_stands():
+    w = World()
+    w.closed_at = "2026-11-01T00:00:00Z"  # more than KEEP_DAYS before NOW
+    for state in ("open", "closed", "open", "closed"):  # an older listing in between
+        w.states[ONE] = state
+        w.tick()
+    assert len(w.sent) == 1
+
+
+def test_a_stored_document_that_cannot_be_deleted_does_not_stop_the_run():
+    class Stuck(dict):
+        def __delitem__(self, key):
+            raise KeyError(key)
+
+    w = World()
+    w.store = Stuck(gone={"at": "2026-01-01T00:00:00Z"})
+    assert w.tick()["waiting"] and "gone" in w.store
+
+
+def test_the_tool_does_not_ask_again_at_once_about_a_repository_that_failed(one_waiting):
+    asked, refs = [], {}
+
+    def fetch(owner, repo):
+        asked.append(repo)
+        raise OSError("offline")
+
+    for _ in range(2):
+        assert "o/r" in tools.after_close(fetch=fetch, ref_store=refs)["refresh"]["failed"]
+    assert asked == ["r"]
+
+
 def test_the_tool_reads_the_real_ledger_and_the_refstate_store():
     update_ledger("worker", state="idle", open_questions="squash o/r#1?")
     record_session("worker", "sid-101", home="main")
@@ -429,13 +479,17 @@ def test_two_runs_at_once_tell_once(one_waiting):
     pytest.importorskip("fcntl", reason="the lock is flock's: elsewhere runs are unheld")
     refs, sent, state = {}, [], {"1": {"state": "open", "title": "", "closed_at": ""}}
 
-    def tell(session, text):
+    def not_now(session):  # asked between reading what was told and recording it
         time.sleep(0.05)
-        sent.append(text)
+        return ""
 
     def run(_=None):
         return tools.after_close(
-            tell_them=True, fetch=lambda o, r: dict(state), ref_store=refs, tell=tell
+            tell_them=True,
+            fetch=lambda o, r: dict(state),
+            ref_store=refs,
+            not_now=not_now,
+            tell=lambda session, text: sent.append(text),
         )
 
     run()
