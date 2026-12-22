@@ -86,13 +86,13 @@ that is missing one must still produce an event:
 
 ### Functions
 
-| [`append_event`](#crowsnest.hook.append_event)(record, \*[, events_path, max_bytes])   | Append one JSON line to the event log, rotating it first if it has outgrown `max_bytes`.                                                                     |
-|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`events_path`](#crowsnest.hook.events_path)([path])                                  | The event log: `path` when given, else `<data dir>/events.jsonl`.                                                                                            |
-| [`handle`](#crowsnest.hook.handle)(event, payload, \*[, home, ...])              | Record one hook event: an event line always, a ledger update on `stop`.                                                                                      |
-| [`log_failure`](#crowsnest.hook.log_failure)(message, \*[, path])                     | The public name of `_log()`, for the other modules that swallow an error the same way (the switchboard, the courier): one line in `hook.log`, never a raise. |
-| [`log_path`](#crowsnest.hook.log_path)([path])                                     | The hook's own error log: `path` when given, else `<data dir>/hook.log`.                                                                                     |
-| [`rotate`](#crowsnest.hook.rotate)(path, \*[, max_bytes])                        | Rename an oversized log out of the way; return where it went, or `None`.                                                                                     |
+| [`append_event`](#crowsnest.hook.append_event)(record, \*[, events_path, ...])   | Append one JSON line to the event log, rotating it first if it has outgrown `max_bytes`.                                                                     |
+|-------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`events_path`](#crowsnest.hook.events_path)([path])                            | The event log: `path` when given, else `<data dir>/events.jsonl`.                                                                                            |
+| [`handle`](#crowsnest.hook.handle)(event, payload, \*[, home, ...])        | Record one hook event: an event line always, a ledger update on `stop`.                                                                                      |
+| [`log_failure`](#crowsnest.hook.log_failure)(message, \*[, path])               | The public name of `_log()`, for the other modules that swallow an error the same way (the switchboard, the courier): one line in `hook.log`, never a raise. |
+| [`log_path`](#crowsnest.hook.log_path)([path])                               | The hook's own error log: `path` when given, else `<data dir>/hook.log`.                                                                                     |
+| [`rotate`](#crowsnest.hook.rotate)(path, \*[, max_bytes])                  | Rename an oversized log out of the way; return where it went, or `None`.                                                                                     |
 
 ### crowsnest.hook.DETAIL_LIMIT *= 400*
 
@@ -120,15 +120,19 @@ When the event log passes this, it is renamed with the time and a new one is sta
 
 The same, for the error log, which should never come near it.
 
-### crowsnest.hook.append_event(record, `*`, events_path=None, max_bytes=4194304)
+### crowsnest.hook.append_event(record, `*`, events_path=None, max_bytes=4194304, cloudevents=None)
 
 Append one JSON line to the event log, rotating it first if it has outgrown `max_bytes`.
 
 Through `dol.atomic.LockedAppender` (#341): one `O_APPEND` write under the log’s
 lock, so concurrent writers never interleave; a line torn by a crash or a full disk is
 completed with its line end before this one, so it cannot swallow it; and the rotation
-rename is taken under the same lock, which the appender follows to the new file. The
-format and every reader are unchanged.
+rename is taken under the same lock, which the appender follows to the new file.
+
+`record` is flat, whatever is written: `cloudevents` (default `[event_log]
+cloudevents`, off) writes it in that envelope, which every reader here opens
+([`crowsnest.cloudevent`](crowsnest.cloudevent.html.md#module-crowsnest.cloudevent), #180). `id` and `origin` are the envelope’s names
+when it is read: a record has no such keys of its own.
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)

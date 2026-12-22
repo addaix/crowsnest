@@ -81,6 +81,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.cards.html">crowsnest.cards</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.changeset.html">crowsnest.changeset</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cloudevent.html">crowsnest.cloudevent</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.configget.html">crowsnest.configget</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.configset.html">crowsnest.configset</a></li>
@@ -326,7 +327,7 @@ which kind of wanting it is.</p></li>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.hook.append_event" title="crowsnest.hook.append_event"><code class="xref py py-obj docutils literal notranslate"><span class="pre">append_event</span></code></a>(record, *[, events_path, max_bytes])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.hook.append_event" title="crowsnest.hook.append_event"><code class="xref py py-obj docutils literal notranslate"><span class="pre">append_event</span></code></a>(record, *[, events_path, ...])</p></td>
 <td><p>Append one JSON line to the event log, rotating it first if it has outgrown <code class="docutils literal notranslate"><span class="pre">max_bytes</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.hook.events_path" title="crowsnest.hook.events_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">events_path</span></code></a>([path])</p></td>
@@ -387,13 +388,16 @@ an event line – a new hook wired up by a hopeful user costs nothing and breaks
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.hook.append_event">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.hook.</span></span><span class="sig-name descname"><span class="pre">append_event</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">record</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">events_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_bytes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">4194304</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/hook.html#append_event"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.hook.append_event" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.hook.</span></span><span class="sig-name descname"><span class="pre">append_event</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">record</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">events_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_bytes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">4194304</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cloudevents</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/hook.html#append_event"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.hook.append_event" title="Link to this definition">#</a></dt>
 <dd><p>Append one JSON line to the event log, rotating it first if it has outgrown <code class="docutils literal notranslate"><span class="pre">max_bytes</span></code>.</p>
 <p>Through <code class="xref py py-class docutils literal notranslate"><span class="pre">dol.atomic.LockedAppender</span></code> (#341): one <code class="docutils literal notranslate"><span class="pre">O_APPEND</span></code> write under the log’s
 lock, so concurrent writers never interleave; a line torn by a crash or a full disk is
 completed with its line end before this one, so it cannot swallow it; and the rotation
-rename is taken under the same lock, which the appender follows to the new file. The
-format and every reader are unchanged.</p>
+rename is taken under the same lock, which the appender follows to the new file.</p>
+<p><code class="docutils literal notranslate"><span class="pre">record</span></code> is flat, whatever is written: <code class="docutils literal notranslate"><span class="pre">cloudevents</span></code> (default <code class="docutils literal notranslate"><span class="pre">[event_log]</span>
+<span class="pre">cloudevents</span></code>, off) writes it in that envelope, which every reader here opens
+(<a class="reference internal" href="crowsnest.cloudevent.html#module-crowsnest.cloudevent" title="crowsnest.cloudevent"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.cloudevent</span></code></a>, #180). <code class="docutils literal notranslate"><span class="pre">id</span></code> and <code class="docutils literal notranslate"><span class="pre">origin</span></code> are the envelope’s names
+when it is read: a record has no such keys of its own.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></span></p>
@@ -512,7 +516,7 @@ again at the beginning of the new file, which is what
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=577422b3"></script>
+      <script src="../_static/documentation_options.js?v=9cfdb27e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -28,9 +28,11 @@ by who writes them ([`EVENTS`](#crowsnest.eventlog.EVENTS)):
   delivered, with `from` and the target in `name`.
 
 A reader must ignore an event it does not know: new ones are added, never renamed.
-`at` is always when the line was written, so the file is in time order. Writers put no
-id on a line: it is never rewritten, so its own bytes identify it, and [`read()`](#crowsnest.eventlog.read)
-gives each record that hash as `id` ([`line_id()`](#crowsnest.eventlog.line_id)).
+`at` is always when the line was written, so the file is in time order. A flat line has no
+id: it is never rewritten, so its own bytes identify it, and [`read()`](#crowsnest.eventlog.read) gives each record
+that hash as `id` ([`line_id()`](#crowsnest.eventlog.line_id)). With `[event_log] cloudevents = true` a line is a
+CloudEvent with an id of its own, which [`read()`](#crowsnest.eventlog.read) opens into the same flat record
+([`crowsnest.cloudevent`](crowsnest.cloudevent.html.md#module-crowsnest.cloudevent)); one file may hold both.
 
 ```pycon
 >>> import os, tempfile

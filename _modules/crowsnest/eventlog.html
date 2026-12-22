@@ -78,6 +78,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cards.html">crowsnest.cards</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.changeset.html">crowsnest.changeset</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cloudevent.html">crowsnest.cloudevent</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.config.html">crowsnest.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.configget.html">crowsnest.configget</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.configset.html">crowsnest.configset</a></li>
@@ -236,440 +237,444 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="26"><span class="sd">  delivered, with ``from`` and the target in ``name``.</span>
 </span><span data-line="27">
 </span><span data-line="28"><span class="sd">A reader must ignore an event it does not know: new ones are added, never renamed.</span>
-</span><span data-line="29"><span class="sd">``at`` is always when the line was written, so the file is in time order. Writers put no</span>
-</span><span data-line="30"><span class="sd">id on a line: it is never rewritten, so its own bytes identify it, and :func:`read`</span>
-</span><span data-line="31"><span class="sd">gives each record that hash as ``id`` (:func:`line_id`).</span>
-</span><span data-line="32">
-</span><span data-line="33"><span class="sd">&gt;&gt;&gt; import os, tempfile</span>
-</span><span data-line="34"><span class="sd">&gt;&gt;&gt; where = tempfile.mkdtemp()</span>
-</span><span data-line="35"><span class="sd">&gt;&gt;&gt; path = os.path.join(where, 'events.jsonl')</span>
-</span><span data-line="36"><span class="sd">&gt;&gt;&gt; _ = open(path, 'w').write(</span>
-</span><span data-line="37"><span class="sd">...     '{"event": "stop", "at": "2026-11-20T10:00:00+00:00", "name": "a", "detail": "done"}\\n'</span>
-</span><span data-line="38"><span class="sd">...     'not json\\n'</span>
-</span><span data-line="39"><span class="sd">...     '{"event": "message", "at": "2026-11-20T10:05:00+00:00", "name": "b", "from": "a"}\\n')</span>
-</span><span data-line="40"><span class="sd">&gt;&gt;&gt; [e['event'] for e in read(events_path=path)]</span>
-</span><span data-line="41"><span class="sd">['stop', 'message']</span>
-</span><span data-line="42"><span class="sd">&gt;&gt;&gt; [e['name'] for e in read(events_path=path, sessions=['b'])]</span>
-</span><span data-line="43"><span class="sd">['b']</span>
-</span><span data-line="44"><span class="sd">"""</span>
-</span><span data-line="45">
-</span><span data-line="46"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="29"><span class="sd">``at`` is always when the line was written, so the file is in time order. A flat line has no</span>
+</span><span data-line="30"><span class="sd">id: it is never rewritten, so its own bytes identify it, and :func:`read` gives each record</span>
+</span><span data-line="31"><span class="sd">that hash as ``id`` (:func:`line_id`). With ``[event_log] cloudevents = true`` a line is a</span>
+</span><span data-line="32"><span class="sd">CloudEvent with an id of its own, which :func:`read` opens into the same flat record</span>
+</span><span data-line="33"><span class="sd">(:mod:`crowsnest.cloudevent`); one file may hold both.</span>
+</span><span data-line="34">
+</span><span data-line="35"><span class="sd">&gt;&gt;&gt; import os, tempfile</span>
+</span><span data-line="36"><span class="sd">&gt;&gt;&gt; where = tempfile.mkdtemp()</span>
+</span><span data-line="37"><span class="sd">&gt;&gt;&gt; path = os.path.join(where, 'events.jsonl')</span>
+</span><span data-line="38"><span class="sd">&gt;&gt;&gt; _ = open(path, 'w').write(</span>
+</span><span data-line="39"><span class="sd">...     '{"event": "stop", "at": "2026-11-20T10:00:00+00:00", "name": "a", "detail": "done"}\\n'</span>
+</span><span data-line="40"><span class="sd">...     'not json\\n'</span>
+</span><span data-line="41"><span class="sd">...     '{"event": "message", "at": "2026-11-20T10:05:00+00:00", "name": "b", "from": "a"}\\n')</span>
+</span><span data-line="42"><span class="sd">&gt;&gt;&gt; [e['event'] for e in read(events_path=path)]</span>
+</span><span data-line="43"><span class="sd">['stop', 'message']</span>
+</span><span data-line="44"><span class="sd">&gt;&gt;&gt; [e['name'] for e in read(events_path=path, sessions=['b'])]</span>
+</span><span data-line="45"><span class="sd">['b']</span>
+</span><span data-line="46"><span class="sd">"""</span>
 </span><span data-line="47">
-</span><span data-line="48"><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
-</span><span data-line="49"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-</span><span data-line="50"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-</span><span data-line="51"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-</span><span data-line="52"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span>
-</span><span data-line="53"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">fields</span>
-</span><span data-line="54"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
-</span><span data-line="55"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span data-line="56">
-</span><span data-line="57"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">append_event</span>
-</span><span data-line="58"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">events_path</span> <span class="k">as</span> <span class="n">_events_path</span>
-</span><span data-line="59"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">LiveSession</span>
-</span><span data-line="60">
-</span><span data-line="61"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="62">    <span class="s2">"EVENTS"</span><span class="p">,</span>
-</span><span data-line="63">    <span class="s2">"REGISTRY_EVENTS"</span><span class="p">,</span>
-</span><span data-line="64">    <span class="s2">"files"</span><span class="p">,</span>
-</span><span data-line="65">    <span class="s2">"line"</span><span class="p">,</span>
-</span><span data-line="66">    <span class="s2">"line_id"</span><span class="p">,</span>
-</span><span data-line="67">    <span class="s2">"read"</span><span class="p">,</span>
-</span><span data-line="68">    <span class="s2">"record_changes"</span><span class="p">,</span>
-</span><span data-line="69">    <span class="s2">"since_of"</span><span class="p">,</span>
-</span><span data-line="70"><span class="p">]</span>
-</span><span data-line="71">
-</span><span data-line="72"><span class="c1">#: Every event the log holds today, by writer. Documentation, not a filter: :func:`read`</span>
-</span><span data-line="73"><span class="c1">#: passes any event through, so a writer added later is read without a change here.</span>
-</span><span data-line="74"><span class="n">EVENTS</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="75">    <span class="s2">"hook"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"stop"</span><span class="p">,</span> <span class="s2">"notification"</span><span class="p">,</span> <span class="s2">"ask"</span><span class="p">),</span>
-</span><span data-line="76">    <span class="s2">"courier"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"intent"</span><span class="p">,</span> <span class="s2">"page_stale"</span><span class="p">,</span> <span class="s2">"page_fresh"</span><span class="p">),</span>
-</span><span data-line="77">    <span class="s2">"registry"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"started"</span><span class="p">,</span> <span class="s2">"exited"</span><span class="p">,</span> <span class="s2">"busy"</span><span class="p">,</span> <span class="s2">"idle"</span><span class="p">,</span> <span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">),</span>
-</span><span data-line="78">    <span class="s2">"switchboard"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"message"</span><span class="p">,),</span>
-</span><span data-line="79"><span class="p">}</span>
-</span><span data-line="80">
-</span><span data-line="81"><span class="c1">#: The registry's changes, as :func:`crowsnest.watch.diff` names them (``shell`` is</span>
-</span><span data-line="82"><span class="c1">#: folded into ``busy`` there, so it never appears).</span>
-</span><span data-line="83"><span class="n">REGISTRY_EVENTS</span> <span class="o">=</span> <span class="n">EVENTS</span><span class="p">[</span><span class="s2">"registry"</span><span class="p">]</span>
-</span><span data-line="84">
-</span><span data-line="85"><span class="c1">#: The file :func:`record_changes` keeps the last registry snapshot in, under the data dir.</span>
-</span><span data-line="86"><span class="n">STATE_FILENAME</span> <span class="o">=</span> <span class="s2">"eventlog-registry.json"</span>
+</span><span data-line="48"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="49">
+</span><span data-line="50"><span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+</span><span data-line="51"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span data-line="52"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+</span><span data-line="53"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+</span><span data-line="54"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span>
+</span><span data-line="55"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">asdict</span><span class="p">,</span> <span class="n">fields</span>
+</span><span data-line="56"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
+</span><span data-line="57"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="58">
+</span><span data-line="59"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.cloudevent</span><span class="w"> </span><span class="kn">import</span> <span class="n">unwrap</span>
+</span><span data-line="60"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">append_event</span>
+</span><span data-line="61"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">events_path</span> <span class="k">as</span> <span class="n">_events_path</span>
+</span><span data-line="62"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">LiveSession</span>
+</span><span data-line="63">
+</span><span data-line="64"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="65">    <span class="s2">"EVENTS"</span><span class="p">,</span>
+</span><span data-line="66">    <span class="s2">"REGISTRY_EVENTS"</span><span class="p">,</span>
+</span><span data-line="67">    <span class="s2">"files"</span><span class="p">,</span>
+</span><span data-line="68">    <span class="s2">"line"</span><span class="p">,</span>
+</span><span data-line="69">    <span class="s2">"line_id"</span><span class="p">,</span>
+</span><span data-line="70">    <span class="s2">"read"</span><span class="p">,</span>
+</span><span data-line="71">    <span class="s2">"record_changes"</span><span class="p">,</span>
+</span><span data-line="72">    <span class="s2">"since_of"</span><span class="p">,</span>
+</span><span data-line="73"><span class="p">]</span>
+</span><span data-line="74">
+</span><span data-line="75"><span class="c1">#: Every event the log holds today, by writer. Documentation, not a filter: :func:`read`</span>
+</span><span data-line="76"><span class="c1">#: passes any event through, so a writer added later is read without a change here.</span>
+</span><span data-line="77"><span class="n">EVENTS</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="78">    <span class="s2">"hook"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"stop"</span><span class="p">,</span> <span class="s2">"notification"</span><span class="p">,</span> <span class="s2">"ask"</span><span class="p">),</span>
+</span><span data-line="79">    <span class="s2">"courier"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"intent"</span><span class="p">,</span> <span class="s2">"page_stale"</span><span class="p">,</span> <span class="s2">"page_fresh"</span><span class="p">),</span>
+</span><span data-line="80">    <span class="s2">"registry"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"started"</span><span class="p">,</span> <span class="s2">"exited"</span><span class="p">,</span> <span class="s2">"busy"</span><span class="p">,</span> <span class="s2">"idle"</span><span class="p">,</span> <span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">),</span>
+</span><span data-line="81">    <span class="s2">"switchboard"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"message"</span><span class="p">,),</span>
+</span><span data-line="82"><span class="p">}</span>
+</span><span data-line="83">
+</span><span data-line="84"><span class="c1">#: The registry's changes, as :func:`crowsnest.watch.diff` names them (``shell`` is</span>
+</span><span data-line="85"><span class="c1">#: folded into ``busy`` there, so it never appears).</span>
+</span><span data-line="86"><span class="n">REGISTRY_EVENTS</span> <span class="o">=</span> <span class="n">EVENTS</span><span class="p">[</span><span class="s2">"registry"</span><span class="p">]</span>
 </span><span data-line="87">
-</span><span data-line="88"><span class="n">_SPAN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*(\d+(?:\.\d+)?)\s*([smhdw])\s*$"</span><span class="p">)</span>
-</span><span data-line="89"><span class="n">_UNITS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"s"</span><span class="p">:</span> <span class="s2">"seconds"</span><span class="p">,</span> <span class="s2">"m"</span><span class="p">:</span> <span class="s2">"minutes"</span><span class="p">,</span> <span class="s2">"h"</span><span class="p">:</span> <span class="s2">"hours"</span><span class="p">,</span> <span class="s2">"d"</span><span class="p">:</span> <span class="s2">"days"</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">:</span> <span class="s2">"weeks"</span><span class="p">}</span>
+</span><span data-line="88"><span class="c1">#: The file :func:`record_changes` keeps the last registry snapshot in, under the data dir.</span>
+</span><span data-line="89"><span class="n">STATE_FILENAME</span> <span class="o">=</span> <span class="s2">"eventlog-registry.json"</span>
 </span><span data-line="90">
-</span><span data-line="91">
+</span><span data-line="91"><span class="n">_SPAN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s*(\d+(?:\.\d+)?)\s*([smhdw])\s*$"</span><span class="p">)</span>
+</span><span data-line="92"><span class="n">_UNITS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"s"</span><span class="p">:</span> <span class="s2">"seconds"</span><span class="p">,</span> <span class="s2">"m"</span><span class="p">:</span> <span class="s2">"minutes"</span><span class="p">,</span> <span class="s2">"h"</span><span class="p">:</span> <span class="s2">"hours"</span><span class="p">,</span> <span class="s2">"d"</span><span class="p">:</span> <span class="s2">"days"</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">:</span> <span class="s2">"weeks"</span><span class="p">}</span>
+</span><span data-line="93">
+</span><span data-line="94">
 <div class="viewcode-block" id="files">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.eventlog.html#crowsnest.eventlog.files">[docs]</a>
-</span><span data-line="92"><span class="k">def</span><span class="w"> </span><span class="nf">files</span><span class="p">(</span><span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
-</span><span data-line="93"><span class="w">    </span><span class="sd">"""The log's files, oldest first: the retired ones by their time, then the current one.</span>
-</span><span data-line="94">
-</span><span data-line="95"><span class="sd">    &gt;&gt;&gt; files('/nonexistent-dir-for-doctest/events.jsonl')</span>
-</span><span data-line="96"><span class="sd">    []</span>
-</span><span data-line="97"><span class="sd">    """</span>
-</span><span data-line="98">    <span class="n">current</span> <span class="o">=</span> <span class="n">_events_path</span><span class="p">(</span><span class="n">events_path</span><span class="p">)</span>
-</span><span data-line="99">    <span class="n">folder</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">parent</span>
-</span><span data-line="100">    <span class="k">if</span> <span class="ow">not</span> <span class="n">folder</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-</span><span data-line="101">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="102">    <span class="c1"># The names crowsnest.hook.rotate gives a retired file: stem, time, a tie-breaker.</span>
-</span><span data-line="103">    <span class="n">rotated</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-</span><span data-line="104">        <span class="sa">rf</span><span class="s2">"^</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">current</span><span class="o">.</span><span class="n">stem</span><span class="p">)</span><span class="si">}</span><span class="s2">-\d</span><span class="se">{{</span><span class="s2">8</span><span class="se">}}</span><span class="s2">T\d</span><span class="se">{{</span><span class="s2">6</span><span class="se">}}</span><span class="s2">(?:-\d+)?</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">current</span><span class="o">.</span><span class="n">suffix</span><span class="p">)</span><span class="si">}</span><span class="s2">$"</span>
-</span><span data-line="105">    <span class="p">)</span>
-</span><span data-line="106">    <span class="n">retired</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="107">    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">folder</span><span class="o">.</span><span class="n">iterdir</span><span class="p">():</span>
-</span><span data-line="108">        <span class="k">if</span> <span class="n">rotated</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">):</span>
-</span><span data-line="109">            <span class="k">try</span><span class="p">:</span>
-</span><span data-line="110">                <span class="n">retired</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">p</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span><span class="p">,</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">p</span><span class="p">))</span>
-</span><span data-line="111">            <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="112">                <span class="k">continue</span>
-</span><span data-line="113">    <span class="c1"># By when each was retired (its last write), not by name: rotate's stamp is local</span>
-</span><span data-line="114">    <span class="c1"># time, and a tie-breaker suffix sorts before the plain name.</span>
-</span><span data-line="115">    <span class="n">retired</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="o">*</span><span class="n">_</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">retired</span><span class="p">)]</span>
-</span><span data-line="116">    <span class="k">return</span> <span class="p">[</span><span class="o">*</span><span class="n">retired</span><span class="p">,</span> <span class="o">*</span><span class="p">([</span><span class="n">current</span><span class="p">]</span> <span class="k">if</span> <span class="n">current</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="k">else</span> <span class="p">[])]</span></div>
+</span><span data-line="95"><span class="k">def</span><span class="w"> </span><span class="nf">files</span><span class="p">(</span><span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
+</span><span data-line="96"><span class="w">    </span><span class="sd">"""The log's files, oldest first: the retired ones by their time, then the current one.</span>
+</span><span data-line="97">
+</span><span data-line="98"><span class="sd">    &gt;&gt;&gt; files('/nonexistent-dir-for-doctest/events.jsonl')</span>
+</span><span data-line="99"><span class="sd">    []</span>
+</span><span data-line="100"><span class="sd">    """</span>
+</span><span data-line="101">    <span class="n">current</span> <span class="o">=</span> <span class="n">_events_path</span><span class="p">(</span><span class="n">events_path</span><span class="p">)</span>
+</span><span data-line="102">    <span class="n">folder</span> <span class="o">=</span> <span class="n">current</span><span class="o">.</span><span class="n">parent</span>
+</span><span data-line="103">    <span class="k">if</span> <span class="ow">not</span> <span class="n">folder</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+</span><span data-line="104">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="105">    <span class="c1"># The names crowsnest.hook.rotate gives a retired file: stem, time, a tie-breaker.</span>
+</span><span data-line="106">    <span class="n">rotated</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="107">        <span class="sa">rf</span><span class="s2">"^</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">current</span><span class="o">.</span><span class="n">stem</span><span class="p">)</span><span class="si">}</span><span class="s2">-\d</span><span class="se">{{</span><span class="s2">8</span><span class="se">}}</span><span class="s2">T\d</span><span class="se">{{</span><span class="s2">6</span><span class="se">}}</span><span class="s2">(?:-\d+)?</span><span class="si">{</span><span class="n">re</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">current</span><span class="o">.</span><span class="n">suffix</span><span class="p">)</span><span class="si">}</span><span class="s2">$"</span>
+</span><span data-line="108">    <span class="p">)</span>
+</span><span data-line="109">    <span class="n">retired</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="110">    <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">folder</span><span class="o">.</span><span class="n">iterdir</span><span class="p">():</span>
+</span><span data-line="111">        <span class="k">if</span> <span class="n">rotated</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">):</span>
+</span><span data-line="112">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="113">                <span class="n">retired</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">p</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span><span class="p">,</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">p</span><span class="p">))</span>
+</span><span data-line="114">            <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="115">                <span class="k">continue</span>
+</span><span data-line="116">    <span class="c1"># By when each was retired (its last write), not by name: rotate's stamp is local</span>
+</span><span data-line="117">    <span class="c1"># time, and a tie-breaker suffix sorts before the plain name.</span>
+</span><span data-line="118">    <span class="n">retired</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="o">*</span><span class="n">_</span><span class="p">,</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">retired</span><span class="p">)]</span>
+</span><span data-line="119">    <span class="k">return</span> <span class="p">[</span><span class="o">*</span><span class="n">retired</span><span class="p">,</span> <span class="o">*</span><span class="p">([</span><span class="n">current</span><span class="p">]</span> <span class="k">if</span> <span class="n">current</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="k">else</span> <span class="p">[])]</span></div>
 
-</span><span data-line="117">
-</span><span data-line="118">
+</span><span data-line="120">
+</span><span data-line="121">
 <div class="viewcode-block" id="since_of">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.eventlog.html#crowsnest.eventlog.since_of">[docs]</a>
-</span><span data-line="119"><span class="k">def</span><span class="w"> </span><span class="nf">since_of</span><span class="p">(</span>
-</span><span data-line="120">    <span class="n">spec</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="121"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="122"><span class="w">    </span><span class="sd">"""A lower time bound from ``spec``: a span back from now (``90m``, ``2h``, ``3d``),</span>
-</span><span data-line="123"><span class="sd">    an ISO time, a datetime, or ``None`` for no bound.</span>
-</span><span data-line="124">
-</span><span data-line="125"><span class="sd">    &gt;&gt;&gt; now = datetime(2026, 11, 20, 12, tzinfo=timezone.utc)</span>
-</span><span data-line="126"><span class="sd">    &gt;&gt;&gt; since_of('2h', now=now).isoformat()</span>
-</span><span data-line="127"><span class="sd">    '2026-11-20T10:00:00+00:00'</span>
-</span><span data-line="128"><span class="sd">    &gt;&gt;&gt; since_of('2026-11-20T09:30:00Z').isoformat()</span>
-</span><span data-line="129"><span class="sd">    '2026-11-20T09:30:00+00:00'</span>
-</span><span data-line="130"><span class="sd">    """</span>
-</span><span data-line="131">    <span class="k">if</span> <span class="n">spec</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">spec</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
-</span><span data-line="132">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="133">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">datetime</span><span class="p">):</span>
-</span><span data-line="134">        <span class="k">return</span> <span class="n">spec</span> <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">else</span> <span class="n">spec</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="135">    <span class="n">span</span> <span class="o">=</span> <span class="n">_SPAN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">))</span>
-</span><span data-line="136">    <span class="k">if</span> <span class="n">span</span><span class="p">:</span>
-</span><span data-line="137">        <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
-</span><span data-line="138">        <span class="k">return</span> <span class="n">now</span> <span class="o">-</span> <span class="n">timedelta</span><span class="p">(</span><span class="o">**</span><span class="p">{</span><span class="n">_UNITS</span><span class="p">[</span><span class="n">span</span><span class="p">[</span><span class="mi">2</span><span class="p">]]:</span> <span class="nb">float</span><span class="p">(</span><span class="n">span</span><span class="p">[</span><span class="mi">1</span><span class="p">])})</span>
-</span><span data-line="139">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="140">        <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
-</span><span data-line="141">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="142">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="143">            <span class="sa">f</span><span class="s2">"not a time or a span: </span><span class="si">{</span><span class="n">spec</span><span class="si">!r}</span><span class="s2">; use e.g. 90m, 2h, 3d or an ISO time"</span>
-</span><span data-line="144">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span data-line="145">    <span class="k">return</span> <span class="n">moment</span> <span class="k">if</span> <span class="n">moment</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">else</span> <span class="n">moment</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span></div>
+</span><span data-line="122"><span class="k">def</span><span class="w"> </span><span class="nf">since_of</span><span class="p">(</span>
+</span><span data-line="123">    <span class="n">spec</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="124"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="125"><span class="w">    </span><span class="sd">"""A lower time bound from ``spec``: a span back from now (``90m``, ``2h``, ``3d``),</span>
+</span><span data-line="126"><span class="sd">    an ISO time, a datetime, or ``None`` for no bound.</span>
+</span><span data-line="127">
+</span><span data-line="128"><span class="sd">    &gt;&gt;&gt; now = datetime(2026, 11, 20, 12, tzinfo=timezone.utc)</span>
+</span><span data-line="129"><span class="sd">    &gt;&gt;&gt; since_of('2h', now=now).isoformat()</span>
+</span><span data-line="130"><span class="sd">    '2026-11-20T10:00:00+00:00'</span>
+</span><span data-line="131"><span class="sd">    &gt;&gt;&gt; since_of('2026-11-20T09:30:00Z').isoformat()</span>
+</span><span data-line="132"><span class="sd">    '2026-11-20T09:30:00+00:00'</span>
+</span><span data-line="133"><span class="sd">    """</span>
+</span><span data-line="134">    <span class="k">if</span> <span class="n">spec</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">spec</span> <span class="o">==</span> <span class="s2">""</span><span class="p">:</span>
+</span><span data-line="135">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="136">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">spec</span><span class="p">,</span> <span class="n">datetime</span><span class="p">):</span>
+</span><span data-line="137">        <span class="k">return</span> <span class="n">spec</span> <span class="k">if</span> <span class="n">spec</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">else</span> <span class="n">spec</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="138">    <span class="n">span</span> <span class="o">=</span> <span class="n">_SPAN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">))</span>
+</span><span data-line="139">    <span class="k">if</span> <span class="n">span</span><span class="p">:</span>
+</span><span data-line="140">        <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span data-line="141">        <span class="k">return</span> <span class="n">now</span> <span class="o">-</span> <span class="n">timedelta</span><span class="p">(</span><span class="o">**</span><span class="p">{</span><span class="n">_UNITS</span><span class="p">[</span><span class="n">span</span><span class="p">[</span><span class="mi">2</span><span class="p">]]:</span> <span class="nb">float</span><span class="p">(</span><span class="n">span</span><span class="p">[</span><span class="mi">1</span><span class="p">])})</span>
+</span><span data-line="142">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="143">        <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">spec</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
+</span><span data-line="144">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="145">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="146">            <span class="sa">f</span><span class="s2">"not a time or a span: </span><span class="si">{</span><span class="n">spec</span><span class="si">!r}</span><span class="s2">; use e.g. 90m, 2h, 3d or an ISO time"</span>
+</span><span data-line="147">        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span data-line="148">    <span class="k">return</span> <span class="n">moment</span> <span class="k">if</span> <span class="n">moment</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">else</span> <span class="n">moment</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span></div>
 
-</span><span data-line="146">
-</span><span data-line="147">
-</span><span data-line="148"><span class="k">def</span><span class="w"> </span><span class="nf">_at</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="149">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="150">        <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span>
-</span><span data-line="151">            <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">)</span>
-</span><span data-line="152">        <span class="p">)</span>
-</span><span data-line="153">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="154">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="155">    <span class="k">return</span> <span class="n">moment</span> <span class="k">if</span> <span class="n">moment</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">else</span> <span class="n">moment</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="156">
-</span><span data-line="157">
+</span><span data-line="149">
+</span><span data-line="150">
+</span><span data-line="151"><span class="k">def</span><span class="w"> </span><span class="nf">_at</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="152">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="153">        <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span>
+</span><span data-line="154">            <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">)</span>
+</span><span data-line="155">        <span class="p">)</span>
+</span><span data-line="156">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="157">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="158">    <span class="k">return</span> <span class="n">moment</span> <span class="k">if</span> <span class="n">moment</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">else</span> <span class="n">moment</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="159">
+</span><span data-line="160">
 <div class="viewcode-block" id="line_id">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.eventlog.html#crowsnest.eventlog.line_id">[docs]</a>
-</span><span data-line="158"><span class="k">def</span><span class="w"> </span><span class="nf">line_id</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="159"><span class="w">    </span><span class="sd">"""A line's identity: a hash of its bytes, without the newline. The log is never</span>
-</span><span data-line="160"><span class="sd">    rewritten, so this never changes; a view keys its marks (seen, done) on it.</span>
-</span><span data-line="161">
-</span><span data-line="162"><span class="sd">    &gt;&gt;&gt; line_id(b'{"event": "stop"}\\n') == line_id(b'{"event": "stop"}')</span>
-</span><span data-line="163"><span class="sd">    True</span>
-</span><span data-line="164"><span class="sd">    """</span>
-</span><span data-line="165">    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span></div>
+</span><span data-line="161"><span class="k">def</span><span class="w"> </span><span class="nf">line_id</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="162"><span class="w">    </span><span class="sd">"""A line's identity: a hash of its bytes, without the newline. The log is never</span>
+</span><span data-line="163"><span class="sd">    rewritten, so this never changes; a view keys its marks (seen, done) on it.</span>
+</span><span data-line="164">
+</span><span data-line="165"><span class="sd">    &gt;&gt;&gt; line_id(b'{"event": "stop"}\\n') == line_id(b'{"event": "stop"}')</span>
+</span><span data-line="166"><span class="sd">    True</span>
+</span><span data-line="167"><span class="sd">    """</span>
+</span><span data-line="168">    <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="sa">b</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()[:</span><span class="mi">16</span><span class="p">]</span></div>
 
-</span><span data-line="166">
-</span><span data-line="167">
-</span><span data-line="168"><span class="k">def</span><span class="w"> </span><span class="nf">_records</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="169">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="170">        <span class="n">stream</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"rb"</span><span class="p">)</span>
-</span><span data-line="171">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="172">        <span class="k">return</span>
-</span><span data-line="173">    <span class="k">with</span> <span class="n">stream</span><span class="p">:</span>
-</span><span data-line="174">        <span class="k">for</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">stream</span><span class="p">:</span>
-</span><span data-line="175">            <span class="k">try</span><span class="p">:</span>
-</span><span data-line="176">                <span class="n">record</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
-</span><span data-line="177">            <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="178">                <span class="k">continue</span>  <span class="c1"># a torn or foreign line is skipped, never fatal</span>
-</span><span data-line="179">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-</span><span data-line="180">                <span class="n">record</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="n">line_id</span><span class="p">(</span><span class="n">raw</span><span class="p">))</span>
-</span><span data-line="181">                <span class="k">yield</span> <span class="n">record</span>
-</span><span data-line="182">
-</span><span data-line="183">
+</span><span data-line="169">
+</span><span data-line="170">
+</span><span data-line="171"><span class="k">def</span><span class="w"> </span><span class="nf">_records</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="172">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="173">        <span class="n">stream</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="s2">"rb"</span><span class="p">)</span>
+</span><span data-line="174">    <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="175">        <span class="k">return</span>
+</span><span data-line="176">    <span class="k">with</span> <span class="n">stream</span><span class="p">:</span>
+</span><span data-line="177">        <span class="k">for</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">stream</span><span class="p">:</span>
+</span><span data-line="178">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="179">                <span class="n">record</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+</span><span data-line="180">            <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="181">                <span class="k">continue</span>  <span class="c1"># a torn or foreign line is skipped, never fatal</span>
+</span><span data-line="182">            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+</span><span data-line="183">                <span class="n">record</span> <span class="o">=</span> <span class="n">unwrap</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+</span><span data-line="184">                <span class="n">record</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="n">line_id</span><span class="p">(</span><span class="n">raw</span><span class="p">))</span>
+</span><span data-line="185">                <span class="k">yield</span> <span class="n">record</span>
+</span><span data-line="186">
+</span><span data-line="187">
 <div class="viewcode-block" id="read">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.eventlog.html#crowsnest.eventlog.read">[docs]</a>
-</span><span data-line="184"><span class="k">def</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span>
-</span><span data-line="185">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="186">    <span class="n">since</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="187">    <span class="n">sessions</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="188">    <span class="n">events</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="189">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="190"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="191"><span class="w">    </span><span class="sd">"""The log's records, oldest first, across its retired files.</span>
-</span><span data-line="192">
-</span><span data-line="193"><span class="sd">    ``since`` bounds them by time (see :func:`since_of`); a retired file wholly older than</span>
-</span><span data-line="194"><span class="sd">    it is not opened. ``sessions`` keeps records whose ``name``, ``name@home``,</span>
-</span><span data-line="195"><span class="sd">    ``session_id`` or ``from`` is one of them. ``events`` keeps those events only. A line</span>
-</span><span data-line="196"><span class="sd">    that is not a JSON object is skipped.</span>
-</span><span data-line="197"><span class="sd">    """</span>
-</span><span data-line="198">    <span class="n">bound</span> <span class="o">=</span> <span class="n">since_of</span><span class="p">(</span><span class="n">since</span><span class="p">)</span>
-</span><span data-line="199">    <span class="n">wanted</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">sessions</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sessions</span> <span class="k">if</span> <span class="n">s</span><span class="p">}</span>
-</span><span data-line="200">    <span class="n">kinds</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">events</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">events</span> <span class="k">if</span> <span class="n">e</span><span class="p">}</span>
-</span><span data-line="201">    <span class="n">current</span> <span class="o">=</span> <span class="n">_events_path</span><span class="p">(</span><span class="n">events_path</span><span class="p">)</span>
-</span><span data-line="202">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">files</span><span class="p">(</span><span class="n">events_path</span><span class="p">):</span>
-</span><span data-line="203">        <span class="k">if</span> <span class="n">bound</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">path</span> <span class="o">!=</span> <span class="n">current</span><span class="p">:</span>
-</span><span data-line="204">            <span class="k">try</span><span class="p">:</span>
-</span><span data-line="205">                <span class="n">last</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span><span class="p">,</span> <span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="206">            <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
-</span><span data-line="207">                <span class="k">continue</span>
-</span><span data-line="208">            <span class="k">if</span> <span class="n">last</span> <span class="o">&lt;</span> <span class="n">bound</span><span class="p">:</span>
-</span><span data-line="209">                <span class="k">continue</span>
-</span><span data-line="210">        <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">_records</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
-</span><span data-line="211">            <span class="k">if</span> <span class="n">kinds</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kinds</span><span class="p">:</span>
-</span><span data-line="212">                <span class="k">continue</span>
-</span><span data-line="213">            <span class="k">if</span> <span class="n">bound</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="214">                <span class="n">moment</span> <span class="o">=</span> <span class="n">_at</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-</span><span data-line="215">                <span class="k">if</span> <span class="n">moment</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">moment</span> <span class="o">&lt;</span> <span class="n">bound</span><span class="p">:</span>
-</span><span data-line="216">                    <span class="k">continue</span>
-</span><span data-line="217">            <span class="k">if</span> <span class="n">wanted</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_concerns</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">wanted</span><span class="p">):</span>
-</span><span data-line="218">                <span class="k">continue</span>
-</span><span data-line="219">            <span class="k">yield</span> <span class="n">record</span></div>
+</span><span data-line="188"><span class="k">def</span><span class="w"> </span><span class="nf">read</span><span class="p">(</span>
+</span><span data-line="189">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="190">    <span class="n">since</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="191">    <span class="n">sessions</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="192">    <span class="n">events</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="193">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="194"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="195"><span class="w">    </span><span class="sd">"""The log's records, oldest first, across its retired files.</span>
+</span><span data-line="196">
+</span><span data-line="197"><span class="sd">    ``since`` bounds them by time (see :func:`since_of`); a retired file wholly older than</span>
+</span><span data-line="198"><span class="sd">    it is not opened. ``sessions`` keeps records whose ``name``, ``name@home``,</span>
+</span><span data-line="199"><span class="sd">    ``session_id`` or ``from`` is one of them. ``events`` keeps those events only. A line</span>
+</span><span data-line="200"><span class="sd">    that is not a JSON object is skipped.</span>
+</span><span data-line="201"><span class="sd">    """</span>
+</span><span data-line="202">    <span class="n">bound</span> <span class="o">=</span> <span class="n">since_of</span><span class="p">(</span><span class="n">since</span><span class="p">)</span>
+</span><span data-line="203">    <span class="n">wanted</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">sessions</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sessions</span> <span class="k">if</span> <span class="n">s</span><span class="p">}</span>
+</span><span data-line="204">    <span class="n">kinds</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">events</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">{</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">events</span> <span class="k">if</span> <span class="n">e</span><span class="p">}</span>
+</span><span data-line="205">    <span class="n">current</span> <span class="o">=</span> <span class="n">_events_path</span><span class="p">(</span><span class="n">events_path</span><span class="p">)</span>
+</span><span data-line="206">    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">files</span><span class="p">(</span><span class="n">events_path</span><span class="p">):</span>
+</span><span data-line="207">        <span class="k">if</span> <span class="n">bound</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">path</span> <span class="o">!=</span> <span class="n">current</span><span class="p">:</span>
+</span><span data-line="208">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="209">                <span class="n">last</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_mtime</span><span class="p">,</span> <span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="210">            <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
+</span><span data-line="211">                <span class="k">continue</span>
+</span><span data-line="212">            <span class="k">if</span> <span class="n">last</span> <span class="o">&lt;</span> <span class="n">bound</span><span class="p">:</span>
+</span><span data-line="213">                <span class="k">continue</span>
+</span><span data-line="214">        <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">_records</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+</span><span data-line="215">            <span class="k">if</span> <span class="n">kinds</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kinds</span><span class="p">:</span>
+</span><span data-line="216">                <span class="k">continue</span>
+</span><span data-line="217">            <span class="k">if</span> <span class="n">bound</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="218">                <span class="n">moment</span> <span class="o">=</span> <span class="n">_at</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+</span><span data-line="219">                <span class="k">if</span> <span class="n">moment</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">moment</span> <span class="o">&lt;</span> <span class="n">bound</span><span class="p">:</span>
+</span><span data-line="220">                    <span class="k">continue</span>
+</span><span data-line="221">            <span class="k">if</span> <span class="n">wanted</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_concerns</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">wanted</span><span class="p">):</span>
+</span><span data-line="222">                <span class="k">continue</span>
+</span><span data-line="223">            <span class="k">yield</span> <span class="n">record</span></div>
 
-</span><span data-line="220">
-</span><span data-line="221">
-</span><span data-line="222"><span class="k">def</span><span class="w"> </span><span class="nf">_concerns</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">wanted</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="223">    <span class="n">name</span><span class="p">,</span> <span class="n">home</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"home"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="224">    <span class="n">keys</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"from"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)}</span>
-</span><span data-line="225">    <span class="k">if</span> <span class="n">home</span><span class="p">:</span>
-</span><span data-line="226">        <span class="n">keys</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">home</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="227">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">keys</span> <span class="o">&amp;</span> <span class="n">wanted</span><span class="p">)</span>
-</span><span data-line="228">
-</span><span data-line="229">
-</span><span data-line="230"><span class="c1">#: How much of a record's detail :func:`line` shows: a line is for scanning, the file</span>
-</span><span data-line="231"><span class="c1">#: has the rest.</span>
-</span><span data-line="232"><span class="n">LINE_DETAIL</span> <span class="o">=</span> <span class="mi">160</span>
+</span><span data-line="224">
+</span><span data-line="225">
+</span><span data-line="226"><span class="k">def</span><span class="w"> </span><span class="nf">_concerns</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">wanted</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="227">    <span class="n">name</span><span class="p">,</span> <span class="n">home</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"home"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="228">    <span class="n">keys</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"from"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)}</span>
+</span><span data-line="229">    <span class="k">if</span> <span class="n">home</span><span class="p">:</span>
+</span><span data-line="230">        <span class="n">keys</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">home</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="231">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">keys</span> <span class="o">&amp;</span> <span class="n">wanted</span><span class="p">)</span>
+</span><span data-line="232">
 </span><span data-line="233">
-</span><span data-line="234">
+</span><span data-line="234"><span class="c1">#: How much of a record's detail :func:`line` shows: a line is for scanning, the file</span>
+</span><span data-line="235"><span class="c1">#: has the rest.</span>
+</span><span data-line="236"><span class="n">LINE_DETAIL</span> <span class="o">=</span> <span class="mi">160</span>
+</span><span data-line="237">
+</span><span data-line="238">
 <div class="viewcode-block" id="line">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.eventlog.html#crowsnest.eventlog.line">[docs]</a>
-</span><span data-line="235"><span class="k">def</span><span class="w"> </span><span class="nf">line</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">width</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">LINE_DETAIL</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="236"><span class="w">    </span><span class="sd">"""One record as one plain line: local time, event, session, then the detail, cut to</span>
-</span><span data-line="237"><span class="sd">    ``width`` characters.</span>
-</span><span data-line="238">
-</span><span data-line="239"><span class="sd">    &gt;&gt;&gt; line({'event': 'message', 'at': 'x', 'name': 'b', 'from': 'a', 'detail': 'hi'})</span>
-</span><span data-line="240"><span class="sd">    'x  message  b ← a — hi'</span>
-</span><span data-line="241"><span class="sd">    """</span>
-</span><span data-line="242">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.watch</span><span class="w"> </span><span class="kn">import</span> <span class="n">local_time</span>
-</span><span data-line="243">
-</span><span data-line="244">    <span class="n">who</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)[:</span><span class="mi">8</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"-"</span><span class="p">)</span>
-</span><span data-line="245">    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"home"</span><span class="p">):</span>
-</span><span data-line="246">        <span class="n">who</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"@</span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'home'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="247">    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"from"</span><span class="p">):</span>
-</span><span data-line="248">        <span class="n">who</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">" ← </span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'from'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="249">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.switchboard</span><span class="w"> </span><span class="kn">import</span> <span class="n">clean</span>
-</span><span data-line="250">
-</span><span data-line="251">    <span class="n">detail</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">clean</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"detail"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
-</span><span data-line="252">    <span class="n">who</span> <span class="o">=</span> <span class="n">clean</span><span class="p">(</span><span class="n">who</span><span class="p">)</span>
-</span><span data-line="253">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">detail</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">width</span><span class="p">:</span>
-</span><span data-line="254">        <span class="n">detail</span> <span class="o">=</span> <span class="n">detail</span><span class="p">[:</span> <span class="n">width</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"…"</span>
-</span><span data-line="255">    <span class="n">out</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">local_time</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'at'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="p">))</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'event'</span><span class="p">,</span><span class="w"> </span><span class="s1">'?'</span><span class="p">)</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="256">    <span class="k">return</span> <span class="n">out</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" — </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">detail</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span></div>
+</span><span data-line="239"><span class="k">def</span><span class="w"> </span><span class="nf">line</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">width</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">LINE_DETAIL</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="240"><span class="w">    </span><span class="sd">"""One record as one plain line: local time, event, session, then the detail, cut to</span>
+</span><span data-line="241"><span class="sd">    ``width`` characters.</span>
+</span><span data-line="242">
+</span><span data-line="243"><span class="sd">    &gt;&gt;&gt; line({'event': 'message', 'at': 'x', 'name': 'b', 'from': 'a', 'detail': 'hi'})</span>
+</span><span data-line="244"><span class="sd">    'x  message  b ← a — hi'</span>
+</span><span data-line="245"><span class="sd">    """</span>
+</span><span data-line="246">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.watch</span><span class="w"> </span><span class="kn">import</span> <span class="n">local_time</span>
+</span><span data-line="247">
+</span><span data-line="248">    <span class="n">who</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)[:</span><span class="mi">8</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"-"</span><span class="p">)</span>
+</span><span data-line="249">    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"home"</span><span class="p">):</span>
+</span><span data-line="250">        <span class="n">who</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">"@</span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'home'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="251">    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"from"</span><span class="p">):</span>
+</span><span data-line="252">        <span class="n">who</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">" ← </span><span class="si">{</span><span class="n">record</span><span class="p">[</span><span class="s1">'from'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="253">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.switchboard</span><span class="w"> </span><span class="kn">import</span> <span class="n">clean</span>
+</span><span data-line="254">
+</span><span data-line="255">    <span class="n">detail</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">clean</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"detail"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+</span><span data-line="256">    <span class="n">who</span> <span class="o">=</span> <span class="n">clean</span><span class="p">(</span><span class="n">who</span><span class="p">)</span>
+</span><span data-line="257">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">detail</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">width</span><span class="p">:</span>
+</span><span data-line="258">        <span class="n">detail</span> <span class="o">=</span> <span class="n">detail</span><span class="p">[:</span> <span class="n">width</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"…"</span>
+</span><span data-line="259">    <span class="n">out</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">local_time</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'at'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">''</span><span class="p">))</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'event'</span><span class="p">,</span><span class="w"> </span><span class="s1">'?'</span><span class="p">)</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="260">    <span class="k">return</span> <span class="n">out</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">" — </span><span class="si">{</span><span class="n">detail</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">detail</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span></div>
 
-</span><span data-line="257">
-</span><span data-line="258">
-</span><span data-line="259"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="260"><span class="c1"># The registry's half, which nothing wrote down before</span>
 </span><span data-line="261">
 </span><span data-line="262">
-</span><span data-line="263"><span class="k">def</span><span class="w"> </span><span class="nf">_state_path</span><span class="p">(</span><span class="n">state_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="264">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.paths</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span>
+</span><span data-line="263"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="264"><span class="c1"># The registry's half, which nothing wrote down before</span>
 </span><span data-line="265">
-</span><span data-line="266">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">state_path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">state_path</span> <span class="k">else</span> <span class="n">data_dir</span><span class="p">()</span> <span class="o">/</span> <span class="n">STATE_FILENAME</span>
-</span><span data-line="267">
-</span><span data-line="268">
-</span><span data-line="269"><span class="k">def</span><span class="w"> </span><span class="nf">_load_snapshot</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">LiveSession</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="270">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="271">        <span class="n">raw</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
-</span><span data-line="272">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="273">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="274">    <span class="n">known</span> <span class="o">=</span> <span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">(</span><span class="n">LiveSession</span><span class="p">)}</span>
-</span><span data-line="275">    <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">LiveSession</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="276">    <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">doc</span> <span class="ow">in</span> <span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessions"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">():</span>
-</span><span data-line="277">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
-</span><span data-line="278">            <span class="k">continue</span>
-</span><span data-line="279">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="280">            <span class="n">kept</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">doc</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">known</span><span class="p">}</span>
-</span><span data-line="281">            <span class="c1"># Fields a kept snapshot leaves out (SNAPSHOT_FIELDS) read as empty.</span>
-</span><span data-line="282">            <span class="n">found</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="n">LiveSession</span><span class="p">(</span>
-</span><span data-line="283">                <span class="o">**</span><span class="p">{</span><span class="s2">"remote_control"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"transcript"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="o">**</span><span class="n">kept</span><span class="p">}</span>
-</span><span data-line="284">            <span class="p">)</span>
-</span><span data-line="285">        <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
-</span><span data-line="286">            <span class="k">continue</span>  <span class="c1"># a record from an older shape: treated as not seen, so `started`</span>
-</span><span data-line="287">    <span class="k">return</span> <span class="n">found</span>
-</span><span data-line="288">
-</span><span data-line="289">
-</span><span data-line="290"><span class="c1">#: What a kept snapshot holds of each session: what :func:`crowsnest.watch.diff` reads of</span>
-</span><span data-line="291"><span class="c1">#: the *previous* snapshot, and no more (no transcript path, socket or remote-control id).</span>
-</span><span data-line="292"><span class="n">SNAPSHOT_FIELDS</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="293">    <span class="s2">"pid"</span><span class="p">,</span>
-</span><span data-line="294">    <span class="s2">"session_id"</span><span class="p">,</span>
-</span><span data-line="295">    <span class="s2">"name"</span><span class="p">,</span>
-</span><span data-line="296">    <span class="s2">"cwd"</span><span class="p">,</span>
-</span><span data-line="297">    <span class="s2">"kind"</span><span class="p">,</span>
-</span><span data-line="298">    <span class="s2">"status"</span><span class="p">,</span>
-</span><span data-line="299">    <span class="s2">"waiting_for"</span><span class="p">,</span>
-</span><span data-line="300">    <span class="s2">"status_since"</span><span class="p">,</span>
-</span><span data-line="301">    <span class="s2">"started_at"</span><span class="p">,</span>
-</span><span data-line="302">    <span class="s2">"home"</span><span class="p">,</span>
-</span><span data-line="303"><span class="p">)</span>
-</span><span data-line="304">
-</span><span data-line="305">
-</span><span data-line="306"><span class="k">def</span><span class="w"> </span><span class="nf">_save_snapshot</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">snapshot</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">LiveSession</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="307">    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="308">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="309">        <span class="s2">"sessions"</span><span class="p">:</span> <span class="p">{</span>
-</span><span data-line="310">            <span class="n">sid</span><span class="p">:</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">asdict</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">SNAPSHOT_FIELDS</span><span class="p">}</span>
-</span><span data-line="311">            <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">snapshot</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span data-line="312">        <span class="p">}</span>
-</span><span data-line="313">    <span class="p">}</span>
-</span><span data-line="314">    <span class="n">temp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">name</span> <span class="o">+</span> <span class="s2">".tmp"</span><span class="p">)</span>
-</span><span data-line="315">    <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">temp</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_TRUNC</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
-</span><span data-line="316">    <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">out</span><span class="p">:</span>
-</span><span data-line="317">        <span class="n">out</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
-</span><span data-line="318">    <span class="n">temp</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-</span><span data-line="319">
-</span><span data-line="320">
-</span><span data-line="321"><span class="k">def</span><span class="w"> </span><span class="nf">_iso</span><span class="p">(</span><span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="322">    <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">seconds</span><span class="p">,</span> <span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
+</span><span data-line="266">
+</span><span data-line="267"><span class="k">def</span><span class="w"> </span><span class="nf">_state_path</span><span class="p">(</span><span class="n">state_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="268">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.paths</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span>
+</span><span data-line="269">
+</span><span data-line="270">    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">state_path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">state_path</span> <span class="k">else</span> <span class="n">data_dir</span><span class="p">()</span> <span class="o">/</span> <span class="n">STATE_FILENAME</span>
+</span><span data-line="271">
+</span><span data-line="272">
+</span><span data-line="273"><span class="k">def</span><span class="w"> </span><span class="nf">_load_snapshot</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">LiveSession</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="274">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="275">        <span class="n">raw</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span data-line="276">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="277">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="278">    <span class="n">known</span> <span class="o">=</span> <span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">name</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">(</span><span class="n">LiveSession</span><span class="p">)}</span>
+</span><span data-line="279">    <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">LiveSession</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="280">    <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">doc</span> <span class="ow">in</span> <span class="p">(</span><span class="n">raw</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"sessions"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">():</span>
+</span><span data-line="281">        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+</span><span data-line="282">            <span class="k">continue</span>
+</span><span data-line="283">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="284">            <span class="n">kept</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">doc</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">known</span><span class="p">}</span>
+</span><span data-line="285">            <span class="c1"># Fields a kept snapshot leaves out (SNAPSHOT_FIELDS) read as empty.</span>
+</span><span data-line="286">            <span class="n">found</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="n">LiveSession</span><span class="p">(</span>
+</span><span data-line="287">                <span class="o">**</span><span class="p">{</span><span class="s2">"remote_control"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"version"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"transcript"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="o">**</span><span class="n">kept</span><span class="p">}</span>
+</span><span data-line="288">            <span class="p">)</span>
+</span><span data-line="289">        <span class="k">except</span> <span class="ne">TypeError</span><span class="p">:</span>
+</span><span data-line="290">            <span class="k">continue</span>  <span class="c1"># a record from an older shape: treated as not seen, so `started`</span>
+</span><span data-line="291">    <span class="k">return</span> <span class="n">found</span>
+</span><span data-line="292">
+</span><span data-line="293">
+</span><span data-line="294"><span class="c1">#: What a kept snapshot holds of each session: what :func:`crowsnest.watch.diff` reads of</span>
+</span><span data-line="295"><span class="c1">#: the *previous* snapshot, and no more (no transcript path, socket or remote-control id).</span>
+</span><span data-line="296"><span class="n">SNAPSHOT_FIELDS</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="297">    <span class="s2">"pid"</span><span class="p">,</span>
+</span><span data-line="298">    <span class="s2">"session_id"</span><span class="p">,</span>
+</span><span data-line="299">    <span class="s2">"name"</span><span class="p">,</span>
+</span><span data-line="300">    <span class="s2">"cwd"</span><span class="p">,</span>
+</span><span data-line="301">    <span class="s2">"kind"</span><span class="p">,</span>
+</span><span data-line="302">    <span class="s2">"status"</span><span class="p">,</span>
+</span><span data-line="303">    <span class="s2">"waiting_for"</span><span class="p">,</span>
+</span><span data-line="304">    <span class="s2">"status_since"</span><span class="p">,</span>
+</span><span data-line="305">    <span class="s2">"started_at"</span><span class="p">,</span>
+</span><span data-line="306">    <span class="s2">"home"</span><span class="p">,</span>
+</span><span data-line="307"><span class="p">)</span>
+</span><span data-line="308">
+</span><span data-line="309">
+</span><span data-line="310"><span class="k">def</span><span class="w"> </span><span class="nf">_save_snapshot</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">snapshot</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">LiveSession</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="311">    <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="312">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="313">        <span class="s2">"sessions"</span><span class="p">:</span> <span class="p">{</span>
+</span><span data-line="314">            <span class="n">sid</span><span class="p">:</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">asdict</span><span class="p">(</span><span class="n">s</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">SNAPSHOT_FIELDS</span><span class="p">}</span>
+</span><span data-line="315">            <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">snapshot</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span data-line="316">        <span class="p">}</span>
+</span><span data-line="317">    <span class="p">}</span>
+</span><span data-line="318">    <span class="n">temp</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">name</span> <span class="o">+</span> <span class="s2">".tmp"</span><span class="p">)</span>
+</span><span data-line="319">    <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">temp</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_TRUNC</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
+</span><span data-line="320">    <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">out</span><span class="p">:</span>
+</span><span data-line="321">        <span class="n">out</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+</span><span data-line="322">    <span class="n">temp</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
 </span><span data-line="323">
 </span><span data-line="324">
+</span><span data-line="325"><span class="k">def</span><span class="w"> </span><span class="nf">_iso</span><span class="p">(</span><span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="326">    <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromtimestamp</span><span class="p">(</span><span class="n">seconds</span><span class="p">,</span> <span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span>
+</span><span data-line="327">
+</span><span data-line="328">
 <div class="viewcode-block" id="record_changes">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.eventlog.html#crowsnest.eventlog.record_changes">[docs]</a>
-</span><span data-line="325"><span class="k">def</span><span class="w"> </span><span class="nf">record_changes</span><span class="p">(</span>
-</span><span data-line="326">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="327">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="328">    <span class="n">all_homes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="329">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="330">    <span class="n">snapshot</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="331">    <span class="n">diff</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="332">    <span class="n">state_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="333">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="334"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="335"><span class="w">    </span><span class="sd">"""Append the registry's changes since the last call to the log; how many were written.</span>
-</span><span data-line="336">
-</span><span data-line="337"><span class="sd">    The registry diff :func:`crowsnest.watch.diff` computes (started, exited, a status</span>
-</span><span data-line="338"><span class="sd">    change), from the snapshot this function kept last time, so a scheduled tick (the</span>
-</span><span data-line="339"><span class="sd">    courier's, once a minute) writes the half of the stream ``crowsnest watch`` used to</span>
-</span><span data-line="340"><span class="sd">    print and lose. The first call only keeps a baseline. ``at`` is when the line was</span>
-</span><span data-line="341"><span class="sd">    written, so the file stays in time order and a reader's ``since`` cursor misses</span>
-</span><span data-line="342"><span class="sd">    nothing; ``status_at`` is the registry's own time for the change, up to a tick</span>
-</span><span data-line="343"><span class="sd">    earlier. ``snapshot`` and ``diff`` default to</span>
-</span><span data-line="344"><span class="sd">    :func:`crowsnest.watch.snapshot` and :func:`crowsnest.watch.diff`, and exist so a test</span>
-</span><span data-line="345"><span class="sd">    need not read real sessions.</span>
-</span><span data-line="346"><span class="sd">    """</span>
-</span><span data-line="347">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">watch</span>
-</span><span data-line="348">
-</span><span data-line="349">    <span class="n">snapshot</span> <span class="o">=</span> <span class="n">watch</span><span class="o">.</span><span class="n">snapshot</span> <span class="k">if</span> <span class="n">snapshot</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">snapshot</span>
-</span><span data-line="350">    <span class="n">diff</span> <span class="o">=</span> <span class="n">watch</span><span class="o">.</span><span class="n">diff</span> <span class="k">if</span> <span class="n">diff</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">diff</span>
-</span><span data-line="351">    <span class="n">state</span> <span class="o">=</span> <span class="n">_state_path</span><span class="p">(</span><span class="n">state_path</span><span class="p">)</span>
-</span><span data-line="352">    <span class="n">before</span> <span class="o">=</span> <span class="n">_load_snapshot</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
-</span><span data-line="353">    <span class="n">after</span> <span class="o">=</span> <span class="n">snapshot</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">all_homes</span><span class="o">=</span><span class="n">all_homes</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="354">    <span class="n">written</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="355">    <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="356">        <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">diff</span><span class="p">(</span><span class="n">before</span><span class="p">,</span> <span class="n">after</span><span class="p">):</span>
-</span><span data-line="357">            <span class="n">event</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="358">                <span class="s2">"event"</span><span class="p">:</span> <span class="n">change</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">),</span>
-</span><span data-line="359">                <span class="o">**</span><span class="n">change</span><span class="p">,</span>
-</span><span data-line="360">                <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"registry"</span><span class="p">,</span>
-</span><span data-line="361">            <span class="p">}</span>
-</span><span data-line="362">            <span class="n">current</span> <span class="o">=</span> <span class="n">after</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="363">            <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"event"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"exited"</span> <span class="ow">and</span> <span class="n">current</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">status_since</span><span class="p">:</span>
-</span><span data-line="364">                <span class="n">event</span><span class="p">[</span><span class="s2">"status_at"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_iso</span><span class="p">(</span><span class="n">current</span><span class="o">.</span><span class="n">status_since</span><span class="p">)</span>
-</span><span data-line="365">            <span class="n">append_event</span><span class="p">(</span><span class="n">event</span><span class="p">,</span> <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">)</span>
-</span><span data-line="366">            <span class="n">written</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="367">    <span class="n">_save_snapshot</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">after</span><span class="p">)</span>
-</span><span data-line="368">    <span class="k">return</span> <span class="n">written</span></div>
+</span><span data-line="329"><span class="k">def</span><span class="w"> </span><span class="nf">record_changes</span><span class="p">(</span>
+</span><span data-line="330">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="331">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="332">    <span class="n">all_homes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="333">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="334">    <span class="n">snapshot</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="335">    <span class="n">diff</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="336">    <span class="n">state_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="337">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="338"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="339"><span class="w">    </span><span class="sd">"""Append the registry's changes since the last call to the log; how many were written.</span>
+</span><span data-line="340">
+</span><span data-line="341"><span class="sd">    The registry diff :func:`crowsnest.watch.diff` computes (started, exited, a status</span>
+</span><span data-line="342"><span class="sd">    change), from the snapshot this function kept last time, so a scheduled tick (the</span>
+</span><span data-line="343"><span class="sd">    courier's, once a minute) writes the half of the stream ``crowsnest watch`` used to</span>
+</span><span data-line="344"><span class="sd">    print and lose. The first call only keeps a baseline. ``at`` is when the line was</span>
+</span><span data-line="345"><span class="sd">    written, so the file stays in time order and a reader's ``since`` cursor misses</span>
+</span><span data-line="346"><span class="sd">    nothing; ``status_at`` is the registry's own time for the change, up to a tick</span>
+</span><span data-line="347"><span class="sd">    earlier. ``snapshot`` and ``diff`` default to</span>
+</span><span data-line="348"><span class="sd">    :func:`crowsnest.watch.snapshot` and :func:`crowsnest.watch.diff`, and exist so a test</span>
+</span><span data-line="349"><span class="sd">    need not read real sessions.</span>
+</span><span data-line="350"><span class="sd">    """</span>
+</span><span data-line="351">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">watch</span>
+</span><span data-line="352">
+</span><span data-line="353">    <span class="n">snapshot</span> <span class="o">=</span> <span class="n">watch</span><span class="o">.</span><span class="n">snapshot</span> <span class="k">if</span> <span class="n">snapshot</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">snapshot</span>
+</span><span data-line="354">    <span class="n">diff</span> <span class="o">=</span> <span class="n">watch</span><span class="o">.</span><span class="n">diff</span> <span class="k">if</span> <span class="n">diff</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">diff</span>
+</span><span data-line="355">    <span class="n">state</span> <span class="o">=</span> <span class="n">_state_path</span><span class="p">(</span><span class="n">state_path</span><span class="p">)</span>
+</span><span data-line="356">    <span class="n">before</span> <span class="o">=</span> <span class="n">_load_snapshot</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+</span><span data-line="357">    <span class="n">after</span> <span class="o">=</span> <span class="n">snapshot</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">all_homes</span><span class="o">=</span><span class="n">all_homes</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="358">    <span class="n">written</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="359">    <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="360">        <span class="k">for</span> <span class="n">change</span> <span class="ow">in</span> <span class="n">diff</span><span class="p">(</span><span class="n">before</span><span class="p">,</span> <span class="n">after</span><span class="p">):</span>
+</span><span data-line="361">            <span class="n">event</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="362">                <span class="s2">"event"</span><span class="p">:</span> <span class="n">change</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">),</span>
+</span><span data-line="363">                <span class="o">**</span><span class="n">change</span><span class="p">,</span>
+</span><span data-line="364">                <span class="s2">"source"</span><span class="p">:</span> <span class="s2">"registry"</span><span class="p">,</span>
+</span><span data-line="365">            <span class="p">}</span>
+</span><span data-line="366">            <span class="n">current</span> <span class="o">=</span> <span class="n">after</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="367">            <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"event"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"exited"</span> <span class="ow">and</span> <span class="n">current</span> <span class="ow">and</span> <span class="n">current</span><span class="o">.</span><span class="n">status_since</span><span class="p">:</span>
+</span><span data-line="368">                <span class="n">event</span><span class="p">[</span><span class="s2">"status_at"</span><span class="p">]</span> <span class="o">=</span> <span class="n">_iso</span><span class="p">(</span><span class="n">current</span><span class="o">.</span><span class="n">status_since</span><span class="p">)</span>
+</span><span data-line="369">            <span class="n">append_event</span><span class="p">(</span><span class="n">event</span><span class="p">,</span> <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">)</span>
+</span><span data-line="370">            <span class="n">written</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="371">    <span class="n">_save_snapshot</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">after</span><span class="p">)</span>
+</span><span data-line="372">    <span class="k">return</span> <span class="n">written</span></div>
 
-</span><span data-line="369">
-</span><span data-line="370">
-</span><span data-line="371"><span class="c1">#: How many registry ``exited`` lines close together make a kill (a reboot, an OOM sweep)</span>
-</span><span data-line="372"><span class="c1">#: and not a person quitting sessions one at a time (#347).</span>
-</span><span data-line="373"><span class="n">KILL_BATCH_MIN</span> <span class="o">=</span> <span class="mi">5</span>
+</span><span data-line="373">
 </span><span data-line="374">
-</span><span data-line="375"><span class="c1">#: The longest pause, in seconds, between two ``exited`` lines of one batch: the sweep that</span>
-</span><span data-line="376"><span class="c1">#: notices the dead after a boot writes them in a single tick.</span>
-</span><span data-line="377"><span class="n">KILL_BATCH_GAP_S</span> <span class="o">=</span> <span class="mf">180.0</span>
+</span><span data-line="375"><span class="c1">#: How many registry ``exited`` lines close together make a kill (a reboot, an OOM sweep)</span>
+</span><span data-line="376"><span class="c1">#: and not a person quitting sessions one at a time (#347).</span>
+</span><span data-line="377"><span class="n">KILL_BATCH_MIN</span> <span class="o">=</span> <span class="mi">5</span>
 </span><span data-line="378">
-</span><span data-line="379">
-</span><span data-line="380"><span class="k">def</span><span class="w"> </span><span class="nf">killed_by_batch</span><span class="p">(</span>
-</span><span data-line="381">    <span class="n">records</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span>
-</span><span data-line="382">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="383">    <span class="n">statuses</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"busy"</span><span class="p">,</span> <span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">),</span>
-</span><span data-line="384">    <span class="n">min_batch</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">KILL_BATCH_MIN</span><span class="p">,</span>
-</span><span data-line="385">    <span class="n">gap_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">KILL_BATCH_GAP_S</span><span class="p">,</span>
-</span><span data-line="386"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="387"><span class="w">    </span><span class="sd">"""The sessions a kill left behind, read from the log: ``{session_id, name, project,</span>
-</span><span data-line="388"><span class="sd">    home, status, at}``, newest batch first (#347).</span>
-</span><span data-line="389">
-</span><span data-line="390"><span class="sd">    The registry directory of a rebooted machine holds only the new sessions' files, so</span>
-</span><span data-line="391"><span class="sd">    ``killed_sessions`` finds nothing; the log still has the registry sweep's ``exited``</span>
-</span><span data-line="392"><span class="sd">    lines (``[courier] record_registry``), one per dead session, in a single batch right</span>
-</span><span data-line="393"><span class="sd">    after boot, each carrying the ``status`` it died in. A batch is ``min_batch`` or more</span>
-</span><span data-line="394"><span class="sd">    ``exited`` lines whose neighbours are at most ``gap_s`` apart; one or two exits are a</span>
-</span><span data-line="395"><span class="sd">    person closing sessions and never count. A session that wrote any later line (a ``stop``</span>
-</span><span data-line="396"><span class="sd">    after it was resumed) was not killed after all and is left out, as is one whose status</span>
-</span><span data-line="397"><span class="sd">    is not in ``statuses``. One entry per session id.</span>
-</span><span data-line="398">
-</span><span data-line="399"><span class="sd">    &gt;&gt;&gt; rec = lambda i, s, at: {'event': 'exited', 'source': 'registry', 'session_id': i,</span>
-</span><span data-line="400"><span class="sd">    ...                         'status': s, 'at': at}</span>
-</span><span data-line="401"><span class="sd">    &gt;&gt;&gt; log = [rec(str(i), 'busy', f'2026-12-05T10:00:{i:02d}+00:00') for i in range(5)]</span>
-</span><span data-line="402"><span class="sd">    &gt;&gt;&gt; [k['session_id'] for k in killed_by_batch(log)][:2]</span>
-</span><span data-line="403"><span class="sd">    ['4', '3']</span>
-</span><span data-line="404"><span class="sd">    &gt;&gt;&gt; killed_by_batch(log[:2])</span>
-</span><span data-line="405"><span class="sd">    []</span>
-</span><span data-line="406"><span class="sd">    """</span>
-</span><span data-line="407">    <span class="n">wanted</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">statuses</span><span class="p">)</span>
-</span><span data-line="408">    <span class="n">exits</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="409">    <span class="n">last_seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">datetime</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="410">    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
-</span><span data-line="411">        <span class="n">moment</span> <span class="o">=</span> <span class="n">_at</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-</span><span data-line="412">        <span class="n">sid</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span>
-</span><span data-line="413">        <span class="k">if</span> <span class="n">moment</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">sid</span><span class="p">:</span>
-</span><span data-line="414">            <span class="k">continue</span>
-</span><span data-line="415">        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"exited"</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"registry"</span><span class="p">:</span>
-</span><span data-line="416">            <span class="n">exits</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">moment</span><span class="p">,</span> <span class="n">record</span><span class="p">))</span>
-</span><span data-line="417">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="418">            <span class="n">last_seen</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="n">moment</span>
-</span><span data-line="419">    <span class="n">exits</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</span><span data-line="420">    <span class="n">batches</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="421">    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">exits</span><span class="p">:</span>
-</span><span data-line="422">        <span class="k">if</span> <span class="n">batches</span> <span class="ow">and</span> <span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">batches</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">&lt;=</span> <span class="n">gap_s</span><span class="p">:</span>
-</span><span data-line="423">            <span class="n">batches</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
-</span><span data-line="424">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="425">            <span class="n">batches</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">item</span><span class="p">])</span>
-</span><span data-line="426">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="427">    <span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">batches</span><span class="p">):</span>
-</span><span data-line="428">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">min_batch</span><span class="p">:</span>
-</span><span data-line="429">            <span class="k">continue</span>
-</span><span data-line="430">        <span class="k">for</span> <span class="n">moment</span><span class="p">,</span> <span class="n">record</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">batch</span><span class="p">):</span>
-</span><span data-line="431">            <span class="n">sid</span> <span class="o">=</span> <span class="n">record</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span>
-</span><span data-line="432">            <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">out</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">:</span>
-</span><span data-line="433">                <span class="k">continue</span>
-</span><span data-line="434">            <span class="k">if</span> <span class="n">last_seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">moment</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">moment</span><span class="p">:</span>
-</span><span data-line="435">                <span class="k">continue</span>
-</span><span data-line="436">            <span class="n">out</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="437">                <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span>
-</span><span data-line="438">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="439">                <span class="s2">"project"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"project"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="440">                <span class="s2">"home"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"home"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="441">                <span class="s2">"status"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="442">                <span class="s2">"at"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="443">            <span class="p">}</span>
-</span><span data-line="444">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+</span><span data-line="379"><span class="c1">#: The longest pause, in seconds, between two ``exited`` lines of one batch: the sweep that</span>
+</span><span data-line="380"><span class="c1">#: notices the dead after a boot writes them in a single tick.</span>
+</span><span data-line="381"><span class="n">KILL_BATCH_GAP_S</span> <span class="o">=</span> <span class="mf">180.0</span>
+</span><span data-line="382">
+</span><span data-line="383">
+</span><span data-line="384"><span class="k">def</span><span class="w"> </span><span class="nf">killed_by_batch</span><span class="p">(</span>
+</span><span data-line="385">    <span class="n">records</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span>
+</span><span data-line="386">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="387">    <span class="n">statuses</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"busy"</span><span class="p">,</span> <span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">),</span>
+</span><span data-line="388">    <span class="n">min_batch</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">KILL_BATCH_MIN</span><span class="p">,</span>
+</span><span data-line="389">    <span class="n">gap_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">KILL_BATCH_GAP_S</span><span class="p">,</span>
+</span><span data-line="390"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="391"><span class="w">    </span><span class="sd">"""The sessions a kill left behind, read from the log: ``{session_id, name, project,</span>
+</span><span data-line="392"><span class="sd">    home, status, at}``, newest batch first (#347).</span>
+</span><span data-line="393">
+</span><span data-line="394"><span class="sd">    The registry directory of a rebooted machine holds only the new sessions' files, so</span>
+</span><span data-line="395"><span class="sd">    ``killed_sessions`` finds nothing; the log still has the registry sweep's ``exited``</span>
+</span><span data-line="396"><span class="sd">    lines (``[courier] record_registry``), one per dead session, in a single batch right</span>
+</span><span data-line="397"><span class="sd">    after boot, each carrying the ``status`` it died in. A batch is ``min_batch`` or more</span>
+</span><span data-line="398"><span class="sd">    ``exited`` lines whose neighbours are at most ``gap_s`` apart; one or two exits are a</span>
+</span><span data-line="399"><span class="sd">    person closing sessions and never count. A session that wrote any later line (a ``stop``</span>
+</span><span data-line="400"><span class="sd">    after it was resumed) was not killed after all and is left out, as is one whose status</span>
+</span><span data-line="401"><span class="sd">    is not in ``statuses``. One entry per session id.</span>
+</span><span data-line="402">
+</span><span data-line="403"><span class="sd">    &gt;&gt;&gt; rec = lambda i, s, at: {'event': 'exited', 'source': 'registry', 'session_id': i,</span>
+</span><span data-line="404"><span class="sd">    ...                         'status': s, 'at': at}</span>
+</span><span data-line="405"><span class="sd">    &gt;&gt;&gt; log = [rec(str(i), 'busy', f'2026-12-05T10:00:{i:02d}+00:00') for i in range(5)]</span>
+</span><span data-line="406"><span class="sd">    &gt;&gt;&gt; [k['session_id'] for k in killed_by_batch(log)][:2]</span>
+</span><span data-line="407"><span class="sd">    ['4', '3']</span>
+</span><span data-line="408"><span class="sd">    &gt;&gt;&gt; killed_by_batch(log[:2])</span>
+</span><span data-line="409"><span class="sd">    []</span>
+</span><span data-line="410"><span class="sd">    """</span>
+</span><span data-line="411">    <span class="n">wanted</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">statuses</span><span class="p">)</span>
+</span><span data-line="412">    <span class="n">exits</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="413">    <span class="n">last_seen</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">datetime</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="414">    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+</span><span data-line="415">        <span class="n">moment</span> <span class="o">=</span> <span class="n">_at</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+</span><span data-line="416">        <span class="n">sid</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span>
+</span><span data-line="417">        <span class="k">if</span> <span class="n">moment</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">sid</span><span class="p">:</span>
+</span><span data-line="418">            <span class="k">continue</span>
+</span><span data-line="419">        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"event"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"exited"</span> <span class="ow">and</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"source"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"registry"</span><span class="p">:</span>
+</span><span data-line="420">            <span class="n">exits</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">moment</span><span class="p">,</span> <span class="n">record</span><span class="p">))</span>
+</span><span data-line="421">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="422">            <span class="n">last_seen</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="n">moment</span>
+</span><span data-line="423">    <span class="n">exits</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">e</span><span class="p">:</span> <span class="n">e</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</span><span data-line="424">    <span class="n">batches</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="425">    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">exits</span><span class="p">:</span>
+</span><span data-line="426">        <span class="k">if</span> <span class="n">batches</span> <span class="ow">and</span> <span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">batches</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">&lt;=</span> <span class="n">gap_s</span><span class="p">:</span>
+</span><span data-line="427">            <span class="n">batches</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+</span><span data-line="428">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="429">            <span class="n">batches</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">item</span><span class="p">])</span>
+</span><span data-line="430">    <span class="n">out</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="431">    <span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">batches</span><span class="p">):</span>
+</span><span data-line="432">        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">min_batch</span><span class="p">:</span>
+</span><span data-line="433">            <span class="k">continue</span>
+</span><span data-line="434">        <span class="k">for</span> <span class="n">moment</span><span class="p">,</span> <span class="n">record</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="n">batch</span><span class="p">):</span>
+</span><span data-line="435">            <span class="n">sid</span> <span class="o">=</span> <span class="n">record</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span>
+</span><span data-line="436">            <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">out</span> <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">:</span>
+</span><span data-line="437">                <span class="k">continue</span>
+</span><span data-line="438">            <span class="k">if</span> <span class="n">last_seen</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">sid</span><span class="p">,</span> <span class="n">moment</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">moment</span><span class="p">:</span>
+</span><span data-line="439">                <span class="k">continue</span>
+</span><span data-line="440">            <span class="n">out</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="441">                <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span>
+</span><span data-line="442">                <span class="s2">"name"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="443">                <span class="s2">"project"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"project"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="444">                <span class="s2">"home"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"home"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="445">                <span class="s2">"status"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="446">                <span class="s2">"at"</span><span class="p">:</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="447">            <span class="p">}</span>
+</span><span data-line="448">    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -697,7 +702,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=577422b3"></script>
+      <script src="../../_static/documentation_options.js?v=9cfdb27e"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

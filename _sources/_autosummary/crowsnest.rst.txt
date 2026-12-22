@@ -52,6 +52,7 @@
    cards
    changeset
    claims
+   cloudevent
    config
    configget
    configset

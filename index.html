@@ -81,6 +81,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.cards.html">crowsnest.cards</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.changeset.html">crowsnest.changeset</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.cloudevent.html">crowsnest.cloudevent</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.config.html">crowsnest.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.configget.html">crowsnest.configget</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.configset.html">crowsnest.configset</a></li>
@@ -794,7 +795,7 @@ data-aria-dark="Switch to auto color mode">
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">at</span></code> is always when the line was written, so the file is in time order. Lines carry no id field: the log is never rewritten, so a line’s own bytes identify it, and <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">log</span> <span class="pre">--json</span></code> gives each record that hash as <code class="docutils literal notranslate"><span class="pre">id</span></code>. A reader ignores an event it does not know: new ones are added, never renamed. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">log</span></code> is the quick view, for you or for an agent about to message a session:</p>
+<p><code class="docutils literal notranslate"><span class="pre">at</span></code> is always when the line was written, so the file is in time order. A line carries no id field: the log is never rewritten, so its own bytes identify it, and <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">log</span> <span class="pre">--json</span></code> gives each record that hash as <code class="docutils literal notranslate"><span class="pre">id</span></code>. With <code class="docutils literal notranslate"><span class="pre">[event_log]</span> <span class="pre">cloudevents</span> <span class="pre">=</span> <span class="pre">true</span></code> in the config file (off by default) each new line is a <a class="reference external" href="https://cloudevents.io">CloudEvent</a> instead (<code class="docutils literal notranslate"><span class="pre">specversion</span></code>, <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">source</span></code>, <code class="docutils literal notranslate"><span class="pre">type</span></code>, <code class="docutils literal notranslate"><span class="pre">subject</span></code>, <code class="docutils literal notranslate"><span class="pre">time</span></code>, <code class="docutils literal notranslate"><span class="pre">datacontenttype</span></code>, <code class="docutils literal notranslate"><span class="pre">data</span></code>), so logs gathered from several machines deduplicate on <code class="docutils literal notranslate"><span class="pre">(source,</span> <span class="pre">id)</span></code>; <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">log</span></code> and <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span></code> read both forms, and give the envelope’s <code class="docutils literal notranslate"><span class="pre">source</span></code> as <code class="docutils literal notranslate"><span class="pre">origin</span></code>. Restart every running <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span></code>, and any program that imports <code class="docutils literal notranslate"><span class="pre">crowsnest.watch</span></code>, before turning it on: one started by an older version does not know the new form. A reader ignores an event it does not know: new ones are added, never renamed. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">log</span></code> is the quick view, for you or for an agent about to message a session:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">crowsnest<span class="w"> </span>log<span class="w">                            </span><span class="c1"># the last hour, one line each</span>
 </span><span data-line="2">crowsnest<span class="w"> </span>log<span class="w"> </span>--since<span class="w"> </span>3h<span class="w"> </span>--session<span class="w"> </span>parser-tests
 </span><span data-line="3">crowsnest<span class="w"> </span>log<span class="w"> </span>--events<span class="w"> </span>message,ask<span class="w"> </span>--json
@@ -995,7 +996,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 09:44 UTC from <a href="https://github.com/addaix/crowsnest/commit/01f39f8e76d39300f783e1cb1b76496e748abb40">01f39f8</a> (main) · crowsnest 0.0.433 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 09:52 UTC from <a href="https://github.com/addaix/crowsnest/commit/274c893ee40973387d69ab492bcdcd997fe28ebe">274c893</a> (main) · crowsnest 0.0.434 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -1030,7 +1031,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=577422b3"></script>
+      <script src="_static/documentation_options.js?v=9cfdb27e"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

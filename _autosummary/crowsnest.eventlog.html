@@ -81,6 +81,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.cards.html">crowsnest.cards</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.changeset.html">crowsnest.changeset</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cloudevent.html">crowsnest.cloudevent</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.configget.html">crowsnest.configget</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.configset.html">crowsnest.configset</a></li>
@@ -251,9 +252,11 @@ changes, written by <a class="reference internal" href="#crowsnest.eventlog.reco
 delivered, with <code class="docutils literal notranslate"><span class="pre">from</span></code> and the target in <code class="docutils literal notranslate"><span class="pre">name</span></code>.</p></li>
 </ul>
 <p>A reader must ignore an event it does not know: new ones are added, never renamed.
-<code class="docutils literal notranslate"><span class="pre">at</span></code> is always when the line was written, so the file is in time order. Writers put no
-id on a line: it is never rewritten, so its own bytes identify it, and <a class="reference internal" href="#crowsnest.eventlog.read" title="crowsnest.eventlog.read"><code class="xref py py-func docutils literal notranslate"><span class="pre">read()</span></code></a>
-gives each record that hash as <code class="docutils literal notranslate"><span class="pre">id</span></code> (<a class="reference internal" href="#crowsnest.eventlog.line_id" title="crowsnest.eventlog.line_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">line_id()</span></code></a>).</p>
+<code class="docutils literal notranslate"><span class="pre">at</span></code> is always when the line was written, so the file is in time order. A flat line has no
+id: it is never rewritten, so its own bytes identify it, and <a class="reference internal" href="#crowsnest.eventlog.read" title="crowsnest.eventlog.read"><code class="xref py py-func docutils literal notranslate"><span class="pre">read()</span></code></a> gives each record
+that hash as <code class="docutils literal notranslate"><span class="pre">id</span></code> (<a class="reference internal" href="#crowsnest.eventlog.line_id" title="crowsnest.eventlog.line_id"><code class="xref py py-func docutils literal notranslate"><span class="pre">line_id()</span></code></a>). With <code class="docutils literal notranslate"><span class="pre">[event_log]</span> <span class="pre">cloudevents</span> <span class="pre">=</span> <span class="pre">true</span></code> a line is a
+CloudEvent with an id of its own, which <a class="reference internal" href="#crowsnest.eventlog.read" title="crowsnest.eventlog.read"><code class="xref py py-func docutils literal notranslate"><span class="pre">read()</span></code></a> opens into the same flat record
+(<a class="reference internal" href="crowsnest.cloudevent.html#module-crowsnest.cloudevent" title="crowsnest.cloudevent"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.cloudevent</span></code></a>); one file may hold both.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span><span class="o">,</span><span class="w"> </span><span class="nn">tempfile</span>
 </span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">where</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">()</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">where</span><span class="p">,</span> <span class="s1">'events.jsonl'</span><span class="p">)</span>
@@ -467,7 +470,7 @@ an ISO time, a datetime, or <code class="docutils literal notranslate"><span cla
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=577422b3"></script>
+      <script src="../_static/documentation_options.js?v=9cfdb27e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
