@@ -134,6 +134,25 @@ def withhold_blocks(text: str) -> str:
     return _KEY_BLOCK.sub("[withheld: private key]", str(text or ""))
 
 
+def publishable_lines(value, limit: int) -> str:
+    """``value`` sanitised line by line (:func:`publishable`), its line breaks kept,
+    clipped at about ``limit`` characters.
+
+    >>> publishable_lines("Two things:\\n\\n- one\\n- two", 200)
+    'Two things:\\n\\n- one\\n- two'
+    >>> publishable_lines("first\\nsecond\\nthird", 8)
+    'first\\ns…\\n…'
+    """
+    out, left = [], limit
+    for line in withhold_blocks(value).splitlines():
+        if left <= 0:
+            out.append("\u2026")
+            break
+        out.append(publishable(line, limit=left) if line.strip() else "")
+        left -= len(line) + 1
+    return "\n".join(out)
+
+
 #: A sentence's end inside a clip window: where a clip would rather stop.
 _SENTENCE_END = re.compile(r"[.!?](?=\s+[A-Z0-9\[(\"'`*_#-])")
 

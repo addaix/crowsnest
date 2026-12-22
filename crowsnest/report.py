@@ -3822,17 +3822,9 @@ def _published(value: Any, limit: int) -> str:
 
 def _published_lines(value: Any, limit: int) -> str:
     """``value`` sanitised line by line, its line breaks kept, clipped at ``limit``."""
-    from crowsnest.live import withhold_blocks
+    from crowsnest.live import publishable_lines
 
-    out, left = [], limit
-    for line in withhold_blocks(value).splitlines():
-        if left <= 0:
-            out.append("\u2026")
-            break
-        shown = _published(line, left) if line.strip() else ""
-        out.append(shown)
-        left -= len(line) + 1
-    return "\n".join(out)
+    return _html.escape(publishable_lines(value, limit), quote=False)
 
 
 def _first_sentence(text: str) -> str:

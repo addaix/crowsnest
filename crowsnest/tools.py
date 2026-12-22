@@ -3126,6 +3126,31 @@ def _spoke_at(row: Mapping) -> str:
     return str(verdict.get("said_at") or "")
 
 
+def _relations_action_lines(
+    *,
+    config: str | Path | None = None,
+    store: Mapping[str, dict] | None = None,
+):
+    """The relations reader of the action lines the report has made
+    (:func:`crowsnest.relations.from_action_lines`), ``None`` when there are none."""
+    from crowsnest import actions as _actions
+    from crowsnest.relations import from_action_lines
+
+    store = _actions.dflt_store() if store is None else store
+    if not len(store):
+        return None
+    ctx = dflt_row_context(config=config)
+
+    def line_of(row: Mapping) -> str:
+        try:
+            made = _actions.line_for(row, item=ctx.item, rev=ctx.rev, store=store)
+        except (KeyError, TypeError, ValueError):
+            return ""
+        return str((made or {}).get("line") or "")
+
+    return from_action_lines(line_of)
+
+
 def _ask_marks(
     rows: Sequence[Mapping],
     *,
@@ -3302,6 +3327,7 @@ def relations_page(
     questions: Sequence[Mapping] | None = None,
     console=None,
     store: MutableMapping[str, Any] | None = None,
+    action_store: Mapping[str, dict] | None = None,
     **read,
 ) -> dict:
     """The relations document as one self-contained page: ``{"html", "made_at", "counts"}``.
@@ -3326,6 +3352,10 @@ def relations_page(
     :mod:`crowsnest.labels`). The labels are read from the owner's record and drawn into
     the page; with ``console`` a label set on the page is written back to that record.
     ``store`` is that record (the attention store), the machine's own by default.
+
+    An ask's row leads with the generated "what you must do" line when the report has made
+    one for what the session asks now (``action_store``, the machine's own by default);
+    this page never makes one. The details show the session's own words, whole.
     """
     from crowsnest import labels as _labels
     from crowsnest.config import relations_settings
@@ -3335,6 +3365,9 @@ def relations_page(
     if rows is None:
         rows = _triaged_rows(home=home, all_homes=all_homes, config=config)
     rows = list(rows)
+    lines = _relations_action_lines(config=config, store=action_store)
+    if lines is not None:
+        read["extra_sources"] = (*read.get("extra_sources", ()), lines)
     doc = relations(
         rows=rows, home=home, all_homes=all_homes, config=config, as_of=as_of, **read
     )
