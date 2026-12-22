@@ -1164,10 +1164,41 @@
     var list = BY_CLASS.needs.filter(function (n) { return !(LAB && LAB.hidden(askItem(n))); }).sort(function (a, b) { var x = rank[a.data.why], y = rank[b.data.why]; return ((x === undefined ? 2 : x) - (y === undefined ? 2 : y)) || byInterest(a, b); });
     return pinnedFirst(list, askItem);
   }
+  /* What is new since the owner last looked. This browser keeps which asks its last visit
+     showed (ids and revisions, never a word of one). Opening the page again within half an
+     hour is the same visit: a reload must not make "new" go away before it was read. */
+  var LOOKED = (function () {
+    var KEY = 'crowsnest.looked.v1', SAME_VISIT = 30 * 6e4, now = Date.now(), box = null, was = null;
+    var marks = {}; /* every ask of this page, put away or not: node -> its revision */
+    BY_CLASS.needs.forEach(function (n) { var m = ((LCFG && LCFG.asks) || {})[n.id] || {}; marks[n.id] = String(m.rev || n.data.said_at || ''); });
+    function plain(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+    try { box = window.localStorage; was = JSON.parse(box.getItem(KEY) || 'null'); } catch (e) { was = null; }
+    if (!plain(was) || !plain(was.seen) || typeof was.at !== 'number' || was.at > now) was = null;
+    var same = was && now - was.at < SAME_VISIT;
+    var base = !was ? null : !same ? was.seen : plain(was.base) ? was.base : null;
+    var since = !was ? 0 : !same ? was.at : typeof was.since === 'number' ? was.since : 0;
+    if (!since) base = null;
+    function has(all, id) { return Object.prototype.hasOwnProperty.call(all, id); }
+    function keep() {
+      if (document.hidden) return; /* a tab opened behind was not looked at */
+      try { if (box) box.setItem(KEY, JSON.stringify({ at: Date.now(), seen: marks, base: base, since: since })); } catch (e) { /* a private window: nothing is kept, so nothing reads as new */ }
+    }
+    keep();
+    document.addEventListener('visibilitychange', keep);
+    return {
+      isNew: function (n) { return !!base && has(marks, n.id) && (!has(base, n.id) || base[n.id] !== marks[n.id]); },
+      line: function (list) { /* "2 new, 1 cleared since 09:12"; '' on a first visit or when nothing moved */
+        if (!base) return '';
+        var made = list.filter(this.isNew).length, gone = Object.keys(base).filter(function (id) { return !has(marks, id); }).length;
+        var said = [made ? made + ' new' : '', gone ? gone + ' cleared' : ''].filter(Boolean).join(', ');
+        return said ? said + ' since ' + clock(new Date(since).toISOString()) : '';
+      }
+    };
+  })();
   function askRow(n) {
     var d = n.data, where = placeOf(n.id);
     return item(askItem(n), el('button', { class: 'row ask', type: 'button', on: { click: function () { select(n.id); } } }, [
-      el('span', { class: 'row-kind' }, [el('b', { text: cls(n) === 'needs' ? (KIND[d.why] || KIND.question) : says(n) }), el('time', { text: clock(d.said_at || d.since) })]),
+      el('span', { class: 'row-kind' }, [el('b', { text: cls(n) === 'needs' ? (KIND[d.why] || KIND.question) : says(n) }), LOOKED.isNew(n) ? el('span', { class: 'row-new', text: 'New' }) : null, el('time', { text: clock(d.said_at || d.since) })]),
       el('span', { class: 'row-say', text: rowAsk(n) || CLASS_WORDS.needs }),
       el('span', { class: 'row-meta' }, [el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null, onMachine(d.machine)])]), cls(n) === 'needs' ? 'ask' : 'session');
   }
@@ -1257,10 +1288,12 @@
   }
   function asksLane(list, cap, pick) {
     var box = el('section', { class: 'reg lane', id: 'asks' }, [list.length ? pick.head(head('Asks', list.length)) : head('Asks', 0)]);
-    if (!list.length) { box.appendChild(el('p', { class: 'calm', text: 'No session waits on you.' })); return box; }
+    if (!list.length) { box.appendChild(el('p', { class: 'calm', text: 'No session waits on you' + (LOOKED.line(list) ? ': ' + LOOKED.line(list) : '') + '.' })); return box; }
     var why = { decision: 0, action: 0, question: 0 };
     list.forEach(function (n) { why[n.data.why in why ? n.data.why : 'question'] += 1; });
     box.appendChild(el('p', { class: 'reg-note', text: [[why.decision, 'decision', 'decisions'], [why.action, 'errand', 'errands'], [why.question, 'question', 'questions']].filter(function (p) { return p[0]; }).map(function (p) { return p[0] + ' ' + (p[0] === 1 ? p[1] : p[2]); }).join(' · ') }));
+    var moved = LOOKED.line(list);
+    if (moved) box.lastChild.appendChild(el('span', { class: 'moved', text: ' · ' + moved }));
     list.slice(0, cap).forEach(function (n) { box.appendChild(pick.card(askItem(n), askRow(n))); });
     if (list.length > cap) box.appendChild((PICK ? showRest : more)((list.length - cap) + ' more ' + (list.length - cap === 1 ? 'ask' : 'asks'), 'asks'));
     return box;
