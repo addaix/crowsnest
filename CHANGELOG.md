@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.436] - 2026-12-22
+
+- watch: a rotation in the middle of a read loses no line ([#769](https://github.com/addaix/crowsnest/pull/769))
+
 ## [0.0.435] - 2026-12-22
 
 - Event lines can be CloudEvents, and every reader takes both ([#765](https://github.com/addaix/crowsnest/pull/765))
