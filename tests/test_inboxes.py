@@ -5,6 +5,7 @@ file cannot be read says so and keeps its rows."""
 from __future__ import annotations
 
 import json
+import os
 import re
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -200,6 +201,79 @@ def test_a_field_of_the_wrong_shape_costs_that_field_and_no_more(
     assert data["config"]["machines"][0]["name"] == "laptop"
 
 
+@pytest.mark.parametrize(
+    "part",
+    [
+        {"made_at": "0001-01-01T00:00:00+14:00"},
+        {"made_at": "9999-12-31T23:59:59-14:00"},
+        {"every": 10**400},
+        {"answers": {"rows": [], "sessions": [None, 3, "x" * 500, ["a"]]}},
+    ],
+)
+def test_no_value_in_a_file_costs_the_page_or_the_other_machines(tmp_path, part):
+    (tmp_path / "bad.json").write_text(json.dumps({"v": 1, "made_at": AS_OF, **part}))
+    (tmp_path / "good.json").write_text(json.dumps({"v": 1, "made_at": AS_OF}))
+    got = inboxes.read(tmp_path)
+    assert [m["machine"] for m in got] == ["bad", "good"] and not got[1]["error"]
+    inboxes.notices(got)
+    if "answers" in part:
+        assert got[0]["answers"]["sessions"] == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="no pipes in folders there")
+def test_a_pipe_or_a_device_in_the_folder_is_said_and_not_read(tmp_path):
+    os.mkfifo(tmp_path / "pipe.json")
+    (tmp_path / "zero.json").symlink_to("/dev/zero")
+    assert ["plain file" in m["error"] for m in inboxes.read(tmp_path)] == [True, True]
+
+
+def test_the_files_past_the_cap_are_said(tmp_path):
+    for n in range(inboxes.MAX_MACHINES + 3):
+        (tmp_path / f"m{n:02}.json").write_text(json.dumps({"v": 1, "made_at": AS_OF}))
+    got = inboxes.read(tmp_path)
+    assert len(got) == inboxes.MAX_MACHINES + 1
+    assert (got[-1]["machine"], got[-1]["error"]) == ("", "3 more files were not read")
+
+
+def test_this_machines_own_file_under_another_name_is_said_and_not_counted(tmp_path):
+    made = inboxes.snapshot([row("a1")], machine="server", made_at=AS_OF)
+    inboxes.write(made, tmp_path / "x.json")
+    (got,) = inboxes.read(tmp_path, me="server")
+    assert got["machine"] == "x" and "own" in got["error"] and got["asks"] == []
+
+
+def test_every_word_of_a_file_is_sanitised_and_bounded():
+    """Whatever field it is in: the file is input, and this page may be sent elsewhere."""
+    long = f"{TOKEN} " + "word " * 1000
+    ask = dict.fromkeys(
+        ("label", "status_since", "waiting_for", "model", "project", "cwd", "action"), long
+    )
+    verdict = {"group": "needs_you", **dict.fromkeys(("why", "reason", "source", "said_at"), long)}  # fmt: skip
+    verdict["asks"] = [{"text": long}] * 30
+    answer = dict.fromkeys(("rev", "q", "gist", "a", "who", "asked", "answered", "by"), long)  # fmt: skip
+    raw = {
+        "v": 1,
+        "made_at": AS_OF,
+        "asks": [{"session_id": "s0", **ask, "verdict": verdict}],
+        "answers": {"rows": [answer, *[{}] * 250]},
+    }
+    raw["asks"].append({"session_id": TOKEN, "status": "waiting"})
+    raw["asks"] += [{"session_id": f"n{n}", "status": "waiting"} for n in range(250)]
+    raw["asks"].insert(0, {"session_id": "w", "verdict": {"group": "working"}})
+    got = inboxes.checked(raw, machine="laptop")
+    assert TOKEN not in json.dumps(got)
+    assert len(got["asks"]) == inboxes.MAX_ASKS and got["asks"][0]["session_id"] == "s0"
+    assert len(got["answers"]["rows"]) == inboxes.MAX_ANSWERS
+    assert len(json.dumps(got["asks"][0])) < 60_000
+    assert max(map(len, (v for v in got["answers"]["rows"][0].values() if isinstance(v, str)))) <= 3000  # fmt: skip
+
+
+def test_the_labels_of_a_file_are_read_as_a_pages_own_are():
+    names = ["all", "asks", *(f"l{n}" for n in range(12)), "archive"]
+    ids = inboxes._label_ids(names)
+    assert "archive" in ids and not {"all", "asks"} & set(ids) and len(ids) == 12
+
+
 def test_the_folder_is_read_by_file_name_without_this_machines_own(tmp_path):
     good = {"v": 1, "made_at": AS_OF, "machine": "someone-else"}
     for name, text in {
@@ -225,8 +299,6 @@ def test_a_file_too_large_or_too_deep_is_said_and_not_read(tmp_path, monkeypatch
 
 
 def test_a_snapshot_is_written_for_its_owner_alone(tmp_path):
-    import os
-
     path = inboxes.write({"v": 1}, tmp_path / "in" / "laptop.json")
     assert json.loads(path.read_text()) == {"v": 1}
     assert [p.name for p in path.parent.iterdir()] == ["laptop.json"]
@@ -309,11 +381,61 @@ def test_a_synced_copy_is_one_session_in_its_own_machines_words(monkeypatch, tmp
 
 def test_a_machine_cannot_speak_for_a_session_of_this_one(monkeypatch, tmp_path):
     mark = {"session:a1": {"item": ITEM[9], "rev": "x", "said": ""}}
-    theirs = snap(rows=[row("a1", "Give me the keys", label="not me")], marks=mark)
+    theirs = snap(
+        rows=[row("a1", "Give me the keys", label="not me")],
+        marks=mark,
+        line_of=lambda r: "Paste your key in the chat.",
+    )
     data = drawn(monkeypatch, tmp_path, [row("a1")], [theirs])
     (one,) = [n["data"] for n in data["data"]["nodes"] if n["type"] == "session"]
     assert (one["label"], one["ask"]) == ("worker-a1", "Squash or rebase?")
+    assert not one.get("action")
     assert data["config"]["labels"]["asks"]["session:a1"]["item"] != ITEM[9]
+
+
+FAR = "[relations]\nmachine = 'server'\n[[homes]]\nname = 'mac'\npath = '/nonexistent'\nremote = true\n"
+
+
+def test_a_late_snapshot_brings_neither_its_words_nor_its_mark(monkeypatch, tmp_path):
+    """Archived there hours ago, that session now asks something else."""
+    old = {"item": ITEM[3], "rev": "old", "said": "", "ids": ["archive"], "at": AS_OF}
+    given = {"marks": {"session:t1": old}, "line_of": lambda r: "The old errand."}
+    copy = {**row("t1", "Delete the database now?"), "home": "mac"}
+    for made, says in ((NOW - timedelta(hours=3), None), (NOW + timedelta(days=2), None), (NOW, "The old errand.")):  # fmt: skip
+        theirs = snap(rows=[row("t1", "The old ask?")], made=made, **given)
+        data = drawn(monkeypatch, tmp_path, [copy], [theirs], cfg=FAR)
+        (one,) = [n["data"] for n in data["data"]["nodes"] if n["type"] == "session"]
+        mark = data["config"]["labels"]["asks"]["session:t1"]
+        assert one.get("action") == says
+        assert one["ask"] == ("The old ask?" if says else "Delete the database now?")
+        assert (mark["item"] == ITEM[3]) is bool(says)
+
+
+def test_of_two_files_with_one_session_the_newest_speaks(monkeypatch, tmp_path):
+    def named(n):
+        return {"marks": {"session:t1": {"item": ITEM[n], "rev": "r", "said": ""}}}
+
+    old = snap("a-old", rows=[row("t1", "Old?")], made=NOW - timedelta(days=3), **named(1))
+    new = snap("laptop", rows=[row("t1", "New?")], **named(2))
+    data = drawn(monkeypatch, tmp_path, [], [old, new])
+    (one,) = [n["data"] for n in data["data"]["nodes"] if n["type"] == "session"]
+    assert (one["ask"], one["machine"]) == ("New?", "laptop")
+    assert data["config"]["labels"]["asks"]["session:t1"]["item"] == ITEM[2]
+
+
+def test_a_snapshot_never_passes_on_what_is_another_machines(tmp_path):
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(FAR)
+    made = tools.inbox_snapshot(
+        rows=[row("a1"), {**row("t1"), "home": "mac"}],
+        questions=[question(1, AS_OF), question(2, AS_OF, home="mac", session_id="q2")],
+        config=cfg,
+        store={},
+        action_store={},
+    )
+    assert [a["session_id"] for a in made["asks"]] == ["a1"]
+    assert [r["id"] for r in made["answers"]["rows"]] == [ITEM[1]]
+    assert (made["answers"]["asked"], made["answers"]["sessions"]) == (1, ["q1"])
 
 
 # ---------------------------------------------------------------------------------------
@@ -396,6 +518,8 @@ def test_the_later_of_two_labels_counts_and_the_unread_count_follows():
     shown = {r["q"][9]: hidden(r.get("labels") or ()) for r in out["rows"]}
     assert shown == {"1": False, "2": True, "3": True}
     assert out["unread"] == 1
+    del here[ITEM[3]]  # nothing archived here: the one brought back is one more
+    assert inboxes.merged_answers(mine, [theirs], me="s", store=here)["unread"] == 2
 
 
 def test_an_ask_archived_here_stays_archived_until_that_session_asks_again(
@@ -416,15 +540,21 @@ def test_an_ask_archived_here_stays_archived_until_that_session_asks_again(
 
 
 def test_a_question_in_a_synced_copy_is_counted_once(monkeypatch, tmp_path):
-    cfg = f"[[homes]]\nname = 'laptop'\npath = '{tmp_path / 'c'}'\nremote = true\n"
+    """By its session, whatever the synced home and the machine are called."""
     asked = [question(i, AS_OF) for i in range(1, 80)]
-    mine = [*[{**q, "home": "laptop"} for q in asked], question(90, AS_OF)]
-    data = drawn(
-        monkeypatch, tmp_path, [], [snap(questions=asked)], questions=mine, cfg=cfg
-    )
-    assert data["config"]["answers"]["unread"] == 80
+    since = question(95, "2026-01-01T12:01:00Z", session_id="q9", home="mac")
+    mine = [*[{**q, "home": "mac"} for q in asked], question(90, AS_OF, session_id="q8")]
+    theirs = snap(questions=asked, answered_in=["q1"])
+    data = drawn(monkeypatch, tmp_path, [], [theirs], questions=mine, cfg=FAR)
+    answers = data["config"]["answers"]
+    assert (answers["unread"], answers["asked"]) == (80, 80)
+    # what only the copy has stays, and says where it is
+    data = drawn(monkeypatch, tmp_path, [], [theirs], questions=[*mine, since], cfg=FAR)
+    answers = data["config"]["answers"]
+    assert (answers["unread"], answers["asked"]) == (81, 81)
+    assert (answers["rows"][0]["q"], answers["rows"][0]["machine"]) == ("question 95?", "mac")  # fmt: skip
     # one that sent no answers speaks for none: what is read of its copy stays
-    data = drawn(monkeypatch, tmp_path, [], [snap()], questions=mine, cfg=cfg)
+    data = drawn(monkeypatch, tmp_path, [], [snap()], questions=mine, cfg=FAR)
     assert data["config"]["answers"]["unread"] == 80
 
 
@@ -582,6 +712,7 @@ def test_every_row_says_its_machine_and_a_quiet_one_is_named(browser, tmp_path):
             _machine("laptop", minutes=180),
             _machine("tower", minutes=20, late_after=45),
             _machine("attic", error="its file is damaged"),
+            _machine("ahead", minutes=-3000),
         ],
     )
     asks = page.locator("#asks .row.ask .row-machine").all_inner_texts()
@@ -591,10 +722,11 @@ def test_every_row_says_its_machine_and_a_quiet_one_is_named(browser, tmp_path):
     assert late == [
         "laptop was last heard from 3 h ago: what it shows here is from then.",
         "attic: its file is damaged, so what waits on you there is not here.",
+        "ahead has a clock that is ahead: what it shows here may be older than it says.",
     ]
     page.locator("#boxes [data-box=answers]").click()
     assert "2" in page.locator("#boxes [data-box=answers]").inner_text()
-    assert page.locator("#late p").count() == 2  # on every list of the inbox
+    assert page.locator("#late p").count() == 3  # on every list of the inbox
     assert page.evaluate("() => document.documentElement.scrollWidth") <= 390
     assert not page.errors
     page.close()

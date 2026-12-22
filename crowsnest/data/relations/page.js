@@ -1247,8 +1247,9 @@
   function quietMachines() { /* one line per machine not heard from in time, or whose inbox could not be read: its rows stay, and say how old they are */
     var said = MACHINES.map(function (m) {
       var who = m.name || 'The other machines';
-      if (m.error) return who + ': ' + m.error + ', so what waits on you there is not here.';
+      if (m.error) return who + ': ' + m.error + ', so what waits on you there is not here.'; /* no name: the folder, or the files past the cap */
       var mins = (new Date() - new Date(m.as_of)) / 60000;
+      if (mins <= -m.late_after) return who + ' has a clock that is ahead: what it shows here may be older than it says.';
       return mins >= m.late_after ? who + ' was last heard from ' + age(m.as_of) + ': what it shows here is from then.' : '';
     }).filter(Boolean);
     if (!said.length) return null;

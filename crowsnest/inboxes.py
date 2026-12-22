@@ -18,8 +18,8 @@ inboxes``) and adds them to its own (:func:`elements`, :func:`merged_answers`).
     inboxes = "/srv/crowsnest-inboxes"
 
 **What a snapshot holds**: the sessions that need the owner, with their asks, and the
-unread or labelled answers, already sanitised and capped as the page shows them. Nothing
-about the sessions that do not wait, and never a machine's copy of another's sessions: each
+unread or labelled answers, already sanitised and capped as the page shows them. Of the
+sessions that do not wait, only the ids of those whose answers are counted, and never a machine's copy of another's sessions: each
 machine speaks for its own. It says on this page only what that machine's own page says,
 so its folder is as private as that page: readable by the owner alone.
 
@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
@@ -94,6 +95,9 @@ MAX_ANSWERS = 200
 #: labelled ones of three thousand characters each, with room to spare.
 MAX_BYTES = 4_000_000
 
+#: How many session ids one machine's answers are counted from.
+MAX_SESSIONS = 5000
+
 #: How many machines' files are read from the folder, in name order.
 MAX_MACHINES = 20
 
@@ -126,6 +130,7 @@ def snapshot(
     made_at: str,
     every: float | None = None,
     answers: Mapping | None = None,
+    answered_in: Iterable[str] = (),
     marks: Mapping[str, Mapping] | None = None,
     line_of: Callable[[Mapping], str] | None = None,
 ) -> dict:
@@ -133,7 +138,8 @@ def snapshot(
 
     ``rows`` are this machine's own triaged roster rows, ``answers`` its inbox's answers
     (:func:`crowsnest.relations_page.inbox_answers`; ``None`` when they were not read,
-    which is not the same as none), ``marks`` what the owner's record needs to label each
+    which is not the same as none) and ``answered_in`` the ids of the sessions they were
+    counted from, so that a page with a synced copy counts them once; ``marks`` what the owner's record needs to label each
     ask, by session node id, and ``line_of(row)`` the generated line an ask leads with.
     ``every`` is how many seconds usually pass between two snapshots, when known.
     """
@@ -158,7 +164,9 @@ def snapshot(
         "made_at": made_at,
         "every": round(float(every)) if every and every > 0 else None,
         "asks": asks[:MAX_ASKS],
-        "answers": None if answers is None else dict(answers),
+        "answers": None
+        if answers is None
+        else {**answers, "sessions": sorted(set(answered_in))[:MAX_SESSIONS]},
     }
 
 
@@ -222,11 +230,11 @@ def _mark(found) -> dict | None:
 
 
 def _label_ids(found) -> list[str]:
-    from crowsnest.labels import MAX_LABELS, is_label_id
+    """The label ids among ``found``, by the rule a page's own labels are read with."""
+    from crowsnest.labels import LABELS_KEY, read_entry
 
-    if not isinstance(found, (list, tuple)):
-        return []
-    return [label for label in found if is_label_id(label)][:MAX_LABELS]
+    ids = list(found) if isinstance(found, (list, tuple)) else []
+    return (read_entry({"ext": {LABELS_KEY: {"ids": ids}}}) or {}).get("ids") or []
 
 
 def write(made: Mapping, path: str | Path) -> Path:
@@ -250,8 +258,9 @@ def read(folder: str | Path, *, me: str = "") -> list[dict]:
     """The other machines' snapshots in ``folder``, one per ``<machine>.json``, checked.
 
     A file that cannot be read is a machine with an ``error`` and nothing else, never one
-    left out; a folder that is not there is one such entry with no name. ``me`` is this
-    machine's own name: its file, when the folder has it too, is not read.
+    left out; a folder that is not there is one such entry with no name, and so are the
+    files past :data:`MAX_MACHINES`. ``me`` is this machine's own name: its file, when the
+    folder has it too, is not read.
 
     >>> [(m["machine"], bool(m["error"])) for m in read("/nonexistent-for-doctest")]
     [('', True)]
@@ -265,7 +274,10 @@ def read(folder: str | Path, *, me: str = "") -> list[dict]:
         )
     except OSError as exc:
         return [_failed("", f"the folder could not be read ({type(exc).__name__})")]
-    return [_read_one(file) for file in files[:MAX_MACHINES]]
+    found = [_read_one(file, me=me) for file in files[:MAX_MACHINES]]
+    if left := files[MAX_MACHINES:]:
+        found.append(_failed("", f"{len(left)} more files were not read"))
+    return found
 
 
 def _failed(machine: str, why: str) -> dict:
@@ -279,17 +291,24 @@ def _failed(machine: str, why: str) -> dict:
     }
 
 
-def _read_one(file: Path) -> dict:
-    """One machine's snapshot; the file's name is the machine's, whatever is inside."""
+def _read_one(file: Path, *, me: str = "") -> dict:
+    """One machine's snapshot; the file's name is the machine's, whatever is inside.
+    Nothing in a file may cost the page more than that machine's rows."""
     try:
-        if file.stat().st_size > MAX_BYTES:
+        if not stat.S_ISREG(file.stat().st_mode):  # a pipe or a device has no end
+            return _failed(file.stem, "its file is not a plain file")
+        with file.open("rb") as stream:
+            data = stream.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES:
             return _failed(file.stem, "its file is too large to be one")
-        found = json.loads(file.read_text(encoding="utf-8"))
+        found = json.loads(data.decode("utf-8"))
+        if me and _mapping(found).get("machine") == me:
+            return _failed(file.stem, "its file says it is this machine's own")
+        return checked(found, machine=file.stem)
     except OSError:
         return _failed(file.stem, "its file could not be read")
-    except (ValueError, RecursionError):
+    except Exception:  # noqa: BLE001 -- see above
         return _failed(file.stem, "its file is damaged")
-    return checked(found, machine=file.stem)
 
 
 def checked(found, *, machine: str) -> dict:
@@ -309,6 +328,10 @@ def checked(found, *, machine: str) -> dict:
         return _failed(machine, "its file was written by a newer crowsnest")
     made_at = str(found.get("made_at") or "")
     moment = _when(made_at)
+    try:
+        moment = moment and moment.astimezone(timezone.utc)
+    except OverflowError:  # a time zone away from the first or the last day there is
+        moment = None
     if moment is None:
         return _failed(machine, "its file does not say when it was made")
     every = found.get("every")
@@ -317,8 +340,8 @@ def checked(found, *, machine: str) -> dict:
     asks = [_ask(a) for a in _entries(asks if isinstance(asks, list) else ())]
     return {
         "machine": _text(machine, limit=_NAME_LIMIT),
-        "made_at": moment.astimezone(timezone.utc).isoformat(timespec="seconds"),
-        "every": min(float(every), 7 * 86400.0) if known and 0 < every else None,
+        "made_at": moment.isoformat(timespec="seconds"),
+        "every": float(min(every, 7 * 86400)) if known and 0 < every else None,
         "asks": [a for a in asks if a["session_id"] and needs_owner(a)][:MAX_ASKS],
         "answers": _answers(found.get("answers")),
         "error": "",
@@ -338,7 +361,13 @@ def _answers(found) -> dict | None:
         "rows": rows,
         "unread": _count(found.get("unread")),
         "asked": _count(found.get("asked")),
+        "sessions": _sessions(found.get("sessions")),
     }
+
+
+def _sessions(found) -> list[str]:
+    ids = found[:MAX_SESSIONS] if isinstance(found, list) else ()
+    return [i for i in ids if isinstance(i, str) and 0 < len(i) <= _NAME_LIMIT]
 
 
 def _count(value) -> int:
@@ -409,36 +438,52 @@ def notices(found: Iterable[Mapping]) -> list[dict]:
     ]
 
 
+def _by_age(found: Iterable[Mapping]) -> list[Mapping]:
+    """The machines' snapshots, the newest first."""
+    return sorted(found, key=lambda m: _seconds(m.get("made_at")), reverse=True)
+
+
 def spoken_for(
     rows: Sequence[Mapping],
     found: Sequence[Mapping],
     *,
     far: Collection[str],
     as_of: str,
-) -> list[dict]:
-    """``rows`` with the words of each machine's own snapshot in place of what this one
-    made of a synced copy.
+) -> tuple[list[dict], list[dict]]:
+    """Who speaks for each session: ``rows`` and ``found`` with one voice for each.
 
     A machine whose Claude home is synced here (``far`` names those homes) has its
     sessions on this roster already, judged without their ledgers, which are not synced.
-    Its own snapshot knows better, while it is not late. A session of this machine is
-    never touched.
+    Its own snapshot knows better, while it is not late: the row takes its words. When it
+    is late the row stands, and the ask is taken out of ``found``, with its action line
+    and its mark, which are about other words. So is an ask for a session of *this*
+    machine, which nobody else speaks for, and one that a newer snapshot has too (a
+    machine that was renamed).
     """
     now = _when(as_of) or datetime.now(timezone.utc)
-    told = {}
-    for machine in found:
+    here = {str(r.get("session_id") or ""): str(r.get("home") or "") for r in rows}
+    told: dict[str, Mapping] = {}
+    kept: dict[int, list] = {}
+    for machine in _by_age(found):
         made = _when(machine["made_at"])
-        if made is None or (now - made).total_seconds() / 60 >= _late_after(machine):
-            continue
-        told.update({ask["session_id"]: ask for ask in machine["asks"]})
+        # away from now either way: a clock that is ahead cannot say it is fresh
+        away = abs((now - made).total_seconds()) / 60 if made else None
+        late = away is None or away >= _late_after(machine)
+        asks = kept[id(machine)] = []
+        for ask in machine["asks"]:
+            sid = ask["session_id"]
+            if sid in told or (sid in here and (late or here[sid] not in far)):
+                continue
+            told[sid] = ask
+            asks.append(ask)
     out = []
     for row in rows:
         ask = told.get(str(row.get("session_id") or ""))
-        if ask is not None and str(row.get("home") or "") in far:
+        if ask is not None:
             row = {**row, "status": ask["status"], "verdict": ask["verdict"]}
             row["waiting_for"] = ask["waiting_for"]
         out.append(row)
-    return out
+    return out, [{**m, "asks": kept[id(m)]} for m in found]
 
 
 def elements(
@@ -450,7 +495,8 @@ def elements(
 
     A folder and a machine are keyed by the machine's name, so ``/w/x`` on two machines is
     two folders, while one repository checked out on both is one repository. A session
-    this roster already has keeps its place here and gains its machine's name.
+    this roster already has keeps its place here and gains its machine's name. ``found``
+    is what :func:`spoken_for` left: whoever may not speak for a session is out of it.
 
     >>> theirs = [{"machine": "laptop", "asks": [_ask({"session_id": "a1", "label": "p",
     ...     "cwd": "/w/x", "verdict": {"group": "needs_you", "reason": "Go?"}})]}]
@@ -496,15 +542,13 @@ def merged_marks(
     mine: Mapping[str, Mapping],
     found: Sequence[Mapping],
     *,
-    local: Collection[str] = (),
     store=None,
 ) -> dict[str, dict]:
     """What labelling each ask needs, the other machines' asks included.
 
     A label set on this page is kept in this machine's record, whichever machine the ask
     is from, and one set on that machine's page is in its own: the later of the two is
-    the one that counts. ``local`` are the node ids of this machine's own sessions, whose
-    marks are never replaced.
+    the one that counts. ``found`` is what :func:`spoken_for` left.
     """
     from crowsnest import labels as _labels
 
@@ -513,7 +557,7 @@ def merged_marks(
         _session_id_of(ask): ask["mark"]
         for machine in found
         for ask in machine["asks"]
-        if ask["mark"] and _session_id_of(ask) not in local
+        if ask["mark"]
     }
     held = _labels.of_items([m["item"] for m in theirs.values()], store=store)
     for key, mark in theirs.items():
@@ -546,6 +590,7 @@ def merged_answers(
     found: Sequence[Mapping],
     *,
     me: str = "",
+    machine_of: Mapping[str, str] | None = None,
     store=None,
     shown: int | None = None,
     kept: int | None = None,
@@ -554,8 +599,9 @@ def merged_answers(
     other machines', as one list in the same order and under the same caps, each row
     naming its ``machine``. The counts are of all of them.
 
-    An answer two machines carry (a synced copy) is listed and counted once, this
-    machine's row standing. A label set here on another machine's answer is in this
+    ``machine_of`` names the machine of the rows of a synced copy, by session node id;
+    the others are of ``me``. An answer two machines carry is listed and counted once,
+    this machine's row standing, else the newest snapshot's. A label set here on another machine's answer is in this
     machine's record; the later of it and that machine's own counts, and the unread count
     follows what it hides or brings back.
 
@@ -577,11 +623,13 @@ def merged_answers(
     def counted(row) -> bool:
         return not row.get("read") and not _labels.hidden(row.get("labels") or ())
 
-    # a row of a synced copy already says which machine it is from
-    rows = [{**r, "machine": r.get("machine") or me} for r in mine.get("rows") or ()]
+    far = machine_of or {}
+    rows = [
+        {**r, "machine": far.get(r.get("node")) or me} for r in mine.get("rows") or ()
+    ]
     unread, asked = int(mine.get("unread") or 0), int(mine.get("asked") or 0)
     seen = {r["id"] for r in rows if r.get("id")}
-    for machine in found:
+    for machine in _by_age(found):
         answers = machine.get("answers")
         if not answers:
             continue

@@ -3481,6 +3481,9 @@ def inbox_snapshot(
         made_at=as_of or datetime.now(timezone.utc).isoformat(timespec="seconds"),
         every=_snapshot_period(),
         answers=answers,
+        answered_in=[
+            str(q["session_id"]) for q in questions or () if q.get("session_id")
+        ],
         marks=_ask_marks(rows, row_context=row_context, config=config, store=store),
         line_of=_action_line_of(
             row_context=row_context, config=config, store=action_store
@@ -3594,7 +3597,7 @@ def relations_page(
     if inboxes:
         as_of = as_of or datetime.now(timezone.utc).isoformat(timespec="seconds")
         far = {h.name for h in homes(path=config) if h.remote}
-        rows = _inboxes.spoken_for(rows, inboxes, far=far, as_of=as_of)
+        rows, inboxes = _inboxes.spoken_for(rows, inboxes, far=far, as_of=as_of)
         theirs = _inboxes.elements(inboxes, me=me, far=far)
         read["extra_sources"] = (*read.get("extra_sources", ()), theirs)
     lines = _relations_action_lines(
@@ -3609,18 +3612,28 @@ def relations_page(
     if questions is not None:
         # a machine that sent its answers speaks for its own sessions: the copy of its
         # home that is synced here would count each of them twice
-        told = {m["machine"] for m in inboxes if m["answers"]} & far
-        questions = [q for q in questions if str(q.get("home") or "") not in told]
+        told = {s for m in inboxes if m["answers"] for s in m["answers"]["sessions"]}
+        copied = {
+            _session_id_of(q): str(q["home"])
+            for q in questions
+            if str(q.get("home") or "") in far
+        }
+        questions = [
+            q
+            for q in questions
+            if _session_id_of(q) not in copied or q.get("session_id") not in told
+        ]
         held = _labels.of_items(
             (str(q.get("item") or "") for q in questions), store=store
         )
         answers = inbox_answers(questions, labels=held)
         if inboxes:
-            answers = _inboxes.merged_answers(answers, inboxes, me=me, store=store)
+            answers = _inboxes.merged_answers(
+                answers, inboxes, me=me, machine_of=copied, store=store
+            )
     marks = _ask_marks(rows, row_context=row_context, config=config, store=store)
     if inboxes:
-        local = {_session_id_of(r) for r in rows if str(r.get("home") or "") not in far}
-        marks = _inboxes.merged_marks(marks, inboxes, local=local, store=store)
+        marks = _inboxes.merged_marks(marks, inboxes, store=store)
     html = render_relations_page(
         doc,
         title=settings.title if title is None else title,
