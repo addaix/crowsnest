@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.414] - 2026-12-22
+
+- find: look an item up from the terminal, and a link to any one item ([#745](https://github.com/addaix/crowsnest/pull/745))
+
 ## [0.0.413] - 2026-12-22
 
 - lander: why the check of a rebased batch stays a single gate run ([#741](https://github.com/addaix/crowsnest/pull/741))
