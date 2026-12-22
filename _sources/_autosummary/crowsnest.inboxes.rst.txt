@@ -1,0 +1,34 @@
+crowsnest.inboxes
+=================
+
+.. automodule:: crowsnest.inboxes
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      VERSION
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      checked
+      counted_in
+      elements
+      merged_answers
+      merged_marks
+      needs_owner
+      notices
+      read
+      snapshot
+      spoken_for
+      write
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Voices
+   

@@ -105,6 +105,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.halves.html">crowsnest.halves</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.history.html">crowsnest.history</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.inboxes.html">crowsnest.inboxes</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.increments.html">crowsnest.increments</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.init.html">crowsnest.init</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.intents.html">crowsnest.intents</a></li>
@@ -483,6 +484,19 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="8"><span class="s2">"Every session"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/crowsnest/all/"</span>
 </span></pre></div>
 </div>
+<p><strong>One inbox for several machines.</strong> Each machine publishes a page of its own sessions, so what waits on you on the laptop is not on the server’s page. To have both on the page you open first, let each machine send its inbox and let the one that renders that page read them:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c1"># on the laptop</span>
+</span><span data-line="2"><span class="k">[relations]</span>
+</span><span data-line="3"><span class="n">share</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"me@myserver:/srv/crowsnest-inboxes/"</span><span class="w">   </span><span class="c1"># `crowsnest publish` writes laptop.json there</span>
+</span><span data-line="4"><span class="n">machine</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"laptop"</span><span class="w">                              </span><span class="c1"># the name shown; default: the host name</span>
+</span><span data-line="5">
+</span><span data-line="6"><span class="c1"># on the server</span>
+</span><span data-line="7"><span class="k">[relations]</span>
+</span><span data-line="8"><span class="n">to</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/srv/crowsnest/relations.html"</span>
+</span><span data-line="9"><span class="n">inboxes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/srv/crowsnest-inboxes"</span><span class="w">              </span><span class="c1"># list what the files in there hold, too</span>
+</span></pre></div>
+</div>
+<p>The inbox then holds the asks and unread answers of all of them, the counts cover them all, and every row says which machine it is from. A machine that has not been heard from in three of its usual intervals (at least ten minutes) keeps its rows and is named above the list, with when it was last heard from; so is one whose file cannot be read. To take a machine off the page, remove its file. A label you set on another machine’s row (Archive, Saved) is kept in the record of the machine that rendered the page. The file says what that machine’s own inbox says, sanitised the same way, and of the sessions that do not wait only the ids of those you asked something, each with how many questions and unread answers it has, so that a machine whose Claude home is also synced here is counted once: keep the folder where only you can read it, and never inside a folder a web server hands out. Both keys are empty by default: nothing is sent and nothing is read.</p>
 <p>The map is drawn by <a class="reference external" href="https://js.cytoscape.org">Cytoscape.js</a> 3.35.0 (MIT, with the MIT-licensed Thenable and bezier-easing it bundles), shipped in the package as <code class="docutils literal notranslate"><span class="pre">crowsnest/data/relations/cytoscape.min.js</span></code> beside its licence and inlined into the page with its notice.</p>
 <p>From Python, <code class="docutils literal notranslate"><span class="pre">crowsnest.tools.relations()</span></code> returns the document and <code class="docutils literal notranslate"><span class="pre">crowsnest.relations.relations(rows,</span> <span class="pre">sources=...,</span> <span class="pre">rules=...,</span> <span class="pre">interest=...)</span></code> builds one from rows you already have. <code class="docutils literal notranslate"><span class="pre">sources</span></code> are the readers (add one for something crowsnest does not own by passing it), <code class="docutils literal notranslate"><span class="pre">rules</span></code> the derivations, and <code class="docutils literal notranslate"><span class="pre">interest</span></code> the score that decides what a view shows first.</p>
 </section>
@@ -1001,7 +1015,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 11:23 UTC from <a href="https://github.com/addaix/crowsnest/commit/22e82768f4aa7e9296b9e10a883c0dc0dda78eac">22e8276</a> (main) · crowsnest 0.0.440 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 11:37 UTC from <a href="https://github.com/addaix/crowsnest/commit/ffc4a07ca0dd8563d89d0f412b03e5cb61799481">ffc4a07</a> (main) · crowsnest 0.0.441 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -1036,7 +1050,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=85929f44"></script>
+      <script src="_static/documentation_options.js?v=21ea1b5d"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

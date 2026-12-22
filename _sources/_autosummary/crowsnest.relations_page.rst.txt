@@ -20,5 +20,6 @@ crowsnest.relations\_page
    .. autosummary::
    
       inbox_answers
+      moment
       render_relations_page
    

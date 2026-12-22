@@ -76,6 +76,7 @@
    halves
    history
    hook
+   inboxes
    increments
    init
    intents

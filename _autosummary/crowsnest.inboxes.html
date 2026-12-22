@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.inboxes - crowsnest</title><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="crowsnest.increments" href="crowsnest.increments.html" /><link rel="prev" title="crowsnest.hook" href="crowsnest.hook.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.inboxes"/>
+    <meta name="twitter:card" content="summary"/>
+  
+<link rel="alternate" type="text/markdown" href="crowsnest.inboxes.html.md">
+<link rel="describedby" href="../llms.txt" type="text/markdown">
+</head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="../api.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="reference internal" href="crowsnest.html">crowsnest</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.afterclose.html">crowsnest.afterclose</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.agents.html">crowsnest.agents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.autotrust.html">crowsnest.autotrust</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.beacon.html">crowsnest.beacon</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cards.html">crowsnest.cards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.changeset.html">crowsnest.changeset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.cloudevent.html">crowsnest.cloudevent</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.configget.html">crowsnest.configget</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.configset.html">crowsnest.configset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.day.html">crowsnest.day</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.digest.html">crowsnest.digest</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.diskio.html">crowsnest.diskio</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.edits.html">crowsnest.edits</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.find.html">crowsnest.find</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gatehost.html">crowsnest.gatehost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.generated.html">crowsnest.generated</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.groupings.html">crowsnest.groupings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.history.html">crowsnest.history</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3 current"><a class="current reference internal" href="#">crowsnest.inboxes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.increments.html">crowsnest.increments</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.keep.html">crowsnest.keep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.labels.html">crowsnest.labels</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.local_app.html">crowsnest.local_app</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.login.html">crowsnest.login</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.memlimit.html">crowsnest.memlimit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.memory.html">crowsnest.memory</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.messages.html">crowsnest.messages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.modelscreen.html">crowsnest.modelscreen</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.offload.html">crowsnest.offload</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.overlap.html">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownermark.html">crowsnest.ownermark</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pace.html">crowsnest.pace</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.page_server.html">crowsnest.page_server</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.pressure.html">crowsnest.pressure</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.prompt.html">crowsnest.prompt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.recent.html">crowsnest.recent</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.records.html">crowsnest.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.resources.html">crowsnest.resources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.schedule.html">crowsnest.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.standing.html">crowsnest.standing</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.vanished.html">crowsnest.vanished</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.waitpush.html">crowsnest.waitpush</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.words.html">crowsnest.words</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.inboxes.VERSION"><code class="docutils literal notranslate"><span class="pre">VERSION</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.Voices"><code class="docutils literal notranslate"><span class="pre">Voices</span></code></a><ul>
+<li><a class="reference internal" href="#crowsnest.inboxes.Voices.copied"><code class="docutils literal notranslate"><span class="pre">Voices.copied</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.Voices.found"><code class="docutils literal notranslate"><span class="pre">Voices.found</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.Voices.machine_of"><code class="docutils literal notranslate"><span class="pre">Voices.machine_of</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.Voices.questions"><code class="docutils literal notranslate"><span class="pre">Voices.questions</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.Voices.rows"><code class="docutils literal notranslate"><span class="pre">Voices.rows</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#crowsnest.inboxes.checked"><code class="docutils literal notranslate"><span class="pre">checked()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.counted_in"><code class="docutils literal notranslate"><span class="pre">counted_in()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.elements"><code class="docutils literal notranslate"><span class="pre">elements()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.merged_answers"><code class="docutils literal notranslate"><span class="pre">merged_answers()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.merged_marks"><code class="docutils literal notranslate"><span class="pre">merged_marks()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.needs_owner"><code class="docutils literal notranslate"><span class="pre">needs_owner()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.notices"><code class="docutils literal notranslate"><span class="pre">notices()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.read"><code class="docutils literal notranslate"><span class="pre">read()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.snapshot"><code class="docutils literal notranslate"><span class="pre">snapshot()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.spoken_for"><code class="docutils literal notranslate"><span class="pre">spoken_for()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.inboxes.write"><code class="docutils literal notranslate"><span class="pre">write()</span></code></a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../api.html"><span itemprop="name">API reference</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="crowsnest.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="3" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.inboxes</strong>
+        <meta itemprop="position" content="4" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <section id="module-crowsnest.inboxes">
+<span id="crowsnest-inboxes"></span><h1>crowsnest.inboxes<a class="headerlink" href="#module-crowsnest.inboxes" title="Link to this heading">#</a></h1>
+<p>One inbox across machines: what waits on the owner elsewhere, on the page they open first.</p>
+<p>The relations page is drawn from the sessions of the machine that renders it, so a person
+who runs sessions on several machines had one inbox per machine (#257). This module is the
+piece in between: every machine that publishes writes what its own inbox holds as one small
+JSON file (<a class="reference internal" href="#crowsnest.inboxes.snapshot" title="crowsnest.inboxes.snapshot"><code class="xref py py-func docutils literal notranslate"><span class="pre">snapshot()</span></code></a>), sent where <code class="docutils literal notranslate"><span class="pre">[relations]</span> <span class="pre">share</span></code> says, and the machine whose
+page the owner opens reads the files the others left (<a class="reference internal" href="#crowsnest.inboxes.read" title="crowsnest.inboxes.read"><code class="xref py py-func docutils literal notranslate"><span class="pre">read()</span></code></a>, <code class="docutils literal notranslate"><span class="pre">[relations]</span>
+<span class="pre">inboxes</span></code>) and adds them to its own (<a class="reference internal" href="#crowsnest.inboxes.elements" title="crowsnest.inboxes.elements"><code class="xref py py-func docutils literal notranslate"><span class="pre">elements()</span></code></a>, <a class="reference internal" href="#crowsnest.inboxes.merged_answers" title="crowsnest.inboxes.merged_answers"><code class="xref py py-func docutils literal notranslate"><span class="pre">merged_answers()</span></code></a>).</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c1"># on a laptop</span>
+</span><span data-line="2"><span class="k">[relations]</span>
+</span><span data-line="3"><span class="n">share</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"me@myserver:/srv/crowsnest-inboxes/"</span><span class="w">   </span><span class="c1"># writes {machine}.json there</span>
+</span><span data-line="4">
+</span><span data-line="5"><span class="c1"># on the server that renders the page the owner opens</span>
+</span><span data-line="6"><span class="k">[relations]</span>
+</span><span data-line="7"><span class="n">inboxes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"/srv/crowsnest-inboxes"</span>
+</span></pre></div>
+</div>
+<p><strong>What a snapshot holds</strong>: the sessions that need the owner, with their asks, and the
+unread or labelled answers, already sanitised and capped as the page shows them, with how
+many questions and unread answers each session has. Of the sessions that do not wait,
+only the ids those counts are under, and never a machine’s copy of another’s sessions:
+each machine speaks for its own. It says on this page only what that machine’s own page says,
+so its folder is as private as that page: readable by the owner alone.</p>
+<p><strong>A machine that went quiet stays in the inbox</strong>, with a line saying when it was last heard
+from; so does one whose file cannot be read. Only removing its file takes a machine off
+the page: a laptop that is shut for the night still has its questions.</p>
+<p><strong>A snapshot is input.</strong> It came over a network from another process, so everything in it
+is sanitised, bounded and checked again here, as if a session had written it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">row</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">"a1"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"parser"</span><span class="p">,</span> <span class="s2">"cwd"</span><span class="p">:</span> <span class="s2">"/w/x"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"idle"</span><span class="p">,</span>
+</span><span data-line="2"><span class="gp">... </span>       <span class="s2">"verdict"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"group"</span><span class="p">:</span> <span class="s2">"needs_you"</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"decision"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"Squash or rebase?"</span><span class="p">}}</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">made</span> <span class="o">=</span> <span class="n">snapshot</span><span class="p">([</span><span class="n">row</span><span class="p">,</span> <span class="p">{</span><span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">"b2"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"docs"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"busy"</span><span class="p">}],</span>
+</span><span data-line="4"><span class="gp">... </span>                <span class="n">machine</span><span class="o">=</span><span class="s2">"laptop"</span><span class="p">,</span> <span class="n">made_at</span><span class="o">=</span><span class="s2">"2026-01-01T12:00:00+00:00"</span><span class="p">)</span>
+</span><span data-line="5"><span class="gp">&gt;&gt;&gt; </span><span class="n">made</span><span class="p">[</span><span class="s2">"machine"</span><span class="p">],</span> <span class="p">[</span><span class="n">a</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">made</span><span class="p">[</span><span class="s2">"asks"</span><span class="p">]]</span>
+</span><span data-line="6"><span class="go">('laptop', ['parser'])</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="n">found</span> <span class="o">=</span> <span class="n">checked</span><span class="p">(</span><span class="n">made</span><span class="p">,</span> <span class="n">machine</span><span class="o">=</span><span class="s2">"laptop"</span><span class="p">)</span>
+</span><span data-line="8"><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">n</span><span class="p">[</span><span class="s2">"data"</span><span class="p">][</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">n</span><span class="p">[</span><span class="s2">"data"</span><span class="p">][</span><span class="s2">"machine"</span><span class="p">])</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">elements</span><span class="p">([</span><span class="n">found</span><span class="p">])([])</span>
+</span><span data-line="9"><span class="gp">... </span> <span class="k">if</span> <span class="n">n</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"session"</span> <span class="ow">and</span> <span class="s2">"machine"</span> <span class="ow">in</span> <span class="n">n</span><span class="p">[</span><span class="s2">"data"</span><span class="p">]]</span>
+</span><span data-line="10"><span class="go">[('parser', 'laptop')]</span>
+</span></pre></div>
+</div>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.inboxes.VERSION" title="crowsnest.inboxes.VERSION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">VERSION</span></code></a></p></td>
+<td><p>add a field only as optional, and raise this with a reader for the old shape when that is not enough.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Functions</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.inboxes.checked" title="crowsnest.inboxes.checked"><code class="xref py py-obj docutils literal notranslate"><span class="pre">checked</span></code></a>(found, *, machine)</p></td>
+<td><p>A snapshot as this page may use it: every string sanitised and bounded again, every field of the type it should be, and <code class="docutils literal notranslate"><span class="pre">error</span></code> saying why there is nothing in it.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.inboxes.counted_in" title="crowsnest.inboxes.counted_in"><code class="xref py py-obj docutils literal notranslate"><span class="pre">counted_in</span></code></a>(questions, *[, labels])</p></td>
+<td><p>How many answers are unread, and how many questions were asked, in each session, by its node id (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for the questions of none): the counts of <a class="reference internal" href="crowsnest.relations_page.html#crowsnest.relations_page.inbox_answers" title="crowsnest.relations_page.inbox_answers"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.relations_page.inbox_answers()</span></code></a>, session by session.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.inboxes.elements" title="crowsnest.inboxes.elements"><code class="xref py py-obj docutils literal notranslate"><span class="pre">elements</span></code></a>(found, *[, me, machine_of])</p></td>
+<td><p>A reader (<a class="reference internal" href="crowsnest.relations.html#module-crowsnest.relations" title="crowsnest.relations"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.relations</span></code></a>'s <code class="docutils literal notranslate"><span class="pre">sources</span></code> seam) of the other machines' asks: each waiting session with its machine, folder and repository, and <code class="docutils literal notranslate"><span class="pre">machine</span></code> on every session's node, the ones of this machine too (<code class="docutils literal notranslate"><span class="pre">me</span></code>).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.inboxes.merged_answers" title="crowsnest.inboxes.merged_answers"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merged_answers</span></code></a>(mine, found, *[, me, ...])</p></td>
+<td><p>This machine's answers (<a class="reference internal" href="crowsnest.relations_page.html#crowsnest.relations_page.inbox_answers" title="crowsnest.relations_page.inbox_answers"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.relations_page.inbox_answers()</span></code></a>) and the other machines', as one list in the same order and under the same caps, each row naming its <code class="docutils literal notranslate"><span class="pre">machine</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.inboxes.merged_marks" title="crowsnest.inboxes.merged_marks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merged_marks</span></code></a>(mine, found, *[, store])</p></td>
+<td><p>What labelling each ask needs, the other machines' asks included.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.inboxes.needs_owner" title="crowsnest.inboxes.needs_owner"><code class="xref py py-obj docutils literal notranslate"><span class="pre">needs_owner</span></code></a>(row)</p></td>
+<td><p>Whether a triaged roster row is in the inbox's <em>Asks</em>, by the page's own rule: the verdict says it needs its person, or it is stopped at a prompt.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.inboxes.notices" title="crowsnest.inboxes.notices"><code class="xref py py-obj docutils literal notranslate"><span class="pre">notices</span></code></a>(found)</p></td>
+<td><p>What the page needs to say that a machine went quiet: its name, when its snapshot was made, after how many minutes that is late, and why there is none.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.inboxes.read" title="crowsnest.inboxes.read"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read</span></code></a>(folder, *[, me])</p></td>
+<td><p>The other machines' snapshots in <code class="docutils literal notranslate"><span class="pre">folder</span></code>, one per <code class="docutils literal notranslate"><span class="pre">&lt;machine&gt;.json</span></code>, checked.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.inboxes.snapshot" title="crowsnest.inboxes.snapshot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">snapshot</span></code></a>(rows, *, machine, made_at[, every, ...])</p></td>
+<td><p>What this machine's inbox holds, for the other machines' pages.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.inboxes.spoken_for" title="crowsnest.inboxes.spoken_for"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spoken_for</span></code></a>(rows, found, *, far, as_of[, ...])</p></td>
+<td><p>One voice for each session, for what it asks and for its answers.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.inboxes.write" title="crowsnest.inboxes.write"><code class="xref py py-obj docutils literal notranslate"><span class="pre">write</span></code></a>(made, path)</p></td>
+<td><p>Keep a snapshot at <code class="docutils literal notranslate"><span class="pre">path</span></code>, whole or not at all and for its owner's eyes only.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="rubric">Classes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.inboxes.Voices" title="crowsnest.inboxes.Voices"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Voices</span></code></a>(rows, found, questions, copied, ...)</p></td>
+<td><p>Who speaks for each session (<a class="reference internal" href="#crowsnest.inboxes.spoken_for" title="crowsnest.inboxes.spoken_for"><code class="xref py py-func docutils literal notranslate"><span class="pre">spoken_for()</span></code></a>).</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.inboxes.VERSION">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.inboxes.</span></span><span class="sig-name descname"><span class="pre">VERSION</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></span><a class="headerlink" href="#crowsnest.inboxes.VERSION" title="Link to this definition">#</a></dt>
+<dd><p>add a field only as
+optional, and raise this with a reader for the old shape when that is not enough.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The snapshot’s shape. Stored data that other machines read</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="crowsnest.inboxes.Voices">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.inboxes.</span></span><span class="sig-name descname"><span class="pre">Voices</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">questions</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">copied</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">machine_of</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/inboxes.html#Voices"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.inboxes.Voices" title="Link to this definition">#</a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Who speaks for each session (<a class="reference internal" href="#crowsnest.inboxes.spoken_for" title="crowsnest.inboxes.spoken_for"><code class="xref py py-func docutils literal notranslate"><span class="pre">spoken_for()</span></code></a>).</p>
+<dl class="field-list simple">
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="crowsnest.inboxes.Voices.copied">
+<span class="sig-name descname"><span class="pre">copied</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#crowsnest.inboxes.Voices.copied" title="Link to this definition">#</a></dt>
+<dd><p>listed
+where the owner labelled them here, never counted.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>A synced copy’s questions of the sessions their own machine speaks for</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="crowsnest.inboxes.Voices.found">
+<span class="sig-name descname"><span class="pre">found</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#crowsnest.inboxes.Voices.found" title="Link to this definition">#</a></dt>
+<dd><p>The other machines’ snapshots, each with only the sessions it speaks for.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="crowsnest.inboxes.Voices.machine_of">
+<span class="sig-name descname"><span class="pre">machine_of</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#crowsnest.inboxes.Voices.machine_of" title="Link to this definition">#</a></dt>
+<dd><p>the
+name of the copy’s home.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The machine of each session this one has only as a synced copy, by node id</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="crowsnest.inboxes.Voices.questions">
+<span class="sig-name descname"><span class="pre">questions</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#crowsnest.inboxes.Voices.questions" title="Link to this definition">#</a></dt>
+<dd><p>The questions this machine counts.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="crowsnest.inboxes.Voices.rows">
+<span class="sig-name descname"><span class="pre">rows</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#crowsnest.inboxes.Voices.rows" title="Link to this definition">#</a></dt>
+<dd><p>This machine’s roster rows, a synced copy’s in its own machine’s words when those
+are fresh.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.inboxes.checked">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.inboxes.</span></span><span class="sig-name descname"><span class="pre">checked</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">machine</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/inboxes.html#checked"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.inboxes.checked" title="Link to this definition">#</a></dt>
+<dd><p>A snapshot as this page may use it: every string sanitised and bounded again, every
+field of the type it should be, and <code class="docutils literal notranslate"><span class="pre">error</span></code> saying why there is nothing in it.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">checked</span><span class="p">({</span><span class="s2">"v"</span><span class="p">:</span> <span class="mi">99</span><span class="p">},</span> <span class="n">machine</span><span class="o">=</span><span class="s2">"laptop"</span><span class="p">)[</span><span class="s2">"error"</span><span class="p">]</span>
+</span><span data-line="2"><span class="go">'its file was written by a newer crowsnest'</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">checked</span><span class="p">({</span><span class="s2">"v"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"made_at"</span><span class="p">:</span> <span class="s2">"yesterday"</span><span class="p">},</span> <span class="n">machine</span><span class="o">=</span><span class="s2">"laptop"</span><span class="p">)[</span><span class="s2">"error"</span><span class="p">]</span>
+</span><span data-line="4"><span class="go">'its file does not say when it was made'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.inboxes.counted_in">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.inboxes.</span></span><span class="sig-name descname"><span class="pre">counted_in</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">questions</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">labels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/inboxes.html#counted_in"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.inboxes.counted_in" title="Link to this definition">#</a></dt>
+<dd><p>How many answers are unread, and how many questions were asked, in each session, by
+its node id (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for the questions of none): the counts of
+<a class="reference internal" href="crowsnest.relations_page.html#crowsnest.relations_page.inbox_answers" title="crowsnest.relations_page.inbox_answers"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.relations_page.inbox_answers()</span></code></a>, session by session.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">counted_in</span><span class="p">([{</span><span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">"a"</span><span class="p">,</span> <span class="s2">"unread"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span> <span class="p">{</span><span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">"a"</span><span class="p">},</span> <span class="p">{}])</span>
+</span><span data-line="2"><span class="go">{'session:a': (1, 2), '': (0, 1)}</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.inboxes.elements">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.inboxes.</span></span><span class="sig-name descname"><span class="pre">elements</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">me</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">machine_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/inboxes.html#elements"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.inboxes.elements" title="Link to this definition">#</a></dt>
+<dd><p>A reader (<a class="reference internal" href="crowsnest.relations.html#module-crowsnest.relations" title="crowsnest.relations"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.relations</span></code></a>’s <code class="docutils literal notranslate"><span class="pre">sources</span></code> seam) of the other machines’
+asks: each waiting session with its machine, folder and repository, and <code class="docutils literal notranslate"><span class="pre">machine</span></code>
+on every session’s node, the ones of this machine too (<code class="docutils literal notranslate"><span class="pre">me</span></code>).</p>
+<p>A folder and a machine are keyed by the machine’s name, so <code class="docutils literal notranslate"><span class="pre">/w/x</span></code> on two machines is
+two folders, while one repository checked out on both is one repository. A session
+this roster already has keeps its place here and gains its machine’s name. <code class="docutils literal notranslate"><span class="pre">found</span></code>
+and <code class="docutils literal notranslate"><span class="pre">machine_of</span></code> are what <a class="reference internal" href="#crowsnest.inboxes.spoken_for" title="crowsnest.inboxes.spoken_for"><code class="xref py py-func docutils literal notranslate"><span class="pre">spoken_for()</span></code></a> left: whoever may not speak for a
+session is out of it, and a session that is only a synced copy has its own machine.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">theirs</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"machine"</span><span class="p">:</span> <span class="s2">"laptop"</span><span class="p">,</span> <span class="s2">"asks"</span><span class="p">:</span> <span class="p">[</span><span class="n">_ask</span><span class="p">({</span><span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">"a1"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"p"</span><span class="p">,</span>
+</span><span data-line="2"><span class="gp">... </span>    <span class="s2">"cwd"</span><span class="p">:</span> <span class="s2">"/w/x"</span><span class="p">,</span> <span class="s2">"verdict"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"group"</span><span class="p">:</span> <span class="s2">"needs_you"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"Go?"</span><span class="p">}})]}]</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">read</span> <span class="o">=</span> <span class="n">elements</span><span class="p">(</span><span class="n">theirs</span><span class="p">,</span> <span class="n">me</span><span class="o">=</span><span class="s2">"server"</span><span class="p">)</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">e</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">read</span><span class="p">([{</span><span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">"b2"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"q"</span><span class="p">}])</span> <span class="k">if</span> <span class="s2">"source"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">e</span><span class="p">]</span>
+</span><span data-line="5"><span class="go">['session:b2', 'session:a1', 'owner:me', 'session:a1', 'machine:laptop', 'folder:laptop:/w/x', 'session:a1']</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Callable</span></code></a>[[<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sequence</span></code></a>[<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Mapping</span></code></a>]], <a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterable</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.inboxes.merged_answers">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.inboxes.</span></span><span class="sig-name descname"><span class="pre">merged_answers</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">me</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">machine_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">copied</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shown</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kept</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/inboxes.html#merged_answers"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.inboxes.merged_answers" title="Link to this definition">#</a></dt>
+<dd><p>This machine’s answers (<a class="reference internal" href="crowsnest.relations_page.html#crowsnest.relations_page.inbox_answers" title="crowsnest.relations_page.inbox_answers"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.relations_page.inbox_answers()</span></code></a>) and the
+other machines’, as one list in the same order and under the same caps, each row
+naming its <code class="docutils literal notranslate"><span class="pre">machine</span></code>. The counts are of all of them.</p>
+<p><code class="docutils literal notranslate"><span class="pre">found</span></code> is what <a class="reference internal" href="#crowsnest.inboxes.spoken_for" title="crowsnest.inboxes.spoken_for"><code class="xref py py-func docutils literal notranslate"><span class="pre">spoken_for()</span></code></a> left, so no session is counted twice.
+<code class="docutils literal notranslate"><span class="pre">machine_of</span></code> names the machine of the rows of a synced copy, by session node id;
+the others are of <code class="docutils literal notranslate"><span class="pre">me</span></code>. <code class="docutils literal notranslate"><span class="pre">copied</span></code> are rows of such a copy that its own machine
+speaks for: listed when that machine does not list them, never counted. A label set
+here on another machine’s answer is in this machine’s record; the later of it and that
+machine’s own counts, and the unread count follows what it hides or brings back.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="k">def</span><span class="w"> </span><span class="nf">row</span><span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="n">node</span><span class="p">,</span> <span class="o">**</span><span class="n">more</span><span class="p">):</span>
+</span><span data-line="2"><span class="gp">... </span>    <span class="k">return</span> <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">i</span><span class="p">,</span> <span class="s2">"q"</span><span class="p">:</span> <span class="n">i</span><span class="p">,</span> <span class="s2">"answered"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span> <span class="s2">"asked"</span><span class="p">:</span> <span class="n">at</span><span class="p">,</span> <span class="s2">"rev"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"node"</span><span class="p">:</span> <span class="n">node</span><span class="p">,</span> <span class="o">**</span><span class="n">more</span><span class="p">}</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">mine</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"rows"</span><span class="p">:</span> <span class="p">[</span><span class="n">row</span><span class="p">(</span><span class="s2">"m1"</span><span class="p">,</span> <span class="s2">"2026-01-02T00:00:00Z"</span><span class="p">,</span> <span class="s2">"session:a"</span><span class="p">)],</span> <span class="s2">"unread"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"asked"</span><span class="p">:</span> <span class="mi">4</span><span class="p">}</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">theirs</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"machine"</span><span class="p">:</span> <span class="s2">"laptop"</span><span class="p">,</span> <span class="s2">"answers"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"sessions"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"session:b"</span><span class="p">:</span> <span class="p">[</span><span class="mi">8</span><span class="p">,</span> <span class="mi">20</span><span class="p">]},</span>
+</span><span data-line="5"><span class="gp">... </span>    <span class="s2">"rows"</span><span class="p">:</span> <span class="p">[</span><span class="n">row</span><span class="p">(</span><span class="s2">"t1"</span><span class="p">,</span> <span class="s2">"2026-01-03T00:00:00Z"</span><span class="p">,</span> <span class="s2">"session:b"</span><span class="p">)]}}]</span>
+</span><span data-line="6"><span class="gp">&gt;&gt;&gt; </span><span class="n">out</span> <span class="o">=</span> <span class="n">merged_answers</span><span class="p">(</span><span class="n">mine</span><span class="p">,</span> <span class="n">theirs</span><span class="p">,</span> <span class="n">me</span><span class="o">=</span><span class="s2">"server"</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="p">{})</span>
+</span><span data-line="7"><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">r</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="s2">"machine"</span><span class="p">])</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">out</span><span class="p">[</span><span class="s2">"rows"</span><span class="p">]],</span> <span class="n">out</span><span class="p">[</span><span class="s2">"unread"</span><span class="p">],</span> <span class="n">out</span><span class="p">[</span><span class="s2">"asked"</span><span class="p">]</span>
+</span><span data-line="8"><span class="go">([('t1', 'laptop'), ('m1', 'server')], 9, 24)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.inboxes.merged_marks">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.inboxes.</span></span><span class="sig-name descname"><span class="pre">merged_marks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">mine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/inboxes.html#merged_marks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.inboxes.merged_marks" title="Link to this definition">#</a></dt>
+<dd><p>What labelling each ask needs, the other machines’ asks included.</p>
+<p>A label set on this page is kept in this machine’s record, whichever machine the ask
+is from, and one set on that machine’s page is in its own: the later of the two is
+the one that counts. <code class="docutils literal notranslate"><span class="pre">found</span></code> is what <a class="reference internal" href="#crowsnest.inboxes.spoken_for" title="crowsnest.inboxes.spoken_for"><code class="xref py py-func docutils literal notranslate"><span class="pre">spoken_for()</span></code></a> left.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.inboxes.needs_owner">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.inboxes.</span></span><span class="sig-name descname"><span class="pre">needs_owner</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">row</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/inboxes.html#needs_owner"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.inboxes.needs_owner" title="Link to this definition">#</a></dt>
+<dd><p>Whether a triaged roster row is in the inbox’s <em>Asks</em>, by the page’s own rule: the
+verdict says it needs its person, or it is stopped at a prompt.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">needs_owner</span><span class="p">({</span><span class="s2">"verdict"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"group"</span><span class="p">:</span> <span class="s2">"needs_you"</span><span class="p">}}),</span> <span class="n">needs_owner</span><span class="p">({</span><span class="s2">"status"</span><span class="p">:</span> <span class="s2">"waiting"</span><span class="p">})</span>
+</span><span data-line="2"><span class="go">(True, True)</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">needs_owner</span><span class="p">({</span><span class="s2">"status"</span><span class="p">:</span> <span class="s2">"waiting"</span><span class="p">,</span> <span class="s2">"verdict"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"group"</span><span class="p">:</span> <span class="s2">"assistant"</span><span class="p">}}),</span> <span class="n">needs_owner</span><span class="p">({})</span>
+</span><span data-line="4"><span class="go">(False, False)</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.inboxes.notices">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.inboxes.</span></span><span class="sig-name descname"><span class="pre">notices</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">found</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/inboxes.html#notices"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.inboxes.notices" title="Link to this definition">#</a></dt>
+<dd><p>What the page needs to say that a machine went quiet: its name, when its snapshot
+was made, after how many minutes that is late, and why there is none.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.inboxes.read">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.inboxes.</span></span><span class="sig-name descname"><span class="pre">read</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">folder</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">me</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/inboxes.html#read"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.inboxes.read" title="Link to this definition">#</a></dt>
+<dd><p>The other machines’ snapshots in <code class="docutils literal notranslate"><span class="pre">folder</span></code>, one per <code class="docutils literal notranslate"><span class="pre">&lt;machine&gt;.json</span></code>, checked.</p>
+<p>A file that cannot be read is a machine with an <code class="docutils literal notranslate"><span class="pre">error</span></code> and nothing else, never one
+left out; a folder that is not there is one such entry with no name, and so are the
+files past <code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_MACHINES</span></code>. <code class="docutils literal notranslate"><span class="pre">me</span></code> is this machine’s own name: its file, when the
+folder has it too, is not read.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">m</span><span class="p">[</span><span class="s2">"machine"</span><span class="p">],</span> <span class="nb">bool</span><span class="p">(</span><span class="n">m</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]))</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">read</span><span class="p">(</span><span class="s2">"/nonexistent-for-doctest"</span><span class="p">)]</span>
+</span><span data-line="2"><span class="go">[('', True)]</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.inboxes.snapshot">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.inboxes.</span></span><span class="sig-name descname"><span class="pre">snapshot</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">machine</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">made_at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">every</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">answers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">answered_in</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">marks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">line_of</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/inboxes.html#snapshot"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.inboxes.snapshot" title="Link to this definition">#</a></dt>
+<dd><p>What this machine’s inbox holds, for the other machines’ pages.</p>
+<p><code class="docutils literal notranslate"><span class="pre">rows</span></code> are this machine’s own triaged roster rows, <code class="docutils literal notranslate"><span class="pre">answers</span></code> its inbox’s answers
+(<a class="reference internal" href="crowsnest.relations_page.html#crowsnest.relations_page.inbox_answers" title="crowsnest.relations_page.inbox_answers"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.relations_page.inbox_answers()</span></code></a>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when they were not read,
+which is not the same as none) and <code class="docutils literal notranslate"><span class="pre">answered_in</span></code> how many are unread and how many
+were asked in each session, by its node id: a page may take one session’s count and not
+another’s. <code class="docutils literal notranslate"><span class="pre">marks</span></code> is what the owner’s record needs to label each ask, by session
+node id, and <code class="docutils literal notranslate"><span class="pre">line_of(row)</span></code> the generated line an ask leads with.
+<code class="docutils literal notranslate"><span class="pre">every</span></code> is how many seconds usually pass between two snapshots, when known.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.inboxes.spoken_for">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.inboxes.</span></span><span class="sig-name descname"><span class="pre">spoken_for</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">found</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">far</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">as_of</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">questions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">items</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/inboxes.html#spoken_for"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.inboxes.spoken_for" title="Link to this definition">#</a></dt>
+<dd><p>One voice for each session, for what it asks and for its answers.</p>
+<ul class="simple">
+<li><p>A session of <em>this</em> machine (one with a row or a question in a home that is not in
+<code class="docutils literal notranslate"><span class="pre">far</span></code>) is spoken for by this machine alone.</p></li>
+<li><p>A machine whose Claude home is synced here (<code class="docutils literal notranslate"><span class="pre">far</span></code> names those homes) has its
+sessions on this roster already, judged without their ledgers, which are not synced.
+Its own snapshot knows better while it is not late; when it is late, the copy
+stands: it may be newer. What the copy asks stands too when that snapshot lists no
+ask of the session: an ask too many is seen, one too few is not.</p></li>
+<li><p>Of several snapshots with one session (a machine that was renamed) the newest that
+is not late speaks, else the newest; one whose clock is ahead comes last. One that
+counts a session’s answers and lists no ask of it silences a late one’s ask, not
+that of another that is not late: the session may have moved there.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">items</span></code> says which session each item of this machine’s record is of, by item id: a
+snapshot that names one for another session, or one that another snapshot named
+before it, has it taken out, since a label on the page is kept by item.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#crowsnest.inboxes.Voices" title="crowsnest.inboxes.Voices"><code class="xref py py-class docutils literal notranslate"><span class="pre">Voices</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.inboxes.write">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.inboxes.</span></span><span class="sig-name descname"><span class="pre">write</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">made</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/inboxes.html#write"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.inboxes.write" title="Link to this definition">#</a></dt>
+<dd><p>Keep a snapshot at <code class="docutils literal notranslate"><span class="pre">path</span></code>, whole or not at all and for its owner’s eyes only.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Path</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="crowsnest.hook.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">crowsnest.hook</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="crowsnest.increments.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">crowsnest.increments</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=21ea1b5d"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script></body>
+</html>

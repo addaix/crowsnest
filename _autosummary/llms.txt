@@ -44,6 +44,7 @@
 - [crowsnest.halves](crowsnest.halves.html.md): The half-page answer of a question card (#234): the reply itself, or a condensed one.
 - [crowsnest.history](crowsnest.history.html.md): The guard’s metrics history: one JSON line per resource tick, kept for capacity planning.
 - [crowsnest.hook](crowsnest.hook.html.md): The push half of the stream: what Claude Code’s own hooks tell crowsnest.
+- [crowsnest.inboxes](crowsnest.inboxes.html.md): One inbox across machines: what waits on the owner elsewhere, on the page they open first.
 - [crowsnest.increments](crowsnest.increments.html.md): Facts read from a transcript once, then only from what was appended to it.
 - [crowsnest.init](crowsnest.init.html.md): Everything a crowsnest session needs before it can be one, set up in one command.
 - [crowsnest.intents](crowsnest.intents.html.md): Queue a console intent from the command line, and read back what became of it (#192).

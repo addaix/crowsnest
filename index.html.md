@@ -258,6 +258,22 @@ since = "7d"           # how far back messages are read
 "Every session" = "/crowsnest/all/"
 ```
 
+**One inbox for several machines.** Each machine publishes a page of its own sessions, so what waits on you on the laptop is not on the server’s page. To have both on the page you open first, let each machine send its inbox and let the one that renders that page read them:
+
+```toml
+# on the laptop
+[relations]
+share = "me@myserver:/srv/crowsnest-inboxes/"   # `crowsnest publish` writes laptop.json there
+machine = "laptop"                              # the name shown; default: the host name
+
+# on the server
+[relations]
+to = "/srv/crowsnest/relations.html"
+inboxes = "/srv/crowsnest-inboxes"              # list what the files in there hold, too
+```
+
+The inbox then holds the asks and unread answers of all of them, the counts cover them all, and every row says which machine it is from. A machine that has not been heard from in three of its usual intervals (at least ten minutes) keeps its rows and is named above the list, with when it was last heard from; so is one whose file cannot be read. To take a machine off the page, remove its file. A label you set on another machine’s row (Archive, Saved) is kept in the record of the machine that rendered the page. The file says what that machine’s own inbox says, sanitised the same way, and of the sessions that do not wait only the ids of those you asked something, each with how many questions and unread answers it has, so that a machine whose Claude home is also synced here is counted once: keep the folder where only you can read it, and never inside a folder a web server hands out. Both keys are empty by default: nothing is sent and nothing is read.
+
 The map is drawn by [Cytoscape.js](https://js.cytoscape.org) 3.35.0 (MIT, with the MIT-licensed Thenable and bezier-easing it bundles), shipped in the package as `crowsnest/data/relations/cytoscape.min.js` beside its licence and inlined into the page with its notice.
 
 From Python, `crowsnest.tools.relations()` returns the document and `crowsnest.relations.relations(rows, sources=..., rules=..., interest=...)` builds one from rows you already have. `sources` are the readers (add one for something crowsnest does not own by passing it), `rules` the derivations, and `interest` the score that decides what a view shows first.

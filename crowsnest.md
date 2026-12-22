@@ -1,4 +1,4 @@
-> built 2026-12-22 11:23 UTC from 22e8276 (main) · crowsnest 0.0.440. Details: build_info.json
+> built 2026-12-22 11:37 UTC from ffc4a07 (main) · crowsnest 0.0.441. Details: build_info.json
 
 # index.html.md
 
@@ -261,6 +261,22 @@ since = "7d"           # how far back messages are read
 [relations.nav]        # links the page shows to your other pages
 "Every session" = "/crowsnest/all/"
 ```
+
+**One inbox for several machines.** Each machine publishes a page of its own sessions, so what waits on you on the laptop is not on the server’s page. To have both on the page you open first, let each machine send its inbox and let the one that renders that page read them:
+
+```toml
+# on the laptop
+[relations]
+share = "me@myserver:/srv/crowsnest-inboxes/"   # `crowsnest publish` writes laptop.json there
+machine = "laptop"                              # the name shown; default: the host name
+
+# on the server
+[relations]
+to = "/srv/crowsnest/relations.html"
+inboxes = "/srv/crowsnest-inboxes"              # list what the files in there hold, too
+```
+
+The inbox then holds the asks and unread answers of all of them, the counts cover them all, and every row says which machine it is from. A machine that has not been heard from in three of its usual intervals (at least ten minutes) keeps its rows and is named above the list, with when it was last heard from; so is one whose file cannot be read. To take a machine off the page, remove its file. A label you set on another machine’s row (Archive, Saved) is kept in the record of the machine that rendered the page. The file says what that machine’s own inbox says, sanitised the same way, and of the sessions that do not wait only the ids of those you asked something, each with how many questions and unread answers it has, so that a machine whose Claude home is also synced here is counted once: keep the folder where only you can read it, and never inside a folder a web server hands out. Both keys are empty by default: nothing is sent and nothing is read.
 
 The map is drawn by [Cytoscape.js](https://js.cytoscape.org) 3.35.0 (MIT, with the MIT-licensed Thenable and bezier-easing it bundles), shipped in the package as `crowsnest/data/relations/cytoscape.min.js` beside its licence and inlined into the page with its notice.
 
@@ -1452,6 +1468,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`halves`](_autosummary/crowsnest.halves.html.md#module-crowsnest.halves)                 | The half-page answer of a question card (#234): the reply itself, or a condensed one.                                                                                           |
 | [`history`](_autosummary/crowsnest.history.html.md#module-crowsnest.history)               | The guard's metrics history: one JSON line per resource tick, kept for capacity planning.                                                                                       |
 | [`hook`](_autosummary/crowsnest.hook.html.md#module-crowsnest.hook)                     | The push half of the stream: what Claude Code's own hooks tell crowsnest.                                                                                                       |
+| [`inboxes`](_autosummary/crowsnest.inboxes.html.md#module-crowsnest.inboxes)               | One inbox across machines: what waits on the owner elsewhere, on the page they open first.                                                                                      |
 | [`increments`](_autosummary/crowsnest.increments.html.md#module-crowsnest.increments)         | Facts read from a transcript once, then only from what was appended to it.                                                                                                      |
 | [`init`](_autosummary/crowsnest.init.html.md#module-crowsnest.init)                     | Everything a crowsnest session needs before it can be one, set up in one command.                                                                                               |
 | [`intents`](_autosummary/crowsnest.intents.html.md#module-crowsnest.intents)               | Queue a console intent from the command line, and read back what became of it (#192).                                                                                           |
@@ -5929,7 +5946,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_c92d3c3f-0101-4e92-9d27-ecf30d417742', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2185', 'RUNNER_NAME': 'GitHub Actions 1000030440', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_c92d3c3f-0101-4e92-9d27-ecf30d417742', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1778', 'GITHUB_SHA': '22e82768f4aa7e9296b9e10a883c0dc0dda78eac', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_0442567e-c3fd-4005-9bc5-4a66fe0b5ffa', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_c92d3c3f-0101-4e92-9d27-ecf30d417742', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_c92d3c3f-0101-4e92-9d27-ecf30d417742', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '3138725eb04c40128dd2c3bc86d7efd6', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '51043937202', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_c92d3c3f-0101-4e92-9d27-ecf30d417742', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '2658a800-ea8d-89ac-852a-7da6b66fc242.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_c92d3c3f-0101-4e92-9d27-ecf30d417742', 'GITHUB_WORKFLOW_SHA': '22e82768f4aa7e9296b9e10a883c0dc0dda78eac', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:17520', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_c92d3c3f-0101-4e92-9d27-ecf30d417742', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T11:23:02Z", "package": {"name": "crowsnest", "version": "0.0.440", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "22e82768f4aa7e9296b9e10a883c0dc0dda78eac", "short_commit": "22e8276", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/22e82768f4aa7e9296b9e10a883c0dc0dda78eac", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "22e82768f4aa7e9296b9e10a883c0dc0dda78eac", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "51043937202", "run_url": "https://github.com/addaix/crowsnest/actions/runs/51043937202", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.441", "relation": "behind", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 22e82768f4aa7e9296b9e10a883c0dc0dda78eac\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": false, "notes": ["The documented version (0.0.440) is behind the latest release on PyPI (0.0.441): \`pip install crowsnest\` gives newer code than these docs describe."]}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_425fdb08-e511-4bfa-b298-6c47907619dc', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2190', 'RUNNER_NAME': 'GitHub Actions 1000030496', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_425fdb08-e511-4bfa-b298-6c47907619dc', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1852', 'GITHUB_SHA': 'ffc4a07ca0dd8563d89d0f412b03e5cb61799481', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_9d1449a1-c55f-4a0e-9570-e8c02a0a2e7d', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_425fdb08-e511-4bfa-b298-6c47907619dc', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_425fdb08-e511-4bfa-b298-6c47907619dc', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '78dfde96f4e14ae79acae57fdcf78ac1', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '51046694976', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_425fdb08-e511-4bfa-b298-6c47907619dc', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'a30a1a12-2054-8c29-954e-9eeb79807ba7.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_425fdb08-e511-4bfa-b298-6c47907619dc', 'GITHUB_WORKFLOW_SHA': 'ffc4a07ca0dd8563d89d0f412b03e5cb61799481', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:13931', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_425fdb08-e511-4bfa-b298-6c47907619dc', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T11:37:24Z", "package": {"name": "crowsnest", "version": "0.0.441", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "ffc4a07ca0dd8563d89d0f412b03e5cb61799481", "short_commit": "ffc4a07", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/ffc4a07ca0dd8563d89d0f412b03e5cb61799481", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "ffc4a07ca0dd8563d89d0f412b03e5cb61799481", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "51046694976", "run_url": "https://github.com/addaix/crowsnest/actions/runs/51046694976", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.441", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout ffc4a07ca0dd8563d89d0f412b03e5cb61799481\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -8674,6 +8691,300 @@ again at the beginning of the new file, which is what
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+
+# _autosummary/crowsnest.inboxes.html.md
+
+# crowsnest.inboxes
+
+One inbox across machines: what waits on the owner elsewhere, on the page they open first.
+
+The relations page is drawn from the sessions of the machine that renders it, so a person
+who runs sessions on several machines had one inbox per machine (#257). This module is the
+piece in between: every machine that publishes writes what its own inbox holds as one small
+JSON file ([`snapshot()`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.snapshot)), sent where `[relations] share` says, and the machine whose
+page the owner opens reads the files the others left ([`read()`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.read), `[relations]
+inboxes`) and adds them to its own ([`elements()`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.elements), [`merged_answers()`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.merged_answers)).
+
+```toml
+# on a laptop
+[relations]
+share = "me@myserver:/srv/crowsnest-inboxes/"   # writes {machine}.json there
+
+# on the server that renders the page the owner opens
+[relations]
+inboxes = "/srv/crowsnest-inboxes"
+```
+
+**What a snapshot holds**: the sessions that need the owner, with their asks, and the
+unread or labelled answers, already sanitised and capped as the page shows them, with how
+many questions and unread answers each session has. Of the sessions that do not wait,
+only the ids those counts are under, and never a machine’s copy of another’s sessions:
+each machine speaks for its own. It says on this page only what that machine’s own page says,
+so its folder is as private as that page: readable by the owner alone.
+
+**A machine that went quiet stays in the inbox**, with a line saying when it was last heard
+from; so does one whose file cannot be read. Only removing its file takes a machine off
+the page: a laptop that is shut for the night still has its questions.
+
+**A snapshot is input.** It came over a network from another process, so everything in it
+is sanitised, bounded and checked again here, as if a session had written it.
+
+```pycon
+>>> row = {"session_id": "a1", "label": "parser", "cwd": "/w/x", "status": "idle",
+...        "verdict": {"group": "needs_you", "why": "decision", "reason": "Squash or rebase?"}}
+>>> made = snapshot([row, {"session_id": "b2", "label": "docs", "status": "busy"}],
+...                 machine="laptop", made_at="2026-01-01T12:00:00+00:00")
+>>> made["machine"], [a["label"] for a in made["asks"]]
+('laptop', ['parser'])
+>>> found = checked(made, machine="laptop")
+>>> [(n["data"]["label"], n["data"]["machine"]) for n in elements([found])([])
+...  if n.get("type") == "session" and "machine" in n["data"]]
+[('parser', 'laptop')]
+```
+
+### Module Attributes
+
+| [`VERSION`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.VERSION)   | add a field only as optional, and raise this with a reader for the old shape when that is not enough.   |
+|------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
+
+### Functions
+
+| [`checked`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.checked)(found, \*, machine)                        | A snapshot as this page may use it: every string sanitised and bounded again, every field of the type it should be, and `error` saying why there is nothing in it.                                                                                                                                    |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`counted_in`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.counted_in)(questions, \*[, labels])                | How many answers are unread, and how many questions were asked, in each session, by its node id (`""` for the questions of none): the counts of [`crowsnest.relations_page.inbox_answers()`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.inbox_answers), session by session. |
+| [`elements`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.elements)(found, \*[, me, machine_of])              | A reader ([`crowsnest.relations`](_autosummary/crowsnest.relations.html.md#module-crowsnest.relations)'s `sources` seam) of the other machines' asks: each waiting session with its machine, folder and repository, and `machine` on every session's node, the ones of this machine too (`me`).    |
+| [`merged_answers`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.merged_answers)(mine, found, \*[, me, ...])         | This machine's answers ([`crowsnest.relations_page.inbox_answers()`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.inbox_answers)) and the other machines', as one list in the same order and under the same caps, each row naming its `machine`.                              |
+| [`merged_marks`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.merged_marks)(mine, found, \*[, store])             | What labelling each ask needs, the other machines' asks included.                                                                                                                                                                                                                                     |
+| [`needs_owner`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.needs_owner)(row)                                   | Whether a triaged roster row is in the inbox's *Asks*, by the page's own rule: the verdict says it needs its person, or it is stopped at a prompt.                                                                                                                                                    |
+| [`notices`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.notices)(found)                                     | What the page needs to say that a machine went quiet: its name, when its snapshot was made, after how many minutes that is late, and why there is none.                                                                                                                                               |
+| [`read`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.read)(folder, \*[, me])                             | The other machines' snapshots in `folder`, one per `<machine>.json`, checked.                                                                                                                                                                                                                         |
+| [`snapshot`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.snapshot)(rows, \*, machine, made_at[, every, ...]) | What this machine's inbox holds, for the other machines' pages.                                                                                                                                                                                                                                       |
+| [`spoken_for`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.spoken_for)(rows, found, \*, far, as_of[, ...])     | One voice for each session, for what it asks and for its answers.                                                                                                                                                                                                                                     |
+| [`write`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.write)(made, path)                                  | Keep a snapshot at `path`, whole or not at all and for its owner's eyes only.                                                                                                                                                                                                                         |
+
+### Classes
+
+| [`Voices`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.Voices)(rows, found, questions, copied, ...)   | Who speaks for each session ([`spoken_for()`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.spoken_for)).   |
+|------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+
+### crowsnest.inboxes.VERSION *= 1*
+
+add a field only as
+optional, and raise this with a reader for the old shape when that is not enough.
+
+* **Type:**
+  The snapshot’s shape. Stored data that other machines read
+
+### *class* crowsnest.inboxes.Voices(rows, found, questions, copied, machine_of)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Who speaks for each session ([`spoken_for()`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.spoken_for)).
+
+#### copied *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)]*
+
+listed
+where the owner labelled them here, never counted.
+
+* **Type:**
+  A synced copy’s questions of the sessions their own machine speaks for
+
+#### found *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[dict](https://docs.python.org/3/builtins/stdtypes.html#dict)]*
+
+The other machines’ snapshots, each with only the sessions it speaks for.
+
+#### machine_of *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+the
+name of the copy’s home.
+
+* **Type:**
+  The machine of each session this one has only as a synced copy, by node id
+
+#### questions *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)]*
+
+The questions this machine counts.
+
+#### rows *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[dict](https://docs.python.org/3/builtins/stdtypes.html#dict)]*
+
+This machine’s roster rows, a synced copy’s in its own machine’s words when those
+are fresh.
+
+### crowsnest.inboxes.checked(found, `*`, machine)
+
+A snapshot as this page may use it: every string sanitised and bounded again, every
+field of the type it should be, and `error` saying why there is nothing in it.
+
+```pycon
+>>> checked({"v": 99}, machine="laptop")["error"]
+'its file was written by a newer crowsnest'
+>>> checked({"v": 1, "made_at": "yesterday"}, machine="laptop")["error"]
+'its file does not say when it was made'
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.inboxes.counted_in(questions, `*`, labels=None)
+
+How many answers are unread, and how many questions were asked, in each session, by
+its node id (`""` for the questions of none): the counts of
+[`crowsnest.relations_page.inbox_answers()`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.inbox_answers), session by session.
+
+```pycon
+>>> counted_in([{"session_id": "a", "unread": True}, {"session_id": "a"}, {}])
+{'session:a': (1, 2), '': (0, 1)}
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)]]
+
+### crowsnest.inboxes.elements(found, `*`, me='', machine_of=None)
+
+A reader ([`crowsnest.relations`](_autosummary/crowsnest.relations.html.md#module-crowsnest.relations)’s `sources` seam) of the other machines’
+asks: each waiting session with its machine, folder and repository, and `machine`
+on every session’s node, the ones of this machine too (`me`).
+
+A folder and a machine are keyed by the machine’s name, so `/w/x` on two machines is
+two folders, while one repository checked out on both is one repository. A session
+this roster already has keeps its place here and gains its machine’s name. `found`
+and `machine_of` are what [`spoken_for()`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.spoken_for) left: whoever may not speak for a
+session is out of it, and a session that is only a synced copy has its own machine.
+
+```pycon
+>>> theirs = [{"machine": "laptop", "asks": [_ask({"session_id": "a1", "label": "p",
+...     "cwd": "/w/x", "verdict": {"group": "needs_you", "reason": "Go?"}})]}]
+>>> read = elements(theirs, me="server")
+>>> [e["id"] for e in read([{"session_id": "b2", "label": "q"}]) if "source" not in e]
+['session:b2', 'session:a1', 'owner:me', 'session:a1', 'machine:laptop', 'folder:laptop:/w/x', 'session:a1']
+```
+
+* **Return type:**
+  [`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)]], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]
+
+### crowsnest.inboxes.merged_answers(mine, found, `*`, me='', machine_of=None, copied=(), store=None, shown=None, kept=None)
+
+This machine’s answers ([`crowsnest.relations_page.inbox_answers()`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.inbox_answers)) and the
+other machines’, as one list in the same order and under the same caps, each row
+naming its `machine`. The counts are of all of them.
+
+`found` is what [`spoken_for()`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.spoken_for) left, so no session is counted twice.
+`machine_of` names the machine of the rows of a synced copy, by session node id;
+the others are of `me`. `copied` are rows of such a copy that its own machine
+speaks for: listed when that machine does not list them, never counted. A label set
+here on another machine’s answer is in this machine’s record; the later of it and that
+machine’s own counts, and the unread count follows what it hides or brings back.
+
+```pycon
+>>> def row(i, at, node, **more):
+...     return {"id": i, "q": i, "answered": at, "asked": at, "rev": "", "node": node, **more}
+>>> mine = {"rows": [row("m1", "2026-01-02T00:00:00Z", "session:a")], "unread": 1, "asked": 4}
+>>> theirs = [{"machine": "laptop", "answers": {"sessions": {"session:b": [8, 20]},
+...     "rows": [row("t1", "2026-01-03T00:00:00Z", "session:b")]}}]
+>>> out = merged_answers(mine, theirs, me="server", store={})
+>>> [(r["id"], r["machine"]) for r in out["rows"]], out["unread"], out["asked"]
+([('t1', 'laptop'), ('m1', 'server')], 9, 24)
+```
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.inboxes.merged_marks(mine, found, `*`, store=None)
+
+What labelling each ask needs, the other machines’ asks included.
+
+A label set on this page is kept in this machine’s record, whichever machine the ask
+is from, and one set on that machine’s page is in its own: the later of the two is
+the one that counts. `found` is what [`spoken_for()`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.spoken_for) left.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.inboxes.needs_owner(row)
+
+Whether a triaged roster row is in the inbox’s *Asks*, by the page’s own rule: the
+verdict says it needs its person, or it is stopped at a prompt.
+
+```pycon
+>>> needs_owner({"verdict": {"group": "needs_you"}}), needs_owner({"status": "waiting"})
+(True, True)
+>>> needs_owner({"status": "waiting", "verdict": {"group": "assistant"}}), needs_owner({})
+(False, False)
+```
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.inboxes.notices(found)
+
+What the page needs to say that a machine went quiet: its name, when its snapshot
+was made, after how many minutes that is late, and why there is none.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.inboxes.read(folder, `*`, me='')
+
+The other machines’ snapshots in `folder`, one per `<machine>.json`, checked.
+
+A file that cannot be read is a machine with an `error` and nothing else, never one
+left out; a folder that is not there is one such entry with no name, and so are the
+files past `MAX_MACHINES`. `me` is this machine’s own name: its file, when the
+folder has it too, is not read.
+
+```pycon
+>>> [(m["machine"], bool(m["error"])) for m in read("/nonexistent-for-doctest")]
+[('', True)]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.inboxes.snapshot(rows, `*`, machine, made_at, every=None, answers=None, answered_in=None, marks=None, line_of=None)
+
+What this machine’s inbox holds, for the other machines’ pages.
+
+`rows` are this machine’s own triaged roster rows, `answers` its inbox’s answers
+([`crowsnest.relations_page.inbox_answers()`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.inbox_answers); `None` when they were not read,
+which is not the same as none) and `answered_in` how many are unread and how many
+were asked in each session, by its node id: a page may take one session’s count and not
+another’s. `marks` is what the owner’s record needs to label each ask, by session
+node id, and `line_of(row)` the generated line an ask leads with.
+`every` is how many seconds usually pass between two snapshots, when known.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.inboxes.spoken_for(rows, found, `*`, far, as_of, questions=(), items=None)
+
+One voice for each session, for what it asks and for its answers.
+
+- A session of *this* machine (one with a row or a question in a home that is not in
+  `far`) is spoken for by this machine alone.
+- A machine whose Claude home is synced here (`far` names those homes) has its
+  sessions on this roster already, judged without their ledgers, which are not synced.
+  Its own snapshot knows better while it is not late; when it is late, the copy
+  stands: it may be newer. What the copy asks stands too when that snapshot lists no
+  ask of the session: an ask too many is seen, one too few is not.
+- Of several snapshots with one session (a machine that was renamed) the newest that
+  is not late speaks, else the newest; one whose clock is ahead comes last. One that
+  counts a session’s answers and lists no ask of it silences a late one’s ask, not
+  that of another that is not late: the session may have moved there.
+
+`items` says which session each item of this machine’s record is of, by item id: a
+snapshot that names one for another session, or one that another snapshot named
+before it, has it taken out, since a label on the page is kept by item.
+
+* **Return type:**
+  [`Voices`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.Voices)
+
+### crowsnest.inboxes.write(made, path)
+
+Keep a snapshot at `path`, whole or not at all and for its owner’s eyes only.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
 
 # _autosummary/crowsnest.increments.html.md
@@ -17248,6 +17559,7 @@ False
 
 | [`inbox_answers`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.inbox_answers)(questions, \*[, shown, ...])   | The owner's unread answers, as the page's inbox lists them.                                                                                                        |
 |-----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`moment`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.moment)(text)                                 | An ISO time in Unix seconds, 0 for one that cannot be read, so that a row with no readable time is listed last and never ahead of today's.                         |
 | [`render_relations_page`](_autosummary/crowsnest.relations_page.html.md#crowsnest.relations_page.render_relations_page)(doc, \*[, title, ...]) | `doc` ([`crowsnest.relations.relations()`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.relations)'s document) as one self-contained HTML page. |
 
 ### crowsnest.relations_page.ANSWERS_SHOWN *= 50*
@@ -17329,7 +17641,20 @@ The unread rows come first, the newest first; then the labelled ones.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.relations_page.render_relations_page(doc, `*`, title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None, asks=None, reference='', pile='', pile_app='')
+### crowsnest.relations_page.moment(text)
+
+An ISO time in Unix seconds, 0 for one that cannot be read, so that a row with no
+readable time is listed last and never ahead of today’s.
+
+```pycon
+>>> moment("1970-01-01T00:01:00Z"), moment("1970-01-01T00:01:00.5"), moment("soon")
+(60.0, 60.5, 0.0)
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### crowsnest.relations_page.render_relations_page(doc, `*`, title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None, asks=None, reference='', pile='', pile_app='', machine='', machines=())
 
 `doc` ([`crowsnest.relations.relations()`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.relations)’s document) as one self-contained
 HTML page.
@@ -17369,6 +17694,13 @@ that carries the way back to this page, with a plain count of the open captures,
 search finds them. The count is read from the board’s `pile.json`, outbox and
 receipts by openloops’ own script (`openloops.board.pile_kit()`), inlined, never a
 copy; the page writes nothing to the pile.
+
+`machines` are the other machines whose inboxes are on this page
+([`crowsnest.inboxes.notices()`](_autosummary/crowsnest.inboxes.html.md#crowsnest.inboxes.notices): each its `name`, `as_of`, `late_after` in
+minutes and `error`), and `machine` is this one’s name. With any, every row of the
+inbox says which machine it is from, and a line above them names each machine that has
+not been heard from in time or whose inbox could not be read. With none, the page says
+nothing of machines.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -22397,18 +22729,16 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 11:23 UTC** from commit 22e8276 on branch main, for **crowsnest 0.0.440** (from pyproject.toml).
+This documentation was built on **2026-12-22 11:37 UTC** from commit ffc4a07 on branch main, for **crowsnest 0.0.441** (from pyproject.toml).
 
-#### WARNING
-The documentation and the package may be misaligned:
-
-- The documented version (0.0.440) is behind the latest release on PyPI (0.0.441): `pip install crowsnest` gives newer code than these docs describe.
+#### NOTE
+Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 22e82768f4aa7e9296b9e10a883c0dc0dda78eac |
+| Commit              | ffc4a07ca0dd8563d89d0f412b03e5cb61799481 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22419,9 +22749,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/crowsnest                                                              |
-| Run          | 51043937202                                                                   |
+| Run          | 51046694976                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 22e82768f4aa7e9296b9e10a883c0dc0dda78eac (in the history of the built commit) |
+| Event commit | ffc4a07ca0dd8563d89d0f412b03e5cb61799481 (in the history of the built commit) |
 
 ## Tools
 
@@ -22446,13 +22776,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.441, newer than the documented version (0.0.440).
+Latest release: 0.0.441, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 22e82768f4aa7e9296b9e10a883c0dc0dda78eac
+git checkout ffc4a07ca0dd8563d89d0f412b03e5cb61799481
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

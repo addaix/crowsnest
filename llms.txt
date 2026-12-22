@@ -46,6 +46,7 @@
 - [crowsnest.halves](_autosummary/crowsnest.halves.html.md): The half-page answer of a question card (#234): the reply itself, or a condensed one.
 - [crowsnest.history](_autosummary/crowsnest.history.html.md): The guard’s metrics history: one JSON line per resource tick, kept for capacity planning.
 - [crowsnest.hook](_autosummary/crowsnest.hook.html.md): The push half of the stream: what Claude Code’s own hooks tell crowsnest.
+- [crowsnest.inboxes](_autosummary/crowsnest.inboxes.html.md): One inbox across machines: what waits on the owner elsewhere, on the page they open first.
 - [crowsnest.increments](_autosummary/crowsnest.increments.html.md): Facts read from a transcript once, then only from what was appended to it.
 - [crowsnest.init](_autosummary/crowsnest.init.html.md): Everything a crowsnest session needs before it can be one, set up in one command.
 - [crowsnest.intents](_autosummary/crowsnest.intents.html.md): Queue a console intent from the command line, and read back what became of it (#192).
@@ -106,7 +107,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 11:23 UTC from commit 22e8276 on branch main, for crowsne...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 11:37 UTC from commit ffc4a07 on branch main, for crowsne...
 
 ## Optional
 

@@ -78,6 +78,7 @@ False
 
 | [`inbox_answers`](#crowsnest.relations_page.inbox_answers)(questions, \*[, shown, ...])   | The owner's unread answers, as the page's inbox lists them.                                                                                                        |
 |-----------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`moment`](#crowsnest.relations_page.moment)(text)                                 | An ISO time in Unix seconds, 0 for one that cannot be read, so that a row with no readable time is listed last and never ahead of today's.                         |
 | [`render_relations_page`](#crowsnest.relations_page.render_relations_page)(doc, \*[, title, ...]) | `doc` ([`crowsnest.relations.relations()`](crowsnest.relations.html.md#crowsnest.relations.relations)'s document) as one self-contained HTML page. |
 
 ### crowsnest.relations_page.ANSWERS_SHOWN *= 50*
@@ -159,7 +160,20 @@ The unread rows come first, the newest first; then the labelled ones.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.relations_page.render_relations_page(doc, `*`, title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None, asks=None, reference='', pile='', pile_app='')
+### crowsnest.relations_page.moment(text)
+
+An ISO time in Unix seconds, 0 for one that cannot be read, so that a row with no
+readable time is listed last and never ahead of today’s.
+
+```pycon
+>>> moment("1970-01-01T00:01:00Z"), moment("1970-01-01T00:01:00.5"), moment("soon")
+(60.0, 60.5, 0.0)
+```
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
+### crowsnest.relations_page.render_relations_page(doc, `*`, title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None, asks=None, reference='', pile='', pile_app='', machine='', machines=())
 
 `doc` ([`crowsnest.relations.relations()`](crowsnest.relations.html.md#crowsnest.relations.relations)’s document) as one self-contained
 HTML page.
@@ -199,6 +213,13 @@ that carries the way back to this page, with a plain count of the open captures,
 search finds them. The count is read from the board’s `pile.json`, outbox and
 receipts by openloops’ own script (`openloops.board.pile_kit()`), inlined, never a
 copy; the page writes nothing to the pile.
+
+`machines` are the other machines whose inboxes are on this page
+([`crowsnest.inboxes.notices()`](crowsnest.inboxes.html.md#crowsnest.inboxes.notices): each its `name`, `as_of`, `late_after` in
+minutes and `error`), and `machine` is this one’s name. With any, every row of the
+inbox says which machine it is from, and a line above them names each machine that has
+not been heard from in time or whose inbox could not be read. With none, the page says
+nothing of machines.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
