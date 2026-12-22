@@ -524,6 +524,11 @@ def test_a_mirror_folder_is_read_for_what_it_is(tmp_path):
         "no (still open), o/r#6",
         "no -> o/r#6 is open",
         "no! o/r#6 is open",
+        "no (still open) o/r#6",
+        "no (CI red) until o/r#6 lands",
+        "no (needs review) PR https://e.org/pull/6",
+        "none yet, o/r#6 is open",
+        "none (o/r#6 is open)",
     ],
 )
 def test_a_no_with_its_reason_ships_nothing(says):
@@ -531,7 +536,14 @@ def test_a_no_with_its_reason_ships_nothing(says):
 
 
 @pytest.mark.parametrize(
-    "says", ["No (more) hangs, o/r#10", "No --flag, o/r#1", "No -v flag any more, o/r#2"]
+    "says",
+    [
+        "No (more) hangs, o/r#10",
+        "No (more) `hang`, o/r#10",
+        "No ( longer ) /tmp writes, o/r#10",
+        "No --flag, o/r#1",
+        "No -v flag any more, o/r#2",
+    ],
 )
 def test_a_change_named_for_what_it_takes_away_is_shipped(says):
     assert day._landed(f"closed: {says}", ["closed"]) == [f"closed: {says}"]
