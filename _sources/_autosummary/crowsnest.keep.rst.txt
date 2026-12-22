@@ -12,6 +12,7 @@ crowsnest.keep
       DFLT_ALERT_AFTER
       DFLT_STABLE_AFTER_S
       DFLT_STALE_PANE_S
+      SAY_EVERY_S
    
    .. rubric:: Functions
 

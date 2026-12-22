@@ -22,6 +22,11 @@ Remote Control link, else a fresh one), and paces itself:
 - **an outage ends** only when the session has run for `stable_after` since the last
   try: until then a session that dies again counts against the same outage.
 
+Before a try, `login` is asked ([`crowsnest.login.login_status()`](crowsnest.login.html.md#crowsnest.login.login_status), #718). When Claude
+Code says the account is not logged in, nothing is started and nothing is counted: one
+push says so, and the next tick asks again, so the session comes back by itself once the
+person has logged in. No answer is no reason to wait: the try goes on.
+
 A leftover tmux session with the same name blocks a restart (spawn refuses a name whose
 tmux session exists). `set_aside` deals with it: by default
 [`set_aside_pane()`](#crowsnest.keep.set_aside_pane) renames it `NAME-stale-<time>` (never kills it), and only when
@@ -30,7 +35,8 @@ resuming beside a live one would put two processes on one conversation.
 
 Its state is one JSON document per name (`data_dir()/keep/NAME.json`, [`dflt_store()`](#crowsnest.keep.dflt_store)):
 `state` is `up`, `restarting`, `gave_up` or `off`, with `down_since`,
-`tries`, `next_try`, `last_try`, `last_error`. The page reads it ([`down()`](#crowsnest.keep.down))
+`tries`, `next_try`, `last_try`, `last_error`, `no_login` (why nothing is
+started) and `warning`. The page reads it ([`down()`](#crowsnest.keep.down))
 and says plainly when a kept session is not running. **The document is stored data**:
 add a field only as optional.
 
@@ -41,6 +47,7 @@ add a field only as optional.
 | [`DFLT_ALERT_AFTER`](#crowsnest.keep.DFLT_ALERT_AFTER)    | The try after which the owner gets one push, and the one after which it stops. |
 | [`DFLT_STABLE_AFTER_S`](#crowsnest.keep.DFLT_STABLE_AFTER_S) | How long a restarted session must run before its outage is over.               |
 | [`DFLT_STALE_PANE_S`](#crowsnest.keep.DFLT_STALE_PANE_S)   | a slow start may still be registering in a younger one.                        |
+| [`SAY_EVERY_S`](#crowsnest.keep.SAY_EVERY_S)         | How often the same news is worth another line in a scheduler's log.            |
 
 ### Functions
 
@@ -73,6 +80,10 @@ still be registering in a younger one.
 
 * **Type:**
   How old a leftover tmux session must be before it is set aside
+
+### crowsnest.keep.SAY_EVERY_S *= 3600.0*
+
+How often the same news is worth another line in a scheduler’s log.
 
 ### crowsnest.keep.dflt_store(root=None)
 
@@ -122,7 +133,7 @@ Turn keeping `name` off (a session closed on purpose stays closed) or back on.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.keep.tick(name, \*, live, restart, notify=<function <lambda>>, set_aside=<function <lambda>>, store=None, now=None, first_wait=60.0, max_wait=1800.0, alert_after=3, give_up_after=8, stable_after=600.0)
+### crowsnest.keep.tick(name, \*, live, restart, notify=<function <lambda>>, set_aside=<function <lambda>>, login=None, store=None, now=None, first_wait=60.0, max_wait=1800.0, alert_after=3, give_up_after=8, stable_after=600.0)
 
 One look at `name`; the document it leaves, with `action` saying what it did.
 
@@ -133,9 +144,12 @@ One look at `name`; the document it leaves, with `action` saying what it did.
 `set_aside(name)` clears a leftover pane: `''` when there was none, the new name
 when one was moved, or raises `ValueError` saying why it must not be (a `claude`
 still runs in it), which counts as a failed try. `notify(title, body)` pushes.
+`login()` is [`crowsnest.login.login_status()`](crowsnest.login.html.md#crowsnest.login.login_status)’s answer, asked only before a try
+(`None`: never).
 
-`action` is `alive`, `off`, `waiting` (backing off), `gave_up`,
-`restarted` or `failed`.
+`action` is `alive`, `off`, `waiting` (backing off), `no_login`,
+`gave_up`, `restarted` or `failed`. `news` is whether it is worth a line in a
+log: not when all is well, and the same thing again only every [`SAY_EVERY_S`](#crowsnest.keep.SAY_EVERY_S).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

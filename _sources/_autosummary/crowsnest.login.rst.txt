@@ -1,0 +1,19 @@
+crowsnest.login
+===============
+
+.. automodule:: crowsnest.login
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      TOKEN_ONLY
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      login_status
+      session_env
+   

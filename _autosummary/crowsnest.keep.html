@@ -110,6 +110,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.live.html">crowsnest.live</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.local_app.html">crowsnest.local_app</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.login.html">crowsnest.login</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.mdlite.html">crowsnest.mdlite</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.memory.html">crowsnest.memory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.modelscreen.html">crowsnest.modelscreen</a></li>
@@ -172,6 +173,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.keep.DFLT_FIRST_WAIT_S"><code class="docutils literal notranslate"><span class="pre">DFLT_FIRST_WAIT_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.keep.DFLT_STABLE_AFTER_S"><code class="docutils literal notranslate"><span class="pre">DFLT_STABLE_AFTER_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.keep.DFLT_STALE_PANE_S"><code class="docutils literal notranslate"><span class="pre">DFLT_STALE_PANE_S</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.keep.SAY_EVERY_S"><code class="docutils literal notranslate"><span class="pre">SAY_EVERY_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.keep.dflt_store"><code class="docutils literal notranslate"><span class="pre">dflt_store()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.keep.down"><code class="docutils literal notranslate"><span class="pre">down()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.keep.keep_dir"><code class="docutils literal notranslate"><span class="pre">keep_dir()</span></code></a></li>
@@ -240,6 +242,10 @@ session is back after either;</p></li>
 <li><p><strong>an outage ends</strong> only when the session has run for <code class="docutils literal notranslate"><span class="pre">stable_after</span></code> since the last
 try: until then a session that dies again counts against the same outage.</p></li>
 </ul>
+<p>Before a try, <code class="docutils literal notranslate"><span class="pre">login</span></code> is asked (<a class="reference internal" href="crowsnest.login.html#crowsnest.login.login_status" title="crowsnest.login.login_status"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.login.login_status()</span></code></a>, #718). When Claude
+Code says the account is not logged in, nothing is started and nothing is counted: one
+push says so, and the next tick asks again, so the session comes back by itself once the
+person has logged in. No answer is no reason to wait: the try goes on.</p>
 <p>A leftover tmux session with the same name blocks a restart (spawn refuses a name whose
 tmux session exists). <code class="docutils literal notranslate"><span class="pre">set_aside</span></code> deals with it: by default
 <a class="reference internal" href="#crowsnest.keep.set_aside_pane" title="crowsnest.keep.set_aside_pane"><code class="xref py py-func docutils literal notranslate"><span class="pre">set_aside_pane()</span></code></a> renames it <code class="docutils literal notranslate"><span class="pre">NAME-stale-&lt;time&gt;</span></code> (never kills it), and only when
@@ -247,7 +253,8 @@ it is older than <code class="docutils literal notranslate"><span class="pre">DF
 resuming beside a live one would put two processes on one conversation.</p>
 <p>Its state is one JSON document per name (<code class="docutils literal notranslate"><span class="pre">data_dir()/keep/NAME.json</span></code>, <a class="reference internal" href="#crowsnest.keep.dflt_store" title="crowsnest.keep.dflt_store"><code class="xref py py-func docutils literal notranslate"><span class="pre">dflt_store()</span></code></a>):
 <code class="docutils literal notranslate"><span class="pre">state</span></code> is <code class="docutils literal notranslate"><span class="pre">up</span></code>, <code class="docutils literal notranslate"><span class="pre">restarting</span></code>, <code class="docutils literal notranslate"><span class="pre">gave_up</span></code> or <code class="docutils literal notranslate"><span class="pre">off</span></code>, with <code class="docutils literal notranslate"><span class="pre">down_since</span></code>,
-<code class="docutils literal notranslate"><span class="pre">tries</span></code>, <code class="docutils literal notranslate"><span class="pre">next_try</span></code>, <code class="docutils literal notranslate"><span class="pre">last_try</span></code>, <code class="docutils literal notranslate"><span class="pre">last_error</span></code>. The page reads it (<a class="reference internal" href="#crowsnest.keep.down" title="crowsnest.keep.down"><code class="xref py py-func docutils literal notranslate"><span class="pre">down()</span></code></a>)
+<code class="docutils literal notranslate"><span class="pre">tries</span></code>, <code class="docutils literal notranslate"><span class="pre">next_try</span></code>, <code class="docutils literal notranslate"><span class="pre">last_try</span></code>, <code class="docutils literal notranslate"><span class="pre">last_error</span></code>, <code class="docutils literal notranslate"><span class="pre">no_login</span></code> (why nothing is
+started) and <code class="docutils literal notranslate"><span class="pre">warning</span></code>. The page reads it (<a class="reference internal" href="#crowsnest.keep.down" title="crowsnest.keep.down"><code class="xref py py-func docutils literal notranslate"><span class="pre">down()</span></code></a>)
 and says plainly when a kept session is not running. <strong>The document is stored data</strong>:
 add a field only as optional.</p>
 <p class="rubric">Module Attributes</p>
@@ -265,6 +272,9 @@ add a field only as optional.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.DFLT_STALE_PANE_S" title="crowsnest.keep.DFLT_STALE_PANE_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DFLT_STALE_PANE_S</span></code></a></p></td>
 <td><p>a slow start may still be registering in a younger one.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.SAY_EVERY_S" title="crowsnest.keep.SAY_EVERY_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SAY_EVERY_S</span></code></a></p></td>
+<td><p>How often the same news is worth another line in a scheduler's log.</p></td>
 </tr>
 </tbody>
 </table>
@@ -328,6 +338,12 @@ still be registering in a younger one.</p>
 <dd class="field-odd"><p>How old a leftover tmux session must be before it is set aside</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.keep.SAY_EVERY_S">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">SAY_EVERY_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3600.0</span></span><a class="headerlink" href="#crowsnest.keep.SAY_EVERY_S" title="Link to this definition">#</a></dt>
+<dd><p>How often the same news is worth another line in a scheduler’s log.</p>
 </dd></dl>
 
 <dl class="py function">
@@ -403,7 +419,7 @@ is younger than <code class="docutils literal notranslate"><span class="pre">gra
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.keep.tick">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">tick</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">live</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">restart</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">set_aside</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">first_wait</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">60.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_wait</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1800.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alert_after</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">give_up_after</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">8</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stable_after</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">600.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/keep.html#tick"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.keep.tick" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">tick</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">live</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">restart</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notify</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">set_aside</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">login</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">first_wait</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">60.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_wait</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1800.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alert_after</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">give_up_after</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">8</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stable_after</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">600.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/keep.html#tick"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.keep.tick" title="Link to this definition">#</a></dt>
 <dd><p>One look at <code class="docutils literal notranslate"><span class="pre">name</span></code>; the document it leaves, with <code class="docutils literal notranslate"><span class="pre">action</span></code> saying what it did.</p>
 <p><code class="docutils literal notranslate"><span class="pre">live(name)</span></code> is the running session (an object with <code class="docutils literal notranslate"><span class="pre">pid</span></code> and
 <code class="docutils literal notranslate"><span class="pre">session_url</span></code>), or <code class="docutils literal notranslate"><span class="pre">None</span></code>. <code class="docutils literal notranslate"><span class="pre">restart(name)</span></code> brings it back and returns
@@ -411,9 +427,12 @@ is younger than <code class="docutils literal notranslate"><span class="pre">gra
 <code class="docutils literal notranslate"><span class="pre">alive</span></code> with a <code class="docutils literal notranslate"><span class="pre">pid</span></code> is a start; anything else, or raising, a failure).
 <code class="docutils literal notranslate"><span class="pre">set_aside(name)</span></code> clears a leftover pane: <code class="docutils literal notranslate"><span class="pre">''</span></code> when there was none, the new name
 when one was moved, or raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> saying why it must not be (a <code class="docutils literal notranslate"><span class="pre">claude</span></code>
-still runs in it), which counts as a failed try. <code class="docutils literal notranslate"><span class="pre">notify(title,</span> <span class="pre">body)</span></code> pushes.</p>
-<p><code class="docutils literal notranslate"><span class="pre">action</span></code> is <code class="docutils literal notranslate"><span class="pre">alive</span></code>, <code class="docutils literal notranslate"><span class="pre">off</span></code>, <code class="docutils literal notranslate"><span class="pre">waiting</span></code> (backing off), <code class="docutils literal notranslate"><span class="pre">gave_up</span></code>,
-<code class="docutils literal notranslate"><span class="pre">restarted</span></code> or <code class="docutils literal notranslate"><span class="pre">failed</span></code>.</p>
+still runs in it), which counts as a failed try. <code class="docutils literal notranslate"><span class="pre">notify(title,</span> <span class="pre">body)</span></code> pushes.
+<code class="docutils literal notranslate"><span class="pre">login()</span></code> is <a class="reference internal" href="crowsnest.login.html#crowsnest.login.login_status" title="crowsnest.login.login_status"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.login.login_status()</span></code></a>’s answer, asked only before a try
+(<code class="docutils literal notranslate"><span class="pre">None</span></code>: never).</p>
+<p><code class="docutils literal notranslate"><span class="pre">action</span></code> is <code class="docutils literal notranslate"><span class="pre">alive</span></code>, <code class="docutils literal notranslate"><span class="pre">off</span></code>, <code class="docutils literal notranslate"><span class="pre">waiting</span></code> (backing off), <code class="docutils literal notranslate"><span class="pre">no_login</span></code>,
+<code class="docutils literal notranslate"><span class="pre">gave_up</span></code>, <code class="docutils literal notranslate"><span class="pre">restarted</span></code> or <code class="docutils literal notranslate"><span class="pre">failed</span></code>. <code class="docutils literal notranslate"><span class="pre">news</span></code> is whether it is worth a line in a
+log: not when all is well, and the same thing again only every <a class="reference internal" href="#crowsnest.keep.SAY_EVERY_S" title="crowsnest.keep.SAY_EVERY_S"><code class="xref py py-data docutils literal notranslate"><span class="pre">SAY_EVERY_S</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -478,7 +497,7 @@ still runs in it), which counts as a failed try. <code class="docutils literal n
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=cddcd815"></script>
+      <script src="../_static/documentation_options.js?v=69a45c0c"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
