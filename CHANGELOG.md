@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.413] - 2026-12-22
+
+- lander: why the check of a rebased batch stays a single gate run ([#741](https://github.com/addaix/crowsnest/pull/741))
+
 ## [0.0.412] - 2026-12-22
 
 - guard: the rare leftovers of the outside-hog memory bias ([#742](https://github.com/addaix/crowsnest/pull/742))
