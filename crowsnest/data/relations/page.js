@@ -1164,44 +1164,67 @@
     var list = BY_CLASS.needs.filter(function (n) { return !(LAB && LAB.hidden(askItem(n))); }).sort(function (a, b) { var x = rank[a.data.why], y = rank[b.data.why]; return ((x === undefined ? 2 : x) - (y === undefined ? 2 : y)) || byInterest(a, b); });
     return pinnedFirst(list, askItem);
   }
-  /* What is new since the owner last looked. This browser keeps which asks its last visit
-     showed (ids and revisions, never a word of one). Away for less than half an hour is the
-     same visit: a reload must not make "new" go away before it was read. */
+  /* What is new since the owner last looked. This browser keeps which asks the Inbox has
+     shown (ids and revisions, never a word of one): an ask counts as seen once its row was
+     drawn on a page in sight, not because the page was opened. A visit lasts half an hour
+     from its start, so a reload does not make "new" go away before it was read. */
   var LOOKED = (function () {
-    var KEY = 'crowsnest.looked.v1', SAME_VISIT = 30 * 6e4, box = null, was = null, last = 0, mine = AS_OF.getTime() || 0;
-    var marks = {}; /* every ask of this page, put away or not: node -> its revision */
-    BY_CLASS.needs.forEach(function (n) { var m = ((LCFG && LCFG.asks) || {})[n.id] || {}; marks[n.id] = String(m.rev || n.data.said_at || ''); });
+    var KEY = 'crowsnest.looked.v1:' + location.pathname, VISIT = 30 * 6e4, mine = AS_OF.getTime() || 0;
+    var unsure = MACHINES.some(function (m) { return m.error; }); /* what is missing may be on a machine that could not be read */
+    var box = null, visit = null, shown = null, marks = {}; /* marks: every ask of this page, put away or not -> what it says, and since when it waits (the same words again are a new ask) */
+    BY_CLASS.needs.forEach(function (n) {
+      var m = ((LCFG && LCFG.asks) || {})[n.id] || {}, d = n.data;
+      marks[n.id] = String(m.rev || d.said_at || '') + (d.status === 'waiting' && d.since ? '@' + d.since : '');
+    });
+    try { box = window.localStorage; } catch (e) { box = null; }
     function plain(v) { return v && typeof v === 'object' && !Array.isArray(v); }
     function has(all, id) { return Object.prototype.hasOwnProperty.call(all, id); }
+    function past(v) { return typeof v === 'number' && v > 0 && v <= Date.now(); }
+    function bare(mark) { return String(mark).replace(/^~/, ''); } /* "~": put away when it was last here */
     function read() {
       var v = null;
       try { v = JSON.parse(box.getItem(KEY) || 'null'); } catch (e) { v = null; }
-      return plain(v) && plain(v.seen) && typeof v.at === 'number' && v.at <= Date.now() ? v : null;
+      return plain(v) && plain(v.seen) && past(v.at) && past(v.began) ? v : null;
     }
-    try { box = window.localStorage; } catch (e) { box = null; }
-    was = read();
-    var same = was && Date.now() - was.at < SAME_VISIT;
-    var since = !was ? 0 : !same ? was.at : typeof was.since === 'number' ? was.since : 0;
-    var base = !since ? null : !same ? was.seen : plain(was.base) ? was.base : null;
-    var keptBase = base, keptSince = since; /* what a reload compares with: this page's own, until the owner comes back to it after a while */
-    function keep() {
-      var now = Date.now(), there = read();
-      if (document.hidden && !last) return; /* a tab opened behind was not looked at */
-      if (last && !document.hidden && now - last >= SAME_VISIT) { keptBase = marks; keptSince = last; } /* back to a page left open: another visit, which has seen all of it */
-      last = now;
-      if (there && there.of > mine) return; /* a newer copy of the page was looked at since, in another tab */
-      try { if (box) box.setItem(KEY, JSON.stringify({ at: now, of: mine, seen: marks, base: keptBase, since: keptSince })); } catch (e) { /* a private window: nothing is kept, so nothing reads as new */ }
+    function older(was) { return !!was && past(was.of) && was.of > mine; } /* a newer copy of the page was looked at, in another tab: this one has nothing to say */
+    function begin() { /* which visit this is, by what was kept; true when it is another than before */
+      var was = read(), before = visit && visit.began;
+      if (older(was)) visit = { began: 0, since: 0, base: null, seen: {} };
+      else if (!was) visit = { began: Date.now(), since: 0, base: null, seen: Object.assign({}, marks) }; /* the first: all that is here is where it starts from */
+      else if (Date.now() - was.began >= VISIT) visit = { began: Date.now(), since: was.at, base: was.seen, seen: Object.assign({}, was.seen) };
+      else visit = { began: was.began, since: past(was.since) ? was.since : 0, base: past(was.since) && plain(was.base) ? was.base : null, seen: Object.assign({}, was.seen) };
+      return before !== visit.began;
     }
-    keep();
-    document.addEventListener('visibilitychange', keep);
+    function keep() { /* what was drawn is seen, once the page is in sight */
+      if (!shown || document.hidden) return;
+      var was = read(), seen = visit.seen;
+      if (older(was)) return;
+      if (was && was.began === visit.began) Object.keys(was.seen).forEach(function (id) { if (!has(seen, id)) seen[id] = was.seen[id]; }); /* seen in another tab */
+      shown.forEach(function (id) { seen[id] = marks[id]; });
+      Object.keys(seen).forEach(function (id) {
+        if (!has(marks, id)) { if (!unsure) delete seen[id]; }
+        else if (hiddenAsk(N.get(id))) seen[id] = '~' + bare(seen[id]);
+      });
+      try { if (box) box.setItem(KEY, JSON.stringify({ at: Date.now(), began: visit.began, of: mine, seen: seen, base: visit.base, since: visit.since })); } catch (e) { /* a private window: nothing is kept, so nothing reads as new */ }
+    }
+    function hiddenAsk(n) { return !!(LAB && LAB.hidden(askItem(n))); }
+    function isNew(n) { return !!visit && !!visit.base && has(marks, n.id) && (!has(visit.base, n.id) || bare(visit.base[n.id]) !== marks[n.id]); }
+    document.addEventListener('visibilitychange', function () {
+      if (!shown || document.hidden) return;
+      if (S.lens === 'inbox' && begin()) drawInbox(); /* back after a while: another visit */
+      else keep();
+    });
     return {
-      isNew: function (n) { return !!base && has(marks, n.id) && (!has(base, n.id) || base[n.id] !== marks[n.id]); },
+      begin: function () { if (!visit) begin(); },
+      isNew: isNew,
       line: function (list) { /* "2 new, 1 cleared since 09:12"; '' on a first visit or when nothing moved */
-        if (!base) return '';
-        var made = list.filter(this.isNew).length, gone = Object.keys(base).filter(function (id) { return !has(marks, id); }).length;
+        if (!visit || !visit.base) return '';
+        var made = list.filter(isNew).length;
+        var gone = unsure ? 0 : Object.keys(visit.base).filter(function (id) { return !has(marks, id) && String(visit.base[id]).charAt(0) !== '~'; }).length;
         var said = [made ? made + ' new' : '', gone ? gone + ' cleared' : ''].filter(Boolean).join(', ');
-        return said ? said + ' since ' + clock(new Date(since).toISOString()) : '';
-      }
+        return said ? said + ' since ' + clock(new Date(visit.since).toISOString()) : '';
+      },
+      drew: function (list) { shown = list.map(function (n) { return n.id; }); keep(); }
     };
   })();
   function askRow(n) {
@@ -1296,6 +1319,8 @@
     return el('div', { class: 'late', id: 'late', role: 'note' }, said.map(function (text) { return el('p', { text: text }); }));
   }
   function asksLane(list, cap, pick) {
+    LOOKED.begin();
+    LOOKED.drew(list.slice(0, cap));
     var box = el('section', { class: 'reg lane', id: 'asks' }, [list.length ? pick.head(head('Asks', list.length)) : head('Asks', 0)]);
     if (!list.length) { box.appendChild(el('p', { class: 'calm', text: 'No session waits on you' + (LOOKED.line(list) ? ': ' + LOOKED.line(list) : '') + '.' })); return box; }
     var why = { decision: 0, action: 0, question: 0 };
