@@ -4,6 +4,13 @@ crowsnest.page\_server
 .. automodule:: crowsnest.page_server
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      SPENT_AFTER
+      VERSION_HEADER
+   
    .. rubric:: Functions
 
    .. autosummary::

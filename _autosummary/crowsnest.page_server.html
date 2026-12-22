@@ -172,6 +172,8 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.page_server.SPENT_AFTER"><code class="docutils literal notranslate"><span class="pre">SPENT_AFTER</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.page_server.VERSION_HEADER"><code class="docutils literal notranslate"><span class="pre">VERSION_HEADER</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.page_server.mk_app"><code class="docutils literal notranslate"><span class="pre">mk_app()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.page_server.render_card"><code class="docutils literal notranslate"><span class="pre">render_card()</span></code></a></li>
 </ul>
@@ -233,7 +235,9 @@ ids never need a host in them.</p></li>
 </ul>
 <p>The store is plain JSON files at <code class="docutils literal notranslate"><span class="pre">&lt;store&gt;/&lt;collection&gt;/&lt;id&gt;.json</span></code> (the Mac’s courier
 rsyncs the same tree both ways). The page may only write what the reader does:
-<code class="docutils literal notranslate"><span class="pre">attention</span></code> by id (PUT, rewritten in place) and <code class="docutils literal notranslate"><span class="pre">intents</span></code> by append (POST); <code class="docutils literal notranslate"><span class="pre">live</span></code>
+<code class="docutils literal notranslate"><span class="pre">attention</span></code> by id (PUT, rewritten in place, and only over the <code class="docutils literal notranslate"><span class="pre">version</span></code> it read when
+it says so with <code class="docutils literal notranslate"><span class="pre">If-Match</span></code>: a check that holds between the requests of one server
+process, so run one) and <code class="docutils literal notranslate"><span class="pre">intents</span></code> by append (POST); <code class="docutils literal notranslate"><span class="pre">live</span></code>
 and <code class="docutils literal notranslate"><span class="pre">console</span></code> are written only by the courier. The protocol is
 <a class="reference internal" href="crowsnest.report.html#crowsnest.report.ConsoleStore" title="crowsnest.report.ConsoleStore"><code class="xref py py-class docutils literal notranslate"><span class="pre">crowsnest.report.ConsoleStore</span></code></a>.</p>
 <p>Beside its page a machine may push <code class="docutils literal notranslate"><span class="pre">relations.html</span></code> (the map of its sessions), served at
@@ -260,6 +264,19 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 </span><span data-line="4"><span class="go">(True, False)</span>
 </span></pre></div>
 </div>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.page_server.SPENT_AFTER" title="crowsnest.page_server.SPENT_AFTER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SPENT_AFTER</span></code></a></p></td>
+<td><p>How long a document that only says &quot;no label any more&quot; is kept when the store is full.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.page_server.VERSION_HEADER" title="crowsnest.page_server.VERSION_HEADER"><code class="xref py py-obj docutils literal notranslate"><span class="pre">VERSION_HEADER</span></code></a></p></td>
+<td><p>a proxy that compresses the answer rewrites that one, and the next <code class="docutils literal notranslate"><span class="pre">If-Match</span></code> would never hold.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p class="rubric">Functions</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -273,6 +290,25 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.page_server.SPENT_AFTER">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.page_server.</span></span><span class="sig-name descname"><span class="pre">SPENT_AFTER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">datetime.timedelta(days=90)</span></span><a class="headerlink" href="#crowsnest.page_server.SPENT_AFTER" title="Link to this definition">#</a></dt>
+<dd><p>How long a document that only says “no label any more” is kept when the store is full. A
+machine that has not read the store for longer keeps the label it knew, so: a season.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.page_server.VERSION_HEADER">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.page_server.</span></span><span class="sig-name descname"><span class="pre">VERSION_HEADER</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'x-doc-version'</span></span><a class="headerlink" href="#crowsnest.page_server.VERSION_HEADER" title="Link to this definition">#</a></dt>
+<dd><p>a proxy that compresses the
+answer rewrites that one, and the next <code class="docutils literal notranslate"><span class="pre">If-Match</span></code> would never hold.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Where a read says the document’s version. Not <code class="docutils literal notranslate"><span class="pre">ETag</span></code></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.page_server.mk_app">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.page_server.</span></span><span class="sig-name descname"><span class="pre">mk_app</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">root</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">page</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hosts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">legacy_host</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">auth</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_body_bytes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">65536</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_docs_per_collection</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5000</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">session_page_headers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">title</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&quot;crow's</span> <span class="pre">nest&quot;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">page_key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mark_destination</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/page_server.html#mk_app"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.page_server.mk_app" title="Link to this definition">#</a></dt>
@@ -375,7 +411,7 @@ or PR URLs of the exact shapes expected, so a card cannot carry a link elsewhere
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=c6e21c85"></script>
+      <script src="../_static/documentation_options.js?v=629a989c"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

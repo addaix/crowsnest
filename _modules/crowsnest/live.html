@@ -316,234 +316,428 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="110"><span class="sd">    &gt;&gt;&gt; publishable('one   two three', limit=8)</span>
 </span><span data-line="111"><span class="sd">    'one two…'</span>
 </span><span data-line="112"><span class="sd">    """</span>
-</span><span data-line="113">    <span class="n">clean</span> <span class="o">=</span> <span class="n">_html</span><span class="o">.</span><span class="n">unescape</span><span class="p">(</span><span class="n">_CutSafeSanitizer</span><span class="p">()</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
-</span><span data-line="114">    <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="115">        <span class="k">return</span> <span class="n">clean</span>
-</span><span data-line="116">    <span class="n">clipped</span> <span class="o">=</span> <span class="n">_clip</span><span class="p">(</span><span class="n">clean</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
-</span><span data-line="117">    <span class="k">return</span> <span class="n">clipped</span> <span class="k">if</span> <span class="n">clipped</span> <span class="o">==</span> <span class="n">clean</span> <span class="k">else</span> <span class="n">_html</span><span class="o">.</span><span class="n">unescape</span><span class="p">(</span><span class="n">_Sanitizer</span><span class="p">()</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">clipped</span><span class="p">))</span></div>
+</span><span data-line="113">    <span class="k">return</span> <span class="n">_clipped</span><span class="p">(</span><span class="n">_judged</span><span class="p">(</span><span class="n">value</span><span class="p">)[</span><span class="mi">0</span><span class="p">],</span> <span class="n">limit</span><span class="p">)</span></div>
 
-</span><span data-line="118">
-</span><span data-line="119">
-</span><span data-line="120"><span class="n">_KEY_BLOCK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-</span><span data-line="121">    <span class="sa">r</span><span class="s2">"-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----.*?(?:-----END [^-]*-----|\Z)"</span><span class="p">,</span>
-</span><span data-line="122">    <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">,</span>
-</span><span data-line="123"><span class="p">)</span>
-</span><span data-line="124">
-</span><span data-line="125">
-</span><span data-line="126"><span class="k">def</span><span class="w"> </span><span class="nf">withhold_blocks</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="127"><span class="w">    </span><span class="sd">"""``text`` with each private-key block replaced by a note. The sanitiser reads a line</span>
-</span><span data-line="128"><span class="sd">    at a time (a whole reply would be withheld for one secret), and a key's body lines</span>
-</span><span data-line="129"><span class="sd">    are no credential-shaped line by themselves.</span>
+</span><span data-line="114">
+</span><span data-line="115">
+</span><span data-line="116"><span class="k">def</span><span class="w"> </span><span class="nf">_judged</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
+</span><span data-line="117"><span class="w">    </span><span class="sd">"""``value`` as the page shows it, and whether the sanitiser withheld it: asked of the</span>
+</span><span data-line="118"><span class="sd">    sanitiser, since a person can type its note."""</span>
+</span><span data-line="119">    <span class="n">safe</span> <span class="o">=</span> <span class="n">_CutSafeSanitizer</span><span class="p">()</span>
+</span><span data-line="120">    <span class="n">clean</span> <span class="o">=</span> <span class="n">_html</span><span class="o">.</span><span class="n">unescape</span><span class="p">(</span><span class="n">safe</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+</span><span data-line="121">    <span class="k">return</span> <span class="n">clean</span><span class="p">,</span> <span class="nb">bool</span><span class="p">(</span><span class="n">safe</span><span class="o">.</span><span class="n">withheld</span><span class="p">)</span>
+</span><span data-line="122">
+</span><span data-line="123">
+</span><span data-line="124"><span class="k">def</span><span class="w"> </span><span class="nf">_clipped</span><span class="p">(</span><span class="n">clean</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="125"><span class="w">    </span><span class="sd">"""Clean text cut to ``limit`` characters, and sanitised again when that cut it."""</span>
+</span><span data-line="126">    <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="127">        <span class="k">return</span> <span class="n">clean</span>
+</span><span data-line="128">    <span class="n">clipped</span> <span class="o">=</span> <span class="n">_clip</span><span class="p">(</span><span class="n">clean</span><span class="p">,</span> <span class="n">limit</span><span class="p">)</span>
+</span><span data-line="129">    <span class="k">return</span> <span class="n">clipped</span> <span class="k">if</span> <span class="n">clipped</span> <span class="o">==</span> <span class="n">clean</span> <span class="k">else</span> <span class="n">_html</span><span class="o">.</span><span class="n">unescape</span><span class="p">(</span><span class="n">_Sanitizer</span><span class="p">()</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">clipped</span><span class="p">))</span>
 </span><span data-line="130">
-</span><span data-line="131"><span class="sd">    &gt;&gt;&gt; withhold_blocks("a\\n-----BEGIN PRIVATE KEY-----\\nMIIE\\n-----END PRIVATE KEY-----\\nb")</span>
-</span><span data-line="132"><span class="sd">    'a\\n[withheld: private key]\\nb'</span>
-</span><span data-line="133"><span class="sd">    """</span>
-</span><span data-line="134">    <span class="k">return</span> <span class="n">_KEY_BLOCK</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"[withheld: private key]"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="135">
-</span><span data-line="136">
-</span><span data-line="137"><span class="c1">#: A sentence's end inside a clip window: where a clip would rather stop.</span>
-</span><span data-line="138"><span class="n">_SENTENCE_END</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[.!?](?=\s+[A-Z0-9\[(</span><span class="se">\"</span><span class="s2">'`*_#-])"</span><span class="p">)</span>
+</span><span data-line="131">
+</span><span data-line="132"><span class="c1">#: The three shapes openloops' ``private_key_block`` knows: PEM, PGP and ssh.com's SSH2.</span>
+</span><span data-line="133"><span class="n">_KEY_BLOCK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="134">    <span class="sa">r</span><span class="s2">"-{4,5} ?BEGIN [A-Z0-9 ]{0,40}(?:PRIVATE|SECRET) KEY[A-Z0-9 ]{0,40}-{4,5}"</span>
+</span><span data-line="135">    <span class="sa">r</span><span class="s2">".*?(?:-{4,5} ?END [^-\n]*-{4,5}|\Z)"</span><span class="p">,</span>
+</span><span data-line="136">    <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">,</span>
+</span><span data-line="137"><span class="p">)</span>
+</span><span data-line="138">
 </span><span data-line="139">
-</span><span data-line="140">
-</span><span data-line="141"><span class="k">def</span><span class="w"> </span><span class="nf">_clip</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="142"><span class="w">    </span><span class="sd">"""``text`` on one line, at most ``limit`` characters, ending on a whole sentence.</span>
+</span><span data-line="140"><span class="c1">#: What stands where a private key was.</span>
+</span><span data-line="141"><span class="n">_BLOCK_NOTE</span> <span class="o">=</span> <span class="s2">"[withheld: private key]"</span>
+</span><span data-line="142">
 </span><span data-line="143">
-</span><span data-line="144"><span class="sd">    A clip that stops mid-sentence is read aloud as if the sentence ended there (a recap</span>
-</span><span data-line="145"><span class="sd">    is often spoken). So it stops after the last full sentence in the window, when that</span>
-</span><span data-line="146"><span class="sd">    keeps at least half of it, and otherwise after the last whole word. The ellipsis says</span>
-</span><span data-line="147"><span class="sd">    something was left out either way.</span>
+</span><span data-line="144"><span class="k">def</span><span class="w"> </span><span class="nf">withhold_blocks</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="145"><span class="w">    </span><span class="sd">"""``text`` with each private-key block replaced by a note. The sanitiser reads a line</span>
+</span><span data-line="146"><span class="sd">    at a time (a whole reply would be withheld for one secret), and a key's body lines</span>
+</span><span data-line="147"><span class="sd">    are no credential-shaped line by themselves.</span>
 </span><span data-line="148">
-</span><span data-line="149"><span class="sd">    &gt;&gt;&gt; _clip('Merged the fix. Then the release went out to everyone.', 30)</span>
-</span><span data-line="150"><span class="sd">    'Merged the fix. …'</span>
-</span><span data-line="151"><span class="sd">    &gt;&gt;&gt; _clip('one two three four', 12)</span>
-</span><span data-line="152"><span class="sd">    'one two…'</span>
-</span><span data-line="153"><span class="sd">    &gt;&gt;&gt; _clip('short', 10)</span>
-</span><span data-line="154"><span class="sd">    'short'</span>
-</span><span data-line="155">
-</span><span data-line="156"><span class="sd">    "e.g. the" is not a sentence's end, and a long last word (a URL) is cut hard rather</span>
-</span><span data-line="157"><span class="sd">    than dropped when dropping it would lose more than half the window:</span>
+</span><span data-line="149"><span class="sd">    &gt;&gt;&gt; withhold_blocks("a\\n-----BEGIN PRIVATE KEY-----\\nMIIE\\n-----END PRIVATE KEY-----\\nb")</span>
+</span><span data-line="150"><span class="sd">    'a\\n[withheld: private key]\\nb'</span>
+</span><span data-line="151"><span class="sd">    """</span>
+</span><span data-line="152">    <span class="k">return</span> <span class="n">_KEY_BLOCK</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">_BLOCK_NOTE</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="153">
+</span><span data-line="154">
+</span><span data-line="155"><span class="c1">#: The marks a line may carry around a secret or its label: emphasis, code, a table's bars, a</span>
+</span><span data-line="156"><span class="c1">#: tag, a line break's backslash.</span>
+</span><span data-line="157"><span class="n">_INLINE_MARKS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[`*|]+|(?&lt;!\w)[_~]+|[_~]+(?!\w)|&lt;/?[a-zA-Z]{1,10} ?/?&gt;|</span><span class="se">\\</span><span class="s2">$"</span><span class="p">)</span>
 </span><span data-line="158">
-</span><span data-line="159"><span class="sd">    &gt;&gt;&gt; _clip('Use e.g. the long form of everything here please', 20)</span>
-</span><span data-line="160"><span class="sd">    'Use e.g. the long…'</span>
-</span><span data-line="161"><span class="sd">    &gt;&gt;&gt; _clip('see https://example.com/a/very/long/path/indeed', 20)</span>
-</span><span data-line="162"><span class="sd">    'see https://example…'</span>
-</span><span data-line="163"><span class="sd">    """</span>
-</span><span data-line="164">    <span class="k">if</span> <span class="n">limit</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
-</span><span data-line="165">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="166">            <span class="sa">f</span><span class="s2">"a clip's limit is a positive number of characters, not </span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="167">        <span class="p">)</span>
-</span><span data-line="168">    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
-</span><span data-line="169">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">limit</span><span class="p">:</span>
-</span><span data-line="170">        <span class="k">return</span> <span class="n">text</span>
-</span><span data-line="171">    <span class="n">window</span> <span class="o">=</span> <span class="n">text</span><span class="p">[:</span> <span class="n">limit</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span>
-</span><span data-line="172">    <span class="n">half</span> <span class="o">=</span> <span class="p">(</span><span class="n">limit</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span>
-</span><span data-line="173">    <span class="n">ends</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_SENTENCE_END</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">window</span><span class="p">)]</span>
-</span><span data-line="174">    <span class="k">if</span> <span class="n">ends</span> <span class="ow">and</span> <span class="n">ends</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">half</span><span class="p">:</span>
-</span><span data-line="175">        <span class="k">return</span> <span class="n">window</span><span class="p">[:</span> <span class="n">ends</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span> <span class="o">+</span> <span class="p">(</span><span class="s2">" …"</span> <span class="k">if</span> <span class="n">limit</span> <span class="o">-</span> <span class="n">ends</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">2</span> <span class="k">else</span> <span class="s2">"…"</span><span class="p">)</span>
-</span><span data-line="176">    <span class="n">whole</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">limit</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">" "</span> <span class="ow">or</span> <span class="s2">" "</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">window</span>  <span class="c1"># the window ends on a word</span>
-</span><span data-line="177">    <span class="n">cut</span> <span class="o">=</span> <span class="n">window</span> <span class="k">if</span> <span class="n">whole</span> <span class="k">else</span> <span class="n">window</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="178">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">cut</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">half</span><span class="p">:</span>  <span class="c1"># one long word (a URL, a path) would take the line with it</span>
-</span><span data-line="179">        <span class="n">cut</span> <span class="o">=</span> <span class="n">window</span>
-</span><span data-line="180">    <span class="k">return</span> <span class="n">cut</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"…"</span>
-</span><span data-line="181">
-</span><span data-line="182">
-</span><span data-line="183"><span class="c1">#: What an earlier clip leaves at the end of a text: the word it cut, then its ellipsis.</span>
-</span><span data-line="184"><span class="n">_CUT_WORD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\S*…\s*$"</span><span class="p">)</span>
-</span><span data-line="185">
-</span><span data-line="186">
+</span><span data-line="159"><span class="c1">#: What a line may open with before its words: a bullet, a box to tick, a number or a</span>
+</span><span data-line="160"><span class="c1">#: letter, a quote, a heading.</span>
+</span><span data-line="161"><span class="n">_LEAD_MARKS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="162">    <span class="sa">r</span><span class="s2">"^(?:\s*(?:[-+*\u2022&gt;]|\[[ xX]\]|(?:\d{1,3}|[a-zA-Z])[.)]|(#+))\s+)+"</span>
+</span><span data-line="163"><span class="p">)</span>
+</span><span data-line="164">
+</span><span data-line="165"><span class="c1">#: A code fence, and what stands on its line: a language, or text.</span>
+</span><span data-line="166"><span class="n">_FENCE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s*(?:`{3,}|~{3,})\s*(.*)"</span><span class="p">)</span>
+</span><span data-line="167">
+</span><span data-line="168"><span class="c1">#: The line under a table's header, and the one under a heading.</span>
+</span><span data-line="169"><span class="n">_TABLE_RULE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s*\|?(?:\s*:?-{2,}:?\s*\|)*\s*:?(?:-{2,}:?)?\s*"</span><span class="p">)</span>
+</span><span data-line="170"><span class="n">_UNDERLINE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s*(?:={3,}|-{3,})\s*"</span><span class="p">)</span>
+</span><span data-line="171">
+</span><span data-line="172"><span class="c1">#: How many lines back a label may stand from its value.</span>
+</span><span data-line="173"><span class="n">_LOOK_BACK</span> <span class="o">=</span> <span class="mi">3</span>
+</span><span data-line="174">
+</span><span data-line="175">
+</span><span data-line="176"><span class="k">def</span><span class="w"> </span><span class="nf">_unmarked</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="177"><span class="w">    </span><span class="sd">"""``line`` without its markdown, to be judged and never shown; a heading reads as a</span>
+</span><span data-line="178"><span class="sd">    label. A line of marks alone (a code fence, a rule) is ``""``.</span>
+</span><span data-line="179">
+</span><span data-line="180"><span class="sd">    &gt;&gt;&gt; _unmarked("&gt; - `abc`"), _unmarked("## Old key"), _unmarked("```text"), _unmarked("---")</span>
+</span><span data-line="181"><span class="sd">    ('abc', 'Old key:', '', '')</span>
+</span><span data-line="182"><span class="sd">    """</span>
+</span><span data-line="183">    <span class="k">if</span> <span class="n">_UNDERLINE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+</span><span data-line="184">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="185">    <span class="k">if</span> <span class="n">fence</span> <span class="o">:=</span> <span class="n">_FENCE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+</span><span data-line="186">        <span class="k">if</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\w+.#-]*"</span><span class="p">,</span> <span class="n">fence</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_is_opaque</span><span class="p">(</span><span class="n">fence</span><span class="p">[</span><span class="mi">1</span><span class="p">]):</span>
+</span><span data-line="187">            <span class="k">return</span> <span class="s2">""</span>  <span class="c1"># its language</span>
+</span><span data-line="188">        <span class="n">line</span> <span class="o">=</span> <span class="n">fence</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+</span><span data-line="189">    <span class="n">lead</span> <span class="o">=</span> <span class="n">_LEAD_MARKS</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="190">    <span class="n">text</span> <span class="o">=</span> <span class="n">line</span><span class="p">[</span><span class="n">lead</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:]</span> <span class="k">if</span> <span class="n">lead</span> <span class="k">else</span> <span class="n">line</span>
+</span><span data-line="191">    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_INLINE_MARKS</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+</span><span data-line="192">    <span class="n">text</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;=:) ?&gt;?[-+]?$"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>  <span class="c1"># YAML's block marks</span>
+</span><span data-line="193">    <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\w|[:=]"</span><span class="p">,</span> <span class="n">text</span><span class="p">):</span>
+</span><span data-line="194">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="195">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">:"</span> <span class="k">if</span> <span class="n">lead</span> <span class="ow">and</span> <span class="n">lead</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">and</span> <span class="n">text</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="s2">":="</span> <span class="k">else</span> <span class="n">text</span>
+</span><span data-line="196">
+</span><span data-line="197">
+</span><span data-line="198"><span class="k">def</span><span class="w"> </span><span class="nf">_squeezed</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="199"><span class="w">    </span><span class="sd">""":func:`_unmarked`, for a line made of several: the marks that opened each go too.</span>
+</span><span data-line="200">
+</span><span data-line="201"><span class="sd">    &gt;&gt;&gt; _squeezed("the key: - `abc` 2) then this")</span>
+</span><span data-line="202"><span class="sd">    'the key: abc then this'</span>
+</span><span data-line="203"><span class="sd">    """</span>
+</span><span data-line="204">    <span class="n">inner</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?&lt;=\s)(?:[-+&gt;\u2022]|#+|\d{1,3}[.)])(?=\s)"</span>
+</span><span data-line="205">    <span class="k">return</span> <span class="n">_unmarked</span><span class="p">(</span><span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">inner</span><span class="p">,</span> <span class="s2">" "</span><span class="p">,</span> <span class="n">line</span><span class="p">))</span>
+</span><span data-line="206">
+</span><span data-line="207">
+</span><span data-line="208"><span class="k">def</span><span class="w"> </span><span class="nf">_is_opaque</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="209"><span class="w">    </span><span class="sd">"""Whether ``text`` is one word no person would write: what follows a withheld line is</span>
+</span><span data-line="210"><span class="sd">    then the rest of the secret, wrapped. A link, a file and a version are words.</span>
+</span><span data-line="211">
+</span><span data-line="212"><span class="sd">    &gt;&gt;&gt; _is_opaque("x7Kq9" + "Zp2Lm4"), _is_opaque("yesterday"), _is_opaque("is old")</span>
+</span><span data-line="213"><span class="sd">    (True, False, False)</span>
+</span><span data-line="214"><span class="sd">    &gt;&gt;&gt; _is_opaque("v0.0.412"), _is_opaque("tests/test_a1.py"), _is_opaque("https://a.org/27")</span>
+</span><span data-line="215"><span class="sd">    (False, False, False)</span>
+</span><span data-line="216"><span class="sd">    """</span>
+</span><span data-line="217">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span>
+</span><span data-line="218">        <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\S{6,}"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="219">        <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z]"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="220">        <span class="ow">and</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\d"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="221">        <span class="ow">and</span> <span class="s2">"://"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">text</span>
+</span><span data-line="222">        <span class="ow">and</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\.\w{1,5}$"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="223">    <span class="p">)</span>
+</span><span data-line="224">
+</span><span data-line="225">
+</span><span data-line="226"><span class="k">def</span><span class="w"> </span><span class="nf">_cells</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="227"><span class="w">    </span><span class="sd">"""The cells of a table's row, without their marks; ``[]`` for a line that is none."""</span>
+</span><span data-line="228">    <span class="k">if</span> <span class="s2">"|"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"|"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">" | "</span> <span class="ow">in</span> <span class="n">line</span><span class="p">):</span>
+</span><span data-line="229">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="230">    <span class="k">return</span> <span class="p">[</span><span class="n">_unmarked</span><span class="p">(</span><span class="n">cell</span><span class="p">)</span> <span class="k">for</span> <span class="n">cell</span> <span class="ow">in</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"|"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"|"</span><span class="p">)]</span>
+</span><span data-line="231">
+</span><span data-line="232">
+</span><span data-line="233"><span class="k">class</span><span class="w"> </span><span class="nc">_LineJudge</span><span class="p">:</span>
+</span><span data-line="234"><span class="w">    </span><span class="sd">"""Says of each line of a text, in order, whether it shows a secret: by itself, without</span>
+</span><span data-line="235"><span class="sd">    its markdown, or read with the lines before it."""</span>
+</span><span data-line="236">
+</span><span data-line="237">    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="238">        <span class="bp">self</span><span class="o">.</span><span class="n">raw</span> <span class="o">=</span> <span class="s2">""</span>  <span class="c1"># the line above, as written</span>
+</span><span data-line="239">        <span class="bp">self</span><span class="o">.</span><span class="n">before</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># the bare words of the lines above, the nearest last</span>
+</span><span data-line="240">        <span class="bp">self</span><span class="o">.</span><span class="n">held</span> <span class="o">=</span> <span class="s2">""</span>  <span class="c1"># the note of the line just above, when it was withheld</span>
+</span><span data-line="241">        <span class="bp">self</span><span class="o">.</span><span class="n">row</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># the table row just above</span>
+</span><span data-line="242">        <span class="bp">self</span><span class="o">.</span><span class="n">header</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># the header of the table this line is in</span>
+</span><span data-line="243">
+</span><span data-line="244">    <span class="k">def</span><span class="w"> </span><span class="nf">note</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="245"><span class="w">        </span><span class="sd">"""The sanitiser's note for ``line`` when it must be withheld, else ``""``."""</span>
+</span><span data-line="246">        <span class="n">bare</span> <span class="o">=</span> <span class="n">_unmarked</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="247">        <span class="n">found</span> <span class="o">=</span> <span class="n">_note</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="ow">or</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_beside</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">bare</span><span class="p">)</span> <span class="k">if</span> <span class="n">bare</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="248">        <span class="bp">self</span><span class="o">.</span><span class="n">_remember</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">bare</span><span class="p">,</span> <span class="n">found</span><span class="p">)</span>
+</span><span data-line="249">        <span class="k">return</span> <span class="n">found</span>
+</span><span data-line="250">
+</span><span data-line="251">    <span class="k">def</span><span class="w"> </span><span class="nf">_beside</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">bare</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="252">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">held</span> <span class="ow">and</span> <span class="n">_is_opaque</span><span class="p">(</span><span class="n">bare</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_LEAD_MARKS</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+</span><span data-line="253">            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">held</span>
+</span><span data-line="254">        <span class="n">cells</span> <span class="o">=</span> <span class="n">_cells</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="255">        <span class="n">alone</span> <span class="o">=</span> <span class="p">[</span><span class="n">bare</span><span class="p">,</span> <span class="n">_squeezed</span><span class="p">(</span><span class="n">line</span><span class="p">),</span> <span class="s2">": "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">cells</span><span class="p">)]</span>
+</span><span data-line="256">        <span class="n">alone</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">cell</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">cell</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="n">cells</span><span class="p">)</span> <span class="k">if</span> <span class="n">cell</span><span class="p">]</span>
+</span><span data-line="257">        <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">alone</span><span class="p">:</span>
+</span><span data-line="258">            <span class="k">if</span> <span class="n">text</span> <span class="o">!=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">and</span> <span class="p">(</span><span class="n">found</span> <span class="o">:=</span> <span class="n">_note</span><span class="p">(</span><span class="n">text</span><span class="p">)):</span>
+</span><span data-line="259">                <span class="k">return</span> <span class="n">found</span>
+</span><span data-line="260">        <span class="n">with_raw</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">raw</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="261">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">raw</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_note</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">raw</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">found</span> <span class="o">:=</span> <span class="n">_note</span><span class="p">(</span><span class="n">with_raw</span><span class="p">)):</span>
+</span><span data-line="262">            <span class="k">return</span> <span class="n">found</span>
+</span><span data-line="263">        <span class="c1"># the lines above, whole: a pattern found in none of it is in no part of it</span>
+</span><span data-line="264">        <span class="n">near</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">before</span> <span class="k">if</span> <span class="n">_note</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">before</span><span class="p">,</span> <span class="n">bare</span><span class="p">]))</span> <span class="k">else</span> <span class="p">[]</span>
+</span><span data-line="265">        <span class="n">aboves</span> <span class="o">=</span> <span class="p">[</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">near</span><span class="p">[</span><span class="n">i</span><span class="p">:])</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">near</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)]</span>
+</span><span data-line="266">        <span class="c1"># and a label by itself, whatever stands between it and here, or before it</span>
+</span><span data-line="267">        <span class="n">ends</span> <span class="o">=</span> <span class="p">[</span><span class="n">text</span> <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">before</span> <span class="k">if</span> <span class="n">text</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="ow">in</span> <span class="s2">":="</span><span class="p">]</span>
+</span><span data-line="268">        <span class="n">aboves</span> <span class="o">+=</span> <span class="p">[</span><span class="o">*</span><span class="n">ends</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">()[</span><span class="o">-</span><span class="mi">2</span><span class="p">:])</span> <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">ends</span><span class="p">)]</span>
+</span><span data-line="269">        <span class="k">for</span> <span class="n">above</span> <span class="ow">in</span> <span class="n">aboves</span><span class="p">:</span>
+</span><span data-line="270">            <span class="k">if</span> <span class="ow">not</span> <span class="n">_note</span><span class="p">(</span><span class="n">above</span><span class="p">)</span> <span class="ow">and</span> <span class="p">(</span><span class="n">found</span> <span class="o">:=</span> <span class="n">_note</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">above</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">bare</span><span class="si">}</span><span class="s2">"</span><span class="p">)):</span>
+</span><span data-line="271">                <span class="k">return</span> <span class="n">found</span>
+</span><span data-line="272">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="273">
+</span><span data-line="274">    <span class="k">def</span><span class="w"> </span><span class="nf">_remember</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">bare</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">found</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="275">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">row</span> <span class="ow">and</span> <span class="s2">"|"</span> <span class="ow">in</span> <span class="n">line</span> <span class="ow">and</span> <span class="n">_TABLE_RULE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+</span><span data-line="276">            <span class="bp">self</span><span class="o">.</span><span class="n">header</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">row</span>
+</span><span data-line="277">        <span class="k">elif</span> <span class="s2">"|"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">line</span><span class="p">:</span>
+</span><span data-line="278">            <span class="bp">self</span><span class="o">.</span><span class="n">header</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="279">        <span class="bp">self</span><span class="o">.</span><span class="n">row</span> <span class="o">=</span> <span class="n">_cells</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="280">        <span class="bp">self</span><span class="o">.</span><span class="n">held</span> <span class="o">=</span> <span class="n">found</span>
+</span><span data-line="281">        <span class="k">if</span> <span class="n">bare</span><span class="p">:</span>
+</span><span data-line="282">            <span class="bp">self</span><span class="o">.</span><span class="n">before</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="bp">self</span><span class="o">.</span><span class="n">before</span><span class="p">,</span> <span class="n">bare</span><span class="p">][</span><span class="o">-</span><span class="n">_LOOK_BACK</span><span class="p">:]</span>
+</span><span data-line="283">        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">before</span> <span class="ow">and</span> <span class="n">_UNDERLINE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">before</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="s2">":="</span><span class="p">:</span>
+</span><span data-line="284">            <span class="bp">self</span><span class="o">.</span><span class="n">before</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+=</span> <span class="s2">":"</span>  <span class="c1"># it was a heading</span>
+</span><span data-line="285">        <span class="bp">self</span><span class="o">.</span><span class="n">raw</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">raw</span>
+</span><span data-line="286">
+</span><span data-line="287">
+</span><span data-line="288"><span class="k">def</span><span class="w"> </span><span class="nf">_note</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="289"><span class="w">    </span><span class="sd">"""The sanitiser's note when it withholds ``text``, else ``""``."""</span>
+</span><span data-line="290">    <span class="n">shown</span><span class="p">,</span> <span class="n">withheld</span> <span class="o">=</span> <span class="n">_judged</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="291">    <span class="k">return</span> <span class="n">shown</span> <span class="k">if</span> <span class="n">withheld</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="292">
+</span><span data-line="293">
+</span><span data-line="294"><span class="k">def</span><span class="w"> </span><span class="nf">publishable_lines</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="295"><span class="w">    </span><span class="sd">"""``value`` sanitised line by line (:func:`publishable`), its line breaks kept,</span>
+</span><span data-line="296"><span class="sd">    clipped at about ``limit`` characters.</span>
+</span><span data-line="297">
+</span><span data-line="298"><span class="sd">    A line is also judged without its markdown, and read after the lines before it (up to</span>
+</span><span data-line="299"><span class="sd">    :data:`_LOOK_BACK`): "the password:", then the password, in a code fence, a list or a</span>
+</span><span data-line="300"><span class="sd">    table, is withheld, and so is the rest of a secret that was wrapped</span>
+</span><span data-line="301"><span class="sd">    (:class:`_LineJudge`).</span>
+</span><span data-line="302">
+</span><span data-line="303"><span class="sd">    &gt;&gt;&gt; publishable_lines("Two things:\\n\\n- one\\n- two", 200)</span>
+</span><span data-line="304"><span class="sd">    'Two things:\\n\\n- one\\n- two'</span>
+</span><span data-line="305"><span class="sd">    &gt;&gt;&gt; publishable_lines("first\\nsecond\\nthird", 8)</span>
+</span><span data-line="306"><span class="sd">    'first\\ns\u2026\\n\u2026'</span>
+</span><span data-line="307"><span class="sd">    """</span>
+</span><span data-line="308">    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="309">    <span class="n">judge</span> <span class="o">=</span> <span class="n">_LineJudge</span><span class="p">()</span>
+</span><span data-line="310">    <span class="n">left</span> <span class="o">=</span> <span class="n">limit</span>
+</span><span data-line="311">    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">withhold_blocks</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
+</span><span data-line="312">        <span class="k">if</span> <span class="n">left</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="313">            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"</span><span class="se">\u2026</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="314">            <span class="k">break</span>
+</span><span data-line="315">        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">judge</span><span class="o">.</span><span class="n">note</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="ow">or</span> <span class="n">publishable</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">left</span><span class="p">))</span>
+</span><span data-line="316">        <span class="n">left</span> <span class="o">-=</span> <span class="nb">len</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+</span><span data-line="317">    <span class="k">return</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+</span><span data-line="318">
+</span><span data-line="319">
+</span><span data-line="320"><span class="k">def</span><span class="w"> </span><span class="nf">publishable_line</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="321"><span class="w">    </span><span class="sd">"""Text that was squeezed onto one line, as :func:`publishable`, also judged without</span>
+</span><span data-line="322"><span class="sd">    the markdown it still carries: "**password:** x", or a list's marks between words.</span>
+</span><span data-line="323">
+</span><span data-line="324"><span class="sd">    &gt;&gt;&gt; publishable_line("merge `a_b` - then **ship**")</span>
+</span><span data-line="325"><span class="sd">    'merge `a_b` - then **ship**'</span>
+</span><span data-line="326"><span class="sd">    """</span>
+</span><span data-line="327">    <span class="n">text</span> <span class="o">=</span> <span class="n">withhold_blocks</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="328">    <span class="k">return</span> <span class="n">_note</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_note</span><span class="p">(</span><span class="n">_squeezed</span><span class="p">(</span><span class="n">text</span><span class="p">))</span> <span class="ow">or</span> <span class="n">publishable</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">limit</span><span class="p">)</span>
+</span><span data-line="329">
+</span><span data-line="330">
+</span><span data-line="331"><span class="c1">#: A sentence's end inside a clip window: where a clip would rather stop.</span>
+</span><span data-line="332"><span class="n">_SENTENCE_END</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[.!?](?=\s+[A-Z0-9\[(</span><span class="se">\"</span><span class="s2">'`*_#-])"</span><span class="p">)</span>
+</span><span data-line="333">
+</span><span data-line="334">
+</span><span data-line="335"><span class="k">def</span><span class="w"> </span><span class="nf">_clip</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="336"><span class="w">    </span><span class="sd">"""``text`` on one line, at most ``limit`` characters, ending on a whole sentence.</span>
+</span><span data-line="337">
+</span><span data-line="338"><span class="sd">    A clip that stops mid-sentence is read aloud as if the sentence ended there (a recap</span>
+</span><span data-line="339"><span class="sd">    is often spoken). So it stops after the last full sentence in the window, when that</span>
+</span><span data-line="340"><span class="sd">    keeps at least half of it, and otherwise after the last whole word. The ellipsis says</span>
+</span><span data-line="341"><span class="sd">    something was left out either way.</span>
+</span><span data-line="342">
+</span><span data-line="343"><span class="sd">    &gt;&gt;&gt; _clip('Merged the fix. Then the release went out to everyone.', 30)</span>
+</span><span data-line="344"><span class="sd">    'Merged the fix. …'</span>
+</span><span data-line="345"><span class="sd">    &gt;&gt;&gt; _clip('one two three four', 12)</span>
+</span><span data-line="346"><span class="sd">    'one two…'</span>
+</span><span data-line="347"><span class="sd">    &gt;&gt;&gt; _clip('short', 10)</span>
+</span><span data-line="348"><span class="sd">    'short'</span>
+</span><span data-line="349">
+</span><span data-line="350"><span class="sd">    "e.g. the" is not a sentence's end, and a long last word (a URL) is cut hard rather</span>
+</span><span data-line="351"><span class="sd">    than dropped when dropping it would lose more than half the window:</span>
+</span><span data-line="352">
+</span><span data-line="353"><span class="sd">    &gt;&gt;&gt; _clip('Use e.g. the long form of everything here please', 20)</span>
+</span><span data-line="354"><span class="sd">    'Use e.g. the long…'</span>
+</span><span data-line="355"><span class="sd">    &gt;&gt;&gt; _clip('see https://example.com/a/very/long/path/indeed', 20)</span>
+</span><span data-line="356"><span class="sd">    'see https://example…'</span>
+</span><span data-line="357"><span class="sd">    """</span>
+</span><span data-line="358">    <span class="k">if</span> <span class="n">limit</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+</span><span data-line="359">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="360">            <span class="sa">f</span><span class="s2">"a clip's limit is a positive number of characters, not </span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="361">        <span class="p">)</span>
+</span><span data-line="362">    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+</span><span data-line="363">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">limit</span><span class="p">:</span>
+</span><span data-line="364">        <span class="k">return</span> <span class="n">text</span>
+</span><span data-line="365">    <span class="n">window</span> <span class="o">=</span> <span class="n">text</span><span class="p">[:</span> <span class="n">limit</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span>
+</span><span data-line="366">    <span class="n">half</span> <span class="o">=</span> <span class="p">(</span><span class="n">limit</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span>
+</span><span data-line="367">    <span class="n">ends</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_SENTENCE_END</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">window</span><span class="p">)]</span>
+</span><span data-line="368">    <span class="k">if</span> <span class="n">ends</span> <span class="ow">and</span> <span class="n">ends</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">half</span><span class="p">:</span>
+</span><span data-line="369">        <span class="k">return</span> <span class="n">window</span><span class="p">[:</span> <span class="n">ends</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]]</span> <span class="o">+</span> <span class="p">(</span><span class="s2">" …"</span> <span class="k">if</span> <span class="n">limit</span> <span class="o">-</span> <span class="n">ends</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">2</span> <span class="k">else</span> <span class="s2">"…"</span><span class="p">)</span>
+</span><span data-line="370">    <span class="n">whole</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">limit</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s2">" "</span> <span class="ow">or</span> <span class="s2">" "</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">window</span>  <span class="c1"># the window ends on a word</span>
+</span><span data-line="371">    <span class="n">cut</span> <span class="o">=</span> <span class="n">window</span> <span class="k">if</span> <span class="n">whole</span> <span class="k">else</span> <span class="n">window</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="372">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">cut</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">half</span><span class="p">:</span>  <span class="c1"># one long word (a URL, a path) would take the line with it</span>
+</span><span data-line="373">        <span class="n">cut</span> <span class="o">=</span> <span class="n">window</span>
+</span><span data-line="374">    <span class="k">return</span> <span class="n">cut</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"…"</span>
+</span><span data-line="375">
+</span><span data-line="376">
+</span><span data-line="377"><span class="c1">#: What an earlier clip leaves at the end of a text: the word it cut, then its ellipsis.</span>
+</span><span data-line="378"><span class="n">_CUT_WORD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\S*…\s*$"</span><span class="p">)</span>
+</span><span data-line="379">
+</span><span data-line="380">
 <div class="viewcode-block" id="uncut">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.live.html#crowsnest.live.uncut">[docs]</a>
-</span><span data-line="187"><span class="k">def</span><span class="w"> </span><span class="nf">uncut</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="188"><span class="w">    </span><span class="sd">"""``text`` without its last word, when an earlier clip may have cut that word.</span>
-</span><span data-line="189">
-</span><span data-line="190"><span class="sd">    Some text is clipped before it reaches a sanitiser: a tool call's argument is, in</span>
-</span><span data-line="191"><span class="sd">    :func:`crowsnest.activity.describe_tool`. A token or a home path cut there is a shape</span>
-</span><span data-line="192"><span class="sd">    the sanitiser no longer recognises, so publishing the cut word publishes most of the</span>
-</span><span data-line="193"><span class="sd">    secret. A text ending in an ellipsis therefore loses the word the ellipsis ends; the</span>
-</span><span data-line="194"><span class="sd">    ellipsis stays, to say something was left out.</span>
-</span><span data-line="195">
-</span><span data-line="196"><span class="sd">    &gt;&gt;&gt; uncut('Bash: use ghp_AAAAAAAA…'), uncut('Read: notes.md')</span>
-</span><span data-line="197"><span class="sd">    ('Bash: use …', 'Read: notes.md')</span>
-</span><span data-line="198"><span class="sd">    """</span>
-</span><span data-line="199">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="200">    <span class="k">return</span> <span class="n">_CUT_WORD</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"…"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"…"</span><span class="p">)</span> <span class="k">else</span> <span class="n">text</span></div>
+</span><span data-line="381"><span class="k">def</span><span class="w"> </span><span class="nf">uncut</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="382"><span class="w">    </span><span class="sd">"""``text`` without its last word, when an earlier clip may have cut that word.</span>
+</span><span data-line="383">
+</span><span data-line="384"><span class="sd">    Some text is clipped before it reaches a sanitiser: a tool call's argument is, in</span>
+</span><span data-line="385"><span class="sd">    :func:`crowsnest.activity.describe_tool`. A token or a home path cut there is a shape</span>
+</span><span data-line="386"><span class="sd">    the sanitiser no longer recognises, so publishing the cut word publishes most of the</span>
+</span><span data-line="387"><span class="sd">    secret. A text ending in an ellipsis therefore loses the word the ellipsis ends; the</span>
+</span><span data-line="388"><span class="sd">    ellipsis stays, to say something was left out.</span>
+</span><span data-line="389">
+</span><span data-line="390"><span class="sd">    &gt;&gt;&gt; uncut('Bash: use ghp_AAAAAAAA…'), uncut('Read: notes.md')</span>
+</span><span data-line="391"><span class="sd">    ('Bash: use …', 'Read: notes.md')</span>
+</span><span data-line="392"><span class="sd">    """</span>
+</span><span data-line="393">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="394">    <span class="k">return</span> <span class="n">_CUT_WORD</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"…"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"…"</span><span class="p">)</span> <span class="k">else</span> <span class="n">text</span></div>
 
-</span><span data-line="201">
-</span><span data-line="202">
+</span><span data-line="395">
+</span><span data-line="396">
 <div class="viewcode-block" id="live_row">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.live.html#crowsnest.live.live_row">[docs]</a>
-</span><span data-line="203"><span class="k">def</span><span class="w"> </span><span class="nf">live_row</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">text_limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">LIVE_TEXT_LIMIT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="204"><span class="w">    </span><span class="sd">"""One session's entry in ``live/roster``: :data:`LIVE_FIELDS`, each sanitised.</span>
-</span><span data-line="205">
-</span><span data-line="206"><span class="sd">    ``row`` is a roster row (:meth:`crowsnest.registry.LiveSession.as_dict`, with an</span>
-</span><span data-line="207"><span class="sd">    ``activity`` when its tail was read). ``since`` is when the registry says the session</span>
-</span><span data-line="208"><span class="sd">    entered its status, ``''`` when it does not say.</span>
-</span><span data-line="209"><span class="sd">    """</span>
-</span><span data-line="210">    <span class="n">act</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"activity"</span><span class="p">)</span>
-</span><span data-line="211">    <span class="n">act</span> <span class="o">=</span> <span class="n">act</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">act</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span data-line="212">    <span class="n">flight</span> <span class="o">=</span> <span class="n">act</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"in_flight"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
-</span><span data-line="213">    <span class="n">flight</span> <span class="o">=</span> <span class="p">[</span><span class="n">flight</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">flight</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">flight</span><span class="p">)</span>
-</span><span data-line="214">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="215">        <span class="s2">"address"</span><span class="p">:</span> <span class="n">publishable</span><span class="p">(</span><span class="n">_address</span><span class="p">(</span><span class="n">row</span><span class="p">)),</span>
-</span><span data-line="216">        <span class="s2">"status"</span><span class="p">:</span> <span class="n">publishable</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="217">        <span class="s2">"since"</span><span class="p">:</span> <span class="n">_said</span><span class="o">.</span><span class="n">from_epoch</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status_since"</span><span class="p">)),</span>
-</span><span data-line="218">        <span class="s2">"waiting_for"</span><span class="p">:</span> <span class="n">publishable</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"waiting_for"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">text_limit</span><span class="p">),</span>
-</span><span data-line="219">        <span class="s2">"in_flight"</span><span class="p">:</span> <span class="p">[</span>
-</span><span data-line="220">            <span class="n">publishable</span><span class="p">(</span><span class="n">uncut</span><span class="p">(</span><span class="n">call</span><span class="p">),</span> <span class="n">limit</span><span class="o">=</span><span class="n">text_limit</span><span class="p">)</span> <span class="k">for</span> <span class="n">call</span> <span class="ow">in</span> <span class="n">flight</span><span class="p">[:</span><span class="n">LIVE_IN_FLIGHT</span><span class="p">]</span>
-</span><span data-line="221">        <span class="p">],</span>
-</span><span data-line="222">    <span class="p">}</span></div>
+</span><span data-line="397"><span class="k">def</span><span class="w"> </span><span class="nf">live_row</span><span class="p">(</span><span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">text_limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">LIVE_TEXT_LIMIT</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="398"><span class="w">    </span><span class="sd">"""One session's entry in ``live/roster``: :data:`LIVE_FIELDS`, each sanitised.</span>
+</span><span data-line="399">
+</span><span data-line="400"><span class="sd">    ``row`` is a roster row (:meth:`crowsnest.registry.LiveSession.as_dict`, with an</span>
+</span><span data-line="401"><span class="sd">    ``activity`` when its tail was read). ``since`` is when the registry says the session</span>
+</span><span data-line="402"><span class="sd">    entered its status, ``''`` when it does not say.</span>
+</span><span data-line="403"><span class="sd">    """</span>
+</span><span data-line="404">    <span class="n">act</span> <span class="o">=</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"activity"</span><span class="p">)</span>
+</span><span data-line="405">    <span class="n">act</span> <span class="o">=</span> <span class="n">act</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">act</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="406">    <span class="n">flight</span> <span class="o">=</span> <span class="n">act</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"in_flight"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()</span>
+</span><span data-line="407">    <span class="n">flight</span> <span class="o">=</span> <span class="p">[</span><span class="n">flight</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">flight</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">flight</span><span class="p">)</span>
+</span><span data-line="408">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="409">        <span class="s2">"address"</span><span class="p">:</span> <span class="n">publishable</span><span class="p">(</span><span class="n">_address</span><span class="p">(</span><span class="n">row</span><span class="p">)),</span>
+</span><span data-line="410">        <span class="s2">"status"</span><span class="p">:</span> <span class="n">publishable</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="411">        <span class="s2">"since"</span><span class="p">:</span> <span class="n">_said</span><span class="o">.</span><span class="n">from_epoch</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status_since"</span><span class="p">)),</span>
+</span><span data-line="412">        <span class="s2">"waiting_for"</span><span class="p">:</span> <span class="n">publishable</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"waiting_for"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">text_limit</span><span class="p">),</span>
+</span><span data-line="413">        <span class="s2">"in_flight"</span><span class="p">:</span> <span class="p">[</span>
+</span><span data-line="414">            <span class="n">publishable</span><span class="p">(</span><span class="n">uncut</span><span class="p">(</span><span class="n">call</span><span class="p">),</span> <span class="n">limit</span><span class="o">=</span><span class="n">text_limit</span><span class="p">)</span> <span class="k">for</span> <span class="n">call</span> <span class="ow">in</span> <span class="n">flight</span><span class="p">[:</span><span class="n">LIVE_IN_FLIGHT</span><span class="p">]</span>
+</span><span data-line="415">        <span class="p">],</span>
+</span><span data-line="416">    <span class="p">}</span></div>
 
-</span><span data-line="223">
-</span><span data-line="224">
+</span><span data-line="417">
+</span><span data-line="418">
 <div class="viewcode-block" id="live_roster">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.live.html#crowsnest.live.live_roster">[docs]</a>
-</span><span data-line="225"><span class="k">def</span><span class="w"> </span><span class="nf">live_roster</span><span class="p">(</span>
-</span><span data-line="226">    <span class="n">rows</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">as_of</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text_limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">LIVE_TEXT_LIMIT</span>
-</span><span data-line="227"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="228"><span class="w">    </span><span class="sd">"""The ``live/roster`` document for ``rows``, stamped ``as_of`` (an ISO instant).</span>
-</span><span data-line="229">
-</span><span data-line="230"><span class="sd">    ``as_of`` is when the rows were read, taken *before* reading them, so the document</span>
-</span><span data-line="231"><span class="sd">    never claims to be fresher than what it holds.</span>
-</span><span data-line="232"><span class="sd">    """</span>
-</span><span data-line="233">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="234">        <span class="s2">"as_of"</span><span class="p">:</span> <span class="n">as_of</span><span class="p">,</span>
-</span><span data-line="235">        <span class="s2">"sessions"</span><span class="p">:</span> <span class="p">[</span><span class="n">live_row</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">text_limit</span><span class="o">=</span><span class="n">text_limit</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">],</span>
-</span><span data-line="236">    <span class="p">}</span></div>
+</span><span data-line="419"><span class="k">def</span><span class="w"> </span><span class="nf">live_roster</span><span class="p">(</span>
+</span><span data-line="420">    <span class="n">rows</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">as_of</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text_limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">LIVE_TEXT_LIMIT</span>
+</span><span data-line="421"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="422"><span class="w">    </span><span class="sd">"""The ``live/roster`` document for ``rows``, stamped ``as_of`` (an ISO instant).</span>
+</span><span data-line="423">
+</span><span data-line="424"><span class="sd">    ``as_of`` is when the rows were read, taken *before* reading them, so the document</span>
+</span><span data-line="425"><span class="sd">    never claims to be fresher than what it holds.</span>
+</span><span data-line="426"><span class="sd">    """</span>
+</span><span data-line="427">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="428">        <span class="s2">"as_of"</span><span class="p">:</span> <span class="n">as_of</span><span class="p">,</span>
+</span><span data-line="429">        <span class="s2">"sessions"</span><span class="p">:</span> <span class="p">[</span><span class="n">live_row</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">text_limit</span><span class="o">=</span><span class="n">text_limit</span><span class="p">)</span> <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">],</span>
+</span><span data-line="430">    <span class="p">}</span></div>
 
-</span><span data-line="237">
-</span><span data-line="238">
+</span><span data-line="431">
+</span><span data-line="432">
 <div class="viewcode-block" id="reads_in_flight">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.live.html#crowsnest.live.reads_in_flight">[docs]</a>
-</span><span data-line="239"><span class="k">def</span><span class="w"> </span><span class="nf">reads_in_flight</span><span class="p">(</span><span class="n">status</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="240"><span class="w">    </span><span class="sd">"""Whether a session in ``status`` has its tail read for the call in flight.</span>
-</span><span data-line="241">
-</span><span data-line="242"><span class="sd">    &gt;&gt;&gt; reads_in_flight('busy'), reads_in_flight('idle')</span>
-</span><span data-line="243"><span class="sd">    (True, False)</span>
-</span><span data-line="244"><span class="sd">    """</span>
-</span><span data-line="245">    <span class="k">return</span> <span class="n">status</span> <span class="ow">in</span> <span class="n">_IN_FLIGHT_STATUSES</span></div>
+</span><span data-line="433"><span class="k">def</span><span class="w"> </span><span class="nf">reads_in_flight</span><span class="p">(</span><span class="n">status</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="434"><span class="w">    </span><span class="sd">"""Whether a session in ``status`` has its tail read for the call in flight.</span>
+</span><span data-line="435">
+</span><span data-line="436"><span class="sd">    &gt;&gt;&gt; reads_in_flight('busy'), reads_in_flight('idle')</span>
+</span><span data-line="437"><span class="sd">    (True, False)</span>
+</span><span data-line="438"><span class="sd">    """</span>
+</span><span data-line="439">    <span class="k">return</span> <span class="n">status</span> <span class="ow">in</span> <span class="n">_IN_FLIGHT_STATUSES</span></div>
 
-</span><span data-line="246">
-</span><span data-line="247">
-</span><span data-line="248"><span class="k">def</span><span class="w"> </span><span class="nf">_at</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="249"><span class="w">    </span><span class="sd">"""When, as a reader anywhere can take it: ``2026-09-15 14:02 UTC``, a bare date, or</span>
-</span><span data-line="250"><span class="sd">    ``at an unknown time``. Never an age: a recap is read long after it is written, and an</span>
-</span><span data-line="251"><span class="sd">    age frozen into its text would read younger every minute.</span>
-</span><span data-line="252">
-</span><span data-line="253"><span class="sd">    &gt;&gt;&gt; _at('2026-09-15T14:02:31.000Z'), _at('2026-09-15'), _at('')</span>
-</span><span data-line="254"><span class="sd">    ('2026-09-15 14:02 UTC', '2026-09-15', 'at an unknown time')</span>
-</span><span data-line="255"><span class="sd">    """</span>
-</span><span data-line="256">    <span class="n">found</span> <span class="o">=</span> <span class="n">_said</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
-</span><span data-line="257">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">datetime</span><span class="p">):</span>
-</span><span data-line="258">        <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2"> %H:%M UTC"</span><span class="p">)</span>
-</span><span data-line="259">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">date</span><span class="p">):</span>
-</span><span data-line="260">        <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
-</span><span data-line="261">    <span class="k">return</span> <span class="s2">"at an unknown time"</span>
-</span><span data-line="262">
-</span><span data-line="263">
+</span><span data-line="440">
+</span><span data-line="441">
+</span><span data-line="442"><span class="k">def</span><span class="w"> </span><span class="nf">_at</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="443"><span class="w">    </span><span class="sd">"""When, as a reader anywhere can take it: ``2026-09-15 14:02 UTC``, a bare date, or</span>
+</span><span data-line="444"><span class="sd">    ``at an unknown time``. Never an age: a recap is read long after it is written, and an</span>
+</span><span data-line="445"><span class="sd">    age frozen into its text would read younger every minute.</span>
+</span><span data-line="446">
+</span><span data-line="447"><span class="sd">    &gt;&gt;&gt; _at('2026-09-15T14:02:31.000Z'), _at('2026-09-15'), _at('')</span>
+</span><span data-line="448"><span class="sd">    ('2026-09-15 14:02 UTC', '2026-09-15', 'at an unknown time')</span>
+</span><span data-line="449"><span class="sd">    """</span>
+</span><span data-line="450">    <span class="n">found</span> <span class="o">=</span> <span class="n">_said</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+</span><span data-line="451">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">datetime</span><span class="p">):</span>
+</span><span data-line="452">        <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"%Y-%m-</span><span class="si">%d</span><span class="s2"> %H:%M UTC"</span><span class="p">)</span>
+</span><span data-line="453">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">date</span><span class="p">):</span>
+</span><span data-line="454">        <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+</span><span data-line="455">    <span class="k">return</span> <span class="s2">"at an unknown time"</span>
+</span><span data-line="456">
+</span><span data-line="457">
 <div class="viewcode-block" id="recap_lines">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.live.html#crowsnest.live.recap_lines">[docs]</a>
-</span><span data-line="264"><span class="k">def</span><span class="w"> </span><span class="nf">recap_lines</span><span class="p">(</span>
-</span><span data-line="265">    <span class="n">session</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span data-line="266">    <span class="n">activity</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span data-line="267">    <span class="n">digest</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="268">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="269">    <span class="n">text_limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">RECAP_TEXT_LIMIT</span><span class="p">,</span>
-</span><span data-line="270"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="271"><span class="w">    </span><span class="sd">"""Five sanitised lines about one session, each item with the time of its own source.</span>
-</span><span data-line="272">
-</span><span data-line="273"><span class="sd">    ``session`` is the registry record (:meth:`crowsnest.registry.LiveSession.as_dict`),</span>
-</span><span data-line="274"><span class="sd">    ``activity`` what :func:`crowsnest.activity.read_activity` read of its tail (as a dict),</span>
-</span><span data-line="275"><span class="sd">    and ``digest`` openloops' digest of it (:func:`openloops.tools.show`), or ``None``.</span>
-</span><span data-line="276"><span class="sd">    The lines, in order: status; what it was asked last; what it said last; what is in</span>
-</span><span data-line="277"><span class="sd">    flight or what it asks; the digest.</span>
-</span><span data-line="278">
-</span><span data-line="279"><span class="sd">    &gt;&gt;&gt; lines = recap_lines({'label': 'fixer', 'status': 'idle', 'status_since': 0},</span>
-</span><span data-line="280"><span class="sd">    ...                     {'last_assistant_text': 'Shipped.',</span>
-</span><span data-line="281"><span class="sd">    ...                      'last_text_at': '2026-01-01T09:30:00Z'}, None)</span>
-</span><span data-line="282"><span class="sd">    &gt;&gt;&gt; len(lines), lines[2]</span>
-</span><span data-line="283"><span class="sd">    (5, 'said 2026-01-01 09:30 UTC: Shipped.')</span>
-</span><span data-line="284"><span class="sd">    """</span>
-</span><span data-line="285">    <span class="n">since</span> <span class="o">=</span> <span class="n">_said</span><span class="o">.</span><span class="n">from_epoch</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status_since"</span><span class="p">))</span>
-</span><span data-line="286">    <span class="n">status</span> <span class="o">=</span> <span class="n">shown_status</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"unknown"</span>
-</span><span data-line="287">    <span class="n">head</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_address</span><span class="p">(</span><span class="n">session</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2"> since </span><span class="si">{</span><span class="n">_at</span><span class="p">(</span><span class="n">since</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="288">    <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"waiting_for"</span><span class="p">):</span>
-</span><span data-line="289">        <span class="n">head</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">", waiting for </span><span class="si">{</span><span class="n">session</span><span class="p">[</span><span class="s1">'waiting_for'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="290">
-</span><span data-line="291">    <span class="c1"># Every quoted text loses a word an upstream clip may have cut (`uncut`) before the</span>
-</span><span data-line="292">    <span class="c1"># line is sanitised: a tool call's argument always arrives clipped.</span>
-</span><span data-line="293">    <span class="k">def</span><span class="w"> </span><span class="nf">quoted</span><span class="p">(</span><span class="n">tag</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">at</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="294">        <span class="n">text</span> <span class="o">=</span> <span class="n">uncut</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="295">        <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
-</span><span data-line="296">            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">: nothing in the transcript's tail"</span>
-</span><span data-line="297">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">_at</span><span class="p">(</span><span class="n">at</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="298">
-</span><span data-line="299">    <span class="n">flight</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"in_flight"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
-</span><span data-line="300">    <span class="k">if</span> <span class="n">flight</span><span class="p">:</span>
-</span><span data-line="301">        <span class="n">more</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" (and </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">flight</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2"> more)"</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">flight</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="302">        <span class="n">call</span> <span class="o">=</span> <span class="n">uncut</span><span class="p">(</span><span class="n">flight</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</span><span data-line="303">        <span class="n">doing</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"running since </span><span class="si">{</span><span class="n">_at</span><span class="p">(</span><span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'last_event_at'</span><span class="p">))</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">call</span><span class="si">}{</span><span class="n">more</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="304">    <span class="k">elif</span> <span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pending_question"</span><span class="p">):</span>
-</span><span data-line="305">        <span class="n">doing</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"asks: </span><span class="si">{</span><span class="n">uncut</span><span class="p">(</span><span class="n">activity</span><span class="p">[</span><span class="s1">'pending_question'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="306">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="307">        <span class="n">doing</span> <span class="o">=</span> <span class="s2">"nothing in flight"</span>
-</span><span data-line="308">
-</span><span data-line="309">    <span class="k">if</span> <span class="n">digest</span><span class="p">:</span>
-</span><span data-line="310">        <span class="n">title</span> <span class="o">=</span> <span class="n">digest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ai_title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">digest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"untitled"</span>
-</span><span data-line="311">        <span class="n">state</span> <span class="o">=</span> <span class="n">digest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"no state"</span>
-</span><span data-line="312">        <span class="n">told</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="313">            <span class="sa">f</span><span class="s2">"digest, as of the turn of </span><span class="si">{</span><span class="n">_at</span><span class="p">(</span><span class="n">digest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'last_turn'</span><span class="p">))</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">state</span><span class="si">}</span><span class="s2"> · </span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="314">        <span class="p">)</span>
-</span><span data-line="315">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="316">        <span class="n">told</span> <span class="o">=</span> <span class="s2">"digest: openloops has not digested this session yet"</span>
-</span><span data-line="317">
-</span><span data-line="318">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="319">        <span class="n">head</span><span class="p">,</span>
-</span><span data-line="320">        <span class="n">quoted</span><span class="p">(</span><span class="s2">"asked"</span><span class="p">,</span> <span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_user_prompt"</span><span class="p">),</span> <span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_prompt_at"</span><span class="p">)),</span>
-</span><span data-line="321">        <span class="n">quoted</span><span class="p">(</span><span class="s2">"said"</span><span class="p">,</span> <span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_assistant_text"</span><span class="p">),</span> <span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_text_at"</span><span class="p">)),</span>
-</span><span data-line="322">        <span class="n">doing</span><span class="p">,</span>
-</span><span data-line="323">        <span class="n">told</span><span class="p">,</span>
-</span><span data-line="324">    <span class="p">]</span>
-</span><span data-line="325">    <span class="k">return</span> <span class="p">[</span><span class="n">publishable</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">text_limit</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">]</span></div>
+</span><span data-line="458"><span class="k">def</span><span class="w"> </span><span class="nf">recap_lines</span><span class="p">(</span>
+</span><span data-line="459">    <span class="n">session</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="460">    <span class="n">activity</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="461">    <span class="n">digest</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="462">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="463">    <span class="n">text_limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">RECAP_TEXT_LIMIT</span><span class="p">,</span>
+</span><span data-line="464"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="465"><span class="w">    </span><span class="sd">"""Five sanitised lines about one session, each item with the time of its own source.</span>
+</span><span data-line="466">
+</span><span data-line="467"><span class="sd">    ``session`` is the registry record (:meth:`crowsnest.registry.LiveSession.as_dict`),</span>
+</span><span data-line="468"><span class="sd">    ``activity`` what :func:`crowsnest.activity.read_activity` read of its tail (as a dict),</span>
+</span><span data-line="469"><span class="sd">    and ``digest`` openloops' digest of it (:func:`openloops.tools.show`), or ``None``.</span>
+</span><span data-line="470"><span class="sd">    The lines, in order: status; what it was asked last; what it said last; what is in</span>
+</span><span data-line="471"><span class="sd">    flight or what it asks; the digest.</span>
+</span><span data-line="472">
+</span><span data-line="473"><span class="sd">    &gt;&gt;&gt; lines = recap_lines({'label': 'fixer', 'status': 'idle', 'status_since': 0},</span>
+</span><span data-line="474"><span class="sd">    ...                     {'last_assistant_text': 'Shipped.',</span>
+</span><span data-line="475"><span class="sd">    ...                      'last_text_at': '2026-01-01T09:30:00Z'}, None)</span>
+</span><span data-line="476"><span class="sd">    &gt;&gt;&gt; len(lines), lines[2]</span>
+</span><span data-line="477"><span class="sd">    (5, 'said 2026-01-01 09:30 UTC: Shipped.')</span>
+</span><span data-line="478"><span class="sd">    """</span>
+</span><span data-line="479">    <span class="n">since</span> <span class="o">=</span> <span class="n">_said</span><span class="o">.</span><span class="n">from_epoch</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status_since"</span><span class="p">))</span>
+</span><span data-line="480">    <span class="n">status</span> <span class="o">=</span> <span class="n">shown_status</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"unknown"</span>
+</span><span data-line="481">    <span class="n">head</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_address</span><span class="p">(</span><span class="n">session</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2"> since </span><span class="si">{</span><span class="n">_at</span><span class="p">(</span><span class="n">since</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="482">    <span class="k">if</span> <span class="n">session</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"waiting_for"</span><span class="p">):</span>
+</span><span data-line="483">        <span class="n">head</span> <span class="o">+=</span> <span class="sa">f</span><span class="s2">", waiting for </span><span class="si">{</span><span class="n">session</span><span class="p">[</span><span class="s1">'waiting_for'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="484">
+</span><span data-line="485">    <span class="c1"># Every quoted text loses a word an upstream clip may have cut (`uncut`) before the</span>
+</span><span data-line="486">    <span class="c1"># line is sanitised: a tool call's argument always arrives clipped.</span>
+</span><span data-line="487">    <span class="k">def</span><span class="w"> </span><span class="nf">quoted</span><span class="p">(</span><span class="n">tag</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">at</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="488">        <span class="n">text</span> <span class="o">=</span> <span class="n">uncut</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="489">        <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
+</span><span data-line="490">            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">: nothing in the transcript's tail"</span>
+</span><span data-line="491">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">_at</span><span class="p">(</span><span class="n">at</span><span class="p">)</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="492">
+</span><span data-line="493">    <span class="n">flight</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"in_flight"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+</span><span data-line="494">    <span class="k">if</span> <span class="n">flight</span><span class="p">:</span>
+</span><span data-line="495">        <span class="n">more</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" (and </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">flight</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2"> more)"</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">flight</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="496">        <span class="n">call</span> <span class="o">=</span> <span class="n">uncut</span><span class="p">(</span><span class="n">flight</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+</span><span data-line="497">        <span class="n">doing</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"running since </span><span class="si">{</span><span class="n">_at</span><span class="p">(</span><span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'last_event_at'</span><span class="p">))</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">call</span><span class="si">}{</span><span class="n">more</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="498">    <span class="k">elif</span> <span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pending_question"</span><span class="p">):</span>
+</span><span data-line="499">        <span class="n">doing</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"asks: </span><span class="si">{</span><span class="n">uncut</span><span class="p">(</span><span class="n">activity</span><span class="p">[</span><span class="s1">'pending_question'</span><span class="p">])</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="500">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="501">        <span class="n">doing</span> <span class="o">=</span> <span class="s2">"nothing in flight"</span>
+</span><span data-line="502">
+</span><span data-line="503">    <span class="k">if</span> <span class="n">digest</span><span class="p">:</span>
+</span><span data-line="504">        <span class="n">title</span> <span class="o">=</span> <span class="n">digest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ai_title"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">digest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"untitled"</span>
+</span><span data-line="505">        <span class="n">state</span> <span class="o">=</span> <span class="n">digest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"no state"</span>
+</span><span data-line="506">        <span class="n">told</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="507">            <span class="sa">f</span><span class="s2">"digest, as of the turn of </span><span class="si">{</span><span class="n">_at</span><span class="p">(</span><span class="n">digest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'last_turn'</span><span class="p">))</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">state</span><span class="si">}</span><span class="s2"> · </span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="508">        <span class="p">)</span>
+</span><span data-line="509">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="510">        <span class="n">told</span> <span class="o">=</span> <span class="s2">"digest: openloops has not digested this session yet"</span>
+</span><span data-line="511">
+</span><span data-line="512">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="513">        <span class="n">head</span><span class="p">,</span>
+</span><span data-line="514">        <span class="n">quoted</span><span class="p">(</span><span class="s2">"asked"</span><span class="p">,</span> <span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_user_prompt"</span><span class="p">),</span> <span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_prompt_at"</span><span class="p">)),</span>
+</span><span data-line="515">        <span class="n">quoted</span><span class="p">(</span><span class="s2">"said"</span><span class="p">,</span> <span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_assistant_text"</span><span class="p">),</span> <span class="n">activity</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_text_at"</span><span class="p">)),</span>
+</span><span data-line="516">        <span class="n">doing</span><span class="p">,</span>
+</span><span data-line="517">        <span class="n">told</span><span class="p">,</span>
+</span><span data-line="518">    <span class="p">]</span>
+</span><span data-line="519">    <span class="k">return</span> <span class="p">[</span><span class="n">publishable</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">text_limit</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">]</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -572,7 +766,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=c6e21c85"></script>
+      <script src="../../_static/documentation_options.js?v=629a989c"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

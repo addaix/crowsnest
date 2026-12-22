@@ -21,7 +21,9 @@ Two layouts, one per generation:
 
 The store is plain JSON files at `<store>/<collection>/<id>.json` (the Mac’s courier
 rsyncs the same tree both ways). The page may only write what the reader does:
-`attention` by id (PUT, rewritten in place) and `intents` by append (POST); `live`
+`attention` by id (PUT, rewritten in place, and only over the `version` it read when
+it says so with `If-Match`: a check that holds between the requests of one server
+process, so run one) and `intents` by append (POST); `live`
 and `console` are written only by the courier. The protocol is
 [`crowsnest.report.ConsoleStore`](crowsnest.report.html.md#crowsnest.report.ConsoleStore).
 
@@ -54,11 +56,30 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 (True, False)
 ```
 
+### Module Attributes
+
+| [`SPENT_AFTER`](#crowsnest.page_server.SPENT_AFTER)    | How long a document that only says "no label any more" is kept when the store is full.          |
+|-----------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
+| [`VERSION_HEADER`](#crowsnest.page_server.VERSION_HEADER) | a proxy that compresses the answer rewrites that one, and the next `If-Match` would never hold. |
+
 ### Functions
 
 | [`mk_app`](#crowsnest.page_server.mk_app)(\*[, root, page, store, hosts, ...])   | The page server, as a FastAPI app.                                             |
 |------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
 | [`render_card`](#crowsnest.page_server.render_card)(card, \*, host)                   | The resolver page for one session's card (`crowsnest.ghclaims.session_cards`). |
+
+### crowsnest.page_server.SPENT_AFTER *= datetime.timedelta(days=90)*
+
+How long a document that only says “no label any more” is kept when the store is full. A
+machine that has not read the store for longer keeps the label it knew, so: a season.
+
+### crowsnest.page_server.VERSION_HEADER *= 'x-doc-version'*
+
+a proxy that compresses the
+answer rewrites that one, and the next `If-Match` would never hold.
+
+* **Type:**
+  Where a read says the document’s version. Not `ETag`
 
 ### crowsnest.page_server.mk_app(`*`, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None, mark_destination=None)
 
