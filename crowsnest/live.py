@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import html as _html
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime, timezone
 
@@ -113,9 +114,38 @@ def publishable(value, *, limit: int | None = None) -> str:
     return _clipped(_judged(value)[0], limit)
 
 
+#: Characters no one sees that Unicode does not call format characters.
+_UNSEEN = re.compile(
+    "[\u034f\u115f\u1160\u17b4\u17b5\u3164\uffa0\ufe00-\ufe0f\U000e0100-\U000e01ef]"
+)
+
+
+def _is_unseen(char: str) -> bool:
+    return not char.isascii() and bool(
+        unicodedata.category(char) == "Cf" or _UNSEEN.match(char)
+    )
+
+
+def _without_unseen(value):
+    """``value`` without the characters that are never seen: Unicode's format characters
+    (``Cf``), the variation selectors and the fillers.
+
+    >>> _without_unseen("pass\\u200bword"), _without_unseen(3)
+    ('password', 3)
+    """
+    if not isinstance(value, str) or value.isascii():
+        return value
+    return "".join(c for c in value if not _is_unseen(c))
+
+
 def _judged(value) -> tuple[str, bool]:
     """``value`` as the page shows it, and whether the sanitiser withheld it: asked of the
-    sanitiser, since a person can type its note."""
+    sanitiser, since a person can type its note. Characters nobody sees (a zero-width
+    space in a key, a direction mark in its label) are judged as if they were not there,
+    and shown as they are when nothing is withheld."""
+    seen = _without_unseen(value)
+    if seen != value and (judged := _judged(seen))[1]:
+        return judged
     safe = _CutSafeSanitizer()
     clean = _html.unescape(safe.text(value))
     return clean, bool(safe.withheld)
@@ -149,7 +179,15 @@ def withhold_blocks(text: str) -> str:
     >>> withhold_blocks("a\\n-----BEGIN PRIVATE KEY-----\\nMIIE\\n-----END PRIVATE KEY-----\\nb")
     'a\\n[withheld: private key]\\nb'
     """
-    return _KEY_BLOCK.sub(_BLOCK_NOTE, str(text or ""))
+    text = str(text or "")
+    text = _KEY_BLOCK.sub(_BLOCK_NOTE, text)
+    if not text.isascii() and _KEY_BLOCK.search(seen := _without_unseen(text)):
+        # found without what is never seen, and cut out of the text as it is
+        at = [i for i, c in enumerate(text) if not _is_unseen(c)]
+        for block in reversed(list(_KEY_BLOCK.finditer(seen))):
+            start, end = at[block.start()], at[block.end() - 1] + 1
+            text = text[:start] + _BLOCK_NOTE + text[end:]
+    return text
 
 
 #: The marks a line may carry around a secret or its label: emphasis, code, a table's bars, a
@@ -230,6 +268,14 @@ def _cells(line: str) -> list[str]:
     return [_unmarked(cell) for cell in line.strip().strip("|").split("|")]
 
 
+#: How many of a line's last words may begin a secret that the next line ends: a scheme
+#: (``Authorization: Bearer``) and the first part of its token.
+_TAIL_WORDS = 3
+
+#: How many ways of gluing several lines are kept for the next one.
+_MOST_TAILS = 9
+
+
 class _LineJudge:
     """Says of each line of a text, in order, whether it shows a secret: by itself, without
     its markdown, or read with the lines before it."""
@@ -240,13 +286,51 @@ class _LineJudge:
         self.held = ""  # the note of the line just above, when it was withheld
         self.row: list[str] = []  # the table row just above
         self.header: list[str] = []  # the header of the table this line is in
+        #: What may be the first part of a secret that this line ends, and how many of the
+        #: lines above it takes: the end of the line above, and that line glued to those
+        #: before it when it is a single word, so may be a middle part.
+        self.tails: list[tuple[str, int]] = []
+        #: How many lines above the last one judged are withheld with it: the first parts
+        #: of a secret that only reads as one with its last part.
+        self.with_above = 0
 
     def note(self, line: str) -> str:
         """The sanitiser's note for ``line`` when it must be withheld, else ``""``."""
         bare = _unmarked(line)
-        found = _note(line) or (self._beside(line, bare) if bare else "")
+        self.with_above = 0
+        found = _note(line)
+        if bare:
+            broken, self.with_above = self._broken(line, bare)
+            found = found or broken or self._beside(line, bare)
         self._remember(line, bare, found)
         return found
+
+    def _broken(self, line: str, bare: str) -> tuple[str, int]:
+        """The note of a secret cut by a line break, and how many lines above hold its
+        first parts: the end of what is above and this line's first word, with nothing
+        between them (#749). A blank line between the two parts them."""
+        firsts = {
+            text.split(maxsplit=1)[0]
+            for text in _ways_to_read(line, bare)
+            if text and not _note(text.split(maxsplit=1)[0])
+        }
+        for tail, lines in self.tails:
+            if _note(tail):
+                # withheld already, for a secret that may be another one, or the whole
+                # of what a pattern asks for with its rest on this line
+                end = tail.split()[-1]
+                if _note(end):
+                    if self.held and any(map(_is_opaque, firsts)):
+                        return self.held, 0
+                    continue
+                tail = end
+            for first in firsts:
+                if found := _cut_secret(tail, first):
+                    # a label may be shown: only its value is withheld
+                    return found, 0 if tail[-1] in ":=" else lines
+        if "<br" in line.lower():  # a line break inside a table's cell
+            return _glued_words(bare), 0
+        return "", 0
 
     def _beside(self, line: str, bare: str) -> str:
         if self.held and _is_opaque(bare) and not _LEAD_MARKS.match(line):
@@ -283,6 +367,121 @@ class _LineJudge:
         if self.before and _UNDERLINE.fullmatch(line) and self.before[-1][-1] not in ":=":
             self.before[-1] += ":"  # it was a heading
         self.raw = line.strip() or self.raw
+        self._remember_tail(line, bare)
+
+    def _remember_tail(self, line: str, bare: str) -> None:
+        if not bare:
+            self.tails = []
+            return
+        texts = _ways_to_read(line, bare)
+        tails = [(" ".join(text.split()[-_TAIL_WORDS:]), 1) for text in texts]
+        if len(bare.split()) == 1:
+            tails += [
+                (tail + text, lines + 1)
+                for tail, lines in self.tails
+                for text in texts
+                if lines < _LOOK_BACK
+            ][:_MOST_TAILS]
+        self.tails = tails
+
+
+#: What a line may open with before a part of a secret: a comment's or a diff's mark, a
+#: quote; and the marks one may close with.
+_OPENS = re.compile(r"^(?:(?://+|--?|[+#>])\s*(?=\S))?[\"'`]*")
+_CLOSING_MARKS = "\"'`,;\\ "
+
+#: What a word may open with when lines were squeezed into one.
+_OPENING_MARKS = "\"'`*|>#+-"
+
+#: How many kinds of mark in a row may close a line.
+_MOST_CLOSINGS = 4
+
+
+def _without_closing(text: str) -> str:
+    """``text`` without what a line closes with around a part of a secret: a quote, a
+    comma, a string's ``+``, a hyphen added where a word was cut.
+
+    >>> _without_closing('ab" +'), _without_closing("ab-"), _without_closing("a - +")
+    ('ab', 'ab', 'a -')
+    """
+    for _ in range(_MOST_CLOSINGS):
+        text = text.rstrip(_CLOSING_MARKS)
+        if text.endswith(" +") or re.search(r"\w-\Z", text[-2:]):
+            text = text[:-1]
+        else:
+            break
+    return text.rstrip()
+
+
+def _ways_to_read(line: str, bare: str) -> list[str]:
+    """``line`` as it may continue the line above or go on in the next: without what
+    opens it (a bullet, a quote) or breaks a shell line, but with its own marks, since
+    one may be a part of a secret; ``bare``; and without the marks that hold a string.
+
+    >>> _ways_to_read("> - ghp_ \\\\", "ghp_"), _ways_to_read('// "ab" +', '// "ab" +')
+    (['ghp_'], ['// "ab" +', 'ab'])
+    """
+    lead = _LEAD_MARKS.match(line)
+    plain = line[lead.end() :] if lead else line
+    plain = plain.strip().removesuffix("\\").rstrip()
+    core = _without_closing(_OPENS.sub("", plain, count=1))
+    return [t for t in dict.fromkeys((plain, bare.removesuffix("\\"), core)) if t]
+
+
+#: A URL up to a port, and what a secret's part looks like: a digit, or letters of mixed
+#: case; and the rest of one, of no word's or name's shape.
+_TO_A_PORT = re.compile(r"\w://[^/@\s:]{1,255}:\d{1,5}\Z")
+_SECRET_PART = re.compile(r"\d|[a-z][A-Z]")
+_SECRET_REST = re.compile(r"(?=[A-Za-z+]*\d)(?=[\d+]*[A-Za-z])[A-Za-z0-9+]{6,}={0,2}")
+
+#: No secret is shorter than this, its two parts together.
+_SHORTEST_CUT = 8
+
+
+def _ends_in_a_port(word: str) -> bool:
+    return bool(_TO_A_PORT.search(word[-270:]))
+
+
+def _cut_secret(tail: str, first: str) -> str:
+    """The note of the secret that ``tail`` begins and ``first`` ends, else ``""``.
+
+    A label with an ordinary word for its value ("Password: reset") at a line's end is
+    no first part of the name the next line opens with, nor is a URL's port.
+
+    >>> _cut_secret("the pass" "word: reset", "issue-1234-follow-up")
+    ''
+    >>> bool(_cut_secret("the pass" "word: hunter", "2madeupvalue9"))
+    True
+    """
+    end = tail.split()[-1]
+    if len(end) + len(first) < _SHORTEST_CUT or _ends_in_a_port(end):
+        return ""
+    found = _note(tail + first)
+    if "(secret_assignment)" in found and tail[-1] not in ":=":
+        value = re.split(r"[:=]", end)[-1]
+        if not _SECRET_PART.search(value) and not _SECRET_REST.fullmatch(first):
+            return ""
+    return found
+
+
+def _glued_words(text: str) -> str:
+    """The note of a secret that spaces cut in ``text``, else ``""``: what line breaks
+    leave of one when the lines are squeezed into one, each with its own marks or none."""
+    raw = text.split()
+    bare = [w for w in (_without_closing(w.lstrip(_OPENING_MARKS)) for w in raw) if w]
+    for words in (raw, bare) if bare != raw else (raw,):
+        ports = [_ends_in_a_port(w) for w in words]
+        for i in range(len(words) - 1):
+            for n in range(2, _LOOK_BACK + 2):
+                glued = "".join(words[i : i + n])
+                if (
+                    len(glued) > 2 * _SHORTEST_CUT
+                    and re.search(r"\d", glued)
+                    and not any(ports[i : i + n])
+                    and (found := _note(glued))
+                ):
+                    return found
+    return ""
 
 
 def _note(text: str) -> str:
@@ -298,7 +497,8 @@ def publishable_lines(value, limit: int) -> str:
     A line is also judged without its markdown, and read after the lines before it (up to
     :data:`_LOOK_BACK`): "the password:", then the password, in a code fence, a list or a
     table, is withheld, and so is the rest of a secret that was wrapped
-    (:class:`_LineJudge`).
+    (:class:`_LineJudge`). One that a line break cut in two is withheld with the lines
+    above that hold its first parts.
 
     >>> publishable_lines("Two things:\\n\\n- one\\n- two", 200)
     'Two things:\\n\\n- one\\n- two'
@@ -308,24 +508,40 @@ def publishable_lines(value, limit: int) -> str:
     out: list[str] = []
     judge = _LineJudge()
     left = limit
-    for line in withhold_blocks(value).splitlines():
+    lines = withhold_blocks(value).splitlines()
+    for at, line in enumerate(lines):
         if left <= 0:
+            # a secret whose first parts are the last thing shown
+            for unshown, below in enumerate(lines[at : at + _LOOK_BACK]):
+                note = judge.note(below)
+                if (shown := judge.with_above - unshown) > 0:
+                    out[-shown:] = [note] * shown
+                    break
             out.append("\u2026")
             break
-        out.append(judge.note(line) or publishable(line, limit=left))
+        note = judge.note(line)
+        if note and judge.with_above:
+            out[-judge.with_above :] = [note] * judge.with_above
+        out.append(note or publishable(line, limit=left))
         left -= len(line) + 1
     return "\n".join(out)
 
 
 def publishable_line(value, *, limit: int | None = None) -> str:
     """Text that was squeezed onto one line, as :func:`publishable`, also judged without
-    the markdown it still carries: "**password:** x", or a list's marks between words.
+    the markdown it still carries: "**password:** x", or a list's marks between words;
+    and a secret that a line break cut, whose parts a space now separates.
 
     >>> publishable_line("merge `a_b` - then **ship**")
     'merge `a_b` - then **ship**'
     """
     text = withhold_blocks(value)
-    return _note(text) or _note(_squeezed(text)) or publishable(text, limit=limit)
+    return (
+        _note(text)
+        or _note(_squeezed(text))
+        or _glued_words(text)
+        or publishable(text, limit=limit)
+    )
 
 
 #: A sentence's end inside a clip window: where a clip would rather stop.

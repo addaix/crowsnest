@@ -33,8 +33,11 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
-from datetime import datetime, timezone
+from datetime import datetime
+from functools import partial
 from pathlib import Path
+
+from crowsnest import generated
 
 __all__ = [
     "MAX_WORDS",
@@ -347,35 +350,33 @@ def refresh(
     """
     store = dflt_store() if store is None else store
     synthesiser = claude_synthesiser() if synthesiser is None else synthesiser
-    now = datetime.now(timezone.utc) if now is None else now
-    wanted, current = [], 0
-    for row in rows:
-        verdict = row.get("verdict")
-        if not (isinstance(verdict, Mapping) and verdict.get("group") == "needs_you"):
-            continue
-        key, revision = item(row), rev(row)
-        try:
-            if store[key].get("rev") == revision:
-                current += 1
-                continue
-        except KeyError:
-            pass
-        wanted.append((str(row.get("said_at") or ""), key, revision, row))
-    made = failed = 0
-    for _, key, revision, row in sorted(wanted, key=lambda w: w[0], reverse=True)[:limit]:
-        try:
-            answer = synthesiser(brief_of(row, ref_state=ref_state))
-        except (ValueError, OSError, subprocess.SubprocessError):
-            failed += 1
-            continue
-        store[key] = {
-            **kept(answer),
-            "rev": revision,
-            "made_at": now.astimezone(timezone.utc).isoformat(timespec="seconds"),
-            "model": str(answer.get("model") or ""),
-        }
-        made += 1
-    return {"made": made, "failed": failed, "current": current}
+    asks = [
+        row
+        for row in rows
+        if isinstance(verdict := row.get("verdict"), Mapping)
+        and verdict.get("group") == "needs_you"
+    ]
+    asks.sort(key=lambda row: str(row.get("said_at") or ""), reverse=True)
+    got = generated.refresh(
+        (
+            generated.Job(
+                item(row), rev(row), partial(brief_of, row, ref_state=ref_state)
+            )
+            for row in asks
+        ),
+        store=store,
+        synthesiser=synthesiser,
+        kept=lambda job, answer: kept(answer),
+        limit=limit,
+        now=now,
+    )
+    asked = min(max(0, limit), got["made"] + got["failed"] + got["waiting"])
+    # here a line skipped for the run's budget counts as failed: the page is without it
+    return {
+        "made": got["made"],
+        "failed": asked - got["made"],
+        "current": got["current"],
+    }
 
 
 def line_for(

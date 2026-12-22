@@ -2,6 +2,22 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.427] - 2026-12-22
+
+- lander: a merge nobody saw finish gets its reply at the next tick ([#758](https://github.com/addaix/crowsnest/pull/758))
+
+## [0.0.426] - 2026-12-22
+
+- relations: odd rows do not cost the page, and what is cut is said ([#757](https://github.com/addaix/crowsnest/pull/757))
+
+## [0.0.425] - 2026-12-22
+
+- One refresh loop for the report's generated texts ([#756](https://github.com/addaix/crowsnest/pull/756))
+
+## [0.0.424] - 2026-12-22
+
+- relations: the repositories a session changes besides its own ([#755](https://github.com/addaix/crowsnest/pull/755))
+
 ## [0.0.423] - 2026-12-22
 
 - schedule: ls names the session a run started; --close-finished closes the archivable ones first ([#752](https://github.com/addaix/crowsnest/pull/752))
