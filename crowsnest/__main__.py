@@ -2122,7 +2122,7 @@ def watch(
     hook log's position, the last snapshot, what it already woke for) after every tick,
     and the next run starts from it, so a session that started waiting in between is
     told. The cursor is named for the calling session (its name and home, which a
-    `/clear` or a revive keep; its id when another live session holds that name), else
+    `/clear` or a revive keep; its id when that one is another live session's), else
     `--cursor NAME`, else `default`; a renamed session goes on from its old one. It is
     resumed for a day,
     and is for one scope (`--home`, `--all-homes`). A cursor that is missing, older or of
@@ -2159,7 +2159,8 @@ def watch(
 
     caller = _lineage.current_session(home=home)
     own = "" if include_self else caller["session_id"]
-    kept, holding = None, None
+    kept, holding, resume = None, None, None
+    scope = _watch.cursor_scope(home, all_homes)
     if once:
         # by name, not id: a /clear gives the lookout a new id, and its first run
         # after one would otherwise start blind (#627's review)
@@ -2167,16 +2168,29 @@ def watch(
         kept = _watch.cursor_path(cursor or by_name or caller["session_id"] or "default")
         with contextlib.suppress(OSError):
             _watch.prune_cursors(kept.parent)
-        holding = _watch.hold_cursor(kept, session_pid=caller["pid"])
-        if (
-            holding is None
-            and not cursor
-            and caller["session_id"]
-            and _watch.held_for_another(kept, session_pid=caller["pid"])
-        ):
-            # another live session of this home has the name (#42): a cursor by id
-            kept = _watch.cursor_path(caller["session_id"])
-            holding = _watch.hold_cursor(kept, session_pid=caller["pid"])
+
+        def pick() -> _watch.PickedCursor:
+            if cursor:
+                return _watch.PickedCursor(
+                    kept, resume=_watch.read_cursor(kept, scope=scope)
+                )
+            return _watch.pick_cursor(
+                kept,
+                session_id=caller["session_id"],
+                session_pid=caller["pid"],
+                scope=scope,
+                live_pids=_watch.session_pids(home),
+            )
+
+        for _ in range(2):  # one taken between the choice and the hold: choose again
+            picked_cursor = pick()
+            if picked_cursor.busy is None:
+                holding = _watch.hold_cursor(
+                    picked_cursor.path, session_pid=caller["pid"]
+                )
+            if holding is not None or picked_cursor.busy is not None:
+                break
+        kept, resume = picked_cursor.path, picked_cursor.resume
         if holding is None:
             pid = _watch.cursor_holder(kept)
             wait = (
@@ -2194,11 +2208,6 @@ def watch(
     import os
 
     parent = os.getppid()
-    scope = _watch.cursor_scope(home, all_homes)
-    resume = _watch.read_cursor(kept, scope=scope) if once else None
-    if once and resume is None and not cursor:
-        was = _watch.cursor_of_session(kept.parent, caller["session_id"])
-        resume = _watch.read_cursor(was, scope=scope) if was else None
     stream = _watch.events(
         interval=interval,
         home=home,
@@ -2222,8 +2231,12 @@ def watch(
                     if same == last and kept.exists():
                         os.utime(kept)  # unchanged: a 74 KB rewrite every tick is waste
                     else:
-                        mark = {"session": caller["session_id"]}
-                        _watch.write_cursor(kept, {**event.state, **mark})
+                        marked = _watch.owned(
+                            event.state,
+                            session_id=caller["session_id"],
+                            session_pid=caller["pid"],
+                        )
+                        _watch.write_cursor(kept, marked)
                     last = same
                 except OSError as exc:
                     if not unsaved:  # once: the next run repeats lines, loses none

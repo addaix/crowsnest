@@ -292,31 +292,41 @@ def test_an_unchanged_cursor_is_only_touched(monkeypatch, tmp_path):
 # ------------------------------------------ shared names, renames, old files (#701)
 
 
+ME, OTHER = os.getpid(), os.getppid()  # two processes that are alive
+CURSOR = {"v": 1, "scope": "home:"}
+
+
 @pytest.fixture
 def lookout(monkeypatch):
-    """``run(name, id, pid)``: one ``--once`` run by that session, and what it resumed."""
+    """``run(name, id, pid)``: one ``--once`` run by that session; returns the position
+    it started from (``None``: a fresh baseline). Each run ends one position later."""
     from crowsnest import __main__ as cli
     from crowsnest import lineage
 
     me, used = {}, []
     monkeypatch.setattr(lineage, "current_session", lambda home=None: dict(me))
+    monkeypatch.setattr(_watch, "session_pids", lambda home: {ME, OTHER})
 
     def events(**kw):
-        used.append(kw["resume"])
+        used.append(kw["resume"] and kw["resume"]["position"])
         yield {"kind": "waiting", "name": "b"}
-        yield _watch.TickEnd(
-            {"v": 1, "at": time.time(), "scope": "home:", "by": me["session_id"]}
-        )
+        yield _watch.TickEnd({**CURSOR, "at": time.time(), "position": len(used)})
 
     monkeypatch.setattr(_watch, "events", events)
     monkeypatch.setattr(_watch, "line", lambda event, plain=False: "x")
 
-    def run(name, sid, pid=None):
-        me.update(name=name, session_id=sid, pid=pid or os.getpid())
+    def run(name, sid, pid=ME):
+        me.update(name=name, session_id=sid, pid=pid)
         cli.watch(once=True, include_self=True)
+        for n, path in enumerate(sorted(_files(), key=lambda p: p.stat().st_mtime_ns)):
+            os.utime(path, (time.time() - 60 + n,) * 2)  # apart on a coarse clock too
         return used[-1]
 
     return run
+
+
+def _files():
+    return list(_watch.cursor_path("x").parent.glob("*.json"))
 
 
 def _named_cursor(name):
@@ -325,53 +335,128 @@ def _named_cursor(name):
     return _watch.cursor_path(f"{name}@{claude_home(None)}")
 
 
-def test_a_second_session_of_that_name_keeps_a_cursor_of_its_own(lookout, monkeypatch):
-    other = os.getppid()  # any live process that is not this one
-    held = _watch.hold_cursor(_named_cursor("lead"), session_pid=other)
+holds = pytest.mark.skipif(sys.platform == "win32", reason="nothing is held there")
+
+
+def test_two_sessions_of_one_name_never_take_each_others_place(lookout):
+    """A ``--once`` run lets go of its cursor after every event: whose it is decides,
+    not who holds it at that instant."""
+    assert lookout("lead", "L1") is None  # 1
+    assert lookout("lead", "L2", OTHER) is None  # 2, its own
+    assert lookout("lead", "L1") == 1  # 3
+    assert lookout("lead", "L2", OTHER) == 2  # 4
+    assert lookout("lead", "L1") == 3
+
+
+@holds
+def test_the_second_session_starts_while_the_first_watches(lookout):
+    held = _watch.hold_cursor(_named_cursor("lead"), session_pid=ME)
     try:
-        assert lookout("lead", "id-2") is None
-        assert lookout("lead", "id-2")["by"] == "id-2"
-        assert _watch.cursor_path("id-2").exists()
+        assert lookout("lead", "L2", OTHER) is None
+        assert _watch.cursor_path("L2").exists()
     finally:
         held.close()
+    assert lookout("lead", "L2", OTHER) == 1  # the name is free now: it stays on its own
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="nothing is held without fcntl")
-@pytest.mark.parametrize("whose", ["mine", "nobody's", "a dead session's"])
-def test_a_second_run_for_one_session_is_still_refused(lookout, whose):
-    pid = {"mine": os.getpid(), "nobody's": 0, "a dead session's": 999_999_999}[whose]
-    held = _watch.hold_cursor(_named_cursor("lead"), session_pid=pid)
+@holds
+def test_one_session_never_watches_twice_under_any_name(lookout):
+    lookout("lead", "L1")
+    lookout("lead", "L2", OTHER)
+    for sid, pid, name, path in (
+        ("L2", OTHER, "lead", _watch.cursor_path("L2")),
+        ("L1", ME, "renamed", _named_cursor("lead")),
+    ):
+        held = _watch.hold_cursor(path, session_pid=pid)
+        try:
+            with pytest.raises(SystemExit) as stopped:
+                lookout(name, sid, pid)
+            assert stopped.value.code == 75
+        finally:
+            held.close()
+
+
+@holds
+def test_a_run_of_an_older_version_still_refuses_a_second(lookout):
+    held = _watch.hold_cursor(_named_cursor("lead"))  # it does not say its session
     try:
         with pytest.raises(SystemExit) as stopped:
-            lookout("lead", "id-1")
+            lookout("lead", "L1")
         assert stopped.value.code == 75
     finally:
         held.close()
 
 
-def test_a_renamed_lookout_goes_on_where_it_stopped(lookout):
-    assert lookout("old", "id-1") is None
-    assert lookout("new", "id-1")["by"] == "id-1"
-    assert lookout("newer", "id-9") is None  # another session: a fresh baseline
+def test_a_renamed_lookout_goes_on_where_it_stopped_and_back(lookout):
+    assert lookout("old", "S") is None
+    assert lookout("new", "S") == 1
+    assert lookout("new", "S") == 2
+    assert lookout("old", "S") == 3  # never from the older cursor of that name
+
+
+@pytest.mark.parametrize(
+    "sid, pid, why",
+    [("S2", ME, "a /clear"), ("S", OTHER, "a revive"), ("S2", OTHER, "started again")],
+)
+def test_the_next_life_of_a_session_goes_on(lookout, monkeypatch, sid, pid, why):
+    monkeypatch.setattr(_watch, "session_pids", lambda home: {pid})
+    assert lookout("lead", "S") is None
+    assert lookout("lead", sid, pid) == 1, why
+
+
+def _age(path, seconds):
+    for file in (path, _watch._lock_path(path)):
+        if file.exists():
+            os.utime(file, (time.time() - seconds,) * 2)
 
 
 def test_old_cursors_are_removed_and_held_or_recent_ones_kept():
-    week = _watch.CURSOR_KEEP_S + 60
-    kept = {}
+    week, locks = _watch.CURSOR_KEEP_S + 60, {}
     for name in ("old", "recent", "held"):
         path = _watch.cursor_path(name)
-        lock = _watch.hold_cursor(path)
+        locks[name] = _watch.hold_cursor(path)
         _watch.write_cursor(path, {"v": 1, "at": 0})
-        if name != "held":
-            lock.close()
-        kept[name] = (path, lock)
+        if name != "held" or sys.platform == "win32":
+            locks[name].close()
         if name != "recent":
-            for file in (path, _watch._lock_path(path)):
-                os.utime(file, (time.time() - week,) * 2)
+            _age(path, week)
     try:
-        gone = _watch.prune_cursors(kept["old"][0].parent)
+        gone = _watch.prune_cursors(path.parent)
     finally:
-        kept["held"][1].close()
-    assert not kept["old"][0].exists() and kept["recent"][0].exists()
+        locks["held"].close()
+    assert not _watch.cursor_path("old").exists()
+    assert _watch.cursor_path("recent").exists()
     if sys.platform != "win32":
-        assert gone == 2 and kept["held"][0].exists()
+        assert gone == 2 and _watch.cursor_path("held").exists()
+
+
+@holds
+def test_a_lock_removed_before_it_is_taken_holds_nothing(monkeypatch):
+    path, pruned = _watch.cursor_path("lead"), []
+    _watch.hold_cursor(path).close()
+    _age(path, _watch.CURSOR_KEEP_S + 60)
+    real = _watch._fcntl.flock
+
+    def flock(file, how):
+        if not pruned:  # another run prunes between the opening and the locking
+            pruned.append(None)
+            pruned[0] = _watch.prune_cursors(path.parent)
+        return real(file, how)
+
+    monkeypatch.setattr(_watch._fcntl, "flock", flock)
+    first = _watch.hold_cursor(path)
+    assert pruned == [1] and first is not None
+    assert _watch.hold_cursor(path) is None  # not a second one beside it
+    first.close()
+
+
+@holds
+def test_a_prune_never_turns_the_owner_away(monkeypatch):
+    path = _watch.cursor_path("lead")
+    _watch.hold_cursor(path).close()
+    _age(path, _watch.CURSOR_KEEP_S + 60)
+    pruning = _watch._locked(path, tries=1)
+    monkeypatch.setattr(_watch.time, "sleep", lambda s: pruning.close())
+    held = _watch.hold_cursor(path, session_pid=ME)
+    assert held is not None and _watch.cursor_holder(path) == ME
+    held.close()

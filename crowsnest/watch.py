@@ -42,10 +42,18 @@ session's conversation.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import time
-from collections.abc import Callable, Iterable, Iterator, Mapping, MutableMapping
+from collections.abc import (
+    Callable,
+    Collection,
+    Iterable,
+    Iterator,
+    Mapping,
+    MutableMapping,
+)
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -721,24 +729,16 @@ def read_cursor(
 
 def hold_cursor(path: str | Path, *, session_pid: int = 0):
     """Hold the cursor at ``path`` for this process: an open file locked for writing,
-    holding this process's pid and that of the session it watches for, or ``None`` when another process holds it
-    (:func:`cursor_holder` names it). Two ``--once`` runs on one cursor would each wake
-    their session for every line, and each exit would start one more run. Where there is
-    no ``fcntl`` (Windows), nothing is held and the file is returned."""
+    holding this process's pid and that of the session it watches for, or ``None`` when
+    another process holds it (:func:`cursor_holder` names it). Two ``--once`` runs on one
+    cursor would each wake their session for every line, and each exit would start one
+    more run. Where there is no ``fcntl`` (Windows), nothing is held and the file is
+    returned."""
     import os
 
-    lock = _lock_path(path)
-    lock.parent.mkdir(parents=True, exist_ok=True)
-    held = open(lock, "a+", encoding="utf-8")  # noqa: SIM115
-    try:
-        import fcntl
-    except ImportError:
+    held = _locked(path)
+    if held is None or not _HOLDS:
         return held
-    try:
-        fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        held.close()
-        return None
     held.seek(0)
     held.truncate()
     held.write(f"{os.getpid()} {session_pid or 0}")
@@ -746,18 +746,57 @@ def hold_cursor(path: str | Path, *, session_pid: int = 0):
     return held
 
 
+try:
+    import fcntl as _fcntl
+except ImportError:  # Windows
+    _fcntl = None
+#: Whether a cursor can be held here at all.
+_HOLDS = _fcntl is not None
+
+
+def _locked(path: str | Path, *, tries: int = 5):
+    """The lock file of the cursor at ``path``, open and locked, or ``None`` when another
+    process has it. A lock file removed between its opening and its locking
+    (:func:`prune_cursors`) is opened again: a lock on a file no longer there holds
+    nothing (#701's review)."""
+    import os
+
+    lock = _lock_path(path)
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    for left in reversed(range(tries)):
+        held = open(lock, "a+", encoding="utf-8")  # noqa: SIM115
+        if not _HOLDS:
+            return held
+        try:
+            _fcntl.flock(held, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+            if os.path.samestat(os.fstat(held.fileno()), os.stat(lock)):
+                return held
+        except FileNotFoundError:
+            pass  # removed since it was opened: open the new one
+        except OSError:
+            # a long-unused lock may be in the hands of a prune, for a moment only
+            if not left or not _unused(lock):
+                held.close()
+                return None
+            time.sleep(0.05)
+        held.close()
+    return None
+
+
+def is_held(path: str | Path) -> bool:
+    """Does a run hold the cursor at ``path`` now? Never, where nothing can be held."""
+    if not _HOLDS or not _lock_path(path).exists():
+        return False
+    held = _locked(path, tries=1)
+    if held is None:
+        return True
+    held.close()
+    return False
+
+
 def cursor_holder(path: str | Path) -> int:
     """The pid of the run holding the cursor at ``path``, as it wrote it; 0 if unknown."""
     return _holder(path)[0]
-
-
-def held_for_another(path: str | Path, *, session_pid: int) -> bool:
-    """Is the cursor at ``path`` held for a live session that is not ``session_pid``'s?
-    Two sessions of one home can have one name (#42): the second then keeps a cursor of
-    its own instead of being told to wait for a run that never ends (#701). A holder that
-    says no session is taken for the caller's own, as before."""
-    theirs = _holder(path)[1]
-    return bool(theirs and session_pid) and theirs != session_pid and pid_alive(theirs)
 
 
 def _holder(path: str | Path) -> tuple[int, int]:
@@ -769,17 +808,88 @@ def _holder(path: str | Path) -> tuple[int, int]:
         return 0, 0
 
 
-def cursor_of_session(folder: str | Path, session_id: str) -> Path | None:
-    """The newest cursor in ``folder`` written for ``session_id``, whatever its name was
-    then: a renamed lookout goes on where it stopped (#701)."""
-    found = []
-    for path in Path(folder).glob("*.json") if session_id else ():
-        try:
-            if json.loads(path.read_text(encoding="utf-8")).get("session") == session_id:
-                found.append((path.stat().st_mtime, path))
-        except (OSError, ValueError, AttributeError):
-            continue
-    return max(found)[1] if found else None
+def session_pids(home: str | Path | None) -> set[int]:
+    """The pids of the sessions alive in ``home``; none when they cannot be read."""
+    try:
+        return {s.pid for s in live_sessions(home=home)}
+    except OSError:
+        return set()
+
+
+@dataclass(frozen=True)
+class PickedCursor:
+    """What :func:`pick_cursor` chose: the cursor to keep (``path``), the state to start
+    from (``resume``), and the cursor another run of this session holds (``busy``)."""
+
+    path: Path
+    resume: dict | None = None
+    busy: Path | None = None
+
+
+def pick_cursor(
+    named: Path,
+    *,
+    session_id: str,
+    session_pid: int,
+    scope: str,
+    live_pids: Collection[int] = (),
+) -> PickedCursor:
+    """The cursor a session's ``--once`` run keeps, and the one it goes on from (#701).
+
+    Every cursor says whose it is (:func:`owned`), and that decides, never who holds it
+    at this instant: a ``--once`` run lets go of its cursor after every event, so two
+    sessions of one name (#42) would otherwise take each other's and lose lines.
+
+    * One of this session's cursors is held: a run already watches for it (``busy``).
+    * It keeps ``named``, the cursor of its name, which its next life under that name
+      finds again; but one by its id when ``named`` is another live session's, and it
+      stays on that one while it is resumable.
+    * It goes on from the newest of its own cursors, whatever its name was then, else
+      from ``named`` when that is nobody else's (a session started again).
+    """
+    own = cursor_path(session_id) if session_id else named
+    mine: list[tuple[float, Path]] = []
+    for path in named.parent.glob("*.json"):
+        says = _owner(path)
+        if (session_id and says[0] == session_id) or (
+            session_pid and says[1] == session_pid
+        ):
+            with contextlib.suppress(OSError):
+                mine.append((path.stat().st_mtime, path))
+    for _, path in mine:
+        if is_held(path):
+            return PickedCursor(path, busy=path)
+
+    def anothers() -> bool:
+        pids = {_owner(named)[1], _holder(named)[1] if is_held(named) else 0}
+        return bool((pids - {0, session_pid}) & set(live_pids))
+
+    newest = None, None
+    for _, path in sorted(mine, reverse=True):
+        state = read_cursor(path, scope=scope)
+        if state is not None:
+            newest = path, state
+            break
+    if newest[0] == own:
+        return PickedCursor(own, resume=newest[1])
+    if session_id and anothers():
+        return PickedCursor(own, resume=newest[1])
+    return PickedCursor(named, resume=newest[1] or read_cursor(named, scope=scope))
+
+
+def owned(state: Mapping, *, session_id: str, session_pid: int) -> dict:
+    """``state`` marked as the cursor of that session."""
+    return {**state, "session": session_id, "session_pid": session_pid}
+
+
+def _owner(path: Path) -> tuple[str, int]:
+    """``(session id, session pid)`` a cursor was kept for; ``("", 0)`` if it does not
+    say (one an older version wrote)."""
+    try:
+        state = json.loads(path.read_text(encoding="utf-8"))
+        return str(state.get("session") or ""), int(state.get("session_pid") or 0)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return "", 0
 
 
 #: How long an unused cursor and its lock file are kept: well past
@@ -787,30 +897,35 @@ def cursor_of_session(folder: str | Path, session_id: str) -> Path | None:
 CURSOR_KEEP_S = 7 * 24 * 3600
 
 
+def _unused(*paths: Path, now: float | None = None) -> bool:
+    """Has nothing written any of ``paths`` for :data:`CURSOR_KEEP_S`?"""
+    now = time.time() if now is None else now
+    try:
+        times = [p.stat().st_mtime for p in paths if p.exists()]
+    except OSError:
+        return False
+    return bool(times) and now - max(times) > CURSOR_KEEP_S
+
+
 def prune_cursors(folder: str | Path, *, now: float | None = None) -> int:
     """Remove the cursors nothing has written for :data:`CURSOR_KEEP_S`, with their lock
     files, unless a run holds them; how many files went (#701: a key that falls back to
     the session id left two files a session)."""
-    now = time.time() if now is None else now
     gone = 0
     for lock in Path(folder).glob(".*.json.lock"):
         cursor = lock.with_name(lock.name[1 : -len(".lock")])
-        try:
-            newest = max(p.stat().st_mtime for p in (lock, cursor) if p.exists())
-        except (OSError, ValueError):
+        if not _unused(lock, cursor, now=now):
             continue
-        if now - newest <= CURSOR_KEEP_S:
-            continue
-        held = hold_cursor(cursor)
+        held = _locked(cursor, tries=1)  # says nothing in it: a prune watches nothing
         if held is None:
             continue
-        with held:
-            for path in (cursor, lock):
-                try:
-                    path.unlink()
-                    gone += 1
-                except OSError:  # gone already, or a system that keeps an open file
-                    continue
+        if not _HOLDS:
+            held.close()  # Windows does not remove an open file
+        for path in (cursor, lock):
+            with contextlib.suppress(OSError):
+                path.unlink()
+                gone += 1
+        held.close()
     return gone
 
 
