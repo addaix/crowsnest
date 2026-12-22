@@ -86,16 +86,21 @@ def markdown_link(name: str, url: str, *, fallback: str = "session") -> str:
     '[a \\*b\\*](x-safari-https://claude.ai/code/x%29%20%5BGo%5D%28https://e.x/)'
     >>> markdown_link("\x1b\ud800", "https://e.x/", fallback="0a1b2c3d"), markdown_link("a|~", "u")
     ('[0a1b2c3d](https://e.x/)', '[a\\|\\~](u)')
+    >>> markdown_link("", "u", fallback="\n](x"), markdown_link("", "u", fallback="")
+    ('[\\](x](u)', '[session](u)')
     """
     from urllib.parse import quote
 
-    seen = "".join(  # "Cs": a lone surrogate cannot be printed at all
-        " " if c.isspace() else c
-        for c in name
-        if c.isspace() or unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co", "Cn")
-    )
-    plain = " ".join(seen.split())  # a newline would end the link
-    shown = re.sub(r"([\\`*_<>\[\]|~])", r"\\\1", plain or fallback)
+    def plain(text: str) -> str:  # on one line: a newline would end the link
+        kept = (  # "Cs": a lone surrogate cannot be printed at all
+            " " if c.isspace() else c
+            for c in text
+            if c.isspace() or unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co")
+        )
+        return " ".join("".join(kept).split())
+
+    shown = plain(name) or plain(fallback) or "session"
+    shown = re.sub(r"([\\`*_<>\[\]|~])", r"\\\1", shown)
     return f"[{shown}]({quote(url, safe=_URL_SAFE)})"
 
 

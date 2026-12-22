@@ -202,8 +202,8 @@ def _argv_of(pid: int, cmd: str) -> list[bytes]:
     executable's whole path from ``ps -o comm=`` elsewhere (a path may hold spaces), else
     the command line's first word. A tmux server started to run ``claude`` names it only
     in its arguments, and is not one (#581 review 3). An npm Claude Code titles itself
-    ``claude``: ``ps`` then gives ``node`` as the executable and ``claude`` as the command
-    line, whose first word is kept (#590)."""
+    ``claude``: ``ps`` then gives ``node`` as the executable and ``claude`` as the whole
+    command line, which is kept (#590); any other title says nothing."""
     import subprocess
 
     try:
@@ -219,9 +219,9 @@ def _argv_of(pid: int, cmd: str) -> list[bytes]:
             check=False,
         )
         if done.returncode == 0 and done.stdout.strip():
-            ran, first = done.stdout.strip(), "".join(cmd.split()[:1])
-            if _is_runtime(ran) and first and not _is_runtime(first):
-                return [first.encode()]
+            ran = done.stdout.strip()
+            if _is_runtime(ran) and cmd.strip() == "claude":
+                return [b"claude"]
             return [ran.encode(), *_script_of(cmd)]
     except (OSError, subprocess.SubprocessError):
         pass

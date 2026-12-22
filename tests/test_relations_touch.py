@@ -143,14 +143,18 @@ def test_a_swipe_that_starts_on_the_map_scrolls_the_page(finger, phone, view):
     assert not phone.errors
 
 
-def test_everything_below_the_map_can_be_reached_and_hit(finger, phone):
+def test_everything_below_the_map_can_be_reached(finger, phone):
     for _ in range(8):
         swipe(phone, 195, 500, up=400)
     edge = phone.evaluate(
-        "() => [window.scrollY + window.innerHeight, document.documentElement.scrollHeight,"
-        " document.documentElement.scrollWidth]"
+        "() => [window.scrollY + window.innerHeight, document.documentElement.scrollHeight]"
     )
-    assert edge[0] >= edge[1] - 1 and edge[2] <= PHONE["width"]
+    assert edge[0] >= edge[1] - 1
+
+
+def test_every_control_around_the_map_can_be_hit(phone):
+    wide = phone.evaluate("() => document.documentElement.scrollWidth")
+    assert wide <= PHONE["width"]
     names = phone.evaluate(
         """() => [...document.querySelectorAll('.restb, #forms .pick, #views .pick, #explore, #layers-open')]
             .filter(e => e.offsetParent).map(e => {
@@ -227,7 +231,7 @@ def test_a_tap_on_the_map_opens_a_mark_and_back_closes_it(phone):
     assert abs(phone.evaluate("() => window.scrollY") - y) <= 1
 
 
-def test_expand_gives_the_map_the_screen_and_the_gestures_until_back(finger, phone):
+def test_expand_gives_the_map_the_screen_until_back(phone):
     phone.locator("#explore").scroll_into_view_if_needed()
     y = phone.evaluate("() => window.scrollY")
     phone.locator("#explore").tap()
@@ -235,16 +239,23 @@ def test_expand_gives_the_map_the_screen_and_the_gestures_until_back(finger, pho
     box = phone.locator(".stage").bounding_box()
     assert (box["x"], box["y"], box["width"], box["height"]) == (0, 0, 390, 844)
     assert "explore=1" in phone.url
-    before = where(phone)
-    swipe(phone, *centre(phone, "#cy"), up=160)
-    after = where(phone)
-    assert after["pan"] != before["pan"] and after["y"] == before["y"]
     assert phone.locator("#explore-close").bounding_box()["height"] >= TARGET
     phone.go_back()
     phone.wait_for_timeout(500)
     assert "explore" not in phone.url
     assert not phone.evaluate("() => document.body.classList.contains('exploring')")
     assert abs(phone.evaluate("() => window.scrollY") - y) <= 1
+    assert not phone.errors
+
+
+def test_expanded_the_map_takes_the_gestures(finger, phone):
+    phone.locator("#explore").scroll_into_view_if_needed()
+    phone.locator("#explore").tap()
+    phone.wait_for_timeout(500)
+    before = where(phone)
+    swipe(phone, *centre(phone, "#cy"), up=160)
+    after = where(phone)
+    assert after["pan"] != before["pan"] and after["y"] == before["y"]
     assert not phone.errors
 
 

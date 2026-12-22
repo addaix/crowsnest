@@ -65,6 +65,7 @@ from collections.abc import (
     Sequence,
 )
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -219,18 +220,29 @@ def _is_claude(argv: Sequence[bytes]) -> bool:
     if first.name not in ("node", "bun"):
         return False
     script = Path(_script_run(argv[1:]).decode(errors="replace"))
-    return script.stem == "claude" or any(
-        _CLAUDE_FOLDER.fullmatch(p) for p in script.parts
+    folders = script.parts
+    return (
+        script.stem == "claude"
+        or any(_CLAUDE_FOLDER.fullmatch(p) for p in folders)
+        or any(
+            scope == "@anthropic-ai" and package.startswith("claude")
+            for scope, package in pairwise(folders)
+        )
     )
 
 
-#: The folders Claude Code's own script is installed under.
-_CLAUDE_FOLDER = re.compile(r"claude|claude-code(-\d.*)?|@anthropic-ai")
+#: The folders Claude Code's own script is installed under: with a version after the name,
+#: or a store's hash before it. Not any name that begins so (``claude-web-terminal``).
+_CLAUDE_FOLDER = re.compile(
+    r"([0-9a-z]{32}-)?claude(-code)?([-@](\d.*|latest|next|stable))?"
+)
 
 #: The flags of node and bun that take the next word as their value.
 _VALUE_FLAGS = frozenset(
     b"-r --require --import --loader --experimental-loader -C --conditions "
-    b"--env-file --title --input-type --preload --cwd --config -c".split()
+    b"--env-file --env-file-if-exists --title --input-type --preload --cwd --config -c "
+    b"--disable-warning --redirect-warnings --diagnostic-dir --report-directory "
+    b"--icu-data-dir --trace-event-categories".split()
 )
 
 #: The flags that run the text given to them: there is no script then.

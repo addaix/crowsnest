@@ -388,7 +388,8 @@ def test_an_ancestors_argv_comes_from_proc_else_ps(monkeypatch):
     # an npm Claude Code titles itself: ps gives `claude` for the line and node for the file
     titled = [(me, FAR + 70, "bash"), (FAR + 70, 1, "claude")]
     assert configset._claude_ancestor(titled)
-    assert not configset._claude_ancestor([*titled[:1], (FAR + 70, 1, "my web server")])
+    for title in ("my web server", "claude-web-terminal: listening"):
+        assert not configset._claude_ancestor([*titled[:1], (FAR + 70, 1, title)])
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(OSError))
     assert configset._claude_ancestor(up)  # first word
 
