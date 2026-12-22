@@ -667,7 +667,9 @@ def spoken_for(
         if ask is not None:
             row = {**row, "status": ask["status"], "verdict": ask["verdict"]}
             row["waiting_for"] = ask["waiting_for"]
-            if ask["status_since"]:  # since when it has the status its machine says
+            if _when(
+                ask["status_since"]
+            ):  # since when it has the status its machine says
                 row["status_since"] = _seconds(ask["status_since"])
         out.append(row)
     told = [_session_id_of(q) in answering for q in questions]
@@ -778,7 +780,7 @@ def merged_marks(
 
     out = {key: dict(mark) for key, mark in mine.items()}
     theirs = {
-        _session_id_of(ask): ask["mark"]
+        _session_id_of(ask): {**ask["mark"], "on": machine["machine"]}
         for machine in found
         for ask in machine["asks"]
         if ask["mark"]

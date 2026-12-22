@@ -152,7 +152,9 @@ _PAGE = """<!doctype html>
 <section id="approvals" aria-label="{approvals}"></section>
 <section id="lens-map" aria-label="Sessions"><div id="brief"></div>
 <div class="stage">
+<div id="strip" class="strip" role="group" aria-label="Show only the sessions that" hidden></div>
 <div class="maphead"><button id="explore-close" class="iconbtn" type="button" aria-label="Close the map" hidden>{icon_x}</button>
+<button id="only-chip" class="tool only-chip" type="button" hidden></button>
 <div id="forms" class="formsbox"></div>
 <div id="views" class="picks" role="group" aria-label="View"></div>
 <button id="zoom-out" class="iconbtn" type="button" aria-label="Zoom out" hidden>{icon_minus}</button>
@@ -532,6 +534,8 @@ def render_relations_page(
                 "said": _text(entry.get("said"), limit=40),
                 "ids": [str(i) for i in entry.get("ids") or () if _labels.is_label_id(i)],
                 "at": _text(entry.get("at"), limit=40),
+                # the machine whose file spoke for it, by the name `machines` has
+                **({"on": _text(entry["on"], limit=80)} if entry.get("on") else {}),
             }
             for node, entry in (asks or {}).items()
         },

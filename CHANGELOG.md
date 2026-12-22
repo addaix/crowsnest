@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.449] - 2026-12-22
+
+- The sessions' counts as one strip, each part a filter ([#220](https://github.com/addaix/crowsnest/issues/220), part) ([#786](https://github.com/addaix/crowsnest/pull/786))
+
 ## [0.0.448] - 2026-12-22
 
 - The reaper: a quoted separator is no command of its own ([#785](https://github.com/addaix/crowsnest/pull/785))
