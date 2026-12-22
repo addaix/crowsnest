@@ -1,0 +1,27 @@
+crowsnest.groupings
+===================
+
+.. automodule:: crowsnest.groupings
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      KINDS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      live_roots
+      placer
+      project_of
+      tag_of
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Place
+   

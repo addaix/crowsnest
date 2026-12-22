@@ -71,6 +71,7 @@
    generated
    ghclaims
    gists
+   groupings
    guard
    halves
    history

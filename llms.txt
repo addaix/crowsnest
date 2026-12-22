@@ -41,6 +41,7 @@
 - [crowsnest.generated](_autosummary/crowsnest.generated.html.md): One loop for the texts a model makes: ask for what is out of date, keep what comes back.
 - [crowsnest.ghclaims](_autosummary/crowsnest.ghclaims.html.md): A session says on GitHub which issue or PR it is working on (ADR 0002).
 - [crowsnest.gists](_autosummary/crowsnest.gists.html.md): Gists for Your questions (#129): each question in a few words, and the answer it got.
+- [crowsnest.groupings](_autosummary/crowsnest.groupings.html.md): Which group a session belongs to: its theme, its project, or the session that started it.
 - [crowsnest.guard](_autosummary/crowsnest.guard.html.md): Keep a machine’s sessions inside its memory: a spawn gate, a reaper, and OOM tiers (#171).
 - [crowsnest.halves](_autosummary/crowsnest.halves.html.md): The half-page answer of a question card (#234): the reply itself, or a condensed one.
 - [crowsnest.history](_autosummary/crowsnest.history.html.md): The guard’s metrics history: one JSON line per resource tick, kept for capacity planning.
@@ -105,7 +106,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 10:40 UTC from commit 1c1e9b2 on branch main, for crowsne...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 10:47 UTC from commit 3cadf2e on branch main, for crowsne...
 
 ## Optional
 

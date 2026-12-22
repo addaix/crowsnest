@@ -39,6 +39,7 @@
 - [crowsnest.generated](crowsnest.generated.html.md): One loop for the texts a model makes: ask for what is out of date, keep what comes back.
 - [crowsnest.ghclaims](crowsnest.ghclaims.html.md): A session says on GitHub which issue or PR it is working on (ADR 0002).
 - [crowsnest.gists](crowsnest.gists.html.md): Gists for Your questions (#129): each question in a few words, and the answer it got.
+- [crowsnest.groupings](crowsnest.groupings.html.md): Which group a session belongs to: its theme, its project, or the session that started it.
 - [crowsnest.guard](crowsnest.guard.html.md): Keep a machine’s sessions inside its memory: a spawn gate, a reaper, and OOM tiers (#171).
 - [crowsnest.halves](crowsnest.halves.html.md): The half-page answer of a question card (#234): the reply itself, or a condensed one.
 - [crowsnest.history](crowsnest.history.html.md): The guard’s metrics history: one JSON line per resource tick, kept for capacity planning.
