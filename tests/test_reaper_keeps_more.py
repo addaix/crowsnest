@@ -218,6 +218,23 @@ def test_a_file_changed_while_an_unknown_command_ran_is_its_own(repo, told, comm
         "gh issue create -t x --body-file - <<'EOF'\nWhat it says today:\n./gen writes it\nEOF",
         'gh pr comment 3 --body "first line\nsecond line"',
         "rg -n 'a => b' docs",
+        # a separator inside quotes separates nothing
+        "gh pr checks 3 --watch --json name,state --jq '.[] | .state'",
+        "until grep -qE 'done|failed' run.log; do sleep 5; done",
+        "sleep 60; grep -E 'a|b' run.log",
+        "git log --format='%h | %s' -5",
+        "awk '{print $1; print $2}' a.py",
+        "awk '$1 || $2 {print $2, $4 || $5}' a.py",
+        "sed -n '1,5p;10p' a.py; sed 's|a|b|g' a.py",
+        "until [ \"$(curl -s -o /dev/null -w '%{http_code}' localhost:8000)\" = 200 ]; do sleep 2; done",
+        "while :; do sleep 5; done",
+        "while ((n++ < 30)); do sleep 5; done",
+        "docker compose logs -f",
+        "read -r x; let i++; ((i++))",
+        "sort -u a.py | uniq -c | head; find . -name '*.py' -newer a.py",
+        "grep -o a a.py; id; nproc",
+        ". .venv/bin/activate && sleep 30",
+        'gh pr close 3 -c "text"',
     ],
 )
 def test_a_file_someone_else_changed_while_it_looked_or_waited_is_not(
@@ -226,6 +243,110 @@ def test_a_file_someone_else_changed_while_it_looked_or_waited_is_not(
     _written_at(repo / "a.py", "a = 2\n", told.now + 5)
     told.sh(command, took=10)
     assert told.why() is None
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "grep -E 'a|b' run.log | ./gen.sh",
+        "sleep 1; # it's done\n./gen.sh",
+        "sleep 1; # done\n./gen.sh",
+        "echo 'a|b'; ./gen.sh",
+        "(./gen.sh)",
+        "((i++)); ./gen.sh",
+        ". ./gen.sh",
+        "source gen.sh",
+        "curl -o a.py localhost:8000",
+        "curl -s -o /dev/null localhost && ./gen.sh",
+        "docker compose up",
+        "docker compose run web ./gen.sh",
+        "gh repo clone x/y",
+        "sort -u docs -oa.py",
+        """awk '{print | "tee a.py"}' docs/x""",
+        """awk '{"./gen.sh" | getline x}' docs/x""",
+        "awk '{print | cmd}' cmd=./gen docs/x",
+        """awk '{print ($1 || $2) | "./gen"}' docs/x""",
+        """awk '{print "\\"" $1 | "./gen"}' docs/x""",
+        """awk '{print gensub(/;/,"",1) | "./gen"}' docs/x""",
+        "awk -o 'BEGIN{x=1}'",
+        # what is quoted, but run
+        """out="$(terraform fmt | grep -vE '^(a|b)')"; echo "$out\"""",
+        "out=$(./gen 2>&1 | awk '{print substr($0, 1, 80)}')",
+        'v="$(cd docs; (./gen))"',
+        """x="$(grep '(' a.py; ./gen)\"""",
+        "tmux ls \\; new-window ./gen",
+        "ssh localhost 'cd repo && ./gen'",
+        "sed 's|.*|./gen|e' docs/x",
+        "sed 's|.*|terraform fmt|e' docs/x",
+        "sed '1s/.*/.\\/gen/;e' docs/x",
+        "sed -n '1p;e./gen' docs/x",
+        "sed -n '1p;wnew.md' docs/x",
+        "sed -n 'p;W new.md' docs/x",
+        "sed '-i' 's|a|b|' a.py",
+        "rg --pre ./gen 'a|b'",
+        "gh -R o/r issue develop 3 -c",
+        # a `#` inside `${...}` opens no comment
+        'while read -r l; do l=${l%% #*}; ./gen "$l"; done < list',
+        "tag=${line## # }; terraform fmt",
+        "echo ${x/ #/-} && ./gen",
+        # quotes inside a substitution or `${...}`: nothing says what is quoted
+        """out="$(cut -d')' -f1 docs/i.md | ./gen)\"""",
+        """out="$(echo '1) fmt'; terraform fmt)"; echo "$out\"""",
+        "n=$(cut -f1 a.py | tr -d ')'); ./gen; m=$(cut -f2 a.py | tr -d ')')",
+        """y="${x#'"'}"; ./gen; z="${w%'"'}\"""",
+        """y="${x//"'"/}"; ./gen "$y"; z="${w//"'"/}\"""",
+        "grep -n '$(echo' a.py; ./gen; grep -n ')' a.py",
+        """x="$(ls 1>a.py)\"""",
+        """[ -n "$(ls 2> a.py)" ] && echo 'a;b'""",
+        # a substitution, or a quote read wrongly, that runs over the line's end
+        """echo "$(sort -u docs\ncommand ./gen)\"""",
+        """x="$(true\n./gen)\"""",
+        """x="$(y="$(echo "2) y")"\n./gen)\"""",
+        """echo "$(echo $((1<<2))\n./gen)\"""",
+        """echo "${x:-"it's"}"\n./gen""",
+        """echo "$(git log -1\ngit diff --stat)"; ./gen; echo "one\ntwo\"""",
+        """gh pr create --body "$(cat a.md\necho b)" && ./gen && gh pr comment 3 --body "1\n2\"""",
+        "grep -nE '^$|$(echo' a.py; ./gen; grep -nE ')$' a.py",
+        """grep -n "\\$(echo" a.py; ./gen; grep -n ")" a.py""",
+        # what is quoted, but run further on
+        """P='{ system("./gen"); }'; awk "$P" docs/i.md""",
+        "echo 'cd repo; ./gen' | ssh localhost bash",
+        "echo 'cd repo; ./gen' | timeout 60 ssh localhost bash",
+        "echo 's|a|b|w b.py' | sed -f - a.py",
+        "grep() { ./gen; }; grep 'a|b' x",
+        "awk -d 'BEGIN{x=1}'",
+        "awk --pretty=a.py 'BEGIN{x=1}'",
+        # an option, however it is written
+        "cat docs | uniq - a.py",
+        'find . "-delete"',
+        "find . \\-delete",
+        "sort docs \\-o a.py",
+        "ss -D a.py",
+        ". ./tools/activate",
+        "sed 's|a|b|gw a.py' docs/x",
+        "sed -n '1p;w a.py' docs/x",
+        "sort --output=a.py docs",
+        "uniq -c docs a.py",
+        "find . -name x -fprintf a.py %p",
+        "git diff --output=a.py",
+        "gh issue develop 3 -c",
+        "timeout -k 5 60 ./gen.sh",
+        "env -u HOME ./gen.sh",
+    ],
+)
+def test_what_may_write_beside_a_read_still_counts(repo, told, command):
+    _written_at(repo / "a.py", "a = 2\n", told.now + 5)
+    told.sh(command, took=10)
+    assert "a.py" in told.why()
+
+
+def test_a_comment_or_an_open_quote_hides_no_later_command():
+    assert ownwork.may_write("sleep 1 # done\n./gen.sh")
+    assert not ownwork.may_write("sleep 1 # ./gen.sh; ./gen.sh\nsleep 1")
+    assert ownwork.may_write("echo it's; ./gen.sh")
+    assert not ownwork.may_write("echo ${x%% *}; sleep 1 # it's; ./gen.sh")
+    for line in ("rg 'a => b' docs", "echo 'x -> y'", "gh pr comment 3 --body 'a > b'"):
+        assert not ownwork.may_write(line)
 
 
 def test_an_unknown_command_answers_only_for_the_time_it_ran(repo, told):
@@ -273,6 +394,20 @@ def test_folders_past_all_counting_keep_the_session(tmp_path, monkeypatch):
         ownwork.Command(line, str(tmp_path), 1.0).part_cwds()
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        """gh pr create --body "$(cat a.md\necho b)" && ./gen && gh pr comment 3 --body "1\n2\"""",
+        """echo "$(git log -1\ngit diff --stat)"; ./gen; echo "one\ntwo\"""",
+    ],
+)
+def test_after_a_cd_a_line_that_ends_a_quote_ran_there_too(tmp_path, line):
+    there = tmp_path / "wt"
+    there.mkdir()
+    ran = ownwork.Command(f"cd {there}\n{line}", str(tmp_path), 1.0).line_heres
+    assert str(there) in {here for _, here, _, runs in ran if ownwork.may_write(runs)}
+
+
 def test_a_cd_in_a_heredoc_s_text_moves_no_later_line(repo, told):
     (repo / "r.txt").write_text("hi\n")
     told.sh("cat > /tmp/x.md <<'EOF'\ncd docs\nEOF\necho hi > r.txt")
@@ -285,6 +420,88 @@ def test_a_line_of_verbs_is_read_in_a_moment():
         ownwork.writes(line), ownwork.may_write(line)
     assert time.process_time() - began < 5
     assert ownwork.writes("dd if=/dev/zero of=a.py count=1")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "timeout " + "-k " * 40 + "x",
+        "env " + "-u " * 20_000 + "x",
+        "x " + "a << b, " * 3_500,
+        'echo "' + "a << b, " * 3_500 + '"',
+        "echo " + "1" * 40_000 + " > x",
+        "((" * 15_000,
+        "awk '" + "print a " * 7_000 + "'",
+        "sed " + "1" * 40_000,
+        "sed -n '" + "1" * 40_000,
+        "sed -n '" + "1,2p;" * 8_000 + "'",
+        "sed 's|" + "a" * 40_000,
+        "sed " + "`" * 40_000,
+        "${" * 20_000,
+        "$(" * 20_000 + "'",
+        "'" + "$" * 40_000,
+        "x" * 40_000 + "()",
+    ],
+)
+def test_an_odd_line_is_read_in_a_moment(tmp_path, line):
+    began = time.process_time()
+    ownwork.may_write(line)
+    ownwork.without_heredocs(line)
+    ownwork.Command(line, str(tmp_path), 1.0).redirect_targets(line, str(tmp_path))
+    assert time.process_time() - began < 5
+
+
+def test_a_redirect_s_target_ends_where_a_heredoc_opens(repo, told):
+    (repo / "a.py").write_text("a = 2\n")
+    told.sh("cat > a.py<<'EOF'\na = 2\nEOF")
+    assert "a.py" in told.why()
+
+
+def test_the_same_target_alone_is_its_only_write(tmp_path):
+    ran = ownwork.Command("x", str(tmp_path), 1.0)
+    found = ran.redirect_targets("cat > a.py<<'EOF'", str(tmp_path))
+    assert found == {str(tmp_path / "a.py")}
+
+
+@pytest.mark.parametrize(
+    "opener, is_one",
+    [
+        ("cat <<E", True),
+        ('gh pr comment 3 --body "$(cat <<E', True),
+        ("echo $((1 <<E))", False),
+        ('echo "$((1 <<E))"', False),
+        ('echo "a <<E"', False),
+        ("echo 'a <<E'", False),
+        ('echo "$(date) <<E"', False),
+        ("ls # <<E", False),
+        ("(cd x && cat <<E", True),
+    ],
+)
+def test_what_opens_a_heredoc(opener, is_one):
+    left = ownwork.without_heredocs(f"{opener}\nmake\nE\nls").splitlines()
+    assert left == ([opener, "ls"] if is_one else [opener, "make", "E", "ls"])
+
+
+def test_a_folder_made_since_the_last_read_is_there(tmp_path):
+    ownwork._is_dir.cache_clear()
+    new, transcript = tmp_path / "new", tmp_path / "t.jsonl"
+    transcript.write_text("")
+    assert not ownwork._is_dir(str(new))
+    new.mkdir()
+    ownwork.own_work([transcript])
+    assert ownwork._is_dir(str(new))
+
+
+def test_where_a_quote_runs_on_no_redirect_is_the_only_write(tmp_path):
+    ran = ownwork.Command("x", str(tmp_path), 1.0)
+    assert ran.redirect_targets("echo a > b.py", str(tmp_path))
+    assert ran.redirect_targets("echo a > b.py 'and on", str(tmp_path)) is None
+
+
+def test_a_heredoc_a_program_runs_is_no_text():
+    assert ownwork._only_says("cat > do.sh <<EOF")
+    assert not ownwork._only_says("bash <<EOF")
+    assert not ownwork._only_says("cat <<EOF | bash")
 
 
 # When -----------------------------------------------------------------------------------
@@ -312,8 +529,8 @@ def test_commits_it_left_on_main_keep_it(repo, told):
     _git("add", "b.py", cwd=repo)
     _git("commit", "-qm", "b", cwd=repo)
     _git("switch", "-qc", "other", "origin/main", cwd=repo)
-    told.sh("git add b.py && git commit -qm b").sh(
-        "git switch -qc other origin/main", at=30
+    told.sh("git add b.py && git commit -qm b", took=60).sh(
+        "git switch -qc other origin/main", at=90
     )
     assert "made on main" in told.why()
 
@@ -338,7 +555,7 @@ def test_commits_on_main_landed_from_a_branch_do_not(repo, told, monkeypatch, de
     if deleted:
         _git("switch", "-qc", "next", "origin/main", cwd=repo)
         _git("branch", "-qD", "feat", cwd=repo)
-    told.sh("git add b.py && git commit -qm b").sh("git switch -c feat", at=30)
+    told.sh("git add b.py && git commit -qm b", took=60).sh("git switch -c feat", at=90)
     merged = {"state": "MERGED", "headRefOid": tip, "baseRefName": "main"}
     told.prs = lambda slug, branch: [merged] if branch == "feat" else []
     assert told.why() is None
