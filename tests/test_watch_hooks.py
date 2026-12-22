@@ -388,6 +388,20 @@ def test_a_rotation_while_the_retired_files_are_read_repeats_nothing(
     assert [r["n"] for r in first + second + third] == [1, 2, 3, 4]
 
 
+def test_what_was_retired_after_the_file_being_read_is_left_for_the_next_read(tmp_path):
+    from crowsnest.watch import _retired_since
+
+    log = tmp_path / "events.jsonl"
+    write_events(log, {"n": 0})
+    remembered = log.stat().st_ino
+    _rotated(log, {"n": 1})
+    being_read = log.stat().st_ino
+    _rotated(log, {"n": 2, "pad": "x" * 50})
+    _rotated(log, {"n": 3, "pad": "x" * 90})
+    got = _retired_since(log, remembered, 0, until=being_read)
+    assert [r["n"] for r in got] == [0]
+
+
 def test_a_log_that_cannot_be_opened_this_once_keeps_its_place(tmp_path, monkeypatch):
     log = tmp_path / "events.jsonl"
     write_events(log, {"n": 0})
