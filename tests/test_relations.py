@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 
 import pytest
 from fixtures import demo_home
@@ -548,6 +549,75 @@ def test_publish_sends_the_relations_page_beside_the_report(tmp_path, monkeypatc
     assert "answers" not in config_of(sent)
     # no console store is configured, so the page has no Approvals place
     assert "console" not in config_of(sent) and "const cnHttpStore" not in sent
+
+
+def test_a_command_of_its_own_sends_the_relations_page(tmp_path, monkeypatch):
+    monkeypatch.setattr(tools, "live_sessions", lambda *a, **k: [])
+    cfg, page = tmp_path / "config.toml", tmp_path / "out" / "index.html"
+    copy = [sys.executable, "-c", "import shutil, sys; shutil.copy(*sys.argv[1:])"]
+    command = json.dumps([*copy, "{page}", str(tmp_path / "sent.html")])
+    cfg.write_text(f"[publish]\nto = '{page}'\n[relations]\ncommand = {command}\n")
+    out = tools.publish(
+        config=cfg, home=demo_home(tmp_path), page_path=tmp_path / "kept.html", tz="UTC"
+    )
+    assert out["relations"]["bytes"] == (tmp_path / "sent.html").stat().st_size
+    assert "relations-data" in (tmp_path / "sent.html").read_text()
+    assert "relations-data" not in page.read_text()
+
+
+@pytest.mark.parametrize("to", ["", "box:/srv/relations.html"])
+def test_each_page_goes_to_the_publisher_given_for_it(tmp_path, monkeypatch, to):
+    monkeypatch.setattr(tools, "live_sessions", lambda *a, **k: [])
+    cfg, got = tmp_path / "config.toml", []
+    cfg.write_text(f"[relations]\nto = '{to}'\n")
+
+    def sends(what):
+        return lambda page, to: got.append((what, page.name, to)) or what
+
+    out = tools.publish(
+        publisher=sends("report"),
+        relations_publisher=sends("relations"),
+        config=cfg,
+        home=demo_home(tmp_path),
+        page_path=tmp_path / "kept.html",
+        tz="UTC",
+    )
+    assert got == [("report", "kept.html", ""), ("relations", "relations.html", to)]
+    assert (out["to"], out["relations"]["to"]) == ("report", "relations")
+
+
+def test_a_publisher_for_the_report_is_never_handed_the_relations_page(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(tools, "live_sessions", lambda *a, **k: [])
+    got = []
+    out = tools.publish(
+        publisher=lambda page, to: got.append(page.name) or "there",
+        config=tmp_path / "none.toml",
+        home=demo_home(tmp_path),
+        page_path=tmp_path / "kept.html",
+        tz="UTC",
+    )
+    assert got == ["kept.html"] and "relations" not in out
+
+
+@pytest.mark.parametrize(
+    ("table", "says"),
+    [
+        ("to = 'x.html'\ncommand = ['send', '{page}']", "both to and command"),
+        ("command = 'send {page}'", "list of strings"),
+        ("command = ['send']", "must name the page"),
+    ],
+)
+def test_a_relations_command_that_cannot_send_the_page_is_refused_first(
+    tmp_path, monkeypatch, table, says
+):
+    monkeypatch.setattr(tools, "live_sessions", lambda *a, **k: [])
+    cfg, page = tmp_path / "config.toml", tmp_path / "out" / "index.html"
+    cfg.write_text(f"[publish]\nto = '{page}'\n[relations]\n{table}\n")
+    with pytest.raises(ValueError, match=says):
+        tools.publish(config=cfg, home=demo_home(tmp_path), page_path=tmp_path / "k.html")
+    assert not page.exists()
 
 
 def test_publish_gives_the_relations_page_the_reports_console_store(

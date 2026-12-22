@@ -903,8 +903,11 @@ class RelationsSettings:
     ('', 'map', '7d')
     """
 
-    #: Where the relations page goes, as ``[publish] to`` is written. Empty: not sent.
+    #: Where the relations page goes, as ``[publish] to`` is written. Empty (and no
+    #: ``command``): not sent.
     to: str = ""
+    #: What sends it instead, as ``[publish] command`` is written: argv, ``{page}`` the file.
+    command: tuple[str, ...] = ()
     #: The lens it opens on.
     entry: str = "map"
     #: How far back the event log is read for who messaged whom.
@@ -974,6 +977,7 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
 
         [relations]
         to = "me@myserver:/srv/crowsnest/relations.html"   # or a local path
+        # command = ["aws", "s3", "cp", "{page}", "s3://my-bucket/relations.html"]  # instead of to
         entry = "inbox"        # inbox, map, hybrid (the map under the first asks) or board
         since = "7d"           # how far back messages are read
         questions_page = "/all/#questions"   # the full record of your questions
@@ -987,7 +991,8 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
         "Every session" = "/crowsnest/all/"
         "Notes" = "https://example.org/notes/"
 
-    A key the table does not know is an error, as in ``[publish]``. The page names
+    A key the table does not know is an error, as in ``[publish]``, and so is giving both
+    ``to`` and ``command``. The page names
     sessions and folders and quotes what the sessions asked and answered, so ``to`` is a place only
     its owner can read, as ``[publish] to`` is.
     """
@@ -1005,13 +1010,20 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
             f"it knows {', '.join(sorted(known))}"
         )
     texts = {}
-    for key in sorted(known - {"nav"}):
+    command = table.get("command", [])
+    if not (isinstance(command, list) and all(isinstance(a, str) for a in command)):
+        raise ValueError(
+            f"{file}: [{RELATIONS_KEY}] command must be a list of strings, not {command!r}"
+        )
+    for key in sorted(known - {"nav", "command"}):
         value = table.get(key, getattr(RelationsSettings, key))
         if not isinstance(value, str):
             raise ValueError(  # noqa: TRY004
                 f"{file}: [{RELATIONS_KEY}] {key} must be a string, not {value!r}"
             )
         texts[key] = value.strip()
+    if texts["to"] and command:
+        raise ValueError(f"{file}: [{RELATIONS_KEY}] gives both to and command; keep one")
     if texts["entry"] not in RELATIONS_ENTRIES:
         raise ValueError(
             f"{file}: [{RELATIONS_KEY}] entry must be one of "
@@ -1046,7 +1058,9 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
             f"{file}: [{RELATIONS_KEY}.nav] must be a table of label = address, not {nav!r}"
         )
     return RelationsSettings(
-        **texts, nav=tuple((str(k), v.strip()) for k, v in nav.items())
+        **texts,
+        command=tuple(command),
+        nav=tuple((str(k), v.strip()) for k, v in nav.items()),
     )
 
 

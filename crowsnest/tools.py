@@ -1532,6 +1532,7 @@ def publish(
     to: str | None = None,
     command: list[str] | None = None,
     publisher: Callable[..., Any] | None = None,
+    relations_publisher: Callable[..., Any] | None = None,
     home: str | Path | None = None,
     all_homes: bool = False,
     config: str | Path | None = None,
@@ -1566,6 +1567,11 @@ def publish(
     (``open_helper=True`` on :func:`report`), so run this on a schedule for a page that
     stays fresh with nothing awake but the scheduler.
 
+    The relations page is sent beside it when ``[relations]`` says where (``to``, or a
+    ``command`` as above), or to ``relations_publisher``, a callable of the same shape
+    given ``[relations] to`` (which may be empty). It is never handed to ``publisher``:
+    one made for a single page would put it over the report.
+
     ``console`` (default: the ``[publish]`` table's ``console``) is the base URL of a
     console store the destination serves behind its owner's login
     (:class:`crowsnest.report.ConsoleStore`). Given one, the page is the interactive one,
@@ -1593,6 +1599,11 @@ def publish(
     asked_to = _questions_destination(
         questions_settings(path=config).to, to or settings.to, beside_to
     )
+    if relations_publisher is None:
+        if wanted.command:
+            relations_publisher = _publish.command_publisher(wanted.command)
+        elif beside_to:
+            relations_publisher = _publish.dflt_publisher(beside_to)
     name = Path(page_path).name if page_path else ""
     if name in (RELATIONS_PAGE_NAME, QUESTIONS_PAGE_NAME):
         raise ValueError(
@@ -1678,7 +1689,7 @@ def publish(
         "generated": made.get("generated") or {},
         "generation_budget": budget.report(),
     }
-    if beside_to:
+    if relations_publisher is not None:
         # The same rows, the same moment: the relations page never disagrees with the
         # page it sits beside, and costs no second reading of the sessions.
         drawn = relations_page(
@@ -1694,7 +1705,7 @@ def publish(
         beside = page.with_name("relations.html")
         beside.write_text(drawn["html"], encoding="utf-8")
         result["relations"] = {
-            "to": _publish.dflt_publisher(beside_to)(beside, beside_to),
+            "to": relations_publisher(beside, beside_to),
             "bytes": beside.stat().st_size,
             "counts": drawn["counts"],
         }

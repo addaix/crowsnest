@@ -252,6 +252,7 @@ To have it sent beside the report on the same schedule, and to choose what it op
 [relations]
 to = "me@myserver:/srv/crowsnest/relations.html"   # or a local path; empty: not sent
 entry = "inbox"        # inbox (what waits on you), map, hybrid (the first asks, then the map) or board
+# command = ["aws", "s3", "cp", "{page}", "s3://my-private-bucket/relations.html"]   # instead of `to`: any command that takes the file
 questions_page = "/all/#questions"   # where the full record of your questions is, linked from the inbox
 since = "7d"           # how far back messages are read
 
