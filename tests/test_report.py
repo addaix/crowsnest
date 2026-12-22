@@ -663,3 +663,10 @@ def test_an_unclassified_session_is_drawn_unknown_never_calm():
         'class="register register--unsure"' not in calm
         and 'class="thin is-unknown"' not in calm
     )
+
+
+def test_half_a_character_does_not_cost_the_report():
+    odd = row(label="x\ud800y", status_since=since(60))
+    html = render_report(roster(odd), made_at=STAMP)
+    html.encode("utf-8")
+    assert "x\ufffdy" in html

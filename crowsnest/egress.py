@@ -27,6 +27,9 @@ from typing import Any
 
 from openloops.dashboard import Sanitizer as _Sanitizer
 
+#: Half of a character that UTF-16 writes in two.
+_HALF_PAIR = re.compile("[\ud800-\udfff]")
+
 #: A word and the ellipsis a clip left on it. ``\S`` takes a whole credential or path, so
 #: the secret goes with its cut end; ``…`` is the one character every clip appends.
 _CUT_WORD = re.compile(r"\S*…")
@@ -41,8 +44,16 @@ def drop_cut_words(text: Any) -> str:
     'Bash: use …; Read: …'
     >>> drop_cut_words('Read: notes.md')
     'Read: notes.md'
+
+    Half of a character's pair cannot be written as UTF-8 and would cost the whole page: it
+    becomes the mark for a character that could not be read.
+
+    >>> drop_cut_words('a' + chr(0xD800) + 'b') == 'a' + chr(0xFFFD) + 'b'
+    True
     """
     text = "" if text is None else str(text)
+    if _HALF_PAIR.search(text):
+        text = _HALF_PAIR.sub("\ufffd", text)
     return _CUT_WORD.sub("…", text) if "…" in text else text
 
 
