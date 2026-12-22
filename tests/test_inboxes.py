@@ -929,7 +929,9 @@ def test_a_label_set_while_its_file_was_made_counts(monkeypatch, tmp_path, minut
     got = answers_of(monkeypatch, tmp_path, [theirs], store=store)
     assert got["rows"][0]["labels"] == ["archive"] and got["unread"] == 0
     later = (NOW - timedelta(seconds=30)).isoformat()
-    store[ITEM[1]]["ext"]["labels"]["at"] = later  # here later than there: this one counts
+    store[ITEM[1]]["ext"]["labels"]["at"] = (
+        later  # here later than there: this one counts
+    )
     if minutes < 0:
         got = answers_of(monkeypatch, tmp_path, [theirs], store=store)
         assert got["rows"][0]["labels"] == ["saved"]

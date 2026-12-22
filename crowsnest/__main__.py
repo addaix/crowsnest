@@ -4280,6 +4280,8 @@ def guard_tick(*, home: str | None = None) -> str:
         _os.nice(max(0, GUARD_TICK_NICE - _os.nice(0)))
     except (OSError, AttributeError):  # AttributeError: no os.nice on Windows
         pass
+    from crowsnest.guard import failed
+
     out = tools.guard_tick(home=home, nice=GUARD_PASS_NICE)
     if out.get("skipped"):
         return f"{out['at']} skipped: {out['skipped']}"
@@ -4317,8 +4319,8 @@ def guard_tick(*, home: str | None = None) -> str:
                 f"  {verdict} {s['name']} ({shown_status(s['status'])}, {s['idle_hours']}h){why}"
             )
         lines += [f"  {c['name']}: {c['result']}" for c in reaped["closed"]]
-    checked = out.get("resources")
-    if checked:
+    checked = out.get("resources") or {}
+    if checked and not checked.get("error"):
         from crowsnest.resources import _line
 
         lines += [f"  {line}" for line in _line(checked["reading"])]
@@ -4352,10 +4354,24 @@ def guard_tick(*, home: str | None = None) -> str:
             lines.append(f"  bias: {biased['unsupported']}")
         if biased.get("error") or biased.get("errors"):
             lines.append(f"  bias: {biased.get('error') or '; '.join(biased['errors'])}")
+        for key, what in _GUARD_NOTES.items():
+            if checked.get(key):
+                lines.append(f"  {what}: {checked[key]}")
         command = (checked.get("proposal") or {}).get("command")
         if command:
             lines.append(f"  proposed: {command}")
+    if broken := failed(out):
+        print("\n".join(lines))
+        raise SystemExit("guard tick failed in part: " + "; ".join(broken))
     return "\n".join(lines)
+
+
+#: What `guard tick` says of the resource check's own trouble, by its result's key.
+_GUARD_NOTES = {
+    "state_error": "its state cannot be written",
+    "state_reset": "its state was damaged and begun again",
+    "page_error": "its page was not written",
+}
 
 
 def guard_report(*, to: str = "", stale: bool = False) -> str:
