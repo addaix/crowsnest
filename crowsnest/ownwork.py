@@ -560,7 +560,10 @@ def _resolve(token: str, cwd: str) -> str | None:
         if not cwd:
             return None
         token = os.path.join(cwd, token)
-    return os.path.realpath(token)
+    try:
+        return os.path.realpath(token)
+    except ValueError:  # a NUL or half a character: no path, and never a raise (#642)
+        return None
 
 
 #: The two ways a line is cut into parts; one that acts under either counts.
@@ -1545,6 +1548,18 @@ def _owns_a_file_in(run, work: OwnWork, folder: str, wt: str) -> bool:
     return any(work.wrote(f, root=wt) or work.named_by_a_write(f, root=wt) for f in files)
 
 
+#: How long a session waits for another's scan of a checkout they share, before it is
+#: kept as "could not tell": longer than a scan may take, so only a stuck one gets there.
+SCAN_WAIT_S = 30.0
+
+
+@dataclass(frozen=True)
+class _TimedOut:
+    """A scan that outlasted its ``timeout``, as :meth:`_Run.ask` remembers it."""
+
+    after: float
+
+
 @dataclass
 class _Run:
     """What :func:`own_unlanded` reads, with the git answers memoised per run."""
@@ -1553,6 +1568,7 @@ class _Run:
     is_landed: Callable[[Path, str], bool]
     prs: Callable[[str, str], list[dict]]
     memo: MutableMapping = field(default_factory=dict)
+    step: Callable[[str], None] | None = None
 
     def ask(self, args: Sequence[str], *, cwd) -> str:
         """git's answer, asked once per run: sessions checked at the same time that share
@@ -1560,15 +1576,25 @@ class _Run:
         scan that timed out is not tried again by the next of them; another failure is."""
         key = ("git", str(cwd), tuple(args))
         if key not in self.memo:
-            with self.memo.setdefault(("asking", key), threading.Lock()):
+            asking = self.memo.setdefault(("asking", key), threading.Lock())
+            if not asking.acquire(blocking=False):
+                if self.step:  # a timeout names what it waited on
+                    self.step(f"git {args[0]} in {cwd}, which another session asked for")
+                if not asking.acquire(timeout=SCAN_WAIT_S):
+                    raise subprocess.TimeoutExpired(["git", *args], SCAN_WAIT_S)
+            try:
                 if key not in self.memo:
                     try:
                         self.memo[key] = self.git(list(args), cwd=cwd)
                     except subprocess.TimeoutExpired as exc:
-                        self.memo[key] = exc
-        if isinstance(self.memo[key], Exception):
-            raise self.memo[key]
-        return self.memo[key]
+                        self.memo[key] = _TimedOut(exc.timeout)
+            finally:
+                asking.release()
+        found = self.memo[key]
+        if isinstance(found, _TimedOut):
+            # a new one each time: one kept and raised again holds every caller's frames
+            raise subprocess.TimeoutExpired(["git", *args], found.after)
+        return found
 
     def standing(self, repo: Path, rev: str, branch: str) -> str | None:
         return standing(
@@ -1666,7 +1692,13 @@ def own_unlanded(
     whose uncommitted state is a package manager's (default :func:`tool_roots`), where
     only ``git status`` is skipped.
     """
-    run = _Run(git=git, is_landed=is_landed, prs=prs, memo={} if memo is None else memo)
+    run = _Run(
+        git=git,
+        is_landed=is_landed,
+        prs=prs,
+        memo={} if memo is None else memo,
+        step=step,
+    )
     roots = data_roots() if not_work is None else tuple(not_work)
     tools = tool_roots() if tool_homes is None else tuple(tool_homes)
     reasons: list[str] = []

@@ -78,3 +78,69 @@ def test_commands_are_split_once_however_many_worktrees_ask(monkeypatch):
         assert work.worked_in(f"/srv/w{n}") == (n < 9)
         work.stashed_in([f"/srv/w{n}"])
     assert len(seen) == 9
+
+
+def test_a_scan_another_session_is_stuck_in_is_waited_for_only_so_long(monkeypatch):
+    monkeypatch.setattr(ownwork, "SCAN_WAIT_S", 0.05)
+    key = ("git", "/srv/app", ("status",))
+    memo, said = {("asking", key): threading.Lock()}, []
+    memo[("asking", key)].acquire()
+    run = ownwork._Run(**_run(lambda a, cwd: "x"), memo=memo, step=said.append)
+    with pytest.raises(subprocess.TimeoutExpired):
+        run.ask(["status"], cwd="/srv/app")
+    assert said == ["git status in /srv/app, which another session asked for"]
+
+
+def test_a_remembered_timeout_holds_no_caller():
+    import gc
+    import weakref
+
+    class Mine:
+        pass
+
+    def git(args, *, cwd):
+        raise subprocess.TimeoutExpired("git", 1)
+
+    memo, held = {}, []
+
+    def session():
+        mine = Mine()
+        held.append(weakref.ref(mine))
+        with pytest.raises(subprocess.TimeoutExpired):
+            ownwork._Run(**_run(git), memo=memo).ask(["status"], cwd="/srv/app")
+
+    for _ in range(3):
+        session()
+    gc.collect()
+    assert [ref() for ref in held] == [None] * 3
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "git stash",
+        "git -C /srv/w stash",
+        "git -c user.name=x stash push -m wip",
+        "make x\ngit -C /srv/w stash push",
+        'cd "$REPO" && git stash',
+    ],
+)
+def test_a_stash_in_any_spelling_is_seen(text):
+    work = ownwork.OwnWork(commands=(ownwork.Command(text=text, cwd="/srv/w"),))
+    assert work.stashed_in(["/srv/w"])
+
+
+def test_a_commit_on_a_later_line_is_seen():
+    text = "make x\ngit -C /srv/w commit -m y"
+    work = ownwork.OwnWork(commands=(ownwork.Command(text=text, cwd="/srv"),))
+    assert work.committed_in("/srv/w") and not work.committed_in("/srv/v")
+
+
+@pytest.mark.parametrize("bad", ["\ud83d", "a\x00b"])
+def test_a_word_no_path_can_hold_is_no_path(bad):
+    commands = (
+        ownwork.Command(text="make -C /srv/w", cwd="/srv"),
+        ownwork.Command(text=f"cat /srv/{bad}", cwd="/srv"),
+    )
+    work = ownwork.OwnWork(commands=commands)
+    assert work.worked_in("/srv/w") and work.ran_in("/srv/w")
