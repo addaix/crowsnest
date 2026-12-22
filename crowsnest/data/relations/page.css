@@ -344,6 +344,12 @@ body .undo-toast-region{--undo-toast-bg:var(--ink);--undo-toast-fg:var(--ground)
 .pickbar #pick-off{position:sticky;right:0;box-shadow:-.35rem 0 0 var(--surface)} /* the way out never leaves the screen, however long the bar */
 .pick-note{flex-basis:100%;margin:0;padding:0 .75rem .5rem;font-size:.875rem}
 @media (max-width:30rem){.pickbar.tight .pick-word{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}}
+@media (max-width:30rem){.pickbar.tight .tool{padding:0 .4rem}}
+@media (max-width:24rem){ /* no room to scroll in: Cancel would lie over More */
+.pickbar{flex-wrap:wrap;overflow:visible}
+.pickbar .pick-word{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+.pickbar #pick-off{margin-left:auto}
+}
 #pick-on{border-color:transparent;background:none;font-weight:600}
 dialog.zodal-sheet .zodal-sheet-hint{opacity:1}
 @media (min-width:60rem){.pickbar{padding-inline:max(.75rem,calc(50% - 25.25rem))}} /* over the list it acts on */
@@ -352,7 +358,7 @@ body.picking .under{flex-wrap:wrap;position:sticky;top:var(--pick-top,0px);z-ind
 .pickbar .tool[aria-disabled="true"]{opacity:.45;cursor:default}
 .unsent{margin:0 0 .6rem;padding:.5rem .7rem;border:1px solid var(--rule);border-radius:.5rem;color:var(--ink)}
 .unsent[hidden]{display:none}
-.linkish{border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;text-decoration:underline;cursor:pointer;min-height:1.5rem}
+.linkish{border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;text-decoration:underline;cursor:pointer;min-width:2.75rem;min-height:2.75rem;margin-block:-.75rem} /* the height of a thumb, in a line of text */
 .pick-row{display:flex;align-items:flex-start;gap:.5rem;cursor:pointer}
 .pick-row>input{flex:none;width:1.25rem;height:1.25rem;margin:1.25rem .25rem 0;accent-color:var(--ink)}
 .pick-row>.item{flex:1 1 auto;min-width:0;pointer-events:none}

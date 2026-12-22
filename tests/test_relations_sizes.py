@@ -24,8 +24,51 @@ AS_OF = "2026-01-01T12:00:00+00:00"
 
 #: Each control on the screen, with the box a finger has to hit, and each small text. A
 #: control inside a label is hit through the label. A link in a run of words is as tall as
-#: the words (WCAG 2.5.8 leaves those out too); one that stands alone is a control.
+#: the words (WCAG 2.5.8 leaves those out too); one that stands alone is a control. What
+#: counts is what is left of the box where something it scrolls in cuts it off, and its
+#: middle has to be its own, not under another control: as the screen is, and for what is
+#: further down once it is scrolled to. What lies behind an open sheet (a dialog, or
+#: anything fixed that fills the screen, or one of the map's own) is not to be tapped, and is left out.
 MEASURE = """({target, text, field}) => {
+  const open = [...document.querySelectorAll('dialog:modal')].pop();
+  const cut = (box) => {
+    let {left, top, right, bottom} = box.getBoundingClientRect();
+    for (let el = box; el && getComputedStyle(el).position !== 'fixed';) {
+      el = el.parentElement;
+      if (!el || el === document.body || el === document.documentElement) break;
+      const style = getComputedStyle(el), r = el.getBoundingClientRect();
+      if (style.overflowX !== 'visible') [left, right] = [Math.max(left, r.left), Math.min(right, r.right)];
+      if (style.overflowY !== 'visible') [top, bottom] = [Math.max(top, r.top), Math.min(bottom, r.bottom)];
+    }
+    return {width: Math.max(0, right - left), height: Math.max(0, bottom - top)};
+  };
+  const fills = (el) => {
+    for (; el && el !== document.body; el = el.parentElement) {
+      const r = el.getBoundingClientRect();
+      if (el.matches('#sheet,#layers') || (getComputedStyle(el).position === 'fixed' && r.width >= innerWidth && r.height >= innerHeight)) return el;
+    }
+  };
+  const over = (box) => {  // what a finger in the middle of it hits instead; '' for itself
+    const r = box.getBoundingClientRect();
+    const x = (Math.max(r.left, 0) + Math.min(r.right, innerWidth)) / 2;
+    const y = (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2;
+    const at = document.elementFromPoint(x, y);
+    if (at && (box.contains(at) || at.contains(box))) {
+      reached += 1;
+      for (const side of [Math.max(r.left, 0) + 3, Math.min(r.right, innerWidth) - 3]) {
+        const lies = document.elementFromPoint(side, y);  // "More", half under "Cancel"
+        if (lies && !box.contains(lies) && lies.matches('button,a,input')) return what(lies);
+      }
+      return '';
+    }
+    const screen = fills(at);
+    return screen && !screen.contains(box) ? '' : at ? what(at) : 'nothing';
+  };
+  const whole = (box) => {
+    const r = box.getBoundingClientRect(), c = cut(box);
+    return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight
+      && c.width > r.width - 1 && c.height > r.height - 1;
+  };
   const seen = (el) => el.checkVisibility({opacityProperty: true, visibilityProperty: true})
     && el.getClientRects().length && !el.closest('[inert],[aria-hidden="true"]');
   const name = (el) => (el.getAttribute('aria-label') || el.innerText || el.placeholder || '')
@@ -34,8 +77,8 @@ MEASURE = """({target, text, field}) => {
     + [...el.classList].map((c) => '.' + c).join('') + ' "' + name(el) + '"';
   const inWords = (el) => el.tagName === 'A' && getComputedStyle(el).display === 'inline'
     && [...el.parentElement.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
-  const found = [], hit = new Set();
-  let count = 0;
+  const found = [], hit = new Set(), later = [];
+  let count = 0, reached = 0;
   for (const el of document.querySelectorAll(
     'a[href],button,summary,input,select,textarea,[role="button"],[tabindex="0"]')) {
     if (!seen(el) || inWords(el) || el.disabled) continue;
@@ -45,6 +88,10 @@ MEASURE = """({target, text, field}) => {
     const {width, height} = box.getBoundingClientRect();
     if (Math.min(width, height) < target - 0.5)
       found.push(`${what(el)} is ${width.toFixed(1)} by ${height.toFixed(1)}`);
+    if (!open || open.contains(el)) {
+      if (!whole(box)) later.push([el, box]);
+      else if (over(box)) found.push(`${what(el)} is under ${over(box)}`);
+    }
     if (el.matches('select,textarea,input:not([type="checkbox"]):not([type="radio"])')) {
       const size = parseFloat(getComputedStyle(el).fontSize);
       if (size < field) found.push(`${what(el)} is a field with text of ${size}`);
@@ -57,7 +104,14 @@ MEASURE = """({target, text, field}) => {
     const size = parseFloat(getComputedStyle(el).fontSize);
     if (size < text) found.push(`${what(el)} has text of ${size}`);
   }
-  return {count, found: [...new Set(found)]};
+  for (const [el, box] of later) {
+    box.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
+    const {width, height} = cut(box);
+    if (Math.min(width, height) < target - 0.5)
+      found.push(`${what(el)} shows ${width.toFixed(1)} by ${height.toFixed(1)}`);
+    else if (over(box)) found.push(`${what(el)}, scrolled to, is under ${over(box)}`);
+  }
+  return {count, reached, found: [...new Set(found)]};
 }"""
 
 
@@ -157,7 +211,10 @@ PLACES = {
     "asks": ("#lens=inbox&box=asks", [], "#inbox .row"),
     "an answer, open": ("#lens=inbox&box=answers", [".ans > summary"], ".ans-links a"),
     "a card's menu": ("#lens=inbox&box=asks", [".zodal-row-more"], ".zodal-sheet-item"),
+    "a label not sent": ("#lens=inbox&box=asks", [".zodal-row-more", '.zodal-sheet-item[data-label="archive"]'], ".unsent button"),
     "selecting": ("#lens=inbox&box=asks", ["text=Select"], "#pickbar button"),
+    "one selected": ("#lens=inbox&box=asks", ["text=Select", ".pick-row"], "#pick-more"),
+    "one archived selected": ("#lens=inbox&box=archive", ["text=Select", ".pick-row"], "#pick-more"),
     "a label's list": ("#lens=inbox&box=archive", [], "#inbox .row"),
     "approvals": ("#lens=approvals", [], ".ap-acts .btn"),
     "map": ("#lens=map&view=places", [], "#explore"),
@@ -219,4 +276,5 @@ def test_every_control_can_be_hit_and_every_text_read(phones, place, width):
     _open(page, *taps)
     expect(page.locator(shows).first).to_be_visible()
     got = page.evaluate(MEASURE, {"target": TARGET, "text": TEXT, "field": FIELD})
-    assert got["count"] >= 3 and got["found"] == []
+    assert got["count"] >= 3 and got["reached"] >= 2
+    assert not got["found"], "\n".join(got["found"])
