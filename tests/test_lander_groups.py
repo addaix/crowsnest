@@ -1,6 +1,8 @@
 """How a timed-out call's process group is ended (#684, #686)."""
 
 import os
+import signal
+import subprocess
 import sys
 import time
 
@@ -60,3 +62,22 @@ def test_a_group_seen_gone_is_sent_nothing(monkeypatch):
     argv = [sys.executable, "-c", "import time; time.sleep(30)"]
     _timed_out(argv, timeout=0.5)
     assert 9 not in sent and 15 in sent
+
+
+def test_ending_many_groups_kills_only_those_still_there(monkeypatch):
+    gone = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True
+    )
+    sent = []
+    real = os.killpg
+
+    def killpg(pgid, sig):
+        real(pgid, sig)
+        if sig == signal.SIGTERM:
+            gone.wait()  # reaped at once, as its own thread does
+        if sig:
+            sent.append(int(sig))
+
+    monkeypatch.setattr(os, "killpg", killpg)
+    lander.end_groups([gone.pid], grace=5)
+    assert sent == [signal.SIGTERM]

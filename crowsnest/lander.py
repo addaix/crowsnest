@@ -387,7 +387,7 @@ def end_groups(pgids: Sequence[int], *, grace: float = GROUP_GRACE_S) -> None:
     end = time.monotonic() + grace
     while time.monotonic() < end and any(group_alive(p) for p in pgids):
         time.sleep(0.05)
-    for pgid in pgids:
+    for pgid in filter(group_alive, pgids):  # one that is gone may be another's by now
         with contextlib.suppress(OSError):
             os.killpg(pgid, signal.SIGKILL)
 
