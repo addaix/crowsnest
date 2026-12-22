@@ -225,7 +225,9 @@ def test_a_disk_that_was_freed_and_filled_again_is_said_again(tmp_path, monkeypa
 
     def full():
         with monkeypatch.context() as m:
-            m.setattr(os, "replace", lambda *a: (_ for _ in ()).throw(OSError(28, "full")))
+            m.setattr(
+                os, "replace", lambda *a: (_ for _ in ()).throw(OSError(28, "full"))
+            )
             c.tick()
 
     full()
@@ -442,7 +444,11 @@ def test_a_figure_that_stays_unreadable_does_not_hold_the_bias_for_good(tmp_path
     assert [o for o in c.order if "bias" in o] == ["bias True"]
     c.tick(**on)
     c.tick(**on)
-    assert [o for o in c.order if "bias" in o] == ["bias True", "bias False", "bias False"]
+    assert [o for o in c.order if "bias" in o] == [
+        "bias True",
+        "bias False",
+        "bias False",
+    ]
 
 
 @needs_flock

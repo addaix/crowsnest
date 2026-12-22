@@ -3545,7 +3545,9 @@ def oom_pass(
             todo += [k for k in kids.get(pid, ()) if k not in registered]
         server = parent.get(s.pid)
         try:
-            is_tmux = server and _proc_text(proc / str(server) / "comm").startswith("tmux")
+            is_tmux = server and _proc_text(proc / str(server) / "comm").startswith(
+                "tmux"
+            )
         except OSError:
             is_tmux = False
         if is_tmux:
@@ -4042,9 +4044,7 @@ def _restore_biases(
     its descendants at the value journalled (:func:`bias_outside`) and what it left at
     that value (:func:`_orphans_of`), whether it is alive or gone: once its entry is
     dropped, nobody knows that such a process is ours to put back (#691)."""
-    entries = [
-        e for e in _entries(journal, value) if only is None or e[1] in only
-    ]
+    entries = [e for e in _entries(journal, value) if only is None or e[1] in only]
     if not entries:
         return
     # read once for the whole call: a long shortage leaves many entries
@@ -4413,7 +4413,9 @@ def failed(tick: Mapping) -> list[str]:
     ['resources: OSError: x']
     """
     parts = {part: tick.get(part) or {} for part in ("oom", "resources", "pressure")}
-    out = [f"{p}: {parts[p]['error']}" for p in ("oom", "resources") if parts[p].get("error")]
+    out = [
+        f"{p}: {parts[p]['error']}" for p in ("oom", "resources") if parts[p].get("error")
+    ]
     return out + [
         f"{p}: its state cannot be written: {parts[p]['state_error']}"
         for p in ("resources", "pressure")

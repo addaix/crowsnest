@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.443] - 2026-12-22
+
+- The guard goes on when the machine is at its worst ([#776](https://github.com/addaix/crowsnest/pull/776))
+
 ## [0.0.442] - 2026-12-22
 
 - relations: one inbox across machines ([#770](https://github.com/addaix/crowsnest/pull/770))
