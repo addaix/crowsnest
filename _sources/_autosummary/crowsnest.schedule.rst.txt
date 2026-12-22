@@ -10,6 +10,7 @@ crowsnest.schedule
    
       PREFIX
       TIMEOUT
+      RUN_LIMIT
       SCHEDULED_WAIT
       MAX_LIVE
       EX_SKIPPED
@@ -21,13 +22,16 @@ crowsnest.schedule
       add
       blocked
       check_name
+      close_finished
       is_run_of
+      is_stamped
       job_name
       open_runs
       remove
       run_name
       schedule_of
       schedules
+      session_of
       spawn_argv
       target_of
    
