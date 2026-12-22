@@ -4,7 +4,10 @@ Kept apart from ``test_watch.py``, which owns the registry diff on its own.
 """
 
 import json
+import os
+from pathlib import Path
 
+import pytest
 from fixtures import (
     alive,
     assistant,
@@ -306,3 +309,67 @@ def test_two_rotations_between_reads_lose_no_middle_file(tmp_path):
     records, position = tail_events(log, position)
     assert records == [{"n": 1}, {"n": 2}, {"n": 3}]
     assert tail_events(log, position)[0] == []
+
+
+def _rotated(log, record):
+    """``log`` retired and a new one begun with ``record``, as a hook does it."""
+    from crowsnest import hook
+
+    assert hook.rotate(log, max_bytes=1) is not None
+    write_events(log, record)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="an open file cannot be renamed there")
+@pytest.mark.parametrize("when", ["before the open", "after the open"])
+@pytest.mark.parametrize("behind", [False, True])
+def test_a_rotation_in_the_middle_of_a_read_loses_and_repeats_nothing(
+    tmp_path, monkeypatch, when, behind
+):
+    """``behind``: the file the reader remembers was already rotated away once."""
+    log = tmp_path / "events.jsonl"
+    write_events(log, {"n": 0})
+    position = tail_position(log)
+    write_events(log, {"n": 1})
+    if behind:
+        _rotated(log, {"n": 2})
+    real, due = Path.open, [True]
+
+    def opened(self, *args, **kwargs):
+        if self != log or args != ("rb",) or not due:
+            return real(self, *args, **kwargs)
+        due.clear()
+        if when == "before the open":
+            _rotated(log, {"n": 3, "pad": "x" * 50})
+            return real(self, *args, **kwargs)
+        stream = real(self, *args, **kwargs)
+        _rotated(log, {"n": 3, "pad": "x" * 50})
+        return stream
+
+    monkeypatch.setattr(Path, "open", opened)
+    first, position = tail_events(log, position)
+    assert not due
+    write_events(log, {"n": 4})
+    second, _ = tail_events(log, position)
+    assert [r["n"] for r in first + second] == [1, *([2] if behind else []), 3, 4]
+
+
+def test_a_read_between_the_rename_and_the_next_line_keeps_its_place(tmp_path):
+    from crowsnest import hook
+
+    log = tmp_path / "events.jsonl"
+    write_events(log, {"n": 0})
+    position = tail_position(log)
+    write_events(log, {"n": 1})
+    assert hook.rotate(log, max_bytes=1) is not None and not log.exists()
+    first, position = tail_events(log, position)
+    write_events(log, {"n": 2})
+    second, _ = tail_events(log, position)
+    assert [r["n"] for r in first + second] == [1, 2]
+
+
+def test_a_log_that_is_gone_for_good_is_read_from_the_start_when_it_returns(tmp_path):
+    log = tmp_path / "events.jsonl"
+    write_events(log, {"n": 0}, {"n": 1})
+    position = tail_position(log)
+    log.rename(tmp_path / "elsewhere.txt")
+    assert tail_events(log, position) == ([], (-1, 0))
