@@ -148,7 +148,7 @@
     try { if (window.parent !== window) window.parent.postMessage({ type: 'place', hash: location.hash }, location.origin); } catch (e) { /* no parent of ours */ }
   }
   var carry = null; /* what was chosen in a mode that is being left by going back: it stays chosen */
-  /* What each entry of the history holds: its depth (`at`); for a pane (the details, the opened map, Focus, search) `pane`, and the filter it was opened with (`had`); `left`, when the Focus under it was left meanwhile. */
+  /* What each entry of the history holds: its depth (`at`); for a pane (the details, the opened map, Focus, search) `pane`, and the filter it was opened with (`had`); `left`, the Focus under it that was left meanwhile. */
   var here = null; /* that, of the entry shown */
   function depth() { return (here && here.at) || 0; }
   function stamp(more) { here = Object.assign({}, history.state, more); try { history.replaceState(here, ''); } catch (e) { /* a sandboxed frame */ } }
@@ -163,9 +163,9 @@
     if (carry) { S.view = carry.view; S.show = carry.show; S.on = carry.on; S.refs = carry.refs; S.only = carry.only; carry = null; writeHash(); }
     if (kept !== null && kept !== S.only) { S.only = kept; writeHash(); }
     if (closed && !inSessions()) S.only = chosen; /* the Inbox's address does not say it: it waits for the map */
-    if (closed && was.left) {
-      if (S.view === 'focus') { S.view = 'all'; S.focus = ''; writeHash(); }
-      if (here.pane) stamp({ left: true }); /* a Focus may be under this pane too */
+    if (closed && was.left && S.view === 'focus' && S.focus === was.left) { /* that one, not another it was opened over */
+      S.view = 'all'; S.focus = ''; writeHash();
+      if (here.pane) stamp({ left: was.left }); /* it may be under this pane too */
     }
     if (here.pane && was && here.at > was.at) stamp({ had: S.only }); /* gone forward to it: opened anew */
     sheetPushed = over && !!S.sel;
@@ -278,7 +278,7 @@
   function showOnly(c) {
     var around = S.lens === 'map' && S.view === 'focus';
     S.only = c;
-    if (around) { if (S.sel && here && here.pane) stamp({ left: true }); S.view = 'all'; S.focus = ''; writeHash(); render(); $('strip').querySelector('[data-only="' + c + '"]').focus({ preventScroll: true }); return; } /* asked of every session, not of what is around one */
+    if (around) { if (S.sel && here && here.pane) stamp({ left: S.focus }); S.view = 'all'; S.focus = ''; writeHash(); render(); $('strip').querySelector('[data-only="' + c + '"]').focus({ preventScroll: true }); return; } /* asked of every session, not of what is around one */
     writeHash();
     stripMarks();
     if (S.lens === 'board') drawBoard();
