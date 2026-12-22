@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.410] - 2026-12-22
+
+- watch --once: a second session of one name, a rename, and old cursor files ([#738](https://github.com/addaix/crowsnest/pull/738))
+
 ## [0.0.409] - 2026-12-22
 
 - close, reap: name another home's session that is acting on its sessions ([#737](https://github.com/addaix/crowsnest/pull/737))
