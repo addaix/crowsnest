@@ -1,4 +1,4 @@
-> built 2026-12-22 02:19 UTC from 83d5cac (main) · crowsnest 0.0.399. Details: build_info.json
+> built 2026-12-22 02:31 UTC from 18aec79 (main) · crowsnest 0.0.400. Details: build_info.json
 
 # index.html.md
 
@@ -5493,7 +5493,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_840d399b-5b04-4b99-80ef-301fd14c3d75', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1889', 'RUNNER_NAME': 'GitHub Actions 1000027751', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_840d399b-5b04-4b99-80ef-301fd14c3d75', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1987', 'GITHUB_SHA': '83d5cac1539d6901f6a377a2474a1453aec05fc6', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_6fda1cc6-c748-49bf-97b7-e295d8de34f0', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_840d399b-5b04-4b99-80ef-301fd14c3d75', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_840d399b-5b04-4b99-80ef-301fd14c3d75', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '1f0ae408060d46ffb040aee80e96aa5c', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '50951912224', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_840d399b-5b04-4b99-80ef-301fd14c3d75', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'a1742237-031b-83b1-8f2b-15f08c055a9c.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_840d399b-5b04-4b99-80ef-301fd14c3d75', 'GITHUB_WORKFLOW_SHA': '83d5cac1539d6901f6a377a2474a1453aec05fc6', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:15097', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_840d399b-5b04-4b99-80ef-301fd14c3d75', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T02:19:08Z", "package": {"name": "crowsnest", "version": "0.0.399", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "83d5cac1539d6901f6a377a2474a1453aec05fc6", "short_commit": "83d5cac", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/83d5cac1539d6901f6a377a2474a1453aec05fc6", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "83d5cac1539d6901f6a377a2474a1453aec05fc6", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "50951912224", "run_url": "https://github.com/addaix/crowsnest/actions/runs/50951912224", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.399", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 83d5cac1539d6901f6a377a2474a1453aec05fc6\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_096b15bc-5eda-4e8b-bc9c-1c7f82ad6f24', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1904', 'RUNNER_NAME': 'GitHub Actions 1000027837', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_096b15bc-5eda-4e8b-bc9c-1c7f82ad6f24', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1856', 'GITHUB_SHA': '18aec798b3164ee9e2eb378ac4bf6dc0012a7443', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_8c72c8bd-42d2-4427-bc89-42737bfb09b2', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_096b15bc-5eda-4e8b-bc9c-1c7f82ad6f24', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_096b15bc-5eda-4e8b-bc9c-1c7f82ad6f24', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '740093f0f2a248ee9144ea462c3c51c9', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '50953795740', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_096b15bc-5eda-4e8b-bc9c-1c7f82ad6f24', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '4e589bc1-51ee-80c9-bf6c-64daa5a2a616.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_096b15bc-5eda-4e8b-bc9c-1c7f82ad6f24', 'GITHUB_WORKFLOW_SHA': '18aec798b3164ee9e2eb378ac4bf6dc0012a7443', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:17844', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'aws', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_096b15bc-5eda-4e8b-bc9c-1c7f82ad6f24', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T02:31:47Z", "package": {"name": "crowsnest", "version": "0.0.400", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "18aec798b3164ee9e2eb378ac4bf6dc0012a7443", "short_commit": "18aec79", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/18aec798b3164ee9e2eb378ac4bf6dc0012a7443", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "18aec798b3164ee9e2eb378ac4bf6dc0012a7443", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "50953795740", "run_url": "https://github.com/addaix/crowsnest/actions/runs/50953795740", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.400", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 18aec798b3164ee9e2eb378ac4bf6dc0012a7443\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -19937,9 +19937,10 @@ a `/exit` or crowsnest’s SIGTERM removes that file, a kill leaves it. So does 
 its terminal: measured on 2026-12-21 with Claude Code 2.1.353 on Linux, a `tmux
 kill-session` (SIGHUP) removed the file, so closing panes is never a collapse. A kill
 leaves it only until the next session starts: measured the same day, starting a new
-session removed a SIGKILLed session’s file within seconds. So a collapse followed by any
-start (a watchdog bringing the lookout back) reads as clean exits and is missed, never a
-false alarm; the longer a guard is silent, the likelier that is. When the gone
+session removed a SIGKILLed session’s file within seconds. So where the file is gone, the
+kernel’s log is asked for its own record of killing that pid since the session was last
+seen ([`kernel_kills()`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.kernel_kills), Linux, #687); a kill it does not hold (a person’s `kill
+-9`) before any start still reads as a clean exit, never a false alarm. When the gone
 are more than [`COLLAPSE_SHARE`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.COLLAPSE_SHARE) of the sessions seen in the window (at least
 [`COLLAPSE_MIN`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.COLLAPSE_MIN) of those), the tick names the ones not yet told, with their
 `claude --resume` lines, and pushes once. A collapse spread over several ticks still
@@ -19955,10 +19956,12 @@ during the silence is seen at the first tick after it (#668). A live session who
 another process has taken, proven by a different kernel start time (Linux only:
 [`pid_reused()`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.pid_reused)), is not counted live: a dead session’s registry file whose pid
 another `claude` took is not that session alive. Anything short of that proof counts
-it live, as before.
+it live, as before. When the machine started after the lost sessions were last seen
+([`machine_started()`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.machine_started)), the push says so: a restart ended them, not the OOM killer.
 
 Everything is a seam of [`check()`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.check): `state_path`, `homes` (the homes this tick
-read), `left` (whether a session’s registry file was left behind), `closed` (the ids
+read), `left` (whether a session’s registry file was left behind), `killed` (the pids
+the kernel killed since a time), `booted` (when the machine started), `closed` (the ids
 crowsnest closed since a time), `resume_of` (a lost session’s resume line), `notify`
 and `now`.
 
@@ -19969,25 +19972,29 @@ and `now`.
 
 ### Module Attributes
 
-| [`COLLAPSE_SHARE`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.COLLAPSE_SHARE)   | More than this share of the window's sessions gone unexplained is a collapse.                                                                          |
-|-------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`COLLAPSE_MIN`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.COLLAPSE_MIN)     | two of three closing is a person tidying up.                                                                                                           |
-| [`WINDOW_S`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.WINDOW_S)         | How long a session seen is remembered, in seconds; a state older than this, from a guard that did not tick, is a fresh start rather than a comparison. |
-| [`SILENT_LIMIT_S`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.SILENT_LIMIT_S)   | a guard silent this long (ticks skipped in a memory thrash) still sees the sessions it last saw; an older one is a fresh start.                        |
-| [`CLOCK_SLACK_S`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.CLOCK_SLACK_S)    | How far ahead of this tick's clock a saved time may be (a clock set back) and still be kept.                                                           |
-| [`PUSH_NAMES`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.PUSH_NAMES)       | How many lost sessions a push names; the tick's result names them all.                                                                                 |
-| [`PUSH_CHARS`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.PUSH_CHARS)       | ntfy shows about 4 KB.                                                                                                                                 |
+| [`COLLAPSE_SHARE`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.COLLAPSE_SHARE)    | More than this share of the window's sessions gone unexplained is a collapse.                                                                          |
+|--------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`COLLAPSE_MIN`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.COLLAPSE_MIN)      | two of three closing is a person tidying up.                                                                                                           |
+| [`WINDOW_S`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.WINDOW_S)          | How long a session seen is remembered, in seconds; a state older than this, from a guard that did not tick, is a fresh start rather than a comparison. |
+| [`SILENT_LIMIT_S`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.SILENT_LIMIT_S)    | a guard silent this long (ticks skipped in a memory thrash) still sees the sessions it last saw; an older one is a fresh start.                        |
+| [`CLOCK_SLACK_S`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.CLOCK_SLACK_S)     | How far ahead of this tick's clock a saved time may be (a clock set back) and still be kept.                                                           |
+| [`PUSH_NAMES`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.PUSH_NAMES)        | How many lost sessions a push names; the tick's result names them all.                                                                                 |
+| [`PUSH_CHARS`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.PUSH_CHARS)        | ntfy shows about 4 KB.                                                                                                                                 |
+| [`JOURNAL_TIMEOUT_S`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.JOURNAL_TIMEOUT_S) | How long the kernel's log may take to read.                                                                                                            |
 
 ### Functions
 
-| [`check`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.check)(sessions, \*[, homes, state_path, ...])   | Fold this tick's live `sessions` into the window, and say what vanished: `{"seen", "now", "gone"}` and, on a collapse, `lost` (name, id and resume line of each not told before) and `pushed`.                                                                                                                    |
-|--------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`closed_since`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.closed_since)(since, \*[, log_path])             | The ids of the sessions crowsnest closed (`reaped.jsonl`, `result: closed`) at or after `since` (epoch seconds); an unreadable log is none.                                                                                                                                                                       |
-| [`collapse`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.collapse)(window, \*[, share, least])            | The ids to tell about: the window's `gone` sessions not yet `told`, when the gone are more than `share` of the window and the window holds at least `least`; else `[]`.                                                                                                                                           |
-| [`home_of`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.home_of)(row)                                    | The account home a session's record belongs to, from its transcript's path (`<home>/projects/<project>/<id>.jsonl`); `''` when it has none.                                                                                                                                                                       |
-| [`pid_reused`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.pid_reused)(pid, proc_start, \*[, proc])         | Is `pid` *proven* to be another process than the one whose record says it started at `proc_start` (clock ticks since boot, Linux)? Only when the record's start is a tick count and `/proc/<pid>/stat` was read and differs; anything it cannot tell (no `/proc`, another format, an unreadable stat) is `False`. |
-| [`push_body`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.push_body)(lost, \*, gone, seen, since)          | The push: how many vanished in the window, and the resume line of each one not told before (the first [`PUSH_NAMES`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.PUSH_NAMES)), under [`PUSH_CHARS`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.PUSH_CHARS).                                                                            |
-| [`registry_left`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.registry_left)(row)                              | Whether the session's registry file (`<home>/sessions/<pid>.json`) is still there under its id: Claude Code removes it on a clean exit and on SIGTERM, so a file left behind by a dead process is a kill (the OOM killer's, or a crash).                                                                          |
+| [`check`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.check)(sessions, \*[, homes, state_path, ...])   | Fold this tick's live `sessions` into the window, and say what vanished: `{"seen", "now", "gone"}` and, on a collapse, `lost` (name, id and resume line of each not told before), `since` (when the first of the window was last seen), `restarted` (when the machine started again, if that is what ended them) and `pushed`.   |
+|--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`closed_since`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.closed_since)(since, \*[, log_path])             | The ids of the sessions crowsnest closed (`reaped.jsonl`, `result: closed`) at or after `since` (epoch seconds); an unreadable log is none.                                                                                                                                                                                      |
+| [`collapse`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.collapse)(window, \*[, share, least])            | The ids to tell about: the window's `gone` sessions not yet `told`, when the gone are more than `share` of the window and the window holds at least `least`; else `[]`.                                                                                                                                                          |
+| [`home_of`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.home_of)(row)                                    | The account home a session's record belongs to, from its transcript's path (`<home>/projects/<project>/<id>.jsonl`); `''` when it has none.                                                                                                                                                                                      |
+| [`kernel_kills`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.kernel_kills)(since, \*[, run, platform])        | `{pid: when}` for each process the kernel's OOM killer ended since `since` (epoch seconds), its latest kill of that pid; `{}` where there is no such log to read (no systemd journal, no right to it, another system).                                                                                                           |
+| [`machine_started`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.machine_started)(\*[, stat])                     | When this machine started, in epoch seconds; `0.0` where it cannot be told.                                                                                                                                                                                                                                                      |
+| [`pid_reused`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.pid_reused)(pid, proc_start, \*[, proc])         | Is `pid` *proven* to be another process than the one whose record says it started at `proc_start` (clock ticks since boot on Linux, `ps`'s start time on macOS)? Only when both starts were read in the same form and differ; anything it cannot tell (no `/proc`, another format, an unreadable stat) is `False`.               |
+| [`push_body`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.push_body)(lost, \*, gone, seen, since[, ...])   | The push: how many vanished in the window, and the resume line of each one not told before (the first [`PUSH_NAMES`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.PUSH_NAMES)), under [`PUSH_CHARS`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.PUSH_CHARS).                                                                                           |
+| [`registry_left`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.registry_left)(row)                              | Whether the session's registry file (`<home>/sessions/<pid>.json`) is still there under its id: Claude Code removes it on a clean exit and on SIGTERM, so a file left behind by a dead process is a kill (the OOM killer's, or a crash).                                                                                         |
+| [`utc`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.utc)(at)                                         | `at` (epoch seconds) as a person reads it.                                                                                                                                                                                                                                                                                       |
 
 ### crowsnest.vanished.CLOCK_SLACK_S *= 60.0*
 
@@ -20005,6 +20012,10 @@ person tidying up.
 ### crowsnest.vanished.COLLAPSE_SHARE *= 0.5*
 
 More than this share of the window’s sessions gone unexplained is a collapse.
+
+### crowsnest.vanished.JOURNAL_TIMEOUT_S *= 10.0*
+
+How long the kernel’s log may take to read.
 
 ### crowsnest.vanished.PUSH_CHARS *= 3800*
 
@@ -20029,11 +20040,13 @@ crash days ago is not today’s collapse.
 How long a session seen is remembered, in seconds; a state older than this, from a
 guard that did not tick, is a fresh start rather than a comparison.
 
-### crowsnest.vanished.check(sessions, \*, homes=None, state_path=None, left=None, closed=<function closed_since>, resume_of=<function \_resume>, notify=None, now=None, reused=<function pid_reused>)
+### crowsnest.vanished.check(sessions, \*, homes=None, state_path=None, left=None, closed=<function closed_since>, resume_of=<function \_resume>, notify=None, now=None, reused=<function pid_reused>, killed=None, booted=None)
 
 Fold this tick’s live `sessions` into the window, and say what vanished:
 `{"seen", "now", "gone"}` and, on a collapse, `lost` (name, id and resume line of
-each not told before) and `pushed`. `homes` are the homes this tick read: a
+each not told before), `since` (when the first of the window was last seen),
+`restarted` (when the machine started again, if that is what ended them) and
+`pushed`. `homes` are the homes this tick read: a
 remembered session of another home is carried, never counted as gone (`None`:
 every home was read). A state it cannot write is `error`, and then nothing is
 pushed; it never raises past that. `reused(pid, proc_start)` says whether a live
@@ -20091,11 +20104,27 @@ The account home a session’s record belongs to, from its transcript’s path
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+### crowsnest.vanished.kernel_kills(since, \*, run=<function run>, platform=None)
+
+`{pid: when}` for each process the kernel’s OOM killer ended since `since`
+(epoch seconds), its latest kill of that pid; `{}` where there is no such log to
+read (no systemd journal, no right to it, another system).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
+
+### crowsnest.vanished.machine_started(`*`, stat='/proc/stat')
+
+When this machine started, in epoch seconds; `0.0` where it cannot be told.
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float)
+
 ### crowsnest.vanished.pid_reused(pid, proc_start, `*`, proc=PosixPath('/proc'))
 
 Is `pid` *proven* to be another process than the one whose record says it
-started at `proc_start` (clock ticks since boot, Linux)? Only when the record’s
-start is a tick count and `/proc/<pid>/stat` was read and differs; anything it
+started at `proc_start` (clock ticks since boot on Linux, `ps`’s start time on
+macOS)? Only when both starts were read in the same form and differ; anything it
 cannot tell (no `/proc`, another format, an unreadable stat) is `False`. The
 opposite default to `crowsnest.guard.same_process()`, which keeps on doubt: here
 a wrong `True` would raise a collapse alarm (#668’s review).
@@ -20108,10 +20137,11 @@ False
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.vanished.push_body(lost, `*`, gone, seen, since)
+### crowsnest.vanished.push_body(lost, `*`, gone, seen, since, restarted=0.0)
 
 The push: how many vanished in the window, and the resume line of each one not
-told before (the first [`PUSH_NAMES`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.PUSH_NAMES)), under [`PUSH_CHARS`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.PUSH_CHARS).
+told before (the first [`PUSH_NAMES`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.PUSH_NAMES)), under [`PUSH_CHARS`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.PUSH_CHARS). `restarted`:
+when the machine started again, if that is what ended them.
 
 ```pycon
 >>> print(push_body([{'name': 'w1', 'session_id': 'a', 'resume': 'claude --resume a'}],
@@ -20137,6 +20167,18 @@ False
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+### crowsnest.vanished.utc(at)
+
+`at` (epoch seconds) as a person reads it.
+
+```pycon
+>>> utc(0)
+'1970-01-01 00:00 UTC'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/crowsnest.watch.html.md
@@ -20602,7 +20644,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 02:19 UTC** from commit 83d5cac on branch main, for **crowsnest 0.0.399** (from pyproject.toml).
+This documentation was built on **2026-12-22 02:31 UTC** from commit 18aec79 on branch main, for **crowsnest 0.0.400** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -20611,7 +20653,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 83d5cac1539d6901f6a377a2474a1453aec05fc6 |
+| Commit              | 18aec798b3164ee9e2eb378ac4bf6dc0012a7443 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -20622,9 +20664,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/crowsnest                                                              |
-| Run          | 50951912224                                                                   |
+| Run          | 50953795740                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 83d5cac1539d6901f6a377a2474a1453aec05fc6 (in the history of the built commit) |
+| Event commit | 18aec798b3164ee9e2eb378ac4bf6dc0012a7443 (in the history of the built commit) |
 
 ## Tools
 
@@ -20649,13 +20691,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.399, the same as the documented version.
+Latest release: 0.0.400, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 83d5cac1539d6901f6a377a2474a1453aec05fc6
+git checkout 18aec798b3164ee9e2eb378ac4bf6dc0012a7443
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

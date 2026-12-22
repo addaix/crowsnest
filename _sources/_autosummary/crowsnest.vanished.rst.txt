@@ -15,6 +15,7 @@ crowsnest.vanished
       CLOCK_SLACK_S
       PUSH_NAMES
       PUSH_CHARS
+      JOURNAL_TIMEOUT_S
    
    .. rubric:: Functions
 
@@ -24,7 +25,10 @@ crowsnest.vanished
       closed_since
       collapse
       home_of
+      kernel_kills
+      machine_started
       pid_reused
       push_body
       registry_left
+      utc
    
