@@ -101,6 +101,16 @@ def is_run_of(label: str, name: str) -> bool:
     return label.startswith(name) and bool(_RUN.fullmatch(label[len(name) :]))
 
 
+def is_stamped(label: str) -> bool:
+    """Whether a label ends as :func:`run_name` ends one: a run the clock started, never
+    a session a person gave the schedule's own name.
+
+    >>> is_stamped('weekly-review-20261207-0900'), is_stamped('weekly-review')
+    (True, False)
+    """
+    return bool(_RUN.search(label))
+
+
 def _field(session, key: str) -> str:
     if isinstance(session, Mapping):
         return str(session.get(key) or "")
@@ -134,8 +144,9 @@ def session_of(run: Mapping, name: str, spawned: Iterable[Mapping]) -> dict | No
     """The session one whenthen ``run`` of schedule ``name`` started, or ``None``.
 
     Read from the ``spawn`` lines crowsnest writes (``spawned``,
-    :func:`crowsnest.lineage.spawn_records`): the last one named for a run of ``name``
-    while the run was going. A run that started nothing (skipped, refused) has none.
+    :func:`crowsnest.lineage.spawn_records`, oldest first): the last session named for a
+    run of ``name`` and first started while the run was going. An older run revived
+    meanwhile is not it, and a run that started nothing (skipped, refused) has none.
 
     >>> run = {"started_at": "2026-12-07T09:00:00+00:00", "ended_at": "2026-12-07T09:00:40+00:00"}
     >>> line = {"name": "w-20261207-0900", "session_id": "ab1", "at": "2026-12-07T09:00:31+00:00"}
@@ -149,39 +160,40 @@ def session_of(run: Mapping, name: str, spawned: Iterable[Mapping]) -> dict | No
         return None
     # whenthen stops a run at TIMEOUT; both clocks are this machine's, to the second
     ended = _instant(run.get("ended_at")) or began + RUN_LIMIT
-    found = None
+    found, seen = None, set()
     for line in spawned:
         label, at = str(line.get("name") or ""), _instant(line.get("at"))
+        sid = str(line.get("session_id") or "")
+        if not sid or sid in seen:
+            continue
+        seen.add(sid)
         if (
             at
-            and line.get("session_id")
+            and is_stamped(label)
             and is_run_of(label, name)
             and began - _SECOND <= at <= ended + _SECOND
         ):
-            found = {"label": label, "session_id": str(line["session_id"])}
+            found = {"label": label, "session_id": sid}
     return found
 
 
 def close_finished(
-    name: str, sessions: Iterable, *, close: Callable[[list[str]], Mapping]
-) -> list[str]:
-    """Close the idle runs of ``name`` that ``close`` finds finished; the ids it closed.
+    name: str, sessions: Iterable, *, close: Callable[[list[str]], object]
+) -> None:
+    """Have ``close`` close the idle runs of ``name`` that it finds finished.
 
-    ``close`` takes session ids and answers as :func:`crowsnest.tools.close` does. It
-    decides: this only names candidates, by id, since a name can pass to another session.
+    ``close`` takes session ids and decides, as :func:`crowsnest.tools.close` does: this
+    only names candidates, by id, since a name can pass to another session, and only ones
+    a clock started (:func:`is_stamped`). It can take minutes: read the sessions again
+    after it.
     """
     idle = [
         r["session_id"]
         for r in open_runs(name, sessions)
-        if r["status"] == "idle" and "session_id" in r
+        if r["status"] == "idle" and "session_id" in r and is_stamped(r["label"])
     ]
-    if not idle:
-        return []
-    return [
-        str(row.get("session_id") or "")
-        for row in close(idle).get("closed") or []
-        if row.get("result") == "closed"
-    ]
+    if idle:
+        close(idle)
 
 
 def blocked(name: str, sessions: Iterable, *, max_live: int = MAX_LIVE) -> str | None:

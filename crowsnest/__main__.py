@@ -3013,6 +3013,8 @@ def spawn(
             )
     roomy = None if (resume or scheduled) else _box_with_room(cwd=cwd)
 
+    if close_finished and not scheduled:
+        raise ValueError("--close-finished closes a schedule's earlier runs: --scheduled")
     if scheduled:
         from crowsnest import schedule as _schedule
         from crowsnest.account import account_home
@@ -3024,18 +3026,21 @@ def spawn(
         where = account_home(home=home, profile=profile)
         home, profile = (str(where) if where is not None else None), ""
         live = tools.sessions(home=home)
-        if close_finished:
+        # one at work blocks the run whatever is closed: known before anything is
+        why = _schedule.blocked(name, live, max_live=len(live) + 1)
+        if close_finished and not why:
             try:
-                shut = _schedule.close_finished(
+                _schedule.close_finished(
                     name,
                     live,
                     close=lambda ids: tools.close(ids, archivable=True, home=home),
                 )
             except Exception as exc:  # noqa: BLE001 -- tidying never costs the run
-                shut = []
                 print(f"could not close finished runs: {exc}")
-            live = [s for s in live if s.session_id not in shut]
-        why = _schedule.blocked(name, live, max_live=max_live or _schedule.MAX_LIVE)
+            live = tools.sessions(home=home)  # closing takes a while: who is there now
+        why = why or _schedule.blocked(
+            name, live, max_live=max_live or _schedule.MAX_LIVE
+        )
         if why:
             print(f"skipped: {why}")
             raise SystemExit(_schedule.EX_SKIPPED)
@@ -4413,9 +4418,14 @@ def open(session: str, *, home: str | None = None, all_homes: bool = False) -> s
 
 # `--profile` collides with `--prompt` on `p`, and the parser drops the short flag from
 # both rather than guess. `--prompt` is the flag this verb exists for, so it keeps `-p`
-# and `--profile` gets no short form. `_cw` is the parser's documented function-attribute
+# and `--profile` gets no short form; `--cwd` keeps `-c` beside `--close-finished`. `_cw` is the parser's documented function-attribute
 # tier, a plain dict so declaring this costs no import.
-spawn._cw = {"params": {"prompt": {"flags": ["-p", "--prompt"]}}}
+spawn._cw = {
+    "params": {
+        "prompt": {"flags": ["-p", "--prompt"]},
+        "cwd": {"flags": ["-c", "--cwd"]},
+    }
+}
 
 # `--unread` collides with `--unanswered` on `u`; `-u` was `--unanswered`'s first, and
 # callers (the hatchway profiles) pass it, so it keeps it and `--unread` has none.

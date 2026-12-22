@@ -439,10 +439,15 @@ def test_the_listing_names_the_session_the_last_run_started():
         {**line, "name": "weekly-20261207-1000", "session_id": "s-else"},
         {**line, "session_id": ""},
         {**line, "session_id": "s-bad", "at": "not a time"},
+        {**line, "name": "weekly-review", "session_id": "s-by-hand"},
     ]
     sched.history[job] = [run]
     (row,) = schedule.schedules(scheduler=sched, spawned=[*others, line])
     assert row["last_session"] == {"label": line["name"], "session_id": "s-new"}
+    # an older run revived while this one was going is not the one it started
+    revived = {**others[0], "at": "2026-12-07T09:00:41+00:00"}
+    (row,) = schedule.schedules(scheduler=sched, spawned=[*others, line, revived])
+    assert row["last_session"]["session_id"] == "s-new"
 
     sched.history[job] = [{**run, "status": "failed"}]  # skipped: it started nothing
     (row,) = schedule.schedules(scheduler=sched, spawned=others)
@@ -470,11 +475,14 @@ def _runs(*statuses):
 
 def test_a_run_closes_the_finished_ones_first_and_only_when_asked(monkeypatch, tmp_path):
     other = SimpleNamespace(label="else", status="idle", session_id="x")
-    started, _ = _stub_spawn(monkeypatch, [*_runs("idle", "idle"), other])
+    by_hand = SimpleNamespace(label="weekly-review", status="idle", session_id="h")
+    live = [*_runs("idle", "idle"), other, by_hand]
+    started, _ = _stub_spawn(monkeypatch, live)
     asked = []
 
     def close(ids, **kw):
         asked.append((ids, kw))
+        live[:] = [s for s in live if s.session_id not in ("s0", "h")]
         return {"closed": [{"session_id": "s0", "result": "closed"}]}
 
     monkeypatch.setattr(cli.tools, "close", close)
@@ -513,3 +521,46 @@ def test_a_run_at_work_is_never_a_candidate():
         close=lambda ids: asked.append(ids) or {},
     )
     assert asked == []
+
+
+def test_what_is_there_after_the_closing_decides(monkeypatch):
+    live = _runs("idle", "idle")
+    started, _ = _stub_spawn(monkeypatch, live)
+    kw = {"cwd": "/w", "prompt": "go", "scheduled": True, "close_finished": True}
+
+    def close(ids, **_):
+        live[:] = [SimpleNamespace(**{**vars(live[1]), "status": "busy"})]
+        return {"closed": [{"session_id": "s0", "result": "closed"}]}
+
+    monkeypatch.setattr(cli.tools, "close", close)
+    with pytest.raises(SystemExit):  # the other went to work while the first was closed
+        cli.spawn("weekly-review", **kw)
+    assert started == []
+
+    live[:] = _runs("idle", "idle")
+
+    def closes_then_fails(ids, **_):
+        live.clear()
+        raise OSError("disk full")
+
+    monkeypatch.setattr(cli.tools, "close", closes_then_fails)
+    cli.spawn("weekly-review", **kw)
+    assert len(started) == 1
+
+
+def test_nothing_is_closed_for_a_run_that_cannot_start(monkeypatch):
+    _stub_spawn(monkeypatch, _runs("idle", "busy"))
+    monkeypatch.setattr(cli.tools, "close", lambda *a, **k: pytest.fail("closed"))
+    with pytest.raises(SystemExit):
+        cli.spawn("weekly-review", cwd="/w", prompt="go", scheduled=True,
+                  close_finished=True)  # fmt: skip
+
+
+def test_close_finished_is_for_scheduled_runs():
+    with pytest.raises(ValueError, match="--scheduled"):
+        cli.spawn("w", cwd="/w", prompt="go", close_finished=True)
+
+
+def test_spawn_still_takes_c_for_its_folder():
+    got = cli.mk_parser().parse_args(["spawn", "w", "-c", "/srv/me/x"])
+    assert got.cwd == "/srv/me/x"
