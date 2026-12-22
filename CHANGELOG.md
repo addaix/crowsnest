@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.398] - 2026-12-22
+
+- token burn: reviewers' probes and installs stay off /tmp ([#719](https://github.com/addaix/crowsnest/issues/719)) ([#725](https://github.com/addaix/crowsnest/pull/725))
+
 ## [0.0.397] - 2026-12-21
 
 - lander: a deferred gate says so on each PR; a tree that cannot be built says why ([#715](https://github.com/addaix/crowsnest/pull/715))
