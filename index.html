@@ -91,6 +91,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.egress.html">crowsnest.egress</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.find.html">crowsnest.find</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.gatehost.html">crowsnest.gatehost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.gists.html">crowsnest.gists</a></li>
@@ -326,29 +327,30 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="17">crowsnest synopsis NAME [--by ...] one group in five timed lines: what needs you, working, finished, silent
 </span><span data-line="18">crowsnest questions [--unanswered]  what you asked your sessions in the last two weeks, and what each answered
 </span><span data-line="19">crowsnest item ID                   one ask or answer whole, by the id the page's Copy reference gives
-</span><span data-line="20">crowsnest seen|done &lt;session&gt;      you read it / you handled it: until what it asks for changes
-</span><span data-line="21">crowsnest later &lt;session&gt; 1h       put it off: 1h, evening, tomorrow, or change (--plan "next step")
-</span><span data-line="22">crowsnest note|undo &lt;session&gt;      a note to yourself; one step back
-</span><span data-line="23">crowsnest attention export|import  your attention records as JSON, last write wins
-</span><span data-line="24">crowsnest watch                    one line per change, forever (started, exited, idle, busy, waiting, error)
-</span><span data-line="25">crowsnest watch --kinds loud       only what needs you; --mute a,b drops sessions; [watch] in the config sets both
-</span><span data-line="26">crowsnest watch --once             exit 0 after the first tick with a line that passes, resuming from its cursor; --drop/--keep FILE filter lines
-</span><span data-line="27">crowsnest ledger [&lt;session&gt;]       one session's durable page, or all of them with ages
-</span><span data-line="28">crowsnest ledger &lt;s&gt; --link         its page on the [ledgers] mirror; --push sends them now, --stale lists the late
-</span><span data-line="29">crowsnest handoff --out FILE       the page a fresh watcher starts from: asks, sessions and their briefs, the watch filter
-</span><span data-line="30">crowsnest hook &lt;event&gt;             called by your Stop and Notification hooks; reads their JSON on stdin
-</span><span data-line="31">crowsnest digest [--cards]         what you have to do, as Markdown: one card per open issue, with every session waiting on it
-</span><span data-line="32">crowsnest tell &lt;session&gt; --text T  message a live session through its inbox (--expects-reply: you wait on its answer)
-</span><span data-line="33">crowsnest spawn &lt;name&gt; --cwd &lt;dir&gt; start a named session in &lt;dir&gt;, and wait for it to show up
-</span><span data-line="34">                                   (--profile NAME: on another account; --binary PATH: another claude)
-</span><span data-line="35">crowsnest schedule add|ls|rm       start a session on a calendar; standing add|ls|rm: a watch that tells a session on one
-</span><span data-line="36">crowsnest close NAME...            close exactly those sessions, after the reaper's safety checks (--finished: what could be)
-</span><span data-line="37">crowsnest revive-killed            after a reboot, resume the unfinished sessions whose process is gone
-</span><span data-line="38">crowsnest keep NAME --cwd DIR      keep a session (the lookout) running: one tick, for a scheduler
-</span><span data-line="39">crowsnest changeset show|validate  the changes that need each other across repositories, and a test of them together
-</span><span data-line="40">crowsnest open &lt;session&gt;           raise its terminal on the desktop, or say where it runs
-</span><span data-line="41">crowsnest init                     this session's CLAUDE.md, the data directory, the hook lines
-</span><span data-line="42">crowsnest install-skills           link the skills and the scout subagent into ~/.claude
+</span><span data-line="20">crowsnest find WORDS                a session, ask or approval by a name, a word, an id's start, or 2h / 3d (--kind answer: your own questions)
+</span><span data-line="21">crowsnest seen|done &lt;session&gt;      you read it / you handled it: until what it asks for changes
+</span><span data-line="22">crowsnest later &lt;session&gt; 1h       put it off: 1h, evening, tomorrow, or change (--plan "next step")
+</span><span data-line="23">crowsnest note|undo &lt;session&gt;      a note to yourself; one step back
+</span><span data-line="24">crowsnest attention export|import  your attention records as JSON, last write wins
+</span><span data-line="25">crowsnest watch                    one line per change, forever (started, exited, idle, busy, waiting, error)
+</span><span data-line="26">crowsnest watch --kinds loud       only what needs you; --mute a,b drops sessions; [watch] in the config sets both
+</span><span data-line="27">crowsnest watch --once             exit 0 after the first tick with a line that passes, resuming from its cursor; --drop/--keep FILE filter lines
+</span><span data-line="28">crowsnest ledger [&lt;session&gt;]       one session's durable page, or all of them with ages
+</span><span data-line="29">crowsnest ledger &lt;s&gt; --link         its page on the [ledgers] mirror; --push sends them now, --stale lists the late
+</span><span data-line="30">crowsnest handoff --out FILE       the page a fresh watcher starts from: asks, sessions and their briefs, the watch filter
+</span><span data-line="31">crowsnest hook &lt;event&gt;             called by your Stop and Notification hooks; reads their JSON on stdin
+</span><span data-line="32">crowsnest digest [--cards]         what you have to do, as Markdown: one card per open issue, with every session waiting on it
+</span><span data-line="33">crowsnest tell &lt;session&gt; --text T  message a live session through its inbox (--expects-reply: you wait on its answer)
+</span><span data-line="34">crowsnest spawn &lt;name&gt; --cwd &lt;dir&gt; start a named session in &lt;dir&gt;, and wait for it to show up
+</span><span data-line="35">                                   (--profile NAME: on another account; --binary PATH: another claude)
+</span><span data-line="36">crowsnest schedule add|ls|rm       start a session on a calendar; standing add|ls|rm: a watch that tells a session on one
+</span><span data-line="37">crowsnest close NAME...            close exactly those sessions, after the reaper's safety checks (--finished: what could be)
+</span><span data-line="38">crowsnest revive-killed            after a reboot, resume the unfinished sessions whose process is gone
+</span><span data-line="39">crowsnest keep NAME --cwd DIR      keep a session (the lookout) running: one tick, for a scheduler
+</span><span data-line="40">crowsnest changeset show|validate  the changes that need each other across repositories, and a test of them together
+</span><span data-line="41">crowsnest open &lt;session&gt;           raise its terminal on the desktop, or say where it runs
+</span><span data-line="42">crowsnest init                     this session's CLAUDE.md, the data directory, the hook lines
+</span><span data-line="43">crowsnest install-skills           link the skills and the scout subagent into ~/.claude
 </span></pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">open</span></code> is a desktop command – it looks for an iTerm tab or a tmux session and has nothing to raise from a web page. So wherever <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">report</span></code> cannot link a session (no Remote Control, so no claude.ai URL), the page shows the <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">open</span></code> command that reaches it. You paste that into a terminal; the page never brings the terminal to the front for you.</p>
@@ -978,7 +980,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 04:13 UTC from <a href="https://github.com/addaix/crowsnest/commit/9b06dd5a609180f26c1ae1a22f7e9376498b4113">9b06dd5</a> (main) · crowsnest 0.0.412 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 04:24 UTC from <a href="https://github.com/addaix/crowsnest/commit/e3a8700c004ef84b2e800ccef38dd56eddc59cb8">e3a8700</a> (main) · crowsnest 0.0.413 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -1013,7 +1015,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=3a930622"></script>
+      <script src="_static/documentation_options.js?v=9eeb823b"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

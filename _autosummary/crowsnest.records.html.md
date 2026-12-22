@@ -19,7 +19,9 @@ and one per message that waits, or waited, for its owner’s approval. Each is
 - `id` is the item’s own (a session’s node id, an intent’s id), minted where the item
   was made, so a rebuild finds the same record;
 - `text` is what an index reads: the title, then the words;
-- `kind` is `session`, `ask` (a session that waits on its owner) or `approval`;
+- `kind` is `session`, `ask` (a session that waits on its owner) or `approval`,
+  and `answer` (a question the owner asked, with the reply) only when `kinds` names it:
+  its words are the owner’s own;
 - `short_id` is what a person can say or type of the id;
 - `state` is where it stands (`needs_you`, `working`, `exited`…; `pending`,
   `approved`, `declined`, `expired`… for an approval);
@@ -29,7 +31,8 @@ and one per message that waits, or waited, for its owner’s approval. Each is
 
 `state` takes these values: for a session its triage group (`needs_you`, `working`,
 `safe_to_close`, `unclassified`…), or `exited` once it has ended; for an approval
-what became of it (`pending`, `approved`, `declined`, `expired`, `withdrawn`…).
+what became of it (`pending`, `approved`, `declined`, `expired`, `withdrawn`…);
+for an answer `unread`, `read`, `unanswered` or `pending`.
 
 Nothing is asked of a model, and nothing is written. Every text passes the check the
 page’s own text passes ([`crowsnest.live.publishable()`](crowsnest.live.html.md#crowsnest.live.publishable): credential-shaped text is
@@ -79,7 +82,10 @@ The record fields that are filters in an index (`ir`’s `metadata_keys`).
 The address of one item on `page` (the page people open), or `""` without one.
 
 An approval is `<page>/#approvals/<id>` ([`crowsnest.intents.approval_link()`](crowsnest.intents.html.md#crowsnest.intents.approval_link));
-a session, or what it asks, is `<page>/#sel=<node id>`, which opens its details.
+a session, or what it asks, is `<page>/#sel=<node id>`, which opens its details; an
+answer is `<page>/?answer=<id>`. The page takes `?<kind>=<id>` for every kind (an
+approval by its whole id, the others also by its start), and where it holds no such item
+it opens its search on the id.
 
 ```pycon
 >>> item_link("https://x/crowsnest", "session", "session:ab-12")
@@ -88,12 +94,14 @@ a session, or what it asks, is `<page>/#sel=<node id>`, which opens its details.
 ('https://x/crowsnest/#approvals/key-1', '')
 >>> item_link("https://x/crowsnest/#approvals", "session", "session:ab-12")
 'https://x/crowsnest/#sel=session%3Aab-12'
+>>> item_link("https://x/crowsnest", "answer", "0f-1")
+'https://x/crowsnest/?answer=0f-1'
 ```
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.records.records(`*`, page=None, config=None, doc=None, approvals=None, all_homes=True, kinds=None)
+### crowsnest.records.records(`*`, page=None, config=None, doc=None, approvals=None, answers=None, all_homes=True, kinds=None)
 
 One record per session and per approval, for a retrieval index (see the module).
 
@@ -102,8 +110,10 @@ One record per session and per approval, for a retrieval index (see the module).
 (default: `crowsnest.tools.relations()` of every home, read now); `approvals`
 are the messages with an approval record (default: the courier’s own copy of the
 store on this machine, [`crowsnest.intents.approvals()`](crowsnest.intents.html.md#crowsnest.intents.approvals)). `kinds` keeps only
-records of those kinds (`session`, `ask`, `approval`); asked for approvals
-alone, the sessions are not read at all, which is the slow part.
+records of those kinds (`session`, `ask`, `approval`, `answer`); asked for
+approvals alone, the sessions are not read at all, which is the slow part. Answers come
+only when `kinds` names them (`answers`: rows of `crowsnest.tools.questions()`
+with their `item` id, default read now).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]

@@ -32,6 +32,7 @@
 - [crowsnest.egress](_autosummary/crowsnest.egress.html.md): The page’s sanitiser, made safe against text that an earlier clip has already cut (#83).
 - [crowsnest.envelope_cache](_autosummary/crowsnest.envelope_cache.html.md): A cached openloops envelope: asked for at most once per every, read by the page.
 - [crowsnest.eventlog](_autosummary/crowsnest.eventlog.html.md): The event log: one append-only plain file that says what happened across the fleet.
+- [crowsnest.find](_autosummary/crowsnest.find.html.md): Find one item by what one remembers of it: a word, a name, an id’s start, a day (#332).
 - [crowsnest.gatehost](_autosummary/crowsnest.gatehost.html.md): What a gate run needs of the machine, and whether the machine is what failed it (#717).
 - [crowsnest.ghclaims](_autosummary/crowsnest.ghclaims.html.md): A session says on GitHub which issue or PR it is working on (ADR 0002).
 - [crowsnest.gists](_autosummary/crowsnest.gists.html.md): Gists for Your questions (#129): each question in a few words, and the answer it got.
@@ -96,7 +97,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 04:13 UTC from commit 9b06dd5 on branch main, for crowsne...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 04:24 UTC from commit e3a8700 on branch main, for crowsne...
 
 ## Optional
 

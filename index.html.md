@@ -73,6 +73,7 @@ crowsnest groups [--by project]    every session under a theme ([themes] in the 
 crowsnest synopsis NAME [--by ...] one group in five timed lines: what needs you, working, finished, silent
 crowsnest questions [--unanswered]  what you asked your sessions in the last two weeks, and what each answered
 crowsnest item ID                   one ask or answer whole, by the id the page's Copy reference gives
+crowsnest find WORDS                a session, ask or approval by a name, a word, an id's start, or 2h / 3d (--kind answer: your own questions)
 crowsnest seen|done <session>      you read it / you handled it: until what it asks for changes
 crowsnest later <session> 1h       put it off: 1h, evening, tomorrow, or change (--plan "next step")
 crowsnest note|undo <session>      a note to yourself; one step back

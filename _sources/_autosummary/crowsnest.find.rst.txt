@@ -1,0 +1,14 @@
+crowsnest.find
+==============
+
+.. automodule:: crowsnest.find
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      asks
+      find
+      parse_query
+   
