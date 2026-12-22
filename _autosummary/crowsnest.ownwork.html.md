@@ -17,7 +17,9 @@ Then, per checkout it touched ([`own_unlanded()`](#crowsnest.ownwork.own_unlande
 * an **uncommitted change** counts when its path is one the session’s edits wrote, one a
   *writing* shell command names (resolved against the folder it ran in: `sed -i`, a
   redirect, `git add`, `mv`…), or one that changed while a writing command that ran in or
-  named a folder holding it was running (a script, a formatter, `git stash pop`); a
+  named a folder holding it was running (a script, a formatter, `git stash pop`), a
+  command nothing is known of included (`./gen.sh`, `may_write()`) but only to its
+  own result; an untracked or added file, moved or unpacked here, counts by its later ctime too; a
   tracked file modified in place that only its edit tools wrote counts only when the
   file’s `git diff HEAD` holds a line they added or removed (#641: a shared file keeps
   other sessions’ lines after this one’s landed);
@@ -28,6 +30,8 @@ Then, per checkout it touched ([`own_unlanded()`](#crowsnest.ownwork.own_unlande
   main checkout (shared, left on its last user’s branch) only when the session named the
   branch or made commits or edits there; on a default branch, the same, so commits on
   `main` it never pushed keep it;
+* **commits left on a default branch** checked out nowhere it touched count when no remote
+  has them and one was made while a commit-making command of its own ran;
 * a **gone worktree** counts only when the session worked there and its HEAD is not
   landed (pruning would lose the commits); any other is what `git worktree prune` drops;
 * an **operation in progress** (merge, rebase…) counts in any worktree it touched;
@@ -45,7 +49,8 @@ and so does an unquoted heredoc’s body or an `echo` that runs `$(...)` or back
 `git branch -v` lists only when no name follows it. A line whose one write is a
 redirect writes only its target when the rest is a read or text and runs nothing inside
 it; any other writer keeps its whole scope. A command’s window for unnamed changes ends
-at the next call and, unless it ran in the background or left a job running (a lone
+at the next call (or its own result, when that came later: calls made side by side start
+together) and, unless it ran in the background or left a job running (a lone
 `&` anywhere, `nohup`, …), never runs past `LAST_WINDOW`. A stash log that
 cannot be read keeps (reftable included), and so does a stash pushed after a `cd` or
 `-C` whose folder cannot be read.
@@ -119,6 +124,11 @@ branches it wrote *about*. A heredoc fed to a shell or an interpreter (`bash
 * **Type:**
   [`acting_text`](#crowsnest.ownwork.OwnWork.acting_text) without the text the session wrote into files (#663)
 
+#### *property* branches_made *: [frozenset](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+The names its commands gave a new branch (`git switch -c X`, `git push origin
+HEAD:X`), which may be gone here since: merged, and deleted.
+
 #### by_tools_only(path, `*`, root)
 
 Its edit tools wrote `path` and no writing shell command could have
@@ -126,6 +136,16 @@ Its edit tools wrote `path` and no writing shell command could have
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### commit_on(repo, branch, `*`, roots, run)
+
+The newest commit of the local `branch` that no remote holds and that was made
+while a commit-making command of its own, one that ran in or named a path in one
+of `roots`, was running; `""` for none. A shared checkout’s `main` keeps
+other sessions’ commits too.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 #### committed_in(worktree)
 
@@ -203,6 +223,16 @@ Did the session run in, edit in, or name this worktree?
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+#### reached_dirs(is_dir)
+
+The folders its commands ran in, a `cd` followed, and the folder of every
+path they name against the folder they ran in. `is_dir` is asked first of the
+folder a word would start in: nearly every word is no path, and resolving each
+one costs more than all the rest of the check.
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
 #### stashed()
 
 Whether the session pushed a stash.
@@ -240,7 +270,7 @@ Did its edits, or a writing command, name a path at or below one of
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-#### wrote(path, `*`, root, tools=True)
+#### wrote(path, `*`, root, tools=True, came=False)
 
 Did the session write `path` (absolute, real), in a checkout at `root`?
 
@@ -250,6 +280,9 @@ holding it and the path changed while that command ran (a script, a formatter, a
 `git stash pop`). A path that no longer exists counts under such a folder.
 `tools=False` asks only of the shell, and whether it may have changed what the
 path *holds*: staging and committing a file its edit tools wrote does not.
+`came`: git has the path as untracked or added. A file moved, copied or unpacked
+here keeps its old mtime, and its later ctime says when it came; on a file that
+was there, a later ctime may be a `chmod`.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
@@ -259,7 +292,7 @@ path *holds*: staging and committing a file its edit tools wrote does not.
 Tools whose `file_path` is read, never written. Any other tool’s counts as a write,
 which errs toward keeping a session.
 
-### crowsnest.ownwork.WRITE_VERB *= re.compile('\\\\bsed\\\\b(?:(?!\\\\bsed\\\\b)[^\\\\n])\*?\\\\s-i|\\\\bperl\\\\s+-[a-z]\*i|(?<![<>&\\\\d])>{1,2}\\\\s\*[^\\\\s&>]|\\\\btee\\\\b|\\\\bgit\\\\b(?:(?!\\\\bgit\\\\b)[^\\\\n;&|])\*?\\\\b(?:add|mv|rm|apply|am|commit|checkout|restore|reset|stash)*
+### crowsnest.ownwork.WRITE_VERB *= re.compile('\\\\bsed\\\\b(?:(?!\\\\bsed\\\\b)[^\\\\n])\*?\\\\s(?:-i|--in-place)|\\\\bperl\\\\b(?:(?!\\\\bperl\\\\b)[^\\\\n])\*?\\\\s-[a-z]\*i|\\\\b(?:truncate|sponge)\\\\s|\\\\bdd\\\\b(?:(?!\\\\bdd\\\\b)[^\\\\n;&|])\*?\\\\sof=|(?<![<>&\\\\d])>{1,2}\\\\s\*[^\\\\s)*
 
 What a shell command line that may write files holds. A read (`cat`, `rg`, `sed
 -n`) attributes nothing. Broad on purpose: a write is attributed only to paths the

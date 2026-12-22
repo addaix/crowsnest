@@ -641,7 +641,7 @@ data-aria-dark="Switch to auto color mode">
 <li><p>it is not protected, not the caller, and not the parent of a live session;</p></li>
 <li><p>it is idle (not busy, waiting or running a shell), and has been for <code class="docutils literal notranslate"><span class="pre">idle_hours</span></code>;</p></li>
 <li><p>its ledger says it is done (triage’s <em>safe to close</em>);</p></li>
-<li><p>nothing it touched is unlanded. That means no uncommitted or untracked change, no merge or rebase in progress, and no commit, branch or stash of its own that is not merged into a remote’s default branch (pushed is not landed). It looks in every checkout the session or its subagents named, by <code class="docutils literal notranslate"><span class="pre">cwd</span></code>, by an edit’s path or by an absolute path in a shell command, and in any other worktree of those repositories that moved during the session;</p></li>
+<li><p>nothing it touched is unlanded. That means no uncommitted or untracked change, no merge or rebase in progress, and no commit, branch or stash of its own that is not merged into a remote’s default branch (pushed is not landed). It looks in every checkout the session or its subagents named, by <code class="docutils literal notranslate"><span class="pre">cwd</span></code>, by an edit’s path or by a path in a shell command (a relative one read from the folder the command ran in), and in any other worktree of those repositories that moved during the session;</p></li>
 <li><p>its ledger’s all-clear is newer than the last thing it was asked.</p></li>
 </ul>
 </li>
@@ -1016,7 +1016,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 15:15 UTC from <a href="https://github.com/addaix/crowsnest/commit/d73001f5c7f6b4932f48ef3905d6dd265017d163">d73001f</a> (main) · crowsnest 0.0.444 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 15:48 UTC from <a href="https://github.com/addaix/crowsnest/commit/5583d1eaf599a1f457e563c81d6de51fa0276528">5583d1e</a> (main) · crowsnest 0.0.446 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -1051,7 +1051,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=79e385e3"></script>
+      <script src="_static/documentation_options.js?v=ea638b90"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
