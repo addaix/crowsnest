@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.450] - 2026-12-22
+
+- Leaving one Focus on the relations page leaves no other ([#790](https://github.com/addaix/crowsnest/pull/790))
+
 ## [0.0.449] - 2026-12-22
 
 - The sessions' counts as one strip, each part a filter ([#220](https://github.com/addaix/crowsnest/issues/220), part) ([#786](https://github.com/addaix/crowsnest/pull/786))
