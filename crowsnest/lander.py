@@ -252,6 +252,57 @@ def handed_repos(
 # --------------------------------------------------------------------------- the forge
 
 
+class Unanswered(LanderError):
+    """A forge call that got no answer about what it asked: the network, a timeout, the
+    forge's own trouble (5xx), or this machine's credentials (401, 403, 429). It says
+    nothing about a change, and its words are this machine's, never a comment's."""
+
+
+def _forge_said(text: str) -> tuple[str, str]:
+    """The forge's words and its status in what a failed ``gh`` printed, on one line;
+    the status is ``""`` when the forge answered nothing.
+
+    >>> _forge_said("gh api failed: gh: Not mergeable (HTTP 405)")
+    ('Not mergeable (HTTP 405)', '405')
+    >>> _forge_said("gh: Rules broken\\n\\nCheck ci is expected.\\n\\n (HTTP 405)")
+    ('Rules broken Check ci is expected. (HTTP 405)', '405')
+    >>> _forge_said("gh: Not Found (HTTP 404)\\ngh: This needs the `workflow` scope.")
+    ('Not Found (HTTP 404)', '404')
+    >>> _forge_said("error connecting to api.github.com")
+    ('error connecting to api.github.com', '')
+    """
+    _, after, words = text.partition("gh: ")
+    words = words if after else text
+    lines = [words] if after else text.splitlines()  # its words may take several lines
+    for said in lines:
+        if found := re.search(r"^.*?\(HTTP (\d{3})\)", said, re.DOTALL):
+            return " ".join(found[0].split()), found[1]
+    return " ".join(words.split()), ""
+
+
+def _unanswered(argv: Sequence[str], said: str) -> bool:
+    """Whether a failed ``argv`` that printed ``said`` is :class:`Unanswered`.
+
+    >>> _unanswered(["gh", "api"], "gh: Pull Request is not mergeable (HTTP 405)")
+    False
+    >>> _unanswered(["gh", "api"], "error connecting to api.github.com")
+    True
+    """
+    if argv[0] != "gh":
+        return False
+    status = _forge_said(said)[1]
+    return not status or status[0] == "5" or status in ("401", "403", "429")
+
+
+def _forge_words(message: str) -> str:
+    """The forge's own words in a :class:`LanderError`'s ``message``, fit for a comment.
+
+    >>> _forge_words("gh api -X PUT failed: gh: Not mergeable (HTTP 405)")
+    'Not mergeable (HTTP 405)'
+    """
+    return _forge_said(message)[0]
+
+
 def _run(argv: Sequence[str], *, cwd: str | None = None, input: str | None = None) -> str:
     """stdout of ``argv``; :class:`LanderError` with its stderr when it fails."""
     try:
@@ -265,11 +316,11 @@ def _run(argv: Sequence[str], *, cwd: str | None = None, input: str | None = Non
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise LanderError(f"{argv[0]}: {exc}") from exc
+        raise Unanswered(f"{argv[0]}: {exc}") from exc
     if done.returncode:
-        raise LanderError(
-            f"{' '.join(argv[:4])} failed: {(done.stderr or done.stdout).strip()[:400]}"
-        )
+        said = (done.stderr or done.stdout).strip()
+        kind = Unanswered if _unanswered(argv, said) else LanderError
+        raise kind(f"{' '.join(argv[:4])} failed: {said[:400]}")
     return done.stdout
 
 
@@ -1391,6 +1442,7 @@ def hand_off(
     session: Mapping | None = None,
     host: str | None = None,
     now: datetime | None = None,
+    tell: Callable | None = None,
 ) -> dict:
     """Hand PR ``number`` of ``repo`` to the lander; ``{"queued", "why", ...}``.
 
@@ -1398,9 +1450,14 @@ def hand_off(
     no lander ticking, the PR is not open, it is a draft, or a ``Depends-On`` line in its
     description cannot be read (:func:`unreadable_depends`, #675: the tick would only send
     it back, hours later, with the same words). Handing off twice is harmless: the label
-    is already there and the marker is rewritten.
+    is already there and the marker is rewritten. A PR already in the queue whose line went
+    bad since is sent back (:func:`send_back`: a comment on it, and ``tell``, default
+    :func:`_tell_session`, to the session that handed it off, unless that is this one).
     """
+    from crowsnest.lineage import current_session
+
     forge = forge or GhForge(repo)
+    session = current_session() if session is None else session
     out = {"repo": repo, "number": number, "queued": False}
     ok, why = accepting(repo, forge=forge, now=now)
     if not ok:
@@ -1421,17 +1478,29 @@ def hand_off(
         }:
             # handed off before the line went bad: the tick would send it back hours
             # later, which is what this refusal is for
-            forge.remove_label(number, LABEL)
+            out["sent_back"] = _send_back_unreadable(
+                forge, pr, unreadable, session=session, tell=tell, repo=repo
+            )
         out["why"] = (
             f"#{number}'s description has a Depends-On line the lander cannot read: "
             f"{unreadable}. Fix the line (gh pr edit {number} -R {repo} --body-file ...) "
-            "and hand it off again."
+            "and hand it off again. (Read with this machine's mergeset; the lander's may "
+            "be another version.)"
         )
+        sent = out.get("sent_back") or {}
+        if sent.get("error"):
+            out["why"] += (
+                f" It is still in the queue: its `{LABEL}` label could not be removed "
+                f"({sent['error']})."
+            )
+        elif sent:
+            out["why"] += " It was taken out of the queue"
+            out["why"] += (
+                f", but the comment saying so failed ({sent['comment_error']})."
+                if sent.get("comment_error")
+                else ", with a comment on it."
+            )
         return out
-    if session is None:
-        from crowsnest.lineage import current_session
-
-        session = current_session()
     forge.add_label(number, LABEL)
     forge.comment(
         number,
@@ -1445,6 +1514,27 @@ def hand_off(
         "(and here, when this session is alive): Landed, or Sent back with the reason."
     )
     return out
+
+
+def _send_back_unreadable(
+    forge, pr: Mapping, unreadable: str, *, session: Mapping, tell, repo: str
+) -> dict:
+    """Send a queued PR back for its ``Depends-On`` line (#683); :func:`send_back`'s
+    answer. The session handing it off again reads the refusal, so it is not told too."""
+    change = Queued(dict(pr))
+    # without the marker, the comment still says it
+    with contextlib.suppress(LanderError, ValueError):
+        change.handoff = parse_handoff(forge.comments(change.number))
+    if tell is None:
+        import functools
+
+        mine = str((session or {}).get("session_id") or "")
+        tell = functools.partial(_tell_session, exclude=mine)
+    why = (
+        f"its description has a Depends-On line the lander cannot read: {unreadable}. "
+        "Fix the line and hand it off again."
+    )
+    return send_back(forge, change, why, tell=tell, repo=repo)
 
 
 def unreadable_depends(body: str, *, repo: str) -> str:
@@ -1670,6 +1760,9 @@ def failure_line(tail: str) -> str:
 #: was modified" for a moment after a merge moved it).
 SQUASH_RETRIES = 2
 SQUASH_RETRY_S = 5.0
+#: How many ticks in a row a change's merge may go without an answer from the forge
+#: before the change is sent back, so the ones behind it land.
+MERGE_TICKS = 3
 
 
 def land_in_order(
@@ -1696,14 +1789,16 @@ def land_in_order(
     A stack's child the forge refuses right after its parent landed in this run is
     tried :data:`SQUASH_RETRIES` more times, :data:`SQUASH_RETRY_S` apart, and then
     ``held`` (``{id: message}``), never ``refused``: the forge may only be catching up
-    with the moved base, and the next tick lands it (#649). After every refusal it reads
+    with the moved base, and the next tick lands it (#649). So is any change whose merge
+    the forge did not answer (:class:`Unanswered`). After every such refusal it reads
     the default branch and the change again: one that a timed-out try merged counts as
     landed, and a base that moved otherwise, or cannot be read, holds it at once.
 
     Returns ``{"landed": [(id, sha)], "halted": str, "refused": {id: message},
-    "unreproducible": id, "moved_to": sha}`` (``unreproducible`` only when nothing was
-    merged because the squash sequence would not give the validated tree, ``moved_to``
-    only when it stopped because the default branch had moved there); it never raises
+    "unreproducible": id, "moved_to": sha, "unread": True}`` (``unreproducible`` only
+    when nothing was merged because the squash sequence would not give the validated
+    tree, ``moved_to`` only when it stopped because the default branch had moved there,
+    ``unread`` only when it or the change could not be read); it never raises
     once a merge may have happened, so the caller always replies for what landed.
     """
     if landing not in LANDINGS:
@@ -1777,7 +1872,8 @@ def land_in_order(
         # a stack's child, right after its parent's squash moved the base: GitHub
         # often answers "Base branch was modified" for a moment (#649's review)
         after_parent = member.base in landed_branches
-        for attempt in range(SQUASH_RETRIES + 1 if after_parent else 1):
+        lost = False  # a try whose answer never came may still merge it
+        for attempt in range(SQUASH_RETRIES + 1):
             try:
                 forge.squash(
                     member.number,
@@ -1787,21 +1883,28 @@ def land_in_order(
                 )
                 break
             except LanderError as exc:
-                if not after_parent:
+                answered = not isinstance(exc, Unanswered)
+                lost = lost or not answered
+                if after_parent or lost:
+                    sleep(SQUASH_RETRY_S)
+                    again = _after_refusal(member, tree)
+                else:
+                    again = ""
+                if again == "merged":
+                    break  # a try did merge it: checked below as landed
+                if answered and not after_parent and not again and not lost:
                     result["refused"][member.id] = str(exc)
                     result["halted"] = f"the forge refused to merge {member.id}"
                     return result
-                sleep(SQUASH_RETRY_S)
-                again = _after_refusal(member, tree)
-                if again == "merged":
-                    break  # a try did merge it: checked below as landed
                 if not again and attempt < SQUASH_RETRIES:
                     continue
-                # its parent is in: it waits for the next tick, never sent back on a
-                # refusal that may be the forge catching up, and never squashed onto a
-                # base nobody validated
+                # its parent is in, or the forge never answered: it waits for the next
+                # tick, never sent back on a refusal that may be the forge catching up or
+                # that says nothing of it (after a lost try, that one may still be
+                # merging it), and never squashed onto a base nobody validated
                 result["held"] = {member.id: str(exc)}
                 if again == "unreadable":
+                    result["unread"] = True
                     result["halted"] = (
                         f"{member.id} or the default branch could not be read again "
                         "after the forge refused it: stopped landing"
@@ -1876,6 +1979,22 @@ def _build_failure(made) -> str:
     return "an unexpected git failure"
 
 
+def _exception_text(exc: BaseException) -> str:
+    """An exception for this machine's own records, never for a public comment."""
+    return f"{type(exc).__name__}: {exc}"
+
+
+def _exception_kind(exc: BaseException) -> str:
+    """An exception fit for a public comment: its type, or the lander's own words.
+
+    >>> _exception_kind(OSError("/srv/x: no space left"))
+    'OSError'
+    >>> _exception_kind(GateDeferred("the load rose to 9 during the tick", "the load"))
+    'the load rose to 9 during the tick'
+    """
+    return exc.why if isinstance(exc, GateDeferred) else type(exc).__name__
+
+
 def rebased_tree(
     checkout: str,
     *,
@@ -1884,6 +2003,7 @@ def rebased_tree(
     heads: Sequence[tuple[str, str]],
     validate: Callable,
     worktree: str | None = None,
+    note: Callable[[str], None] | None = None,
 ) -> tuple[str, str]:
     """The tree of the batch ``heads`` rebased from ``old`` onto ``new``, checked once by
     ``validate``: ``(tree, "")``, or ``("", why)`` when it cannot be landed this run.
@@ -1893,7 +2013,11 @@ def rebased_tree(
     break what the batch relies on in ways its own files do not show), the batch must
     still merge cleanly, and the gate must pass on the result. Anything else, the batch
     stays queued for the next tick, which validates it from the start.
+
+    ``why`` is posted on the pull request, so it names a failure's kind only (#716): its
+    own words, which can name this machine's folders, go to ``note``.
     """
+    note = note or (lambda _text: None)
     from mergeset.gitops import (
         changed_files,
         is_ancestor,
@@ -1926,13 +2050,17 @@ def rebased_tree(
             if tree_dir is None:
                 # say what failed (#607), by kind only: mergeset's detail holds
                 # local paths, and this reason is posted on the PR
+                note(str(getattr(made, "detail", "") or ""))
                 return "", (
                     "its merged tree could not be built on the new default branch "
                     f"({_build_failure(made)})"
                 )
             outcome = validate(tree_dir)
     except Exception as exc:  # noqa: BLE001 -- nothing has landed: say so, never raise
-        return "", f"its gate could not be run on the new default branch ({exc})"
+        note(_exception_text(exc))
+        return "", (
+            f"its gate could not be run on the new default branch ({_exception_kind(exc)})"
+        )
     if not getattr(outcome, "ok", False):
         return "", "its gate fails on the new default branch"
     return tree_of(checkout, after.commit), ""
@@ -2041,10 +2169,11 @@ def _default_depends(repo: str, number: int, body: str):
 
 
 def _tell_session(
-    handoff: Mapping, text: str, *, repo: str = "", branch: str = ""
+    handoff: Mapping, text: str, *, repo: str = "", branch: str = "", exclude: str = ""
 ) -> str:
     """Tell the session that handed a change off, when it is alive on this machine and
-    takes messages; ``'told'`` or why not. Never raises."""
+    takes messages; ``'told'`` or why not. Never raises. ``exclude`` is a session id not
+    to tell: the one that is asking, and reads the answer itself."""
     try:
         from crowsnest.conflictwarn import _accepts
         from crowsnest.guard import _local_sessions
@@ -2055,6 +2184,10 @@ def _tell_session(
             return f"handed off on {handoff['host']}"
         sessions = _local_sessions(home=None, config=None, is_alive=pid_alive)
         wanted = handoff.get("session")
+        if exclude:
+            if wanted == exclude:
+                return "it is the session asking"
+            sessions = [s for s in sessions if s.session_id != exclude]
         match = [s for s in sessions if wanted and s.session_id == wanted]
         if not match and repo and branch:
             from crowsnest.conflictwarn import owners
@@ -2832,6 +2965,15 @@ def _tick_locked(
     return finish("landed" if landed_ids else "idle")
 
 
+def _reads_merged(forge, change_id: str) -> bool:
+    """Whether the forge shows the change as merged now; ``False`` when it cannot be read."""
+    try:
+        state = forge.pr(int(change_id.lstrip("#"))).get("state")
+    except Exception:  # noqa: BLE001 -- unknown: said as if it were not
+        return False
+    return str(state or "").upper() == "MERGED"
+
+
 def _land(
     repo,
     plan,
@@ -2944,6 +3086,7 @@ def _land(
         moved_to = outcome.get("moved_to")
         if not moved_to or outcome["landed"] or outcome["refused"]:
             break
+        details: list[str] = []
         # Nothing has landed in this loop, so a failure here may stop it but never
         # raise: the run is logged and every change keeps its place.
         try:
@@ -2962,9 +3105,15 @@ def _land(
                 heads=heads,
                 validate=counted,
                 worktree=worktree,
+                note=details.append,
             )
         except Exception as exc:  # noqa: BLE001 -- see above
-            tree, requeue_why = "", f"it could not be checked again ({exc})"
+            details.append(_exception_text(exc))
+            tree = ""
+            requeue_why = f"it could not be checked again ({_exception_kind(exc)})"
+        if details:
+            # what the comment leaves out, kept in runs.jsonl and the tick's result
+            run["requeue_detail"] = result["requeue_detail"] = "; ".join(details)
         if not tree:
             break
         run["rebased"] = [*run.get("rebased", []), moved_to]
@@ -3029,23 +3178,48 @@ def _land(
         result["sent_back"].append(
             send_back(forge, by_id[odd], why, tell=tell, repo=repo)
         )
+    refused = {
+        i: f"the forge refused to merge it: {_forge_words(message)}"
+        for i, message in outcome["refused"].items()
+    }
+    # a merge the forge keeps not answering must not hold the queue behind it for good
+    known = _read_state(folder).get("unmerged")
+    known = known if isinstance(known, dict) else {}
+    tries = {i: t for i, t in known.items() if isinstance(t, dict)}
+    counted_now = not (outcome.get("moved_to") or outcome.get("unread"))
     for change_id, message in (outcome.get("held") or {}).items():
+        head, last = by_id[change_id].head, tries.get(change_id, {})
+        so_far = last.get("count") if last.get("head") == head else 0
+        count = (so_far if isinstance(so_far, int) else 0) + counted_now
+        if count >= MERGE_TICKS and not _reads_merged(forge, change_id):
+            words, status = _forge_said(message)
+            said = f"; it said: {words}" if status else ""
+            refused[change_id] = (
+                f"the forge did not merge it in {count} ticks of the lander{said}. "
+                "Look at the pull request, then hand it off again."
+            )
+            continue
+        tries[change_id] = {"head": head, "count": count}
         result["held"].append(
             {
                 "id": change_id,
-                "why": "the forge refused it right after the change it is stacked on "
-                f"landed ({message}); it stays queued for the next tick",
+                "why": f"the forge did not merge it, for no reason of its own ({message}); "
+                "it stays queued for the next tick",
             }
         )
-    for change_id, message in outcome["refused"].items():
+    kept = {
+        i: t
+        for i, t in tries.items()
+        if i in by_id and i not in refused and i not in landed_ids
+    }
+    if kept != known:
+        try:
+            _update_state(folder, unmerged=kept)
+        except OSError as exc:  # a landing may have happened above
+            result["unmerged_error"] = str(exc)
+    for change_id, why in refused.items():
         result["sent_back"].append(
-            send_back(
-                forge,
-                by_id[change_id],
-                f"the forge refused to merge it: {message}",
-                tell=tell,
-                repo=repo,
-            )
+            send_back(forge, by_id[change_id], why, tell=tell, repo=repo)
         )
     # after every Landed reply: a failure here must never cost one (#592 round 3)
     try:
@@ -3063,10 +3237,14 @@ def _land(
             # is said again
             said = "{head}!" if why == CONFLICTS_NOW else "{head}"
             for member in members:
-                if member.id in landed_ids or member.id in outcome["refused"]:
+                if member.id in landed_ids or member.id in refused:
                     continue
                 if told.get(member.id) == said.format(head=member.head):
                     continue  # said once for this head: a busy branch must not pile them up
+                if member.id in (outcome.get("held") or {}) and _reads_merged(
+                    forge, member.id
+                ):
+                    continue  # its merge went through after all, under another push
                 then = (
                     "The next tick will likely send it back: merge the default branch in "
                     "and hand it off again."

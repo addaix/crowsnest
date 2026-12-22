@@ -318,9 +318,82 @@ def test_hand_off_refuses_a_depends_on_line_the_tick_could_not_read(world):
     assert lander.hand_off(1, "o/app", forge=forge, session={})["queued"]
     # handed off, then the line went bad: handing off again takes it out of the queue
     forge.prs[1]["body"] = body
-    out = lander.hand_off(1, "o/app", forge=forge, session={})
+    out = lander.hand_off(1, "o/app", forge=forge, session={}, tell=told_list()[1])
     assert not out["queued"] and "-R o/app" in out["why"]
     assert forge.labels[1] == set()
+
+
+def test_a_queued_pr_whose_line_went_bad_is_sent_back_with_a_reply(world):
+    """#683: a comment on it, and its session told."""
+    pytest.importorskip("mergeset")
+    forge = FakeForge(world)
+    body = "Depends-On: #12 (stacked: the other branch is merged in)\n"
+    head = world.branch("f1", {"a.txt": "one\n"})
+    forge.add_pr(1, "f1", head, body=body, handed="2026-12-03T10:01:00+00:00")
+    heard, tell = told_list()
+    out = lander.hand_off(1, "o/app", forge=forge, session={}, tell=tell)
+    assert not out["queued"] and forge.labels[1] == set()
+    assert "Sent back" in forge.said(1) and "(stacked" in forge.said(1)
+    assert [who for who, _ in heard] == ["s1"]
+
+
+@pytest.mark.parametrize("marker", ["s1", "-", "gone", ""])
+def test_the_session_handing_off_again_is_not_told_what_it_reads(
+    world, monkeypatch, marker
+):
+    """By the marker, or as the one that has the branch checked out."""
+    pytest.importorskip("mergeset")
+    from types import SimpleNamespace
+
+    from crowsnest import conflictwarn, guard, switchboard
+
+    asking = SimpleNamespace(session_id="s1", cwd=str(world.checkout))
+    other = SimpleNamespace(session_id="s2", cwd=str(world.checkout))
+    told = []
+    monkeypatch.setattr(guard, "_local_sessions", lambda **kw: [asking, other])
+    monkeypatch.setattr(conflictwarn, "_accepts", lambda s: True)
+    monkeypatch.setattr(conflictwarn, "owners", lambda r, b, ss: {"f1": list(ss)})
+    monkeypatch.setattr(switchboard, "tell", lambda s, *a, **k: told.append(s.session_id))
+    forge = FakeForge(world)
+    head = world.branch("f1", {"a.txt": "one\n"})
+    forge.add_pr(1, "f1", head, body="Depends-On: #12 (stacked: x)\n")
+    if marker:
+        forge.comments_[1].append(f"{lander.HANDOFF_MARK} session={marker} -->")
+    lander.hand_off(1, "o/app", forge=forge, session={"session_id": "s1"})
+    assert told == ([] if marker == "s1" else ["s2"])
+
+
+def test_a_label_the_forge_will_not_remove_is_said_in_the_refusal(world):
+    pytest.importorskip("mergeset")
+    forge = FakeForge(world)
+    head = world.branch("f1", {"a.txt": "one\n"})
+    forge.add_pr(1, "f1", head, body="Depends-On: #12 (stacked: x)\n")
+
+    def refuse(number, label):
+        raise lander.LanderError("gh: HTTP 502")
+
+    forge.remove_label = refuse
+    out = lander.hand_off(1, "o/app", forge=forge, session={}, tell=told_list()[1])
+    assert not out["queued"] and "still in the queue" in out["why"]
+    assert "HTTP 502" in out["why"] and "Sent back" not in forge.said(1)
+
+
+def test_a_refusal_that_empties_the_queue_says_so_and_whether_the_comment_went(world):
+    pytest.importorskip("mergeset")
+    forge = FakeForge(world)
+    head = world.branch("f1", {"a.txt": "one\n"})
+    forge.add_pr(1, "f1", head, body="Depends-On: #12 (stacked: x)\n")
+    ask = {"forge": forge, "session": {}, "tell": told_list()[1]}
+    said = lander.hand_off(1, "o/app", **ask)["why"]
+    assert "taken out of the queue, with a comment on it" in said
+
+    def broken(number, text):
+        raise lander.LanderError("gh: HTTP 502")
+
+    forge.add_label(1, lander.LABEL)
+    forge.comment = broken
+    said = lander.hand_off(1, "o/app", **ask)["why"]
+    assert "taken out of the queue, but the comment saying so failed" in said
 
 
 # --------------------------------------------------------------------------- ticks
@@ -672,7 +745,7 @@ def test_a_gate_that_raises_on_the_moved_base_is_a_reason_not_a_crash(world, tmp
     def check(worktree):
         calls.append(worktree)
         if analysed:
-            raise RuntimeError("boom")
+            raise RuntimeError("boom in /srv/checkout")
         return True
 
     check.fingerprint = "boom-after-analysis"
@@ -680,8 +753,12 @@ def test_a_gate_that_raises_on_the_moved_base_is_a_reason_not_a_crash(world, tmp
         world, forge, tmp_path, analyze=analyze, validate=callable_validation(check)
     )
     assert out["state"] == "halted" and forge.squashed == []
-    assert "could not be run" in forge.said(1) and "boom" in forge.said(1)
-    assert list((tmp_path / "lander").rglob("runs.jsonl"))
+    assert "could not be run" in forge.said(1) and "(RuntimeError)" in forge.said(1)
+    # #716: its text can name local folders, so it stays in this machine's records
+    assert "boom" not in forge.said(1) and "/srv" not in forge.said(1)
+    assert out["requeue_detail"] == "RuntimeError: boom in /srv/checkout"
+    (runs,) = (tmp_path / "lander").rglob("runs.jsonl")
+    assert "boom in /srv/checkout" in runs.read_text()
 
 
 def test_a_change_taken_out_while_main_moved_costs_no_gate_run(world, tmp_path):
@@ -995,6 +1072,181 @@ def test_a_child_lagging_its_parent_is_sent_back_rather_than_wedging(world, tmp_
         if p["state"] == "OPEN" and "lander" in forge.labels[n]
     ]
     assert len(queued) < 2
+
+
+@pytest.mark.parametrize(
+    "command, unanswered",
+    [
+        ("echo 'gh: Pull Request is not mergeable (HTTP 405)' >&2; exit 1", False),
+        ("echo 'error connecting to 10.0.0.7' >&2; exit 1", True),
+        ("echo 'gh: Bad credentials (HTTP 401)' >&2; exit 1", True),
+        ("echo 'gh: Server Error (HTTP 502)' >&2; exit 1", True),
+    ],
+)
+@pytest.mark.skipif(os.name == "nt", reason="a shell script stands in for gh")
+def test_a_call_the_forge_never_answered_is_told_apart(
+    tmp_path, monkeypatch, command, unanswered
+):
+    fake = tmp_path / "bin" / "gh"
+    fake.parent.mkdir()
+    fake.write_text(f"#!/bin/sh\n{command}\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
+    with pytest.raises(lander.LanderError) as raised:
+        lander._run(["gh", "api"])
+    assert isinstance(raised.value, lander.Unanswered) is unanswered
+
+
+def test_a_merge_the_forge_never_answered_is_no_refusal(world, tmp_path, monkeypatch):
+    """The change stays queued, and this machine's words stay off its pull request."""
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    tries = []
+
+    def lost(number, **kwargs):
+        tries.append(number)
+        raise lander.Unanswered("gh api -X PUT failed: error connecting to 10.0.0.7")
+
+    monkeypatch.setattr(forge, "squash", lost)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "halted" and not out["sent_back"]
+    assert [h["id"] for h in out["held"]] == ["#1"] and forge.labels[1] == {"lander"}
+    assert len(tries) == lander.SQUASH_RETRIES + 1 and "10.0.0.7" not in forge.said(1)
+
+
+def test_a_lost_answer_that_merged_is_landed_whatever_the_next_try_says(
+    world, tmp_path, monkeypatch
+):
+    """The merge shows only after the lander looked; the second try then gets a 405."""
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    real, tries = forge.squash, []
+
+    def squash(number, **kwargs):
+        tries.append(number)
+        if len(tries) == 1:
+            raise lander.Unanswered("gh: The read operation timed out")
+        real(number, **kwargs)  # what the first request did, showing only now
+        raise lander.LanderError("gh api failed: gh: Not mergeable (HTTP 405)")
+
+    monkeypatch.setattr(forge, "squash", squash)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["landed"]] == ["#1"] and not out["sent_back"]
+    assert "**Landed**" in forge.said(1) and "Sent back" not in forge.said(1)
+
+
+def test_a_refusal_after_a_lost_answer_is_still_a_refusal(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    said = [
+        lander.Unanswered("gh: The read operation timed out"),
+        lander.LanderError("gh api failed: gh: Not mergeable (HTTP 405)"),
+    ]
+
+    def squash(number, **kwargs):
+        raise said.pop(0) if len(said) > 1 else said[0]
+
+    monkeypatch.setattr(forge, "squash", squash)
+    out, _ = run_tick(world, forge, tmp_path)
+    # the lost try may still be merging it: held now, refused by the next tick
+    assert out["sent_back"] == [] and [x["id"] for x in out["held"]] == ["#1"]
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["sent_back"]] == ["#1"]
+
+
+def test_a_merge_that_ends_after_the_tick_is_never_sent_back(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    real, tries = forge.squash, []
+
+    def squash(number, **kwargs):
+        tries.append(kwargs)
+        if len(tries) == 1:
+            raise lander.Unanswered("gh: context deadline exceeded")
+        raise lander.LanderError("gh: Merge already in progress (HTTP 405)")
+
+    monkeypatch.setattr(forge, "squash", squash)
+    out, _ = run_tick(world, forge, tmp_path)
+    real(1, **tries[0])
+    assert out["sent_back"] == [] and forge.prs[1]["state"] == "MERGED"
+    assert not any("Sent back" in c for c in forge.said(1))
+
+
+@pytest.mark.parametrize(
+    "kept", [[1], "x", {"#1": "x"}, {"#1": {"head": "HEAD", "count": None}}]
+)
+@pytest.mark.parametrize("answers", [True, False])
+def test_a_state_nobody_can_read_stops_no_tick(
+    world, tmp_path, monkeypatch, kept, answers
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge = FakeForge(world)
+    head = world.branch("f1", {"a.txt": "one\n"})
+    forge.add_pr(1, "f1", head)
+    lander._update_state(
+        lander._state_dir("o/app", tmp_path / "lander"),
+        unmerged=json.loads(json.dumps(kept).replace("HEAD", head)),
+    )
+
+    def squash(number, **kwargs):
+        raise lander.Unanswered("no answer")
+
+    if not answers:
+        monkeypatch.setattr(forge, "squash", squash)
+    out, _ = run_tick(world, forge, tmp_path)
+    if answers:
+        assert [x["id"] for x in out["landed"]] == ["#1"]
+    else:
+        assert [x["id"] for x in out["held"]] == ["#1"] and not out["sent_back"]
+
+
+@pytest.mark.parametrize(
+    "words, quoted",
+    [
+        ("gh: `ci.yml` needs the `workflow` scope (HTTP 403)", "`workflow` scope"),
+        ("error connecting to 10.0.0.7", ""),
+    ],
+)
+def test_a_merge_never_answered_stops_the_queue_for_a_few_ticks_only(
+    world, tmp_path, monkeypatch, words, quoted
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge = FakeForge(world)
+    for n, name in ((1, "one"), (2, "two")):
+        head = world.branch(f"f{n}", {f"{name}.txt": f"{name}\n"})
+        forge.add_pr(n, f"f{n}", head, handed=f"2026-12-0{n}T00:00:00+00:00")
+    real = forge.squash
+
+    def squash(number, **kwargs):
+        if number == 1:
+            raise lander.Unanswered(f"gh api -X PUT failed: {words}")
+        return real(number, **kwargs)
+
+    monkeypatch.setattr(forge, "squash", squash)
+    for _ in range(lander.MERGE_TICKS - 1):
+        out, _ = run_tick(world, forge, tmp_path)
+        assert not out["sent_back"] and forge.squashed == []
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["sent_back"]] == ["#1"] and forge.labels[1] == set()
+    assert "did not merge it in 3 ticks" in forge.said(1) and quoted in forge.said(1)
+    assert "10.0.0.7" not in forge.said(1)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["landed"]] == ["#2"]
+    assert not lander._read_state(tmp_path / "lander" / "o--app").get("unmerged")
+
+
+def test_a_refusal_is_quoted_in_the_forges_words_alone(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    forge.refuse[1] = "gh api -X PUT failed: gh: Not mergeable (HTTP 405)"
+    run_tick(world, forge, tmp_path)
+    assert "refused to merge it: Not mergeable (HTTP 405)" in forge.said(1)
 
 
 def test_a_merge_the_forge_refuses_sends_that_change_back_and_keeps_what_landed(
@@ -1441,12 +1693,14 @@ def test_rebased_tree_says_why_the_merged_tree_could_not_be_built(world):
     base = world.main()
     head = world.branch("f9", {"z.txt": "z\n"})
     sh(world.checkout, "fetch", "-q", "origin")
+    kept = []
     tree, why = lander.rebased_tree(
         str(world.checkout), old=base, new=base, heads=[("#9", head)],
-        validate=lambda wt: None, worktree="/nonexistent/reuse",
+        validate=lambda wt: None, worktree="/nonexistent/reuse", note=kept.append,
     )  # fmt: skip
     assert tree == "" and "reuse worktree is missing" in why, why
     assert "/nonexistent" not in why  # a local path never reaches a public comment
+    assert "/nonexistent/reuse" in "".join(kept)
 
 
 def test_a_tick_past_its_time_starts_no_more_gate_runs(world, tmp_path):

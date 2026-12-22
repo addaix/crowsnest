@@ -650,12 +650,13 @@ def dflt_queues(
     *,
     read: Callable[[], list[dict]] | None = None,
     local_repos: Callable[[], Iterable[str]] | None = None,
+    config: str | Path | None = None,
 ) -> list[dict]:
     """This machine's landers and cadences (``read``, default
     :func:`crowsnest.queues.read_all`), each with ``stopped`` set, less the landers this
     box no longer carries (:func:`carried_queues` over ``local_repos``, default every key
-    of ``[lander]``, :func:`crowsnest.config.lander_repos`: a local read, no forge call on
-    a tick)."""
+    of ``[lander]`` in the ``config`` file, :func:`crowsnest.config.lander_repos`: a local
+    read, no forge call on a tick)."""
     if read is None:
         from crowsnest.queues import read_all as read
     docs = read()
@@ -664,11 +665,11 @@ def dflt_queues(
 
         from crowsnest.config import config_path, lander_repos
 
-        if not config_path().is_file():
+        if not config_path(config).is_file():
             # no config here (or the guard reads another one than the lander): nothing
             # says which landers this box carries, so keep every queue
             return docs
-        local_repos = partial(lander_repos, tables_only=False)
+        local_repos = partial(lander_repos, path=config, tables_only=False)
     try:
         landers = list(local_repos())
     except Exception:  # noqa: BLE001 -- a config it cannot read keeps every queue
@@ -730,13 +731,15 @@ def reading(
     memory: Callable[[], Mapping] | None = None,
     disk: Callable[[], dict] = disk_figure,
     bin_list: Callable[[], list[dict] | None] = dflt_bin_list,
-    queue_list: Callable[[], list[dict]] = dflt_queues,
+    queue_list: Callable[[], list[dict]] | None = None,
     writes: Callable[[Sequence[int]], Mapping] | None = None,
     swap: Callable[[], int | None] | None = None,
+    config: str | Path | None = None,
     now: float | None = None,
 ) -> dict:
     """One reading of the machine: ``load``, ``memory``, ``disk``, ``bin``, ``queues``
-    (its landers and cadences), ``claude`` (the sessions' share), ``top`` (all
+    (its landers and cadences, ``queue_list()``, default :func:`dflt_queues` over the
+    ``config`` file), ``claude`` (the sessions' share), ``top`` (all
     processes), ``outside`` (the largest processes in no Claude tree, #646), and ``writes``: each process's bytes written so far (``writes(pids)``,
     default :func:`crowsnest.diskio.written`), which :func:`check` turns into the biggest
     writers since the last tick. The disk figure adds ``swap_gb``, the disk swap takes
@@ -787,7 +790,7 @@ def reading(
         "bin": safely(
             "bin", lambda: bin_figure(bin_list=bin_list, keep_days=keep_days, now=now)
         ),
-        "queues": safely("queues", queue_list),
+        "queues": safely("queues", queue_list or (lambda: dflt_queues(config=config))),
         "claude": usage,
         "top": safely("top", lambda: top_processes(procs)),
         "outside": safely("outside", lambda: outside_claude(procs, sessions)),

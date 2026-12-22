@@ -4189,6 +4189,7 @@ def guard_report(
     :func:`crowsnest.publish.dflt_publisher`). The page names sessions: send it only
     where you alone can read it. Returns ``{path, to, crossed, proposal}``.
     """
+    import functools as _functools
     import json as _json
     import time as _time
 
@@ -4208,7 +4209,8 @@ def guard_report(
         sessions = _guard._local_sessions(
             home=home, config=config, is_alive=_guard.claude_alive
         )
-        got = (read or _resources.reading)(sessions=sessions, settings=settings)
+        read = read or _functools.partial(_resources.reading, config=config)
+        got = read(sessions=sessions, settings=settings)
         state = {
             **state,
             "reading": got,
@@ -5570,10 +5572,12 @@ def queue(
     repository's own variables say it runs (``locate``, default
     :func:`crowsnest.lander.located`; ``local_repos``, default
     :func:`crowsnest.config.lander_repos`). A ``[lander]`` repository with no status file
-    at all is listed too, as stopped (``state: no status``). So is a lander that never
+    at all is listed too, as stopped (``state: no status``). One its repository says is
+    switched off, or run by another box, is not ``stopped``. So is a lander that never
     ran here but that this box knows of (``known_repos``, default
     :func:`_known_landers`: the repositories ``crowsnest land`` handed a change to from
-    this box, and ``[queue] landers``), as ``state: not here`` (#674): ``crowsnest
+    this box, and ``[queue] landers``), as ``state: not here`` (#674), ``stopped`` only
+    when its repository says it is on and nothing ticks it: ``crowsnest
     queue`` and ``crowsnest land`` then agree on where it runs. A lander this box neither
     runs, handed off to nor lists is still not here: ``queue`` is not the authority on
     whether a repository has a lander; its ``CROWSNEST_LANDER`` variable is (``gh
@@ -5690,10 +5694,14 @@ def queue(
         )
         if kind == "ok":
             doc["located"] = value
-            if doc.get("state") == "not here" and isinstance(value, Mapping):
-                # a lander this box only knows of is stopped when its repository says
-                # nothing ticks it (#674's review: `--json` readers act on `stopped`)
-                doc["stopped"] = value.get("where") in ("absent", "off", "unknown")
+            where = value.get("where")
+            # `--json` readers act on `stopped` (#674's review). A lander this box only
+            # knows of is stopped when nothing ticks it though it is on; one switched off
+            # or run by another box is not, whatever file it left here (#683)
+            if doc.get("state") == "not here":
+                doc["stopped"] = where == "absent"
+            elif where in ("off", "elsewhere"):
+                doc["stopped"] = False
         elif kind == "error":
             doc["located_error"] = value
         else:
