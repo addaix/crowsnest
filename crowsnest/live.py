@@ -120,6 +120,12 @@ _UNSEEN = re.compile(
 )
 
 
+def _is_unseen(char: str) -> bool:
+    return not char.isascii() and bool(
+        unicodedata.category(char) == "Cf" or _UNSEEN.match(char)
+    )
+
+
 def _without_unseen(value):
     """``value`` without the characters that are never seen: Unicode's format characters
     (``Cf``), the variation selectors and the fillers.
@@ -129,9 +135,7 @@ def _without_unseen(value):
     """
     if not isinstance(value, str) or value.isascii():
         return value
-    return "".join(
-        c for c in value if unicodedata.category(c) != "Cf" and not _UNSEEN.match(c)
-    )
+    return "".join(c for c in value if not _is_unseen(c))
 
 
 def _judged(value) -> tuple[str, bool]:
@@ -176,9 +180,14 @@ def withhold_blocks(text: str) -> str:
     'a\\n[withheld: private key]\\nb'
     """
     text = str(text or "")
-    if (seen := _without_unseen(text)) != text and _KEY_BLOCK.search(seen):
-        text = seen
-    return _KEY_BLOCK.sub(_BLOCK_NOTE, text)
+    text = _KEY_BLOCK.sub(_BLOCK_NOTE, text)
+    if not text.isascii() and _KEY_BLOCK.search(seen := _without_unseen(text)):
+        # found without what is never seen, and cut out of the text as it is
+        at = [i for i, c in enumerate(text) if not _is_unseen(c)]
+        for block in reversed(list(_KEY_BLOCK.finditer(seen))):
+            start, end = at[block.start()], at[block.end() - 1] + 1
+            text = text[:start] + _BLOCK_NOTE + text[end:]
+    return text
 
 
 #: The marks a line may carry around a secret or its label: emphasis, code, a table's bars, a
@@ -319,7 +328,7 @@ class _LineJudge:
                 if found := _cut_secret(tail, first):
                     # a label may be shown: only its value is withheld
                     return found, 0 if tail[-1] in ":=" else lines
-        if "<br" in line:  # a line break inside a table's cell
+        if "<br" in line.lower():  # a line break inside a table's cell
             return _glued_words(bare), 0
         return "", 0
 
@@ -376,10 +385,32 @@ class _LineJudge:
         self.tails = tails
 
 
-#: What a line may close or open with around a part of a secret: a quote, a comma, a
-#: string's ``+``, a hyphen added where a word was cut; a comment's or a diff's mark.
-_CLOSES = re.compile(r"(?:[\"'`,;\\]|\s\+|(?<=\w)-)+$")
-_OPENS = re.compile(r"^(?:(?://+|[-+#>])\s*(?=\S))?[\"'`]*")
+#: What a line may open with before a part of a secret: a comment's or a diff's mark, a
+#: quote; and the marks one may close with.
+_OPENS = re.compile(r"^(?:(?://+|--?|[+#>])\s*(?=\S))?[\"'`]*")
+_CLOSING_MARKS = "\"'`,;\\ "
+
+#: What a word may open with when lines were squeezed into one.
+_OPENING_MARKS = "\"'`*|>#+-"
+
+#: How many kinds of mark in a row may close a line.
+_MOST_CLOSINGS = 4
+
+
+def _without_closing(text: str) -> str:
+    """``text`` without what a line closes with around a part of a secret: a quote, a
+    comma, a string's ``+``, a hyphen added where a word was cut.
+
+    >>> _without_closing('ab" +'), _without_closing("ab-"), _without_closing("a - +")
+    ('ab', 'ab', 'a -')
+    """
+    for _ in range(_MOST_CLOSINGS):
+        text = text.rstrip(_CLOSING_MARKS)
+        if text.endswith(" +") or re.search(r"\w-\Z", text[-2:]):
+            text = text[:-1]
+        else:
+            break
+    return text.rstrip()
 
 
 def _ways_to_read(line: str, bare: str) -> list[str]:
@@ -393,18 +424,22 @@ def _ways_to_read(line: str, bare: str) -> list[str]:
     lead = _LEAD_MARKS.match(line)
     plain = line[lead.end() :] if lead else line
     plain = plain.strip().removesuffix("\\").rstrip()
-    core = _CLOSES.sub("", _OPENS.sub("", plain)).rstrip()
+    core = _without_closing(_OPENS.sub("", plain, count=1))
     return [t for t in dict.fromkeys((plain, bare.removesuffix("\\"), core)) if t]
 
 
 #: A URL up to a port, and what a secret's part looks like: a digit, or letters of mixed
 #: case; and the rest of one, of no word's or name's shape.
-_TO_A_PORT = re.compile(r"\w+://[^/@\s]+:\d{1,5}$")
+_TO_A_PORT = re.compile(r"\w://[^/@\s:]{1,255}:\d{1,5}\Z")
 _SECRET_PART = re.compile(r"\d|[a-z][A-Z]")
-_SECRET_REST = re.compile(r"(?=[A-Za-z+=]*\d)(?=[\d+=]*[A-Za-z])[A-Za-z0-9+=]{6,}")
+_SECRET_REST = re.compile(r"(?=[A-Za-z+]*\d)(?=[\d+]*[A-Za-z])[A-Za-z0-9+]{6,}={0,2}")
 
 #: No secret is shorter than this, its two parts together.
 _SHORTEST_CUT = 8
+
+
+def _ends_in_a_port(word: str) -> bool:
+    return bool(_TO_A_PORT.search(word[-270:]))
 
 
 def _cut_secret(tail: str, first: str) -> str:
@@ -419,7 +454,7 @@ def _cut_secret(tail: str, first: str) -> str:
     True
     """
     end = tail.split()[-1]
-    if len(end) + len(first) < _SHORTEST_CUT or _TO_A_PORT.search(end):
+    if len(end) + len(first) < _SHORTEST_CUT or _ends_in_a_port(end):
         return ""
     found = _note(tail + first)
     if "(secret_assignment)" in found and tail[-1] not in ":=":
@@ -430,19 +465,22 @@ def _cut_secret(tail: str, first: str) -> str:
 
 
 def _glued_words(text: str) -> str:
-    """The note of a secret that a space cuts in two or three in ``text``, else ``""``:
-    what a line break leaves of one when the lines are squeezed into one."""
-    words = text.split()
-    for i in range(len(words) - 1):
-        for n in (2, 3):
-            glued = "".join(words[i : i + n])
-            if (
-                len(glued) > 2 * _SHORTEST_CUT
-                and re.search(r"\d", glued)
-                and not any(_TO_A_PORT.search(w) for w in words[i : i + n])
-                and (found := _note(glued))
-            ):
-                return found
+    """The note of a secret that spaces cut in ``text``, else ``""``: what line breaks
+    leave of one when the lines are squeezed into one, each with its own marks or none."""
+    raw = text.split()
+    bare = [w for w in (_without_closing(w.lstrip(_OPENING_MARKS)) for w in raw) if w]
+    for words in (raw, bare) if bare != raw else (raw,):
+        ports = [_ends_in_a_port(w) for w in words]
+        for i in range(len(words) - 1):
+            for n in range(2, _LOOK_BACK + 2):
+                glued = "".join(words[i : i + n])
+                if (
+                    len(glued) > 2 * _SHORTEST_CUT
+                    and re.search(r"\d", glued)
+                    and not any(ports[i : i + n])
+                    and (found := _note(glued))
+                ):
+                    return found
     return ""
 
 

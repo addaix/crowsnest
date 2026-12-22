@@ -376,6 +376,8 @@ def test_a_first_part_at_the_clip_is_not_the_last_thing_shown(cut):
         '"{a}"\n"{b}"',
         '"{a}" +\n  "{b}"',
         "{a}-\n{b}",
+        "-- {a}\n-- {b}",
+        "| the token | {a}<BR>{b} |",
         "| the token | {a}<br>{b} |",
     ],
 )
@@ -395,6 +397,8 @@ def test_the_marks_around_a_cut_secret_hide_neither_half(text):
         "Pass" + "word: reset\nissue-1234-follow-up is open",
         "set tok" + "en=None\ntest_lander_2_reads_it",
         "auth_tok" + "en: required\nv0.0.412-release-notes",
+        "tok" + "en=token,\nsha256=digest,",
+        "pass" + "word=password,\nport2=port",
     ],
 )
 def test_a_label_with_a_word_for_its_value_takes_nothing_from_the_next_line(text):
@@ -419,3 +423,38 @@ def test_a_private_keys_block_is_told_through_an_unseen_character():
     text = f"a\n{head}\nMIIEabcdefgh\nabcdefgh\n-----END PRIV\u200bATE KEY-----\nb"
     shown = publishable_lines(text, 5000)
     assert "MIIE" not in shown and "abcdefgh" not in shown and shown.endswith("\nb")
+
+
+def test_a_key_block_beside_an_unseen_character_lifts_no_other_check():
+    word = "-----{} PRIV" + "ATE KEY-----"
+    block = word.format("BEGIN") + "\nMIIEabcdefgh\n" + word.format("END")
+    text = "x\u200b" + _TOKEN + "\n" + block + "\n\U0001f468\u200d\U0001f469 done"
+    shown = publishable_lines(text, 5000)
+    assert _TOKEN not in shown and "MIIE" not in shown
+    assert shown.endswith("\n\U0001f468\u200d\U0001f469 done")  # shown as it is
+
+
+@pytest.mark.parametrize("wrap", ["`{}` `{}`", "- {} - {}", '"{}" + "{}"', "{}- {}"])
+def test_the_one_line_form_sees_through_the_marks_between_the_parts(wrap):
+    from crowsnest.live import publishable_line
+
+    a, b = _TOKEN[:20], _TOKEN[20:]
+    assert a not in publishable_line("Use " + wrap.format(a, b) + " now")
+    four = " ".join(_TOKEN[i : i + 11] for i in range(0, 44, 11))
+    assert _TOKEN[:11] not in publishable_line(four)
+
+
+@pytest.mark.parametrize("line", [",", '"', "\\", " +", "a", "-", "a-", "a:1", "\u200b"])
+def test_the_time_a_line_takes_grows_with_its_length_and_no_faster(line):
+    import time
+
+    def taken(n):
+        text = "\n".join([line * (n // len(line))] * 3)
+        times = []
+        for _ in range(3):
+            start = time.process_time()
+            publishable_lines(text, 2000)
+            times.append(time.process_time() - start)
+        return min(times)
+
+    assert taken(32000) < 0.05 + 12 * taken(8000)  # quadratic would be 16 times
