@@ -15,7 +15,9 @@ Then, per checkout it touched (:func:`own_unlanded`):
 * an **uncommitted change** counts when its path is one the session's edits wrote, one a
   *writing* shell command names (resolved against the folder it ran in: ``sed -i``, a
   redirect, ``git add``, ``mv``...), or one that changed while a writing command that ran in or
-  named a folder holding it was running (a script, a formatter, ``git stash pop``); a
+  named a folder holding it was running (a script, a formatter, ``git stash pop``), a
+  command nothing is known of included (``./gen.sh``, :func:`may_write`) but only to its
+  own result; an untracked or added file, moved or unpacked here, counts by its later ctime too; a
   tracked file modified in place that only its edit tools wrote counts only when the
   file's ``git diff HEAD`` holds a line they added or removed (#641: a shared file keeps
   other sessions' lines after this one's landed);
@@ -26,6 +28,8 @@ Then, per checkout it touched (:func:`own_unlanded`):
   main checkout (shared, left on its last user's branch) only when the session named the
   branch or made commits or edits there; on a default branch, the same, so commits on
   ``main`` it never pushed keep it;
+* **commits left on a default branch** checked out nowhere it touched count when no remote
+  has them and one was made while a commit-making command of its own ran;
 * a **gone worktree** counts only when the session worked there and its HEAD is not
   landed (pruning would lose the commits); any other is what ``git worktree prune`` drops;
 * an **operation in progress** (merge, rebase...) counts in any worktree it touched;
@@ -43,7 +47,8 @@ and so does an unquoted heredoc's body or an ``echo`` that runs ``$(...)`` or ba
 ``git branch -v`` lists only when no name follows it. A line whose one write is a
 redirect writes only its target when the rest is a read or text and runs nothing inside
 it; any other writer keeps its whole scope. A command's window for unnamed changes ends
-at the next call and, unless it ran in the background or left a job running (a lone
+at the next call (or its own result, when that came later: calls made side by side start
+together) and, unless it ran in the background or left a job running (a lone
 ``&`` anywhere, ``nohup``, ...), never runs past :data:`LAST_WINDOW`. A stash log that
 cannot be read keeps (reftable included), and so does a stash pushed after a ``cd`` or
 ``-C`` whose folder cannot be read.
@@ -73,6 +78,7 @@ import json
 import math
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import threading
@@ -205,7 +211,11 @@ _GIT = _up_to(r"\bgit\b", within=r"[^\n;&|]") + r"\b"
 #: Asked through :func:`writes`, which leaves out the reads a verb's name slips into.
 WRITE_VERB = re.compile(
     _up_to(r"\bsed\b")
-    + r"\s-i|\bperl\s+-[a-z]*i|(?<![<>&\d])>{1,2}\s*[^\s&>]|\btee\b|"
+    + r"\s(?:-i|--in-place)|"
+    + _up_to(r"\bperl\b")
+    + r"\s-[a-z]*i|\b(?:truncate|sponge)\s|"
+    + _up_to(r"\bdd\b", within=r"[^\n;&|]")
+    + r"\sof=|(?<![<>&\d])>{1,2}\s*[^\s&>]|\btee\b|"
     + _GIT
     + r"(?:add|mv|rm|apply|am|commit|checkout|restore|reset|stash|merge|rebase"
     r"|cherry-pick|pull|revert|switch)\b"
@@ -224,6 +234,14 @@ WRITE_VERB = re.compile(
 _COMMITS = re.compile(
     _GIT + r"(?:commit|merge|cherry-pick|am|pull|rebase|revert|reset)\b"
     r"|\bnpm\s+version\b|\bcz\s+(?:commit|bump)\b"
+)
+
+#: A branch a command makes, here or on the remote, with its name.
+_BRANCH_MADE = re.compile(
+    _GIT
+    + r"(?:switch\s+(?:-c|-C|--create)|checkout\s+-[bB])\s+['\"]?([\w./-]+)|"
+    + _GIT
+    + r"push\s[^\n;&|]*?[\w/.-]:(?:refs/heads/)?([\w./-]+)"
 )
 
 #: A ``git stash`` that sets work aside (not one that lists, shows or takes it back).
@@ -299,8 +317,87 @@ _RECORDS = re.compile(
 )
 
 
+#: A simple command that changes no file of a checkout, though it is no read of one: it
+#: waits, prints, moves about, or talks to a service. Everything else that is not a read
+#: may write whatever it likes (``./gen.sh``, ``yq -i``, ``go generate``), whether or not
+#: :data:`WRITE_VERB` knows its name: see :func:`may_write`.
+_HARMLESS = re.compile(
+    r"\s*(?:\w+=\S*\s+)*(?:"
+    r"(?:sleep|wait|true|false|exit|cd|pushd|popd|export|unset|set|test|\[|\[\[|echo|printf"
+    r"|kill|pkill|pgrep|ps|lsof|free|df|uptime|whoami|hostname|uname|type|command\s+-v"
+    r"|cut|tr|diff|cmp|comm|paste|column|nl|od|strings|file|readlink|seq"
+    r"|md5sum|cksum|sha\d*sum|crowsnest|cw|annals|ping|dig|systemctl|journalctl|ssh"
+    r"|for|fi|do|done|esac|break|continue|return)(?![\w./-])"
+    # awk's `-i inplace` and `system()`, sed's `-i`, `w file` and `e command` write
+    r"|awk(?![^\n]*(?:\s-i|\s--include|\bsystem\b))(?![\w-])"
+    r"|sed(?![^\n]*(?:\s(?:-[a-zA-Z]*i|--in-place)|(?<![A-Za-z])[we]\s|/\w*[we]\s))(?![\w-])"
+    r"|curl(?![^\n]*\s(?:-[^\s-]*[oODcK]|--output|--remote-name|--dump-header|--cookie-jar"
+    r"|--config))(?![\w-])"
+    r"|gh(?!\s+(?:\S+\s+)?(?:checkout|co|clone|sync|fork|download)(?![\w-])"
+    r"|[^\n]*\s(?:--clone|--checkout|-c)(?![\w-]))(?![\w-])"
+    r"|docker\s+(?:ps|images|logs|inspect|info|version|stats|top|port)(?![\w-])"
+    r"|tmux\s+(?:capture-pane|list-\w+|ls|has-session|display-message|show-\w+)(?![\w-])"
+    r"|git(?:\s+(?:-[Cc]\s+[^\s-]\S*|(?!-[Cc]\s)--?\w[\w-]*(?:=\S+)?))*\s+"
+    r"(?:push|fetch|tag|config|branch|remote|ls-remote|gc|prune)(?![\w-])"
+    r")(?![^>]*>)"
+)
+
+#: What stands before the command a part runs: a loop's or a branch's keyword (``do
+#: ./fix.sh``), an arm of a ``case``, a runner (``env X=1``, ``timeout 60``) and an
+#: assignment, which alone runs nothing (``i=0``).
+_BEFORE = re.compile(
+    r"\s*(?:(?:then|else|elif|do|if|while|until|time|sudo|command)(?=\s|$)|!(?=\s)|[({]"
+    r"|case\s[^\n]*?\sin(?=\s|$)|\(?[\w*?.-]+\)(?=\s+\S)"
+    r"|env(?=\s|$)(?:\s+(?:-[uC]\s+\S+|-\S+|\w+=\S*))*"
+    r"|timeout(?:\s+(?:-[ks]\s+\S+|-\S+))*\s+[\d.]+[smhd]?(?=\s|$)"
+    r"|\w+\+?=(?:\"[^\"]*\"|'[^']*'|\\.|[^\s\"'\\])*(?=\s|$))\s*"
+)
+
 #: Where a command holds another that runs first: ``$(...)``, a backquote, ``<(...)``.
 _SUBSTITUTES = re.compile(r"\$\(|`|[<>]\(")
+
+#: A sum, and a whole innermost substitution with the command it runs.
+_SUM = re.compile(r"\$\(\([^()]*\)\)")
+_SUBSTITUTED = re.compile(r"[$<>]\(([^()]*)\)|`([^`]*)`")
+
+#: How deep :func:`may_write` follows substitutions; past it, what is left is judged whole.
+_MAX_NESTED = 8
+
+
+def _unquoted(line: str) -> str | None:
+    """``line`` as long as it was, with NUL for what quotes or a backslash hold (the marks
+    too) and for a comment; ``None`` where a quote stays open.
+
+    >>> _unquoted("echo 'a > b' > f # it").replace(chr(0), ".")
+    'echo ....... > f ....'
+    >>> _unquoted("echo 'a > b") is None
+    True
+    """
+    out, quote, escaped, prev = [], "", False, " "
+    for i, char in enumerate(line):
+        held = True
+        if escaped:
+            escaped, char = False, "\\"
+        elif char == "\\" and quote != "'":
+            escaped = True
+        elif quote:
+            quote = "" if char == quote[-1] else quote
+        elif char in "'\"":
+            quote = "$'" if char == "'" and prev == "$" else char
+        elif char == "#" and prev in " \t;&|(":
+            return "".join(out) + "\0" * (len(line) - i)
+        else:
+            held = False
+        out.append("\0" if held else char)
+        prev = char
+    return None if quote or escaped else "".join(out)
+
+
+def _said_as_text(line: str, plain: str) -> str:
+    """``line`` without the ``>`` its quotes hold, by its :func:`_unquoted` ``plain``."""
+    return "".join(
+        " " if c == ">" and p == "\0" else c for c, p in zip(line, plain, strict=True)
+    )
 
 
 def writes(line: str, *, content: bool = False) -> bool:
@@ -337,6 +434,48 @@ def _acts(line: str, content: bool) -> bool:
         ]
         if WRITE_VERB.search(";".join(acting)):
             return True
+    return False
+
+
+@functools.lru_cache(maxsize=2**14)
+def may_write(line: str) -> bool:
+    """Whether a line runs anything that could write files, known to :data:`WRITE_VERB`
+    or not: a part that is no read, no ``git add``/``commit``, no comment and not
+    :data:`_HARMLESS`. Weaker than :func:`writes`, so it counts only for a change made
+    while the command ran (:meth:`Command.ran_as`).
+
+    >>> may_write("./fmt.sh"), may_write("yq -i '.a = 1' c.yaml")
+    (True, True)
+    >>> may_write("git status && sleep 30"), may_write("gh pr view 3 | head")
+    (False, False)
+    >>> may_write("for f in *.py; do ./fix.sh $f; done")
+    True
+    >>> may_write("i=$((i+1)); s=$(gh pr view 3)"), may_write("env X=1 ./gen.sh")
+    (False, True)
+    """
+    line = _QUIET.sub("", line)
+    if ">" in line and "awk" not in line and (plain := _unquoted(line)) is not None:
+        line = _said_as_text(line, plain)  # `rg 'a => b'`; awk writes to a quoted one
+    for _ in range(_MAX_NESTED):
+        if not _SUBSTITUTES.search(line):
+            break
+        line = _SUM.sub("0", line)
+        if any(may_write(m[1] or m[2] or "") for m in _SUBSTITUTED.finditer(line)):
+            return True
+        line = _SUBSTITUTED.sub("0", line)
+    for split in _SPLITS:
+        for part in split(line):
+            at = 0
+            while (before := _BEFORE.match(part, at)) and before.end() > at:
+                at = before.end()
+            part = part[at:]
+            if not part.strip(" \t;)}&") or part.lstrip().startswith("#"):
+                continue
+            known = _READS.match(part) or _RECORDS.match(part) or _HARMLESS.match(part)
+            if not known or _READ_THAT_WRITES.match(part):
+                return True
+            if any(may_write(held) for held in _SUBSTITUTES.split(part)[1:]):
+                return True
     return False
 
 
@@ -466,8 +605,9 @@ def _leaves(here: str, root: str) -> bool:
 
 def _joined(word: str, cwd: str) -> str:
     """``word`` as an absolute, normalised path against ``cwd``, symlinks not followed."""
-    home = str(Path.home())
-    word = re.sub(r"^(?:~|\$HOME|\$\{HOME\})(?=/|$)", lambda _: home, word)
+    if word[:1] in ("~", "$"):  # asked of every word of every command
+        home = str(Path.home())
+        word = re.sub(r"^(?:~|\$HOME|\$\{HOME\})(?=/|$)", lambda _: home, word)
     return os.path.normpath(os.path.join(cwd, word)) if cwd or os.path.isabs(word) else ""
 
 
@@ -476,6 +616,9 @@ _QUIET = re.compile(r"\d?>{1,2}\s*(?:&\d|/dev/null)")
 
 #: A redirect to a file, as :data:`WRITE_VERB` reads one, with its target.
 _REDIRECT = re.compile(r"(?<![<>&\d])>{1,2}\s*([^\s&>;|()]+)")
+
+#: Any redirect to a file, ``&> out`` and ``2> err`` too.
+_TO_A_FILE = re.compile(r"(?<![<>])(?:&|\d+)?>{1,2}\|?\s*([^\s&>;|()]+)")
 
 #: A hold stated in a pull request (thorwhalen/my_skills#224): a body line ``Held: <why>``,
 #: or a title opening ``HELD``, ``Held:`` or ``[Held]``.
@@ -500,6 +643,9 @@ _IN_PROGRESS = (
 #: Seconds of slack around a command's window when a change it names no path for is
 #: attributed to it (clocks, a write that lands as the next call starts).
 WRITE_SLACK = 60.0
+
+#: Slack around the time a command really ran, when nothing says it writes.
+CLOCK_SLACK = 2.0
 
 #: How long the session's last command may go on writing, when no later call bounds it.
 LAST_WINDOW = 3600.0
@@ -559,16 +705,23 @@ def _word(token: str) -> re.Pattern:
     return re.compile(r"(?<![\w.-])" + re.escape(token) + r"(?![\w.-])")
 
 
+def _expanded(token: str) -> str:
+    """``token`` with a leading ``~``, ``$HOME`` or ``$PP`` put in full."""
+    if token[:1] not in "~$":
+        return token
+    home, pp = str(Path.home()), os.environ.get("PP")
+    token = re.sub(r"^(?:~|\$HOME|\$\{HOME\})(?=/|$)", lambda _: home, token)
+    if pp:
+        token = re.sub(r"^(?:\$PP|\$\{PP\})(?=/|$)", lambda _: pp, token)
+    return token
+
+
 def _resolve(token: str, cwd: str) -> str | None:
     """A command word as a real absolute path, or ``None`` when it cannot be one."""
     token = token.strip().rstrip(",")
     if not token or token.startswith("-") or "://" in token or "$(" in token:
         return None
-    home = str(Path.home())
-    token = re.sub(r"^(?:~|\$HOME|\$\{HOME\})(?=/|$)", lambda _: home, token)
-    pp = os.environ.get("PP")
-    if pp:
-        token = re.sub(r"^(?:\$PP|\$\{PP\})(?=/|$)", lambda _: pp, token)
+    token = _expanded(token)
     if "$" in token:
         return None
     if not os.path.isabs(token):
@@ -576,9 +729,31 @@ def _resolve(token: str, cwd: str) -> str | None:
             return None
         token = os.path.join(cwd, token)
     try:
+        if _apart(token):
+            return os.path.normpath(token)
         return os.path.realpath(token)
     except ValueError:  # a NUL or half a character: no path, and never a raise (#642)
         return None
+
+
+#: How many folders one line of a command may have run in before those that are not there
+#: are left out, and before the session is kept instead (:meth:`Command._there`).
+FEW_FOLDERS, MAX_FOLDERS = 8, 64
+
+
+def _apart(path: str) -> bool:
+    """Another app's data (:func:`crowsnest.guard.is_app_data`): not even looked at, since
+    macOS asks the person first."""
+    if "library" not in path.lower():
+        return False
+    from crowsnest.guard import is_app_data
+
+    return is_app_data(path)
+
+
+@functools.lru_cache(maxsize=2**14)
+def _is_dir(path: str) -> bool:
+    return not _apart(path) and os.path.isdir(path)
 
 
 #: The two ways a line is cut into parts; one that acts under either counts.
@@ -589,6 +764,101 @@ _SPLITS: tuple[Callable[[str], list[str]], ...] = (split_parts, _PARTS.split)
 #: <<EOF``), and before two angle brackets that shift a number (``$((1<<20))``).
 _RUN_IN_QUOTES = re.compile(r"\$\(\s*[\w-]+[^()'\"]*$")
 _IN_SUM = re.compile(r"\(\([^()]*$")
+
+
+def _held_lines(lines: Sequence[str]) -> list[tuple[int, str] | None]:
+    """For each line that starts inside a heredoc or a quote an earlier line opened: that
+    line's number, and what follows the quote's end (``""``: nothing). ``None`` for a line
+    of its own.
+
+    >>> _held_lines(["cat <<E", "make", "E", 'gh x --body "a', 'make" && ls', "ls"])
+    [None, (0, ''), (0, ''), None, (3, ' && ls'), None]
+    """
+    out: list[tuple[int, str] | None] = []
+    ends: list[tuple[str, bool]] = []
+    opened, quote = 0, ""
+    for k, line in enumerate(lines):
+        if ends:
+            end, tabs = ends[0]
+            if (line.lstrip("\t") if tabs else line) == end:
+                ends.pop(0)
+            out.append((opened, ""))
+            continue
+        own, held = line, bool(quote)
+        if held:
+            shut = _quote_end(line, quote)
+            own = "" if shut is None else line[shut:]
+            quote = quote if shut is None else ""
+            out.append((opened, own))
+        else:
+            out.append(None)
+        if own:
+            ends = list(_heredoc_ends(own))
+            quote = _open_quote(own)
+            if (ends or quote) and not (held and _HELD_ON.match(own)):
+                opened = k
+    return out
+
+
+#: What follows a quote's end when the command that opened it goes on: more words of it.
+_HELD_ON = re.compile(r"[^\n;&|]*$")
+
+
+def _quote_end(line: str, quote: str) -> int | None:
+    """Where ``quote``, open at the start of ``line``, has ended."""
+    escaped = False
+    for i, char in enumerate(line):
+        if escaped:
+            escaped = False
+        elif char == "\\" and quote != "'":
+            escaped = True
+        elif char == quote[-1]:
+            return i + 1
+    return None
+
+
+def _open_quote(line: str) -> str:
+    """The quote still open at the end of ``line`` (``""``: none)."""
+    quote, escaped, prev = "", False, " "
+    for char in line:
+        if escaped:
+            escaped, char = False, "\\"
+        elif char == "\\" and quote != "'":
+            escaped = True
+        elif quote:
+            quote = "" if char == quote[-1] else quote
+        elif char in "'\"":
+            quote = "$'" if char == "'" and prev == "$" else char
+        elif char == "#" and prev in " \t;&|(":
+            return ""
+        prev = char
+    return quote
+
+
+def _heredoc_ends(line: str) -> Iterable[tuple[str, bool]]:
+    """Each heredoc ``line`` opens: the word that ends it, and whether tabs may precede."""
+    for opener in _HEREDOC.finditer(line):
+        before = line[: opener.start()]
+        if _IN_SUM.search(before):
+            continue
+        if _quoted_at(line, opener.start()) and not _RUN_IN_QUOTES.search(before):
+            continue
+        yield opener.group(2), opener[0].startswith("<<-")
+
+
+def _only_says(line: str) -> bool:
+    """Is what ``line`` opens (a heredoc, a quote) text to its command, which runs
+    nothing: ``cat > f <<EOF``, ``gh pr create --body "...``?
+
+    >>> _only_says("cat > do.sh <<EOF"), _only_says("bash <<EOF")
+    (True, False)
+    """
+    opener = _HEREDOC.search(line)
+    if opener and "|" not in line[opener.end() :]:
+        head = re.split(r"&&|[|;]", line[: opener.start()])[-1]
+        if _TEXT_HEREDOC.match(head):
+            return True
+    return not may_write(line)
 
 
 def without_heredocs(text: str) -> str:
@@ -607,13 +877,7 @@ def without_heredocs(text: str) -> str:
                 ends.pop(0)
             continue
         kept.append(line)
-        for opener in _HEREDOC.finditer(line):
-            before = line[: opener.start()]
-            if _IN_SUM.search(before):
-                continue
-            if _quoted_at(line, opener.start()) and not _RUN_IN_QUOTES.search(before):
-                continue
-            ends.append((opener.group(2), opener[0].startswith("<<-")))
+        ends += _heredoc_ends(line)
     return "\n".join(kept)
 
 
@@ -627,6 +891,8 @@ class Command:
     until: float = float("inf")
     #: Run with ``run_in_background``: its window is not capped at :data:`LAST_WINDOW`.
     background: bool = False
+    #: When its own result came back (0: unknown). See :meth:`ran_as`.
+    ended: float = 0.0
     #: Words already resolved, ``(word, cwd) -> real path or None``: one dict that
     #: :func:`own_work` shares across a session's commands, so a word is resolved once a
     #: read, however many checkouts and paths ask about it.
@@ -637,13 +903,23 @@ class Command:
     #: :meth:`part_cwds` per way of splitting.
     _parts: dict = field(default_factory=dict, init=False, compare=False, repr=False)
 
-    def ran_when(self, changed: float | None) -> bool:
-        """Could a change at ``changed`` (``None``: the path is gone) be this command's?
-        Its window runs from when it was called to the session's next command, with
-        :data:`WRITE_SLACK` either side; unknown times count."""
-        if changed is None or not self.at:
+    def ran_when(self, changed: Sequence[float]) -> bool:
+        """Could a change at one of the times ``changed`` (none: the path is gone) be this
+        command's? Its window runs from when it was called to the session's next command,
+        with :data:`WRITE_SLACK` either side; unknown times count."""
+        if not changed or not self.at:
             return True
-        return self.at - WRITE_SLACK <= changed <= self.until + WRITE_SLACK
+        first, last = self.at - WRITE_SLACK, self.until + WRITE_SLACK
+        return any(first <= c <= last for c in changed)
+
+    def ran_as(self, changed: Sequence[float]) -> bool:
+        """:meth:`ran_when` for a command nothing says writes (:func:`may_write`): only
+        while it ran, to its own result where that is known, with :data:`CLOCK_SLACK`
+        either side. An edit the session's tools made between two calls is not in it."""
+        if not changed or not self.at:
+            return True
+        last = self.ended if self.ended and not self.background else self.until
+        return any(self.at - CLOCK_SLACK <= c <= last + CLOCK_SLACK for c in changed)
 
     @property
     def lines(self) -> list[str]:
@@ -687,11 +963,57 @@ class Command:
             self._parts[split] = tuple(self._part_cwds(split))
         return self._parts[split]
 
+    @functools.cached_property
+    def _held(self) -> list[tuple[int, str] | None]:
+        """:func:`_held_lines`, only for what holds text: a script's lines run."""
+        lines = self.lines
+        said: dict[int, bool] = {}
+        out = []
+        for held in _held_lines(lines):
+            if held and held[0] not in said:
+                said[held[0]] = _only_says(lines[held[0]])
+            out.append(held if held and said[held[0]] else None)
+        return out
+
+    @functools.cached_property
+    def line_heres(self) -> list[tuple[str, str, str, str]]:
+        """:attr:`line_cwds`, and each line once more for every other folder a part of it
+        may run in after a ``cd`` of its own or on an earlier line (:meth:`part_cwds`):
+        what a write is looked for in, where one folder too many only keeps. Last, the
+        part of the line that runs (:func:`may_write`): not a body's or a message's text."""
+        moved: dict[int, dict[str, None]] = {}
+        for split in _SPLITS:
+            for k, _, here in self._walk(split):
+                moved.setdefault(k, {})[here] = None
+        out = []
+        for k, (line, here, joined) in enumerate(self.line_cwds):
+            runs = held[1] if (held := self._held[k]) else line
+            out.append((line, here, joined, runs))
+            out += [(line, h, h, runs) for h in moved.get(k, ()) if h != here]
+        return out
+
     def _part_cwds(self, split: Callable[[str], list[str]]):
+        return ((part, here) for _, part, here in self._walk(split))
+
+    def _walk(self, split: Callable[[str], list[str]]):
+        """``(line number, part, folder it runs in)`` for :meth:`part_cwds`."""
         moved_to: tuple[str, ...] = ()
         lost = False  # once a `cd` cannot be read, every later folder may be the start
-        for line, here_, _ in self.line_cwds:
-            heres = moved_to if moved_to and here_ == self.cwd else (here_,)
+        text, outside = (
+            False,
+            (),
+        )  # in a heredoc's text, and where the shell was before it
+        for k, (line, here_, _) in enumerate(self.line_cwds):
+            if text != bool(self._held[k]):
+                if text:  # a `cd` in the text moved nothing, or a script's reader there
+                    moved_to = self._there(*(outside or (self.cwd,)), *moved_to)
+                text, outside = not text, moved_to
+            opened = here_ != self.cwd  # by `cd <dir> &&`
+            heres = moved_to if moved_to and not opened else (here_,)
+            if opened and moved_to:  # and a relative <dir> is read where it was
+                word = _CD.match(self.lines[k]).group(1).strip("'\"")
+                also = (self._resolve(word, h) for h in moved_to)
+                heres = self._there(here_, *filter(None, also))
             for part in split(line):
                 moved = _CD_PART.match(part)
                 if moved:
@@ -701,16 +1023,29 @@ class Command:
                     # a `cd` it cannot resolve (`cd -`, `cd "$X"`): the parts after it
                     # count both where it was and where the command ran (doubt keeps)
                     heres = (
-                        tuple(dict.fromkeys((*heres, self.cwd)))
+                        self._there(*heres, self.cwd)
                         if None in found
-                        else tuple(
-                            dict.fromkeys((*found, *((self.cwd,) if lost else ())))
-                        )
+                        else self._there(*found, *((self.cwd,) if lost else ()))
                     )
                     moved_to = heres
                     continue
                 for here in heres:
-                    yield part, here
+                    yield k, part, here
+            if opened and not text and heres != (self.cwd,):
+                # the lines after it stay there, or where they were had the `cd` failed
+                moved_to = self._there(*heres, *(moved_to or (self.cwd,)))
+
+    @staticmethod
+    def _there(*folders: str) -> tuple[str, ...]:
+        """``folders`` once each; past a few, only those that are there, since every ``cd``
+        that may have failed doubles them. Raises past :data:`MAX_FOLDERS`: a folder left
+        out would be work nobody looked at, and a check that raises keeps the session."""
+        out = tuple(dict.fromkeys(folders))
+        if len(out) > FEW_FOLDERS:
+            out = tuple(f for f in out if _is_dir(f)) or out[:FEW_FOLDERS]
+        if len(out) > MAX_FOLDERS:
+            raise RuntimeError(f"one command may have run in over {MAX_FOLDERS} folders")
+        return out
 
     def paths(self, line: str | None = None, cwd: str | None = None) -> frozenset[str]:
         """The real paths a line (or the whole command) names, relative words read
@@ -730,9 +1065,20 @@ class Command:
         if any(mark in line for mark in ("$(", "`", "<(", ">(")):
             return None  # `echo "$(./fmt.sh)" > log` runs the formatter
         quiet = _QUIET.sub("", line)
-        words = _REDIRECT.findall(quiet)
-        rest = _REDIRECT.sub(" ", quiet)
-        if not words or writes(rest):
+        plain = _unquoted(quiet)
+        if plain is None:
+            return None  # a quote runs on: which `>` is a redirect cannot be told
+        # Looked for outside quotes, so `echo "a >" && make && echo " b"` holds none and a
+        # name with a space is whole; what stands after a quoted one counts beside them.
+        found = list(_TO_A_FILE.finditer(plain))
+        real = [m.span(1) for m in found]
+        loose = [w.strip("'\"") for w in _REDIRECT.findall(quiet)]
+        if not real and not loose:
+            return None
+        rest = _said_as_text(quiet, plain)
+        for m in found:
+            rest = rest[: m.start()] + " " * (m.end() - m.start()) + rest[m.end() :]
+        if ">" in rest or writes(rest):
             return None
         # only a known read or text writes nothing but its redirect: `pre-commit run -a
         # > log` still reformats files (#663's review)
@@ -744,7 +1090,11 @@ class Command:
             if part.strip()
         ):
             return None
-        found = [self._resolve(w.strip("'\""), cwd) for w in words]
+        try:
+            words = [w for a, b in real for w in shlex.split(quiet[a:b])]
+        except ValueError:
+            return None
+        found = [self._resolve(w, cwd) for w in (*words, *loose)]
         return None if None in found else frozenset(found)
 
     def _resolve(self, word: str, cwd: str | None = None) -> str | None:
@@ -916,7 +1266,9 @@ class OwnWork:
         # look-behind keeps the regex engine from scanning for the literal (#638).
         return bool(branch) and branch in text and bool(_word(branch).search(text))
 
-    def wrote(self, path: str, *, root: str, tools: bool = True) -> bool:
+    def wrote(
+        self, path: str, *, root: str, tools: bool = True, came: bool = False
+    ) -> bool:
         """Did the session write ``path`` (absolute, real), in a checkout at ``root``?
 
         Yes when its edits wrote it (or a file inside it, for an untracked folder), when a
@@ -925,18 +1277,25 @@ class OwnWork:
         ``git stash pop``). A path that no longer exists counts under such a folder.
         ``tools=False`` asks only of the shell, and whether it may have changed what the
         path *holds*: staging and committing a file its edit tools wrote does not.
+        ``came``: git has the path as untracked or added. A file moved, copied or unpacked
+        here keeps its old mtime, and its later ctime says when it came; on a file that
+        was there, a later ctime may be a ``chmod``.
         """
         if tools and any(w == path or _under(w, path) for w in self.written):
             return True
         if tools and self.other_spellings(path):
             return True
         try:
-            changed = os.lstat(path).st_mtime
+            seen = os.lstat(path)
+            changed = (seen.st_mtime,)
+            if came and seen.st_ctime > seen.st_mtime:
+                changed += (seen.st_ctime,)
         except OSError:
-            changed = None
+            changed = ()
         for cmd in self.commands:
-            for line, here, joined in cmd.line_cwds:
-                if not writes(line, content=not tools):
+            for line, here, joined, runs in cmd.line_heres:
+                known = writes(line, content=not tools)
+                if not known and not (cmd.ran_as(changed) and may_write(runs)):
                     continue
                 targets = cmd.redirect_targets(line, here)
                 if targets is not None:
@@ -947,7 +1306,7 @@ class OwnWork:
                     continue
                 named = cmd.paths(line, here)
                 if _holds_one_of(path, named):
-                    return True
+                    return True  # one it only may have written: while it ran, as above
                 scope = {p for p in named if _under(p, root)}
                 if _under(here, root):
                     scope.add(here)
@@ -986,6 +1345,31 @@ class OwnWork:
                         out |= cmd.paths(part, here)
         return frozenset(out)
 
+    def reached_dirs(self, is_dir: Callable[[str], bool]) -> set[str]:
+        """The folders its commands ran in, a ``cd`` followed, and the folder of every
+        path they name against the folder they ran in. ``is_dir`` is asked first of the
+        folder a word would start in: nearly every word is no path, and resolving each
+        one costs more than all the rest of the check."""
+        out: set[str] = set()
+        seen: set[tuple[str, str]] = set()
+        for cmd in self.commands:
+            for split in _SPLITS:
+                for part, here in cmd.part_cwds(split):
+                    out.add(here)
+                    for word in _TOKEN.findall(part):
+                        if (word, here) in seen or word.startswith("-") or "://" in word:
+                            continue
+                        seen.add((word, here))
+                        word = _expanded(word)
+                        start = word.split("/", 1)[0]
+                        if start and not is_dir(_joined(start, here)):
+                            continue  # an absolute path starts nowhere: it is walked
+                        path = _joined(word, here)
+                        while not is_dir(path) and path != os.path.dirname(path):
+                            path = os.path.dirname(path)
+                        out.add(path)
+        return {p for p in out if p and is_dir(p)}
+
     @functools.cached_property
     def _reached(self) -> frozenset[str]:
         """Where its commands ran and every path they name (:meth:`Command.reaches`)."""
@@ -1011,6 +1395,39 @@ class OwnWork:
         wt = os.path.realpath(worktree)
         return any(_under(p, wt) for p in self._committed)
 
+    def commit_on(self, repo: Path, branch: str, *, roots: Iterable[str], run) -> str:
+        """The newest commit of the local ``branch`` that no remote holds and that was made
+        while a commit-making command of its own, one that ran in or named a path in one
+        of ``roots``, was running; ``""`` for none. A shared checkout's ``main`` keeps
+        other sessions' commits too."""
+        making = [
+            c
+            for c in self.commands
+            if _COMMITS.search(c.text) and any(c.reaches(r) for r in roots)
+        ]
+        if not making:
+            return ""
+        log = run.ask(
+            ["log", "--format=%ct %H", f"refs/heads/{branch}", "--not", "--remotes"],
+            cwd=repo,
+        )
+        for line in log.splitlines():
+            made, _, commit = line.partition(" ")
+            if any(c.ran_as((float(made),)) for c in making):
+                return commit
+        return ""
+
+    @functools.cached_property
+    def branches_made(self) -> frozenset[str]:
+        """The names its commands gave a new branch (``git switch -c X``, ``git push origin
+        HEAD:X``), which may be gone here since: merged, and deleted."""
+        return frozenset(
+            name
+            for found in _BRANCH_MADE.findall(self.acting_text)
+            for name in found
+            if name
+        )
+
     def stashed(self) -> bool:
         """Whether the session pushed a stash."""
         return any(_STASH_PUSH.search(cmd.text) for cmd in self.commands)
@@ -1019,7 +1436,7 @@ class OwnWork:
         """Did a writing command name ``path`` itself, or a folder above it that is
         inside the checkout at ``root`` (not ``root`` itself)?"""
         for cmd in self.commands:
-            for line, here, _ in cmd.line_cwds:
+            for line, here, *_ in cmd.line_heres:
                 if not writes(line):
                     continue
                 for p in cmd.paths(line, here):
@@ -1034,7 +1451,7 @@ class OwnWork:
         if any(_under(w, f) for w in self.written for f in folders):
             return True
         for cmd in self.commands:
-            for line, here, _ in cmd.line_cwds:
+            for line, here, *_ in cmd.line_heres:
                 if writes(line) and any(
                     _under(p, f) for p in cmd.paths(line, here) for f in folders
                 ):
@@ -1100,6 +1517,8 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
     names: list[str] = []
     home = ""
     resolved: dict = {}  # one word is resolved once, for every command that holds it
+    called: dict[str, int] = {}  # tool call id -> its place in ``commands``
+    ended: dict[int, float] = {}  # that place -> when its result came back
     for i, file in enumerate(transcripts):
         first = len(commands)
         try:
@@ -1127,7 +1546,14 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                 message = record.get("message")
                 content = message.get("content") if isinstance(message, dict) else None
                 for c in content if isinstance(content, list) else ():
-                    if not isinstance(c, dict) or c.get("type") != "tool_use":
+                    if not isinstance(c, dict):
+                        continue
+                    if c.get("type") == "tool_result":  # its time, never what it says
+                        place = called.get(str(c.get("tool_use_id") or ""))
+                        if place is not None and place not in ended:
+                            ended[place] = _stamp(record.get("timestamp"))
+                        continue
+                    if c.get("type") != "tool_use":
                         continue
                     tool, given = str(c.get("name") or ""), c.get("input")
                     if not isinstance(given, dict):
@@ -1156,6 +1582,8 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                         at = _stamp(record.get("timestamp")) or (
                             commands[-1].at if len(commands) > first else 0.0
                         )
+                        if c.get("id"):
+                            called.setdefault(str(c["id"]), len(commands))
                         commands.append(
                             Command(
                                 given["command"],
@@ -1179,12 +1607,17 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                 if cmd.at and not cmd.background
                 else (later or float("inf"))
             )
+            done = ended.get(first + k, 0.0)
+            # calls made side by side start together: the next one ends nothing while
+            # this one's own result is still to come
+            end = max(end, done)
             commands[first + k] = Command(
                 cmd.text,
                 cmd.cwd,
                 cmd.at,
                 end,
                 background=cmd.background,
+                ended=done,
                 resolved=resolved,
             )
     return OwnWork(
@@ -1511,6 +1944,11 @@ def _same_change(
 # The session's own unlanded work
 
 
+#: The letters of a ``git status`` code for a path that was not there before: untracked,
+#: added, renamed or copied to.
+_CAME = frozenset("?ARC")
+
+
 def _porcelain_codes(status: str, root: str) -> Iterable[tuple[str, str]]:
     """``(path, two-letter status)`` of ``git status --porcelain -z`` (a rename's old
     path skipped)."""
@@ -1668,7 +2106,10 @@ def _owns_a_file_in(run, work: OwnWork, folder: str, wt: str) -> bool:
         for raw in entries
         if not raw.endswith("/")
     ]
-    return any(work.wrote(f, root=wt) or work.named_by_a_write(f, root=wt) for f in files)
+    return any(
+        work.wrote(f, root=wt, came=True) or work.named_by_a_write(f, root=wt)
+        for f in files
+    )
 
 
 #: How long a session waits for another's scan of a checkout they share, before it is
@@ -1854,7 +2295,8 @@ def own_unlanded(
                 mine = [
                     p
                     for p, code in _porcelain_codes(status, wt)
-                    if work.wrote(p, root=wt) and _its_dirt(run, work, p, code, wt)
+                    if work.wrote(p, root=wt, came=not _CAME.isdisjoint(code))
+                    and _its_dirt(run, work, p, code, wt)
                 ]
                 if mine:
                     reasons.append(f"its own uncommitted change in {wt}: {mine[0]}")
@@ -1878,6 +2320,8 @@ def own_unlanded(
                 head = run.ask(["rev-parse", "HEAD"], cwd=wt).strip()
                 if run.standing(repo, head, "" if branch in defaults else branch) is None:
                     reasons.append(f"{wt}'s HEAD ({branch or 'detached'}) is not landed")
+        worked = {os.path.realpath(t) for t in touched}
+        here = {branch_of.get(wt, "") for wt in worked if Path(wt).is_dir()}
         for path, head, branch, prunable in entries:
             # A worktree whose folder is gone is what `git worktree prune` drops -- unless
             # this session worked there and its HEAD is the only pointer to its commits.
@@ -1896,6 +2340,19 @@ def own_unlanded(
                 continue
             if run.standing(repo, f"refs/heads/{branch}", branch) is None:
                 reasons.append(f"its branch {branch} of {name} is not landed")
+        for branch in sorted(defaults & set(refs.split())):
+            # commits it made on `main` and left there when it moved to another branch
+            if branch in here:
+                continue
+            commit = work.commit_on(repo, branch, roots=worked, run=run)
+            # landed as the head of a pull request too: committed on `main`, then moved to
+            # a branch and merged from there
+            heads = {b for b in refs.split() if work.names_branch(b)} | work.branches_made
+            if commit and all(
+                run.standing(repo, commit, b) is None
+                for b in ("", *sorted(heads - defaults))
+            ):
+                reasons.append(f"commits it made on {branch} of {name} are not landed")
         stash_roots = {os.path.realpath(t) for t in touched} | {
             os.path.realpath(p) for p, _, _, _ in entries
         }
