@@ -299,6 +299,8 @@ class Unsaved:
     def note(self, what: str, *, now: float) -> bool:
         """Remember that ``what`` was said at ``now``; whether that could be kept."""
         for mark in self._marks(what):
+            if mark.is_symlink():  # `said_at` would not read it; Windows has no O_NOFOLLOW
+                continue
             with contextlib.suppress(OSError):
                 flags = os.O_CREAT | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0)
                 flags |= getattr(os, "O_NONBLOCK", 0)  # a pipe would hold it for good

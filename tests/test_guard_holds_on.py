@@ -293,7 +293,7 @@ def test_a_mark_somebody_else_left_is_not_ours(tmp_path):
     for mark in said._marks("disk")[:1]:
         mark.symlink_to(tmp_path / "file")
     assert said.said_at("disk") is None
-    assert not said.note("disk", now=NOW) or not hasattr(os, "O_NOFOLLOW")
+    assert not said.note("disk", now=NOW)
     (tmp_path / "t").mkdir()
     assert said.note("disk", now=NOW) and said.recently("disk", now=NOW + 60, hours=1)
     assert not said.recently("disk", now=NOW - 60, hours=1)  # a clock set back
