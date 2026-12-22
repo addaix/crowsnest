@@ -600,6 +600,31 @@ def test_a_push_that_keeps_failing_is_tried_less_and_less_often():
     assert 40 < len(sent) < 60
 
 
+def test_a_push_that_failed_holds_back_no_other():
+    """Not logged in, then stopped trying: the second is new."""
+    f, sent, out = Fake(works=False), [], [True]
+
+    def notify(title, body):
+        sent.append((title, n))
+        return not out[0]
+
+    for n in range(200):
+        out[0] = 70 <= n < 160
+        ok = {"ok": n not in range(70, 160), "why": "not logged in"}
+        keep.tick(
+            "cn-mac",
+            live=f.live,
+            restart=f.restart,
+            notify=notify,
+            store=f.store,
+            login=lambda: ok,
+            now=T0 + timedelta(minutes=n),
+        )
+    told = [at for title, at in sent if "stopped trying" in title]
+    tried = [at for title, at in sent if "not logged in" in title]
+    assert tried and told and told[0] <= 161
+
+
 def test_a_clock_set_back_does_not_hold_the_next_try():
     f = Fake(works=False)
     f.tick(T0)

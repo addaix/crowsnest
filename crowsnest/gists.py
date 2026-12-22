@@ -127,16 +127,19 @@ def revision_of(exchange: Mapping) -> str:
 def brief_of(exchange: Mapping) -> dict:
     """What the model is shown: the message and the reply, sanitised and clipped, and the
     sentences the heuristics flagged."""
-    from crowsnest.live import publishable, withhold_lines
+    from crowsnest.live import publishable, squeezed_note, withhold_lines
 
     def clean(text, limit):
         return "\n".join(
-            publishable(line, limit=limit) for line in withhold_lines(text).splitlines()
+            squeezed_note(line) or publishable(line, limit=limit)
+            for line in withhold_lines(text).splitlines()
         )[:limit]
 
     return {
         "message": clean(exchange.get("prompt"), MESSAGE_LIMIT),
-        "candidates": [publishable(q) for q in exchange.get("questions") or ()],
+        "candidates": [
+            squeezed_note(q) or publishable(q) for q in exchange.get("questions") or ()
+        ],
         "reply": clean(exchange.get("reply"), REPLY_LIMIT),
     }
 
@@ -264,7 +267,7 @@ def pair_brief(question: str, found: Iterable[Mapping]) -> dict:
         return whole or publishable(withhold_lines(reply), limit=REPLY_LIMIT // 2)
 
     return {
-        "question": publishable(question),
+        "question": squeezed_note(question) or publishable(question),
         "replies": [shown(c.get("reply")) for c in found],
     }
 

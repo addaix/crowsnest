@@ -322,8 +322,6 @@ def collect(
     row is in section 1 only.
     """
     groups = triage.get("groups") or {}
-    from crowsnest.live import withhold_lines  # judged whole: its lines part ways here
-
     every = [r for rows in groups.values() for r in rows]
     blocked = [r for r in every if r.get("status") == "waiting"]
     by_ref: dict[str, dict] = {}
@@ -337,8 +335,8 @@ def collect(
 
     for row in groups.get("needs_you") or []:
         leftovers, on_cards, closed = [], False, False
-        for line in (x for ask in asks_of(row) for x in lines_of(withhold_lines(ask))):
-            refs = refs_of(row, line, resolve=resolve)
+        for line, said in (x for ask in asks_of(row) for x in _judged_lines(ask)):
+            refs = refs_of(row, said, resolve=resolve)
             open_refs = [u for u in refs if _is_open(state(u))]
             if open_refs:
                 on_cards = True
@@ -432,6 +430,18 @@ def _who(row: Mapping) -> str:
     if url.startswith("https://") and not set(url) & set("()<> "):
         return "[" + label.replace("[", "(").replace("]", ")") + f"]({url})"
     return _code(label)
+
+
+def _judged_lines(ask: str) -> list[tuple[str, str]]:
+    """Each of an ask's lines as it may be shown, judged while they are together, and as
+    it was said: what it names is read there."""
+    from crowsnest.live import withhold_lines
+
+    said = ask.splitlines()
+    shown = withhold_lines(ask).splitlines()
+    if len(shown) != len(said):  # a block that goes whole, a key
+        said = shown
+    return [(a.strip(), b) for a, b in zip(shown, said) if a.strip()]
 
 
 def _quote(text: str) -> list[str]:

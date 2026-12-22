@@ -103,6 +103,8 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
 
 VERSION = 1
 
+#: What a document notes of a push that did not go out: which, how often, when to try again.
+UNSENT = ("unsent_title", "unsent", "next_push")
 #: What a document holds about one outage, forgotten when it is over.
 OUTAGE = (
     "down_since",
@@ -113,8 +115,7 @@ OUTAGE = (
     "no_login",
     "told_login",
     "told_gave_up",
-    "unsent",
-    "next_push",
+    *UNSENT,
 )
 
 
@@ -265,14 +266,16 @@ def tick(
     def push(title: str, body: str) -> bool:
         """Whether the person is told now. One that failed is tried again, less and less
         often: it may have reached them all the same."""
-        due = _at(doc.get("next_push"))
+        due = _at(doc.get("next_push")) if doc.get("unsent_title") == title else None
         if due is not None and now < due <= now + timedelta(seconds=max_wait):
             return False
         if notify(title, body) is not False:
-            doc.pop("unsent", None)
-            doc.pop("next_push", None)
+            for key in UNSENT:
+                doc.pop(key, None)
             return True
-        doc["unsent"] = int(doc.get("unsent") or 0) + 1
+        again = doc.get("unsent_title") == title
+        doc["unsent"] = int(doc.get("unsent") or 0) * again + 1
+        doc["unsent_title"] = title
         doc["next_push"] = wait(doc["unsent"])
         return False
 

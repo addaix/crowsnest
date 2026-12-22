@@ -183,7 +183,7 @@ def test_long_lines_are_not_read_again_from_each_line_on(monkeypatch):
     monkeypatch.setattr(live, "_judged", lambda t, *a: read.append(len(t)) or real(t, *a))
     text = "\n".join(["ab1" * 1700] * 80)
     live._wrapped_runs(text.splitlines())
-    assert 0 < sum(read) < len(text)
+    assert 0 < sum(read) < 4 * len(text)  # it was 40 times
 
 
 @pytest.mark.parametrize(
@@ -223,3 +223,64 @@ def test_a_reason_and_a_title_shown_to_the_model():
     }
     brief = actions.brief_of(row, ref_state=lambda u: {"title": f"use {A} {B}"})
     assert A not in str(brief) and B not in str(brief)
+
+
+HEX = "1cd173182939e881" + "322eabdafea4a6b"
+
+
+@pytest.mark.parametrize(
+    "text, parts",
+    [
+        (f"The {LABEL} corrects taple872", ["taple872"]),
+        (f"The {LABEL} corrects sept/oct maple8", ["maple8"]),
+        (f"The {LABEL} zzqqwert corrects k9!x", ["k9!x"]),
+        ("tok" + "en=PAS2ZHLX4QL7V UQY", ["UQY", "PAS2"]),
+        ("tok" + f"en: `a` `{HEX}`", [HEX]),
+    ],
+)
+def test_a_labelled_secret_cut_by_a_space(text, parts):
+    shown = publishable_line(text)
+    assert not any(part in shown for part in parts)
+
+
+def test_a_labelled_secret_cut_anywhere_on_one_line():
+    rng, missed = random.Random(11), []
+    chars = string.ascii_letters + string.digits
+    for _ in range(400):
+        value = "".join(rng.choice(chars) for _ in range(rng.randint(14, 32)))
+        if "withheld" not in publishable_line(f"The {LABEL} {value}"):
+            continue  # shown even when nothing cuts it
+        at = rng.randint(3, len(value) - 3)
+        for gap in (" ", "<br>"):
+            text = f"The {LABEL} {value[:at]}{gap}{value[at:]}"
+            if value[at:] in publishable_line(text):
+                missed.append(text)
+    assert not missed
+
+
+@pytest.mark.parametrize("on, off", [("\u201c", "\u201d"), ("\x1b[31m", "\x1b[0m")])
+def test_the_short_rest_of_a_marked_secret(on, off):
+    rest = ["37d7", "a0d747862"]
+    lines = [f"{LABEL} {HEX[:21]}", *rest]
+    shown = publishable_lines("\n".join(on + x + off for x in lines), 4000)
+    assert not any(part in shown for part in rest)
+
+
+def test_a_long_wrapped_web_token():
+    token = web_token(random.Random(8), 30, 2500, 43)
+    lines = [token[n : n + 70] for n in range(0, len(token), 70)]
+    assert not any(line in withhold_lines("\n".join(lines)) for line in lines)
+
+
+def test_a_line_withheld_keeps_its_issue():
+    """Its card, and closed when its issue is."""
+    row = _row("a", f"merge o/r#3, the {LABEL} {PASSWORD}")
+    found = _found(row)
+    assert [c["rows"] for c in found["by_ref"]] == [[row]] and not found["no_ref"]
+    assert PASSWORD not in digest.render(found)
+
+
+def test_a_question_and_a_line_of_a_prompt_the_model_sees():
+    text = f"use {A} {B}?"
+    shown = gists.brief_of({"prompt": text, "reply": "ok", "questions": [text]})
+    assert B not in str(shown) and B not in str(gists.pair_brief(text, []))

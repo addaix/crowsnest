@@ -336,7 +336,8 @@ class _LineJudge:
         return "", 0
 
     def _beside(self, line: str, bare: str) -> str:
-        if self.held and _is_opaque(bare) and not _LEAD_MARKS.match(line):
+        opaque = _is_opaque(bare) or _is_opaque(line.strip())
+        if self.held and opaque and not _LEAD_MARKS.match(line):
             return self.held
         cells = _cells(line)
         alone = [bare, _squeezed(line), ": ".join(cells)]
@@ -437,6 +438,9 @@ _TO_A_PORT = re.compile(r"\w://[^/@\s:]{1,255}:\d{1,5}\Z")
 _SECRET_PART = re.compile(r"\d|[a-z][A-Z]")
 _SECRET_REST = re.compile(r"(?=[A-Za-z+]*\d)(?=[\d+]*[A-Za-z])[A-Za-z0-9+]{6,}={0,2}")
 
+#: What dates, paths and names of parts have, between two of their characters.
+_OF_PARTS = re.compile(r"\w[-/.]\w")
+
 #: No secret is shorter than this, its two parts together.
 _SHORTEST_CUT = 8
 
@@ -468,16 +472,25 @@ def _cut_secret(tail: str, first: str) -> str:
 
 
 def _is_a_cut_value(found: str, words: list[str]) -> bool:
-    """Whether ``words``, withheld as ``found`` once glued, may be one cut secret: after a
-    label ("the token: expires on 2026-12-30") each must look like a part of one.
+    """Whether ``words``, withheld as ``found`` once glued, may be one cut secret. After a
+    label they are an ordinary phrase only when one is a date, a path or a name of parts
+    ("the token: expires 2026-12-30"), one looks like no secret's part, and none looks
+    like the rest of one.
 
     >>> _is_a_cut_value("(secret_assignment)", ["token:", "expires", "2026-12-30"])
     False
+    >>> _is_a_cut_value("(secret_assignment)", ["token:", "expires", "madeup872"])
+    True
     """
     if "(secret_assignment)" not in found:
         return True
     label = next((k for k, w in enumerate(words) if re.search("[:=]", w)), 0)
-    return all(_SECRET_PART.search(w) for w in words[label + 1 :])
+    after = [re.split("[:=]", words[label])[-1], *words[label + 1 :]]
+    return (
+        all(_SECRET_PART.search(w) for w in after[1:])
+        or any(_SECRET_REST.fullmatch(_unmarked(w)) for w in after)
+        or not any(_OF_PARTS.search(w) for w in after)
+    )
 
 
 def _glued_words(text: str) -> str:
@@ -505,7 +518,7 @@ def _glued_words(text: str) -> str:
 _WRAPPED_LINE = 20
 _LONGEST_WRAP = 80
 #: How many characters of the parts after one are read with it: each start reads them again.
-_MOST_GLUED = 2000
+_MOST_GLUED = 8000
 
 
 def _wrapped_runs(parts: list[str]) -> dict[int, str]:
