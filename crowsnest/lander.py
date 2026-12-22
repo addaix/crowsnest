@@ -2112,6 +2112,9 @@ SQUASH_RETRY_S = 5.0
 #: How many ticks in a row a change's merge may go without an answer from the forge
 #: before the change is sent back, so the ones behind it land.
 MERGE_TICKS = 3
+#: How long a merge that was never seen to finish is asked about, when every read of it
+#: fails, before it is forgotten.
+UNREAD_DAYS = 7
 
 
 def land_in_order(
@@ -2574,8 +2577,8 @@ def _reply(forge, change: Queued, text: str, *, tell, repo: str) -> dict:
     out = {"id": change.id, "text": text}
     try:
         forge.comment(change.number, f"**{SENDER}**: {text}")
-    except LanderError as exc:
-        out["comment_error"] = str(exc)
+    except Exception as exc:  # noqa: BLE001 -- what follows is owed whatever the forge says
+        out["comment_error"] = str(exc) or repr(exc)
     out["told"] = tell(
         change.handoff, f"{repo}{change.id} {text}", repo=repo, branch=change.branch
     )
@@ -3101,6 +3104,7 @@ def _tick_locked(
     ready = _collect(
         repo, forge, default=default, tell=tell, depends=depends, result=result
     )
+    ready = _without_carried(forge, folder, ready, result=result)
     result["ready"] = len(ready)
     batch = pick_batch(ready, settings.batch, default=default)
     if not batch:
@@ -3597,6 +3601,62 @@ def _settle_unmerged(repo, forge, folder, *, checkout, default, tell, result) ->
             result.setdefault("settle_errors", []).append(
                 f"{change_id}: {_exception_text(exc)}"
             )
+            _forget_after_a_while(folder, change_id)
+
+
+def _forget_after_a_while(folder, change_id: str) -> None:
+    """Drop an ``unmerged`` entry whose change could not be read for :data:`UNREAD_DAYS`
+    (or whose id is none), so that it is not asked about for good."""
+    left = dict(_read_state(folder).get("unmerged") or {})
+    if change_id not in left:
+        return  # settled, and what failed came after
+    entry = left[change_id] if isinstance(left[change_id], dict) else {}
+    since = _moment(entry.get("unread_since"))
+    if not change_id.lstrip("#").isdigit() or (
+        since and _now() - since > timedelta(days=UNREAD_DAYS)
+    ):
+        del left[change_id]
+    elif since is None:
+        left[change_id] = {**entry, "unread_since": _now().isoformat()}
+    else:
+        return
+    try:
+        _update_state(folder, unmerged=left)
+    except OSError:
+        pass  # the next tick tries again
+
+
+def _moment(said) -> datetime | None:
+    try:
+        at = datetime.fromisoformat(str(said))
+    except ValueError:
+        return None
+    return at if at.tzinfo else None
+
+
+def _without_carried(forge, folder, ready, *, result) -> list[Queued]:
+    """``ready`` without the changes that may have landed inside a squash nobody saw
+    finish yet (#730): checked against a default branch that may hold them already, they
+    would be sent back for a conflict with themselves. One goes on when the change that
+    carried it is queued too, or reads open."""
+    known = _read_state(folder).get("unmerged")
+    queued = {c.id for c in ready}
+    held: dict[str, str] = {}
+    for tip_id, entry in (known if isinstance(known, dict) else {}).items():
+        riders = entry.get("riders") if isinstance(entry, dict) else None
+        riders = {str(r.get("id")) for r in riders or () if isinstance(r, dict)}
+        if tip_id in queued or not riders & queued:
+            continue
+        try:
+            state = str(forge.pr(int(tip_id.lstrip("#"))).get("state") or "").upper()
+        except Exception:  # noqa: BLE001 -- unknown: wait for the next tick
+            state = ""
+        if state != "OPEN":
+            held |= {rider: tip_id for rider in riders & queued}
+    for change_id, tip_id in held.items():
+        why = f"it may have landed inside {tip_id}, whose merge could not be read yet"
+        result["held"].append({"id": change_id, "why": why})
+    return [c for c in ready if c.id not in held]
 
 
 def _settle_one(
@@ -3650,8 +3710,12 @@ def _settle_one(
     inside = f" with the changes it is stacked on ({', '.join(r.id for r in riders)})"
     settle(
         landed,
-        f"**Landed**: it reads merged into `{default}`{inside if riders else ''}. An "
-        "earlier run asked for the merge and could not see it finish.",
+        f"**Landed**: it reads merged into `{default}`{inside if riders else ''}."
+        + (
+            " An earlier run asked for the merge and could not see it finish."
+            if landed.head == entry.get("head")
+            else ""
+        ),
     )
     for rider in riders:
         settle(

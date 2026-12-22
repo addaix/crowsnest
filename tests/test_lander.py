@@ -1340,6 +1340,55 @@ def test_what_landed_inside_an_unseen_squash_is_closed_not_sent_back(
     assert sorted(forge.deleted) == ["c", "p"]
 
 
+@pytest.mark.parametrize("fails", ["pr 9", "pr 10", "comments 9", "open 9"])
+def test_what_may_have_landed_inside_an_unread_merge_waits(
+    world, tmp_path, monkeypatch, fails
+):
+    """One failed read at the next tick, and the parent must not be sent back for a
+    conflict with its own squash."""
+    forge = FakeForge(world)
+    parent = world.branch("p", {"a.txt": "parent\n"})
+    child = world.branch("c", {"a.txt": "child\n"}, base="p")
+    forge.add_pr(10, "p", parent, handed="2026-12-03T10:01:00+00:00")
+    forge.add_pr(9, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
+    back = lose_the_merge(forge, monkeypatch, number=9)
+    run_tick(world, forge, tmp_path)
+    back()
+    what, number = fails.split()
+    name = "comments" if what == "comments" else "pr"
+    read, once = getattr(forge, name), [int(number)]
+
+    def flaky(n):
+        if n not in once:
+            return read(n)
+        once.remove(n)
+        if what == "open":  # a stale read: merged a moment later
+            return {**read(n), "state": "OPEN"}
+        raise lander.LanderError("gh: HTTP 502")
+
+    monkeypatch.setattr(forge, name, flaky)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert not out["sent_back"] and not out["landed"]
+    assert [h["id"] for h in out["held"]] == ["#10"]
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["landed"]] == ["#9", "#10"] and forge.closed == [10]
+
+
+def test_a_merge_that_can_never_be_read_is_forgotten_in_the_end(
+    world, tmp_path, monkeypatch
+):
+    forge = FakeForge(world)  # which knows no #7
+    folder = lander._state_dir("o/app", tmp_path / "lander")
+    lander._update_state(folder, unmerged={"#7": {"head": "x", "count": 1}, "odd": 3})
+    run_tick(world, forge, tmp_path)
+    left = lander._read_state(folder)["unmerged"]
+    assert list(left) == ["#7"] and left["#7"]["head"] == "x"
+    left["#7"]["unread_since"] = "2026-01-01T00:00:00+00:00"
+    lander._update_state(folder, unmerged=left)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["settle_errors"] and not lander._read_state(folder)["unmerged"]
+
+
 def test_a_step_that_fails_while_settling_loses_no_reply(world, tmp_path, monkeypatch):
     forge = FakeForge(world)
     forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
