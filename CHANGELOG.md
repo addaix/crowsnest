@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.425] - 2026-12-22
+
+- One refresh loop for the report's generated texts ([#756](https://github.com/addaix/crowsnest/pull/756))
+
 ## [0.0.424] - 2026-12-22
 
 - relations: the repositories a session changes besides its own ([#755](https://github.com/addaix/crowsnest/pull/755))
