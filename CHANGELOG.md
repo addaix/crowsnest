@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.428] - 2026-12-22
+
+- Published text: a credential cut in two by a line break is withheld, both halves ([#759](https://github.com/addaix/crowsnest/pull/759))
+
 ## [0.0.427] - 2026-12-22
 
 - lander: a merge nobody saw finish gets its reply at the next tick ([#758](https://github.com/addaix/crowsnest/pull/758))

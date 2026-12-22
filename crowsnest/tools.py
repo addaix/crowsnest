@@ -4996,12 +4996,36 @@ def keep(
     if off or on or reset:
         doc = _keep.switch(name, on=not off, store=store, now=now)
         return {**doc, "action": "off" if off else "reset" if reset else "on"}
-    from crowsnest.config import KeepSettings, keep_settings
+    from crowsnest.config import KeepSettings, keep_settings, names_kept
+    from crowsnest.locks import held
+
+    def push(title: str, body: str) -> bool:
+        try:
+            url = guard_settings(path=config).notify
+        except ValueError:
+            return False
+        return guard.notify(url, title, body, priority="high")
+
+    def cannot(why: str) -> None:
+        # a file that cannot be read at all names no address to push to either
+        if not _keep.NAME.match(name or ""):
+            return
+        with held(_keep.keep_dir() / f".{name}.lock") as mine:
+            if mine:
+                _keep.cannot(
+                    name,
+                    why,
+                    notify=notify or push,
+                    meant=name in names_kept(path=config),
+                    store=store,
+                    now=now,
+                )
 
     try:
         said = keep_settings(name, path=config)
-    except ValueError:
+    except ValueError as exc:
         if not cwd:
+            cannot(str(exc))
             raise
         said = KeepSettings()  # a mistake in the file never stops a keeper told enough
     cwd = os.path.expanduser(cwd or said.cwd)
@@ -5018,10 +5042,12 @@ def keep(
     if restart is None and not cwd:
         # A fresh start (nothing to resume) in the home folder, with no brief, would be a
         # blank session under the kept name, which the keeper then reports as running.
-        raise ValueError(
+        why = (
             "keep needs cwd: the folder a fresh start of it would run in (--cwd, or cwd "
             f"in [keep.{name}] in the config file)"
         )
+        cannot(why)
+        raise ValueError(why)
     if login is None and restart is None:
         from crowsnest.login import login_status
 
@@ -5037,15 +5063,6 @@ def keep(
             if s.name == n:
                 return s
         return None
-
-    def push(title: str, body: str) -> bool:
-        try:
-            url = guard_settings(path=config).notify
-        except ValueError:
-            return False
-        return guard.notify(url, title, body, priority="high")
-
-    from crowsnest.locks import held
 
     with held(_keep.keep_dir() / f".{name}.lock") as mine:
         if not mine:
