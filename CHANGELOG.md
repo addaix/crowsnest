@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.422] - 2026-12-22
+
+- cards: the issue's trusted comments reach the card ([#383](https://github.com/addaix/crowsnest/issues/383)) ([#754](https://github.com/addaix/crowsnest/pull/754))
+
 ## [0.0.421] - 2026-12-22
 
 - lineage: a session name holds no line break; why the rule is written out here ([#690](https://github.com/addaix/crowsnest/issues/690)) ([#753](https://github.com/addaix/crowsnest/pull/753))
