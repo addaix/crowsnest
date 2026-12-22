@@ -522,6 +522,7 @@ def _program(folder, name="crowsnest"):
 def test_a_job_runs_a_program_that_stays(tmp_path, monkeypatch):
     """#373: a watch added from a worktree's environment died with the worktree."""
     import os
+    from pathlib import Path
 
     monkeypatch.setattr(standing.tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
     in_tmp = _program(tmp_path / "tmp" / "bin")
@@ -534,8 +535,8 @@ def test_a_job_runs_a_program_that_stays(tmp_path, monkeypatch):
         path = os.pathsep.join(str(p.parent) for p in programs)
         return standing.lasting_program(path=path)
 
-    assert pick(in_tmp, in_tree, in_venv, steady) == str(steady)
-    assert pick(in_tree, in_venv) == str(in_tree)  # nothing better: said, not refused
+    assert Path(pick(in_tmp, in_tree, in_venv, steady)) == steady
+    assert Path(pick(in_tree, in_venv)) == in_tree  # nothing better: said, not refused
     assert standing.lasting_program(path=str(tmp_path)) == "crowsnest"
     for program, why in (
         (in_tmp, "temporary"),
