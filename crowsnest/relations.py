@@ -361,8 +361,32 @@ def _session_key(session_id: str, name: str) -> str:
 
 
 def _session_id_of(row: Mapping) -> str:
-    """The node id of the session a roster row describes."""
-    return "session:" + _session_key(str(row.get("session_id") or ""), address(row))
+    """The node id of the session a roster row describes. A row with neither an id nor a
+    name is told apart by its process, else its folder: two of them are two sessions.
+
+    >>> _session_id_of({'pid': 41, 'cwd': '/w'}), _session_id_of({'cwd': '/w'})
+    ('session:~(41)', 'session:~(/w)')
+    """
+    name = address(row)
+    if not row.get("session_id") and not _text(name):
+        name = f"({row.get('pid') or row.get('cwd') or ''})"
+    return "session:" + _session_key(str(row.get("session_id") or ""), name)
+
+
+def _mapping(value) -> Mapping:
+    """``value`` when it is a mapping, else an empty one: one malformed field of one row
+    must not cost the whole page."""
+    return value if isinstance(value, Mapping) else {}
+
+
+def _entries(value) -> Iterator[Mapping]:
+    """The mappings in a row's list field, whatever else it holds.
+
+    >>> list(_entries([{'a': 1}, 'x', None])), list(_entries('x')), list(_entries(3))
+    ([{'a': 1}], [], [])
+    """
+    if isinstance(value, Iterable):
+        yield from (found for found in value if isinstance(found, Mapping))
 
 
 def _iso(seconds) -> str:
@@ -465,7 +489,7 @@ def from_verdicts(rows: Sequence[Mapping]) -> Iterator[Element]:
     ('waits_on_owner', 'recorded', 'action')
     """
     for row in rows:
-        verdict = row.get("verdict") or {}
+        verdict = _mapping(row.get("verdict"))
         group = str(verdict.get("group") or "")
         if not group:
             continue
@@ -614,7 +638,7 @@ def from_references(rows: Sequence[Mapping]) -> Iterator[Element]:
     """
     for row in rows:
         sid = _session_id_of(row)
-        for ref in row.get("links") or ():
+        for ref in _entries(row.get("links")):
             kind = _REFERENCE_TYPES.get(str(ref.get("type") or ""))
             url = _web(ref.get("url"))
             if not kind or not url:
@@ -994,7 +1018,9 @@ def infer(
     :data:`TRAIL_LIMIT`). ``skipped`` lists each hub a rule did not walk through:
     ``{"rule", "node", "fanout"}``. A closure rule (``spawned``, ``messaged`` walked
     again and again) stops at a hub on every hop, the first included: a dispatcher that
-    messaged a hundred sessions is one hub, not ten thousand chains.
+    messaged a hundred sessions is one hub, not ten thousand chains. A closure that was
+    still going after :data:`MAX_CLOSURE_DEPTH` walks is listed too, once per rule:
+    ``{"rule", "node", "depth", "nodes"}``, one node it stopped short from and how many.
 
     >>> base = [link('spawned', 's:a', 's:b'), link('spawned', 's:b', 's:c')]
     >>> derived, _ = infer(base, rules=[Rule('descends_from', ('~spawned',), closure=True)])
@@ -1012,6 +1038,7 @@ def infer(
     for rule in rules:
         table = _steps(known)
         hubs: set[tuple[str, int]] = set()
+        cut: list[str] = []
         starts = sorted(table.get(rule.path[0], {}))
         found: dict[tuple[str, str], list[tuple[str, ...]]] = defaultdict(list)
         for start in starts:
@@ -1024,7 +1051,9 @@ def infer(
                 guard_first=rule.closure,
             )
             if rule.closure:
-                ends = _closure(start, ends, rule, table, max_fanout, hubs)
+                ends, whole = _closure(start, ends, rule, table, max_fanout, hubs)
+                if not whole:
+                    cut.append(start)
             for end, trails in ends.items():
                 if end == start:
                     continue
@@ -1054,16 +1083,26 @@ def infer(
             {"rule": rule.name, "node": hub, "fanout": fanout}
             for hub, fanout in sorted(hubs)
         )
+        if cut:
+            left_out.append(
+                {
+                    "rule": rule.name,
+                    "node": cut[0],
+                    "depth": MAX_CLOSURE_DEPTH,
+                    "nodes": len(cut),
+                }
+            )
     return derived, left_out
 
 
 def _closure(start, first, rule, table, max_fanout, hubs):
     """The ends ``rule.path`` reaches from ``start`` in two or more walks, each with the
-    nodes passed on the way (the ends of the earlier walks)."""
+    nodes passed on the way (the ends of the earlier walks), and whether they are all of
+    them: ``False`` when more was left after the last walk allowed."""
     seen = {start, *first}
     frontier = {end: [(end,)] for end in first}
     reached: dict[str, list[tuple[str, ...]]] = {}
-    for _ in range(MAX_CLOSURE_DEPTH):
+    for depth in range(MAX_CLOSURE_DEPTH + 1):
         onward: dict[str, list[tuple[str, ...]]] = defaultdict(list)
         for at, trails in frontier.items():
             ends = _walk(
@@ -1081,13 +1120,15 @@ def _closure(start, first, rule, table, max_fanout, hubs):
                 onward[end].extend(trails[: max(room, 0)])
         if not onward:
             break
+        if depth == MAX_CLOSURE_DEPTH:
+            return reached, False
         for end, trails in onward.items():
             reached[end] = trails
             seen.add(end)
         frontier = {
             end: [trail + (end,) for trail in trails] for end, trails in onward.items()
         }
-    return reached
+    return reached, True
 
 
 # ---------------------------------------------------------------------------------------

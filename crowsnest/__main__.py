@@ -599,6 +599,10 @@ def relations(
     for left in doc["graph"]["skipped"]:
         lines.append(
             f"  not paired: {left['rule']} through {left['node']} ({left['fanout']} members)"
+            if "fanout" in left
+            else f"  cut short: {left['rule']} after {left['depth']} steps, from "
+            f"{left['node']}"
+            + (f" and {left['nodes'] - 1} more" if left["nodes"] > 1 else "")
         )
     return "\n".join(lines)
 
@@ -1237,7 +1241,12 @@ def _publish_locked(
     took = f" in {span(result['seconds'])}" if "seconds" in result else ""
     # Each phase's time, so a slow one is named in the scheduler's log (#226).
     phases = f" (ledgers {span(ledgers_took)})" if pushed is not None else ""
-    return f"published {result['bytes']} bytes to {result['to']}{took}{phases}"
+    beside = "".join(
+        f"\n  the {page} page: {result[page]['bytes']} bytes to {result[page]['to']}"
+        for page in ("relations", "questions")
+        if result.get(page)
+    )
+    return f"published {result['bytes']} bytes to {result['to']}{took}{phases}{beside}"
 
 
 def usage(
