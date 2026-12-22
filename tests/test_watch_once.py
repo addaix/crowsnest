@@ -1,6 +1,7 @@
 """``crowsnest watch --once`` and the line filters (#627)."""
 
 import os
+import sys
 import time
 
 import pytest
@@ -286,3 +287,91 @@ def test_an_unchanged_cursor_is_only_touched(monkeypatch, tmp_path):
     monkeypatch.setattr(_watch, "line", lambda event, plain=False: "x")
     cli.watch(once=True, include_self=True, cursor="same")
     assert len(writes) == 1
+
+
+# ------------------------------------------ shared names, renames, old files (#701)
+
+
+@pytest.fixture
+def lookout(monkeypatch):
+    """``run(name, id, pid)``: one ``--once`` run by that session, and what it resumed."""
+    from crowsnest import __main__ as cli
+    from crowsnest import lineage
+
+    me, used = {}, []
+    monkeypatch.setattr(lineage, "current_session", lambda home=None: dict(me))
+
+    def events(**kw):
+        used.append(kw["resume"])
+        yield {"kind": "waiting", "name": "b"}
+        yield _watch.TickEnd(
+            {"v": 1, "at": time.time(), "scope": "home:", "by": me["session_id"]}
+        )
+
+    monkeypatch.setattr(_watch, "events", events)
+    monkeypatch.setattr(_watch, "line", lambda event, plain=False: "x")
+
+    def run(name, sid, pid=None):
+        me.update(name=name, session_id=sid, pid=pid or os.getpid())
+        cli.watch(once=True, include_self=True)
+        return used[-1]
+
+    return run
+
+
+def _named_cursor(name):
+    from crowsnest.registry import claude_home
+
+    return _watch.cursor_path(f"{name}@{claude_home(None)}")
+
+
+def test_a_second_session_of_that_name_keeps_a_cursor_of_its_own(lookout, monkeypatch):
+    other = os.getppid()  # any live process that is not this one
+    held = _watch.hold_cursor(_named_cursor("lead"), session_pid=other)
+    try:
+        assert lookout("lead", "id-2") is None
+        assert lookout("lead", "id-2")["by"] == "id-2"
+        assert _watch.cursor_path("id-2").exists()
+    finally:
+        held.close()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="nothing is held without fcntl")
+@pytest.mark.parametrize("whose", ["mine", "nobody's", "a dead session's"])
+def test_a_second_run_for_one_session_is_still_refused(lookout, whose):
+    pid = {"mine": os.getpid(), "nobody's": 0, "a dead session's": 999_999_999}[whose]
+    held = _watch.hold_cursor(_named_cursor("lead"), session_pid=pid)
+    try:
+        with pytest.raises(SystemExit) as stopped:
+            lookout("lead", "id-1")
+        assert stopped.value.code == 75
+    finally:
+        held.close()
+
+
+def test_a_renamed_lookout_goes_on_where_it_stopped(lookout):
+    assert lookout("old", "id-1") is None
+    assert lookout("new", "id-1")["by"] == "id-1"
+    assert lookout("newer", "id-9") is None  # another session: a fresh baseline
+
+
+def test_old_cursors_are_removed_and_held_or_recent_ones_kept():
+    week = _watch.CURSOR_KEEP_S + 60
+    kept = {}
+    for name in ("old", "recent", "held"):
+        path = _watch.cursor_path(name)
+        lock = _watch.hold_cursor(path)
+        _watch.write_cursor(path, {"v": 1, "at": 0})
+        if name != "held":
+            lock.close()
+        kept[name] = (path, lock)
+        if name != "recent":
+            for file in (path, _watch._lock_path(path)):
+                os.utime(file, (time.time() - week,) * 2)
+    try:
+        gone = _watch.prune_cursors(kept["old"][0].parent)
+    finally:
+        kept["held"][1].close()
+    assert not kept["old"][0].exists() and kept["recent"][0].exists()
+    if sys.platform != "win32":
+        assert gone == 2 and kept["held"][0].exists()

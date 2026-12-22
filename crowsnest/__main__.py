@@ -12,6 +12,7 @@ useful thing.
 
 from __future__ import annotations
 
+import contextlib
 import json as _json
 import os as _os
 import posixpath
@@ -2121,7 +2122,9 @@ def watch(
     hook log's position, the last snapshot, what it already woke for) after every tick,
     and the next run starts from it, so a session that started waiting in between is
     told. The cursor is named for the calling session (its name and home, which a
-    `/clear` or a revive keep), else `--cursor NAME`, else `default`; it is kept a day,
+    `/clear` or a revive keep; its id when another live session holds that name), else
+    `--cursor NAME`, else `default`; a renamed session goes on from its old one. It is
+    resumed for a day,
     and is for one scope (`--home`, `--all-homes`). A cursor that is missing, older or of
     another scope starts from a fresh baseline, as `watch` always does. A change that
     begins and ends between two runs (a session that starts and exits) shows only
@@ -2162,7 +2165,18 @@ def watch(
         # after one would otherwise start blind (#627's review)
         by_name = f"{caller['name']}@{claude_home(home)}" if caller["name"] else ""
         kept = _watch.cursor_path(cursor or by_name or caller["session_id"] or "default")
-        holding = _watch.hold_cursor(kept)
+        with contextlib.suppress(OSError):
+            _watch.prune_cursors(kept.parent)
+        holding = _watch.hold_cursor(kept, session_pid=caller["pid"])
+        if (
+            holding is None
+            and not cursor
+            and caller["session_id"]
+            and _watch.held_for_another(kept, session_pid=caller["pid"])
+        ):
+            # another live session of this home has the name (#42): a cursor by id
+            kept = _watch.cursor_path(caller["session_id"])
+            holding = _watch.hold_cursor(kept, session_pid=caller["pid"])
         if holding is None:
             pid = _watch.cursor_holder(kept)
             wait = (
@@ -2181,12 +2195,16 @@ def watch(
 
     parent = os.getppid()
     scope = _watch.cursor_scope(home, all_homes)
+    resume = _watch.read_cursor(kept, scope=scope) if once else None
+    if once and resume is None and not cursor:
+        was = _watch.cursor_of_session(kept.parent, caller["session_id"])
+        resume = _watch.read_cursor(was, scope=scope) if was else None
     stream = _watch.events(
         interval=interval,
         home=home,
         all_homes=all_homes,
         row_context=_row_context(ledger_dir),
-        resume=_watch.read_cursor(kept, scope=scope) if once else None,
+        resume=resume,
         tick_ends=once,
     )
     picked_events = _watch.selected(
@@ -2204,7 +2222,8 @@ def watch(
                     if same == last and kept.exists():
                         os.utime(kept)  # unchanged: a 74 KB rewrite every tick is waste
                     else:
-                        _watch.write_cursor(kept, event.state)
+                        mark = {"session": caller["session_id"]}
+                        _watch.write_cursor(kept, {**event.state, **mark})
                     last = same
                 except OSError as exc:
                     if not unsaved:  # once: the next run repeats lines, loses none
