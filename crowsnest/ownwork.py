@@ -137,15 +137,29 @@ def _indented(text) -> frozenset[str]:
     )
 
 
-def _landed_in(text: str, piece: str) -> bool:
+class BareText:
+    """A file's lines made :func:`_bare`: ``text`` joined by newlines, ``joined`` by
+    nothing, made once however many pieces are looked for in it (#698)."""
+
+    def __init__(self, landed: str):
+        lines = [_bare(line) for line in landed.splitlines()]
+        self.text, self.joined = "\n".join(lines), "".join(lines)
+
+
+def _landed_in(text: str, piece: str, *, joined: str | None = None) -> bool:
     """Is ``piece`` (made :func:`_bare`) in ``text`` (lines made bare, joined by
     newlines), starting and ending at word boundaries, and possibly wrapped over lines?
+    A piece that starts or ends with punctuation (``.filter(x)``) may do so anywhere: it
+    follows something in its line. ``joined`` is ``text`` without its newlines, to answer
+    a piece that is nowhere without the slower search.
 
     >>> _landed_in("max_retries=3", "retries=3"), _landed_in("x=1\\nretries=3", "retries=3")
     (False, True)
     >>> _landed_in("result=compute(\\nalpha,\\n)", "result=compute(alpha,)")
     True
     """
+    if piece not in (text.replace("\n", "") if joined is None else joined):
+        return False
     body = "\n?".join(map(re.escape, piece))
     head = r"(?<!\w)" if re.match(r"\w", piece) else ""
     tail = r"(?!\w)" if re.search(r"\w$", piece) else ""
@@ -730,20 +744,49 @@ class OwnWork:
     def _lines_of(self) -> dict:
         return dict(self.lines)
 
+    def other_spellings(self, path: str) -> bool:
+        """Did its edit tools write this very file under a path that differs only in
+        letter case (#698)? macOS keeps the case of a name and ignores it, so ``Foo.py``
+        and ``foo.py`` are two paths in a transcript and one file on the disk."""
+        others = [w for w in self._by_fold.get(path.casefold(), ()) if w != path]
+        if others and not os.path.lexists(path):
+            return True  # deleted: nothing left to compare, so keep on doubt
+        for other in others:
+            try:
+                if os.path.samefile(other, path):
+                    return True
+            except OSError:  # it is not there: the disk tells the two names apart
+                continue
+        return False
+
+    @functools.cached_property
+    def _by_fold(self) -> dict[str, list[str]]:
+        found: dict[str, list[str]] = {}
+        for path in self.written:
+            found.setdefault(path.casefold(), []).append(path)
+        return found
+
     def by_tools_only(self, path: str, *, root: str) -> bool:
         """Its edit tools wrote ``path`` and no writing shell command could have
         (:meth:`wrote` without :attr:`written`)."""
         return path in self.written and not self.wrote(path, root=root, tools=False)
 
     def owns_dirt(
-        self, path: str, plus: Iterable[str], minus: Iterable[str], *, landed: str
+        self,
+        path: str,
+        plus: Iterable[str],
+        minus: Iterable[str],
+        *,
+        landed: str | Callable[[], BareText],
     ) -> bool:
         """Is any of ``path``'s uncommitted change (``plus``/``minus``: the lines ``git
         diff HEAD`` adds and removes) this session's? It is not only on proof that the
         session's own change landed (#641: a shared file keeps other sessions' lines
         after this one's landed): every piece its edit tools added is in ``landed`` (the
-        file at HEAD), none is among ``plus``, and none it removed is among ``minus``.
-        Anything else keeps, and so do lines it wrote that are not known.
+        file at HEAD, or what gives it made bare, asked for only when needed), none is
+        among ``plus``, and none it removed is among ``minus``. Anything else keeps, and
+        so do lines it wrote that are not known, or wrote under another spelling of the
+        path (:meth:`other_spellings`).
 
         Pieces are compared without whitespace and with curly quotes made straight: a
         formatter's ``mine = 1`` is the session's ``mine=1``, and the Edit tool writes
@@ -751,7 +794,7 @@ class OwnWork:
         and last lines are often part of a line ("timeout=30" in "run(cmd, timeout=30)").
         """
         mine = self._lines_of.get(path)
-        if mine is None:
+        if mine is None or self.other_spellings(path):
             return True
         added, removed = ({_bare(p) for p in side} - {""} for side in mine)
         if not added:
@@ -770,8 +813,8 @@ class OwnWork:
             return True
         # evidence it landed is read strictly: each piece at word boundaries in HEAD
         # ("retries=3" is not in "max_retries=3"), wrapped lines allowed
-        at_head = "\n".join(_bare(line) for line in landed.splitlines())
-        return not all(_landed_in(at_head, piece) for piece in added)
+        head = landed() if callable(landed) else BareText(landed)
+        return not all(_landed_in(head.text, p, joined=head.joined) for p in added)
 
     @functools.cached_property
     def text(self) -> str:
@@ -853,6 +896,8 @@ class OwnWork:
         path *holds*: staging and committing a file its edit tools wrote does not.
         """
         if tools and any(w == path or _under(w, path) for w in self.written):
+            return True
+        if tools and self.other_spellings(path):
             return True
         try:
             changed = os.lstat(path).st_mtime
@@ -1491,7 +1536,14 @@ def _its_dirt(run, work: OwnWork, path: str, code: str, wt: str) -> bool:
     if not plus and not minus:
         return True  # binary, or a mode change: nothing to read
     rel = os.path.relpath(path, wt) if os.path.isabs(path) else path
-    landed = run.ask(["cat-file", "blob", f"HEAD:./{rel}"], cwd=wt)  # ./: from wt
+
+    def landed() -> BareText:  # once per run: every session that edited it asks (#698)
+        key = ("bare", str(wt), rel)
+        if key not in run.memo:
+            blob = run.ask(["cat-file", "blob", f"HEAD:./{rel}"], cwd=wt)  # ./: from wt
+            run.memo[key] = BareText(blob)
+        return run.memo[key]
+
     return work.owns_dirt(path, plus, minus, landed=landed)
 
 

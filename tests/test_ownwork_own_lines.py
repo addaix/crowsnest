@@ -137,3 +137,78 @@ def test_a_binary_change_keeps_it(repo, tmp_path):
         tmp_path, _tool("Write", file_path=str(repo / "b.bin"), content="x"), cwd=repo
     )
     assert "b.bin" in _found(work, repo)[0]
+
+
+# ------------------------------------------ one file, two spellings of its name (#698)
+
+
+def _two_spellings(tmp_path):
+    """``Foo.py`` and ``foo.py`` naming one file, on any disk: a hard link where the
+    disk tells them apart."""
+    import os
+
+    shown, typed = tmp_path / "Foo.py", tmp_path / "foo.py"
+    shown.write_text("mine = 1\n")
+    if not typed.exists():
+        os.link(shown, typed)
+    return str(shown), str(typed)
+
+
+def test_a_file_written_under_another_case_is_its_own(tmp_path):
+    from crowsnest.ownwork import OwnWork
+
+    shown, typed = _two_spellings(tmp_path)
+    assert OwnWork(written=frozenset({typed})).wrote(shown, root=str(tmp_path))
+
+
+def test_an_opaque_write_under_another_case_leaves_its_lines_unknown(tmp_path):
+    from crowsnest.ownwork import OwnWork
+
+    shown, typed = _two_spellings(tmp_path)
+    lines = ((shown, (frozenset({"mine = 1"}), frozenset())), (typed, None))
+    both = OwnWork(written=frozenset({shown, typed}), lines=lines)
+    assert both.owns_dirt(shown, ["theirs = 2"], [], landed="mine = 1\n")
+    one = OwnWork(written=frozenset({shown}), lines=lines[:1])
+    assert not one.owns_dirt(shown, ["theirs = 2"], [], landed="mine = 1\n")
+
+
+def test_two_files_whose_names_differ_in_case_stay_two(tmp_path):
+    from crowsnest.ownwork import OwnWork
+
+    (tmp_path / "Foo.py").write_text("x\n")
+    (tmp_path / "foo.py").write_text("y\n")
+    if (tmp_path / "Foo.py").read_text() == "y\n":
+        return  # this disk ignores case: they are one
+    work = OwnWork(written=frozenset({str(tmp_path / "foo.py")}))
+    assert not work.wrote(str(tmp_path / "Foo.py"), root=str(tmp_path))
+    (tmp_path / "Foo.py").unlink()  # deleted: which one it was cannot be told
+    assert work.wrote(str(tmp_path / "Foo.py"), root=str(tmp_path))
+
+
+def test_head_is_made_bare_once_for_every_session(repo, tmp_path, monkeypatch):
+    from crowsnest import ownwork
+
+    _land_mine(repo)
+    (repo / "a.txt").write_text("a\nmine = 1\ntheirs = 2\n")
+    made = []
+    real = ownwork.BareText
+    monkeypatch.setattr(ownwork, "BareText", lambda t: made.append(t) or real(t))
+    memo = {}
+    for n in (1, 2):
+        (tmp_path / f"s{n}").mkdir()
+        work = _work(
+            tmp_path / f"s{n}", _edit(repo / "a.txt", "a", "a\nmine = 1"), cwd=repo
+        )
+        assert _found(work, repo, memo=memo) == []
+    assert len(made) == 1
+
+
+def test_a_piece_nowhere_in_a_large_file_is_answered_fast():
+    import time
+
+    from crowsnest.ownwork import BareText, _landed_in
+
+    head = BareText("aaaaaaab\n" * 400_000)
+    start = time.perf_counter()
+    assert not _landed_in(head.text, "a" * 300 + "c", joined=head.joined)
+    assert time.perf_counter() - start < 1
