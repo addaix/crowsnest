@@ -201,7 +201,9 @@ def _argv_of(pid: int, cmd: str) -> list[bytes]:
     """The process's argv, so only its executable is judged: ``/proc`` on Linux, the
     executable's whole path from ``ps -o comm=`` elsewhere (a path may hold spaces), else
     the command line's first word. A tmux server started to run ``claude`` names it only
-    in its arguments, and is not one (#581 review 3)."""
+    in its arguments, and is not one (#581 review 3). An npm Claude Code titles itself
+    ``claude``: ``ps`` then gives ``node`` as the executable and ``claude`` as the whole
+    command line, which is kept (#590); any other title says nothing."""
     import subprocess
 
     try:
@@ -217,17 +219,24 @@ def _argv_of(pid: int, cmd: str) -> list[bytes]:
             check=False,
         )
         if done.returncode == 0 and done.stdout.strip():
-            return [done.stdout.strip().encode(), *_script_of(cmd)]
+            ran = done.stdout.strip()
+            if _is_runtime(ran) and cmd.strip() == "claude":
+                return [b"claude"]
+            return [ran.encode(), *_script_of(cmd)]
     except (OSError, subprocess.SubprocessError):
         pass
     return [w.encode() for w in cmd.split()[:1]] + _script_of(cmd)
+
+
+def _is_runtime(word: str) -> bool:
+    return Path(word).name in ("node", "bun")
 
 
 def _script_of(cmd: str) -> list[bytes]:
     """The words after a ``node``/``bun`` command line's first: the script it runs is what
     says it is Claude Code (an npm install), and ``ps -o comm=`` gives the runtime only."""
     words = cmd.split()
-    if words and Path(words[0]).name in ("node", "bun"):
+    if words and _is_runtime(words[0]):
         return [w.encode() for w in words[1:]]
     return []
 

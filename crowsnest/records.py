@@ -15,7 +15,9 @@ and one per message that waits, or waited, for its owner's approval. Each is
 - ``id`` is the item's own (a session's node id, an intent's id), minted where the item
   was made, so a rebuild finds the same record;
 - ``text`` is what an index reads: the title, then the words;
-- ``kind`` is ``session``, ``ask`` (a session that waits on its owner) or ``approval``;
+- ``kind`` is ``session``, ``ask`` (a session that waits on its owner) or ``approval``,
+  and ``answer`` (a question the owner asked, with the reply) only when ``kinds`` names it:
+  its words are the owner's own;
 - ``short_id`` is what a person can say or type of the id;
 - ``state`` is where it stands (``needs_you``, ``working``, ``exited``…; ``pending``,
   ``approved``, ``declined``, ``expired``… for an approval);
@@ -25,7 +27,8 @@ and one per message that waits, or waited, for its owner's approval. Each is
 
 ``state`` takes these values: for a session its triage group (``needs_you``, ``working``,
 ``safe_to_close``, ``unclassified``…), or ``exited`` once it has ended; for an approval
-what became of it (``pending``, ``approved``, ``declined``, ``expired``, ``withdrawn``…).
+what became of it (``pending``, ``approved``, ``declined``, ``expired``, ``withdrawn``…);
+for an answer ``unread``, ``read``, ``unanswered`` or ``pending``.
 
 Nothing is asked of a model, and nothing is written. Every text passes the check the
 page's own text passes (:func:`crowsnest.live.publishable`: credential-shaped text is
@@ -77,12 +80,18 @@ METADATA_KEYS = (
 #: How many characters of a session's id a person is shown and told.
 SHORT = 8
 
+#: How much of a question titles its record.
+TITLE = 160
+
 
 def item_link(page: str, kind: str, item: str) -> str:
     """The address of one item on ``page`` (the page people open), or ``""`` without one.
 
     An approval is ``<page>/#approvals/<id>`` (:func:`crowsnest.intents.approval_link`);
-    a session, or what it asks, is ``<page>/#sel=<node id>``, which opens its details.
+    a session, or what it asks, is ``<page>/#sel=<node id>``, which opens its details; an
+    answer is ``<page>/?answer=<id>``. The page takes ``?<kind>=<id>`` for every kind (an
+    approval by its whole id, the others also by its start), and where it holds no such item
+    it opens its search on the id.
 
     >>> item_link("https://x/crowsnest", "session", "session:ab-12")
     'https://x/crowsnest/#sel=session%3Aab-12'
@@ -90,6 +99,8 @@ def item_link(page: str, kind: str, item: str) -> str:
     ('https://x/crowsnest/#approvals/key-1', '')
     >>> item_link("https://x/crowsnest/#approvals", "session", "session:ab-12")
     'https://x/crowsnest/#sel=session%3Aab-12'
+    >>> item_link("https://x/crowsnest", "answer", "0f-1")
+    'https://x/crowsnest/?answer=0f-1'
     """
     from crowsnest.intents import approval_link, page_base
 
@@ -98,6 +109,9 @@ def item_link(page: str, kind: str, item: str) -> str:
         return ""
     if kind == "approval":
         return approval_link(base, item)
+    if kind == "answer":
+        join = "&" if "?" in base else "?"
+        return f"{base}{join}answer={quote(str(item), safe='')}"
     return f"{base}#sel={quote(str(item), safe='')}"
 
 
@@ -154,28 +168,63 @@ def _session(node: Mapping, page: str) -> dict:
 
 
 def _approval(row: Mapping, page: str) -> dict:
-    kind = row.get("kind")
-    if kind == "limit":
-        title = f"Limit raise for {row.get('source') or 'a source'}"
-    elif kind == "action":
-        title = f"Held action: {row.get('action') or 'an action'}"
-    else:
-        title = f"Message to {row.get('session') or 'a session'}"
     from crowsnest.live import publishable
 
-    words = publishable(str(row.get("text") or ""))
+    def said(key: str, other: str = "") -> str:
+        return publishable(str(row.get(key) or "")) or other
+
+    kind = row.get("kind")
+    if kind == "limit":
+        title = f"Limit raise for {said('source', 'a source')}"
+    elif kind == "action":
+        title = f"Held action: {said('action', 'an action')}"
+    else:
+        title = f"Message to {said('session', 'a session')}"
+    words = said("text")
     return {
         "id": str(row["id"]),
         "text": "\n".join(part for part in (title, words) if part),
         "kind": "approval",
         "short_id": str(row.get("short") or ""),
         "title": title,
-        "session": str(row.get("session") or ""),
+        "session": said("session"),
         "project": "",
         "time": str(row.get("asked_at") or row.get("at") or ""),
         "state": str(row.get("state") or ""),
         "link": row.get("link") or item_link(page, "approval", str(row["id"])),
     }
+
+
+def _answer(row: Mapping, page: str) -> dict:
+    from crowsnest.live import publishable
+
+    asked, said = (publishable(str(row.get(k) or "")) for k in ("question", "answer"))
+    state = str(row.get("state") or "")
+    if state == "answered":
+        state = "unread" if row.get("probably_unread") else "read"
+    item = str(row.get("item") or "")
+    return {
+        "id": item,
+        "text": "\n".join(part for part in (asked, said) if part),
+        "kind": "answer",
+        "short_id": item[:SHORT],
+        "title": " ".join(asked.split())[:TITLE],
+        "session": publishable(str(row.get("label") or "")),
+        "project": "",
+        "time": str(row.get("answered_at") or row.get("asked_at") or ""),
+        "state": state,
+        "link": item_link(page, "answer", item),
+    }
+
+
+def _answers(*, all_homes: bool, config) -> list[dict]:
+    """The owner's questions of the last two weeks, each with the id its row copies."""
+    from crowsnest import tools
+    from crowsnest.report import question_marks
+
+    rows = tools.questions(all_homes=all_homes, config=config)["questions"]
+    marks = question_marks(rows, row_context=tools.dflt_row_context(config=config))
+    return [{**row, "item": mark.get("item") or ""} for row, mark in zip(rows, marks)]
 
 
 def records(
@@ -184,6 +233,7 @@ def records(
     config: str | Path | None = None,
     doc: Mapping | None = None,
     approvals: Iterable[Mapping] | None = None,
+    answers: Iterable[Mapping] | None = None,
     all_homes: bool = True,
     kinds: Iterable[str] | None = None,
 ) -> Iterator[dict]:
@@ -194,8 +244,10 @@ def records(
     (default: :func:`crowsnest.tools.relations` of every home, read now); ``approvals``
     are the messages with an approval record (default: the courier's own copy of the
     store on this machine, :func:`crowsnest.intents.approvals`). ``kinds`` keeps only
-    records of those kinds (``session``, ``ask``, ``approval``); asked for approvals
-    alone, the sessions are not read at all, which is the slow part.
+    records of those kinds (``session``, ``ask``, ``approval``, ``answer``); asked for
+    approvals alone, the sessions are not read at all, which is the slow part. Answers come
+    only when ``kinds`` names them (``answers``: rows of :func:`crowsnest.tools.questions`
+    with their ``item`` id, default read now).
     """
     want = None if kinds is None else set(kinds)
     if page is None:
@@ -214,3 +266,10 @@ def records(
     if want is None or "approval" in want:
         for row in _approvals(page) if approvals is None else approvals:
             yield _approval(row, page)
+    if want is not None and "answer" in want:
+        asked = (
+            _answers(all_homes=all_homes, config=config) if answers is None else answers
+        )
+        for row in asked:
+            if row.get("item"):
+                yield _answer(row, page)

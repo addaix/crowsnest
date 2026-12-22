@@ -986,7 +986,9 @@ def link(
         "remote_control": bool(found.bridge_session_id),
         "url": found.session_url,
         "link": (shown := session_link(found.session_url, home=where, config=config)),
-        "markdown": markdown_link(found.label, shown) if shown else "",
+        "markdown": markdown_link(found.label, shown, fallback=found.session_id[:8])
+        if shown
+        else "",
         "note": (
             ""
             if found.session_url
@@ -3193,6 +3195,46 @@ def _ask_marks(
 #: The command that prints one inbox item by its id (:func:`item`): what a row's
 #: *Copy reference* on the relations page ends with.
 ITEM_COMMAND = "crowsnest item"
+
+
+#: What :func:`find` looks through, in the order a surface names them.
+FIND_KINDS = ("approval", "ask", "answer", "session")
+
+#: What it looks through when not told: all but the answers, which means reading what the
+#: owner asked and was told in every session, and takes seconds.
+DFLT_FIND_KINDS = ("approval", "ask", "session")
+
+
+def find(
+    query: str,
+    *,
+    kinds: Iterable[str] = DFLT_FIND_KINDS,
+    limit: int | None = None,
+    config: str | Path | None = None,
+    records: Iterable[Mapping] | None = None,
+) -> dict:
+    """The sessions, asks and approvals (and, when ``kinds`` names them, the answers) that
+    match ``query``, best first (:mod:`crowsnest.find`, #332): what the page's search box does, without a page.
+
+    ``{"query", "count", "found": [record, ...]}``, each a record of
+    :mod:`crowsnest.records` (``link`` opens it on the page). ``kinds`` is any of
+    :data:`FIND_KINDS`. ``records`` are looked through instead of this machine's.
+    Raises ``ValueError`` for a kind there is not, or a query with nothing to match.
+    """
+    from crowsnest.find import find as _find
+    from crowsnest.find import parse_query
+    from crowsnest.records import records as _records
+
+    kinds = tuple(kinds)
+    unknown = sorted(set(kinds) - set(FIND_KINDS))
+    if unknown:
+        raise ValueError(f"no kind {', '.join(unknown)}: one of {', '.join(FIND_KINDS)}")
+    words, since, _ = parse_query(query)
+    if not words and since is None:
+        raise ValueError("nothing to look for: a word, a name, an id's start, or 2h, 3d")
+    rows = _records(kinds=kinds, config=config) if records is None else records
+    found = _find(query, rows)
+    return {"query": query, "count": len(found), "found": found[:limit]}
 
 
 def item(

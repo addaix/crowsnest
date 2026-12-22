@@ -1668,6 +1668,20 @@
     var at = (ANSWERS ? ANSWERS.rows : []).indexOf(a), row = Array.prototype.filter.call($('inbox').querySelectorAll('details.ans'), function (r) { return r.getAttribute('data-at') === String(at); })[0];
     if (row) { row.open = true; row.scrollIntoView({ block: 'start' }); }
   }
+  function openAsked() { /* a link to one item, ?answer=<id>, ?ask=, ?session= or ?approval=, whole or its start: that item, else the search on it, which says in words that it is not here (#332) */
+    var w = around(), given = new URLSearchParams(w.location.search), kind = ['approval', 'answer', 'ask', 'session'].filter(function (k) { return given.get(k); })[0];
+    if (!kind) return;
+    var whole = given.get(kind).trim(), id = low(whole), kinds = kind === 'ask' || kind === 'session' ? ['ask', 'session'] : [kind]; /* a session asks or does not by the time a link is opened */
+    ['approval', 'answer', 'ask', 'session'].forEach(function (k) { given.delete(k); });
+    var rest = given.toString();
+    try { w.history.replaceState(w.history.state, '', w.location.pathname + (rest ? '?' + rest : '') + w.location.hash); } catch (e) { /* a sandboxed frame: the link opens it again on a reload */ }
+    if (kind === 'approval' && APPROVALS_ON) { goApproval(whole); return; } /* the place says what became of it */
+    var hits = staticRecs().filter(function (r) { return kinds.indexOf(r.kind) >= 0 && r.ids.concat(low(r.id)).some(function (i) { return i === id || (id.length >= 4 && i.indexOf(id) === 0); }); });
+    var exact = hits.filter(function (r) { return r.ids.concat(low(r.id)).indexOf(id) >= 0; });
+    if (exact.length) hits = exact;
+    if (hits.length === 1) hits[0].go();
+    else { S.find = id.replace(/^session:/, ''); writeHash(); showFind(false); }
+  }
   function staticRecs() {
     var out = [];
     SESSIONS.forEach(function (n) {
@@ -2019,4 +2033,5 @@
   setInterval(tickAge, 30000);
   render();
   if (S.sel) { sheetFor(S.sel); if (cy && cy.getElementById(S.sel).length) cy.getElementById(S.sel).select(); }
+  openAsked();
 })();
