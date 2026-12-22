@@ -65,6 +65,20 @@ def browser():
         found.close()
 
 
+@pytest.fixture(scope="module")
+def finger(browser):
+    """Skips where a made-up finger moves nothing at all (some headless builds): there a
+    page that scrolls and one that does not look the same."""
+    context = browser.new_context(viewport=PHONE, is_mobile=True, has_touch=True)
+    page = context.new_page()
+    page.set_content("<body style='margin:0'><div style='height:4000px'></div>")
+    swipe(page, 195, 500)
+    moved = page.evaluate("() => window.scrollY")
+    context.close()
+    if not moved:
+        pytest.skip("this browser's touch gestures scroll nothing, not even a plain page")
+
+
 @pytest.fixture
 def phone(browser, tmp_path):
     doc = R.relations(_rows(), as_of="2026-01-01T12:00:00+00:00")
@@ -107,7 +121,7 @@ def where(page):
 
 
 @pytest.mark.parametrize("view", ["places", "all", "family"])
-def test_a_swipe_that_starts_on_the_map_scrolls_the_page(phone, view):
+def test_a_swipe_that_starts_on_the_map_scrolls_the_page(finger, phone, view):
     # A short screen (a phone with its toolbars showing), so that every view has
     # something below the fold and a scroll can be told from no scroll.
     phone.set_viewport_size({"width": 390, "height": 560})
@@ -129,7 +143,7 @@ def test_a_swipe_that_starts_on_the_map_scrolls_the_page(phone, view):
     assert not phone.errors
 
 
-def test_everything_below_the_map_can_be_reached_and_hit(phone):
+def test_everything_below_the_map_can_be_reached_and_hit(finger, phone):
     for _ in range(8):
         swipe(phone, 195, 500, up=400)
     edge = phone.evaluate(
@@ -213,7 +227,7 @@ def test_a_tap_on_the_map_opens_a_mark_and_back_closes_it(phone):
     assert abs(phone.evaluate("() => window.scrollY") - y) <= 1
 
 
-def test_expand_gives_the_map_the_screen_and_the_gestures_until_back(phone):
+def test_expand_gives_the_map_the_screen_and_the_gestures_until_back(finger, phone):
     phone.locator("#explore").scroll_into_view_if_needed()
     y = phone.evaluate("() => window.scrollY")
     phone.locator("#explore").tap()

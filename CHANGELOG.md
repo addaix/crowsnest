@@ -230,6 +230,10 @@ Newest first. The version is bumped by CI on every merge to `main`, so one merge
 
 - guard: skip folders that hold other apps' data before running git ([#636](https://github.com/addaix/crowsnest/pull/636))
 
+## 0.0.30 to 0.0.354 (2026-09-09 to 2026-12-14)
+
+- No entries were kept for these releases. Each is one merged pull request: read `git log --oneline` between the two dates, or the [merged pull requests](https://github.com/addaix/crowsnest/pulls?q=is%3Apr+is%3Amerged). From 0.0.355 on, the release writes the entry itself.
+
 ## 0.0.29 (2026-09-09)
 
 - Say which `claude` a spawn starts, persistently: `$CROWSNEST_CLAUDE_BIN` for one shell, `claude_bin` in `~/.config/crowsnest/config.toml` once and for all. The default is unchanged -- the binary this session runs.
