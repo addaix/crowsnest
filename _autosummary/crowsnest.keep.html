@@ -181,6 +181,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.keep.DFLT_STABLE_AFTER_S"><code class="docutils literal notranslate"><span class="pre">DFLT_STABLE_AFTER_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.keep.DFLT_STALE_PANE_S"><code class="docutils literal notranslate"><span class="pre">DFLT_STALE_PANE_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.keep.SAY_EVERY_S"><code class="docutils literal notranslate"><span class="pre">SAY_EVERY_S</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.keep.cannot"><code class="docutils literal notranslate"><span class="pre">cannot()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.keep.dflt_store"><code class="docutils literal notranslate"><span class="pre">dflt_store()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.keep.down"><code class="docutils literal notranslate"><span class="pre">down()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.keep.keep_dir"><code class="docutils literal notranslate"><span class="pre">keep_dir()</span></code></a></li>
@@ -290,28 +291,31 @@ add a field only as optional.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.dflt_store" title="crowsnest.keep.dflt_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_store</span></code></a>([root])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.cannot" title="crowsnest.keep.cannot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">cannot</span></code></a>(name, why, *, notify[, meant, store, ...])</p></td>
+<td><p>Say once that <code class="docutils literal notranslate"><span class="pre">name</span></code> is not kept because of a mistake in its settings (#743): a scheduler's error line is read by no one.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.dflt_store" title="crowsnest.keep.dflt_store"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dflt_store</span></code></a>([root])</p></td>
 <td><p>One JSON file per kept name under <a class="reference internal" href="#crowsnest.keep.keep_dir" title="crowsnest.keep.keep_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">keep_dir()</span></code></a>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.down" title="crowsnest.keep.down"><code class="xref py py-obj docutils literal notranslate"><span class="pre">down</span></code></a>([store])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.down" title="crowsnest.keep.down"><code class="xref py py-obj docutils literal notranslate"><span class="pre">down</span></code></a>([store])</p></td>
 <td><p>Every kept session that is not running, oldest outage first: what the page says.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.keep_dir" title="crowsnest.keep.keep_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keep_dir</span></code></a>([root])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.keep_dir" title="crowsnest.keep.keep_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">keep_dir</span></code></a>([root])</p></td>
 <td><p>Where the documents live: <code class="docutils literal notranslate"><span class="pre">root</span></code>, else <code class="docutils literal notranslate"><span class="pre">data_dir()/keep</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.reset" title="crowsnest.keep.reset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reset</span></code></a>(name, *[, store, now])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.reset" title="crowsnest.keep.reset"><code class="xref py py-obj docutils literal notranslate"><span class="pre">reset</span></code></a>(name, *[, store, now])</p></td>
 <td><p>Forget the tries, so the next tick tries again at once (after <code class="docutils literal notranslate"><span class="pre">gave_up</span></code>).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.set_aside_pane" title="crowsnest.keep.set_aside_pane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_aside_pane</span></code></a>(name, *[, now, grace, claude_in])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.set_aside_pane" title="crowsnest.keep.set_aside_pane"><code class="xref py py-obj docutils literal notranslate"><span class="pre">set_aside_pane</span></code></a>(name, *[, now, grace, claude_in])</p></td>
 <td><p>Rename a leftover tmux session called <code class="docutils literal notranslate"><span class="pre">name</span></code> out of a restart's way.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.switch" title="crowsnest.keep.switch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">switch</span></code></a>(name, *, on[, store, now])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.switch" title="crowsnest.keep.switch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">switch</span></code></a>(name, *, on[, store, now])</p></td>
 <td><p>Turn keeping <code class="docutils literal notranslate"><span class="pre">name</span></code> off (a session closed on purpose stays closed) or back on.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.tick" title="crowsnest.keep.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(name, *, live, restart[, notify, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.tick" title="crowsnest.keep.tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tick</span></code></a>(name, *, live, restart[, notify, ...])</p></td>
 <td><p>One look at <code class="docutils literal notranslate"><span class="pre">name</span></code>; the document it leaves, with <code class="docutils literal notranslate"><span class="pre">action</span></code> saying what it did.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.keep.wait_after" title="crowsnest.keep.wait_after"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wait_after</span></code></a>(tries, *[, first, most])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.keep.wait_after" title="crowsnest.keep.wait_after"><code class="xref py py-obj docutils literal notranslate"><span class="pre">wait_after</span></code></a>(tries, *[, first, most])</p></td>
 <td><p>Seconds to wait after the <code class="docutils literal notranslate"><span class="pre">tries</span></code>-th try.</p></td>
 </tr>
 </tbody>
@@ -351,6 +355,23 @@ still be registering in a younger one.</p>
 <dt class="sig sig-object py" id="crowsnest.keep.SAY_EVERY_S">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">SAY_EVERY_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3600.0</span></span><a class="headerlink" href="#crowsnest.keep.SAY_EVERY_S" title="Link to this definition">#</a></dt>
 <dd><p>How often the same news is worth another line in a scheduler’s log.</p>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.keep.cannot">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.keep.</span></span><span class="sig-name descname"><span class="pre">cannot</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">why</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">notify</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">meant</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">after</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3600.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/keep.html#cannot"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.keep.cannot" title="Link to this definition">#</a></dt>
+<dd><p>Say once that <code class="docutils literal notranslate"><span class="pre">name</span></code> is not kept because of a mistake in its settings (#743): a
+scheduler’s error line is read by no one. Another mistake is said again, and so is
+the same one after a tick that worked; a push that did not go out is tried again.</p>
+<p>Only for a name that was kept before, or that the settings name (<code class="docutils literal notranslate"><span class="pre">meant</span></code>): not for
+one mistyped in a shell. And only when no tick worked within <code class="docutils literal notranslate"><span class="pre">after</span></code> seconds: a
+scheduler whose line says enough keeps it well while someone types a bare <code class="docutils literal notranslate"><span class="pre">keep</span></code>.
+Never raises, since the mistake itself is about to be. Call it under the name’s lock.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -504,7 +525,7 @@ log: not when all is well, and the same thing again only every <a class="referen
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=cfcae850"></script>
+      <script src="../_static/documentation_options.js?v=27d04b92"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

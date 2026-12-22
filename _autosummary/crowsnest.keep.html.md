@@ -51,15 +51,16 @@ add a field only as optional.
 
 ### Functions
 
-| [`dflt_store`](#crowsnest.keep.dflt_store)([root])                                | One JSON file per kept name under [`keep_dir()`](#crowsnest.keep.keep_dir).   |
-|----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
-| [`down`](#crowsnest.keep.down)([store])                                     | Every kept session that is not running, oldest outage first: what the page says.                 |
-| [`keep_dir`](#crowsnest.keep.keep_dir)([root])                                  | Where the documents live: `root`, else `data_dir()/keep`.                                        |
-| [`reset`](#crowsnest.keep.reset)(name, \*[, store, now])                     | Forget the tries, so the next tick tries again at once (after `gave_up`).                        |
-| [`set_aside_pane`](#crowsnest.keep.set_aside_pane)(name, \*[, now, grace, claude_in]) | Rename a leftover tmux session called `name` out of a restart's way.                             |
-| [`switch`](#crowsnest.keep.switch)(name, \*, on[, store, now])                | Turn keeping `name` off (a session closed on purpose stays closed) or back on.                   |
-| [`tick`](#crowsnest.keep.tick)(name, \*, live, restart[, notify, ...])      | One look at `name`; the document it leaves, with `action` saying what it did.                    |
-| [`wait_after`](#crowsnest.keep.wait_after)(tries, \*[, first, most])              | Seconds to wait after the `tries`-th try.                                                        |
+| [`cannot`](#crowsnest.keep.cannot)(name, why, \*, notify[, meant, store, ...])   | Say once that `name` is not kept because of a mistake in its settings (#743): a scheduler's error line is read by no one.   |
+|-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
+| [`dflt_store`](#crowsnest.keep.dflt_store)([root])                                   | One JSON file per kept name under [`keep_dir()`](#crowsnest.keep.keep_dir).                              |
+| [`down`](#crowsnest.keep.down)([store])                                        | Every kept session that is not running, oldest outage first: what the page says.                                            |
+| [`keep_dir`](#crowsnest.keep.keep_dir)([root])                                     | Where the documents live: `root`, else `data_dir()/keep`.                                                                   |
+| [`reset`](#crowsnest.keep.reset)(name, \*[, store, now])                        | Forget the tries, so the next tick tries again at once (after `gave_up`).                                                   |
+| [`set_aside_pane`](#crowsnest.keep.set_aside_pane)(name, \*[, now, grace, claude_in])    | Rename a leftover tmux session called `name` out of a restart's way.                                                        |
+| [`switch`](#crowsnest.keep.switch)(name, \*, on[, store, now])                   | Turn keeping `name` off (a session closed on purpose stays closed) or back on.                                              |
+| [`tick`](#crowsnest.keep.tick)(name, \*, live, restart[, notify, ...])         | One look at `name`; the document it leaves, with `action` saying what it did.                                               |
+| [`wait_after`](#crowsnest.keep.wait_after)(tries, \*[, first, most])                 | Seconds to wait after the `tries`-th try.                                                                                   |
 
 ### crowsnest.keep.DFLT_ALERT_AFTER *= 3*
 
@@ -84,6 +85,20 @@ still be registering in a younger one.
 ### crowsnest.keep.SAY_EVERY_S *= 3600.0*
 
 How often the same news is worth another line in a scheduler’s log.
+
+### crowsnest.keep.cannot(name, why, `*`, notify, meant=False, store=None, now=None, after=3600.0)
+
+Say once that `name` is not kept because of a mistake in its settings (#743): a
+scheduler’s error line is read by no one. Another mistake is said again, and so is
+the same one after a tick that worked; a push that did not go out is tried again.
+
+Only for a name that was kept before, or that the settings name (`meant`): not for
+one mistyped in a shell. And only when no tick worked within `after` seconds: a
+scheduler whose line says enough keeps it well while someone types a bare `keep`.
+Never raises, since the mistake itself is about to be. Call it under the name’s lock.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.keep.dflt_store(root=None)
 

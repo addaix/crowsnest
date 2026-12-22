@@ -471,9 +471,11 @@ whole word.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.other_spellings">
 <span class="sig-name descname"><span class="pre">other_spellings</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.other_spellings"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.other_spellings" title="Link to this definition">#</a></dt>
-<dd><p>Did its edit tools write this very file under a path that differs only in
-letter case (#698)? macOS keeps the case of a name and ignores it, so <code class="docutils literal notranslate"><span class="pre">Foo.py</span></code>
-and <code class="docutils literal notranslate"><span class="pre">foo.py</span></code> are two paths in a transcript and one file on the disk.</p>
+<dd><p>Did its edit tools write this very file, or a file in this very folder, under
+a path that differs only in letter case (#698) or in how an accent is composed
+(#743)? macOS keeps the spelling of a name and ignores it, so
+<code class="docutils literal notranslate"><span class="pre">Foo.py</span></code> and <code class="docutils literal notranslate"><span class="pre">foo.py</span></code> are two paths in a transcript and one file on the disk,
+and git may report as <code class="docutils literal notranslate"><span class="pre">Src/</span></code> a folder the session wrote as <code class="docutils literal notranslate"><span class="pre">src/</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
@@ -768,7 +770,7 @@ records) with no time and no recorded file, and a copy must never stand for the 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=cfcae850"></script>
+      <script src="../_static/documentation_options.js?v=27d04b92"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

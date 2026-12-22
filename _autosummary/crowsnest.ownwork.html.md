@@ -168,9 +168,11 @@ whole word.
 
 #### other_spellings(path)
 
-Did its edit tools write this very file under a path that differs only in
-letter case (#698)? macOS keeps the case of a name and ignores it, so `Foo.py`
-and `foo.py` are two paths in a transcript and one file on the disk.
+Did its edit tools write this very file, or a file in this very folder, under
+a path that differs only in letter case (#698) or in how an accent is composed
+(#743)? macOS keeps the spelling of a name and ignores it, so
+`Foo.py` and `foo.py` are two paths in a transcript and one file on the disk,
+and git may report as `Src/` a folder the session wrote as `src/`.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)

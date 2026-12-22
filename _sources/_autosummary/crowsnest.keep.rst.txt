@@ -18,6 +18,7 @@ crowsnest.keep
 
    .. autosummary::
    
+      cannot
       dflt_store
       down
       keep_dir
