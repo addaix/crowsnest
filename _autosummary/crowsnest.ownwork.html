@@ -180,6 +180,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.lines"><code class="docutils literal notranslate"><span class="pre">OwnWork.lines</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.named_by_a_write"><code class="docutils literal notranslate"><span class="pre">OwnWork.named_by_a_write()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.names_branch"><code class="docutils literal notranslate"><span class="pre">OwnWork.names_branch()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.other_spellings"><code class="docutils literal notranslate"><span class="pre">OwnWork.other_spellings()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.owns_dirt"><code class="docutils literal notranslate"><span class="pre">OwnWork.owns_dirt()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.ran_in"><code class="docutils literal notranslate"><span class="pre">OwnWork.ran_in()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.stashed"><code class="docutils literal notranslate"><span class="pre">OwnWork.stashed()</span></code></a></li>
@@ -463,14 +464,29 @@ whole word.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.other_spellings">
+<span class="sig-name descname"><span class="pre">other_spellings</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.other_spellings"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.other_spellings" title="Link to this definition">#</a></dt>
+<dd><p>Did its edit tools write this very file under a path that differs only in
+letter case (#698)? macOS keeps the case of a name and ignores it, so <code class="docutils literal notranslate"><span class="pre">Foo.py</span></code>
+and <code class="docutils literal notranslate"><span class="pre">foo.py</span></code> are two paths in a transcript and one file on the disk.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">bool</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.owns_dirt">
 <span class="sig-name descname"><span class="pre">owns_dirt</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">plus</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">minus</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">landed</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.owns_dirt"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.owns_dirt" title="Link to this definition">#</a></dt>
 <dd><p>Is any of <code class="docutils literal notranslate"><span class="pre">path</span></code>’s uncommitted change (<code class="docutils literal notranslate"><span class="pre">plus</span></code>/<code class="docutils literal notranslate"><span class="pre">minus</span></code>: the lines <code class="docutils literal notranslate"><span class="pre">git</span>
 <span class="pre">diff</span> <span class="pre">HEAD</span></code> adds and removes) this session’s? It is not only on proof that the
 session’s own change landed (#641: a shared file keeps other sessions’ lines
 after this one’s landed): every piece its edit tools added is in <code class="docutils literal notranslate"><span class="pre">landed</span></code> (the
-file at HEAD), none is among <code class="docutils literal notranslate"><span class="pre">plus</span></code>, and none it removed is among <code class="docutils literal notranslate"><span class="pre">minus</span></code>.
-Anything else keeps, and so do lines it wrote that are not known.</p>
+file at HEAD, or what gives it made bare, asked for only when needed), none is
+among <code class="docutils literal notranslate"><span class="pre">plus</span></code>, and none it removed is among <code class="docutils literal notranslate"><span class="pre">minus</span></code>. Anything else keeps, and
+so do lines it wrote that are not known, or wrote under another spelling of the
+path (<a class="reference internal" href="#crowsnest.ownwork.OwnWork.other_spellings" title="crowsnest.ownwork.OwnWork.other_spellings"><code class="xref py py-meth docutils literal notranslate"><span class="pre">other_spellings()</span></code></a>).</p>
 <p>Pieces are compared without whitespace and with curly quotes made straight: a
 formatter’s <code class="docutils literal notranslate"><span class="pre">mine</span> <span class="pre">=</span> <span class="pre">1</span></code> is the session’s <code class="docutils literal notranslate"><span class="pre">mine=1</span></code>, and the Edit tool writes
 a file’s own quote style. A piece counts when a line holds it: an edit’s first
@@ -747,7 +763,7 @@ records) with no time and no recorded file, and a copy must never stand for the 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=4a376f03"></script>
+      <script src="../_static/documentation_options.js?v=a9130851"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

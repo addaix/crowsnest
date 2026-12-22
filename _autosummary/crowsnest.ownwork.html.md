@@ -166,14 +166,25 @@ whole word.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+#### other_spellings(path)
+
+Did its edit tools write this very file under a path that differs only in
+letter case (#698)? macOS keeps the case of a name and ignores it, so `Foo.py`
+and `foo.py` are two paths in a transcript and one file on the disk.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### owns_dirt(path, plus, minus, `*`, landed)
 
 Is any of `path`’s uncommitted change (`plus`/`minus`: the lines `git
 diff HEAD` adds and removes) this session’s? It is not only on proof that the
 session’s own change landed (#641: a shared file keeps other sessions’ lines
 after this one’s landed): every piece its edit tools added is in `landed` (the
-file at HEAD), none is among `plus`, and none it removed is among `minus`.
-Anything else keeps, and so do lines it wrote that are not known.
+file at HEAD, or what gives it made bare, asked for only when needed), none is
+among `plus`, and none it removed is among `minus`. Anything else keeps, and
+so do lines it wrote that are not known, or wrote under another spelling of the
+path ([`other_spellings()`](#crowsnest.ownwork.OwnWork.other_spellings)).
 
 Pieces are compared without whitespace and with curly quotes made straight: a
 formatter’s `mine = 1` is the session’s `mine=1`, and the Edit tool writes
