@@ -2928,12 +2928,12 @@ def synopsis(
     from crowsnest.synopsis import synopsis as _synopsis
 
     found = groups(by=by, home=home, all_homes=all_homes, config=config)
-    by_name = {g["name"]: g for g in found["groups"]}
-    if name not in by_name:
-        raise KeyError(
-            f"no {by} group named {name!r}; there are: {', '.join(sorted(by_name))}"
-        )
-    members = by_name[name]["sessions"]
+    # two groups may have one name (two sessions of it): the name asks for both
+    named = [g["sessions"] for g in found["groups"] if g["name"] == name]
+    if not named:
+        names = sorted({g["name"] for g in found["groups"]})
+        raise KeyError(f"no {by} group named {name!r}; there are: {', '.join(names)}")
+    members = sorted(tag for sessions in named for tag in sessions)
     triaged = triage(home=home, all_homes=all_homes, config=config, ledger_dir=ledger_dir)
     rows = [
         r

@@ -162,3 +162,19 @@ def test_two_sessions_of_one_name_are_two_groups(monkeypatch):
     monkeypatch.setattr(tools, "lineage", lambda **kw: {"nodes": nodes})
     found = [(g["name"], g["sessions"]) for g in tools.groups(by="session")["groups"]]
     assert found == [("lead", ["lead", "w1"]), ("lead", ["lead"])]
+
+
+def test_a_name_two_groups_have_asks_for_both(monkeypatch):
+    rows = [_row("lead", "working"), _row("w1", "needs_you", asks=[("deploy it", "")])]
+    fleets = [("lead", ["lead", "w1"]), ("lead", ["lead"]), ("solo", ["solo"])]
+    monkeypatch.setattr(
+        tools,
+        "groups",
+        lambda **kw: {"groups": [{"name": n, "sessions": s} for n, s in fleets]},
+    )
+    monkeypatch.setattr(tools, "triage", lambda **kw: {"groups": {"all": rows}})
+    found = tools.synopsis("lead", by="session")
+    assert found["sessions"] == ["lead", "lead", "w1"]
+    assert "w1 needs you: deploy it" in [line["text"] for line in found["lines"]]
+    with pytest.raises(KeyError, match="there are: lead, solo"):
+        tools.synopsis("nope", by="session")
