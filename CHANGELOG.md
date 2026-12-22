@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.408] - 2026-12-22
+
+- lander: what passed lands before the search ends; the likely fix goes first; a long tick names its gate run ([#739](https://github.com/addaix/crowsnest/pull/739))
+
 ## [0.0.407] - 2026-12-22
 
 - spawn: a hard memory limit for a session and all it starts ([#728](https://github.com/addaix/crowsnest/pull/728))
