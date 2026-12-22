@@ -2,6 +2,22 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.423] - 2026-12-22
+
+- schedule: ls names the session a run started; --close-finished closes the archivable ones first ([#752](https://github.com/addaix/crowsnest/pull/752))
+
+## [0.0.422] - 2026-12-22
+
+- cards: the issue's trusted comments reach the card ([#383](https://github.com/addaix/crowsnest/issues/383)) ([#754](https://github.com/addaix/crowsnest/pull/754))
+
+## [0.0.421] - 2026-12-22
+
+- lineage: a session name holds no line break; why the rule is written out here ([#690](https://github.com/addaix/crowsnest/issues/690)) ([#753](https://github.com/addaix/crowsnest/pull/753))
+
+## [0.0.420] - 2026-12-22
+
+- relations: show the messages sessions send each other with SendMessage ([#751](https://github.com/addaix/crowsnest/pull/751))
+
 ## [0.0.419] - 2026-12-22
 
 - relations page: tick several asks and answers in the inbox itself, with every action in a form for several ([#750](https://github.com/addaix/crowsnest/pull/750))
