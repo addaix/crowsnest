@@ -34,6 +34,7 @@ from datetime import datetime
 from crowsnest.standing import (
     crowsnest_args,
     dflt_scheduler,
+    job_notes,
     job_rows,
     last_ok,
     period_of,
@@ -251,7 +252,7 @@ def add(
 
     A schedule starts an agent unattended, so a real one (not ``dry_run``) needs
     ``confirmed_by``: who asked for it. Returns whenthen's answer (``echo``,
-    ``warnings``) plus ``name`` and ``job``.
+    ``warnings``, with :func:`crowsnest.standing.job_notes`) plus ``name`` and ``job``.
     """
     check_name(name)
     if bool(every) == bool(cron):
@@ -293,7 +294,8 @@ def add(
         replace=replace,
         dry_run=dry_run,
     )
-    return {**out, "name": name, "job": job}
+    warnings = [*(out.get("warnings") or []), *job_notes(binary, sched)]
+    return {**out, "name": name, "job": job, "warnings": warnings}
 
 
 def schedule_of(
