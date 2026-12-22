@@ -111,6 +111,57 @@ def test_no_cut_and_no_line_break_lets_a_secret_through(reason, asks):
     assert SECRET not in render_relations_page(doc, entry="inbox")
 
 
+def _block(head, tail, *, body="{}"):
+    """A key block round ``body``, its header put together here."""
+    first, last = (
+        head.replace("{}", word) + " " + "KEY" + tail for word in ("BEGIN", "END")
+    )
+    return f"{first}\n{body}\n{last}"
+
+
+REST = "Zp4" + "Lm8" + "Qw2"  # the second half of a secret that was wrapped
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the LABEL\n\n```\n{}\n```\nis old",
+        "the LABEL\n- {}",
+        "the LABEL\n1. `{}`",
+        "> the LABEL\n> {}",
+        "**LABEL**\n{}",
+        "## HEAD\n\n{}",
+        "LABEL `{}`",
+        "| what | value |\n|---|---|\n| HEAD | `{}` |",
+        "HEAD\n:\n{}",
+        "HEAD\n= {}",
+        "LABEL\n{}\n" + REST,
+        "api_key={}\n" + REST + "\nDone.",
+        "LABEL\n(it is this one)\n{}",
+        _block("---- {} SSH2 ENCRYPTED PRIVATE", " ----"),
+        _block("-----{} PGP SECRET", " BLOCK-----"),
+        _block("-----{} PRIVATE", "-----", body="MIIE") + " LABEL\n{}",
+    ],
+)
+def test_a_secret_is_withheld_however_it_is_set_beside_its_label(text):
+    from crowsnest.live import publishable_lines
+
+    text = text.replace("{}", SECRET).replace("LABEL", LABEL).replace("HEAD", LABEL[:-1])
+    for limit in (2000, *range(20, 90, 7)):
+        shown = publishable_lines(text, limit)
+        assert SECRET[:8] not in shown and REST not in shown, shown
+
+
+def test_ordinary_lines_are_shown_as_they_are():
+    from crowsnest.live import publishable_lines
+
+    text = (
+        "Which token budget?\nabout 200k\n\n## Password page\nship it?\n- step 1\n"
+        "- see crowsnest/live.py\n```\nmake test\n```\n| a | b |\n---\nv0.0.412 is out"
+    )
+    assert publishable_lines(text, 2000) == text
+
+
 def test_the_questions_register_withholds_a_secret_under_its_label():
     from crowsnest.report import _published_lines
 

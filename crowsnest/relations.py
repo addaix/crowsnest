@@ -283,6 +283,13 @@ def _text(value, *, limit: int | None = None) -> str:
 #: committee) - go"), or a mark that joins it to what came before ("/ the", ", and").
 _CUT_BRACKET = re.compile(r"^[^()\[\]\n]{0,80}[)\]][\s:;,.\u2013\u2014-]*(?=\S)")
 _JOINED = re.compile(r"^(?:[/,;:.)\]|&+=\u2013\u2014-]+\s+)+(?=\S)")
+#: What is never cut away with a bracket's tail: a list's mark ("a)"), a number, or a word
+#: that turns the rest around ("do not merge the big one) delete").
+_MATTERS = re.compile(
+    r"(?:^|\W)\w{0,3}[)\]]|\d|\b(?:not?|never|nothing|without|except|unless|reject|skip|"
+    r"stop|avoid|cancel|refuse|decline|instead|cannot)\b|n['\u2019]t\b",
+    re.IGNORECASE,
+)
 
 
 def _from_its_start(text: str) -> str:
@@ -299,13 +306,15 @@ def _from_its_start(text: str) -> str:
     ('attach the GIF (the small one)', '... )')
     >>> _from_its_start("/ do not run 1) the drop, 2) the purge")
     'do not run 1) the drop, 2) the purge'
+    >>> _from_its_start("/ do not merge the big one) delete the store after")
+    'do not merge the big one) delete the store after'
     """
     line = _JOINED.sub("", text)
     if line == text:
         return text  # nothing joins it to an earlier text: it starts where it starts
     cut = _CUT_BRACKET.match(line)
-    if cut and not re.search(r"(?:^|[^\w])\w{0,3}[)\]]", cut.group(0)):
-        line = line[cut.end() :]  # never at "a)" or "2)": those are a list's marks
+    if cut and re.search(r"[^\s-]", text[: -len(line)]) and not _MATTERS.search(cut[0]):
+        line = line[cut.end() :]
     return line if re.search(r"\w", line) else text
 
 
