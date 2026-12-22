@@ -174,23 +174,43 @@ def rotate(path: str | Path, *, max_bytes: int = MAX_EVENT_BYTES) -> Path | None
     return retired
 
 
+def _as_cloudevents() -> bool:
+    """Whether ``[event_log] cloudevents`` is on; a config that cannot be read never costs
+    the line."""
+    from crowsnest.config import event_log_settings
+
+    try:
+        return event_log_settings().cloudevents
+    except Exception:  # noqa: BLE001 -- whoever reads that table says what is wrong with it
+        return False
+
+
 def append_event(
     record: dict,
     *,
     events_path: str | Path | None = None,
     max_bytes: int = MAX_EVENT_BYTES,
+    cloudevents: bool | None = None,
 ) -> Path:
     """Append one JSON line to the event log, rotating it first if it has outgrown ``max_bytes``.
 
     Through :class:`dol.atomic.LockedAppender` (#341): one ``O_APPEND`` write under the log's
     lock, so concurrent writers never interleave; a line torn by a crash or a full disk is
     completed with its line end before this one, so it cannot swallow it; and the rotation
-    rename is taken under the same lock, which the appender follows to the new file. The
-    format and every reader are unchanged.
+    rename is taken under the same lock, which the appender follows to the new file.
+
+    ``record`` is flat, whatever is written: ``cloudevents`` (default ``[event_log]
+    cloudevents``, off) writes it in that envelope, which every reader here opens
+    (:mod:`crowsnest.cloudevent`, #180). ``id`` and ``origin`` are the envelope's names
+    when it is read: a record has no such keys of its own.
     """
     from dol.atomic import LockedAppender
 
     path = _events(events_path)
+    if _as_cloudevents() if cloudevents is None else cloudevents:
+        from crowsnest.cloudevent import wrap
+
+        record = wrap(record)
     path.parent.mkdir(parents=True, exist_ok=True)
     data = (json.dumps(record, ensure_ascii=False) + "\n").encode("utf-8")
     with LockedAppender(path, line_end=b"\n") as log:
