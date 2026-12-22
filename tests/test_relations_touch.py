@@ -656,8 +656,8 @@ def test_the_switch_stays_put_and_keeps_the_keyboard_from_a_scrolled_board(phone
 
 def test_an_old_needs_you_link_opens_the_asks_whatever_the_page_opens_on(inbox):
     inbox.goto(inbox.target.as_uri() + "#lens=board")
+    inbox.goto("about:blank")  # so the link is opened anew, not followed on the page
     inbox.goto(inbox.target.as_uri() + "#view=needs")
-    inbox.reload()
     inbox.wait_for_timeout(400)
     assert inbox.get_attribute("body", "data-lens") == "inbox"
     assert (
