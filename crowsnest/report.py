@@ -72,6 +72,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone, tzinfo
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -163,10 +164,10 @@ _action_line: contextvars.ContextVar = contextvars.ContextVar(
     "crowsnest_report_action_line", default=None
 )
 
-#: The board's grouped views for one :func:`render_report` call: ``(key, label, place)``,
-#: each ``place`` a :func:`crowsnest.groupings.placer`.
+#: The board's grouped views for one :func:`render_report` call: a function from the rows
+#: it draws to ``(key, label, place)``, each ``place`` a :func:`crowsnest.groupings.placer`.
 _groupings: contextvars.ContextVar = contextvars.ContextVar(
-    "crowsnest_report_groupings", default=()
+    "crowsnest_report_groupings", default=lambda drawn: ()
 )
 
 #: What the person owes their sessions, for one :func:`render_report` call: openloops'
@@ -4482,7 +4483,7 @@ def _board(safe: _Sanitizer, groups: Sequence[_Group], clock: _Clock) -> str:
         ("session", "Session", _grids(safe, groups, clock)),
         *(
             (key, label, _headed(safe, groups, clock, place))
-            for key, label, place in _groupings.get()
+            for key, label, place in _groupings.get()([r for g in groups for r in g.rows])
         ),
     ]
     picks = "".join(
@@ -4530,10 +4531,15 @@ _ON_THEIR_OWN = Place("", "On their own", "")
 
 
 def _grouped_views(
-    rows: Sequence[Mapping[str, Any]], *, lineage: Mapping[str, Any] | None, themes
+    drawn: Sequence[Mapping[str, Any]],
+    *,
+    rows: Sequence[Mapping[str, Any]],
+    lineage: Mapping[str, Any] | None,
+    themes,
 ) -> list[tuple[str, str, Callable[[Mapping[str, Any]], Place]]]:
-    """The board's views under heads: what ``crowsnest groups`` says, by project, by theme
-    and, when a session of the page started another, by the one that started it."""
+    """The board's views under heads: what ``crowsnest groups`` says of all the ``rows``,
+    by project, by theme and, when two that are ``drawn`` belong together, by the session
+    that started them."""
     placers = {
         by: placer(by, rows, lineage=lineage, themes=themes)
         for by in ("project", "theme", "session")
@@ -4542,7 +4548,7 @@ def _grouped_views(
         ("project", "Project", placers["project"]),
         ("theme", "Theme", placers["theme"]),
     ]
-    sizes = Counter(placers["session"](row).key for row in rows)
+    sizes = Counter(placers["session"](row).key for row in drawn)
     if max(sizes.values(), default=0) > 1:
 
         def starter(row: Mapping[str, Any]) -> Place:
@@ -4573,6 +4579,7 @@ def _headed(
         fresh = max(((_when(r, clock) or (0.0,))[0] for r in needing), default=0.0)
         return (not key, -len(needing), -fresh, members[0][0].name.casefold())
 
+    names = Counter(members[0][0].name for members in heads.values())
     out = []
     for _, members in sorted(heads.items(), key=sort_key):
         rows = {id(r) for _, r in members}
@@ -4593,7 +4600,8 @@ def _headed(
             if tags
             else ""
         )
-        name = members[0][0].name
+        head = members[0][0]
+        name = head.full if names[head.name] > 1 and head.full else head.name
         out.append(
             f'<div class="view-group"><p class="view-head"><b>{safe.text(name)}</b>'
             f' <span class="view-tally">{tally}</span>{tag}</p>'
@@ -5475,7 +5483,12 @@ def render_report(
     owed_check_token = _owed_check.set(bool(owed_check) and interactive)
     blocked_token = _blocked.set(blocked)
     groupings_token = _groupings.set(
-        _grouped_views(sessions, lineage=roster.get("lineage"), themes=themes)
+        partial(
+            _grouped_views,
+            rows=sessions,
+            lineage=roster.get("lineage"),
+            themes=themes,
+        )
     )
     helper_token = _open_helper.set(open_helper or interactive)
     links_token = _links_shown.set(links)

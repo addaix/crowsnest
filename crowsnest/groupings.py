@@ -1,7 +1,7 @@
 """Which group a session belongs to: its theme, its project, or the session that started it.
 
 One answer for every surface (#108): ``crowsnest groups`` prints it and the report's board
-draws it, so the two cannot disagree. :func:`placer` reads the rows once and returns a
+draws it. :func:`placer` reads the rows once and returns a
 function from a row to its :class:`Place`. Nothing is maintained by hand but the person's
 ``[themes]`` table (:mod:`crowsnest.themes`).
 
@@ -31,7 +31,7 @@ KINDS = ("theme", "project", "session")
 @dataclass(frozen=True)
 class Place:
     """The group of one row. ``key`` tells groups apart, ``name`` is what a head shows,
-    ``full`` a name no other group has. ``tag`` and ``why`` say what kind of placing it
+    ``full`` a longer name, for when two groups share one. ``tag`` and ``why`` say what kind of placing it
     was, and ``rule`` is the theme rule that placed the row (0: not a theme)."""
 
     key: str
