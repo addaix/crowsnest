@@ -989,9 +989,17 @@ def test_an_id_on_the_message_line_that_is_no_row_here_is_no_one_not_the_labels_
 
 
 def test_rows_with_no_id_and_no_name_are_sessions_of_their_own():
-    rows = [{"cwd": "/a"}, {"cwd": "/b"}, {"cwd": "/b", "pid": 7}]
-    doc = R.relations(rows)
-    assert len([n for n in doc["nodes"] if n["type"] == "session"]) == 3
+    rows = [
+        {"cwd": "/a"},
+        {"cwd": "/b"},
+        {"cwd": "/b", "pid": 7},
+        {"cwd": "/b", "pid": 7, "home": "server"},
+        {"session_id": "a1", "label": "w1"},
+    ]
+    nameless = {"event": "message", "name": "w1", "at": AS_OF}
+    doc = R.relations(rows, sources=R.dflt_sources(events=[nameless]))
+    assert len([n for n in doc["nodes"] if n["type"] == "session"]) == 5
+    assert not [e for e in doc["links"] if e["type"] == "messaged"]
 
 
 @pytest.mark.parametrize("odd", ["needs_you", ["needs_you"], 3, None])
@@ -999,7 +1007,9 @@ def test_a_malformed_field_costs_that_field_not_the_page(odd):
     ref = {"type": "issue", "url": "https://github.com/o/r/issues/1"}
     row = {"session_id": "a", "label": "a", "verdict": odd, "links": odd}
     mixed = {"session_id": "b", "label": "b", "links": [odd, ref]}
-    doc = R.relations([row, mixed])
+    asks = {"session_id": "c", "verdict": {"group": "needs_you", "asks": odd}}
+    lines = R.from_action_lines(lambda row: "Approve it.")
+    doc = R.relations([row, mixed, asks], sources=[*R.dflt_sources(), lines])
     ids = {n["id"] for n in doc["nodes"]}
     assert {"session:a", "session:b", "issue:o/r#1"} <= ids
 
@@ -1019,6 +1029,7 @@ def test_a_chain_cut_at_the_depth_limit_is_said(length, short):
 
 def test_half_a_character_does_not_cost_the_page():
     odd = {**row("a", "a"), "label": "x\ud800y", "cwd": "/w/\udfff"}
-    page = render_relations_page(R.relations([odd]))
-    assert "\\ud800" in page
-    page.encode("utf-8")
+    doc = R.relations([odd])
+    render_relations_page(doc).encode("utf-8")
+    json.dumps(doc, ensure_ascii=False).encode("utf-8")
+    assert "x\ufffdy" in {n["data"].get("label") for n in doc["nodes"]}

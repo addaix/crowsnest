@@ -369,7 +369,8 @@ def _session_id_of(row: Mapping) -> str:
     """
     name = address(row)
     if not row.get("session_id") and not _text(name):
-        name = f"({row.get('pid') or row.get('cwd') or ''})"
+        where = ":".join(str(row[k]) for k in ("home", "pid") if row.get(k))
+        name = f"({where if row.get('pid') else row.get('cwd') or where})"
     return "session:" + _session_key(str(row.get("session_id") or ""), name)
 
 
@@ -532,7 +533,7 @@ def _whole_ask(verdict: Mapping, *, line: str) -> str:
     >>> _whole_ask({"asks": [{"text": "run it"}]}, line="run it")
     ''
     """
-    asks = [str(a.get("text") or "").strip() for a in verdict.get("asks") or ()]
+    asks = [str(a.get("text") or "").strip() for a in _entries(verdict.get("asks"))]
     text = "\n\n".join(a for a in asks if a) or str(verdict.get("reason") or "")
     whole = publishable_lines(text, WHOLE_ASK_LIMIT).strip()
     return "" if " ".join(whole.split()) == " ".join(line.split()) else whole
@@ -549,7 +550,7 @@ def from_action_lines(line_of: Callable[[Mapping], str]) -> Reader:
 
     def read(rows: Sequence[Mapping]) -> Iterator[Element]:
         for row in rows:
-            if (row.get("verdict") or {}).get("group") != "needs_you":
+            if _mapping(row.get("verdict")).get("group") != "needs_you":
                 continue
             line = _text(line_of(row), limit=ASK_LIMIT)
             if line:
@@ -727,6 +728,7 @@ def from_events(events: Iterable[Mapping]) -> Reader:
         for row in rows:
             by_name.setdefault(address(row), _session_id_of(row))
             by_name.setdefault(str(row.get("label") or ""), _session_id_of(row))
+        by_name.pop("", None)  # an event that names no one is nobody's
         pairs: dict[tuple[str, str, str], dict] = {}
         asked: dict[tuple[str, str], str] = {}  # (waiter, answerer) -> latest ask
         sent: dict[tuple[str, str], str] = {}  # (from, to) -> latest message

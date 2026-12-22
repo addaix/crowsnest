@@ -600,7 +600,7 @@ def relations(
         lines.append(
             f"  not paired: {left['rule']} through {left['node']} ({left['fanout']} members)"
             if "fanout" in left
-            else f"  cut short: {left['rule']} after {left['depth']} steps, from "
+            else f"  cut short: {left['rule']} after {left['depth'] + 1} steps, from "
             f"{left['node']}"
             + (f" and {left['nodes'] - 1} more" if left["nodes"] > 1 else "")
         )
