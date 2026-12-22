@@ -19,7 +19,14 @@ import subprocess
 import time
 import warnings
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
+from collections.abc import (
+    Callable,
+    Collection,
+    Iterable,
+    Mapping,
+    MutableMapping,
+    Sequence,
+)
 from dataclasses import replace
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -3600,9 +3607,9 @@ def relations_page(
         inboxes = _inboxes.read(settings.inboxes, me=me) if settings.inboxes else []
     machine_of: dict[str, str] = {}
     copied: list[Mapping] = []
+    far = {h.name for h in homes(path=config) if h.remote}
     if inboxes:
         as_of = as_of or datetime.now(timezone.utc).isoformat(timespec="seconds")
-        far = {h.name for h in homes(path=config) if h.remote}
         ours = _ask_marks(rows, row_context=row_context, config=config, store={})
         items = {mark["item"]: key for key, mark in ours.items()}
         for each in questions or ():
@@ -3657,12 +3664,28 @@ def relations_page(
         pile_app=settings.pile_app,
         machine=me,
         machines=_inboxes.notices(inboxes),
+        copied_asks=[] if inboxes else _copied_asks(rows, far),
     )
     return {
         "html": html,
         "made_at": doc["graph"]["as_of"],
         "counts": doc["graph"]["counts"],
     }
+
+
+def _copied_asks(rows: Iterable[Mapping], far: Collection[str]) -> list[str]:
+    """The node ids of the waiting sessions whose home is a synced copy (``far``)."""
+    from crowsnest.relations import _session_id_of
+
+    return [
+        _session_id_of(row)
+        for row in rows
+        if row.get("home") in far
+        and (
+            row.get("status") == "waiting"
+            or (row.get("verdict") or {}).get("group") == "needs_you"
+        )
+    ]
 
 
 def backfill_lineage(

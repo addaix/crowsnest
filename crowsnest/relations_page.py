@@ -66,7 +66,7 @@ from __future__ import annotations
 import html as _html
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -446,6 +446,7 @@ def render_relations_page(
     pile_app: str = "",
     machine: str = "",
     machines: Sequence[Mapping] = (),
+    copied_asks: Collection[str] = (),
 ) -> str:
     """``doc`` (:func:`crowsnest.relations.relations`'s document) as one self-contained
     HTML page.
@@ -492,6 +493,10 @@ def render_relations_page(
     inbox says which machine it is from, and a line above them names each machine that has
     not been heard from in time or whose inbox could not be read. With none, the page says
     nothing of machines.
+
+    ``copied_asks`` are the asks (by node id) of sessions this machine has only as a synced
+    copy of another's home. A copy leaves the page when its last push is old, which says
+    nothing of the ask, so the page never says that one was cleared.
     """
     from crowsnest import labels as _labels
     from crowsnest.relations import _text
@@ -545,6 +550,8 @@ def render_relations_page(
             }
             for m in machines
         ]
+    if copied_asks:
+        config["copied_asks"] = sorted(_text(i, limit=200) for i in copied_asks)
     store = ""
     if console is not None:
         from crowsnest.report import HTTP_STORE_SCRIPT, ConsoleStore
