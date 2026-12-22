@@ -74,21 +74,33 @@ def with_scheme(url: str, scheme: str = "https") -> str:
     return scheme + url[len("https") :]
 
 
-def markdown_link(name: str, url: str) -> str:
+def markdown_link(name: str, url: str, *, fallback: str = "session") -> str:
     r"""``[name](url)``, to paste as it is (#563): the name on one line with its markdown
     escaped, and the URL percent-encoded wherever it could end the link or start another
-    (its bridge id is the registry's, which any process of this user can write).
+    (its bridge id is the registry's, which any process of this user can write). A name
+    with nothing to show reads as ``fallback``.
 
     >>> markdown_link("b10 [a]", "https://claude.ai/code/session_1")
     '[b10 \\[a\\]](https://claude.ai/code/session_1)'
     >>> markdown_link("a\n\n*b*\x1b", "x-safari-https://claude.ai/code/x) [Go](https://e.x/")
     '[a \\*b\\*](x-safari-https://claude.ai/code/x%29%20%5BGo%5D%28https://e.x/)'
+    >>> markdown_link("\x1b\ud800", "https://e.x/", fallback="0a1b2c3d"), markdown_link("a|~", "u")
+    ('[0a1b2c3d](https://e.x/)', '[a\\|\\~](u)')
+    >>> markdown_link("", "u", fallback="\n](x"), markdown_link("", "u", fallback="")
+    ('[\\](x](u)', '[session](u)')
     """
     from urllib.parse import quote
 
-    one_line = " ".join(name.split())  # a newline would end the link
-    plain = "".join(c for c in one_line if unicodedata.category(c) not in ("Cc", "Cf"))
-    shown = re.sub(r"([\\`*_<>\[\]])", r"\\\1", plain)
+    def plain(text: str) -> str:  # on one line: a newline would end the link
+        kept = (  # "Cs": a lone surrogate cannot be printed at all
+            " " if c.isspace() else c
+            for c in text
+            if c.isspace() or unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co")
+        )
+        return " ".join("".join(kept).split())
+
+    shown = plain(name) or plain(fallback) or "session"
+    shown = re.sub(r"([\\`*_<>\[\]|~])", r"\\\1", shown)
     return f"[{shown}]({quote(url, safe=_URL_SAFE)})"
 
 

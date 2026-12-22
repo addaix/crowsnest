@@ -1654,6 +1654,45 @@ def test_a_hook_script_under_dot_claude_is_not_a_claude():
     assert not guard._is_claude([b"python3", b"/x/claude_helper.py"])
 
 
+CLI = "/usr/lib/node_modules/@anthropic-ai/claude-code/cli.js"
+
+
+@pytest.mark.parametrize(
+    "line, claude",
+    [
+        (f"node --no-warnings {CLI} --resume x", True),
+        (f"node --require /x/shim.js {CLI}", True),
+        (f"node -r /x/shim.js --max-old-space-size=8192 {CLI}", True),
+        ("node /usr/local/bin/claude", True),
+        ("bun run /h/.claude/local/node_modules/@anthropic-ai/claude-code/cli.js", True),
+        ("node /opt/claude-code-2.1.3/cli.js", True),
+        ("node -r /x/claude-shim.js app.js", False),
+        ("node /opt/claude-2.1.3/cli.js", True),
+        ("node /x/claude-code@2.1.3/cli.js", True),
+        ("node /x/claude-code-latest/cli.js", True),
+        (f"node /nix/store/{'0a' * 16}-claude-code-1.0/bin/.claude-wrapped", True),
+        ("node /x/@anthropic-ai/claude-agent-sdk/cli.js", True),
+        (f"node --disable-warning ExperimentalWarning {CLI}", True),
+        ("node /x/@anthropic-ai/sandbox-runtime/dist/cli.js", False),
+        ("node /srv/my-claude/server.js", False),
+        ("node /srv/claude-web-terminal/server.js", False),
+        ("node -e console.log(1) /x/claude", False),
+        ("node server.js --agent claude", False),
+        ("node", False),
+    ],
+)
+def test_node_runs_claude_only_when_its_script_is_claude_code(line, claude):
+    """#590: a flag's value was read as the script, and any path with claude in it matched."""
+    assert guard._is_claude([w.encode() for w in line.split()]) is claude
+
+
+def test_a_check_with_a_name_that_is_not_text_still_has_a_name():
+    class Odd:
+        __name__ = 5
+
+    assert guard._check_name(Odd()) == "5"
+
+
 def test_a_tmux_server_holding_the_lookouts_value_is_reset(tmp_path):
     proc = _proc(tmp_path, {5: (1, ["tmux"]), 10: (5, ["claude"])})
     (proc / "5" / "comm").write_text("tmux: server\n")

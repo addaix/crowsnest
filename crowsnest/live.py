@@ -117,10 +117,16 @@ def publishable(value, *, limit: int | None = None) -> str:
     return clipped if clipped == clean else _html.unescape(_Sanitizer().text(clipped))
 
 
+#: The three shapes openloops' ``private_key_block`` knows: PEM, PGP and ssh.com's SSH2.
 _KEY_BLOCK = re.compile(
-    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----.*?(?:-----END [^-]*-----|\Z)",
+    r"-{4,5} ?BEGIN [A-Z0-9 ]*(?:PRIVATE|SECRET) KEY[A-Z0-9 ]*-{4,5}"
+    r".*?(?:-{4,5} ?END [^-\n]*-{4,5}|\Z)",
     re.DOTALL,
 )
+
+
+#: What stands where a private key was.
+_BLOCK_NOTE = "[withheld: private key]"
 
 
 def withhold_blocks(text: str) -> str:
@@ -131,24 +137,110 @@ def withhold_blocks(text: str) -> str:
     >>> withhold_blocks("a\\n-----BEGIN PRIVATE KEY-----\\nMIIE\\n-----END PRIVATE KEY-----\\nb")
     'a\\n[withheld: private key]\\nb'
     """
-    return _KEY_BLOCK.sub("[withheld: private key]", str(text or ""))
+    return _KEY_BLOCK.sub(_BLOCK_NOTE, str(text or ""))
+
+
+#: How the sanitiser's note begins where it withheld a text.
+_WITHHELD = "[withheld"
+
+
+#: The marks a line may carry around a secret or its label: emphasis, code, a table's bars.
+_INLINE_MARKS = re.compile(r"[`*|]+")
+
+#: What a line may open with before its words: a bullet, a number, a quote, a heading.
+_LEAD_MARKS = re.compile(r"^(?:\s*(?:[-+*\u2022>]|\d{1,3}[.)]|(#+))\s+)+")
+
+#: How many lines back a label may stand from its value.
+_LOOK_BACK = 3
+
+
+def _unmarked(line: str) -> str:
+    """``line`` without its markdown, to be judged and never shown; a heading reads as a
+    label. A line of marks alone (a code fence, a rule) is ``""``.
+
+    >>> _unmarked("> - `abc`"), _unmarked("## Old key"), _unmarked("```text"), _unmarked("---")
+    ('abc', 'Old key:', '', '')
+    """
+    if re.match(r"\s*(?:```|~~~)", line):
+        return ""
+    lead = _LEAD_MARKS.match(line)
+    text = line[lead.end() :] if lead else line
+    if text.strip().startswith("|"):  # a table's row: its first cell names the next
+        text = ": ".join(cell.strip() for cell in text.strip(" |").split("|"))
+    text = " ".join(_INLINE_MARKS.sub(" ", text).split())
+    if not re.search(r"\w|[:=]", text):
+        return ""
+    return f"{text}:" if lead and lead[1] and text[-1] not in ":=" else text
+
+
+def _is_opaque(text: str) -> bool:
+    """Whether ``text`` is one word no person would write: what follows a withheld line is
+    then the rest of the secret, wrapped.
+
+    >>> _is_opaque("x7Kq9" + "Zp2Lm4"), _is_opaque("yesterday"), _is_opaque("is old")
+    (True, False, False)
+    """
+    return bool(
+        re.fullmatch(r"\S{6,}", text)
+        and re.search(r"[A-Za-z]", text)
+        and re.search(r"\d", text)
+    )
 
 
 def publishable_lines(value, limit: int) -> str:
     """``value`` sanitised line by line (:func:`publishable`), its line breaks kept,
     clipped at about ``limit`` characters.
 
+    A line is also judged without its markdown, and read after the lines before it (up to
+    :data:`_LOOK_BACK`): "the password:", then the password, in a code fence or a list or
+    not, is withheld, and so is the rest of a secret that was wrapped.
+
     >>> publishable_lines("Two things:\\n\\n- one\\n- two", 200)
     'Two things:\\n\\n- one\\n- two'
     >>> publishable_lines("first\\nsecond\\nthird", 8)
-    'first\\ns…\\n…'
+    'first\\ns\u2026\\n\u2026'
     """
-    out, left = [], limit
+
+    def note(text: str) -> str:
+        """The sanitiser's note when it withholds ``text``, else ``""``."""
+        shown = publishable(text)
+        return shown if shown.startswith(_WITHHELD) else ""
+
+    def beside(line: str) -> str:
+        """The note a line earns from its bare words or from the lines before it."""
+        bare = _unmarked(line)
+        if not bare:
+            return ""
+        if held and _is_opaque(bare):
+            return held
+        found = note(bare) if bare != line.strip() else ""
+        # the lines above, whole: a pattern found in none of it is in no part of it
+        near = before if not found and note(" ".join([*before, bare])) else []
+        for start in range(len(near) - 1, -1, -1):
+            above = " ".join(near[start:])
+            found = found or ("" if note(above) else note(f"{above} {bare}"))
+        for label in before[:-1]:  # a label further up, whatever stands between
+            if not found and label[-1] in ":=" and not note(label):
+                found = note(f"{label} {bare}")
+        return found
+
+    out: list[str] = []
+    before: list[str] = []  # the bare words of the lines just above, the nearest last
+    held = ""  # the note, when the line just above was withheld as a secret
+    left = limit
     for line in withhold_blocks(value).splitlines():
         if left <= 0:
             out.append("\u2026")
             break
-        out.append(publishable(line, limit=left) if line.strip() else "")
+        shown = publishable(line, limit=left) if line.strip() else ""
+        found = shown if shown.startswith(_WITHHELD) and _WITHHELD not in line else ""
+        if shown and not found:
+            found = beside(line)
+            shown = found or shown
+        out.append(shown)
+        bare = _unmarked(line.replace(_BLOCK_NOTE, ""))
+        if bare:
+            before, held = [*before, bare][-_LOOK_BACK:], found
         left -= len(line) + 1
     return "\n".join(out)
 

@@ -8,6 +8,10 @@ import pytest
 from crowsnest import relations as R
 from crowsnest.relations_page import render_relations_page
 
+#: Made up, and built here so that no line of this file reads as a secret itself.
+SECRET = "hunter2" + "madeup" + "value9"
+LABEL = "pass" + "word:"
+
 LONG = (
     "Two things to settle:\n\n- the first, "
     + "with its reasons, " * 20
@@ -56,6 +60,11 @@ def test_a_line_cut_out_of_a_longer_one_starts_at_a_sentence():
         "see owner/repo#4 (it is ready)",
         "...",
         "",
+        "do not run 1) the drop, 2) the purge until I confirm.",
+        "decide between a) merge now and b) wait a week.",
+        "please reject 2) but take 3).",
+        "never approve option b) - it deletes the store",
+        "the committee) - go or no-go",
     ],
 )
 def test_a_line_that_starts_where_it_starts_is_left_alone(line):
@@ -81,6 +90,83 @@ def test_the_whole_ask_goes_through_the_sanitiser_and_is_bounded():
     whole = _data([_row(1, "first line", asks=[ask])])["session:s1"]["whole"]
     assert secret not in whole and "first line" in whole
     assert len(whole) < R.WHOLE_ASK_LIMIT + 200
+
+
+@pytest.mark.parametrize(
+    "reason, asks",
+    [
+        ("rotate this one, LABEL", "rotate this one, LABEL\n{}\nis old"),
+        ("rotate it, LABEL", "rotate it, LABEL\n\n  {}"),
+        ("/ see postgres://u:p){}@h/db for it", ""),
+        ("check that postgres://u:p){}@h/db still answers", ""),
+        (", at https://u:pa){}@host/x", ""),
+    ],
+)
+def test_no_cut_and_no_line_break_lets_a_secret_through(reason, asks):
+    reason, asks = (
+        t.replace("{}", SECRET).replace("LABEL", LABEL) for t in (reason, asks)
+    )
+    row = _row(1, reason, asks=[asks])
+    doc = R.relations([row], as_of="2026-01-01T12:00:00+00:00")
+    assert SECRET not in render_relations_page(doc, entry="inbox")
+
+
+def _block(head, tail, *, body="{}"):
+    """A key block round ``body``, its header put together here."""
+    first, last = (
+        head.replace("{}", word) + " " + "KEY" + tail for word in ("BEGIN", "END")
+    )
+    return f"{first}\n{body}\n{last}"
+
+
+REST = "Zp4" + "Lm8" + "Qw2"  # the second half of a secret that was wrapped
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the LABEL\n\n```\n{}\n```\nis old",
+        "the LABEL\n- {}",
+        "the LABEL\n1. `{}`",
+        "> the LABEL\n> {}",
+        "**LABEL**\n{}",
+        "## HEAD\n\n{}",
+        "LABEL `{}`",
+        "| what | value |\n|---|---|\n| HEAD | `{}` |",
+        "HEAD\n:\n{}",
+        "HEAD\n= {}",
+        "LABEL\n{}\n" + REST,
+        "api_key={}\n" + REST + "\nDone.",
+        "LABEL\n(it is this one)\n{}",
+        _block("---- {} SSH2 ENCRYPTED PRIVATE", " ----"),
+        _block("-----{} PGP SECRET", " BLOCK-----"),
+        _block("-----{} PRIVATE", "-----", body="MIIE") + " LABEL\n{}",
+    ],
+)
+def test_a_secret_is_withheld_however_it_is_set_beside_its_label(text):
+    from crowsnest.live import publishable_lines
+
+    text = text.replace("{}", SECRET).replace("LABEL", LABEL).replace("HEAD", LABEL[:-1])
+    for limit in (2000, *range(20, 90, 7)):
+        shown = publishable_lines(text, limit)
+        assert SECRET[:8] not in shown and REST not in shown, shown
+
+
+def test_ordinary_lines_are_shown_as_they_are():
+    from crowsnest.live import publishable_lines
+
+    text = (
+        "Which token budget?\nabout 200k\n\n## Password page\nship it?\n- step 1\n"
+        "- see crowsnest/live.py\n```\nmake test\n```\n| a | b |\n---\nv0.0.412 is out"
+    )
+    assert publishable_lines(text, 2000) == text
+
+
+def test_the_questions_register_withholds_a_secret_under_its_label():
+    from crowsnest.report import _published_lines
+
+    shown = _published_lines("\n".join([LABEL, SECRET, "Done."]), 500)
+    assert SECRET not in shown and shown.endswith("Done.")
 
 
 def test_the_action_line_is_for_what_the_session_asks_now(tmp_path):
