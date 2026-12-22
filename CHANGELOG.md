@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.399] - 2026-12-22
+
+- spawn: the session markers of Claude Code 2.1.354 ([#729](https://github.com/addaix/crowsnest/pull/729))
+
 ## [0.0.398] - 2026-12-22
 
 - token burn: reviewers' probes and installs stay off /tmp ([#719](https://github.com/addaix/crowsnest/issues/719)) ([#725](https://github.com/addaix/crowsnest/pull/725))
