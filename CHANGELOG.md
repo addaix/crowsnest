@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.411] - 2026-12-22
+
+- ownwork: one file under two spellings of its name; HEAD prepared once a run ([#740](https://github.com/addaix/crowsnest/pull/740))
+
 ## [0.0.410] - 2026-12-22
 
 - watch --once: a second session of one name, a rename, and old cursor files ([#738](https://github.com/addaix/crowsnest/pull/738))
