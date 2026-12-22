@@ -329,13 +329,13 @@ spawn_model = "sonnet"   # or "haiku", "opus", ...; "" = the account's default
 
 ### A memory limit for each session (Linux)
 
-`crowsnest spawn NAME --memory-max 8G` holds a session and everything it starts to that much memory. A test that runs away is stopped at the limit; the session carries on, and nothing else on the machine pays for it. In the config file it applies to every spawn, resumes included:
+`crowsnest spawn NAME --memory-max 8G` holds a session and everything it starts to that much memory. At the limit the kernel stops the largest process inside, which is the test that ran away: the session carries on, and nothing else on the machine pays for it. (Where many small processes fill the limit together, the largest can be Claude Code itself, and the session ends.) In the config file it applies to every spawn, resumes included:
 
 ```toml
 spawn_memory_max = "8G"   # off when left out; "" = no limit
 ```
 
-A limited session's own spawns get its limit, and a resumed session keeps the one it was started with. The limit is a systemd scope in `crowsnest.slice`, tried before each spawn: a machine where it would not hold (macOS, no systemd, a user manager that may not limit memory) refuses the spawn and says why. `systemctl set-property crowsnest.slice MemoryMax=24G` caps all such sessions together. What a tmux server or systemd starts on a session's behalf is outside its limit.
+A limited session's own spawns get its limit, and a resumed session keeps the one it was started with. The limit is a systemd scope in `crowsnest.slice`, tried before each spawn: a machine where it would not hold (macOS, no systemd or one older than 254, a user manager that may not limit memory) refuses the spawn and says why. `systemctl set-property crowsnest.slice MemoryMax=24G` caps all such sessions together. What a tmux server or systemd starts on a session's behalf is outside its limit.
 
 ### Which permission mode a spawned session starts in
 

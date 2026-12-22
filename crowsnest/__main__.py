@@ -2996,8 +2996,11 @@ def spawn(
             raise ValueError(note + " (--strict)")
         warnings.warn(note, stacklevel=2)
     if roomy and anywhere:
-        from crowsnest.spawn import pick_model, pick_permission_mode
+        from crowsnest.spawn import pick_memory_max, pick_model, pick_permission_mode
 
+        limit = memory_max  # stated when this box sets one; else the far box's own rule
+        if limit is None and (bytes_ := pick_memory_max()):
+            limit = str(bytes_)
         mode = pick_permission_mode(permission_mode)  # this box's rule, not the far one's
         chosen = pick_model(model)
         return _spawn_on_box(
@@ -3020,7 +3023,7 @@ def spawn(
                 ),  # the flag turns it off
                 *(("--strict",) if strict else ()),
                 f"--wait={wait}",
-                *((f"--memory-max={memory_max}",) if memory_max is not None else ()),
+                *((f"--memory-max={limit}",) if limit is not None else ()),
                 *((f"--for-app={for_app}",) if for_app else ()),
                 *((f"--owner-asked={owner_asked}",) if owner_asked else ()),
             ],

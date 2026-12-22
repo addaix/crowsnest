@@ -81,6 +81,20 @@ def _no_gate_folder_outside_the_tests(monkeypatch, tmp_path_factory):
 
 
 @pytest.fixture(autouse=True)
+def _no_reading_the_runners_memory_limit(monkeypatch):
+    """A spawn takes on the limit it runs under (#723): a suite run inside a limited
+    session behaves as one run outside. A test of the reader passes its own ``proc=``."""
+    from crowsnest import memlimit
+
+    real = memlimit.own_limit
+    monkeypatch.setattr(
+        memlimit,
+        "own_limit",
+        lambda *, proc=None, **kw: real(proc=proc, **kw) if proc else 0,
+    )
+
+
+@pytest.fixture(autouse=True)
 def _no_real_action_keys(monkeypatch, tmp_path):
     """Held actions' keys are secrets kept in the courier's own folder: every test keeps
     them in a folder of its own, never the machine's."""

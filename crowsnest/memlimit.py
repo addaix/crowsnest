@@ -4,8 +4,9 @@ The guard acts between ticks and on the whole machine: a process that takes giga
 seconds falls between two ticks, and the kernel then picks a victim among every session.
 A limit on the session's own cgroup acts at once and only inside it. :func:`scope_argv` is
 the ``systemd-run --scope`` line a spawner puts before ``claude``: the session and
-everything it starts, subagents' shells included, share the limit, and what goes over is
-stopped while the session carries on.
+everything it starts, subagents' shells included, share the limit. At the limit the kernel
+stops the largest process inside: the runaway one, and the session carries on; where many
+small processes fill it together, that can be ``claude`` itself, and the session ends.
 
 * :func:`parse_size` reads a size (``8G``, ``1500M``);
 * :func:`checked_scope` is the line, after proving on this machine that it holds;
@@ -45,8 +46,11 @@ PROBE_TIMEOUT_S = 15.0
 _UNITS = {"": 1, "K": 1024, "M": 1024**2, "G": 1024**3, "T": 1024**4}
 _SIZE = re.compile(r"(\d+(?:\.\d+)?)\s*([KMGT]?)(?:i?B)?", re.IGNORECASE)
 
-#: Prints the limit of the cgroup it runs in.
-_PROBE = 'cat "/sys/fs/cgroup$(sed -n s/^0:://p /proc/self/cgroup)/memory.max"'
+#: Prints the limit of the cgroup it runs in, then its argument.
+_PROBE = 'cat "/sys/fs/cgroup$(sed -n s/^0:://p /proc/self/cgroup)/memory.max"; echo "$1"'
+#: What the probe is given: ``systemd-run`` must hand it on as it is, or it would fill
+#: the variables a session's prompt names with this machine's values.
+_LITERAL = "$HOME ${HOME} $$"
 
 
 def parse_size(text: str | int) -> int:
@@ -65,8 +69,9 @@ def parse_size(text: str | int) -> int:
     found = _SIZE.fullmatch(said)
     if not found:
         raise ValueError(f"{said!r} is not a memory size: write it as 8G or 1500M")
-    size = int(float(found[1]) * _UNITS[found[2].upper()])
-    if 0 < size < MIN_LIMIT:
+    amount = float(found[1])
+    size = int(amount * _UNITS[found[2].upper()])
+    if amount and size < MIN_LIMIT:
         raise ValueError(
             f"a memory limit of {said!r} would stop Claude Code itself: give at least "
             f"{MIN_LIMIT // 1024**2}M"
@@ -78,6 +83,7 @@ def scope_argv(limit: int, *, swap: int = DFLT_SWAP_MAX, user: bool = False) -> 
     """What to put before a command to run it, and all it starts, within ``limit`` bytes.
 
     ``OOMPolicy=continue``: the process that goes over is stopped, not the whole scope.
+    ``--expand-environment=no`` (systemd 254): the command's own ``$`` stays as written.
     ``user`` asks the person's own service manager, for one who is not root.
 
     >>> scope_argv(2**30)[:3], scope_argv(2**30, user=True)[-7]
@@ -89,6 +95,7 @@ def scope_argv(limit: int, *, swap: int = DFLT_SWAP_MAX, user: bool = False) -> 
         "--scope",
         "--quiet",
         "--collect",
+        "--expand-environment=no",
         f"--slice={SLICE}",
         *("-p", f"MemoryMax={limit}"),
         *("-p", f"MemorySwapMax={swap}"),
@@ -104,8 +111,8 @@ def checked_scope(
     user: bool | None = None,
     run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
 ) -> list[str]:
-    """:func:`scope_argv` for this machine, proven: a scope is started with it and reads
-    its own limit back. ``ValueError`` with the reason where the limit would not hold (no
+    """:func:`scope_argv` for this machine, proven: a scope is started with it, reads
+    its own limit back and returns an argument unchanged. ``ValueError`` with the reason where the limit would not hold (no
     systemd, no cgroup v2, a service manager that may not limit memory), since a session
     started without the limit it was asked for is what the limit is there to prevent."""
     platform = platform or sys.platform
@@ -121,26 +128,33 @@ def checked_scope(
         )
     user = os.geteuid() != 0 if user is None else user
     argv = scope_argv(limit, user=user)
-    runtime = os.environ.get("XDG_RUNTIME_DIR")
-    if user and runtime:
-        # where the person's manager listens; a tmux server may not have it
-        argv = ["env", f"XDG_RUNTIME_DIR={runtime}", *argv]
+    # where the person's manager listens; a tmux server may not have it
+    for name in ("XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"):
+        if user and (value := os.environ.get(name)):
+            argv = ["env", f"{name}={value}", *argv]
+            break
     try:
         done = run(
-            [*argv, "sh", "-c", _PROBE],
+            [*argv, "sh", "-c", _PROBE, "sh", _LITERAL],
             capture_output=True,
             text=True,
             timeout=PROBE_TIMEOUT_S,
             check=False,
         )
-        held, said = done.stdout.strip(), done.stderr.strip()
+        held, _, literal = done.stdout.strip().partition("\n")
+        said = done.stderr.strip()
     except (OSError, subprocess.TimeoutExpired) as exc:
-        held, said = "", str(exc)
+        held, literal, said = "", "", str(exc)
     # the kernel keeps a limit in whole pages
     if not held.isdigit() or not limit - 65536 <= int(held) <= limit:
         raise ValueError(
             "a memory limit does not hold on this machine, so nothing was started: "
             + (said[:300] or f"asked for {limit} bytes, the kernel says {held or 'none'}")
+        )
+    if literal != _LITERAL:
+        raise ValueError(
+            "systemd-run on this machine rewrites a command's $ signs, a prompt's "
+            "included, so nothing was started: leave --memory-max out here"
         )
     return argv
 

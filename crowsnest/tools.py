@@ -4765,9 +4765,11 @@ def revive(
     fresh = dict(common)
     inherited = ""
     if last:
-        from crowsnest.spawn import original_record
+        from crowsnest.spawn import original_record, recorded_memory_max
 
         was = original_record(last["session_id"], cwd=last.get("cwd") or cwd, home=home)
+        if kept := recorded_memory_max(last["session_id"], name=name):
+            fresh["memory_max"] = str(kept)  # a restart never lifts the limit (#723)
         if was["source"]:
             inherited = f"last session {last['session_id'][:8]}, {was['source']}"
             if fresh["model"] is None:

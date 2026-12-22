@@ -89,6 +89,7 @@ __all__ = [
     "pick_memory_max",
     "pick_model",
     "pick_permission_mode",
+    "recorded_memory_max",
     "session_model",
     "spawn",
     "spawner_permission_mode",
@@ -411,10 +412,30 @@ def pick_model(model: str | None = None, *, config: str | Path | None = None) ->
     return DFLT_SPAWN_MODEL if configured is None else configured
 
 
+def recorded_memory_max(
+    session_id: str, *, name: str = "", lineage_path: str | Path | None = None
+) -> int:
+    """The memory limit session ``session_id`` was last started with, as its ``spawn``
+    line says; for an id no line names (a session that registered late, or took a new id),
+    the newest line of ``name``. ``0`` for none, or one that cannot be read."""
+    from crowsnest.lineage import spawn_records
+    from crowsnest.memlimit import parse_size
+
+    lines = list(reversed(spawn_records(lineage_path=lineage_path)))
+    found = [r for r in lines if session_id and r.get("session_id") == session_id]
+    found = found or [r for r in lines if name and r.get("name") == name]
+    work = found[0].get("work") if found else None
+    try:
+        return parse_size(work.get("memory_max") or "") if isinstance(work, dict) else 0
+    except ValueError:
+        return 0
+
+
 def pick_memory_max(
     limit: str | None = None,
     *,
     resume: str = "",
+    name: str = "",
     config: str | Path | None = None,
     lineage_path: str | Path | None = None,
     own: Callable[[], int] | None = None,
@@ -422,7 +443,8 @@ def pick_memory_max(
     """The hard memory limit of a new session in bytes, ``0`` for none (#723).
 
     The first that says anything: ``limit`` (``''`` is no limit); for a resume, the one
-    the session was started with, so that a revive does not lift it; ``spawn_memory_max``
+    the session was started with (:func:`recorded_memory_max`, by id, else by ``name``),
+    so that a revive does not lift it; ``spawn_memory_max``
     in the config file; the limit this process itself runs under (``own``), so that a
     limited session does not start one without.
 
@@ -435,14 +457,9 @@ def pick_memory_max(
     if limit is not None:
         return parse_size(limit)
     if resume:
-        from crowsnest.lineage import spawn_records
-
-        for record in reversed(spawn_records(lineage_path=lineage_path)):
-            if record.get("session_id") == resume:
-                kept = (record.get("work") or {}).get("memory_max")
-                if kept:
-                    return parse_size(kept)
-                break
+        kept = recorded_memory_max(resume, name=name, lineage_path=lineage_path)
+        if kept:
+            return kept
     configured = spawn_memory_max_setting(path=config)
     if configured is not None:
         return parse_size(configured)
@@ -1666,7 +1683,11 @@ def spawn(
         raise ValueError("memory_max needs one of crowsnest's own spawners")
     limit = (
         pick_memory_max(
-            memory_max, resume=resume, config=config, lineage_path=lineage_path
+            memory_max,
+            resume=resume,
+            name=name,
+            config=config,
+            lineage_path=lineage_path,
         )
         if spawner is None
         else 0

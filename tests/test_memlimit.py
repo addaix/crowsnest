@@ -23,7 +23,7 @@ def test_sizes_are_read_as_systemd_reads_them(said, size):
     assert memlimit.parse_size(said) == size
 
 
-@pytest.mark.parametrize("said", ["lots", "50%", "-1G", "infinity", "100M", "8"])
+@pytest.mark.parametrize("said", ["lots", "50%", "-1G", "infinity", "100M", "8", "0.5"])
 def test_a_size_that_is_none_or_too_small_is_refused(said):
     with pytest.raises(ValueError):
         memlimit.parse_size(said)
@@ -43,12 +43,14 @@ def _says(text="", code=0, err=""):
 def test_the_scope_is_used_only_once_it_was_seen_to_hold(monkeypatch):
     monkeypatch.setattr(memlimit.shutil, "which", lambda name: "/usr/bin/" + name)
     asked = {"platform": "linux", "user": False}
-    run = _says(f"{GB}\n")
+    run = _says(f"{GB}\n{memlimit._LITERAL}\n")
     argv = memlimit.checked_scope(GB, run=run, **asked)
     assert argv == memlimit.scope_argv(GB) and run.seen[0][: len(argv)] == argv
     for run in (_says("max\n"), _says("", 1, "Access denied"), _says(f"{2 * GB}\n")):
         with pytest.raises(ValueError, match="does not hold.*nothing was started"):
             memlimit.checked_scope(GB, run=run, **asked)
+    with pytest.raises(ValueError, match="rewrites a command's"):
+        memlimit.checked_scope(GB, run=_says(f"{GB}\n/home/me /home/me $\n"), **asked)
 
 
 def test_a_machine_without_systemd_refuses_with_the_reason(monkeypatch):
@@ -62,8 +64,14 @@ def test_a_machine_without_systemd_refuses_with_the_reason(monkeypatch):
 def test_a_person_who_is_not_root_asks_their_own_manager(monkeypatch):
     monkeypatch.setattr(memlimit.shutil, "which", lambda name: "/usr/bin/" + name)
     monkeypatch.setenv("XDG_RUNTIME_DIR", "/run/user/7")
-    argv = memlimit.checked_scope(GB, platform="linux", user=True, run=_says(str(GB)))
+    monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/x")
+    asked = {"platform": "linux", "user": True}
+    asked["run"] = _says(f"{GB}\n{memlimit._LITERAL}\n")
+    argv = memlimit.checked_scope(GB, **asked)
     assert argv[:4] == ["env", "XDG_RUNTIME_DIR=/run/user/7", "systemd-run", "--user"]
+    monkeypatch.delenv("XDG_RUNTIME_DIR")
+    argv = memlimit.checked_scope(GB, **asked)
+    assert argv[:2] == ["env", "DBUS_SESSION_BUS_ADDRESS=unix:path=/x"]
 
 
 def test_the_limit_this_process_runs_under(tmp_path):
@@ -99,6 +107,31 @@ def test_what_decides_the_limit_of_a_spawn(tmp_path):
     assert pick(resume="s1", **given) == GB  # a revive does not lift it
     assert pick(resume="s2", **given) == 2 * GB
     assert pick("4G", resume="s1", **given) == 4 * GB and pick("", **given) == 0
+
+
+def test_a_limit_is_found_by_name_when_no_line_has_the_id(tmp_path):
+    lineage = tmp_path / "lineage.jsonl"
+    kept = spawn_module.recorded_memory_max
+    record_spawn(  # it registered late: its line has no id
+        "kid", child_session_id="", lineage_path=lineage, work={"memory_max": str(GB)}
+    )
+    assert kept("new-id", name="kid", lineage_path=lineage) == GB
+    assert (
+        kept("new-id", name="other", lineage_path=lineage)
+        == 0
+        == kept("", lineage_path=lineage)
+    )
+    record_spawn("kid", child_session_id="s2", lineage_path=lineage, work={"cwd": "/w"})
+    assert kept("s2", name="kid", lineage_path=lineage) == 0  # its own line decides
+    with lineage.open("a") as lines:  # a line nobody can read stops no revive
+        lines.write(
+            '{"event": "spawn", "name": "odd", "session_id": "s3", "work": "x"}\n'
+        )
+        lines.write(
+            '{"event": "spawn", "name": "odd", "session_id": "s4", '
+            '"work": {"memory_max": "abc"}}\n'
+        )
+    assert kept("s3", lineage_path=lineage) == kept("s4", lineage_path=lineage) == 0
 
 
 def test_the_config_key_is_checked(tmp_path):
@@ -180,8 +213,12 @@ def test_the_kernel_stops_what_goes_over_and_only_that():
     except ValueError as exc:
         pytest.skip(str(exc)[:80])
     grab = "b = []\nfor _ in range(80): b.append(bytearray(b'x') * (10 * 2**20))"
-    script = f'"{sys.executable}" -c "{grab}"; echo "child $?"; echo alive'
+    script = f'"{sys.executable}" -c "{grab}"; echo "child $?"; echo "alive $1"'
+    said = "in ${HOME} and $HOME, kill $$ now"
     done = subprocess.run(
-        [*before, "sh", "-c", script], capture_output=True, text=True, timeout=60
+        [*before, "sh", "-c", script, "sh", said],
+        capture_output=True,
+        text=True,
+        timeout=60,
     )
-    assert "child 137" in done.stdout and "alive" in done.stdout, done
+    assert "child 137" in done.stdout and f"alive {said}" in done.stdout, done
