@@ -675,3 +675,25 @@ def test_a_hog_s_own_damaged_entry_survives_a_change_of_tier(tmp_path):
     assert json.loads((proc.journal / "50-1050").read_text())["value"] == 900
     proc.bias([], short=False, value=950)
     assert proc.adj(50) == 0
+
+
+@pytest.mark.parametrize("again", ["another hog", "the same hog"])
+def test_a_hog_s_leftover_is_never_taken_for_someone_else_s(tmp_path, again):
+    """A process the first hog forked, whose parent is gone, holds the bias when a hog
+    of that session is biased next: it is ours to put back."""
+    import shutil
+
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.bias([50])
+    proc.add(80, gb=0.1, adj=900)  # forked by 50, its shell gone: init's child now
+    if again == "another hog":
+        proc.add(70, adj=100)
+        proc.bias([50, 70])
+        shutil.rmtree(proc.root / "70")
+    else:
+        (proc.root / "50" / "oom_score_adj").write_text("200")  # lowered by someone
+        proc.bias([50])
+        shutil.rmtree(proc.root / "50")
+    proc.bias([], short=False)
+    assert proc.adj(80) == 100 and proc.entries() == []

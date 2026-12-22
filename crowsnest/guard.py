@@ -3527,8 +3527,9 @@ def bias_outside(
                 entry["uid"] = uid
                 entry["boot"] = _boot_of(proc)
                 known = (journal / name).exists()
-                # at the value already, by someone else's hand (#691)
-                entry["others"] = _at_value(proc, sid=entry["sid"], value=value)
+                entry["others"] = _others_for(
+                    journal, proc, sid=entry["sid"], uid=uid, value=value
+                )
                 if not known:  # journalled before the write: a crash loses nothing
                     _keep(journal, name, entry)
                 if _start_of(proc, pid) != start:
@@ -3677,6 +3678,20 @@ def _at_value(proc: Path, *, sid: int, value: int) -> list[str]:
             if _adj(proc, pid) == value and _session_of(proc, pid) == sid:
                 found.append(f"{pid}-{_start_of(proc, pid)}")
     return sorted(found)
+
+
+def _others_for(
+    journal: Path, proc: Path, *, sid: int, uid: int, value: int
+) -> list[str]:
+    """Who held ``value`` in session ``sid`` before this guard gave it to anyone there
+    (#691): looked up for the first hog of a session, and copied from its entry for the
+    next, since by then a process at the value may have it from that hog."""
+    for file, *_, at in _entries(journal, value):
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+            entry = json.loads(file.read_text(encoding="utf-8"))
+            if (int(entry["sid"]), int(entry["uid"]), at) == (sid, uid, value):
+                return sorted(entry.get("others") or ())
+    return _at_value(proc, sid=sid, value=value)
 
 
 def _orphans_of(
