@@ -418,3 +418,98 @@ def test_a_scheduled_spawn_honours_its_max_live(monkeypatch, capsys):
     capsys.readouterr()
     cli.spawn("weekly-review", cwd="/w", prompt="go", scheduled=True, max_live=3)
     assert len(started) == 1 and started[0]["name"].startswith("weekly-review-")
+
+
+def test_the_listing_names_the_session_the_last_run_started():
+    sched = FakeScheduler()
+    _add(sched)
+    job = "schedule-weekly-review"
+    run = {
+        "status": "ok",
+        "started_at": "2026-12-07T09:00:00+00:00",
+        "ended_at": "2026-12-07T09:00:41+00:00",
+    }
+    line = {
+        "name": "weekly-review-20261207-1000",  # local time: the clock's zone, not the log's
+        "session_id": "s-new",
+        "at": "2026-12-07T09:00:40+00:00",
+    }
+    others = [
+        {**line, "session_id": "s-old", "at": "2026-11-30T09:00:40+00:00"},
+        {**line, "name": "weekly-20261207-1000", "session_id": "s-else"},
+        {**line, "session_id": ""},
+        {**line, "session_id": "s-bad", "at": "not a time"},
+    ]
+    sched.history[job] = [run]
+    (row,) = schedule.schedules(scheduler=sched, spawned=[*others, line])
+    assert row["last_session"] == {"label": line["name"], "session_id": "s-new"}
+
+    sched.history[job] = [{**run, "status": "failed"}]  # skipped: it started nothing
+    (row,) = schedule.schedules(scheduler=sched, spawned=others)
+    assert row["last_session"] is None
+
+
+def test_close_finished_is_written_only_when_asked_for():
+    sched = FakeScheduler()
+    _add(sched)
+    assert "--close-finished" not in sched.added[0]["command"]
+    assert schedule.schedules(scheduler=sched)[0]["close_finished"] is False
+    _add(sched, close_finished=True, replace=True)
+    assert "--close-finished" in shlex.split(sched.added[1]["command"])
+    assert schedule.schedules(scheduler=sched)[0]["close_finished"] is True
+
+
+def _runs(*statuses):
+    return [
+        SimpleNamespace(
+            label=f"weekly-review-2026112{i}-0900", status=st, session_id=f"s{i}"
+        )
+        for i, st in enumerate(statuses)
+    ]
+
+
+def test_a_run_closes_the_finished_ones_first_and_only_when_asked(monkeypatch, tmp_path):
+    other = SimpleNamespace(label="else", status="idle", session_id="x")
+    started, _ = _stub_spawn(monkeypatch, [*_runs("idle", "idle"), other])
+    asked = []
+
+    def close(ids, **kw):
+        asked.append((ids, kw))
+        return {"closed": [{"session_id": "s0", "result": "closed"}]}
+
+    monkeypatch.setattr(cli.tools, "close", close)
+    kw = {"cwd": "/w", "prompt": "go", "scheduled": True, "home": str(tmp_path)}
+    with pytest.raises(SystemExit):
+        cli.spawn("weekly-review", **kw)
+    assert asked == [] and started == []
+    cli.spawn("weekly-review", close_finished=True, **kw)
+    assert asked == [(["s0", "s1"], {"archivable": True, "home": str(tmp_path)})]
+    assert len(started) == 1
+
+
+@pytest.mark.parametrize("answer", ["not closed", None])
+def test_a_run_that_could_not_be_closed_still_counts(monkeypatch, capsys, answer):
+    started, _ = _stub_spawn(monkeypatch, _runs("idle", "idle"))
+
+    def close(ids, **kw):
+        if answer is None:
+            raise OSError("no process table")
+        return {"closed": [{"session_id": i, "result": answer} for i in ids]}
+
+    monkeypatch.setattr(cli.tools, "close", close)
+    with pytest.raises(SystemExit) as stop:
+        cli.spawn(
+            "weekly-review", cwd="/w", prompt="go", scheduled=True, close_finished=True
+        )
+    assert stop.value.code == schedule.EX_SKIPPED and started == []
+    assert "skipped: 2 runs" in capsys.readouterr().out
+
+
+def test_a_run_at_work_is_never_a_candidate():
+    asked = []
+    schedule.close_finished(
+        "weekly-review",
+        _runs("busy", "waiting", "shell"),
+        close=lambda ids: asked.append(ids) or {},
+    )
+    assert asked == []
