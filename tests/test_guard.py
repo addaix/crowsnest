@@ -1176,6 +1176,13 @@ def test_revive_starts_fresh_when_the_last_one_is_stale_and_pushes_the_new_link(
     )
     assert "resume" not in calls[0] and calls[0]["prompt"] == "THE BRIEF"
     assert got["action"] == "fresh" and pushed == ["https://claude.ai/code/session_N"]
+    assert "memory_max" not in calls[0]
+
+    from crowsnest.lineage import record_spawn
+
+    record_spawn("cn-tw", child_session_id="old", work={"memory_max": "1073741824"})
+    tools.revive("cn-tw", cwd="/w", home=home, config=tmp_path / "none.toml")
+    assert calls[1]["memory_max"] == "1073741824"  # a restart never lifts it (#723)
 
 
 def test_units_render_this_interpreter_and_no_brace_is_left():

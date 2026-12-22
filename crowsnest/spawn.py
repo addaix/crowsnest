@@ -86,8 +86,10 @@ __all__ = [
     "git_root",
     "local_argv",
     "pane_state",
+    "pick_memory_max",
     "pick_model",
     "pick_permission_mode",
+    "recorded_memory_max",
     "session_model",
     "spawn",
     "spawner_permission_mode",
@@ -408,6 +410,60 @@ def pick_model(model: str | None = None, *, config: str | Path | None = None) ->
 
     configured = spawn_model_setting(path=config)
     return DFLT_SPAWN_MODEL if configured is None else configured
+
+
+def recorded_memory_max(
+    session_id: str, *, name: str = "", lineage_path: str | Path | None = None
+) -> int:
+    """The memory limit session ``session_id`` was last started with, as its ``spawn``
+    line says; for an id no line names (a session that registered late, or took a new id),
+    the newest line of ``name``. ``0`` for none, or one that cannot be read."""
+    from crowsnest.lineage import spawn_records
+    from crowsnest.memlimit import parse_size
+
+    lines = list(reversed(spawn_records(lineage_path=lineage_path)))
+    found = [r for r in lines if session_id and r.get("session_id") == session_id]
+    found = found or [r for r in lines if name and r.get("name") == name]
+    work = found[0].get("work") if found else None
+    try:
+        return parse_size(work.get("memory_max") or "") if isinstance(work, dict) else 0
+    except ValueError:
+        return 0
+
+
+def pick_memory_max(
+    limit: str | None = None,
+    *,
+    resume: str = "",
+    name: str = "",
+    config: str | Path | None = None,
+    lineage_path: str | Path | None = None,
+    own: Callable[[], int] | None = None,
+) -> int:
+    """The hard memory limit of a new session in bytes, ``0`` for none (#723).
+
+    The first that says anything: ``limit`` (``''`` is no limit); for a resume, the one
+    the session was started with (:func:`recorded_memory_max`, by id, else by ``name``),
+    so that a revive does not lift it; ``spawn_memory_max``
+    in the config file; the limit this process itself runs under (``own``), so that a
+    limited session does not start one without.
+
+    >>> pick_memory_max('1G'), pick_memory_max('')
+    (1073741824, 0)
+    """
+    from crowsnest.config import spawn_memory_max_setting
+    from crowsnest.memlimit import own_limit, parse_size
+
+    if limit is not None:
+        return parse_size(limit)
+    if resume:
+        kept = recorded_memory_max(resume, name=name, lineage_path=lineage_path)
+        if kept:
+            return kept
+    configured = spawn_memory_max_setting(path=config)
+    if configured is not None:
+        return parse_size(configured)
+    return (own or own_limit)()
 
 
 def session_model(
@@ -899,12 +955,13 @@ def _tmux_spawner(
     name: str,
     home: str | Path | None,
     config: str | Path | None = None,
+    before: Sequence[str] = (),
 ) -> None:
     # A running tmux server gives a new session *its* environment, not this client's, so
     # the account goes into the command line; ``env=`` still matters when this call is
     # what starts the server.
     env = child_env(home=home)
-    command = shlex.join(env_prefix(env) + local_argv(argv, config=config))
+    command = shlex.join(env_prefix(env) + [*before, *local_argv(argv, config=config)])
     result = subprocess.run(
         ["tmux", "new-session", "-d", "-s", name, "-c", cwd, command],
         capture_output=True,
@@ -928,9 +985,10 @@ def _iterm_spawner(
     name: str,
     home: str | Path | None,
     config: str | Path | None = None,
+    before: Sequence[str] = (),
 ) -> None:
     command = shlex.join(
-        env_prefix(child_env(home=home)) + local_argv(argv, config=config)
+        env_prefix(child_env(home=home)) + [*before, *local_argv(argv, config=config)]
     )
     line = _applescript_string(f"cd {shlex.quote(cwd)} && {command}")
     script = (
@@ -961,9 +1019,10 @@ def _subprocess_spawner(
     name: str,
     home: str | Path | None,
     config: str | Path | None = None,
+    before: Sequence[str] = (),
 ) -> None:
     subprocess.Popen(
-        local_argv(argv, config=config),
+        [*before, *local_argv(argv, config=config)],
         cwd=cwd,
         env=child_env(home=home),
         stdin=subprocess.DEVNULL,
@@ -1519,6 +1578,7 @@ def spawn(
     auto_trust: Callable[[str | Path], str] | None = None,
     for_app: str = "",
     owner_asked: str = "",
+    memory_max: str | None = None,
 ) -> dict:
     """Start a session named ``name`` in ``cwd``, and wait for the registry to see it.
 
@@ -1602,6 +1662,12 @@ def spawn(
     passes. Once the session registers, its process gets its OOM tier at once
     (:func:`crowsnest.guard.tier_of`) rather than at the guard's next tick.
 
+    ``memory_max`` (``"8G"``) is a hard limit on the session and all it starts, held by
+    the kernel (:mod:`crowsnest.memlimit`, #723): what goes over it is stopped, and
+    nothing outside the session is touched. Left out, :func:`pick_memory_max` decides.
+    Where the limit cannot hold (no Linux systemd) the spawn is refused. A caller's
+    ``spawner`` cannot take one: it may start the session on another machine.
+
     ``resume`` continues that session id instead of starting a new one: same transcript,
     same Remote Control link (measured, #171), ``prompt`` its next message.
 
@@ -1613,6 +1679,19 @@ def spawn(
     line's ``work``.
     """
     home = account_home(home=home, profile=profile, config=config)
+    if spawner is not None and memory_max:
+        raise ValueError("memory_max needs one of crowsnest's own spawners")
+    limit = (
+        pick_memory_max(
+            memory_max,
+            resume=resume,
+            name=name,
+            config=config,
+            lineage_path=lineage_path,
+        )
+        if spawner is None
+        else 0
+    )
     _refuse_taken_name(name, home=home, config=config)
     if spawner is None and not resume:
         # The machine's role, apart from the memory gate: a caller's own gate= (revive's
@@ -1624,6 +1703,11 @@ def spawn(
         from crowsnest.guard import gate
     if gate is not None:
         gate(name, home=home, config=config)
+    before: list[str] = []
+    if limit:
+        from crowsnest.memlimit import checked_scope
+
+        before = checked_scope(limit)
     how = "custom"
     builtin = spawner is None
     if spawner is None:
@@ -1633,7 +1717,9 @@ def spawn(
             # signature stays `(argv, *, cwd, name, home)`, so nothing else -- a
             # caller's spawner, a replaced `default_spawner` -- is handed a keyword it
             # never asked for. Anything else resolves its own binary for its own target.
-            spawner = partial(spawner, config=config)
+            spawner = partial(spawner, config=config, before=before)
+        elif limit:
+            raise ValueError(f"the {how} spawner cannot hold a session to a memory limit")
     vouched: dict[str, str] = {}
     if builtin and auto_trust is None and not trust:
         auto_trust = _trust_checker(config)
@@ -1787,6 +1873,7 @@ def spawn(
             ],
             "permission_mode": mode or "",
             # Only when given: these fields are stored data, and an old line has none.
+            **({"memory_max": str(limit)} if limit else {}),
             **{
                 k: v.strip()
                 for k, v in (("for_app", for_app), ("owner_asked", owner_asked))
@@ -1846,4 +1933,5 @@ def spawn(
         "effort": effort,
         "model_source": model_source,
         "effort_source": effort_source,
+        **({"memory_max": limit} if limit else {}),
     }

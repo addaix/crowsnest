@@ -494,3 +494,24 @@ def test_spawn_anywhere_always_states_the_permission_mode(over_config, monkeypat
         "s1", cwd="/Users/me/proj/a", anywhere=True, permission_mode="", add_dirs="../lib"
     )
     assert sent["add_dirs"] == ["/Users/me/proj/a/../lib"]  # against --cwd, not here
+
+
+def test_spawn_anywhere_states_this_boxs_memory_limit(over_config, monkeypatch):
+    from crowsnest import __main__ as cli
+    from crowsnest import memlimit
+
+    monkeypatch.setattr(cli, "_box_with_room", lambda cwd: ROOMY)
+    sent = {}
+    monkeypatch.setattr(
+        cli, "_spawn_on_box", lambda roomy, name, **kw: sent.update(kw) or "ok"
+    )
+
+    def limits(**given):
+        cli.spawn("s1", cwd="/Users/me/proj/a", anywhere=True, **given)
+        return [o for o in sent["options"] if o.startswith("--memory-max")]
+
+    assert limits() == []  # none here: the far box's own rule
+    assert limits(memory_max="2G") == ["--memory-max=2G"]
+    assert limits(memory_max="") == ["--memory-max="]
+    monkeypatch.setattr(memlimit, "own_limit", lambda: 1 << 30)
+    assert limits() == [f"--memory-max={1 << 30}"]

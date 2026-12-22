@@ -2850,6 +2850,7 @@ def spawn(
     for_app: str = "",
     owner_asked: str = "",
     anywhere: bool = False,
+    memory_max: str | None = None,
 ) -> str:
     """Start a named session in `--cwd`; waits for it to register, then prints its row.
 
@@ -2909,6 +2910,12 @@ def spawn(
     The machine's limits come first (#171): a spawn is refused (exit 75) when the machine
     already runs its cap of sessions, or one more would leave too little memory -- the
     config file's `[guard]`. A name in `[guard] protect` (the lookout) is never refused.
+
+    `--memory-max 8G` holds the session, and everything it starts, to that much memory
+    (#723): a test that runs away is stopped at the limit, and no other session pays for
+    it. Left out: `spawn_memory_max` from the config file, else the limit of the session
+    spawning it, else none; `--memory-max ""` is none. It needs Linux's systemd, and a
+    machine where the limit would not hold refuses the spawn.
 
     Once it has started, the work is compared with the work in flight (#306): the files the
     brief names, and `--touches a.py,pkg/*.py` (the files it will touch, globs allowed),
@@ -2989,8 +2996,11 @@ def spawn(
             raise ValueError(note + " (--strict)")
         warnings.warn(note, stacklevel=2)
     if roomy and anywhere:
-        from crowsnest.spawn import pick_model, pick_permission_mode
+        from crowsnest.spawn import pick_memory_max, pick_model, pick_permission_mode
 
+        limit = memory_max  # stated when this box sets one; else the far box's own rule
+        if limit is None and (bytes_ := pick_memory_max()):
+            limit = str(bytes_)
         mode = pick_permission_mode(permission_mode)  # this box's rule, not the far one's
         chosen = pick_model(model)
         return _spawn_on_box(
@@ -3013,6 +3023,7 @@ def spawn(
                 ),  # the flag turns it off
                 *(("--strict",) if strict else ()),
                 f"--wait={wait}",
+                *((f"--memory-max={limit}",) if limit is not None else ()),
                 *((f"--for-app={for_app}",) if for_app else ()),
                 *((f"--owner-asked={owner_asked}",) if owner_asked else ()),
             ],
@@ -3035,6 +3046,7 @@ def spawn(
         reports_to=reports_to,
         for_app=for_app,
         owner_asked=owner_asked,
+        memory_max=memory_max,
     )
     # After the spawn, not before: a spawn the guard refuses costs nothing, and the
     # advice is for the dispatcher, who reads it under the row (#306).
@@ -3055,6 +3067,8 @@ def spawn(
             (
                 result.get("model") or "account's default model",
                 effort and f"effort {effort}",
+                (limit := result.get("memory_max"))
+                and f"at most {limit / 1024**3:.3g} GB of memory",
             ),
         )
     )
