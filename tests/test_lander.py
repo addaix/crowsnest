@@ -1507,6 +1507,61 @@ def test_a_change_that_fails_alone_on_an_unchecked_base_is_held_not_sent_back(
     assert lander._read_state(tmp_path / "lander" / "o--app").get("gated") == {}
 
 
+@pytest.mark.parametrize(
+    "subjects, checked",
+    [
+        (["Updated version to 0.0.2 [skip ci]"], False),
+        (["bump [skip ci]", "bump again [CI skip]"], False),
+        (["bump [skip ci]", "someone's own push"], True),
+        (["someone's own push", "bump [skip ci]"], True),
+        ([f"bump {n} [skip ci]" for n in range(lander.MOST_UNCHECKED + 1)], True),
+    ],
+)
+def test_a_version_bump_after_the_merge_does_not_get_the_base_gated_again(
+    world, tmp_path, subjects, checked
+):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    run_tick(world, forge, tmp_path)
+    sh(world.work, "fetch", "-q", "origin")
+    sh(world.work, "checkout", "-q", "-B", "bump", "origin/main")
+    for n, subject in enumerate(subjects):
+        (world.work / "version").write_text(f"{n}\n")
+        sh(world.work, "add", "-A")
+        sh(world.work, "commit", "-q", "-m", subject)
+    sh(world.work, "push", "-q", "origin", "bump:main")
+    forge.add_pr(2, "f2", world.branch("f2", {"b.txt": "two\n"}))
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["landed"]] == ["#2"]
+    log = (tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()
+    assert json.loads(log[-1])["checked_base"] is checked
+
+
+def test_a_subject_that_is_not_utf_8_costs_a_check_of_the_base_not_the_tick(
+    world, tmp_path
+):
+    tree = sh(world.origin, "rev-parse", "main^{tree}")
+    parent = sh(world.origin, "rev-parse", "main")
+    who = b"A <a@b.c> 1767000000 +0000"
+    raw = b"tree %s\nparent %s\nauthor %s\ncommitter %s\n\ncaf\xe9 fix\n" % (
+        tree.encode(),
+        parent.encode(),
+        who,
+        who,
+    )
+    made = subprocess.run(
+        ["git", "hash-object", "-t", "commit", "-w", "--stdin"],
+        cwd=world.origin,
+        input=raw,
+        capture_output=True,
+        check=True,
+    )
+    sha = made.stdout.decode().strip()
+    sh(world.origin, "update-ref", "refs/heads/main", sha)
+    sh(world.checkout, "fetch", "-q", "origin")
+    assert lander._as_checked(str(world.checkout), "origin/main") == [tree]
+
+
 def test_a_red_base_lands_a_fix_that_is_not_in_the_oldest_batch(world, tmp_path):
     forge = FakeForge(world)
     sh(world.work, "fetch", "-q", "origin")

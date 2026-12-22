@@ -16,6 +16,7 @@ Tick
     changes are not in yet, and takes up to ``batch`` of the rest, oldest first, stacks
     whole. One :func:`mergeset.analyze` validates them merged together onto the default
     branch: the base is checked first (unless its tree is the one the last batch gated,
+    version bumps marked ``[skip ci]`` since then aside,
     with the same validator, less than :data:`BASE_TRUST_HOURS` ago; i2mint/mergeset#68),
     and only a failure is searched, narrowed to the failing tests where the validator
     can (i2mint/mergeset#72).
@@ -76,7 +77,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
@@ -107,6 +108,12 @@ BEAT_EVERY_S = 15 * 60
 
 #: How long a base tree gated by the last batch is trusted without checking it again.
 BASE_TRUST_HOURS = 12.0
+#: How a commit says that no check needs to run on it, as a release's version bump does.
+NO_CHECK = re.compile(
+    r"\[(?:skip ci|ci skip|no ci|skip actions|actions skip)\]", re.IGNORECASE
+)
+#: How many such commits may follow the gated one.
+MOST_UNCHECKED = 10
 
 #: How long a red default branch, with no new change handed off, is left before it is
 #: checked again. Measured on the pilot: a red base costs about eight gate runs a tick
@@ -2976,18 +2983,40 @@ def _age_minutes(at: str, now: datetime) -> float:
 
 
 def _gated_is_trusted(
-    state: Mapping, tree: str, settings: LanderSettings, now: datetime
+    state: Mapping, trees: Collection[str], settings: LanderSettings, now: datetime
 ) -> bool:
-    """Whether the base ``tree`` was gated by the last batch, by the same validator,
-    recently enough to skip checking it again."""
+    """Whether the last batch gated one of ``trees`` (:func:`_as_checked`), by the same
+    validator, recently enough to skip checking the base again. Trust costs little when
+    it is wrong: a batch is gated on the tree that lands, and one that fails on a base
+    not checked this tick is blamed only after the base is. A ``[skip ci]`` commit that
+    does break it costs that batch's gate runs and one more tick."""
     gated = state.get("gated") or {}
     at = _parse(gated.get("at"))
     return (
-        gated.get("tree") == tree
+        gated.get("tree") in trees
         and gated.get("validator") == settings.validate
         and at is not None
         and now - at < timedelta(hours=BASE_TRUST_HOURS)
     )
+
+
+def _as_checked(checkout: str, base: str) -> list[str]:
+    """The tree of ``base``, then of the commits before it for as long as each one after
+    says that no check needs to run on it (:data:`NO_CHECK`): a release pushes its
+    version bump after every merge, and the base was gated again for it (#743)."""
+    count = f"--max-count={MOST_UNCHECKED + 1}"
+    try:
+        said = git(checkout, "log", "--first-parent", count, "--format=%T %s", base)
+    except (LanderError, UnicodeDecodeError):
+        # a subject of other bytes costs a check of the base, never the tick
+        return [tree_of(checkout, base)]
+    trees = []
+    for line in said.split("\n"):
+        tree, _, subject = line.partition(" ")
+        trees.append(tree)
+        if not NO_CHECK.search(subject):
+            break
+    return trees
 
 
 def landing_order(
@@ -3153,9 +3182,9 @@ def _tick_locked(
 
     git(checkout, "fetch", "--quiet", "origin")
     base_sha = git(checkout, "rev-parse", f"origin/{default}")
-    base_tree = tree_of(checkout, base_sha)
     state = _read_state(folder)
-    check_base = not _gated_is_trusted(state, base_tree, settings, now)
+    trees = _as_checked(checkout, base_sha)
+    check_base = not _gated_is_trusted(state, trees, settings, now)
     red = state.get("red") or {}
     red_at = _parse(red.get("at"))
     if (

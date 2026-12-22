@@ -480,6 +480,52 @@ def test_two_sessions_of_one_name_revived_keep_their_places(lookout):
     assert lookout("lead", "L1", ME, start="t9") == 1
 
 
+def test_a_session_revived_after_its_name_was_taken_goes_on_from_its_own_place(lookout):
+    lookout("lead", "L1", ME)  # 1
+    lookout.live.clear()
+    assert lookout("lead", "L2", OTHER) == 1  # started again: it goes on from there
+    assert lookout("lead", "L2", OTHER) == 2
+    assert lookout("lead", "L1", ME, start="t9") == 1  # beside L2
+    lookout.live.clear()
+    assert lookout("lead", "L1", ME, start="t10") == 4
+    lookout.live.clear()
+    assert lookout("lead", "L2", OTHER, start="t9") == 3
+
+
+def test_a_place_is_kept_under_a_pid_used_again_and_from_a_watch_of_another_scope(
+    lookout,
+):
+    lookout("lead", "L1", ME)  # 1
+    lookout.live.clear()  # a reboot, and the new one has the pid the old one had
+    assert lookout("lead", "L2", ME, start="t9") == 1
+    assert lookout("lead", "L1", OTHER) == 1
+    lookout("wide", "W1", ME, start="t10", all_homes=True)  # 4
+    lookout.live.clear()
+    assert lookout("wide", "W2", OTHER, start="t11") is None  # it watches less
+    lookout.live.clear()
+    assert lookout("wide", "W1", ME, start="t12", all_homes=True) == 4
+
+
+@holds
+def test_a_place_is_never_written_over_one_a_run_holds(lookout):
+    lookout("lead", "L1", ME)
+    lookout.live.clear()
+    held = _watch.hold_cursor(_named_cursor("L1"))
+    try:
+        lookout("lead", "L2", OTHER)
+    finally:
+        held.close()
+    assert not _named_cursor("L1").exists()
+
+
+def test_a_cleared_session_leaves_no_second_cursor(lookout):
+    lookout("lead", "S")
+    lookout.live.clear()
+    lookout("lead", "S2")
+    folder = _watch.cursor_path("x").parent
+    assert [p.name for p in folder.glob("*.json")] == [_named_cursor("lead").name]
+
+
 @holds
 def test_a_rename_before_the_first_tick_starts_no_second_run(lookout):
     lock = _watch.hold_cursor(_named_cursor("old"), session_pid=ME, scope="home:")

@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import re
 import time
 from collections.abc import (
@@ -902,6 +903,41 @@ def pick_cursor(
     if newest == own or (session_id and anothers()):
         return PickedCursor(own, resume=resume)
     return PickedCursor(named, resume=resume or read_cursor(named, scope=scope))
+
+
+def leave_place(
+    path: Path,
+    *,
+    session_id: str,
+    session_pid: int,
+    path_of: Callable[[str], Path],
+    live: Iterable[LiveSession] = (),
+) -> None:
+    """Before this session goes on from the cursor at ``path``, keep the place of the
+    session it was of, under that one's id (``path_of``), as old as it is: revived, that
+    session goes on from its own place, not from where this one got to (#743)."""
+    said = _said(path)
+    before = said.get("session")
+    if not (isinstance(before, str) and before) or before == session_id:
+        return
+    start = next((s.proc_start for s in live if s.pid == session_pid), "")
+    if (said.get("session_pid"), said.get("session_start")) == (session_pid, start):
+        return  # a /clear: the same session, under a new id
+    target = path_of(before)
+    if target == path:
+        return
+    try:
+        # held, so that it never writes over what that session, just revived, keeps; its
+        # lock file is also what an old cursor is found and removed by
+        if (lock := _locked(target, tries=1)) is None:
+            return
+        with lock:
+            at = path.stat().st_mtime
+            if not target.exists() or target.stat().st_mtime < at:
+                write_cursor(target, said)
+                os.utime(target, (at, at))
+    except OSError:
+        return  # a place not kept is what it was before
 
 
 def owned(
