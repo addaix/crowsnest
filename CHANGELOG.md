@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.426] - 2026-12-22
+
+- relations: odd rows do not cost the page, and what is cut is said ([#757](https://github.com/addaix/crowsnest/pull/757))
+
 ## [0.0.425] - 2026-12-22
 
 - One refresh loop for the report's generated texts ([#756](https://github.com/addaix/crowsnest/pull/756))
