@@ -4979,7 +4979,8 @@ def keep(
     if off or on or reset:
         doc = _keep.switch(name, on=not off, store=store, now=now)
         return {**doc, "action": "off" if off else "reset" if reset else "on"}
-    from crowsnest.config import KeepSettings, keep_settings
+    from crowsnest.config import KeepSettings, keep_settings, names_kept
+    from crowsnest.locks import held
 
     def push(title: str, body: str) -> bool:
         try:
@@ -4988,11 +4989,26 @@ def keep(
             return False
         return guard.notify(url, title, body, priority="high")
 
+    def cannot(why: str) -> None:
+        # a file that cannot be read at all names no address to push to either
+        if not _keep.NAME.match(name or ""):
+            return
+        with held(_keep.keep_dir() / f".{name}.lock") as mine:
+            if mine:
+                _keep.cannot(
+                    name,
+                    why,
+                    notify=notify or push,
+                    meant=name in names_kept(path=config),
+                    store=store,
+                    now=now,
+                )
+
     try:
         said = keep_settings(name, path=config)
     except ValueError as exc:
         if not cwd:
-            _keep.cannot(name, str(exc), notify=notify or push, store=store)
+            cannot(str(exc))
             raise
         said = KeepSettings()  # a mistake in the file never stops a keeper told enough
     cwd = os.path.expanduser(cwd or said.cwd)
@@ -5013,9 +5029,7 @@ def keep(
             "keep needs cwd: the folder a fresh start of it would run in (--cwd, or cwd "
             f"in [keep.{name}] in the config file)"
         )
-        if said != KeepSettings() or name in store:
-            # a session meant to be kept, not a name mistyped in a shell
-            _keep.cannot(name, why, notify=notify or push, store=store)
+        cannot(why)
         raise ValueError(why)
     if login is None and restart is None:
         from crowsnest.login import login_status
@@ -5032,8 +5046,6 @@ def keep(
             if s.name == n:
                 return s
         return None
-
-    from crowsnest.locks import held
 
     with held(_keep.keep_dir() / f".{name}.lock") as mine:
         if not mine:

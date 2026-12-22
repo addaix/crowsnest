@@ -204,6 +204,17 @@ def test_a_folder_written_in_under_another_spelling_is_its_own(tmp_path, shown, 
     assert work.wrote(str(tmp_path / shown), root=str(tmp_path))
 
 
+def test_a_redirect_under_another_spelling_or_into_a_folder_is_its_own(tmp_path):
+    from crowsnest.ownwork import _holds_one_of
+
+    shown, typed = _two_spellings(tmp_path)
+    assert _holds_one_of(shown, [typed]) and _holds_one_of(shown, [shown])
+    assert _holds_one_of(str(tmp_path), [shown])  # git reports an untracked folder whole
+    other = tmp_path / "bar.py"
+    other.write_text("x\n")
+    assert not _holds_one_of(shown, [str(other), str(tmp_path)])
+
+
 def test_head_is_made_bare_once_for_every_session(repo, tmp_path, monkeypatch):
     from crowsnest import ownwork
 

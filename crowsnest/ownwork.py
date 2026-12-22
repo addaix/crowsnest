@@ -783,16 +783,7 @@ class OwnWork:
         (#743)? macOS keeps the spelling of a name and ignores it, so
         ``Foo.py`` and ``foo.py`` are two paths in a transcript and one file on the disk,
         and git may report as ``Src/`` a folder the session wrote as ``src/``."""
-        others = [w for w in self._by_fold.get(_folded(path), ()) if w != path]
-        if others and not os.path.lexists(path):
-            return True  # deleted: nothing left to compare, so keep on doubt
-        for other in others:
-            try:
-                if os.path.samefile(other, path):
-                    return True
-            except OSError:  # it is not there: the disk tells the two names apart
-                continue
-        return False
+        return _spells(path, self._by_fold.get(_folded(path), ()))
 
     @functools.cached_property
     def _by_fold(self) -> dict[str, list[str]]:
@@ -951,11 +942,11 @@ class OwnWork:
                 if targets is not None:
                     # its one write is a redirect: the files it reads are not written
                     # (`grep x a.py > out`, #663)
-                    if path in targets:
+                    if _holds_one_of(path, targets):
                         return True
                     continue
                 named = cmd.paths(line, here)
-                if path in named or any(_under(p, path) for p in named):
+                if _holds_one_of(path, named):
                     return True
                 scope = {p for p in named if _under(p, root)}
                 if _under(here, root):
@@ -1535,6 +1526,36 @@ def _porcelain_codes(status: str, root: str) -> Iterable[tuple[str, str]]:
         yield os.path.realpath(os.path.join(root, entry[3:])), entry[:2]
 
 
+def _spells(path: str, others: Iterable[str]) -> bool:
+    """Is one of ``others``, paths that fold as ``path`` does, this very place on the
+    disk under another spelling? With nothing left at ``path`` to compare: yes, so that
+    doubt keeps."""
+    others = [w for w in others if w != path]
+    if others and not os.path.lexists(path):
+        return True
+    for other in others:
+        try:
+            if os.path.samefile(other, path):
+                return True
+        except OSError:  # it is not there: the disk tells the two names apart
+            continue
+    return False
+
+
+def _holds_one_of(path: str, named: Iterable[str]) -> bool:
+    """Is one of ``named`` the file ``path``, or in the folder ``path``, under any
+    spelling the disk takes for it (#743)?"""
+    named = list(named)
+    if any(_under(p, path) for p in named):
+        return True
+    folded, depth = _folded(path), path.count(os.sep) + 1
+    alike = {
+        os.sep.join(p.split(os.sep)[:depth]) for p in named if _under(_folded(p), folded)
+    }
+    return bool(alike) and _spells(path, alike)
+
+
+@functools.lru_cache(maxsize=65536)
 def _folded(path: str) -> str:
     """``path`` as a disk that ignores letter case and how an accent is composed (macOS)
     tells it.

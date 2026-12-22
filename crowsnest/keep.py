@@ -84,6 +84,9 @@ DFLT_STABLE_AFTER_S = 10 * 60.0
 #: still be registering in a younger one.
 DFLT_STALE_PANE_S = 5 * 60.0
 
+#: How long after a tick that worked a mistake in the settings is worth a push.
+CANNOT_AFTER_S = 60 * 60.0
+
 #: How often the same news is worth another line in a scheduler's log.
 SAY_EVERY_S = 60 * 60.0
 
@@ -390,24 +393,46 @@ def cannot(
     why: str,
     *,
     notify: Callable[[str, str], Any],
+    meant: bool = False,
     store: MutableMapping[str, dict] | None = None,
+    now: datetime | None = None,
+    after: float = CANNOT_AFTER_S,
 ) -> None:
     """Say once that ``name`` is not kept because of a mistake in its settings (#743): a
     scheduler's error line is read by no one. Another mistake is said again, and so is
-    the same one after a tick that worked; a push that did not go out is tried again."""
+    the same one after a tick that worked; a push that did not go out is tried again.
+
+    Only for a name that was kept before, or that the settings name (``meant``): not for
+    one mistyped in a shell. And only when no tick worked within ``after`` seconds: a
+    scheduler whose line says enough keeps it well while someone types a bare ``keep``.
+    Never raises, since the mistake itself is about to be. Call it under the name's lock."""
     if not NAME.match(name or ""):
         return
     store = dflt_store() if store is None else store
-    doc = dict(store.get(name) or {"v": VERSION, "name": name})
     why = _one_line(why)
-    if doc.get("state") == "off" or doc.get("cannot") == why:
-        return
-    told = notify(
-        f"{name} is not being kept",
-        f"The keeper cannot run for {name}, so a stop of it would not be noticed: {why}",
-    )
-    if told is not False:
+    try:
+        doc = store.get(name)
+        if doc is None and not meant:
+            return
+        doc = dict(doc or {"v": VERSION, "name": name})
+        worked = _at(doc.get("checked_at"))
+        since = (now or datetime.now(timezone.utc)) - worked if worked else None
+        if (
+            doc.get("state") == "off"
+            or doc.get("cannot") == why
+            or (since is not None and 0 <= since.total_seconds() < after)
+        ):
+            return
+        # noted first: a store that cannot be written must not mean a push at every tick
         store[name] = {**doc, "cannot": why}
+        told = notify(
+            f"{name} is not being kept",
+            f"The keeper cannot run for {name}, so a stop of it would not be noticed: {why}",
+        )
+        if told is False:
+            store[name] = doc
+    except Exception:  # noqa: BLE001 -- see above
+        return
 
 
 def reset(
