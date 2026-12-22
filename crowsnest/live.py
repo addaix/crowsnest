@@ -48,6 +48,7 @@ from __future__ import annotations
 
 import html as _html
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime, timezone
 
@@ -113,9 +114,25 @@ def publishable(value, *, limit: int | None = None) -> str:
     return _clipped(_judged(value)[0], limit)
 
 
+def _without_unseen(value):
+    """``value`` without its invisible format characters (Unicode ``Cf``).
+
+    >>> _without_unseen("pass\\u200bword"), _without_unseen(3)
+    ('password', 3)
+    """
+    if not isinstance(value, str) or value.isascii():
+        return value
+    return "".join(c for c in value if unicodedata.category(c) != "Cf")
+
+
 def _judged(value) -> tuple[str, bool]:
     """``value`` as the page shows it, and whether the sanitiser withheld it: asked of the
-    sanitiser, since a person can type its note."""
+    sanitiser, since a person can type its note. Characters nobody sees (a zero-width
+    space in a key, a direction mark in its label) are judged as if they were not there,
+    and shown as they are when nothing is withheld."""
+    seen = _without_unseen(value)
+    if seen != value and (judged := _judged(seen))[1]:
+        return judged
     safe = _CutSafeSanitizer()
     clean = _html.unescape(safe.text(value))
     return clean, bool(safe.withheld)
@@ -230,6 +247,14 @@ def _cells(line: str) -> list[str]:
     return [_unmarked(cell) for cell in line.strip().strip("|").split("|")]
 
 
+#: How many of a line's last words may begin a secret that the next line ends: a scheme
+#: (``Authorization: Bearer``) and the first part of its token.
+_TAIL_WORDS = 3
+
+#: How many ways of gluing several lines are kept for the next one.
+_MOST_TAILS = 6
+
+
 class _LineJudge:
     """Says of each line of a text, in order, whether it shows a secret: by itself, without
     its markdown, or read with the lines before it."""
@@ -240,13 +265,45 @@ class _LineJudge:
         self.held = ""  # the note of the line just above, when it was withheld
         self.row: list[str] = []  # the table row just above
         self.header: list[str] = []  # the header of the table this line is in
+        #: What may be the first part of a secret that this line ends, and how many of the
+        #: lines above it takes: the end of the line above, and that line glued to those
+        #: before it when it is a single word, so may be a middle part.
+        self.tails: list[tuple[str, int]] = []
+        #: How many lines above the last one judged are withheld with it: the first parts
+        #: of a secret that only reads as one with its last part.
+        self.with_above = 0
 
     def note(self, line: str) -> str:
         """The sanitiser's note for ``line`` when it must be withheld, else ``""``."""
         bare = _unmarked(line)
-        found = _note(line) or (self._beside(line, bare) if bare else "")
+        self.with_above = 0
+        found = _note(line)
+        if bare and not found:
+            broken, self.with_above = self._broken(line, bare)
+            found = broken or self._beside(line, bare)
         self._remember(line, bare, found)
         return found
+
+    def _broken(self, line: str, bare: str) -> tuple[str, int]:
+        """The note of a secret cut by a line break, and how many lines above hold its
+        first parts: the end of what is above and this line's first word, with nothing
+        between them (#749). None of the lines above when it was withheld for them: the
+        secret it ends with is then the whole of what a pattern asks for, and this line
+        opens with the rest."""
+        firsts = {text.split(maxsplit=1)[0] for text in (_plain(line), bare) if text}
+        firsts = {first for first in firsts if not _note(first)}
+        if self.held:
+            ends = any(_note(tail.split()[-1]) for tail, _ in self.tails)
+            return (self.held if ends and any(map(_is_opaque, firsts)) else ""), 0
+        for tail, lines in self.tails:
+            # a label may be shown, its value is judged beside it; and what is withheld
+            # already says nothing of this line
+            if tail[-1] in ":=" or _note(tail):
+                continue
+            for first in firsts:
+                if found := _note(tail + first):
+                    return found, lines
+        return "", 0
 
     def _beside(self, line: str, bare: str) -> str:
         if self.held and _is_opaque(bare) and not _LEAD_MARKS.match(line):
@@ -283,6 +340,34 @@ class _LineJudge:
         if self.before and _UNDERLINE.fullmatch(line) and self.before[-1][-1] not in ":=":
             self.before[-1] += ":"  # it was a heading
         self.raw = line.strip() or self.raw
+        self._remember_tail(line, bare)
+
+    def _remember_tail(self, line: str, bare: str) -> None:
+        if not bare:
+            self.tails = []
+            return
+        texts = dict.fromkeys((_plain(line), bare.removesuffix("\\")))
+        tails = [(" ".join(text.split()[-_TAIL_WORDS:]), 1) for text in texts]
+        if len(bare.split()) == 1:
+            tails += [
+                (tail + text, lines + 1)
+                for tail, lines in self.tails
+                for text in texts
+                if lines < _LOOK_BACK
+            ][:_MOST_TAILS]
+        self.tails = tails
+
+
+def _plain(line: str) -> str:
+    """``line`` without what opens it (a bullet, a quote) and the backslash that breaks a
+    shell line: its own marks kept, since one may be a part of a secret.
+
+    >>> _plain("> - ghp_ \\\\"), _plain("  two words")
+    ('ghp_', 'two words')
+    """
+    lead = _LEAD_MARKS.match(line)
+    text = line[lead.end() :] if lead else line
+    return text.strip().removesuffix("\\").rstrip()
 
 
 def _note(text: str) -> str:
@@ -298,7 +383,8 @@ def publishable_lines(value, limit: int) -> str:
     A line is also judged without its markdown, and read after the lines before it (up to
     :data:`_LOOK_BACK`): "the password:", then the password, in a code fence, a list or a
     table, is withheld, and so is the rest of a secret that was wrapped
-    (:class:`_LineJudge`).
+    (:class:`_LineJudge`). One that a line break cut in two is withheld with the lines
+    above that hold its first parts.
 
     >>> publishable_lines("Two things:\\n\\n- one\\n- two", 200)
     'Two things:\\n\\n- one\\n- two'
@@ -312,7 +398,10 @@ def publishable_lines(value, limit: int) -> str:
         if left <= 0:
             out.append("\u2026")
             break
-        out.append(judge.note(line) or publishable(line, limit=left))
+        note = judge.note(line)
+        if note and judge.with_above:
+            out[-judge.with_above :] = [note] * judge.with_above
+        out.append(note or publishable(line, limit=left))
         left -= len(line) + 1
     return "\n".join(out)
 

@@ -8,6 +8,7 @@ import json
 import pytest
 
 from crowsnest import relations as R
+from crowsnest.live import publishable, publishable_lines
 from crowsnest.relations_page import render_relations_page
 
 #: Made up, and built here so that no line of this file reads as a secret itself.
@@ -297,3 +298,54 @@ def test_the_row_says_what_to_do_and_the_details_say_all_of_it(browser, tmp_path
     assert page.evaluate("() => document.documentElement.scrollWidth") <= 390
     assert not errors
     page.close()
+
+
+#: Made-up secrets, built from pieces so that no scanner takes this file for a leak; each
+#: with the part of it that is secret.
+_TOKEN = "ghp_" + "Ab3dEf7h" * 5
+_PASS = "hunter2" * 3
+_WEB_TOKEN = ".".join(("eyJ" + "a1B2c3D4" * 3, "eyJ" + "e5F6g7H8" * 3, "i9J0k1L2" * 4))
+CUT = {
+    "token": ("", _TOKEN, ""),
+    "url": ("https://deploy:", _PASS, "@example.com/x"),
+    "web token": ("Authorization: Bearer ", _WEB_TOKEN, ""),
+}
+
+
+@pytest.mark.parametrize("kind", CUT)
+@pytest.mark.parametrize(
+    "wrap", ["{}\n{}", "{}\\\n{}", "> {}\n> {}", "- use `{}\n  {}` now"]
+)
+@pytest.mark.parametrize("part", [0.3, 0.5, 0.8])
+def test_a_secret_cut_by_a_line_break_shows_neither_half(kind, wrap, part):
+    lead, secret, rest = CUT[kind]
+    a, b = secret[: int(len(secret) * part)], secret[int(len(secret) * part) :]
+    text = wrap.format(lead + a, b + rest)
+    shown = publishable_lines(f"before\n{text}\nafter", 5000)
+    assert a not in shown and b not in shown
+    assert shown.startswith("before\n") and shown.endswith("\nafter")
+    assert len(shown.splitlines()) == 4
+
+
+def test_a_secret_cut_in_three_shows_no_part():
+    a, b, c = _TOKEN[:12], _TOKEN[12:26], _TOKEN[26:]
+    shown = publishable_lines(f"see\n{a}\n{b}\n{c}\ndone", 5000)
+    assert not any(part in shown for part in (a, b, c))
+    assert shown.startswith("see\n") and shown.endswith("\ndone")
+
+
+def test_ordinary_lines_that_end_and_begin_with_words_are_kept():
+    text = "merge the branch into\nmain, then push\nit to origin\nand\ntell\nme"
+    assert publishable_lines(text, 5000) == text
+
+
+@pytest.mark.parametrize("unseen", ["\u200b", "\u2060", "\u00ad", "\ufeff"])
+def test_a_character_nobody_sees_does_not_hide_a_secret(unseen):
+    for text in (
+        _TOKEN[:9] + unseen + _TOKEN[9:],
+        LABEL[:4] + unseen + LABEL[4:] + " " + SECRET,
+    ):
+        assert "withheld" in publishable_lines(text, 5000)
+        assert "withheld" in publishable(text)
+    family = "a \U0001f468\u200d\U0001f469 b"  # joined by one, and shown as it is
+    assert publishable(family) == family
