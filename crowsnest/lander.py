@@ -80,7 +80,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePath
 from urllib.parse import quote
 
 from crowsnest.config import LanderSettings
@@ -791,6 +791,10 @@ def quiet_limit_s(settings: LanderSettings) -> float:
 #: What mergeset reads off a validation callable (``mergeset.validation``), copied by
 #: name onto a watched one, since ``update_wrapper`` copies only the instance's own.
 _GATE_ATTRS = ("validator_fingerprint", "component_local", "made_for")
+
+
+def _nothing() -> None:
+    """What :func:`_around` does before or after a run when only its outcome matters."""
 
 
 def _around(
@@ -1783,6 +1787,44 @@ class _Proven(Exception):
         self.ids = ids
 
 
+class _FixFirst(Exception):
+    """The batch failed in a test that a ready change outside it edits."""
+
+    def __init__(self, change: Queued, tests: Sequence[str]):
+        super().__init__(f"{change.id} edits {', '.join(tests)}")
+        self.change = change
+        self.tests = list(tests)
+
+
+def edits_failing_test(
+    outcome, others: Iterable[Queued], *, files_of: Callable[[Queued], Iterable[str]]
+) -> tuple[Queued, list[str]] | None:
+    """The first of ``others`` (ready changes outside the batch) that edits a file whose
+    tests failed in ``outcome``, and those files (#720): it may well be the fix, a flaky
+    test's above all, and until it lands every batch pays for the failure."""
+    named = [
+        *(getattr(outcome, "failing_files", None) or ()),
+        *(
+            str(t).split("::", 1)[0]
+            for t in getattr(outcome, "failing_tests", None) or ()
+        ),
+    ]
+    failing = {PurePath(str(f)).as_posix().removeprefix("./") for f in named if f}
+    if not failing:
+        return None
+    for change in others:
+        # a runner may name a file by its full path, or from its package's folder
+        same = [
+            path
+            for path in files_of(change)
+            if any(path == f or f"/{path}".endswith(f"/{f}") for f in failing)
+            or any(f.endswith(f"/{path}") for f in failing)
+        ]
+        if same:
+            return change, sorted(same)
+    return None
+
+
 class _NotInLog(Exception):
     """A question the evaluation log does not answer: a gate run would have to."""
 
@@ -1805,9 +1847,12 @@ class _Search:
         self,
         *,
         slow_s: float,
+        on_failure: Callable[[object], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.slow_s = slow_s
+        self.on_failure = on_failure  # given the first failure's outcome; may raise
+        self.outcome: object = None  # of the last gate run
         self.runs = 0
         self.declined: set[frozenset[str]] = set()  # passed, but not by the full gate
         self._clock = clock
@@ -1815,6 +1860,11 @@ class _Search:
         self._longest = 0.0
         self._failed: list[frozenset[str]] = []
         self._passed: list[frozenset[str]] = []
+
+    def saw(self, outcome) -> None:
+        """Keep a gate run's ``outcome`` (``judge`` in :func:`_around`): the events name
+        no test."""
+        self.outcome = outcome
 
     def __call__(self, name: str, payload: Mapping) -> None:
         if name == "validating":
@@ -1827,6 +1877,13 @@ class _Search:
             self._longest = max(self._longest, self._clock() - self._began)
         if payload.get("verdict") == "fail":
             self._failed.append(ids)
+            if (
+                self.on_failure is not None
+                and len(self._failed) == 1
+                and not self._passed
+                and not payload.get("cached")
+            ):
+                self.on_failure(self.outcome)
         if payload.get("verdict") != "pass" or not ids:
             return
         self._passed.append(ids)
@@ -3116,7 +3173,34 @@ def _tick_locked(
                 return found, p
         return None
 
-    search = _Search(slow_s=EARLY_AFTER * settings.interval_minutes * 60)
+    def files_of(change: Queued) -> list[str]:
+        said = git(checkout, "diff", "--name-only", f"{base_sha}...{change.head}")
+        return said.splitlines()
+
+    tried_first = _read_state(folder).get("fix_first")
+    tried_first = tried_first if isinstance(tried_first, dict) else {}
+    inside = {c.id for c in batch}
+    # a stack's change brings others along, and one tried first already had its turn
+    outside = [
+        c
+        for c in sorted(ready, key=_sort_key)
+        if c.id not in inside and c.base == default and tried_first.get(c.id) != c.head
+    ]
+
+    def fix_first(outcome) -> None:
+        with contextlib.suppress(LanderError):  # its files unread: the search goes on
+            found = edits_failing_test(outcome, outside, files_of=files_of)
+            if found:
+                raise _FixFirst(*found)
+
+    search = _Search(
+        slow_s=EARLY_AFTER * settings.interval_minutes * 60, on_failure=fix_first
+    )
+    common["validate"] = _around(
+        common["validate"], before=_nothing, after=_nothing, judge=search.saw
+    )
+    aside: list[Queued] = []  # the batch, while a change that may mend it goes first
+    first: _FixFirst | None = None
     early = None  # what passed while the search went on, and its plan (#722)
     while True:
         try:
@@ -3135,6 +3219,20 @@ def _tick_locked(
                 analysis = early[0]
                 break
             search.declined.add(proven.ids)
+        except _FixFirst as fix:
+            first, aside, batch = fix, batch, [fix.change]
+            search.on_failure = None
+            result["batch"] = [
+                {"id": c.id, "title": c.title, "head": c.head} for c in batch
+            ]
+            publish(
+                "validating",
+                f"the gate on {fix.change.id}, which edits a test that failed",
+                interval_s=int((longest + settings.interval_minutes) * 60),
+            )
+            if not dry_run:
+                kept = {c.id: c.head for c in ready if tried_first.get(c.id) == c.head}
+                _update_state(folder, fix_first={**kept, fix.change.id: fix.change.head})
     if deadline is not None:
         deadline.check()
     run = {
@@ -3143,10 +3241,17 @@ def _tick_locked(
         "base": base_sha,
         "members": [c.id for c in batch],
         "checked_base": check_base,
-        "evaluations": search.runs if early else analysis.evaluations_this_run,
+        "evaluations": search.runs if early or first else analysis.evaluations_this_run,
         "narrowed": getattr(analysis, "narrowed_evaluations", 0),
         "dry_run": dry_run,
     }
+    if first:
+        run["fix_first"] = {"id": first.change.id, "tests": first.tests}
+        why = (
+            f"a batch with it failed in {_names(first.tests)}, which {first.change.id} "
+            "edits: that one goes first"
+        )
+        result["held"] += [{"id": c.id, "why": why} for c in aside]
     by_id = {c.id: c for c in ready}
 
     if analysis.pre_existing:

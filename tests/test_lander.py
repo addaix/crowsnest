@@ -2881,3 +2881,88 @@ def test_only_failures_of_these_heads_on_this_base_are_carried():
     onto = log.pinned(base="new", heads={"b": "B", "c": "C"}, validator="v")
     assert onto.known(frozenset("bc")).verdict is Verdict.FAIL
     assert onto.known(frozenset("c")).verdict is None
+
+
+# ------------------------------------------------------------ the likely fix goes first (#720)
+
+
+def _flaky(runs):
+    """A gate whose test in ``b.txt`` fails until that file says ``mended``, and which
+    names the file that failed; any ``bad`` file fails too."""
+    from mergeset.base import ValidationOutcome
+
+    def gate(worktree):
+        held = {p.name: p.read_text().strip() for p in Path(worktree).glob("*.txt")}
+        runs.append(sorted(n for n, text in held.items() if text != n))
+        failing = [n for n, text in held.items() if text == "bad"]
+        if held["b.txt"] != "mended" and len(runs) > 1:  # the base got lucky
+            failing.append("b.txt")
+        return ValidationOutcome(ok=not failing, failing_files=tuple(failing))
+
+    gate.fingerprint = "flaky"
+    return gate
+
+
+def _two_and_a_fix(world, forge, *, fix="mended"):
+    for n, (name, text) in enumerate(
+        {"a": "one", "c": "three", "b": fix}.items(), start=1
+    ):
+        forge.add_pr(
+            n,
+            f"f{n}",
+            world.branch(f"f{n}", {f"{name}.txt": text}),
+            handed=f"2026-12-03T10:0{n}:00+00:00",
+        )
+
+
+def test_a_ready_change_that_edits_the_failing_test_goes_first(world, tmp_path):
+    forge, runs = FakeForge(world), []
+    _two_and_a_fix(world, forge)
+    given = {
+        "settings": settings(world, batch=2, decompose=False),
+        "validate": _flaky(runs),
+    }
+    out, _ = run_tick(world, forge, tmp_path, **given)
+    assert [x["id"] for x in out["landed"]] == ["#3"] and out["sent_back"] == []
+    assert runs == [[], ["a.txt", "c.txt"], ["b.txt"]]  # no bisecting in between
+    assert [h["id"] for h in out["held"]] == ["#1", "#2"]
+    assert all("#3 edits" in h["why"] for h in out["held"])
+    out, _ = run_tick(world, forge, tmp_path, **given)
+    assert sorted(x["id"] for x in out["landed"]) == ["#1", "#2"]
+    assert len(runs) == 4
+
+
+def test_a_change_that_did_not_mend_it_has_one_turn(world, tmp_path):
+    forge, runs = FakeForge(world), []
+    _two_and_a_fix(world, forge, fix="still wrong")
+    given = {
+        "settings": settings(world, batch=2, decompose=False),
+        "validate": _flaky(runs),
+    }
+    run_tick(world, forge, tmp_path, **given)
+    alone = runs.count(["b.txt"])
+    if "lander" not in forge.labels[3]:
+        forge.labels[3].add("lander")  # handed off again as it was
+    out, _ = run_tick(world, forge, tmp_path, **given)
+    assert runs.count(["b.txt"]) == alone  # the search went on with the batch
+    lines = (tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()
+    assert ["fix_first" in json.loads(x) for x in lines] == [True, False]
+
+
+@pytest.mark.parametrize(
+    "named, edited, found",
+    [
+        ("tests/test_a.py", "tests/test_a.py", True),
+        ("/srv/w/tests/test_a.py", "tests/test_a.py", True),
+        ("src/a.test.ts", "packages/x/src/a.test.ts", True),
+        ("test_a.py", "tests/other_test_a.py", False),
+        ("", "tests/test_a.py", False),
+    ],
+)
+def test_the_file_that_failed_is_matched_by_whole_parts(named, edited, found):
+    from types import SimpleNamespace
+
+    outcome = SimpleNamespace(failing_files=(), failing_tests=(f"{named}::test_x",))
+    change = SimpleNamespace(id="#1")
+    got = lander.edits_failing_test(outcome, [change], files_of=lambda c: [edited])
+    assert (got == (change, [edited])) if found else got is None
