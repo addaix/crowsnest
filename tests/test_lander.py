@@ -1147,11 +1147,63 @@ def test_a_refusal_after_a_lost_answer_is_still_a_refusal(world, tmp_path, monke
     ]
 
     def squash(number, **kwargs):
-        raise said.pop(0)
+        raise said.pop(0) if len(said) > 1 else said[0]
 
     monkeypatch.setattr(forge, "squash", squash)
     out, _ = run_tick(world, forge, tmp_path)
-    assert [x["id"] for x in out["sent_back"]] == ["#1"] and not said
+    # the lost try may still be merging it: held now, refused by the next tick
+    assert out["sent_back"] == [] and [x["id"] for x in out["held"]] == ["#1"]
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["sent_back"]] == ["#1"]
+
+
+def test_a_merge_that_ends_after_the_tick_is_never_sent_back(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    real, tries = forge.squash, []
+
+    def squash(number, **kwargs):
+        tries.append(kwargs)
+        if len(tries) == 1:
+            raise lander.Unanswered("gh: context deadline exceeded")
+        raise lander.LanderError("gh: Merge already in progress (HTTP 405)")
+
+    monkeypatch.setattr(forge, "squash", squash)
+    out, _ = run_tick(world, forge, tmp_path)
+    real(1, **tries[0])
+    assert out["sent_back"] == [] and forge.prs[1]["state"] == "MERGED"
+    assert not any("Sent back" in c for c in forge.said(1))
+
+
+@pytest.mark.parametrize(
+    "kept", [[1], "x", {"#1": "x"}, {"#1": {"head": "HEAD", "count": None}}]
+)
+@pytest.mark.parametrize("answers", [True, False])
+def test_a_state_nobody_can_read_stops_no_tick(
+    world, tmp_path, monkeypatch, kept, answers
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge = FakeForge(world)
+    head = world.branch("f1", {"a.txt": "one\n"})
+    forge.add_pr(1, "f1", head)
+    lander._update_state(
+        lander._state_dir("o/app", tmp_path / "lander"),
+        unmerged=json.loads(json.dumps(kept).replace("HEAD", head)),
+    )
+
+    def squash(number, **kwargs):
+        raise lander.Unanswered("no answer")
+
+    if not answers:
+        monkeypatch.setattr(forge, "squash", squash)
+    out, _ = run_tick(world, forge, tmp_path)
+    if answers:
+        assert [x["id"] for x in out["landed"]] == ["#1"]
+    else:
+        assert [x["id"] for x in out["held"]] == ["#1"] and not out["sent_back"]
 
 
 @pytest.mark.parametrize(

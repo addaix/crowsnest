@@ -266,10 +266,13 @@ def _forge_said(text: str) -> tuple[str, str]:
     ('Not mergeable (HTTP 405)', '405')
     >>> _forge_said("gh: Rules broken\\n\\nCheck ci is expected.\\n\\n (HTTP 405)")
     ('Rules broken Check ci is expected. (HTTP 405)', '405')
+    >>> _forge_said("gh: Not Found (HTTP 404)\\ngh: This needs the `workflow` scope.")
+    ('Not Found (HTTP 404)', '404')
     >>> _forge_said("error connecting to api.github.com")
     ('error connecting to api.github.com', '')
     """
-    _, after, words = text.rpartition("gh: ")
+    _, after, words = text.partition("gh: ")
+    words = words if after else text
     lines = [words] if after else text.splitlines()  # its words may take several lines
     for said in lines:
         if found := re.search(r"^.*?\(HTTP (\d{3})\)", said, re.DOTALL):
@@ -1889,7 +1892,7 @@ def land_in_order(
                     again = ""
                 if again == "merged":
                     break  # a try did merge it: checked below as landed
-                if answered and not after_parent and not again:
+                if answered and not after_parent and not again and not lost:
                     result["refused"][member.id] = str(exc)
                     result["halted"] = f"the forge refused to merge {member.id}"
                     return result
@@ -1897,7 +1900,8 @@ def land_in_order(
                     continue
                 # its parent is in, or the forge never answered: it waits for the next
                 # tick, never sent back on a refusal that may be the forge catching up or
-                # that says nothing of it, and never squashed onto a base nobody validated
+                # that says nothing of it (after a lost try, that one may still be
+                # merging it), and never squashed onto a base nobody validated
                 result["held"] = {member.id: str(exc)}
                 if again == "unreadable":
                     result["unread"] = True
@@ -2961,6 +2965,15 @@ def _tick_locked(
     return finish("landed" if landed_ids else "idle")
 
 
+def _reads_merged(forge, change_id: str) -> bool:
+    """Whether the forge shows the change as merged now; ``False`` when it cannot be read."""
+    try:
+        state = forge.pr(int(change_id.lstrip("#"))).get("state")
+    except Exception:  # noqa: BLE001 -- unknown: said as if it were not
+        return False
+    return str(state or "").upper() == "MERGED"
+
+
 def _land(
     repo,
     plan,
@@ -3170,13 +3183,15 @@ def _land(
         for i, message in outcome["refused"].items()
     }
     # a merge the forge keeps not answering must not hold the queue behind it for good
-    tries = dict(_read_state(folder).get("unmerged") or {})
+    known = _read_state(folder).get("unmerged")
+    known = known if isinstance(known, dict) else {}
+    tries = {i: t for i, t in known.items() if isinstance(t, dict)}
     counted_now = not (outcome.get("moved_to") or outcome.get("unread"))
     for change_id, message in (outcome.get("held") or {}).items():
-        head, last = by_id[change_id].head, tries.get(change_id)
-        so_far = last.get("count", 0) if (last or {}).get("head") == head else 0
-        count = so_far + counted_now
-        if count >= MERGE_TICKS:
+        head, last = by_id[change_id].head, tries.get(change_id, {})
+        so_far = last.get("count") if last.get("head") == head else 0
+        count = (so_far if isinstance(so_far, int) else 0) + counted_now
+        if count >= MERGE_TICKS and not _reads_merged(forge, change_id):
             words, status = _forge_said(message)
             said = f"; it said: {words}" if status else ""
             refused[change_id] = (
@@ -3197,7 +3212,7 @@ def _land(
         for i, t in tries.items()
         if i in by_id and i not in refused and i not in landed_ids
     }
-    if kept != (_read_state(folder).get("unmerged") or {}):
+    if kept != known:
         try:
             _update_state(folder, unmerged=kept)
         except OSError as exc:  # a landing may have happened above
@@ -3226,6 +3241,10 @@ def _land(
                     continue
                 if told.get(member.id) == said.format(head=member.head):
                     continue  # said once for this head: a busy branch must not pile them up
+                if member.id in (outcome.get("held") or {}) and _reads_merged(
+                    forge, member.id
+                ):
+                    continue  # its merge went through after all, under another push
                 then = (
                     "The next tick will likely send it back: merge the default branch in "
                     "and hand it off again."
