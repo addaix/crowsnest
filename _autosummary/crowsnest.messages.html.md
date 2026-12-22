@@ -15,8 +15,9 @@ What it returns has the shape of the event log’s `message` lines, so
 [`crowsnest.relations.from_events()`](crowsnest.relations.html.md#crowsnest.relations.from_events) reads both alike: counts add up, and a native
 reply ends a `waits_on`.
 
-A transcript is read once, then only past where it was last read. What is kept, one file
-per transcript under `<data dir>/messages/`, is ids and times, never a word of a message.
+A transcript is read once, then only past where it was last read
+([`crowsnest.increments`](crowsnest.increments.html.md#module-crowsnest.increments)). What is kept, one file per transcript under
+`<data dir>/messages/`, is ids and times, never a word of a message.
 
 ### Module Attributes
 
@@ -46,8 +47,7 @@ The shape of a cache file. A file of another version is read again from the star
 
 `{"sent": {msg_id: time}, "received": {msg_id: time}}` of one transcript.
 
-Raises `OSError` for a transcript that cannot be read. A cache that cannot be
-written costs the next call a whole read, nothing else.
+Raises `OSError` for a transcript that cannot be read.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]

@@ -1,0 +1,22 @@
+crowsnest.edits
+===============
+
+.. automodule:: crowsnest.edits
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      CACHE_VERSION
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      changed_elsewhere
+      dflt_cache_dir
+      folders_in
+      repo_at
+      repos_changed
+   

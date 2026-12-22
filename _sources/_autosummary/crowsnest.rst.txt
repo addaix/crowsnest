@@ -59,6 +59,7 @@
    dependsguard
    digest
    diskio
+   edits
    egress
    envelope_cache
    eventlog
@@ -70,6 +71,7 @@
    halves
    history
    hook
+   increments
    init
    intents
    jsonl

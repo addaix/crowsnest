@@ -29,6 +29,7 @@
 - [crowsnest.dependsguard](_autosummary/crowsnest.dependsguard.html.md): Land in order across repositories: refuse a merge whose declared dependencies are not in (#309).
 - [crowsnest.digest](_autosummary/crowsnest.digest.html.md): The digest: what the person has to do, one card per ask, as Markdown (#213).
 - [crowsnest.diskio](_autosummary/crowsnest.diskio.html.md): How much each process has written to disk, and how much disk swap takes (#381).
+- [crowsnest.edits](_autosummary/crowsnest.edits.html.md): Which repositories a session changes besides the one it was started in (#387).
 - [crowsnest.egress](_autosummary/crowsnest.egress.html.md): The page’s sanitiser, made safe against text that an earlier clip has already cut (#83).
 - [crowsnest.envelope_cache](_autosummary/crowsnest.envelope_cache.html.md): A cached openloops envelope: asked for at most once per every, read by the page.
 - [crowsnest.eventlog](_autosummary/crowsnest.eventlog.html.md): The event log: one append-only plain file that says what happened across the fleet.
@@ -40,6 +41,7 @@
 - [crowsnest.halves](_autosummary/crowsnest.halves.html.md): The half-page answer of a question card (#234): the reply itself, or a condensed one.
 - [crowsnest.history](_autosummary/crowsnest.history.html.md): The guard’s metrics history: one JSON line per resource tick, kept for capacity planning.
 - [crowsnest.hook](_autosummary/crowsnest.hook.html.md): The push half of the stream: what Claude Code’s own hooks tell crowsnest.
+- [crowsnest.increments](_autosummary/crowsnest.increments.html.md): Facts read from a transcript once, then only from what was appended to it.
 - [crowsnest.init](_autosummary/crowsnest.init.html.md): Everything a crowsnest session needs before it can be one, set up in one command.
 - [crowsnest.intents](_autosummary/crowsnest.intents.html.md): Queue a console intent from the command line, and read back what became of it (#192).
 - [crowsnest.jsonl](_autosummary/crowsnest.jsonl.html.md): Decode one line of a JSONL file: orjson where it provably agrees with json.loads.
@@ -98,7 +100,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 05:56 UTC from commit 0c486d8 on branch main, for crowsne...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 06:07 UTC from commit df9579a on branch main, for crowsne...
 
 ## Optional
 

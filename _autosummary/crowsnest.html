@@ -88,6 +88,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.digest.html">crowsnest.digest</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.diskio.html">crowsnest.diskio</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.edits.html">crowsnest.edits</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
@@ -99,6 +100,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.history.html">crowsnest.history</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.increments.html">crowsnest.increments</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
@@ -909,38 +911,44 @@ silently wrote nothing would be worse than a stack trace.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="crowsnest.diskio.html#module-crowsnest.diskio" title="crowsnest.diskio"><code class="xref py py-obj docutils literal notranslate"><span class="pre">diskio</span></code></a></p></td>
 <td><p>How much each process has written to disk, and how much disk swap takes (#381).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.egress.html#module-crowsnest.egress" title="crowsnest.egress"><code class="xref py py-obj docutils literal notranslate"><span class="pre">egress</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.edits.html#module-crowsnest.edits" title="crowsnest.edits"><code class="xref py py-obj docutils literal notranslate"><span class="pre">edits</span></code></a></p></td>
+<td><p>Which repositories a session changes besides the one it was started in (#387).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.egress.html#module-crowsnest.egress" title="crowsnest.egress"><code class="xref py py-obj docutils literal notranslate"><span class="pre">egress</span></code></a></p></td>
 <td><p>The page's sanitiser, made safe against text that an earlier clip has already cut (#83).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.envelope_cache.html#module-crowsnest.envelope_cache" title="crowsnest.envelope_cache"><code class="xref py py-obj docutils literal notranslate"><span class="pre">envelope_cache</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.envelope_cache.html#module-crowsnest.envelope_cache" title="crowsnest.envelope_cache"><code class="xref py py-obj docutils literal notranslate"><span class="pre">envelope_cache</span></code></a></p></td>
 <td><p>A cached openloops envelope: asked for at most once per <code class="docutils literal notranslate"><span class="pre">every</span></code>, read by the page.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.eventlog.html#module-crowsnest.eventlog" title="crowsnest.eventlog"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eventlog</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.eventlog.html#module-crowsnest.eventlog" title="crowsnest.eventlog"><code class="xref py py-obj docutils literal notranslate"><span class="pre">eventlog</span></code></a></p></td>
 <td><p>The event log: one append-only plain file that says what happened across the fleet.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.find.html#module-crowsnest.find" title="crowsnest.find"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.find.html#module-crowsnest.find" title="crowsnest.find"><code class="xref py py-obj docutils literal notranslate"><span class="pre">find</span></code></a></p></td>
 <td><p>Find one item by what one remembers of it: a word, a name, an id's start, a day (#332).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.gatehost.html#module-crowsnest.gatehost" title="crowsnest.gatehost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gatehost</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.gatehost.html#module-crowsnest.gatehost" title="crowsnest.gatehost"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gatehost</span></code></a></p></td>
 <td><p>What a gate run needs of the machine, and whether the machine is what failed it (#717).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.ghclaims.html#module-crowsnest.ghclaims" title="crowsnest.ghclaims"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ghclaims</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.ghclaims.html#module-crowsnest.ghclaims" title="crowsnest.ghclaims"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ghclaims</span></code></a></p></td>
 <td><p>A session says on GitHub which issue or PR it is working on (ADR 0002).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.gists.html#module-crowsnest.gists" title="crowsnest.gists"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gists</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.gists.html#module-crowsnest.gists" title="crowsnest.gists"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gists</span></code></a></p></td>
 <td><p>Gists for <em>Your questions</em> (#129): each question in a few words, and the answer it got.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.guard.html#module-crowsnest.guard" title="crowsnest.guard"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guard</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.guard.html#module-crowsnest.guard" title="crowsnest.guard"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guard</span></code></a></p></td>
 <td><p>Keep a machine's sessions inside its memory: a spawn gate, a reaper, and OOM tiers (#171).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.halves.html#module-crowsnest.halves" title="crowsnest.halves"><code class="xref py py-obj docutils literal notranslate"><span class="pre">halves</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.halves.html#module-crowsnest.halves" title="crowsnest.halves"><code class="xref py py-obj docutils literal notranslate"><span class="pre">halves</span></code></a></p></td>
 <td><p>The half-page answer of a question card (#234): the reply itself, or a condensed one.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.history.html#module-crowsnest.history" title="crowsnest.history"><code class="xref py py-obj docutils literal notranslate"><span class="pre">history</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.history.html#module-crowsnest.history" title="crowsnest.history"><code class="xref py py-obj docutils literal notranslate"><span class="pre">history</span></code></a></p></td>
 <td><p>The guard's metrics history: one JSON line per resource tick, kept for capacity planning.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.hook.html#module-crowsnest.hook" title="crowsnest.hook"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hook</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.hook.html#module-crowsnest.hook" title="crowsnest.hook"><code class="xref py py-obj docutils literal notranslate"><span class="pre">hook</span></code></a></p></td>
 <td><p>The push half of the stream: what Claude Code's own hooks tell crowsnest.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.increments.html#module-crowsnest.increments" title="crowsnest.increments"><code class="xref py py-obj docutils literal notranslate"><span class="pre">increments</span></code></a></p></td>
+<td><p>Facts read from a transcript once, then only from what was appended to it.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="crowsnest.init.html#module-crowsnest.init" title="crowsnest.init"><code class="xref py py-obj docutils literal notranslate"><span class="pre">init</span></code></a></p></td>
 <td><p>Everything a crowsnest session needs before it can be one, set up in one command.</p></td>
@@ -1158,7 +1166,7 @@ silently wrote nothing would be worse than a stack trace.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=97c376ee"></script>
+      <script src="../_static/documentation_options.js?v=33bbf2f7"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -88,6 +88,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.digest.html">crowsnest.digest</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.diskio.html">crowsnest.diskio</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.edits.html">crowsnest.edits</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
@@ -99,6 +100,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.halves.html">crowsnest.halves</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.history.html">crowsnest.history</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.increments.html">crowsnest.increments</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.init.html">crowsnest.init</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.intents.html">crowsnest.intents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.jsonl.html">crowsnest.jsonl</a></li>
@@ -230,8 +232,9 @@ another’s records, and nothing says which of the two it was.</p>
 <p>What it returns has the shape of the event log’s <code class="docutils literal notranslate"><span class="pre">message</span></code> lines, so
 <a class="reference internal" href="crowsnest.relations.html#crowsnest.relations.from_events" title="crowsnest.relations.from_events"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.relations.from_events()</span></code></a> reads both alike: counts add up, and a native
 reply ends a <code class="docutils literal notranslate"><span class="pre">waits_on</span></code>.</p>
-<p>A transcript is read once, then only past where it was last read. What is kept, one file
-per transcript under <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/messages/</span></code>, is ids and times, never a word of a message.</p>
+<p>A transcript is read once, then only past where it was last read
+(<a class="reference internal" href="crowsnest.increments.html#module-crowsnest.increments" title="crowsnest.increments"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.increments</span></code></a>). What is kept, one file per transcript under
+<code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/messages/</span></code>, is ids and times, never a word of a message.</p>
 <p class="rubric">Module Attributes</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -282,8 +285,7 @@ per transcript under <code class="docutils literal notranslate"><span class="pre
 <dt class="sig sig-object py" id="crowsnest.messages.ends_of">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.messages.</span></span><span class="sig-name descname"><span class="pre">ends_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/messages.html#ends_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.messages.ends_of" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">{&quot;sent&quot;:</span> <span class="pre">{msg_id:</span> <span class="pre">time},</span> <span class="pre">&quot;received&quot;:</span> <span class="pre">{msg_id:</span> <span class="pre">time}}</span></code> of one transcript.</p>
-<p>Raises <code class="docutils literal notranslate"><span class="pre">OSError</span></code> for a transcript that cannot be read. A cache that cannot be
-written costs the next call a whole read, nothing else.</p>
+<p>Raises <code class="docutils literal notranslate"><span class="pre">OSError</span></code> for a transcript that cannot be read.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]]</span></p>
@@ -372,7 +374,7 @@ read is skipped, and its messages with it.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=97c376ee"></script>
+      <script src="../_static/documentation_options.js?v=33bbf2f7"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

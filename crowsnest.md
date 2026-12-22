@@ -1,4 +1,4 @@
-> built 2026-12-22 05:56 UTC from 0c486d8 (main) · crowsnest 0.0.422. Details: build_info.json
+> built 2026-12-22 06:07 UTC from df9579a (main) · crowsnest 0.0.423. Details: build_info.json
 
 # index.html.md
 
@@ -232,7 +232,7 @@ crowsnest relations --json             # the whole document
 crowsnest relations --page map.html    # one self-contained page: an inbox, a map, a board
 ```
 
-The document is a typed graph in the plain nodes-and-links shape. **Nodes**: you, each session, its machine, its folder, the folder’s repository, and the issues, pull requests and pages its words refer to. **Links** are read from what is already recorded: who waits on you (triage), who started whom (the spawn record), who messaged whom (the event log for `crowsnest tell`, the two transcripts for Claude Code’s own `SendMessage`) and what you asked of a session (the event log), where each session works, what it mentions. Every link says how it is known: `recorded`, `observed`, or `inferred`.
+The document is a typed graph in the plain nodes-and-links shape. **Nodes**: you, each session, its machine, its folder, the folder’s repository, and the issues, pull requests and pages its words refer to. **Links** are read from what is already recorded: who waits on you (triage), who started whom (the spawn record), who messaged whom (the event log for `crowsnest tell`, the two transcripts for Claude Code’s own `SendMessage`) and what you asked of a session (the event log), which other repositories a session edited or committed in (its transcript), where each session works, what it mentions. Every link says how it is known: `recorded`, `observed`, or `inferred`.
 
 **Rules derive the relations nobody recorded**, and a rule is data: a path of link types to walk. *Works in*, then *in repository*, is *works on*; *works on*, then *works on* backwards, is *shares a repository with*; *started* walked more than once is *descends from*. A derived link lists the nodes it went through, so you can ask why it is there. A node shared by more than a dozen others is reported as a hub rather than expanded into pairs.
 
@@ -1390,6 +1390,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`dependsguard`](_autosummary/crowsnest.dependsguard.html.md#module-crowsnest.dependsguard)     | Land in order across repositories: refuse a merge whose declared dependencies are not in (#309).                                                                                |
 | [`digest`](_autosummary/crowsnest.digest.html.md#module-crowsnest.digest)                 | The digest: what the person has to do, one card per ask, as Markdown (#213).                                                                                                    |
 | [`diskio`](_autosummary/crowsnest.diskio.html.md#module-crowsnest.diskio)                 | How much each process has written to disk, and how much disk swap takes (#381).                                                                                                 |
+| [`edits`](_autosummary/crowsnest.edits.html.md#module-crowsnest.edits)                   | Which repositories a session changes besides the one it was started in (#387).                                                                                                  |
 | [`egress`](_autosummary/crowsnest.egress.html.md#module-crowsnest.egress)                 | The page's sanitiser, made safe against text that an earlier clip has already cut (#83).                                                                                        |
 | [`envelope_cache`](_autosummary/crowsnest.envelope_cache.html.md#module-crowsnest.envelope_cache) | A cached openloops envelope: asked for at most once per `every`, read by the page.                                                                                              |
 | [`eventlog`](_autosummary/crowsnest.eventlog.html.md#module-crowsnest.eventlog)             | The event log: one append-only plain file that says what happened across the fleet.                                                                                             |
@@ -1401,6 +1402,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`halves`](_autosummary/crowsnest.halves.html.md#module-crowsnest.halves)                 | The half-page answer of a question card (#234): the reply itself, or a condensed one.                                                                                           |
 | [`history`](_autosummary/crowsnest.history.html.md#module-crowsnest.history)               | The guard's metrics history: one JSON line per resource tick, kept for capacity planning.                                                                                       |
 | [`hook`](_autosummary/crowsnest.hook.html.md#module-crowsnest.hook)                     | The push half of the stream: what Claude Code's own hooks tell crowsnest.                                                                                                       |
+| [`increments`](_autosummary/crowsnest.increments.html.md#module-crowsnest.increments)         | Facts read from a transcript once, then only from what was appended to it.                                                                                                      |
 | [`init`](_autosummary/crowsnest.init.html.md#module-crowsnest.init)                     | Everything a crowsnest session needs before it can be one, set up in one command.                                                                                               |
 | [`intents`](_autosummary/crowsnest.intents.html.md#module-crowsnest.intents)               | Queue a console intent from the command line, and read back what became of it (#192).                                                                                           |
 | [`jsonl`](_autosummary/crowsnest.jsonl.html.md#module-crowsnest.jsonl)                   | Decode one line of a JSONL file: orjson where it provably agrees with `json.loads`.                                                                                             |
@@ -5571,7 +5573,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_0cfa5064-5779-48c6-ba70-92bf0e3eb92f', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2042', 'RUNNER_NAME': 'GitHub Actions 1000029056', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_0cfa5064-5779-48c6-ba70-92bf0e3eb92f', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2044', 'GITHUB_SHA': '0c486d8248aa56e125f85fd985067dc3e6f0deb8', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_a59696c0-b8a0-47f8-a247-5c70606f7774', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_0cfa5064-5779-48c6-ba70-92bf0e3eb92f', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_0cfa5064-5779-48c6-ba70-92bf0e3eb92f', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '6b16052f64b24236b3e4145f1a2a64c8', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '50984663063', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_0cfa5064-5779-48c6-ba70-92bf0e3eb92f', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '71cc12c4-0e32-8f26-a594-615ae373816c.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_0cfa5064-5779-48c6-ba70-92bf0e3eb92f', 'GITHUB_WORKFLOW_SHA': '0c486d8248aa56e125f85fd985067dc3e6f0deb8', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:14003', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_0cfa5064-5779-48c6-ba70-92bf0e3eb92f', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T05:56:10Z", "package": {"name": "crowsnest", "version": "0.0.422", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "0c486d8248aa56e125f85fd985067dc3e6f0deb8", "short_commit": "0c486d8", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/0c486d8248aa56e125f85fd985067dc3e6f0deb8", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "0c486d8248aa56e125f85fd985067dc3e6f0deb8", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "50984663063", "run_url": "https://github.com/addaix/crowsnest/actions/runs/50984663063", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.422", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 0c486d8248aa56e125f85fd985067dc3e6f0deb8\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_7b41fd77-94c8-424f-8211-ba9e0a4df4a5', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2051', 'RUNNER_NAME': 'GitHub Actions 1000029142', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_7b41fd77-94c8-424f-8211-ba9e0a4df4a5', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2053', 'GITHUB_SHA': 'df9579a20ff783ad3125083fbc61889187b835a3', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_9f173133-e6ef-477d-b2c2-8501e517c597', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_7b41fd77-94c8-424f-8211-ba9e0a4df4a5', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_7b41fd77-94c8-424f-8211-ba9e0a4df4a5', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'd1923eb1d5464a3aadf1abb03c4c146e', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '50986147797', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_7b41fd77-94c8-424f-8211-ba9e0a4df4a5', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'a8b081e3-78c9-8b14-9707-1385de648c18.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_7b41fd77-94c8-424f-8211-ba9e0a4df4a5', 'GITHUB_WORKFLOW_SHA': 'df9579a20ff783ad3125083fbc61889187b835a3', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:13964', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_7b41fd77-94c8-424f-8211-ba9e0a4df4a5', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T06:07:31Z", "package": {"name": "crowsnest", "version": "0.0.423", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "df9579a20ff783ad3125083fbc61889187b835a3", "short_commit": "df9579a", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/df9579a20ff783ad3125083fbc61889187b835a3", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "df9579a20ff783ad3125083fbc61889187b835a3", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "50986147797", "run_url": "https://github.com/addaix/crowsnest/actions/runs/50986147797", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.424", "relation": "behind", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout df9579a20ff783ad3125083fbc61889187b835a3\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": false, "notes": ["The documented version (0.0.423) is behind the latest release on PyPI (0.0.424): \`pip install crowsnest\` gives newer code than these docs describe."]}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -5867,6 +5869,101 @@ counter.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)]]
+
+
+# _autosummary/crowsnest.edits.html.md
+
+# crowsnest.edits
+
+Which repositories a session changes besides the one it was started in (#387).
+
+A session’s working folder says where it began. One started in a folder that holds many
+repositories, or in a shared checkout and working in a worktree elsewhere, changes others,
+and nothing on the roster says so. Its transcript does: the result of every edit names the
+file, and a commit is a shell command that runs somewhere (`crowsnest.ownwork.Command
+.part_cwds()` reads where). [`repos_changed()`](_autosummary/crowsnest.edits.html.md#crowsnest.edits.repos_changed) gives those repositories, each with the last
+time.
+
+Read as [`crowsnest.increments`](_autosummary/crowsnest.increments.html.md#module-crowsnest.increments) reads: a transcript once, then what was appended to it.
+Kept under `<data dir>/edits/`: repository addresses and times, never a file’s name, a
+command or a word. A folder is looked up when its line is first read, so a worktree
+removed since still counts; one already gone by then does not. A file changed by a shell
+command and never committed is not seen.
+
+### Module Attributes
+
+| [`CACHE_VERSION`](_autosummary/crowsnest.edits.html.md#crowsnest.edits.CACHE_VERSION)   | every transcript is read again.   |
+|------------------------------------------------------------------|-----------------------------------|
+
+### Functions
+
+| [`changed_elsewhere`](_autosummary/crowsnest.edits.html.md#crowsnest.edits.changed_elsewhere)(rows, \*, locate[, since])     | `{session id: {repository url: last time}}`: what each session of `rows` changed since `since` (ISO) in repositories other than its folder's own.   |
+|---------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`dflt_cache_dir`](_autosummary/crowsnest.edits.html.md#crowsnest.edits.dflt_cache_dir)()                                 | `<data dir>/edits`: one JSON file per transcript read.                                                                                              |
+| [`folders_in`](_autosummary/crowsnest.edits.html.md#crowsnest.edits.folders_in)(record)                               | The folders one transcript record changes something in: a finished edit's, and those a `git commit` runs in.                                        |
+| [`repo_at`](_autosummary/crowsnest.edits.html.md#crowsnest.edits.repo_at)(folder)                                  | The GitHub address of the repository `folder` is in, or `""`: owner and name alone, whatever else its remote's address holds.                       |
+| [`repos_changed`](_autosummary/crowsnest.edits.html.md#crowsnest.edits.repos_changed)(transcripts, \*[, cache_dir, ...]) | `{repository url: last time}` over a session's transcripts (its own and its subagents').                                                            |
+
+### crowsnest.edits.CACHE_VERSION *= 1*
+
+every transcript is read again.
+
+* **Type:**
+  The version of what is kept. Bump it with `_taken()`
+
+### crowsnest.edits.changed_elsewhere(rows, `*`, locate, since='', \*\*reading)
+
+`{session id: {repository url: last time}}`: what each session of `rows`
+changed since `since` (ISO) in repositories other than its folder’s own.
+
+`locate(row)` is where a session’s transcript is; `None` for one whose folders are
+not on this machine, since only here can a folder be told to be a repository’s.
+`reading` goes to [`repos_changed()`](_autosummary/crowsnest.edits.html.md#crowsnest.edits.repos_changed).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### crowsnest.edits.dflt_cache_dir()
+
+`<data dir>/edits`: one JSON file per transcript read.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### crowsnest.edits.folders_in(record)
+
+The folders one transcript record changes something in: a finished edit’s, and
+those a `git commit` runs in.
+
+```pycon
+>>> folders_in({"toolUseResult": {"filePath": "/w/lib/a.py", "structuredPatch": []}})
+{'/w/lib'}
+>>> folders_in({"toolUseResult": {"file": {"filePath": "/w/lib/a.py"}}})
+set()
+>>> call = {"type": "tool_use", "input": {"command": "cd /w/app && git commit -m x"}}
+>>> [Path(f).name for f in folders_in({"cwd": "/w", "message": {"content": [call]}})]
+['app']
+```
+
+* **Return type:**
+  [`set`](https://docs.python.org/3/builtins/stdtypes.html#set)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.edits.repo_at(folder)
+
+The GitHub address of the repository `folder` is in, or `""`: owner and name
+alone, whatever else its remote’s address holds. The folder may be gone while the
+checkout is still there.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.edits.repos_changed(transcripts, \*, cache_dir=None, repo_of=<function repo_at>)
+
+`{repository url: last time}` over a session’s transcripts (its own and its
+subagents’). One that cannot be read is passed over.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
 # _autosummary/crowsnest.egress.html.md
@@ -8009,6 +8106,86 @@ again at the beginning of the new file, which is what
 
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+
+# _autosummary/crowsnest.increments.html.md
+
+# crowsnest.increments
+
+Facts read from a transcript once, then only from what was appended to it.
+
+A transcript grows by whole lines and can be hundreds of megabytes, and the pages made on a
+schedule want a few small facts out of each: which messages it sent
+([`crowsnest.messages`](_autosummary/crowsnest.messages.html.md#module-crowsnest.messages)), which folders it edited in ([`crowsnest.edits`](_autosummary/crowsnest.edits.html.md#module-crowsnest.edits)). A reader
+says which lines are worth decoding (`marks`) and what one record says (`take`);
+[`facts_of()`](_autosummary/crowsnest.increments.html.md#crowsnest.increments.facts_of) keeps the facts and how far it read, one small file per transcript, and
+next time reads on from there.
+
+What is kept is only what `take` returns: a reader that must never keep a person’s words
+returns none.
+
+```pycon
+>>> import tempfile
+>>> folder = Path(tempfile.mkdtemp())
+>>> _ = (folder / "t.jsonl").write_text('{"n": 1, "at": "2026-01-01"}\n{"m": 2}\n')
+>>> facts_of(folder / "t.jsonl", cache_dir=folder, version=1, kinds=("n",), marks=(b'"n"',),
+...          take=lambda record: [("n", str(record["n"]), record["at"])])
+{'n': {'1': '2026-01-01'}}
+```
+
+### Module Attributes
+
+| [`Fact`](_autosummary/crowsnest.increments.html.md#crowsnest.increments.Fact)   | its kind, its key, and a value (a time, most often).   |
+|---------------------------------------------------------|--------------------------------------------------------|
+
+### Functions
+
+| [`facts_of`](_autosummary/crowsnest.increments.html.md#crowsnest.increments.facts_of)(path, \*, cache_dir, version, kinds, ...)   | `{kind: {key: value}}` of one transcript.                             |
+|-------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`first`](_autosummary/crowsnest.increments.html.md#crowsnest.increments.first)(old, new)                                      | Of two values of one fact, the one read first.                        |
+| [`instant`](_autosummary/crowsnest.increments.html.md#crowsnest.increments.instant)(text)                                        | An ISO time as the event log writes it (UTC, whole seconds), or `""`. |
+
+### crowsnest.increments.Fact
+
+its kind, its key, and a value (a time, most often).
+
+* **Type:**
+  One fact of a record
+
+alias of [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.increments.facts_of(path, \*, cache_dir, version, kinds, marks, take, merge=<function first>)
+
+`{kind: {key: value}}` of one transcript.
+
+`take(record)` gives the facts of a record whose line holds one of `marks`;
+`merge(old, new)` decides between two values of one fact. Another `version` than
+the one kept (bump it with `take`) reads the transcript again from its start.
+
+Raises `OSError` for a transcript that cannot be read. A cache that cannot be
+written costs the next call a whole read, nothing else.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
+
+### crowsnest.increments.first(old, new)
+
+Of two values of one fact, the one read first.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.increments.instant(text)
+
+An ISO time as the event log writes it (UTC, whole seconds), or `""`.
+
+```pycon
+>>> instant("2026-01-01T10:00:00.123Z"), instant("soon")
+('2026-01-01T10:00:00+00:00', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/crowsnest.init.html.md
@@ -12443,8 +12620,9 @@ What it returns has the shape of the event log’s `message` lines, so
 [`crowsnest.relations.from_events()`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_events) reads both alike: counts add up, and a native
 reply ends a `waits_on`.
 
-A transcript is read once, then only past where it was last read. What is kept, one file
-per transcript under `<data dir>/messages/`, is ids and times, never a word of a message.
+A transcript is read once, then only past where it was last read
+([`crowsnest.increments`](_autosummary/crowsnest.increments.html.md#module-crowsnest.increments)). What is kept, one file per transcript under
+`<data dir>/messages/`, is ids and times, never a word of a message.
 
 ### Module Attributes
 
@@ -12474,8 +12652,7 @@ The shape of a cache file. A file of another version is read again from the star
 
 `{"sent": {msg_id: time}, "received": {msg_id: time}}` of one transcript.
 
-Raises `OSError` for a transcript that cannot be read. A cache that cannot be
-written costs the next call a whole read, nothing else.
+Raises `OSError` for a transcript that cannot be read.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
@@ -15901,6 +16078,7 @@ the same reason: a guess drawn like a record is worse than no guess.
 | [`from_references()`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_references) | the links in a session’s own words: `mentions`                              |
 | [`from_events()`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_events)     | the event log: `messaged` and `told` (owner to session)                     |
 | [`from_spawns()`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_spawns)     | the `spawn` lines of live sessions: `reports_to` and<br/>`added_dir` (#219) |
+| `from_edits()`                                                     | where a session edited and committed: `changes` (#387)                      |
 
 `sources=` is the seam: an ordered sequence of callables `(rows) -> elements`, an
 element being a node or a link. A node two readers yield is merged, the earlier reader’s
@@ -15964,20 +16142,20 @@ is asked about every node, and what it answers stands.
 
 ### Functions
 
-| [`dflt_interest`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.dflt_interest)(found, \*[, as_of])                  | How much the owner would want to see one session node now, in `[0, 1]`.                                                                                                                                                                                                             |
-|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`dflt_sources`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.dflt_sources)(\*[, lineage, events, spawns, owner]) | The readers [`relations()`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.relations) runs when given none: the rows themselves, their verdicts and references, and (when given) the spawn forest, the event log and the `spawn` lines' records of where a session works and whom it reports to. |
-| [`from_events`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_events)(events)                                | A reader of the event log ([`crowsnest.eventlog.read()`](_autosummary/crowsnest.eventlog.html.md#crowsnest.eventlog.read)): who messaged whom, and what the owner asked of a session from a page or a connector.                                                                |
-| [`from_lineage`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_lineage)(graph)                                | A reader of the spawn forest ([`crowsnest.lineage.graph()`](_autosummary/crowsnest.lineage.html.md#crowsnest.lineage.graph)'s result): one `spawned` link per edge, parent to child, keeping the edge's own confidence.                                                        |
-| [`from_references`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_references)(rows)                              | What each session's own words refer to: one node per issue, pull request, page or repository, and a `mentions` link to it.                                                                                                                                                          |
-| [`from_sessions`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_sessions)(rows, \*[, owner])                   | Every session, with the machine it runs on, the folder it works in and that folder's repository.                                                                                                                                                                                    |
-| [`from_spawns`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_spawns)(records)                               | A reader of the `spawn` lines that recorded more than the edge (#219, `crowsnest.lineage.spawn_records()`): whom a live session reports to, when that is not its parent, and the directories it was given besides its own (`--add-dir`).                                            |
-| [`from_verdicts`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_verdicts)(rows)                                | What triage says each session needs: its group on the node, and one `waits_on_owner` link per session that needs its person.                                                                                                                                                        |
-| [`infer`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.infer)(links, \*[, rules, max_fanout])              | The links `rules` derive from `links`, and what was left out.                                                                                                                                                                                                                       |
-| [`link`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.link)(type, source, target, /, \*[, ...])           | One link from `source` to `target`, saying how it is known and by which reader.                                                                                                                                                                                                     |
-| [`neighbourhood`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.neighbourhood)(graph, start, \*[, hops, types])     | The part of `graph` within `hops` links of `start`, as the same kind of document: what a view shows when a node is opened.                                                                                                                                                          |
-| [`node`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.node)(type, key[, label])                           | One node: `{"id": "<type>:<key>", "kind": "entity", "type", "data"}`.                                                                                                                                                                                                               |
-| [`relations`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.relations)(rows, \*[, sources, rules, ...])         | The sessions in `rows` and everything they relate to, as one nodes-and-links document (see the module docstring for its shape).                                                                                                                                                     |
+| [`dflt_interest`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.dflt_interest)(found, \*[, as_of])                | How much the owner would want to see one session node now, in `[0, 1]`.                                                                                                                                                                                                                                                             |
+|---------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`dflt_sources`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.dflt_sources)(\*[, lineage, events, spawns, ...]) | The readers [`relations()`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.relations) runs when given none: the rows themselves, their verdicts and references, and (when given) the spawn forest, the event log, the `spawn` lines' records of where a session works and whom it reports to, and the repositories it `changed` besides its own. |
+| [`from_events`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_events)(events)                              | A reader of the event log ([`crowsnest.eventlog.read()`](_autosummary/crowsnest.eventlog.html.md#crowsnest.eventlog.read)): who messaged whom, and what the owner asked of a session from a page or a connector.                                                                                                                |
+| [`from_lineage`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_lineage)(graph)                              | A reader of the spawn forest ([`crowsnest.lineage.graph()`](_autosummary/crowsnest.lineage.html.md#crowsnest.lineage.graph)'s result): one `spawned` link per edge, parent to child, keeping the edge's own confidence.                                                                                                        |
+| [`from_references`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_references)(rows)                            | What each session's own words refer to: one node per issue, pull request, page or repository, and a `mentions` link to it.                                                                                                                                                                                                          |
+| [`from_sessions`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_sessions)(rows, \*[, owner])                 | Every session, with the machine it runs on, the folder it works in and that folder's repository.                                                                                                                                                                                                                                    |
+| [`from_spawns`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_spawns)(records)                             | A reader of the `spawn` lines that recorded more than the edge (#219, `crowsnest.lineage.spawn_records()`): whom a live session reports to, when that is not its parent, and the directories it was given besides its own (`--add-dir`).                                                                                            |
+| [`from_verdicts`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.from_verdicts)(rows)                              | What triage says each session needs: its group on the node, and one `waits_on_owner` link per session that needs its person.                                                                                                                                                                                                        |
+| [`infer`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.infer)(links, \*[, rules, max_fanout])            | The links `rules` derive from `links`, and what was left out.                                                                                                                                                                                                                                                                       |
+| [`link`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.link)(type, source, target, /, \*[, ...])         | One link from `source` to `target`, saying how it is known and by which reader.                                                                                                                                                                                                                                                     |
+| [`neighbourhood`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.neighbourhood)(graph, start, \*[, hops, types])   | The part of `graph` within `hops` links of `start`, as the same kind of document: what a view shows when a node is opened.                                                                                                                                                                                                          |
+| [`node`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.node)(type, key[, label])                         | One node: `{"id": "<type>:<key>", "kind": "entity", "type", "data"}`.                                                                                                                                                                                                                                                               |
+| [`relations`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.relations)(rows, \*[, sources, rules, ...])       | The sessions in `rows` and everything they relate to, as one nodes-and-links document (see the module docstring for its shape).                                                                                                                                                                                                     |
 
 ### Classes
 
@@ -16000,7 +16178,7 @@ link type an earlier one derived.
 * **Type:**
   The rules [`relations()`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.relations) applies when given none, in order
 
-### crowsnest.relations.LINK_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'added_dir': ('the session was given that folder too (--add-dir)', 'read'), 'descends_from': ('the first session was started by a session the second started', 'derived'), 'in_repo': ('the folder is a checkout of that repository', 'read'), 'mentions': ("the session's own words refer to it", 'read'), 'messaged': ('the first session sent the second a message', 'read'), 'of_repo': ('the issue or pull request belongs to that repository', 'read'), 'reaches': ('a message from the first can have reached the second through others', 'derived'), 'refers_to_repo': ('the session refers to issues or pull requests of that repository', 'derived'), 'reports_to': ('the first session was told to report to the second', 'read'), 'runs_on': ('the session runs on that machine', 'read'), 'same_folder': ('both sessions work in the same folder', 'derived'), 'same_reference': ('both sessions refer to the same issue, pull request or page', 'derived'), 'same_repo': ('both sessions work on the same repository', 'derived'), 'spawned': ('the first session started the second', 'read'), 'told': ('the person sent the session a request from a page or a connector', 'read'), 'waits_on': ('the first session asked the second for an answer and has none yet', 'read'), 'waits_on_owner': ('the session is waiting for its person', 'read'), 'works_in': ("the session's working directory is that folder", 'read'), 'works_on': ('the session works in a folder of that repository', 'derived')}*
+### crowsnest.relations.LINK_TYPES *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)]]* *= {'added_dir': ('the session was given that folder too (--add-dir)', 'read'), 'changes': ("the session edited files or committed in that repository, not its folder's own", 'read'), 'descends_from': ('the first session was started by a session the second started', 'derived'), 'in_repo': ('the folder is a checkout of that repository', 'read'), 'mentions': ("the session's own words refer to it", 'read'), 'messaged': ('the first session sent the second a message', 'read'), 'of_repo': ('the issue or pull request belongs to that repository', 'read'), 'reaches': ('a message from the first can have reached the second through others', 'derived'), 'refers_to_repo': ('the session refers to issues or pull requests of that repository', 'derived'), 'reports_to': ('the first session was told to report to the second', 'read'), 'runs_on': ('the session runs on that machine', 'read'), 'same_folder': ('both sessions work in the same folder', 'derived'), 'same_reference': ('both sessions refer to the same issue, pull request or page', 'derived'), 'same_repo': ('both sessions work on the same repository', 'derived'), 'spawned': ('the first session started the second', 'read'), 'told': ('the person sent the session a request from a page or a connector', 'read'), 'waits_on': ('the first session asked the second for an answer and has none yet', 'read'), 'waits_on_owner': ('the session is waiting for its person', 'read'), 'works_in': ("the session's working directory is that folder", 'read'), 'works_on': ('the session works in a folder of that repository', 'derived')}*
 
 Every kind of link, as `(what it says, read or derived)`. The first block is read
 from a record; the second is derived by [`DFLT_RULES`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.DFLT_RULES).
@@ -16069,11 +16247,12 @@ its status never raises it:
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### crowsnest.relations.dflt_sources(`*`, lineage=None, events=None, spawns=None, owner='you')
+### crowsnest.relations.dflt_sources(`*`, lineage=None, events=None, spawns=None, changed=None, owner='you')
 
 The readers [`relations()`](_autosummary/crowsnest.relations.html.md#crowsnest.relations.relations) runs when given none: the rows themselves, their
-verdicts and references, and (when given) the spawn forest, the event log and the
-`spawn` lines’ records of where a session works and whom it reports to.
+verdicts and references, and (when given) the spawn forest, the event log, the
+`spawn` lines’ records of where a session works and whom it reports to, and the
+repositories it `changed` besides its own.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[`Sequence`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence)[[`Mapping`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)]], [`Iterable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]]]
@@ -21461,16 +21640,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 05:56 UTC** from commit 0c486d8 on branch main, for **crowsnest 0.0.422** (from pyproject.toml).
+This documentation was built on **2026-12-22 06:07 UTC** from commit df9579a on branch main, for **crowsnest 0.0.423** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.423) is behind the latest release on PyPI (0.0.424): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 0c486d8248aa56e125f85fd985067dc3e6f0deb8 |
+| Commit              | df9579a20ff783ad3125083fbc61889187b835a3 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -21481,9 +21662,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/crowsnest                                                              |
-| Run          | 50984663063                                                                   |
+| Run          | 50986147797                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 0c486d8248aa56e125f85fd985067dc3e6f0deb8 (in the history of the built commit) |
+| Event commit | df9579a20ff783ad3125083fbc61889187b835a3 (in the history of the built commit) |
 
 ## Tools
 
@@ -21508,13 +21689,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.422, the same as the documented version.
+Latest release: 0.0.424, newer than the documented version (0.0.423).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 0c486d8248aa56e125f85fd985067dc3e6f0deb8
+git checkout df9579a20ff783ad3125083fbc61889187b835a3
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

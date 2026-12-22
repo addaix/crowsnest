@@ -1,0 +1,20 @@
+crowsnest.increments
+====================
+
+.. automodule:: crowsnest.increments
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      Fact
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      facts_of
+      first
+      instant
+   
