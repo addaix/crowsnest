@@ -27,7 +27,10 @@ import re
 import uuid
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
+
+from crowsnest import generated
 
 __all__ = [
     "HALF_PAGE_CHARS",
@@ -222,70 +225,36 @@ def refresh(
     budget (:class:`~crowsnest.actions.GenerationSkipped`) is neither stored nor counted as
     a failure: it is ``waiting`` and the next run asks it at once (#401). Returns ``{"made", "failed", "current", "waiting"}``.
     """
-    store = dflt_store() if store is None else store
     if synthesiser is None:
         from crowsnest.actions import claude_synthesiser
 
         synthesiser = claude_synthesiser(prompt=PROMPT, timeout=DFLT_TIMEOUT)
-    now = datetime.now(timezone.utc) if now is None else now
-    todo, current, seen = [], 0, set()
-    for reply in replies:
-        reply = str(reply or "")
-        if fits(reply) or reply in seen:
-            continue
-        seen.add(reply)
-        doc = store.get(key_of(reply)) or {}
-        if doc.get("rev") == revision_of(reply) and not _retry_due(doc, now):
-            current += 1
-            continue
-        todo.append(reply)
-    from concurrent.futures import ThreadPoolExecutor
+    long = {}
+    for reply in map(str, filter(None, replies)):
+        if not fits(reply):
+            long.setdefault(key_of(reply), reply)
+    return generated.refresh(
+        (
+            generated.Job(key, revision_of(reply), partial(brief_of, reply))
+            for key, reply in long.items()
+        ),
+        store=dflt_store() if store is None else store,
+        synthesiser=synthesiser,
+        kept=lambda job, answer: {"text": kept(answer, long[job.key])},
+        limit=limit,
+        workers=workers,
+        now=now,
+        due=_retry_due,
+        failed_doc=_failed_doc,
+    )
 
-    from crowsnest.actions import GenerationSkipped
 
-    skipped = object()
-
-    def ask(reply):
-        try:
-            return synthesiser(brief_of(reply))
-        except GenerationSkipped:  # the run's budget: not the reply's fault (#401)
-            return skipped
-        except Exception:  # noqa: BLE001 -- a model or CLI failing must not fail the page
-            return None
-
-    batch = todo[:limit]
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        answers = list(pool.map(ask, batch))
-    made = failed = held = 0
-    for reply, answer in zip(batch, answers, strict=True):
-        if answer is skipped:
-            held += 1  # nothing stored, nothing counted: the next run asks it
-            continue
-        if answer is None:
-            failed += 1
-            tries = int((store.get(key_of(reply)) or {}).get("tries") or 0) + 1
-            # Not condensed, and not asked again at once: the card shows the raw cut.
-            store[key_of(reply)] = {
-                "rev": revision_of(reply),
-                "text": "",
-                "failed_at": now.isoformat(timespec="seconds"),
-                "tries": tries,
-            }
-            continue
-        store[key_of(reply)] = {
-            "rev": revision_of(reply),
-            "text": kept(answer, reply),
-            "model": str(answer.get("model") or "")
-            if isinstance(answer, Mapping)
-            else "",
-            "made_at": now.isoformat(timespec="seconds"),
-        }
-        made += 1
+def _failed_doc(before: Mapping, now: datetime) -> dict:
+    """A reply not condensed, and not asked about again at once: the card shows the cut."""
     return {
-        "made": made,
-        "failed": failed,
-        "current": current,
-        "waiting": max(0, len(todo) - limit) + held,
+        "text": "",
+        "failed_at": now.isoformat(timespec="seconds"),
+        "tries": int(before.get("tries") or 0) + 1,
     }
 
 

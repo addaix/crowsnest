@@ -264,6 +264,7 @@
     var linkAge = function (type, dir) { return function (other) { var l = (dir === 'in' ? ins(type, id) : outs(type, id)).filter(function (x) { return (dir === 'in' ? x.source : x.target) === other; })[0]; return l && l.data.at ? age(l.data.at) : (l && l.data.count ? l.data.count + '×' : ''); }; };
     if (n.type === 'session') {
       [section('Works on', uniq(t('works_on').concat(t('works_on').length ? [] : t('works_in')))),
+        section('Also changes', t('changes'), linkAge('changes')),
         section('Started by', t('spawned', 'in')), section('Started', t('spawned'), null, 5),
         section('Messaged', t('messaged'), linkAge('messaged')), section('Messaged by', t('messaged', 'in'), linkAge('messaged', 'in')),
         section('Same repository as', uniq(t('same_repo').concat(t('same_repo', 'in')))),
@@ -273,7 +274,7 @@
       [section('Waiting on you', t('waits_on_owner', 'in').sort(function (a, b) { return byInterest(N.get(a), N.get(b)); }), linkAge('waits_on_owner', 'in'), 8),
         section('You asked', t('told'), linkAge('told'))].forEach(function (s) { if (s) body.appendChild(s); });
     } else {
-      var here = uniq(t('works_on', 'in').concat(t('works_in', 'in')).concat(t('mentions', 'in')).concat(t('runs_on', 'in')));
+      var here = uniq(t('works_on', 'in').concat(t('changes', 'in')).concat(t('works_in', 'in')).concat(t('mentions', 'in')).concat(t('runs_on', 'in')));
       here.sort(function (a, b) { return byInterest(N.get(a), N.get(b)); });
       [section(n.type === 'repo' || n.type === 'folder' || n.type === 'machine' ? 'Sessions here' : 'Referred to by', here, function (s) { return says(N.get(s)); }, 8),
         section('Folders', t('in_repo', 'in')), section('Repository', t('in_repo'))].forEach(function (s) { if (s) body.appendChild(s); });

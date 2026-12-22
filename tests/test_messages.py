@@ -6,7 +6,7 @@ import uuid
 import fixtures as fx
 import pytest
 
-from crowsnest import messages, relations, tools
+from crowsnest import increments, messages, relations, tools
 
 SECRET = "the words of the message"
 
@@ -97,9 +97,9 @@ def test_a_transcript_that_has_not_grown_is_not_opened(two, monkeypatch):
     write(two.paths["a1"], [sent("m1")])
     write(two.paths["b2"], [got("m1")])
     first = two()
-    scan, scanned = messages._scan, []
+    scan, scanned = increments._scan, []
     monkeypatch.setattr(
-        messages,
+        increments,
         "_scan",
         lambda path, doc, **kw: (
             scanned.append((path.stem, doc["read_to"])) or scan(path, doc, **kw)

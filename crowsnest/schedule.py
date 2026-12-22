@@ -17,6 +17,10 @@ command, which
   spawning session to inherit them from. The machine's own cap (``guard.gate``, exit 75)
   still applies on top.
 
+With ``--close-finished`` (off by default, #375) a run first closes the earlier runs that
+said they can be archived, through the checks of ``crowsnest close --archivable``
+(:func:`close_finished`), so finished runs do not add up to the cap.
+
 A run is found afterwards as a roster row named ``NAME-...``, by its whenthen run record
 (``whenthen runs schedule-NAME``, whose log holds the spawn's printed row), and by
 :func:`schedules`, which lists each schedule with its last run and its open runs.
@@ -29,7 +33,7 @@ from __future__ import annotations
 import re
 import shlex
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from crowsnest.standing import (
     crowsnest_args,
@@ -46,6 +50,9 @@ PREFIX = "schedule-"
 
 #: How long a run's command may take: spawn waits for the session to register.
 TIMEOUT = "15m"
+
+#: :data:`TIMEOUT` as a duration: the longest a run that left no end can have lasted.
+RUN_LIMIT = timedelta(minutes=15)
 
 #: How long a scheduled spawn waits for its session to register: a cold start from
 #: launchd (a new tmux server, MCP servers) takes longer than an interactive one.
@@ -64,6 +71,8 @@ _STAMP = "%Y%m%d-%H%M"
 _RUN = re.compile(r"-\d{8}-\d{4}$")
 
 _SCHEDULERS = "scheduled sessions"
+
+_SECOND = timedelta(seconds=1)
 
 
 def run_name(name: str, *, now: datetime | None = None) -> str:
@@ -92,6 +101,16 @@ def is_run_of(label: str, name: str) -> bool:
     return label.startswith(name) and bool(_RUN.fullmatch(label[len(name) :]))
 
 
+def is_stamped(label: str) -> bool:
+    """Whether a label ends as :func:`run_name` ends one: a run the clock started, never
+    a session a person gave the schedule's own name.
+
+    >>> is_stamped('weekly-review-20261207-0900'), is_stamped('weekly-review')
+    (True, False)
+    """
+    return bool(_RUN.search(label))
+
+
 def _field(session, key: str) -> str:
     if isinstance(session, Mapping):
         return str(session.get(key) or "")
@@ -99,12 +118,82 @@ def _field(session, key: str) -> str:
 
 
 def open_runs(name: str, sessions: Iterable) -> list[dict]:
-    """The live sessions that are runs of ``name``: ``[{label, status}]``."""
+    """The live sessions that are runs of ``name``: ``[{label, status, session_id}]``
+    (no ``session_id`` when a session has none)."""
     return [
-        {"label": _field(s, "label"), "status": _field(s, "status")}
+        {
+            "label": _field(s, "label"),
+            "status": _field(s, "status"),
+            **({"session_id": sid} if (sid := _field(s, "session_id")) else {}),
+        }
         for s in sessions
         if is_run_of(_field(s, "label"), name)
     ]
+
+
+def _instant(text) -> datetime | None:
+    """An ISO time that says its zone, else ``None``."""
+    try:
+        at = datetime.fromisoformat(str(text or ""))
+    except ValueError:
+        return None
+    return at if at.tzinfo else None
+
+
+def session_of(run: Mapping, name: str, spawned: Iterable[Mapping]) -> dict | None:
+    """The session one whenthen ``run`` of schedule ``name`` started, or ``None``.
+
+    Read from the ``spawn`` lines crowsnest writes (``spawned``,
+    :func:`crowsnest.lineage.spawn_records`, oldest first): the last session named for a
+    run of ``name`` and first started while the run was going. An older run revived
+    meanwhile is not it, and a run that started nothing (skipped, refused) has none.
+
+    >>> run = {"started_at": "2026-12-07T09:00:00+00:00", "ended_at": "2026-12-07T09:00:40+00:00"}
+    >>> line = {"name": "w-20261207-0900", "session_id": "ab1", "at": "2026-12-07T09:00:31+00:00"}
+    >>> session_of(run, "w", [line])
+    {'label': 'w-20261207-0900', 'session_id': 'ab1'}
+    >>> session_of(run, "w", [{**line, "at": "2026-12-07T09:30:00+00:00"}]) is None
+    True
+    """
+    began = _instant(run.get("started_at"))
+    if began is None:
+        return None
+    # whenthen stops a run at TIMEOUT; both clocks are this machine's, to the second
+    ended = _instant(run.get("ended_at")) or began + RUN_LIMIT
+    found, seen = None, set()
+    for line in spawned:
+        label, at = str(line.get("name") or ""), _instant(line.get("at"))
+        sid = str(line.get("session_id") or "")
+        if not sid or sid in seen:
+            continue
+        seen.add(sid)
+        if (
+            at
+            and is_stamped(label)
+            and is_run_of(label, name)
+            and began - _SECOND <= at <= ended + _SECOND
+        ):
+            found = {"label": label, "session_id": sid}
+    return found
+
+
+def close_finished(
+    name: str, sessions: Iterable, *, close: Callable[[list[str]], object]
+) -> None:
+    """Have ``close`` close the idle runs of ``name`` that it finds finished.
+
+    ``close`` takes session ids and decides, as :func:`crowsnest.tools.close` does: this
+    only names candidates, by id, since a name can pass to another session, and only ones
+    a clock started (:func:`is_stamped`). It can take minutes: read the sessions again
+    after it.
+    """
+    idle = [
+        r["session_id"]
+        for r in open_runs(name, sessions)
+        if r["status"] == "idle" and "session_id" in r and is_stamped(r["label"])
+    ]
+    if idle:
+        close(idle)
 
 
 def blocked(name: str, sessions: Iterable, *, max_live: int = MAX_LIVE) -> str | None:
@@ -170,6 +259,7 @@ def spawn_argv(
     effort: str = "",
     add_dirs: str = "",
     max_live: int = 0,
+    close_finished: bool = False,
     for_app: str = "",
     owner_asked: str = "",
     binary: str = "crowsnest",
@@ -195,6 +285,8 @@ def spawn_argv(
         argv.append(f"--add-dirs={add_dirs}")
     if max_live:
         argv.append(f"--max-live={max_live}")
+    if close_finished:
+        argv.append("--close-finished")
     if for_app.strip():
         argv.append(f"--for-app={for_app.strip()}")
     if owner_asked.strip():
@@ -240,6 +332,7 @@ def add(
     add_dirs: str = "",
     confirmed_by: str = "",
     max_live: int = 0,
+    close_finished: bool = False,
     for_app: str = "",
     owner_asked: str = "",
     replace: bool = False,
@@ -248,7 +341,8 @@ def add(
     binary: str = "crowsnest",
 ) -> dict:
     """Start session ``name`` in ``cwd`` with ``prompt`` every ``every`` (or on ``cron``).
-    ``max_live`` (0: :data:`MAX_LIVE`) caps the runs open at once.
+    ``max_live`` (0: :data:`MAX_LIVE`) caps the runs open at once; ``close_finished``
+    has each run first close the earlier ones that can be archived.
 
     A schedule starts an agent unattended, so a real one (not ``dry_run``) needs
     ``confirmed_by``: who asked for it. Returns whenthen's answer (``echo``,
@@ -276,6 +370,7 @@ def add(
         effort=effort,
         add_dirs=add_dirs,
         max_live=max_live,
+        close_finished=close_finished,
         for_app=for_app,
         owner_asked=owner_asked,
         binary=binary,
@@ -303,11 +398,13 @@ def schedule_of(
     *,
     runs: Sequence[Mapping] | None = None,
     sessions_of: Callable[[str | None], Iterable] = lambda home: (),
+    spawned: Iterable[Mapping] = (),
 ) -> dict | None:
     """A schedule's row from whenthen's ``show`` of one job, or ``None`` if not one.
 
     ``sessions_of(home)`` gives the live sessions of the home the schedule runs in
-    (``None``: the default one), for the row's ``open_runs``.
+    (``None``: the default one), for the row's ``open_runs``; ``spawned``, crowsnest's
+    ``spawn`` lines, the session the last run started (``last_session``).
     """
     job = shown.get("job") or {}
     task = job.get("task") or {}
@@ -332,9 +429,11 @@ def schedule_of(
         "next": shown.get("next"),
         "last_status": newest.get("status"),
         "last_at": newest.get("started_at") or newest.get("scheduled_for"),
+        "last_session": session_of(newest, name, spawned),
         "last_ok_at": ok_at.isoformat(timespec="seconds") if ok_at else None,
         "open_runs": open_runs(name, sessions_of(home)),
         "max_live": int(cap) if cap and cap.isdigit() and int(cap) else MAX_LIVE,
+        "close_finished": "--close-finished" in args,
     }
 
 
@@ -342,9 +441,11 @@ def schedules(
     *,
     scheduler=None,
     sessions_of: Callable[[str | None], Iterable] = lambda home: (),
+    spawned: Iterable[Mapping] = (),
 ) -> list[dict]:
     """Every scheduled session whenthen keeps on this machine, by name."""
     seen: dict = {}
+    spawned = list(spawned)
 
     def cached(home):
         if home not in seen:
@@ -353,7 +454,9 @@ def schedules(
 
     rows = job_rows(
         scheduler or dflt_scheduler(_SCHEDULERS),
-        lambda shown, runs: schedule_of(shown, runs=runs, sessions_of=cached),
+        lambda shown, runs: schedule_of(
+            shown, runs=runs, sessions_of=cached, spawned=spawned
+        ),
     )
     return sorted(rows, key=lambda r: r["name"])
 

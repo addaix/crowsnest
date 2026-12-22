@@ -13,31 +13,24 @@ What it returns has the shape of the event log's ``message`` lines, so
 :func:`crowsnest.relations.from_events` reads both alike: counts add up, and a native
 reply ends a ``waits_on``.
 
-A transcript is read once, then only past where it was last read. What is kept, one file
-per transcript under ``<data dir>/messages/``, is ids and times, never a word of a message.
+A transcript is read once, then only past where it was last read
+(:mod:`crowsnest.increments`). What is kept, one file per transcript under
+``<data dir>/messages/``, is ids and times, never a word of a message.
 """
 
 from __future__ import annotations
 
-import hashlib
-import json
-import os
 import re
 from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime, timezone
 from pathlib import Path
 
-from crowsnest.jsonl import loads
+from crowsnest.increments import facts_of, instant
 
 #: The shape of a cache file. A file of another version is read again from the start.
 CACHE_VERSION = 1
 
 #: What a line must hold to be decoded: few do, so a scan costs little more than the read.
 _MARK = b'"msg_id"'
-
-#: How much of a transcript's start, and of what comes just before where it was left,
-#: tells that it is still the file that was read.
-_CHECK_BYTES = 4096
 
 #: What Claude Code's message ids are. Nothing else is kept, so no text can be.
 _ID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
@@ -48,21 +41,6 @@ def dflt_cache_dir() -> Path:
     from crowsnest.paths import data_dir
 
     return data_dir() / "messages"
-
-
-def _instant(text) -> str:
-    """An ISO time as the event log writes it (UTC, whole seconds), or ``""``.
-
-    >>> _instant("2026-01-01T10:00:00.123Z"), _instant("soon")
-    ('2026-01-01T10:00:00+00:00', '')
-    """
-    try:
-        at = datetime.fromisoformat(str(text or "").replace("Z", "+00:00"))
-    except ValueError:
-        return ""
-    if at.tzinfo is None:
-        return ""
-    return at.astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
 def ids_in(record: Mapping) -> tuple[str, str] | None:
@@ -98,92 +76,24 @@ def _is_id(holder: Mapping) -> bool:
     return isinstance(mid, str) and bool(_ID.fullmatch(mid))
 
 
-def _fresh() -> dict:
-    ends = {"sent": {}, "received": {}}
-    return {"v": CACHE_VERSION, "read_to": 0, "head": "", "tail": "", **ends}
-
-
-def _kept(target: Path) -> dict:
-    """The cache file's document, or a fresh one when it is missing, damaged or old."""
-    try:
-        doc = json.loads(target.read_text(encoding="utf-8"))
-    except (OSError, ValueError, RecursionError):
-        return _fresh()
-    good = (
-        isinstance(doc, dict)
-        and doc.get("v") == CACHE_VERSION
-        and type(doc.get("read_to")) is int
-        and doc["read_to"] >= 0
-        and all(isinstance(doc.get(k), str) for k in ("head", "tail"))
-        and all(
-            isinstance(doc.get(k), dict)
-            and all(isinstance(at, str) for at in doc[k].values())
-            for k in ("sent", "received")
-        )
-    )
-    return doc if good else _fresh()
-
-
-def _checks(lines, read_to: int) -> dict[str, str]:
-    """The hashes that tell the first ``read_to`` bytes are still the ones read."""
-
-    def of(start: int) -> str:
-        lines.seek(start)
-        return hashlib.sha1(lines.read(min(_CHECK_BYTES, read_to - start))).hexdigest()
-
-    return {"head": of(0), "tail": of(max(0, read_to - _CHECK_BYTES))}
-
-
-def _scan(path: Path, doc: dict, *, size: int) -> dict:
-    """``doc`` brought up to date with the whole lines of ``path``."""
-    with path.open("rb") as lines:
-        at = doc["read_to"]
-        if at and not (at <= size and _checks(lines, at).items() <= doc.items()):
-            doc, at = _fresh(), 0  # rewritten or replaced: another file at the same path
-        lines.seek(at)
-        for line in lines:
-            if not line.endswith(b"\n"):
-                break  # still being written: read whole next time
-            at += len(line)
-            if _MARK not in line:
-                continue
-            try:
-                record = loads(line)
-            except (ValueError, RecursionError):
-                continue
-            found = ids_in(record) if isinstance(record, dict) else None
-            if found:
-                doc[found[0]].setdefault(found[1], _instant(record.get("timestamp")))
-        return {**doc, "read_to": at, **_checks(lines, at)}
+def _taken(record: Mapping) -> list[tuple[str, str, str]]:
+    found = ids_in(record)
+    return [(*found, instant(record.get("timestamp")))] if found else []
 
 
 def ends_of(path: Path, *, cache_dir: Path | None = None) -> dict[str, dict[str, str]]:
     """``{"sent": {msg_id: time}, "received": {msg_id: time}}`` of one transcript.
 
-    Raises ``OSError`` for a transcript that cannot be read. A cache that cannot be
-    written costs the next call a whole read, nothing else.
+    Raises ``OSError`` for a transcript that cannot be read.
     """
-    cache_dir = dflt_cache_dir() if cache_dir is None else Path(cache_dir)
-    target = cache_dir / f"{hashlib.sha1(str(path).encode('utf-8')).hexdigest()}.json"
-    kept = _kept(target)
-    size = path.stat().st_size
-    if kept["read_to"] == size and size:
-        doc = kept  # not grown: not opened
-    else:
-        doc = _scan(path, kept, size=size)
-        if doc != kept:
-            _save(target, doc)
-    return {"sent": doc["sent"], "received": doc["received"]}
-
-
-def _save(target: Path, doc: dict) -> None:
-    tmp = target.with_suffix(f".{os.getpid()}.tmp")
-    try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        tmp.write_text(json.dumps(doc), encoding="utf-8")
-        tmp.replace(target)
-    except OSError:
-        pass
+    return facts_of(
+        path,
+        cache_dir=dflt_cache_dir() if cache_dir is None else cache_dir,
+        version=CACHE_VERSION,
+        kinds=("sent", "received"),
+        marks=(_MARK,),
+        take=_taken,
+    )
 
 
 def native_messages(
@@ -201,7 +111,7 @@ def native_messages(
     ``since`` (ISO) leaves out the ones sent earlier. A transcript that cannot be
     read is skipped, and its messages with it.
     """
-    since = _instant(since)
+    since = instant(since)
     ends: dict[str, dict[str, dict[str, str]]] = {"sent": {}, "received": {}}
     for row in rows:
         sid = str(row.get("session_id") or "")
