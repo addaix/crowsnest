@@ -3405,14 +3405,17 @@ def _child_tier(tier: int, settings: GuardSettings) -> int:
     """The ``oom_score_adj`` of what a memory-limited session started: above the
     session's own, below an outside memory hog's, and never a reserved value.
 
-    >>> _child_tier(200, GuardSettings()), _child_tier(350, GuardSettings())
-    (550, 701)
+    >>> [_child_tier(t, GuardSettings()) for t in (300, 350, 800, 950)]
+    [650, 701, 899, 1000]
     """
     from crowsnest.config import RESERVED_OOM_VALUES
 
-    value = min(tier + LIMITED_CHILD_STEP, settings.oom.get("outside", 900) - 1)
+    outside = settings.oom.get("outside", 0)
+    top = outside - 1 if outside > tier else 1000
+    value = min(tier + LIMITED_CHILD_STEP, top)
+    step = 1 if value < top else -1
     while value in RESERVED_OOM_VALUES:
-        value += 1
+        value += step
     return max(tier, value)
 
 

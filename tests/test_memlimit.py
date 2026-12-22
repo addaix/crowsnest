@@ -74,6 +74,25 @@ def test_a_person_who_is_not_root_asks_their_own_manager(monkeypatch):
     assert argv[:2] == ["env", "DBUS_SESSION_BUS_ADDRESS=unix:path=/x"]
 
 
+def test_a_scheduler_that_hands_on_no_manager_finds_it_where_systemd_puts_it(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(memlimit.shutil, "which", lambda name: name)
+    monkeypatch.setattr(memlimit.os, "geteuid", lambda: 7, raising=False)
+    monkeypatch.setattr(memlimit, "RUNTIME_DIRS", str(tmp_path))
+    monkeypatch.setenv("XDG_RUNTIME_DIR", "/of/the/adder")
+
+    def run(argv, **kw):
+        out = f"{GB}\n{argv[-1]}\n"
+        return memlimit.subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
+
+    asked = {"platform": "linux", "user": True, "run": run, "environ": {}}
+    assert memlimit.checked_scope(GB, **asked)[0] == "systemd-run"
+    (tmp_path / "7").mkdir()
+    argv = memlimit.checked_scope(GB, **asked)
+    assert argv[:2] == ["env", f"XDG_RUNTIME_DIR={tmp_path}/7"]
+
+
 def test_the_limit_this_process_runs_under(tmp_path):
     cgroup = tmp_path / "cgroup"
     scope = tmp_path / "sys" / "user.slice" / memlimit.SLICE / "run-1.scope"

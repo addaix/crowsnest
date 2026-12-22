@@ -26,7 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 __all__ = ["SLICE", "checked_scope", "own_limit", "parse_size", "scope_argv", "usage"]
@@ -34,6 +34,9 @@ __all__ = ["SLICE", "checked_scope", "own_limit", "parse_size", "scope_argv", "u
 #: The slice every limited session runs in, so that one limit can be set on all of them
 #: together (``systemctl set-property crowsnest.slice MemoryMax=...``).
 SLICE = "crowsnest.slice"
+
+#: Where systemd makes each person's runtime folder.
+RUNTIME_DIRS = "/run/user"
 
 #: The swap a limited session may use on top. Without a limit of its own a runaway
 #: process moves to swap and slows the machine instead of being stopped.
@@ -112,12 +115,16 @@ def checked_scope(
     *,
     platform: str | None = None,
     user: bool | None = None,
+    environ: Mapping[str, str] | None = None,
     run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
 ) -> list[str]:
     """:func:`scope_argv` for this machine, proven: a scope is started with it, reads
     its own limit back and returns an argument unchanged. ``ValueError`` with the reason where the limit would not hold (no
     systemd, no cgroup v2, a service manager that may not limit memory), since a session
-    started without the limit it was asked for is what the limit is there to prevent."""
+    started without the limit it was asked for is what the limit is there to prevent.
+
+    ``environ`` (default: this process's) is where the person's service manager is looked
+    up; one that says nothing of it, a scheduler's, gets the place systemd puts it."""
     platform = platform or sys.platform
     if platform != "linux":
         raise ValueError(
@@ -130,12 +137,16 @@ def checked_scope(
             "(spawn_memory_max in the config file) out here"
         )
     user = os.geteuid() != 0 if user is None else user
+    environ = os.environ if environ is None else environ
     argv = scope_argv(limit, user=user)
     # where the person's manager listens; a tmux server may not have it
     for name in ("XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"):
-        if user and (value := os.environ.get(name)):
+        if user and (value := environ.get(name)):
             argv = ["env", f"{name}={value}", *argv]
             break
+    else:
+        if user and os.path.isdir(place := f"{RUNTIME_DIRS}/{os.geteuid()}"):
+            argv = ["env", f"XDG_RUNTIME_DIR={place}", *argv]
     try:
         done = run(
             [*argv, "sh", "-c", _PROBE, "sh", _LITERAL],

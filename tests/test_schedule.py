@@ -262,7 +262,9 @@ def test_a_memory_limit_is_written_into_each_run_and_tried_at_add(tmp_path, monk
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "acct"))
     monkeypatch.setattr(SPAWN, "trusted", lambda folder, home=None: None)
     tried = []
-    monkeypatch.setattr(memlimit, "checked_scope", lambda limit: tried.append(limit))
+    monkeypatch.setattr(
+        memlimit, "checked_scope", lambda limit, **kw: tried.append(limit)
+    )
     sched = FakeScheduler()
 
     def add(**asked):

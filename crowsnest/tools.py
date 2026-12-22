@@ -1050,7 +1050,7 @@ def show(
         },
         "activity": act.as_dict(),
     }
-    if held := _memory_of(s):
+    if held := _memory_of(s, config=config):
         row["memory"] = held
     if links:
         row["links"] = _links_of(
@@ -1062,12 +1062,15 @@ def show(
     return row
 
 
-def _memory_of(session) -> dict:
+def _memory_of(session, *, config: str | Path | None = None) -> dict:
     """The memory limit ``session`` runs under and what it uses of it, ``{}`` for none."""
     from crowsnest.memlimit import usage
-    from crowsnest.registry import is_local
+    from crowsnest.switchboard import Refused
 
-    if not is_local(session.pid_domain):
+    try:
+        if _elsewhere(session, config=config):
+            return {}
+    except Refused:  # it cannot be told whose pid this is
         return {}
     return usage(proc=f"/proc/{session.pid}/cgroup")
 
@@ -5940,7 +5943,7 @@ def schedule_add(
                 "session there first (`crowsnest spawn ... --trust`)"
             )
     if limit := parse_size(memory_max or ""):
-        checked_scope(limit)
+        checked_scope(limit, environ={})  # as a run finds it: whenthen hands on neither
     dirs = ",".join(map(str, folders))
     mode = pick_permission_mode(permission_mode, config=config)
     # whenthen hands a run only HOME, PATH and a few locale variables: no IS_SANDBOX, no

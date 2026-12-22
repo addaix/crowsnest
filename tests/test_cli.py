@@ -59,6 +59,15 @@ def test_show_says_how_much_of_its_memory_limit_a_session_uses(home, capsys, mon
     assert "memory: 3.0 of 8.0 GB (its limit)" in capsys.readouterr().out
 
 
+def test_show_reads_no_local_process_for_a_session_of_another_machine(home, monkeypatch):
+    from crowsnest import memlimit, tools
+
+    monkeypatch.setattr(memlimit, "usage", lambda **kw: {"limit": 1})
+    assert tools.show("ship", home=str(home))["memory"] == {"limit": 1}
+    monkeypatch.setattr(tools, "_elsewhere", lambda session, config=None: True)
+    assert "memory" not in tools.show("ship", home=str(home))
+
+
 def test_show_json_is_the_tools_dict(home, capsys):
     main(["show", "102", "--home", str(home), "--json"])
     data = json.loads(capsys.readouterr().out)
