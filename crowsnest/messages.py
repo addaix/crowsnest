@@ -5,7 +5,9 @@ the two transcripts only: the sender's holds the tool's result, the receiver's t
 of what arrived, and both hold the same ``msg_id``. :func:`native_messages` joins them on
 it, so a message is counted once, both ends are known by session id, and no name is
 guessed at. One sent to a subagent has no ``msg_id``, one from ``crowsnest tell`` has no
-sender's result, and one not yet read has no receiver's record: none of them is here.
+sender's result, and one not yet read has no receiver's record: none of them is here. Nor
+is one that two sessions hold the same end of: a forked session starts with copies of
+another's records, and nothing says which of the two it was.
 
 What it returns has the shape of the event log's ``message`` lines, so
 :func:`crowsnest.relations.from_events` reads both alike: counts add up, and a native
@@ -20,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,8 +35,12 @@ CACHE_VERSION = 1
 #: What a line must hold to be decoded: few do, so a scan costs little more than the read.
 _MARK = b'"msg_id"'
 
-#: How much of a transcript's start tells it from another file at the same path.
-_HEAD_BYTES = 4096
+#: How much of a transcript's start, and of what comes just before where it was left,
+#: tells that it is still the file that was read.
+_CHECK_BYTES = 4096
+
+#: What Claude Code's message ids are. Nothing else is kept, so no text can be.
+_ID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
 
 def dflt_cache_dir() -> Path:
@@ -62,58 +69,77 @@ def ids_in(record: Mapping) -> tuple[str, str] | None:
     """``("sent" | "received", msg_id)`` for a transcript record that is one end of a
     native message, else ``None``.
 
-    >>> ids_in({"toolUseResult": {"success": True, "msg_id": "m1"}})
-    ('sent', 'm1')
-    >>> ids_in({"origin": {"kind": "peer", "msg_id": "m1"}})
-    ('received', 'm1')
-    >>> ids_in({"attachment": {"type": "queued_command", "origin": {"kind": "peer", "msg_id": "m1"}}})
-    ('received', 'm1')
-    >>> ids_in({"message": {"content": "msg_id"}})
+    >>> mid = "0f8fad5b-d9cb-469f-a165-70867728950e"
+    >>> ids_in({"toolUseResult": {"success": True, "msg_id": mid}}) == ("sent", mid)
+    True
+    >>> came = {"kind": "peer", "msg_id": mid}
+    >>> ids_in({"origin": came}) == ("received", mid)
+    True
+    >>> ids_in({"attachment": {"type": "queued_command", "origin": came}})[0]
+    'received'
+    >>> ids_in({"toolUseResult": {"success": True, "msg_id": "some words"}})
     """
     result = record.get("toolUseResult")
-    if isinstance(result, Mapping) and result.get("success") and result.get("msg_id"):
-        return "sent", str(result["msg_id"])
+    if isinstance(result, Mapping) and result.get("success") and _is_id(result):
+        return "sent", result["msg_id"]
     for holder in (record, record.get("attachment")):
         origin = holder.get("origin") if isinstance(holder, Mapping) else None
         if (
             isinstance(origin, Mapping)
             and origin.get("kind") == "peer"
-            and origin.get("msg_id")
+            and _is_id(origin)
         ):
-            return "received", str(origin["msg_id"])
+            return "received", origin["msg_id"]
     return None
 
 
+def _is_id(holder: Mapping) -> bool:
+    mid = holder.get("msg_id")
+    return isinstance(mid, str) and bool(_ID.fullmatch(mid))
+
+
 def _fresh() -> dict:
-    return {"v": CACHE_VERSION, "read_to": 0, "head": "", "sent": {}, "received": {}}
+    ends = {"sent": {}, "received": {}}
+    return {"v": CACHE_VERSION, "read_to": 0, "head": "", "tail": "", **ends}
 
 
 def _kept(target: Path) -> dict:
     """The cache file's document, or a fresh one when it is missing, damaged or old."""
     try:
         doc = json.loads(target.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return _fresh()
     good = (
         isinstance(doc, dict)
         and doc.get("v") == CACHE_VERSION
         and type(doc.get("read_to")) is int
-        and isinstance(doc.get("head"), str)
-        and all(isinstance(doc.get(k), dict) for k in ("sent", "received"))
+        and doc["read_to"] >= 0
+        and all(isinstance(doc.get(k), str) for k in ("head", "tail"))
+        and all(
+            isinstance(doc.get(k), dict)
+            and all(isinstance(at, str) for at in doc[k].values())
+            for k in ("sent", "received")
+        )
     )
     return doc if good else _fresh()
+
+
+def _checks(lines, read_to: int) -> dict[str, str]:
+    """The hashes that tell the first ``read_to`` bytes are still the ones read."""
+
+    def of(start: int) -> str:
+        lines.seek(start)
+        return hashlib.sha1(lines.read(min(_CHECK_BYTES, read_to - start))).hexdigest()
+
+    return {"head": of(0), "tail": of(max(0, read_to - _CHECK_BYTES))}
 
 
 def _scan(path: Path, doc: dict, *, size: int) -> dict:
     """``doc`` brought up to date with the whole lines of ``path``."""
     with path.open("rb") as lines:
-        start = lines.read(min(_HEAD_BYTES, doc["read_to"]))
-        same = doc["read_to"] <= size and (
-            hashlib.sha1(start).hexdigest() == doc["head"] or not doc["read_to"]
-        )
-        if not same:  # rewritten or replaced: another file at the same path
-            doc = _fresh()
         at = doc["read_to"]
+        if at and not (at <= size and _checks(lines, at).items() <= doc.items()):
+            doc, at = _fresh(), 0  # rewritten or replaced: another file at the same path
         lines.seek(at)
         for line in lines:
             if not line.endswith(b"\n"):
@@ -123,14 +149,12 @@ def _scan(path: Path, doc: dict, *, size: int) -> dict:
                 continue
             try:
                 record = loads(line)
-            except ValueError:
+            except (ValueError, RecursionError):
                 continue
             found = ids_in(record) if isinstance(record, dict) else None
             if found:
                 doc[found[0]].setdefault(found[1], _instant(record.get("timestamp")))
-        lines.seek(0)
-        head = hashlib.sha1(lines.read(min(_HEAD_BYTES, at))).hexdigest()
-    return {**doc, "read_to": at, "head": head}
+        return {**doc, "read_to": at, **_checks(lines, at)}
 
 
 def ends_of(path: Path, *, cache_dir: Path | None = None) -> dict[str, dict[str, str]]:
@@ -170,30 +194,39 @@ def native_messages(
     cache_dir: Path | None = None,
 ) -> list[dict]:
     """The native messages between the sessions ``rows`` describe, as ``message`` lines:
-    ``{event, from_id, session_id, at}``, oldest first.
+    ``{event, from_id, session_id, at}``, oldest first. ``at`` is when it was sent: a
+    message written before a question does not answer it, however late it was read.
 
     ``locate(row)`` is where a session's transcript is (``None``: nowhere here).
-    ``since`` (ISO) leaves out the ones that arrived earlier. A transcript that cannot be
+    ``since`` (ISO) leaves out the ones sent earlier. A transcript that cannot be
     read is skipped, and its messages with it.
     """
     since = _instant(since)
-    sent: dict[str, str] = {}
-    received: dict[tuple[str, str], str] = {}  # a session read in two homes counts once
+    ends: dict[str, dict[str, dict[str, str]]] = {"sent": {}, "received": {}}
     for row in rows:
         sid = str(row.get("session_id") or "")
         path = locate(row) if sid else None
         if path is None:
             continue
         try:
-            ends = ends_of(Path(path), cache_dir=cache_dir)
+            found = ends_of(Path(path), cache_dir=cache_dir)
         except OSError:
             continue
-        for mid in ends["sent"]:
-            sent.setdefault(mid, sid)
-        for mid, at in ends["received"].items():
-            received.setdefault((mid, sid), at)
+        for end, times in found.items():
+            for mid, at in times.items():  # a session read in two homes counts once
+                ends[end].setdefault(mid, {}).setdefault(sid, at)
+    out = []
+    for mid in ends["sent"].keys() & ends["received"].keys():
+        if len(ends["sent"][mid]) > 1 or len(ends["received"][mid]) > 1:
+            continue  # a fork's copy: whose message it was cannot be told
+        (sender, sent_at), (to, got_at) = (
+            *ends["sent"][mid].items(),
+            *ends["received"][mid].items(),
+        )
+        at = min(filter(None, (sent_at, got_at)), default="")
+        if sender != to and at and at >= since:
+            out.append((at, mid, sender, to))
     return [
-        {"event": "message", "from_id": sent[mid], "session_id": to, "at": at}
-        for at, mid, to in sorted((at, *key) for key, at in received.items())
-        if mid in sent and sent[mid] != to and at and at >= since
+        {"event": "message", "from_id": sender, "session_id": to, "at": at}
+        for at, _, sender, to in sorted(out)
     ]
