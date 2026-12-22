@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.403] - 2026-12-22
+
+- lander: a gate exception's text stays off the PR; a bad Depends-On is sent back with a reply ([#727](https://github.com/addaix/crowsnest/pull/727))
+
 ## [0.0.402] - 2026-12-22
 
 - keep: asks Claude Code whether it is logged in before a restart ([#732](https://github.com/addaix/crowsnest/pull/732))
