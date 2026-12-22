@@ -4420,24 +4420,29 @@ def after_close(
     ``fetch`` lists one). ``sessions`` defaults to every live session of the local homes;
     ``seams`` go to the tick.
     """
-    from crowsnest import afterclose, refstate
-    from crowsnest.guard import _held as _locked
-    from crowsnest.guard import _local_sessions, claude_alive
+    from crowsnest import afterclose, guard, refstate
     from crowsnest.paths import data_dir
 
-    if sessions is None:
-        sessions = _local_sessions(home=None, config=config, is_alive=claude_alive)
-    sessions = list(sessions)
+    given = None if sessions is None else list(sessions)
+
+    def listed() -> list[LiveSession]:
+        if given is not None:
+            return given
+        return guard._local_sessions(
+            home=None, config=config, is_alive=guard.claude_alive
+        )
+
     named = {k: seams[k] for k in ("ledger_of", "repo_of") if k in seams}
     store = refstate.dflt_store() if ref_store is None else ref_store
     refreshed = refstate.refresh(
-        afterclose.repos_named(sessions, **named), store=store, fetch=fetch
+        afterclose.repos_named(listed(), **named), store=store, fetch=fetch
     )
     seams.setdefault("ref_state", lambda url: refstate.state_of(url, store=store))
     lock = data_dir() / "after-close" / ".lock"
     # two ticks at once would tell twice; one that only looks leaves no file behind
-    with _locked(lock) if tell_them else contextlib.nullcontext():
-        found = afterclose.tick(sessions, tell_them=tell_them, **seams)
+    with guard._held(lock) if tell_them else contextlib.nullcontext():
+        # listed again: asking GitHub takes long enough for an idle session to start work
+        found = afterclose.tick(listed(), tell_them=tell_them, **seams)
     return {**found, "refresh": refreshed}
 
 

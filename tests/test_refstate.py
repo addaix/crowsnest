@@ -67,6 +67,21 @@ def test_a_repository_that_cannot_be_listed_keeps_what_the_store_had():
     assert store["o/a"]["fetched_at"] == "2026-01-01T00:00:00+00:00"
 
 
+def test_repositories_that_cannot_be_listed_never_take_the_others_turns():
+    store, calls = {}, []
+    gone = [f"o/{i}" for i in range(3)]
+    for minutes in (0, 5, 10):
+        refstate.refresh(
+            [*gone, "o/z"],
+            store=store,
+            fetch=fetcher(calls, fail=set(gone)),
+            now=NOW + timedelta(minutes=minutes),
+            limit=3,
+        )
+    assert calls == [*gone, "o/z"]
+    assert refstate.state_of("https://github.com/o/0/issues/1", store=store) is None
+
+
 def test_a_state_is_shown_only_while_fresh_and_only_for_issues_and_prs():
     store = {
         "o/r": {

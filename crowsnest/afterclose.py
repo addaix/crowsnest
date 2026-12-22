@@ -6,29 +6,32 @@ it sits idle on work that is free. :func:`tick` closes that gap, one step per ca
 
 1. Read what each live session of this machine waits on: the issues and pull requests its
    *own* ledger names under ``open questions``, or in a ``state`` that says it is blocked or
-   waiting (:func:`waits_of`). A state that says what it is working on is no wait.
+   waiting (:func:`waits_of`). A state that says what it is working on is no wait, nor is a
+   line that says nothing is asked, reports finished work or lists follow-ups.
 2. Look each one up in :mod:`crowsnest.refstate`'s store. One that is open is remembered as
    *seen open*. One that is closed now, and was seen open for this session before, is due. An
    issue that was closed already when the session first named it is never due, so an old
    mention says nothing.
 3. Tell each idle session once, in one message, about everything due to it: which reference
-   closed and when, its own ledger line, and what openloops says the close freed
-   (:func:`openloops.unblocks.unblocks`, ADR-015 section 5). A session that is busy, waits
-   on a prompt, or does not accept messages is not told now; what it is owed stays
-   remembered and the next tick tries again.
+   closed and when, and its own ledger line. A session that is busy, waits on a prompt, or
+   does not accept messages is not told now; what it is owed stays remembered and the next
+   tick tries again. A close that was told is remembered by its time, so an older listing
+   that says *open* once more does not make it news.
 
-A notice carries no words of anybody else: no title, no comment, no command output. Those can
-be written by strangers on a public repository, and a session reads a message as a request.
-It carries references, times and the session's own line, cleaned of credentials.
+A wrong or repeated notice costs more than a missed one: a session acts on what it is sent.
+So a notice carries no words of anybody else, no title, comment, command output or list of
+what else the close freed (all of which strangers can write on a public repository), only
+the session's own references, times and line, cleaned of credentials. ``ol unblocks <ref>``
+answers what a close freed.
 
 **Nothing is told unless asked** (``tell_them``, ``crowsnest after-close --tell``), and nothing
 is remembered either: without it a tick only reports. Nothing schedules it.
 
 Seams of :func:`tick`: ``ledger_of=`` (``(name) -> fields``), ``repo_of=`` (``(cwd) ->
-url``), ``ref_state=`` (``(url) -> {state, closed_at} | None``), ``plan_of=`` (``(url) ->
-openloops' plan``), ``not_now=`` (``(session) -> why it cannot be told now``), ``tell=``
-(``(session, text) -> Any``, raising to refuse) and ``store=`` (a ``MutableMapping`` by session id, by default one JSON file each under ``<data
-dir>/after-close/``).
+url``), ``ref_state=`` (``(url) -> {state, closed_at} | None``), ``not_now=`` (``(session)
+-> why it cannot be told now``), ``tell=`` (``(session, text) -> Any``, raising to refuse)
+and ``store=`` (a ``MutableMapping`` by session id, by default one JSON file each under
+``<data dir>/after-close/``).
 """
 
 from __future__ import annotations
@@ -39,7 +42,8 @@ from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from pathlib import Path
 from typing import Any
 
-from crowsnest.digest import _identity, _label, asks_nothing, clean, lines_of, refs_of
+from crowsnest.digest import _identity, _label, clean, lines_of, refs_of
+from crowsnest.hook import log_failure
 from crowsnest.recent import JsonFiles, _epoch, _ledger, _own, _repo, stamp
 from crowsnest.registry import LiveSession
 
@@ -48,7 +52,6 @@ __all__ = [
     "dflt_tell",
     "not_now",
     "notice",
-    "plan_of",
     "repos_named",
     "tick",
     "waits_of",
@@ -72,7 +75,14 @@ MAX_REFS = 10
 #: A ``state`` that says the session waits, as opposed to one that says what it works on.
 _WAITING_STATE = re.compile(r"\W*(blocked|waiting|waits)\b", re.IGNORECASE)
 
-Plan = Mapping[str, Any]
+#: A line that opens like this asks for nothing or reports what is done, and one that says
+#: this anywhere lists work for later. The digest reads such lines more kindly
+#: (:func:`crowsnest.digest.asks_nothing`): there, hiding an ask is the expensive error.
+_NO_WAIT = re.compile(
+    r"\W*(none|nothing|no|n/a|not|nobody|closed|merged|landed|done|fixed|shipped|resolved"
+    r"|partial|skipped|noissue)\b|.*\b(follow-?ups?|filed)\b",
+    re.IGNORECASE,
+)
 
 
 def dflt_store(root: str | Path | None = None) -> MutableMapping[str, dict]:
@@ -88,7 +98,7 @@ def waits_of(fields: Mapping, *, repo_url: str = "") -> dict[str, str]:
     """``{url: the ledger line that names it}`` for what a ledger's fields say is waited on.
 
     >>> fields = {'state': 'working on o/r#9', 'open_questions':
-    ...           '- squash o/r#1 or rebase?' + chr(10) + '- none (#2 landed)'}
+    ...           '- squash o/r#1 or rebase?' + chr(10) + '- none. Follow-ups: o/r#2'}
     >>> waits_of(fields)
     {'https://github.com/o/r/issues/1': 'squash o/r#1 or rebase?'}
     >>> list(waits_of({'state': 'blocked: #7 needs a key'}, repo_url='https://github.com/o/r'))
@@ -97,11 +107,11 @@ def waits_of(fields: Mapping, *, repo_url: str = "") -> dict[str, str]:
     lines = lines_of(str(fields.get("open_questions") or ""))
     state = str(fields.get("state") or "").strip()
     if _WAITING_STATE.match(state):
-        lines.append(state)
+        lines.append(state.splitlines()[0])
     found: dict[str, tuple[str, str]] = {}
     for line in lines:
         line = re.sub(r"^[-*+]\s+", "", line)
-        if asks_nothing(line):
+        if _NO_WAIT.match(line):
             continue
         for url in refs_of({"repo_url": repo_url}, line):
             found.setdefault(_identity(url), (url, line))  # /issues/5 and /pull/5 are one
@@ -133,13 +143,6 @@ def repos_named(
     )
 
 
-def plan_of(url: str) -> Plan:
-    """What openloops says closing ``url`` freed. Reads GitHub; changes nothing."""
-    from openloops.unblocks import unblocks
-
-    return unblocks(url, loops_source=tuple)
-
-
 def not_now(session: LiveSession) -> str:
     """Why ``session`` cannot be told now, or ``''``: it is busy or waiting, or its home does
     not accept messages (they would wait for its person, or expire unread)."""
@@ -159,32 +162,11 @@ def dflt_tell(session: LiveSession, text: str) -> dict:
     return switchboard.tell(session, text, sender=SENDER, require_accept=True)
 
 
-def _freed(plan: Plan) -> str:
-    """What a close freed, in one line: references only.
-
-    >>> _freed({'blocked': [{'ref': 'o/r#2', 'free': True, 'other_blockers': []},
-    ...                     {'ref': 'o/r#3', 'free': False, 'other_blockers': ['o/r#4']},
-    ...                     {'ref': 'o/r#5', 'free': None, 'other_blockers': None}]})
-    'It blocked o/r#2 (free now), o/r#3 (still waits on o/r#4), o/r#5 (its other blockers could not be read).'
-    """
-    said = []
-    for row in plan.get("blocked") or ():
-        if row.get("free"):
-            now = "free now"
-        elif row.get("free") is None:
-            now = "its other blockers could not be read"
-        else:
-            now = f"still waits on {', '.join(row.get('other_blockers') or ())}"
-        said.append(f"{row['ref']} ({now})")
-    return f"It blocked {', '.join(said)}." if said else ""
-
-
 def notice(due: Iterable[Mapping]) -> str:
-    """The message for one session: ``due`` rows are ``{url, state, closed_at, line, freed}``.
+    """The message for one session: ``due`` rows are ``{url, state, closed_at, line}``.
 
     >>> print(notice([{'url': 'https://github.com/o/r/issues/1', 'state': 'closed',
-    ...                'closed_at': '2026-02-01T10:00:00Z', 'line': 'rotate the key (o/r#1)',
-    ...                'freed': ''}]))
+    ...                'closed_at': '2026-02-01T10:00:00Z', 'line': 'rotate the key (o/r#1)'}]))
     Closed since your ledger named it as something you wait on:
     - o/r#1: closed 2026-02-01T10:00:00Z. https://github.com/o/r/issues/1
       Your line: "rotate the key (o/r#1)"
@@ -198,8 +180,6 @@ def notice(due: Iterable[Mapping]) -> str:
         if len(quoted) > MAX_LINE:
             quoted = quoted[:MAX_LINE].rstrip() + "…"
         lines.append(f'  Your line: "{quoted}"')
-        if row.get("freed"):
-            lines.append(f"  {row['freed']}")
     lines.append(
         "Closed does not say how it ended: read it first. If it frees your work, carry on "
         "within what you were already asked to do. Then update your ledger's open questions."
@@ -207,17 +187,18 @@ def notice(due: Iterable[Mapping]) -> str:
     return "\n".join(lines)
 
 
-def _seen_open(doc: Mapping | None) -> dict[str, str]:
-    """``{url: when it was first seen open}`` of a stored document, whatever its shape."""
-    seen = doc.get("seen_open") if isinstance(doc, Mapping) else None
-    return dict(seen) if isinstance(seen, Mapping) else {}
+def _noted(doc: Any, field: str) -> dict[str, str]:
+    """``{url: time}`` under ``field`` of a stored document, whatever its shape."""
+    held = doc.get(field) if isinstance(doc, Mapping) else None
+    return dict(held) if isinstance(held, Mapping) else {}
 
 
 def _prune(store: MutableMapping[str, dict], *, live: set[str], now: float) -> None:
     for key in list(store):
         if key in live:
             continue
-        at = _epoch((store.get(key) or {}).get("at"))
+        doc = store.get(key)
+        at = _epoch(doc.get("at")) if isinstance(doc, Mapping) else None
         if at is None or now - at > KEEP_DAYS * 86400:
             store.pop(key, None)
 
@@ -229,7 +210,6 @@ def tick(
     tell_them: bool = False,
     ledger_of: Callable[[str], Mapping] = _ledger,
     repo_of: Callable[[str], str] = _repo,
-    plan_of: Callable[[str], Plan] = plan_of,
     not_now: Callable[[LiveSession], str] = not_now,
     tell: Callable[[LiveSession, str], Any] = dflt_tell,
     store: MutableMapping[str, dict] | None = None,
@@ -243,66 +223,77 @@ def tick(
     ``told``, ``not told`` (without ``tell_them``) or ``later: <why>``.
 
     With ``tell_them`` a notice is recorded as given just before it is posted, and taken back
-    when the post is refused: a second tick never repeats one, and a refusal loses none.
+    when the post is refused: a second tick never repeats one, and a refusal loses none. One
+    that cannot be recorded is not posted, and one session's failure never stops the rest.
     """
     store = dflt_store() if store is None else store
     now = time.time() if now is None else now
-    waiting, due = [], []
-    plans: dict[str, str] = {}
+    waiting: list[dict] = []
+    due: list[dict] = []
     live = set()
 
-    def freed(url: str) -> str:
-        if url not in plans:
-            try:
-                plans[url] = _freed(plan_of(url))
-            except Exception:  # noqa: BLE001 -- the close is worth telling without its plan
-                plans[url] = ""
-        return plans[url]
+    def look(session: LiveSession, who: dict) -> None:
+        sid = session.session_id
+        doc = store.get(sid)
+        before, told = _noted(doc, "seen_open"), _noted(doc, "told")
+        still: dict[str, str] = {}  # seen open, and not known closed
+        said: dict[str, str] = {}  # told, and still in the ledger
+        closed = []
+        for url, line in _waits(session, ledger_of=ledger_of, repo_of=repo_of).items():
+            state = ref_state(url) or {}
+            what = state.get("state", "unknown")
+            if url in told:
+                said[url] = told[url]
+            if what == "open":
+                still[url] = before.get(url) or stamp(now)
+            elif what == "unknown" and url in before:
+                still[url] = before[url]
+            elif url in before and told.get(url) != state.get("closed_at", ""):
+                closed.append({"url": url, "line": line, **state})
+                continue
+            waiting.append({**who, "url": url, "state": what})
+        now_due, rest = closed[:MAX_REFS], closed[MAX_REFS:]
+
+        def keep(owed: Iterable[Mapping], given: Iterable[Mapping] = ()) -> None:
+            seen = {**still, **{r["url"]: before[r["url"]] for r in owed}}
+            done = {**said, **{r["url"]: r.get("closed_at", "") for r in given}}
+            if seen or done or sid in store:
+                store[sid] = {
+                    "v": VERSION,
+                    "at": stamp(now),
+                    "seen_open": seen,
+                    "told": done,
+                }
+
+        if not closed:
+            if tell_them:
+                keep(())
+            return
+        row = {**who, "refs": [r["url"] for r in now_due], "result": "not told"}
+        due.append(row)
+        if not tell_them:
+            return
+        row["result"] = "later: it could not be recorded"
+        if why := not_now(session):
+            keep(closed)
+            row["result"] = f"later: {why}"
+            return
+        keep(rest, now_due)
+        try:
+            tell(session, notice(now_due))
+        except Exception as exc:  # noqa: BLE001 -- refused: owed again
+            row["result"] = f"later: {exc}"
+            keep(closed)
+        else:
+            row["result"] = "told"
 
     for session in sessions:
         live.add(session.session_id)
         who = {"session": session.label, "session_id": session.session_id}
-        before = _seen_open(store.get(session.session_id))
-        after: dict[str, str] = {}
-        closed = []
-        for url, line in _waits(session, ledger_of=ledger_of, repo_of=repo_of).items():
-            state = ref_state(url)
-            if state is not None and state["state"] != "open" and url in before:
-                closed.append({"url": url, "line": line, **state})
-                continue
-            if state is not None and state["state"] == "open":
-                after[url] = before.get(url) or stamp(now)
-            elif state is None and url in before:
-                after[url] = before[url]
-            waiting.append(
-                {**who, "url": url, "state": (state or {}).get("state", "unknown")}
-            )
-        owed = {row["url"]: before[row["url"]] for row in closed}
-
-        def keep(seen: Mapping[str, str], *, sid: str = session.session_id) -> None:
-            if seen or sid in store:
-                store[sid] = {"v": VERSION, "at": stamp(now), "seen_open": dict(seen)}
-
-        if tell_them:
-            keep({**after, **owed})
-        if not closed:
-            continue
-        now_due, rest = closed[:MAX_REFS], closed[MAX_REFS:]
-        result = "not told"
-        if tell_them and (why := not_now(session)):
-            result = f"later: {why}"
-        elif tell_them:
-            keep({**after, **{row["url"]: owed[row["url"]] for row in rest}})
-            try:
-                tell(
-                    session,
-                    notice({**row, "freed": freed(row["url"])} for row in now_due),
-                )
-                result = "told"
-            except Exception as exc:  # noqa: BLE001 -- one session never stops the rest
-                keep({**after, **owed})
-                result = f"later: {exc}"
-        due.append({**who, "refs": [row["url"] for row in now_due], "result": result})
+        try:
+            look(session, who)
+        except Exception as exc:  # noqa: BLE001 -- one session never stops the rest
+            log_failure(f"after-close {session.label!r}: {exc!r}")
     if tell_them:
         _prune(store, live=live, now=now)
     return {"waiting": waiting, "due": due}

@@ -16,6 +16,7 @@ requests). :func:`refresh` asks only for repositories whose state is older than
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import shutil
@@ -193,7 +194,8 @@ def refresh(
     limit: int = DFLT_LIMIT,
 ) -> dict:
     """Ask again about the repositories whose state is older than ``every``, oldest first,
-    at most ``limit`` of them. One that cannot be listed keeps what the store had.
+    at most ``limit`` of them. One that cannot be listed keeps what the store had, and is
+    asked again after ``every`` too (``failed_at``), so it never takes the others' turns.
 
     Returns ``{"refreshed": [...], "failed": {repo: reason}, "fresh": n}``.
     """
@@ -204,9 +206,11 @@ def refresh(
     fresh = 0
     for key in sorted(set(repos)):
         try:
-            then = _when(store[key].get("fetched_at"))
+            doc = store[key]
         except KeyError:
-            then = None
+            doc = {}
+        asked = (_when(doc.get("fetched_at")), _when(doc.get("failed_at")))
+        then = max((t for t in asked if t is not None), default=None)
         if then is not None and now - then < every:
             fresh += 1
             continue
@@ -218,6 +222,10 @@ def refresh(
             items = fetch(owner, repo)
         except (ValueError, OSError, subprocess.SubprocessError) as exc:
             failed[key] = str(exc)
+            with contextlib.suppress(
+                KeyError
+            ):  # not a repository name: nowhere to note it
+                store[key] = {**store.get(key, {}), "failed_at": _stamp(now)}
             continue
         try:
             store[key] = {"fetched_at": _stamp(now), "items": dict(items)}

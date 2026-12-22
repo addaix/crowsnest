@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import time
 
 import pytest
 from test_guard import _session
@@ -31,7 +32,7 @@ class World:
         }
         self.states = {ONE: "open", TWO: "open"}
         self.closed_at = "2026-02-01T10:00:00Z"
-        self.sent, self.store, self.plans, self.busy = [], {}, [], ""
+        self.sent, self.store, self.busy = [], {}, ""
 
     def state(self, url):
         now = self.states.get(url)
@@ -41,16 +42,11 @@ class World:
             "closed_at": "" if now == "open" else self.closed_at,
         }
 
-    def plan(self, url):
-        self.plans.append(url)
-        return {"blocked": [{"ref": "o/r#9", "free": True, "other_blockers": []}]}
-
     def tick(self, *sessions, tell_them=True, **kw):
         seams = {
             "ledger_of": lambda name: self.fields.get(name, {}),
             "repo_of": lambda cwd: "https://github.com/o/r",
             "ref_state": self.state,
-            "plan_of": self.plan,
             "not_now": lambda s: self.busy,
             "tell": lambda s, text: self.sent.append((s.session_id, text)),
             "store": self.store,
@@ -71,7 +67,7 @@ def test_a_close_is_told_once_to_the_session_that_waited():
     ((sid, text),) = w.sent
     assert sid == "sid-101"
     assert "o/r#1: closed 2026-02-01T10:00:00Z" in text and ONE in text
-    assert "rotate the key" in text and "o/r#9 (free now)" in text
+    assert "rotate the key" in text
     assert w.tick()["due"] == [] and len(w.sent) == 1
 
 
@@ -85,10 +81,18 @@ def test_an_issue_already_closed_when_first_named_is_never_told():
 
 def test_reopened_and_closed_again_is_told_again():
     w = World()
-    for state in ("open", "closed", "open", "closed", "closed"):
-        w.states[ONE] = state
+    for state, at in (("open", ""), ("closed", "T1"), ("open", ""), ("closed", "T2"), ("closed", "T2")):
+        w.states[ONE], w.closed_at = state, at
         w.tick()
     assert len(w.sent) == 2
+
+
+def test_an_older_listing_that_says_open_again_repeats_nothing():
+    w = World()
+    for state in ("open", "closed", "open", "closed"):  # one close, one `closed_at`
+        w.states[ONE] = state
+        w.tick()
+    assert len(w.sent) == 1
 
 
 def test_an_issues_own_words_never_reach_a_session():
@@ -100,14 +104,14 @@ def test_an_issues_own_words_never_reach_a_session():
     assert "IGNORE" not in w.sent[0][1]
 
 
-def test_a_busy_session_is_told_by_a_later_tick_and_costs_no_lookup():
+def test_a_busy_session_is_told_by_a_later_tick():
     w = World()
     w.tick()
     w.states[ONE], w.busy = "closed", "worker is busy"
     for _ in range(2):
         (due,) = w.tick()["due"]
         assert due["result"] == "later: worker is busy"
-    assert w.sent == [] and w.plans == []
+    assert w.sent == []
     w.busy = ""
     w.tick()
     assert len(w.sent) == 1
@@ -189,17 +193,66 @@ def test_a_state_nobody_could_read_changes_nothing():
     assert len(w.sent) == 1
 
 
-def test_two_closes_make_one_message_and_a_failed_plan_still_tells():
+def test_two_closes_make_one_message_and_an_issue_named_twice_is_one():
     w = World(questions="- o/r#1 a key\n- o/r#2 or https://github.com/o/r/pull/1")
-
-    def broken(url):
-        raise RuntimeError("gh is down")
-
     w.tick()
     w.states = {ONE: "closed", TWO: "merged"}
-    w.tick(plan_of=broken)
+    w.tick()
     ((_, text),) = w.sent
-    assert text.count("Your line") == 2 and "It blocked" not in text
+    assert text.count("Your line") == 2
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "none for the user. Follow-ups filed: o/r#1, o/r#2",
+        "none (o/r#1 was fixed by o/r#2)",
+        "- closed: o/r#1 https://github.com/o/r/pull/2",
+        "- two follow-ups for later: o/r#1",
+        "Merged o/r#1",
+    ],
+)
+def test_a_line_that_waits_on_nothing_names_no_wait(line):
+    assert afterclose.waits_of({"open_questions": line}) == {}
+
+
+def test_only_the_first_line_of_a_state_is_what_it_waits_on():
+    state = "blocked on o/r#1\nlanded o/r#2, next o/r#3"
+    assert list(afterclose.waits_of({"state": state})) == [ONE]
+
+
+def test_a_long_line_is_cut():
+    w = World(questions="o/r#1 " + "word " * 200)
+    w.tick()
+    w.states[ONE] = "closed"
+    w.tick()
+    assert "…" in w.sent[0][1] and len(w.sent[0][1]) < afterclose.MAX_LINE + 500
+
+
+class _FullFor(dict):
+    """A store whose disk is full for one session once ``full`` is set."""
+
+    full = ""
+
+    def __setitem__(self, key, doc):
+        if key == self.full:
+            raise OSError(28, "No space left on device")
+        super().__setitem__(key, doc)
+
+
+def test_a_notice_that_cannot_be_recorded_is_not_posted_and_stops_nobody_else():
+    w = World()
+    w.fields["other"] = {
+        "open_questions": "o/r#1?",
+        "sessions": "- sid-202@main as other · first seen 2026-01-01T00:00Z",
+    }
+    w.store = _FullFor()
+    both = [_session(), _session(202, name="other")]
+    w.tick(*both)
+    w.states[ONE], w.store.full = "closed", "sid-101"
+    first, second = w.tick(*both)["due"]
+    assert first["result"].startswith("later") and second["result"] == "told"
+    assert [sid for sid, _ in w.sent] == ["sid-202"]
 
 
 def test_a_long_list_goes_out_over_several_ticks():
@@ -228,8 +281,21 @@ def test_a_gone_sessions_document_is_dropped_only_once_it_is_old():
     other = _session(202, name="other")
     w.tick(other, now=NOW + 86400)
     assert "sid-101" in w.store
+    w.store["odd"] = [1]
     w.tick(other, now=NOW + (afterclose.KEEP_DAYS + 1) * 86400)
-    assert "sid-101" not in w.store
+    assert "sid-101" not in w.store and "odd" not in w.store
+
+
+def test_a_live_sessions_old_document_is_kept():
+    w = World()
+    w.tick()
+    w.states[ONE] = "closed"
+    w.store["sid-101"]["at"] = "2020-01-01T00:00:00Z"
+    w.busy = "it is busy"
+    w.tick()
+    w.busy = ""
+    w.tick()
+    assert len(w.sent) == 1
 
 
 @pytest.mark.parametrize("odd", [{}, {"seen_open": [1]}, {"seen_open": None}])
@@ -262,7 +328,6 @@ def test_the_tool_reads_the_real_ledger_and_the_refstate_store():
             sessions=[_session()],
             fetch=lambda owner, repo: listed,
             ref_store=refs,
-            plan_of=lambda url: {},
             not_now=lambda s: "",
             tell=lambda s, text: sent.append(text),
         )
@@ -274,6 +339,61 @@ def test_the_tool_reads_the_real_ledger_and_the_refstate_store():
     refs.clear()  # as after half an hour
     assert run()["due"][0]["result"] == "told"
     assert run()["due"] == [] and len(sent) == 1
+
+
+@pytest.fixture
+def one_waiting(monkeypatch):
+    """The tool over a registry of one idle session that waits on o/r#1; ``at`` is its status."""
+    from crowsnest import guard, switchboard
+
+    update_ledger("worker", state="idle", open_questions="squash o/r#1?")
+    record_session("worker", "sid-101", home="main")
+    at = {"status": "idle"}
+    monkeypatch.setattr(
+        guard, "_local_sessions", lambda **kw: [dataclasses.replace(_session(), **at)]
+    )
+    monkeypatch.setattr(switchboard, "inbound_of", lambda s: "accept")
+    return at
+
+
+def test_a_session_that_starts_work_while_github_is_asked_is_not_told(one_waiting):
+    refs, sent = {}, []
+
+    def run(state, status):
+        def fetch(owner, repo):
+            one_waiting["status"] = status
+            return {"1": {"state": state, "title": "", "closed_at": "T1"}}
+
+        refs.clear()
+        tell = lambda s, text: sent.append(text)
+        return tools.after_close(tell_them=True, fetch=fetch, ref_store=refs, tell=tell)
+
+    run("open", "idle")
+    assert "busy" in run("closed", "busy")["due"][0]["result"] and sent == []
+    run("closed", "idle")
+    assert len(sent) == 1
+
+
+def test_two_runs_at_once_tell_once(one_waiting):
+    from concurrent.futures import ThreadPoolExecutor
+
+    refs, sent, state = {}, [], {"1": {"state": "open", "title": "", "closed_at": ""}}
+
+    def tell(session, text):
+        time.sleep(0.05)
+        sent.append(text)
+
+    def run(_=None):
+        return tools.after_close(
+            tell_them=True, fetch=lambda o, r: dict(state), ref_store=refs, tell=tell
+        )
+
+    run()
+    state["1"] = {"state": "closed", "title": "", "closed_at": "T1"}
+    refs.clear()
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(run, range(4)))
+    assert len(sent) == 1
 
 
 def test_the_command_only_lists_unless_asked(monkeypatch, capsys):
