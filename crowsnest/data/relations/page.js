@@ -84,6 +84,8 @@
   var WORD = CFG.approvals || null; /* the one word for the place where a message waits for a yes */
   var APPROVALS_ON = !!(CFG.console && WORD && typeof cnHttpStore !== 'undefined'); /* the store's script declares it; without one the page has no such place */
   var ANSWERS = CFG.answers || null; /* null: the page was made without the person's questions */
+  var MACHINES = CFG.machines || []; /* the other machines whose inboxes are on this page; with none it says nothing of machines */
+  function onMachine(name) { return MACHINES.length && name ? el('span', { class: 'row-machine', text: 'on ' + name }) : null; }
   var expanded = new Set();
   function readHash() {
     /* A link to the approvals as it has always been written: #approvals, or #approvals/<id> for one of them. */
@@ -251,7 +253,7 @@
       body.appendChild(el('p', { class: 'said' + (d.whole ? ' whole' : '') }, [d.said_at ? el('time', { text: clock(d.said_at) + ' · ' + age(d.said_at) + ' ' }) : null, linked(d.whole || plainAsk(n))]));
     }
     var facts = [];
-    if (n.type === 'session') { if (d.model) facts.push(d.model); if (d.status) facts.push(d.status + (d.since ? ' since ' + clock(d.since) : '')); }
+    if (n.type === 'session') { if (d.model) facts.push(d.model); if (d.status) facts.push(d.status + (d.since ? ' since ' + clock(d.since) : '')); if (MACHINES.length && d.machine) facts.push('on ' + d.machine); }
     if (d.path) facts.push(d.path);
     if (d.state && n.type !== 'session') facts.push(d.state);
     if (facts.length) body.appendChild(el('p', { class: 'facts', text: facts.join(' · ') }));
@@ -710,7 +712,7 @@
     var d = n.data, c = cls(n), where = placeOf(n.id);
     return el('button', { class: 'row ' + c, type: 'button', on: { click: function () { select(n.id); } } }, [
       el('span', { class: 'row-say', text: rowAsk(n) || says(n) }),
-      el('span', { class: 'row-meta' }, [el('time', { text: clock(d.said_at || d.since) }), el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null])]);
+      el('span', { class: 'row-meta' }, [el('time', { text: clock(d.said_at || d.since) }), el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null, onMachine(d.machine)])]);
   }
   function listOf(title, nodes, open, cap) {
     if (!nodes.length) return null;
@@ -999,7 +1001,8 @@
         ? 'Ask from the Claude Code session "' + d.label + '"' + (d.said_at || d.since ? ' (' + (d.said_at || d.since) + ')' : '') + ': "' + short(plainAsk(it.node) || CLASS_WORDS.needs) + '"'
         : 'Answer from the Claude Code session "' + (a.by || a.who) + '"' + (a.answered ? ' (' + a.answered + ')' : '') + ' to the question: "' + short(a.q) + '"'];
       if (urlOf(item)) lines.push('Session: ' + urlOf(item));
-      if (LCFG.reference) lines.push('Full text: ' + LCFG.reference + ' ' + item);
+      var on = it.kind === 'ask' ? d.machine : a.machine, away = on && on !== CFG.machine; /* the command reads the record of the machine it runs on */
+      if (LCFG.reference) lines.push('Full text' + (away ? ', on ' + on : '') + ': ' + LCFG.reference + ' ' + item);
       return lines.join('\n');
     }
     /* Several at once go through the same door as one: one change, one message, one Undo (the key too). */
@@ -1166,7 +1169,7 @@
     return item(askItem(n), el('button', { class: 'row ask', type: 'button', on: { click: function () { select(n.id); } } }, [
       el('span', { class: 'row-kind' }, [el('b', { text: cls(n) === 'needs' ? (KIND[d.why] || KIND.question) : says(n) }), el('time', { text: clock(d.said_at || d.since) })]),
       el('span', { class: 'row-say', text: rowAsk(n) || CLASS_WORDS.needs }),
-      el('span', { class: 'row-meta' }, [el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null])]), cls(n) === 'needs' ? 'ask' : 'session');
+      el('span', { class: 'row-meta' }, [el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null, onMachine(d.machine)])]), cls(n) === 'needs' ? 'ask' : 'session');
   }
   var INLINE = /\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g;
   function inline(text, into) { /* bold, code, links: built as nodes, never as markup */
@@ -1217,7 +1220,7 @@
     var row = el('details', { class: 'ans' + (a.state === 'unanswered' ? ' none' : ''), 'data-at': ANSWERS ? String(ANSWERS.rows.indexOf(a)) : null }, [el('summary', {}, [el('span', { class: 'ans-text' }, [
       el('span', { class: 'ans-q' }, [turn, el('b', { text: 'You asked: ' }), plain(a.q)]),
       el('span', { class: 'ans-a', text: said }),
-      el('span', { class: 'row-meta' }, [el('b', { text: a.who }), where ? el('span', { class: 'row-place', text: label(where) }) : null, el('time', { text: clock(a.answered || a.asked) }), how ? el('span', { text: how }) : null])])])]);
+      el('span', { class: 'row-meta' }, [el('b', { text: a.who }), where ? el('span', { class: 'row-place', text: label(where) }) : null, onMachine(a.machine), el('time', { text: clock(a.answered || a.asked) }), how ? el('span', { text: how }) : null])])])]);
     row.appendChild(a.state === 'unanswered' ? el('div', { class: 'ans-full' }, [el('p', { text: 'No session has answered this yet.' })]) : prose(a.a));
     var links = el('p', { class: 'ans-links' });
     if (a.cut) links.appendChild(el('span', { text: 'This is its beginning; the rest is in the session.' }));
@@ -1241,6 +1244,17 @@
   }
   function placeOfBox(box) { return !!(LAB && LAB.isView(box)); } /* a label's own list, as against a lane of the inbox */
   function head(title, count, word) { return el('h2', {}, [title, el('span', { class: 'count', text: count + (word ? ' ' + word : '') })]); }
+  function quietMachines() { /* one line per machine not heard from in time, or whose inbox could not be read: its rows stay, and say how old they are */
+    var said = MACHINES.map(function (m) {
+      var who = m.name || 'The other machines';
+      if (m.error) return who + ': ' + m.error + ', so what waits on you there is not here.'; /* no name: the folder, or the files past the cap */
+      var mins = (new Date() - new Date(m.as_of)) / 60000;
+      if (mins <= -m.late_after) return who + ' has a clock that is ahead: what it shows here may be older than it says.';
+      return mins >= m.late_after ? who + ' was last heard from ' + age(m.as_of) + ': what it shows here is from then.' : '';
+    }).filter(Boolean);
+    if (!said.length) return null;
+    return el('div', { class: 'late', id: 'late', role: 'note' }, said.map(function (text) { return el('p', { text: text }); }));
+  }
   function asksLane(list, cap, pick) {
     var box = el('section', { class: 'reg lane', id: 'asks' }, [list.length ? pick.head(head('Asks', list.length)) : head('Asks', 0)]);
     if (!list.length) { box.appendChild(el('p', { class: 'calm', text: 'No session waits on you.' })); return box; }
@@ -1465,6 +1479,8 @@
     fades();
     into.textContent = '';
     if (LAB) into.appendChild(LAB.notice); /* labels that could not be sent, if any */
+    var late = quietMachines();
+    if (late) into.appendChild(late);
     if (LAB && LAB.isView(S.box)) { into.appendChild(keptLane(S.box)); picking(at); return; }
     var short = S.box === 'all', whole = (PICK && PICK.whole) || {}, askCap = short && !whole.asks ? 3 : Infinity, answerCap = short && !whole.answers ? 2 : Infinity;
     if (S.box === 'answers') mine = [];
@@ -1859,11 +1875,11 @@
     var out = [];
     SESSIONS.forEach(function (n) {
       var d = n.data, place = placeOf(n.id), where = place ? label(place) : '', needs = cls(n) === 'needs', ask = rowAsk(n);
-      out.push(rec(needs ? 'ask' : 'session', n.id, needs && ask ? ask : d.label, d.label + ' ' + where, d.whole || plainAsk(n), d.said_at || d.since, needs, function () { goNode(n.id); },
+      out.push(rec(needs ? 'ask' : 'session', n.id, needs && ask ? ask : d.label, d.label + ' ' + where + (MACHINES.length && d.machine ? ' ' + d.machine : ''), d.whole || plainAsk(n), d.said_at || d.since, needs, function () { goNode(n.id); },
         needs ? d.label + (where ? ' · ' + where : '') : says(n) + (where ? ' · ' + where : ''), [n.id.replace(/^session:/, '')])); /* a session's name is its title: not said twice */
     });
     (ANSWERS ? ANSWERS.rows : []).forEach(function (a) {
-      out.push(rec('answer', a.id || a.q, plain(a.q), a.who, (a.gist || '') + ' ' + (a.a || ''), a.answered || a.asked, true, function () { goAnswer(a); }, a.who || '', a.id ? [a.id] : []));
+      out.push(rec('answer', a.id || a.q, plain(a.q), a.who + (a.machine ? ' ' + a.machine : ''), (a.gist || '') + ' ' + (a.a || ''), a.answered || a.asked, true, function () { goAnswer(a); }, a.who || '', a.id ? [a.id] : []));
     });
     DOC.nodes.forEach(function (n) {
       var d = n.data;
