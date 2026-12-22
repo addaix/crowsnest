@@ -87,6 +87,7 @@ crowsnest ledger <s> --link         its page on the [ledgers] mirror; --push sen
 crowsnest handoff --out FILE       the page a fresh watcher starts from: asks, sessions and their briefs, the watch filter
 crowsnest hook <event>             called by your Stop and Notification hooks; reads their JSON on stdin
 crowsnest digest [--cards]         what you have to do, as Markdown: one card per open issue, with every session waiting on it
+crowsnest day [--since 24h]       what your sessions did since a time, on every machine that sends its ledgers here
 crowsnest tell <session> --text T  message a live session through its inbox (--expects-reply: you wait on its answer)
 crowsnest spawn <name> --cwd <dir> start a named session in <dir>, and wait for it to show up
                                    (--profile NAME: on another account; --binary PATH: another claude)
@@ -150,6 +151,10 @@ To be reported well, a session writes the ledger's `open questions` field, or sa
 ## The digest: what you have to do
 
 `crowsnest digest` is the same triage turned into a to-do list, as Markdown: the sessions that need you, regrouped by what they ask. First the ones blocked on an open prompt; then one card per open issue or pull request their asks name, with every session waiting on it, so ten sessions asking about one issue are one card; then asks that name no open issue; and, folded, the rows that ask for nothing or whose issues are all closed. `--finished` adds the reaper's close line for the finished sessions (slower: it reads git). `--out PATH` writes the file for you to publish.
+
+`crowsnest day` looks back instead: what the sessions that wrote their ledger since a time (`today`, `24h`, an ISO time, on this machine's clock when it names no zone; `--until` ends it) shipped, left open and decided, one page for all of them. On a machine that receives other machines' ledgers, set `[ledgers] mirrors` to the folder that holds them (or pass `--mirrors DIR`) and they are read too; a machine that has not sent its ledgers lately is named as such. `--github` adds your pull requests that were merged and the issues you opened, `--json` gives the records, `--out PATH` writes the page. What a session shipped is the lines of its ledger that start with `closed:` or `noissue:` and name an issue, a pull request or a URL (`closed: owner/repo#4 <url>`); `partial:` is listed apart, and `needs-check:` and `needs-deploy:` are what it left for somebody else.
+
+**Two limits, both said on the page.** A ledger's lines carry no date, so a session whose ledger covers more than the window is marked †: some of its lines may be older or newer. And a ledger is dated by its last writing only, so for a window that is over, a session that has written again since is listed when a time inside its ledger falls in the window, and otherwise named as one that may have worked then.
 
 Whether an issue is open comes from the store `crowsnest publish --refs` fills, so the digest itself never fetches; `--refresh` asks GitHub first about the repositories the asks name, one listing each. An issue whose state is unknown counts as open and says so.
 

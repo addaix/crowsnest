@@ -869,6 +869,35 @@ def _ledgers_for(labels, ledger_dir: str | Path | None) -> dict:
     return {label: _ledger_page(label, ledger_dir) for label in labels if label}
 
 
+def day(
+    since: str = "today",
+    *,
+    until: str = "",
+    mirrors: str | Path | None = None,
+    github: bool = False,
+    config: str | Path | None = None,
+    ledger_dir: str | Path | None = None,
+    sources: Mapping[str, Callable[..., Any]] | None = None,
+) -> dict:
+    """What every session did in a window (:mod:`crowsnest.day`, #186): ``{"found",
+    "markdown"}``. ``mirrors`` (default ``[ledgers] mirrors``) is the folder other machines'
+    ledgers arrive in; ``github`` also asks ``gh`` for what was merged and opened.
+    ``sources`` replaces them all: names to ``(window) -> records``."""
+    from crowsnest import day as _day
+    from crowsnest.config import ledger_settings
+
+    window = _day.Window.of(since, until=until)
+    if sources is None:
+        where = _configured_ledgers(ledger_dir, config=config)
+        sources = {"ledgers": _day.from_ledgers(where)}
+        if mirrors := mirrors or ledger_settings(path=config).mirrors:
+            sources["mirrors"] = _day.from_mirrors(mirrors)
+        if github:
+            sources["github"] = _day.from_github()
+    found = _day.collect(window, sources=sources)
+    return {"found": found, "markdown": _day.render(found)}
+
+
 def _configured_ledgers(
     ledger_dir: str | Path | None, *, config: str | Path | None = None
 ):

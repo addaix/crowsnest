@@ -167,3 +167,16 @@ detail. Where the credential is, and what it is, is not.
 
 **A thing you cannot do yourself is not a note, it is a handoff.** If it needs a human and
 it is not written down anywhere but your ledger, it exists only as long as you do.
+
+### What landed, one line each (in the notes, below the first `##`)
+
+`crowsnest day` reads these from every ledger, so write one as each thing lands, at the
+start of a line, naming the issue, the pull request or its URL:
+
+```
+closed: owner/repo#4 https://github.com/owner/repo/pull/9
+noissue: https://github.com/owner/repo/pull/10
+partial: owner/repo#6 https://github.com/owner/repo/pull/11 (left: the Windows half)
+needs-check: watch the first scheduled run
+needs-deploy: owner/app 1.4.0
+```

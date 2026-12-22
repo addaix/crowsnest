@@ -80,6 +80,7 @@ __all__ = [
     "ledger_path",
     "list_ledgers",
     "read_ledger",
+    "read_ledger_file",
     "record_session",
     "safe_name",
     "session_entries",
@@ -305,7 +306,14 @@ def read_ledger(name: str, *, ledger_dir: str | Path | None = None) -> dict:
     never has to test for a key. ``free`` is the part below the first heading, and
     ``text`` is the file exactly as it is on disk.
     """
-    path = ledger_path(name, ledger_dir=ledger_dir)
+    return read_ledger_file(ledger_path(name, ledger_dir=ledger_dir), name=name)
+
+
+def read_ledger_file(path: str | Path, *, name: str | None = None) -> dict:
+    """:func:`read_ledger` for a file already found: this very path is read, whatever it is
+    called. ``name`` defaults to its stem."""
+    path = Path(path)
+    name = path.stem if name is None else name
     try:
         # `errors="replace"`, not strict: a ledger is a file a human edits, and one byte
         # that is not UTF-8 in one of two hundred of them must not raise out of a reader
