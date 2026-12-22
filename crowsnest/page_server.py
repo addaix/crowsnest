@@ -19,7 +19,9 @@ Two layouts, one per generation:
 
 The store is plain JSON files at ``<store>/<collection>/<id>.json`` (the Mac's courier
 rsyncs the same tree both ways). The page may only write what the reader does:
-``attention`` by id (PUT, rewritten in place) and ``intents`` by append (POST); ``live``
+``attention`` by id (PUT, rewritten in place, and only over the ``version`` it read when
+it says so with ``If-Match``: a check that holds between the requests of one server
+process, so run one) and ``intents`` by append (POST); ``live``
 and ``console`` are written only by the courier. The protocol is
 :class:`crowsnest.report.ConsoleStore`.
 
@@ -51,13 +53,14 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 (True, False)
 """
 
+import hashlib
 import html
 import json
 import os
 import re
 import secrets
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 DFLT_ROOT = Path.home() / ".local" / "share" / "crowsnest_page"
@@ -71,6 +74,12 @@ WEB_POST = frozenset({"intents"})  # the reader's requests, appended and never r
 ID_RE = re.compile(r"^(?!\.\.?$)[A-Za-z0-9_.:@+-]{1,200}$")
 MAX_BODY_BYTES = 64 * 1024
 MAX_DOCS_PER_COLLECTION = 5000
+#: How long a document that only says "no label any more" is kept when the store is full. A
+#: machine that has not read the store for longer keeps the label it knew, so: a season.
+SPENT_AFTER = timedelta(days=90)
+#: Where a read says the document's version. Not ``ETag``: a proxy that compresses the
+#: answer rewrites that one, and the next ``If-Match`` would never hold.
+VERSION_HEADER = "x-doc-version"
 RELATIONS_NAME = "relations.html"
 
 # The page changes every minute and is private: never cache it anywhere. Caddy's and
@@ -220,6 +229,44 @@ def _read_doc(path: Path):
     return data if isinstance(data, dict) else None
 
 
+def _version(path: Path) -> str:
+    """What identifies the document in ``path`` as it is now; ``""`` when there is none."""
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()[:20]
+    except OSError:
+        return ""
+
+
+def _is_spent(data: dict | None, *, before: datetime) -> bool:
+    """Whether a document holds nothing any more: made by the page for an item's labels
+    alone (stamped with the oldest time there is), and its labels all taken off before
+    ``before``.
+
+    >>> doc = {"id": "k", "updated_at": "1970-01-01T00:00:00.000Z",
+    ...        "ext": {"labels": {"ids": [], "at": "2026-01-01T00:00:00.000Z"}}}
+    >>> now = datetime(2026, 2, 1, tzinfo=timezone.utc)
+    >>> _is_spent(doc, before=now), _is_spent({**doc, "state": "done"}, before=now)
+    (True, False)
+    >>> _is_spent({**doc, "ext": {"labels": {"ids": ["saved"], "at": "2026-01-01T00:00:00Z"}}}, before=now)
+    False
+    """
+    if not data or set(data) - {"id", "updated_at", "ext"}:
+        return False
+    ext = data.get("ext")
+    if not str(data.get("updated_at") or "").startswith("1970-01-01"):
+        return False
+    labels = (
+        ext.get("labels") if isinstance(ext, dict) and set(ext) == {"labels"} else None
+    )
+    if not isinstance(labels, dict) or labels.get("ids") != []:
+        return False
+    try:
+        at = datetime.fromisoformat(str(labels.get("at")).replace("Z", "+00:00"))
+        return at < before
+    except (TypeError, ValueError):  # no time, or one with no zone: it cannot be dated
+        return False
+
+
 def mk_app(
     *,
     root: str | os.PathLike | None = None,
@@ -264,7 +311,7 @@ def mk_app(
         that courier's ``[courier] mark_destination``: a mark made for it counts nowhere
         else (#510). Empty: made for none, as before.
     """
-    from fastapi import Depends, FastAPI, HTTPException, Request
+    from fastapi import Depends, FastAPI, HTTPException, Request, Response
     from fastapi.responses import FileResponse, HTMLResponse
 
     hosts_arg, page_arg, store_arg, sessions_arg = hosts, page, store, sessions
@@ -376,10 +423,39 @@ def mk_app(
             raise HTTPException(400, "body must be a JSON object")
         return data
 
+    def _drop_spent(folder: Path) -> int:
+        """Remove the documents that hold nothing any more (:func:`_is_spent`); how many."""
+        before = datetime.now(timezone.utc) - SPENT_AFTER
+        spent = [
+            p for p in folder.glob("*.json") if _is_spent(_read_doc(p), before=before)
+        ]
+        for p in spent:
+            p.unlink(missing_ok=True)
+        return len(spent)
+
+    def _check_unchanged(path: Path, request: Request) -> None:
+        """412 when the document is not the one the writer read (``If-Match``), or is there
+        though the writer found none (``If-None-Match: *``). Called with nothing awaited
+        before the write, so no other request of this process comes in between."""
+        wanted = request.headers.get("if-match")
+        now = _version(path)
+        if wanted is not None and wanted.strip() != "*":
+            tags = {t.strip().removeprefix("W/").strip('"') for t in wanted.split(",")}
+            if now not in tags - {""}:
+                raise HTTPException(412, "the document changed since it was read")
+        elif wanted is not None and not now:
+            raise HTTPException(412, "there is no such document")
+        if request.headers.get("if-none-match", "").strip() != "*":
+            return
+        if _read_doc(path) is not None:  # an unreadable file reads as none (404)
+            raise HTTPException(412, "the document is there already")
+
     def _write_doc(path: Path, data: dict, *, new: bool) -> None:
         """Write atomically (tmp + replace), refusing a new file past the collection cap."""
         if new or not path.exists():
             count = sum(1 for _ in path.parent.glob("*.json"))
+            if count >= max_docs_per_collection and path.parent.name in WEB_PUT:
+                count -= _drop_spent(path.parent)
             if count >= max_docs_per_collection:
                 raise HTTPException(507, "collection is full")
         tmp = path.with_name(f".{path.name}.{secrets.token_hex(4)}.tmp")
@@ -398,10 +474,15 @@ def mk_app(
                 docs.append({"id": path.stem, "data": data})
         return {"docs": docs}
 
-    def _get_doc(c: str, doc_id: str, *, host: str | None = None) -> dict:
-        data = _read_doc(_doc_path(c, doc_id, host=host))
+    def _get_doc(
+        c: str, doc_id: str, response: Response, *, host: str | None = None
+    ) -> dict:
+        path = _doc_path(c, doc_id, host=host)
+        version = _version(path)  # before the read: a write in between fails the match
+        data = _read_doc(path)
         if data is None:
             raise HTTPException(404, "no such document")
+        response.headers[VERSION_HEADER] = version
         return {"id": doc_id, "data": data}
 
     async def _put_doc(
@@ -410,7 +491,9 @@ def mk_app(
         if c in COLLECTIONS and c not in WEB_PUT:  # refuse before touching the store
             raise HTTPException(403, "the page may not write here")
         path = _doc_path(c, doc_id, host=host)
-        _write_doc(path, await _json_object_body(request), new=False)
+        body = await _json_object_body(request)
+        _check_unchanged(path, request)
+        _write_doc(path, body, new=False)
         return {"id": doc_id}
 
     async def _post_doc(c: str, request: Request, *, host: str | None = None) -> dict:
@@ -516,8 +599,8 @@ def mk_app(
         return _list_docs(c)
 
     @app.get("/docs/{c}/{doc_id}")
-    def get_doc(c: str, doc_id: str) -> dict:
-        return _get_doc(c, doc_id)
+    def get_doc(c: str, doc_id: str, response: Response) -> dict:
+        return _get_doc(c, doc_id, response)
 
     @app.put("/docs/{c}/{doc_id}")
     async def put_doc(c: str, doc_id: str, request: Request) -> dict:
@@ -545,8 +628,8 @@ def mk_app(
         return _list_docs(c, host=host)
 
     @app.get("/hosts/{host}/docs/{c}/{doc_id}")
-    def host_get_doc(host: str, c: str, doc_id: str) -> dict:
-        return _get_doc(c, doc_id, host=host)
+    def host_get_doc(host: str, c: str, doc_id: str, response: Response) -> dict:
+        return _get_doc(c, doc_id, response, host=host)
 
     @app.put("/hosts/{host}/docs/{c}/{doc_id}")
     async def host_put_doc(host: str, c: str, doc_id: str, request: Request) -> dict:

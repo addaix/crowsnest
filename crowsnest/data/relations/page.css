@@ -200,6 +200,9 @@ body[data-lens="inbox"] .boxes:not([hidden])~.sentence{display:none}
 .sheet-head{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;padding-top:.5rem}
 .sheet-head h3{margin:0;font-family:var(--serif);font-weight:600;font-size:1.25rem;overflow-wrap:anywhere}
 .said{margin:.5rem 0;font-size:1rem}
+.said.whole{white-space:pre-wrap;overflow-wrap:anywhere}
+.said.todo{font-weight:600}
+.said .gen-tag{margin-left:.5rem;font-size:.75rem;font-weight:400;color:var(--ink-soft)}
 .said time{font-family:var(--mono);font-size:.75rem;color:var(--ink-soft)}
 .facts{margin:.3rem 0;font-family:var(--mono);font-size:.75rem;color:var(--ink-soft);overflow-wrap:anywhere}
 .acts{display:flex;gap:.5rem;flex-wrap:wrap;margin:.6rem 0}
