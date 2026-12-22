@@ -1660,6 +1660,37 @@ def event_log_settings(*, path: str | Path | None = None) -> EventLogSettings:
     return _typed_table(path, EVENT_LOG_KEY, EventLogSettings)
 
 
+#: The config file's table for the push when a session waits (:mod:`crowsnest.waitpush`).
+WAIT_PUSH_KEY = "wait_push"
+
+
+@dataclass(frozen=True)
+class WaitPushSettings:
+    """The ``[wait_push]`` table: push when a session starts waiting for its person (#650).
+
+    Off by default. ``notify`` is where to (an ntfy URL or ``keychain:SERVICE``); empty,
+    the ``[guard] notify`` one.
+
+    >>> WaitPushSettings()
+    WaitPushSettings(enabled=False, notify='')
+    """
+
+    enabled: bool = False
+    notify: str = ""
+
+
+def wait_push_settings(*, path: str | Path | None = None) -> WaitPushSettings:
+    """The config file's ``[wait_push]`` table, or the defaults (off).
+
+    .. code-block:: toml
+
+        [wait_push]
+        enabled = true
+        notify = "https://ntfy.sh/<topic>"  # default: the [guard] notify one
+    """
+    return _typed_table(path, WAIT_PUSH_KEY, WaitPushSettings)
+
+
 #: The config file's table for claims on GitHub (:mod:`crowsnest.ghclaims`).
 GH_CLAIMS_KEY = "gh_claims"
 

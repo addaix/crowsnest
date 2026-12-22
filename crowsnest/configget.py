@@ -46,6 +46,7 @@ SECTIONS: dict[str, Callable[..., Any]] = {
     _config.PACE_KEY: _config.pace_settings,
     _config.CONFLICT_WARN_KEY: _config.conflict_warn_settings,
     _config.EVENT_LOG_KEY: _config.event_log_settings,
+    _config.WAIT_PUSH_KEY: _config.wait_push_settings,
     _config.GH_CLAIMS_KEY: _config.gh_claims_settings,
     _config.DISPATCH_OVERLAP_KEY: _config.dispatch_overlap_settings,
     _config.DEPENDS_ON_KEY: _config.depends_on_settings,

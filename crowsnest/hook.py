@@ -22,7 +22,8 @@ the transcript tail. It writes nothing a human or the session would have had to 
 about: :mod:`crowsnest.ledger` says why. A stop whose final message asks the person for
 something (read as a ledger's "for <person>" sections are,
 :func:`crowsnest.triage.asks_in`) adds a second line, ``ask``, so a watcher that only
-listens for loud kinds still hears it (#141).
+listens for loud kinds still hears it (#141). With ``[wait_push]`` on, a notification that
+a session waits for its person is also pushed to their phone (:mod:`crowsnest.waitpush`).
 
 **It runs inside somebody else's session, so it may not fail and may not be slow.** Every
 error is swallowed into one line in ``<data dir>/hook.log`` and reported in the returned
@@ -69,6 +70,8 @@ that is missing one must still produce an event:
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import time
@@ -78,7 +81,7 @@ from pathlib import Path
 from crowsnest.activity import Activity, read_activity
 from crowsnest.ledger import record_session, stamped, update_ledger
 from crowsnest.paths import data_dir
-from crowsnest.registry import claude_home, live_sessions
+from crowsnest.registry import LiveSession, claude_home, live_sessions
 
 __all__ = [
     "DETAIL_LIMIT",
@@ -238,6 +241,18 @@ log_failure = _log
 # The event
 
 
+def _registered(session_id: str, *, home: str | Path | None = None) -> LiveSession | None:
+    """The session as the registry has it now, or ``None``: unknown, or unreadable."""
+    if session_id:
+        try:
+            for session in live_sessions(home=home):
+                if session.session_id == session_id:
+                    return session
+        except Exception as exc:  # noqa: BLE001 -- an unreadable registry is not fatal here
+            _log(f"registry: {exc!r}")
+    return None
+
+
 def _identify(
     session_id: str, cwd: str, *, home: str | Path | None = None
 ) -> tuple[str, str]:
@@ -247,14 +262,53 @@ def _identify(
     payload does not carry it. Listing it is a directory of small files -- cheaper than
     the transcript read that follows.
     """
-    if session_id:
-        try:
-            for session in live_sessions(home=home):
-                if session.session_id == session_id:
-                    return session.label, session.project
-        except Exception as exc:  # noqa: BLE001 -- an unreadable registry is not fatal here
-            _log(f"registry: {exc!r}")
+    session = _registered(session_id, home=home)
+    if session is not None:
+        return session.label, session.project
     return session_id[:8], (Path(cwd).name if cwd else "")
+
+
+def _push_wait(
+    record: dict, *, home: str | Path | None, config: str | Path | None
+) -> str:
+    """Tell the person's phone that this session waits for them (``[wait_push]``, off by
+    default): what :func:`crowsnest.waitpush.push_wait` answers, ``""`` when it is off."""
+    from crowsnest.waitpush import asks, push_wait
+
+    if not asks(record["notification_type"]):
+        return ""
+    try:
+        from crowsnest.config import guard_settings, wait_push_settings
+
+        settings = wait_push_settings(path=config)
+        if not settings.enabled:
+            return ""
+        from crowsnest import guard
+
+        url = guard.notify_url(settings.notify or guard_settings(path=config).notify)
+        session = _registered(record["session_id"], home=home)
+        if not url or session is None:
+            _log(
+                f"wait push: {'the session is not registered' if url else 'no notify URL'}"
+            )
+            return "failed"
+        said = io.StringIO()  # a hook prints nothing: what beaconry says goes to the log
+        with contextlib.redirect_stderr(said):
+            done = push_wait(
+                session,
+                record["notification_type"],
+                push=lambda title, body, link: guard.notify(
+                    url, title, body, click=link, priority="high"
+                ),
+            )
+        if said.getvalue().strip():
+            _log(f"wait push: {_one_line(said.getvalue())}")
+        if done == "failed":
+            _log("wait push: the push failed")
+        return done
+    except Exception as exc:  # noqa: BLE001 -- the event line already landed
+        _log(f"wait push: {exc!r}")
+        return "failed"
 
 
 def _activity(kind: str, payload: dict, session_id: str) -> Activity:
@@ -381,6 +435,7 @@ def handle(
     home: str | Path | None = None,
     ledger_dir: str | Path | None = None,
     events_path: str | Path | None = None,
+    config: str | Path | None = None,
 ) -> dict:
     """Record one hook event: an event line always, a ledger update on ``stop``.
 
@@ -389,7 +444,8 @@ def handle(
     stdin -- see the module docstring for which of its fields are read.
 
     Returns a JSON-able dict: ``ok``, the ``record`` written, the ``events`` file it went
-    to, and the ``ledger`` path when one was updated. **Never raises**: a failure comes
+    to, the ``ledger`` path when one was updated, and ``wait_push``, what came of the push
+    a notification asked for (``""``: none, the default, :mod:`crowsnest.waitpush`). **Never raises**: a failure comes
     back as ``ok=False`` with the reason, and is also one line in the hook log.
     """
     if os.environ.get(QUIET_ENV_VAR) == "1":
@@ -430,6 +486,9 @@ def handle(
                 },
                 events_path=events_path,
             )
+        pushed = ""
+        if kind == "notification":
+            pushed = _push_wait(record, home=home, config=config)
         ledger = ""
         if kind == "stop" and name:
             ledger = _write_ledger(name, record, activity, ledger_dir=ledger_dir)
@@ -443,6 +502,7 @@ def handle(
             "events": str(written),
             "ledger": ledger,
             "asks": len(asks),
+            "wait_push": pushed,
         }
     except Exception as exc:  # noqa: BLE001 -- a broken crowsnest may not break a session
         _log(f"{event!r}: {exc!r}")

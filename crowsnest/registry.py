@@ -243,6 +243,10 @@ class LiveSession:
     #: ``linux:<boot id>:pid:[<namespace>]``), so a transport can tell this host's
     #: sessions from a synced copy of another's.
     pid_domain: str = ""
+    #: Where the name comes from (``nameSource``): ``user``, or ``derived`` from the folder.
+    #: Any other, and ``''`` (an older Claude Code), may be a title made from the
+    #: conversation.
+    name_source: str = ""
 
     @property
     def session_url(self) -> str:
@@ -262,6 +266,22 @@ class LiveSession:
     def label(self) -> str:
         """The name the user gave the session, else the head of its id."""
         return self.name or self.session_id[:8]
+
+    @property
+    def public_label(self) -> str:
+        """The label for words that leave the machine: the name only when a person gave it
+        or it comes from the folder, else the project and the head of the id. Claude Code
+        titles an unnamed session from what was asked in it; a title the person asked for
+        with a bare ``/rename`` is recorded as theirs and cannot be told apart.
+
+        >>> s = LiveSession(1, 'abcdef0123', 'Rotate the bank key', '/w/demo', '', '', '',
+        ...                 0, 0, False, '', '')
+        >>> s.public_label
+        'demo abcdef01'
+        """
+        if self.name and self.name_source in ("user", "derived"):
+            return self.name
+        return f"{self.project} {self.session_id[:8]}".strip()
 
     def as_dict(self) -> dict:
         """The record as a plain dict, with its ``project`` and ``label`` added."""
@@ -295,6 +315,7 @@ def _session(rec: dict, *, home: Path, home_name: str = "") -> LiveSession | Non
         pid=pid,
         session_id=str(session_id),
         name=str(rec.get("name") or ""),
+        name_source=str(rec.get("nameSource") or ""),
         cwd=str(cwd),
         kind=str(rec.get("kind") or ""),
         status=str(rec.get("status") or "unknown"),

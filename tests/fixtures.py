@@ -148,6 +148,8 @@ def registry_record(
         "name": name,
         "messagingSocketPath": f"/tmp/cc-socks/{pid}.sock",
     }
+    if name:
+        rec["nameSource"] = "user"
     if waiting_for:
         rec["waitingFor"] = waiting_for
     return rec
