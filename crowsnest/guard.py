@@ -3837,6 +3837,27 @@ def _hosts_of_claude(proc: Path) -> set[int]:
     return hosts
 
 
+def _journalled_families(
+    journal: Path, *, value: int, proc: Path, kids: Mapping[int, Sequence[int]]
+) -> set[tuple[int, str]]:
+    """``(pid, start)`` of each journalled process and of every process below a live
+    one: each is put back with its own entry's old value, not as another's leftover."""
+    own, todo = set(), []
+    for _, pid, start, *_ in _entries(journal, value):
+        own.add((pid, start))
+        with contextlib.suppress(OSError, IndexError):
+            if _start_of(proc, pid) == start:
+                todo += kids.get(pid, ())
+    while todo:
+        step = todo.pop()
+        with contextlib.suppress(OSError, IndexError):
+            entry = (step, _start_of(proc, step))
+            if entry not in own:
+                own.add(entry)
+                todo += kids.get(step, ())
+    return own
+
+
 def _restore_biases(
     journal: Path,
     *,
@@ -3846,7 +3867,9 @@ def _restore_biases(
     only: Collection[int] | None = None,
 ) -> None:
     """Give each journalled process (of ``only``, when given) its old bias back, with
-    its descendants at the value journalled (:func:`bias_outside`)."""
+    its descendants at the value journalled (:func:`bias_outside`) and what it left at
+    that value (:func:`_orphans_of`), whether it is alive or gone: once its entry is
+    dropped, nobody knows that such a process is ours to put back (#691)."""
     kids = None
     for file, pid, start, was, at in list(_entries(journal, value)):
         if only is not None and pid not in only:
@@ -3868,9 +3891,11 @@ def _restore_biases(
                     todo += kids.get(step, ())
             elif only is not None:
                 continue  # a gone hog's leftovers wait for memory to come back
-            else:  # gone (killed, as meant): what it left at its bias
-                own = {(p, s) for _, p, s, *_ in _entries(journal, value)}
-                family = _orphans_of(file, start=start, at=at, proc=proc, own=own)
+            else:  # gone (killed, as meant)
+                kids = _children(proc) if kids is None else kids
+                family = []
+            own = _journalled_families(journal, value=value, proc=proc, kids=kids)
+            family += _orphans_of(file, start=start, at=at, proc=proc, own=own)
             for step in family:
                 with contextlib.suppress(FileNotFoundError):
                     if _adj(proc, step) == at:

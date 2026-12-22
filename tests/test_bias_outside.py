@@ -697,3 +697,38 @@ def test_a_hog_s_leftover_is_never_taken_for_someone_else_s(tmp_path, again):
         shutil.rmtree(proc.root / "50")
     proc.bias([], short=False)
     assert proc.adj(80) == 100 and proc.entries() == []
+
+
+@pytest.mark.parametrize("why", ["memory came back", "it hosts a session"])
+def test_what_a_live_hog_left_is_put_back_with_it(tmp_path, why):
+    """Once its entry is dropped nobody knows a daemon it forked holds our bias, and the
+    next shortage would take that daemon for someone else's."""
+    import shutil
+
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.add(90, gb=0.1, adj=900)  # someone else's, before any bias of ours
+    proc.bias([50])
+    proc.add(80, ppid=1, gb=0.1, adj=900)  # forked by 50, then a daemon
+    if why == "memory came back":
+        proc.bias([], short=False)
+    else:
+        proc.add(51, ppid=50, gb=0.1, adj=900, argv=("claude",))
+        proc.bias([])
+    assert (proc.adj(50), proc.adj(80), proc.adj(90)) == (100, 100, 900)
+    if why != "memory came back":
+        shutil.rmtree(proc.root / "51")
+    proc.bias([50])
+    shutil.rmtree(proc.root / "50")
+    proc.bias([], short=False)
+    assert (proc.adj(80), proc.adj(90)) == (100, 900) and proc.entries() == []
+
+
+def test_another_hog_s_child_is_not_a_leftover_of_this_one(tmp_path):
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.add(70, adj=300)
+    proc.bias([50, 70])
+    proc.add(71, ppid=70, gb=0.1, adj=900)  # forked by 70 since the last tick
+    proc.bias([], short=False)
+    assert (proc.adj(50), proc.adj(70), proc.adj(71)) == (100, 300, 300)
