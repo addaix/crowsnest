@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from crowsnest import config, memlimit
+from crowsnest import config, guard, memlimit, tools
 from crowsnest.lineage import record_spawn, spawn_records
 
 spawn_module = sys.modules["crowsnest.spawn"]  # the package exports the function
@@ -132,6 +132,23 @@ def test_a_limit_is_found_by_name_when_no_line_has_the_id(tmp_path):
             '"work": {"memory_max": "abc"}}\n'
         )
     assert kept("s3", lineage_path=lineage) == kept("s4", lineage_path=lineage) == 0
+
+
+def test_a_fresh_restart_with_a_callers_spawner_is_given_no_limit(tmp_path, monkeypatch):
+    """`spawn` refuses a limit there: the restart would fail where it used to work."""
+    seen = {}
+    last = {"session_id": "s1", "cwd": str(tmp_path), "active_at": 0.0}
+    monkeypatch.setattr(guard, "last_session", lambda name, home=None: last)
+    monkeypatch.setattr(spawn_module, "recorded_memory_max", lambda *a, **k: GB)
+    monkeypatch.setattr(
+        tools,
+        "_spawn_session",
+        lambda name, **kw: seen.update(kw) or {"pid": 0, "session_id": ""},
+    )
+    for spawner in (None, lambda argv, **kw: None):
+        seen.clear()
+        tools.revive("kid", cwd=str(tmp_path), spawner=spawner, home=tmp_path)
+        assert seen.get("memory_max") == (str(GB) if spawner is None else None)
 
 
 def test_the_config_key_is_checked(tmp_path):
