@@ -781,18 +781,6 @@ def test_a_time_that_cannot_be_read_comes_last():
 # the page, in a browser
 
 
-@pytest.fixture(scope="module")
-def browser():
-    sync_api = pytest.importorskip("playwright.sync_api")
-    with sync_api.sync_playwright() as play:
-        try:
-            found = play.chromium.launch(args=["--mute-audio"])
-        except Exception as exc:  # noqa: BLE001 -- no browser on this machine
-            pytest.skip(f"no Chromium for Playwright here: {exc}")
-        yield found
-        found.close()
-
-
 def test_a_file_full_of_labels_or_asks_costs_no_more_than_what_is_kept(
     tmp_path, monkeypatch
 ):
