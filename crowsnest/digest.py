@@ -337,6 +337,8 @@ def collect(
         leftovers, on_cards, closed = [], False, False
         for line, said in (x for ask in asks_of(row) for x in _judged_lines(ask)):
             refs = refs_of(row, said, resolve=resolve)
+            if line != said.strip():  # withheld: no part of it as a link nobody knows
+                refs = [u for u in refs if state(u) is not None]
             open_refs = [u for u in refs if _is_open(state(u))]
             if open_refs:
                 on_cards = True
@@ -435,11 +437,11 @@ def _who(row: Mapping) -> str:
 def _judged_lines(ask: str) -> list[tuple[str, str]]:
     """Each of an ask's lines as it may be shown, judged while they are together, and as
     it was said: what it names is read there."""
-    from crowsnest.live import withhold_lines
+    from crowsnest.live import withhold_blocks, withhold_lines
 
-    said = ask.splitlines()
+    said = withhold_blocks(ask).splitlines()
     shown = withhold_lines(ask).splitlines()
-    if len(shown) != len(said):  # a block that goes whole, a key
+    if len(shown) != len(said):
         said = shown
     return [(a.strip(), b) for a, b in zip(shown, said) if a.strip()]
 

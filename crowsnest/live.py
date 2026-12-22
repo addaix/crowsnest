@@ -438,8 +438,12 @@ _TO_A_PORT = re.compile(r"\w://[^/@\s:]{1,255}:\d{1,5}\Z")
 _SECRET_PART = re.compile(r"\d|[a-z][A-Z]")
 _SECRET_REST = re.compile(r"(?=[A-Za-z+]*\d)(?=[\d+]*[A-Za-z])[A-Za-z0-9+]{6,}={0,2}")
 
-#: What dates, paths and names of parts have, between two of their characters.
-_OF_PARTS = re.compile(r"\w[-/.]\w")
+#: A word of ordinary text, a small number, a date, "30-day", or a path of plain words that
+#: may end in a number. A short list on purpose: whatever is not on it may be a secret's part.
+_PLAIN_WORD = re.compile(
+    r"(?:[A-Za-z]?[a-z]*|\d{1,3}|\d{4}-\d\d-\d\d|\d{1,3}-[a-z]{2,8}"
+    r"|(?:[a-z]{2,12}/)+[a-z]{2,12}(?:-\d{1,6})?(?:\.[a-z]{1,4})?)[.,;?!]?"
+)
 
 #: No secret is shorter than this, its two parts together.
 _SHORTEST_CUT = 8
@@ -473,9 +477,8 @@ def _cut_secret(tail: str, first: str) -> str:
 
 def _is_a_cut_value(found: str, words: list[str]) -> bool:
     """Whether ``words``, withheld as ``found`` once glued, may be one cut secret. After a
-    label they are an ordinary phrase only when one is a date, a path or a name of parts
-    ("the token: expires 2026-12-30"), one looks like no secret's part, and none looks
-    like the rest of one.
+    label they are not when each is a plain word, a date or a path of plain words
+    (:data:`_PLAIN_WORD`: "the token: expires 2026-12-30").
 
     >>> _is_a_cut_value("(secret_assignment)", ["token:", "expires", "2026-12-30"])
     False
@@ -486,11 +489,7 @@ def _is_a_cut_value(found: str, words: list[str]) -> bool:
         return True
     label = next((k for k, w in enumerate(words) if re.search("[:=]", w)), 0)
     after = [re.split("[:=]", words[label])[-1], *words[label + 1 :]]
-    return (
-        all(_SECRET_PART.search(w) for w in after[1:])
-        or any(_SECRET_REST.fullmatch(_unmarked(w)) for w in after)
-        or not any(_OF_PARTS.search(w) for w in after)
-    )
+    return not all(_PLAIN_WORD.fullmatch(w) for w in after)
 
 
 def _glued_words(text: str) -> str:

@@ -8,7 +8,7 @@ import random
 import string
 
 import pytest
-from test_digest import _found, _row
+from test_digest import _found, _row, _triage
 from test_halves import drawn
 
 from crowsnest import actions, digest, gists, halves
@@ -284,3 +284,26 @@ def test_a_question_and_a_line_of_a_prompt_the_model_sees():
     text = f"use {A} {B}?"
     shown = gists.brief_of({"prompt": text, "reply": "ok", "questions": [text]})
     assert B not in str(shown) and B not in str(gists.pair_brief(text, []))
+
+
+@pytest.mark.parametrize("label", [LABEL, "tok" + "en:", "sec" + "ret:"])
+def test_a_secret_of_parts_after_its_label(label):
+    """A UUID, words joined by hyphens, a key with slashes: "x-y" alone is no date."""
+    parts = "0f1e2d3c", "4b5a", "4c6d", "8e7f", "a1b2c3d4e5f6"
+    for value in ("-".join(parts), "abcde-fghij-klmno-" + "pqrst-47"):
+        assert value not in publishable_line(f"The {label} is {value}")
+        cut = f"The {label} {value[:15]} {value[15:]}"
+        assert value[15:] not in publishable_line(cut)
+
+
+def test_a_withheld_line_makes_no_link_of_what_it_hides():
+    odd = "Zq7Kx2" + "Lm9Pw4"
+    row = _row("a", f"the {LABEL}\n  {odd}/{odd}#77")
+    found = digest.collect(_triage(row), ref_state=lambda url: None)  # no such issue
+    assert odd not in digest.render(found)
+
+
+def test_a_key_in_an_ask_takes_no_other_lines_issue():
+    key = "-----BEGIN PRIVATE " + "KEY-----\nabc\nabd\n-----END PRIVATE " + "KEY-----"
+    found = _found(_row("a", f"merge o/r#3, the {LABEL} {PASSWORD}\n{key}"))
+    assert len(found["by_ref"]) == 1 and PASSWORD not in digest.render(found)
