@@ -4005,12 +4005,26 @@ GUARD_PASS_NICE = 10
 GUARD_TICK_NICE = 10
 
 
-def _vanished_window() -> str:
-    """The vanished check's window in words, from :data:`crowsnest.vanished.WINDOW_S`."""
-    from crowsnest.vanished import WINDOW_S
+def _vanished_window(gone: Mapping) -> str:
+    """The window a vanished check compared, in words: since when, which after a silence
+    of the guard is further back than :data:`crowsnest.vanished.WINDOW_S`."""
+    from crowsnest.vanished import WINDOW_S, utc
 
+    if gone.get("since"):
+        return f"since {utc(gone['since'])}"
     minutes = round(WINDOW_S / 60)
-    return f"{minutes} minutes" if minutes % 60 else f"{minutes // 60} h"
+    return "in the last " + (
+        f"{minutes} minutes" if minutes % 60 else f"{minutes // 60} h"
+    )
+
+
+def _vanished_why(gone: Mapping) -> str:
+    """What ended the sessions of a vanished check, in words."""
+    from crowsnest.vanished import utc
+
+    if gone.get("restarted"):
+        return f"the machine restarted at {utc(gone['restarted'])}"
+    return "killed"
 
 
 def guard_tick(*, home: str | None = None) -> str:
@@ -4039,9 +4053,9 @@ def guard_tick(*, home: str | None = None) -> str:
     gone = out.get("vanished") or {}
     if gone.get("lost"):
         lines.append(
-            f"  {gone.get('gone')} of {gone.get('seen')} sessions seen in the last "
-            f"{_vanished_window()} vanished (killed, not closed by crowsnest); not told "
-            "before:"
+            f"  {gone.get('gone')} of {gone.get('seen')} sessions seen "
+            f"{_vanished_window(gone)} vanished ({_vanished_why(gone)}, not closed by "
+            "crowsnest); not told before:"
         )
         lines += [
             f"    {row['name'] or row['session_id']}: {row['resume']}"

@@ -28,6 +28,8 @@ def _s(i: int) -> LiveSession:
 
 def _tick(tmp_path, sessions, *, closed=(), pushes=None, now=1000.0, **kw):
     kw.setdefault("left", lambda row: True)  # every gone session was killed
+    kw.setdefault("killed", lambda since: {})  # never this machine's own log
+    kw.setdefault("booted", lambda: 0.0)
     return vanished.check(
         sessions,
         state_path=tmp_path / "seen.json",
@@ -228,6 +230,8 @@ def test_the_registry_file_decides_through_check_with_real_files(tmp_path):
             notify=lambda t, b: pushes.append(t) or True,
             now=now,
             reused=lambda pid, start: False,
+            killed=lambda since: {},
+            booted=lambda: 0.0,
         )
 
     tick(eight, 1000.0)
@@ -353,6 +357,12 @@ def test_the_tick_line_names_each_vanished_session(monkeypatch):
     )
     assert "    w1: claude --resume sid-1" in said
 
+    out["vanished"] |= {"since": 60.0, "restarted": 3600.0}  # a guard long silent
+    assert (
+        "  5 of 6 sessions seen since 1970-01-01 00:01 UTC vanished (the machine "
+        "restarted at 1970-01-01 01:00 UTC, not closed by crowsnest); not told before:"
+    ) in cli.guard_tick().splitlines()
+
 
 def test_the_guard_tick_counts_and_pushes_through_notify(tmp_path, monkeypatch):
     from crowsnest import guard
@@ -403,3 +413,147 @@ def test_a_session_closed_during_a_silence_is_not_lost(tmp_path):
         now=3 * vanished.WINDOW_S,
     )
     assert asked == [0.0] and got["gone"] == 0 and pushes == []
+
+
+def test_the_kernels_record_stands_in_for_a_swept_registry_file(tmp_path):
+    """#687: a session started since removed the killed ones' files."""
+    pushes: list = []
+    six = [_s(i) for i in range(6)]
+    _tick(tmp_path, six, pushes=pushes)
+    asked = []
+
+    def killed(since):
+        asked.append(since)
+        return {101: 1010.0, 102: 1011.0, 103: 1012.0, 104: 1013.0, 105: 500.0}
+
+    got = _tick(
+        tmp_path,
+        six[:1],
+        pushes=pushes,
+        now=1060.0,
+        left=lambda row: False,
+        killed=killed,
+    )
+    # sid-5's pid was last killed long before the session was seen: not its kill
+    assert [row["session_id"] for row in got["lost"]] == [
+        f"sid-{i}" for i in (1, 2, 3, 4)
+    ]
+    assert len(pushes) == 1
+    assert asked == [1000.0 - vanished.CLOCK_SLACK_S]  # one read of the log
+
+
+def test_the_log_is_not_read_while_the_files_answer(tmp_path):
+    def never(since):
+        raise AssertionError("read the kernel's log for nothing")
+
+    six = [_s(i) for i in range(6)]
+    _tick(tmp_path, six, killed=never)
+    assert _tick(tmp_path, six[:1], now=1060.0, killed=never)["gone"] == 5
+    # nor for a session crowsnest closed
+    other = tmp_path / "other"
+    other.mkdir()
+    _tick(other, six, killed=never)
+    ids = [s.session_id for s in six]
+    got = _tick(other, [], now=1060.0, killed=never, closed=ids, left=lambda row: False)
+    assert got["gone"] == 0
+
+
+def test_a_log_that_cannot_be_read_is_no_evidence(tmp_path):
+    def broken(since):
+        raise OSError("no journal")
+
+    six = [_s(i) for i in range(6)]
+    _tick(tmp_path, six)
+    got = _tick(tmp_path, [], now=1060.0, left=lambda row: False, killed=broken)
+    assert got["gone"] == 0 and "error" not in got
+
+
+def test_a_restart_of_the_machine_is_named_as_the_reason(tmp_path):
+    pushes: list = []
+    six = [_s(i) for i in range(6)]
+    _tick(tmp_path, six, pushes=pushes)
+    got = _tick(tmp_path, [], pushes=pushes, now=5000.0, booted=lambda: 4000.0)
+    assert got["restarted"] == 4000.0
+    title, body = pushes[0]
+    assert title == "the machine restarted: 6 of 6 sessions vanished"
+    assert "the machine restarted at 1970-01-01 01:06 UTC" in body
+    assert "OOM" not in body
+
+
+def test_a_start_before_the_sessions_were_seen_is_not_the_reason(tmp_path):
+    pushes: list = []
+    six = [_s(i) for i in range(6)]
+    _tick(tmp_path, six, pushes=pushes)
+    got = _tick(tmp_path, [], pushes=pushes, now=1060.0, booted=lambda: 400.0)
+    assert "restarted" not in got and "an OOM kill?" in pushes[0][1]
+
+
+def test_kernel_kills_reads_the_log_line():
+    import subprocess
+
+    line = "1797904604.443937 host kernel: {}Killed process {} (python) total-vm:75908kB"
+    said = "\n".join(
+        [
+            line.format("Memory cgroup out of memory: ", 41),
+            line.format("Out of memory: ", 42),
+            "1797904604.5 host kernel: oom_reaper: reaped process 43 (python)",
+            "-- No entries --",
+        ]
+    )
+    ran = []
+
+    def run(argv, **kw):
+        ran.append(argv)
+        return subprocess.CompletedProcess(argv, 0, said, "")
+
+    got = vanished.kernel_kills(1797904000.7, run=run, platform="linux")
+    assert got == {41: 1797904604.443937, 42: 1797904604.443937}
+    assert ran[0][-2:] == ["--since", "@1797904000"]
+    assert vanished.kernel_kills(0.0, run=run, platform="darwin") == {}
+
+    def missing(argv, **kw):
+        raise FileNotFoundError("journalctl")
+
+    assert vanished.kernel_kills(0.0, run=missing, platform="linux") == {}
+
+
+def test_machine_started_reads_the_boot_time(tmp_path, monkeypatch):
+    monkeypatch.setattr(vanished.sys, "platform", "linux")
+    stat = tmp_path / "stat"
+    stat.write_text("cpu 1 2 3\nbtime 1795000000\nprocesses 5\n")
+    assert vanished.machine_started(stat=stat) == 1795000000.0
+    assert vanished.machine_started(stat=tmp_path / "none") == 0.0
+
+
+def test_a_reused_pid_is_proven_by_ps_on_macos(monkeypatch):
+    from crowsnest import switchboard
+
+    monkeypatch.setattr(vanished.sys, "platform", "darwin")
+    now = {"said": "Tue Dec 22 01:56:16 2026"}
+    monkeypatch.setattr(switchboard, "_started_darwin", lambda pid: now["said"])
+    assert vanished.pid_reused(7, "Mon Dec 21 09:00:00 2026") is True
+    assert vanished.pid_reused(7, "Tue Dec 22  01:56:16 2026") is False
+    assert vanished.pid_reused(7, "") is False
+    now["said"] = ""  # no such process, or ps said nothing
+    assert vanished.pid_reused(7, "Mon Dec 21 09:00:00 2026") is False
+
+
+def test_a_stale_record_does_not_hide_the_live_session_of_another_home(
+    tmp_path, monkeypatch
+):
+    """#687: both homes name one pid; the dead session's home is read first."""
+    from crowsnest import guard
+
+    dead = dataclasses.replace(_s(1), proc_start="1")
+    alive = dataclasses.replace(_s(1), session_id="alive", proc_start="2")
+    homes = {tmp_path / "a": [dead], tmp_path / "b": [alive]}
+    monkeypatch.setattr(guard, "_local_roots", lambda **k: list(homes))
+    monkeypatch.setattr(guard, "_home_names", lambda config: {})
+    monkeypatch.setattr(guard, "live_sessions", lambda *, home, **k: homes[home])
+    monkeypatch.setattr(vanished, "pid_reused", lambda pid, start: start == "1")
+    got = guard._local_sessions(home=None, config=None, is_alive=lambda pid: True)
+    assert [s.session_id for s in got] == ["alive"]
+    # nothing proven: the first home read keeps the pid, as before
+    monkeypatch.setattr(vanished, "pid_reused", lambda pid, start: False)
+    got = guard._local_sessions(home=None, config=None, is_alive=lambda pid: True)
+    assert [s.session_id for s in got] == ["sid-1"]

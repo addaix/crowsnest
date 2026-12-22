@@ -363,6 +363,8 @@ def _local_sessions(
     verb that reports on, or closes, the sessions of that home alone. The memory gate and
     the OOM pass leave it off: a machine's memory is shared by every account on it.
     """
+    from crowsnest.vanished import pid_reused
+
     seen: dict[int, LiveSession] = {}
     names = _home_names(config)
     for root in _local_roots(home=home, config=config, only_home=only_home):
@@ -370,8 +372,17 @@ def _local_sessions(
         # (#613): the `[[homes]]` name, else the roster's name for an unnamed home
         name = names.get(root) or DFLT_HOME_NAME
         for s in live_sessions(home=root, is_alive=is_alive, home_name=name):
-            seen.setdefault(s.pid, s)
+            held = seen.setdefault(s.pid, s)
+            # one pid, two homes: a dead session's record must not hide the live one
+            # that has its pid now (#687)
+            if held is not s and _stale(held, pid_reused) and not _stale(s, pid_reused):
+                seen[s.pid] = s
     return list(seen.values())
+
+
+def _stale(session: LiveSession, reused: Callable[[int, str], bool]) -> bool:
+    """Whether the session's pid is proven to be another process's now."""
+    return reused(session.pid, session.proc_start or "")
 
 
 def _home_names(config: str | Path | None) -> dict[Path, str]:
