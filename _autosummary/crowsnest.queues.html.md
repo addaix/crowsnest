@@ -33,7 +33,7 @@ The document (every field optional except `name`):
 
 | [`file_name`](#crowsnest.queues.file_name)(name)                                   | The file a queue's status is kept in.                                                                                                                                                                             |
 |----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`line`](#crowsnest.queues.line)(doc)                                         | One line for a person: name, state, what it waits on, counts.                                                                                                                                                     |
+| [`line`](#crowsnest.queues.line)(doc, \*[, now])                              | One line for a person: name, state, what it waits on, how long a tick still running has run, counts.                                                                                                              |
 | [`read_all`](#crowsnest.queues.read_all)([name, queues_dir, now])                 | Every queue's document (or only `name`'s), each with `stopped` set, by name.                                                                                                                                      |
 | [`status_dir`](#crowsnest.queues.status_dir)([path])                                | Where the status files live: `path`, else `<data dir>/queues`.                                                                                                                                                    |
 | [`stopped`](#crowsnest.queues.stopped)(doc, \*[, now])                           | True when the queue says it is not running, its last tick is too old, or a tick still running is past its `deadline` (#645: a lander's tick validating for hours past what its settings allow is hung, not busy). |
@@ -55,9 +55,10 @@ The file a queue’s status is kept in.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.queues.line(doc)
+### crowsnest.queues.line(doc, `*`, now=None)
 
-One line for a person: name, state, what it waits on, counts.
+One line for a person: name, state, what it waits on, how long a tick still
+running has run, counts.
 
 ```pycon
 >>> line({'name': 'lander-o-app', 'state': 'validating', 'stopped': False,

@@ -1,4 +1,4 @@
-> built 2026-12-22 03:14 UTC from f502d51 (main) · crowsnest 0.0.407. Details: build_info.json
+> built 2026-12-22 03:21 UTC from b110554 (main) · crowsnest 0.0.407. Details: build_info.json
 
 # index.html.md
 
@@ -398,6 +398,8 @@ validate = "npm ci && npm run gate"    # the full gate, run once per batch
 narrow = "npx vitest run {files}"      # optional: rerun only what failed
 batch = 4                              # about 1/sqrt(p): 4 at a 6-10% failure rate
 ```
+
+When a batch fails, mergeset searches for the change that breaks it. If a ready change outside the batch edits the test that failed, that change is gated and landed first: it is probably the fix. And where one gate run takes longer than the tick’s interval, a part of the batch that passed lands at once, and the search goes on at the next tick on top of it, starting with half of what failed. A change is sent back only for a failure on the default branch as it is then.
 
 A gate that fails because the machine did (a full disk, no memory, a lost test worker, and no other error in the log) is no verdict on the code: the tick reports what it waits on, and neither the default branch nor a change is blamed, for up to three ticks in a row. Where the system’s temporary folder is held in memory, a gate run gets one on disk instead, under `/var/tmp`, emptied before and after each run (`tmpdir` names another, used as it is), and no run starts with less than `min_free_gb` (1) free on the disk.
 
@@ -5539,7 +5541,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_019669c8-f0f1-49f2-bace-12bd0b22edae', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1932', 'RUNNER_NAME': 'GitHub Actions 1000028164', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_019669c8-f0f1-49f2-bace-12bd0b22edae', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1784', 'GITHUB_SHA': '773b2a2dcaee38e41730b56a34ab6f55e8882fec', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_43828c58-ad95-4e8b-b8b1-f37d2a330ee1', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_019669c8-f0f1-49f2-bace-12bd0b22edae', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_019669c8-f0f1-49f2-bace-12bd0b22edae', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '3ab6f3e793614ce3b11c20ce1873c77f', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '50960438252', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_019669c8-f0f1-49f2-bace-12bd0b22edae', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '58c9d979-4009-8134-bc68-57818a412999.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_019669c8-f0f1-49f2-bace-12bd0b22edae', 'GITHUB_WORKFLOW_SHA': '773b2a2dcaee38e41730b56a34ab6f55e8882fec', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:17661', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'aws', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_019669c8-f0f1-49f2-bace-12bd0b22edae', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T03:14:58Z", "package": {"name": "crowsnest", "version": "0.0.407", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "f502d51ef5271ef165e7d3e1581c95f7f001b472", "short_commit": "f502d51", "branch": "main", "tags": ["0.0.407"], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/f502d51ef5271ef165e7d3e1581c95f7f001b472", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "773b2a2dcaee38e41730b56a34ab6f55e8882fec", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "50960438252", "run_url": "https://github.com/addaix/crowsnest/actions/runs/50960438252", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.407", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout f502d51ef5271ef165e7d3e1581c95f7f001b472\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_adf8ba0d-eb24-45e3-befd-0879f08dc745', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '1940', 'RUNNER_NAME': 'GitHub Actions 1000028195', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_adf8ba0d-eb24-45e3-befd-0879f08dc745', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2051', 'GITHUB_SHA': 'b11055417ef7e9f937f2b316b68aacd63543c959', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_009529c2-ae53-42be-9aba-abad46b8ea6c', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_adf8ba0d-eb24-45e3-befd-0879f08dc745', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_adf8ba0d-eb24-45e3-befd-0879f08dc745', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '5fadf4481caa4da29c143779365d6b7a', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '50961527201', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_adf8ba0d-eb24-45e3-befd-0879f08dc745', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'e204be70-827b-808c-b87b-5144bef61904.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_adf8ba0d-eb24-45e3-befd-0879f08dc745', 'GITHUB_WORKFLOW_SHA': 'b11055417ef7e9f937f2b316b68aacd63543c959', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:14041', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_adf8ba0d-eb24-45e3-befd-0879f08dc745', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T03:21:23Z", "package": {"name": "crowsnest", "version": "0.0.407", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "b11055417ef7e9f937f2b316b68aacd63543c959", "short_commit": "b110554", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/b11055417ef7e9f937f2b316b68aacd63543c959", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "b11055417ef7e9f937f2b316b68aacd63543c959", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "50961527201", "run_url": "https://github.com/addaix/crowsnest/actions/runs/50961527201", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.407", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout b11055417ef7e9f937f2b316b68aacd63543c959\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -9108,6 +9110,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`WATCH_EVERY_S`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.WATCH_EVERY_S)         | How often the deadline watcher looks (#645).                                                                                                                                                                                                      |
 | [`LIST_TIMEOUT_S`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.LIST_TIMEOUT_S)        | the watcher holds its lock through a stop, and a stop must end before the tick does.                                                                                                                                                              |
 | [`CLAIM_SETTLE_S`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.CLAIM_SETTLE_S)        | two boxes that read "nobody" in the same minute both claim, and the later write wins.                                                                                                                                                             |
+| [`EARLY_AFTER`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.EARLY_AFTER)           | How long a gate run must take, in ticks' intervals, for a passed part of a batch to land before the search ends (#722): with a quicker gate, the next tick is the slower way.                                                                     |
 | [`SQUASH_RETRIES`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.SQUASH_RETRIES)        | How many more times a stack's child the forge refused right after its parent's squash is tried, and how far apart (#649's review: GitHub answers 405 "Base branch was modified" for a moment after a merge moved it).                             |
 | [`MERGE_TICKS`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.MERGE_TICKS)           | How many ticks in a row a change's merge may go without an answer from the forge before the change is sent back, so the ones behind it land.                                                                                                      |
 | [`REBASES`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.REBASES)               | How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592). |
@@ -9121,10 +9124,12 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`box_name`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.box_name)()                                         | This box's short name, as the guard names it.                                                                                                                                                                                                                                                                                         |
 | [`checkout_problem`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.checkout_problem)(checkout)                         | What stops `checkout` from serving a lander, or `''` (#635): it must exist, git must read it, and fetching `origin` must bring every branch, or a pull request's head is never seen (a single-branch clone fetches only its own).                                                                                                     |
 | [`descendants`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.descendants)([pid, ps, timeout])                    | Every process below `pid` (default: this one), as `(pid, process group)`, from one `ps` listing; `None` when it cannot be read (not "none left").                                                                                                                                                                                     |
+| [`edits_failing_test`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.edits_failing_test)(outcome, others, \*, files_of)  | The first of `others` (ready changes outside the batch) that edits a file whose tests failed in `outcome`, and those files (#720): it may well be the fix, a flaky test's above all, and until it lands every batch pays for the failure.                                                                                             |
 | [`elsewhere`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.elsewhere)(forge, settings, \*, host, now)          | Why this box must not tick, or `''` (#635): the heartbeat is within [`other_box_window_s()`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.other_box_window_s) and another box claimed the repository, or no box did (a crowsnest older than #635 ticks it), or this box's claim is older than the heartbeat (some writer that names no box ticked since). |
 | [`end_groups`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.end_groups)(pgids, \*[, grace])                     | End the process groups `pgids`: SIGTERM to all, then SIGKILL to those still there after `grace`.                                                                                                                                                                                                                                      |
 | [`enrolled`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.enrolled)(repo, \*[, forge])                        | Whether `repo`'s switch is on ([`SWITCH_VARIABLE`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.SWITCH_VARIABLE)).                                                                                                                                                                                                                                     |
 | [`expected_trees`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.expected_trees)(checkout, base, heads)              | The tree after each `(id, head)` lands in turn as one squash commit.                                                                                                                                                                                                                                                                  |
+| [`failed_together`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.failed_together)(sets, \*, landed[, gone])          | What a search that ended early knows of the changes it left (#722): the smallest of `sets` (each `{change id: head}` that failed the gate) without what landed, and none that held a change sent back, which explains it.                                                                                                             |
 | [`failure_line`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.failure_line)(tail)                                 | The line of a validation's output that says what failed: the first that starts with `FAIL` (or a test runner's cross), else the last that is not a package manager's warning; `''` when there is none.                                                                                                                                |
 | [`git`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.git)(checkout, \*args)                              | `git -C checkout args`, stdout stripped; [`LanderError`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.LanderError) on failure.                                                                                                                                                                                                                     |
 | [`hand_off`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.hand_off)(number, repo, \*[, forge, session, ...])  | Hand PR `number` of `repo` to the lander; `{"queued", "why", ...}`.                                                                                                                                                                                                                                                                   |
@@ -9158,6 +9163,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`unreadable_depends`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.unreadable_depends)(body, \*, repo)                 | Why a `Depends-On` line of `body` cannot be read, or `''`.                                                                                                                                                                                                                                                                            |
 | [`why_dropped`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.why_dropped)(change_id, analysis, \*[, ...])        | Why mergeset kept `change_id` out, in one sentence, or `''` when it was not proven bad against what landed: then the change stays queued.                                                                                                                                                                                             |
 | [`without_folders`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.without_folders)(text, \*[, home])                  | `text` with each absolute path cut to its last part: a gate's own words are quoted on the pull request, and must not name this machine's folders there.                                                                                                                                                                               |
+| [`without_known_failures`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.without_known_failures)(batch, failed, \*, default) | `batch` without the second half of each set in `failed` it holds whole, at the same heads: that set would fail again, and its first half goes on with the search where the last tick left it.                                                                                                                                         |
 
 ### Classes
 
@@ -9225,6 +9231,11 @@ The pull requests in `only` if any, else the forge’s queue for `label`.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.lander.EARLY_AFTER *= 1.0*
+
+How long a gate run must take, in ticks’ intervals, for a passed part of a batch to
+land before the search ends (#722): with a quicker gate, the next tick is the slower way.
 
 ### crowsnest.lander.GROUP_GRACE_S *= 1.0*
 
@@ -9604,6 +9615,15 @@ first was handed to init and is not found.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)]] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### crowsnest.lander.edits_failing_test(outcome, others, `*`, files_of)
+
+The first of `others` (ready changes outside the batch) that edits a file whose
+tests failed in `outcome`, and those files (#720): it may well be the fix, a flaky
+test’s above all, and until it lands every batch pays for the failure.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Queued`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.Queued), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### crowsnest.lander.elsewhere(forge, settings, `*`, host, now)
 
 Why this box must not tick, or `''` (#635): the heartbeat is within
@@ -9641,6 +9661,26 @@ the order does not reproduce on the forge, and nothing may land.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.lander.failed_together(sets, `*`, landed, gone=())
+
+What a search that ended early knows of the changes it left (#722): the smallest
+of `sets` (each `{change id: head}` that failed the gate) without what landed,
+and none that held a change sent back, which explains it.
+
+Only a hint for the next batch ([`without_known_failures()`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.without_known_failures)), never a verdict:
+the default branch has moved, and a flake or a change that mends another looks the
+same here.
+
+```pycon
+>>> failed_together([{"a": "1", "b": "2", "c": "3"}, {"b": "2", "c": "3"}], landed=["a"])
+[{'b': '2', 'c': '3'}]
+>>> failed_together([{"a": "1", "b": "2"}], landed=["a"])
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### crowsnest.lander.failure_line(tail)
 
@@ -9997,7 +10037,9 @@ repository ([`elsewhere()`](_autosummary/crowsnest.lander.html.md#crowsnest.land
 run is never refused for that: it is how a lander is tried on the box it moves to.
 
 A tick has a deadline (#645, `deadline_s`, default [`tick_deadline_s()`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.tick_deadline_s)), which
-the queue status carries as `deadline` while the tick runs, with its `stage`:
+the queue status carries as `deadline` while the tick runs, with its `stage`,
+when it `began` and the `gate_run` under way (which one, since when), so that a
+tick that is long but moving can be told from one that is hung:
 past it the status reads as stopped, and a tick still validating has its processes
 stopped (`stop`, default [`stop_descendants()`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.stop_descendants)) and ends `waiting`, landing
 and sending back nothing (`_Deadline`).
@@ -10101,6 +10143,16 @@ quoted on the pull request, and must not name this machine’s folders there. `h
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.lander.without_known_failures(batch, failed, `*`, default)
+
+`batch` without the second half of each set in `failed` it holds whole, at the
+same heads: that set would fail again, and its first half goes on with the search
+where the last tick left it. A stack is left out whole: a parent gated without its
+child can fail alone and be sent back for it.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Queued`](_autosummary/crowsnest.lander.html.md#crowsnest.lander.Queued)]
 
 
 # _autosummary/crowsnest.ledger.html.md
@@ -14844,7 +14896,7 @@ The document (every field optional except `name`):
 
 | [`file_name`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.file_name)(name)                                   | The file a queue's status is kept in.                                                                                                                                                                             |
 |----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`line`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.line)(doc)                                         | One line for a person: name, state, what it waits on, counts.                                                                                                                                                     |
+| [`line`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.line)(doc, \*[, now])                              | One line for a person: name, state, what it waits on, how long a tick still running has run, counts.                                                                                                              |
 | [`read_all`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.read_all)([name, queues_dir, now])                 | Every queue's document (or only `name`'s), each with `stopped` set, by name.                                                                                                                                      |
 | [`status_dir`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.status_dir)([path])                                | Where the status files live: `path`, else `<data dir>/queues`.                                                                                                                                                    |
 | [`stopped`](_autosummary/crowsnest.queues.html.md#crowsnest.queues.stopped)(doc, \*[, now])                           | True when the queue says it is not running, its last tick is too old, or a tick still running is past its `deadline` (#645: a lander's tick validating for hours past what its settings allow is hung, not busy). |
@@ -14866,9 +14918,10 @@ The file a queue’s status is kept in.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.queues.line(doc)
+### crowsnest.queues.line(doc, `*`, now=None)
 
-One line for a person: name, state, what it waits on, counts.
+One line for a person: name, state, what it waits on, how long a tick still
+running has run, counts.
 
 ```pycon
 >>> line({'name': 'lander-o-app', 'state': 'validating', 'stopped': False,
@@ -21034,7 +21087,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 03:14 UTC** from commit f502d51 on branch main, for **crowsnest 0.0.407** (from pyproject.toml).
+This documentation was built on **2026-12-22 03:21 UTC** from commit b110554 on branch main, for **crowsnest 0.0.407** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -21043,9 +21096,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | f502d51ef5271ef165e7d3e1581c95f7f001b472 |
+| Commit              | b11055417ef7e9f937f2b316b68aacd63543c959 |
 | Branch              | main                                     |
-| Tags at this commit | 0.0.407                                  |
+| Tags at this commit | none                                     |
 | Working tree        | clean                                    |
 | Remote              | https://github.com/addaix/crowsnest      |
 
@@ -21054,9 +21107,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/crowsnest                                                              |
-| Run          | 50960438252                                                                   |
+| Run          | 50961527201                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 773b2a2dcaee38e41730b56a34ab6f55e8882fec (in the history of the built commit) |
+| Event commit | b11055417ef7e9f937f2b316b68aacd63543c959 (in the history of the built commit) |
 
 ## Tools
 
@@ -21087,7 +21140,7 @@ Latest release: 0.0.407, the same as the documented version.
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout f502d51ef5271ef165e7d3e1581c95f7f001b472
+git checkout b11055417ef7e9f937f2b316b68aacd63543c959
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

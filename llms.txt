@@ -96,7 +96,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 03:14 UTC from commit f502d51 on branch main, for crowsne...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 03:21 UTC from commit b110554 on branch main, for crowsne...
 
 ## Optional
 

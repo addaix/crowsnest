@@ -33,6 +33,7 @@ crowsnest.lander
       WATCH_EVERY_S
       LIST_TIMEOUT_S
       CLAIM_SETTLE_S
+      EARLY_AFTER
       SQUASH_RETRIES
       MERGE_TICKS
       REBASES
@@ -47,10 +48,12 @@ crowsnest.lander
       box_name
       checkout_problem
       descendants
+      edits_failing_test
       elsewhere
       end_groups
       enrolled
       expected_trees
+      failed_together
       failure_line
       git
       hand_off
@@ -84,6 +87,7 @@ crowsnest.lander
       unreadable_depends
       why_dropped
       without_folders
+      without_known_failures
    
    .. rubric:: Classes
 

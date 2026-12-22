@@ -99,6 +99,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`WATCH_EVERY_S`](#crowsnest.lander.WATCH_EVERY_S)         | How often the deadline watcher looks (#645).                                                                                                                                                                                                      |
 | [`LIST_TIMEOUT_S`](#crowsnest.lander.LIST_TIMEOUT_S)        | the watcher holds its lock through a stop, and a stop must end before the tick does.                                                                                                                                                              |
 | [`CLAIM_SETTLE_S`](#crowsnest.lander.CLAIM_SETTLE_S)        | two boxes that read "nobody" in the same minute both claim, and the later write wins.                                                                                                                                                             |
+| [`EARLY_AFTER`](#crowsnest.lander.EARLY_AFTER)           | How long a gate run must take, in ticks' intervals, for a passed part of a batch to land before the search ends (#722): with a quicker gate, the next tick is the slower way.                                                                     |
 | [`SQUASH_RETRIES`](#crowsnest.lander.SQUASH_RETRIES)        | How many more times a stack's child the forge refused right after its parent's squash is tried, and how far apart (#649's review: GitHub answers 405 "Base branch was modified" for a moment after a merge moved it).                             |
 | [`MERGE_TICKS`](#crowsnest.lander.MERGE_TICKS)           | How many ticks in a row a change's merge may go without an answer from the forge before the change is sent back, so the ones behind it land.                                                                                                      |
 | [`REBASES`](#crowsnest.lander.REBASES)               | How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592). |
@@ -112,10 +113,12 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`box_name`](#crowsnest.lander.box_name)()                                         | This box's short name, as the guard names it.                                                                                                                                                                                                                                                                                         |
 | [`checkout_problem`](#crowsnest.lander.checkout_problem)(checkout)                         | What stops `checkout` from serving a lander, or `''` (#635): it must exist, git must read it, and fetching `origin` must bring every branch, or a pull request's head is never seen (a single-branch clone fetches only its own).                                                                                                     |
 | [`descendants`](#crowsnest.lander.descendants)([pid, ps, timeout])                    | Every process below `pid` (default: this one), as `(pid, process group)`, from one `ps` listing; `None` when it cannot be read (not "none left").                                                                                                                                                                                     |
+| [`edits_failing_test`](#crowsnest.lander.edits_failing_test)(outcome, others, \*, files_of)  | The first of `others` (ready changes outside the batch) that edits a file whose tests failed in `outcome`, and those files (#720): it may well be the fix, a flaky test's above all, and until it lands every batch pays for the failure.                                                                                             |
 | [`elsewhere`](#crowsnest.lander.elsewhere)(forge, settings, \*, host, now)          | Why this box must not tick, or `''` (#635): the heartbeat is within [`other_box_window_s()`](#crowsnest.lander.other_box_window_s) and another box claimed the repository, or no box did (a crowsnest older than #635 ticks it), or this box's claim is older than the heartbeat (some writer that names no box ticked since). |
 | [`end_groups`](#crowsnest.lander.end_groups)(pgids, \*[, grace])                     | End the process groups `pgids`: SIGTERM to all, then SIGKILL to those still there after `grace`.                                                                                                                                                                                                                                      |
 | [`enrolled`](#crowsnest.lander.enrolled)(repo, \*[, forge])                        | Whether `repo`'s switch is on ([`SWITCH_VARIABLE`](#crowsnest.lander.SWITCH_VARIABLE)).                                                                                                                                                                                                                                     |
 | [`expected_trees`](#crowsnest.lander.expected_trees)(checkout, base, heads)              | The tree after each `(id, head)` lands in turn as one squash commit.                                                                                                                                                                                                                                                                  |
+| [`failed_together`](#crowsnest.lander.failed_together)(sets, \*, landed[, gone])          | What a search that ended early knows of the changes it left (#722): the smallest of `sets` (each `{change id: head}` that failed the gate) without what landed, and none that held a change sent back, which explains it.                                                                                                             |
 | [`failure_line`](#crowsnest.lander.failure_line)(tail)                                 | The line of a validation's output that says what failed: the first that starts with `FAIL` (or a test runner's cross), else the last that is not a package manager's warning; `''` when there is none.                                                                                                                                |
 | [`git`](#crowsnest.lander.git)(checkout, \*args)                              | `git -C checkout args`, stdout stripped; [`LanderError`](#crowsnest.lander.LanderError) on failure.                                                                                                                                                                                                                     |
 | [`hand_off`](#crowsnest.lander.hand_off)(number, repo, \*[, forge, session, ...])  | Hand PR `number` of `repo` to the lander; `{"queued", "why", ...}`.                                                                                                                                                                                                                                                                   |
@@ -149,6 +152,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`unreadable_depends`](#crowsnest.lander.unreadable_depends)(body, \*, repo)                 | Why a `Depends-On` line of `body` cannot be read, or `''`.                                                                                                                                                                                                                                                                            |
 | [`why_dropped`](#crowsnest.lander.why_dropped)(change_id, analysis, \*[, ...])        | Why mergeset kept `change_id` out, in one sentence, or `''` when it was not proven bad against what landed: then the change stays queued.                                                                                                                                                                                             |
 | [`without_folders`](#crowsnest.lander.without_folders)(text, \*[, home])                  | `text` with each absolute path cut to its last part: a gate's own words are quoted on the pull request, and must not name this machine's folders there.                                                                                                                                                                               |
+| [`without_known_failures`](#crowsnest.lander.without_known_failures)(batch, failed, \*, default) | `batch` without the second half of each set in `failed` it holds whole, at the same heads: that set would fail again, and its first half goes on with the search where the last tick left it.                                                                                                                                         |
 
 ### Classes
 
@@ -216,6 +220,11 @@ The pull requests in `only` if any, else the forge’s queue for `label`.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.lander.EARLY_AFTER *= 1.0*
+
+How long a gate run must take, in ticks’ intervals, for a passed part of a batch to
+land before the search ends (#722): with a quicker gate, the next tick is the slower way.
 
 ### crowsnest.lander.GROUP_GRACE_S *= 1.0*
 
@@ -595,6 +604,15 @@ first was handed to init and is not found.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`int`](https://docs.python.org/3/builtins/functions.html#int), [`int`](https://docs.python.org/3/builtins/functions.html#int)]] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
+### crowsnest.lander.edits_failing_test(outcome, others, `*`, files_of)
+
+The first of `others` (ready changes outside the batch) that edits a file whose
+tests failed in `outcome`, and those files (#720): it may well be the fix, a flaky
+test’s above all, and until it lands every batch pays for the failure.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Queued`](#crowsnest.lander.Queued), [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]] | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
 ### crowsnest.lander.elsewhere(forge, settings, `*`, host, now)
 
 Why this box must not tick, or `''` (#635): the heartbeat is within
@@ -632,6 +650,26 @@ the order does not reproduce on the forge, and nothing may land.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.lander.failed_together(sets, `*`, landed, gone=())
+
+What a search that ended early knows of the changes it left (#722): the smallest
+of `sets` (each `{change id: head}` that failed the gate) without what landed,
+and none that held a change sent back, which explains it.
+
+Only a hint for the next batch ([`without_known_failures()`](#crowsnest.lander.without_known_failures)), never a verdict:
+the default branch has moved, and a flake or a change that mends another looks the
+same here.
+
+```pycon
+>>> failed_together([{"a": "1", "b": "2", "c": "3"}, {"b": "2", "c": "3"}], landed=["a"])
+[{'b': '2', 'c': '3'}]
+>>> failed_together([{"a": "1", "b": "2"}], landed=["a"])
+[]
+```
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]]
 
 ### crowsnest.lander.failure_line(tail)
 
@@ -988,7 +1026,9 @@ repository ([`elsewhere()`](#crowsnest.lander.elsewhere); `host` is this box, de
 run is never refused for that: it is how a lander is tried on the box it moves to.
 
 A tick has a deadline (#645, `deadline_s`, default [`tick_deadline_s()`](#crowsnest.lander.tick_deadline_s)), which
-the queue status carries as `deadline` while the tick runs, with its `stage`:
+the queue status carries as `deadline` while the tick runs, with its `stage`,
+when it `began` and the `gate_run` under way (which one, since when), so that a
+tick that is long but moving can be told from one that is hung:
 past it the status reads as stopped, and a tick still validating has its processes
 stopped (`stop`, default [`stop_descendants()`](#crowsnest.lander.stop_descendants)) and ends `waiting`, landing
 and sending back nothing (`_Deadline`).
@@ -1092,3 +1132,13 @@ quoted on the pull request, and must not name this machine’s folders there. `h
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.lander.without_known_failures(batch, failed, `*`, default)
+
+`batch` without the second half of each set in `failed` it holds whole, at the
+same heads: that set would fail again, and its first half goes on with the search
+where the last tick left it. A stack is left out whole: a parent gated without its
+child can fail alone and be sent back for it.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Queued`](#crowsnest.lander.Queued)]
