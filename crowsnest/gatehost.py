@@ -25,6 +25,8 @@ import tempfile
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
+from crowsnest.locks import held
+
 GB = 1024**3
 
 #: Where a gate's own temporary folder goes when the system's is held in memory: the
@@ -75,7 +77,7 @@ _STATES_ERROR = re.compile(
 #: go, cargo, jest and playwright.
 _HEADS_A_FAILURE = re.compile(r"^\s*--- FAIL|\bpanicked at |^\s+● |^\s+\d+\) \[")
 #: cargo's heading says its reason on the next lines, set no deeper than itself.
-_PANICKED, _PANIC_LINES = "panicked at ", 2
+_PANICKED, _PANIC_LINES = "panicked at ", 1
 
 #: An error that only says another one happened: it decides nothing.
 _FOLLOWS = re.compile(
@@ -125,7 +127,7 @@ def machine_failure(outcome) -> str:
     stated = [
         _with_reason(lines, i)
         for i, line in enumerate(lines)
-        if _STATES_ERROR.search(line) or (_SUMMED_UP.match(line) and _mark(line))
+        if _STATES_ERROR.search(line) or _mark(_summed(line))
     ]
     if not all(_mark(line) for line in stated):
         return ""
@@ -152,8 +154,9 @@ def machine_failure(outcome) -> str:
 
 
 def _with_reason(lines: list[str], at: int) -> str:
-    """The line that states an error; one that only heads a failure, with the lines below
-    it that belong to it: those set deeper than it, blank ones among them."""
+    """The line that states an error; one that only heads a failure, with its reason:
+    the first line said below it, set deeper than it. go prints a test's own log there
+    too, in any order, so of go's all of them."""
     line = lines[at]
     if not _HEADS_A_FAILURE.search(line):
         return line
@@ -166,17 +169,24 @@ def _with_reason(lines: list[str], at: int) -> str:
     below = itertools.takewhile(
         lambda x: not x.strip() or depth(x) > depth(line), lines[at + 1 :]
     )
-    return "\n".join([line, *below])
+    said = [x for x in below if x.strip()]
+    return "\n".join([line, *(said if "--- FAIL" in line else said[:1])])
 
 
 def _explained(line: str, in_full: list[str]) -> bool:
     """Whether ``line`` is no test's summary, or one whose error is the machine's: said
     on the line, or cut there and in ``in_full``, the marked errors the log spells out."""
     summed = _SUMMED_UP.match(line)
-    if summed is None or _mark(line):
+    if summed is None or _mark(_summed(line)):
         return True
     said = summed["said"] or "..."
     return said.endswith("...") and any(e.startswith(said[:-3]) for e in in_full)
+
+
+def _summed(line: str) -> str:
+    """The error in a test's summary line, never the test's name, which may hold any word."""
+    found = _SUMMED_UP.match(line)
+    return (found and found["said"]) or ""
 
 
 def _mark(text: str) -> str:
@@ -277,7 +287,7 @@ def _made(folder: Path, *, private: bool) -> bool:
 def gate_tmpdir(folder: str | Path | None, *, empty: bool) -> Iterator[None]:
     """Run a gate with ``TMPDIR`` set to ``folder`` (``None``: left as it is).
 
-    ``empty`` clears it before and after, and is only for a folder that is the caller's
+    ``empty`` clears it before and after (not while another lander's gate runs in it), and is only for a folder that is the caller's
     own (it is made private): what a run left there is what fills the disk for the next
     one. A process a run left behind loses its files too. A folder that cannot be made
     leaves ``TMPDIR`` as it is: the gate still runs."""
@@ -288,19 +298,20 @@ def gate_tmpdir(folder: str | Path | None, *, empty: bool) -> Iterator[None]:
     if not _made(path, private=empty):
         yield
         return
-    if empty:
-        _empty(path)
-    before = os.environ.get("TMPDIR")
-    os.environ["TMPDIR"] = str(path)
-    try:
-        yield
-    finally:
-        if before is None:
-            os.environ.pop("TMPDIR", None)
-        else:
-            os.environ["TMPDIR"] = before
-        if empty:
+    with held(_lock_of(path)) if empty else contextlib.nullcontext(False) as mine:
+        if mine:
             _empty(path)
+        before = os.environ.get("TMPDIR")
+        os.environ["TMPDIR"] = str(path)
+        try:
+            yield
+        finally:
+            if before is None:
+                os.environ.pop("TMPDIR", None)
+            else:
+                os.environ["TMPDIR"] = before
+            if mine:
+                _empty(path)
 
 
 def clear_leftovers(folder: str | Path | None) -> None:
@@ -309,34 +320,56 @@ def clear_leftovers(folder: str | Path | None) -> None:
     if folder is not None and Path(folder).is_dir():
         path = Path(os.path.abspath(folder))
         if _made(path, private=True):
-            _empty(path)
+            with held(_lock_of(path)) as mine:
+                if mine:
+                    _empty(path)
+
+
+def _lock_of(folder: Path) -> Path:
+    """What a gate holds while it runs in ``folder``: another lander of this user (its
+    own data folder, the same repository) then leaves the files alone."""
+    return folder.with_name(f".{folder.name}.lock")
 
 
 def _mounts_under(folder: Path, *, mounts: str | Path = "/proc/mounts") -> list[Path]:
-    """What is mounted below ``folder``; ``[]`` where there is no mount table to read."""
+    """What is mounted below ``folder``; ``[]`` where there is no mount table. Read as
+    bytes: the kernel writes a space, tab, newline or backslash in a name as ``\\ooo``,
+    and nothing else in it separates. A table that is there and cannot be read raises."""
     try:
-        table = Path(mounts).read_text(encoding="utf-8", errors="replace")
-    except OSError:
+        table = Path(mounts).read_bytes()
+    except FileNotFoundError:
         return []
-    points = [line.split()[1:2] for line in table.splitlines()]
-    found = [Path(at[0].replace("\\040", " ")) for at in points if at]
+
+    def name(raw: bytes) -> str:
+        octal = re.compile(rb"\\([0-7]{3})")
+        return os.fsdecode(octal.sub(lambda m: bytes([int(m[1], 8) & 255]), raw))
+
+    points = [line.split(b" ")[1:2] for line in table.split(b"\n")]
+    found = [Path(name(at[0])) for at in points if at]
     real = Path(os.path.realpath(folder))
     return [at for at in found if real in at.parents]
 
 
 def _empty(folder: Path) -> None:
     """Remove what is in ``folder``; what cannot be removed stays, a link is removed,
-    never followed, and an entry with a file system mounted in it is left alone."""
+    never followed, and an entry with a file system mounted in it is left alone (all of
+    it, when what is mounted cannot be told)."""
     entries: list[Path] = []
+    mounted: set[str] = set()
     with contextlib.suppress(OSError):
+        real = Path(os.path.realpath(folder))
+        mounted = {at.relative_to(real).parts[0] for at in _mounts_under(folder)}
         entries = [] if folder.is_symlink() else list(folder.iterdir())
-    real = Path(os.path.realpath(folder))
-    held = {at.relative_to(real).parts[0] for at in _mounts_under(folder)}
     for entry in entries:
-        if entry.name in held:
+        if entry.name in mounted:
             continue
         with contextlib.suppress(OSError):
             if entry.is_symlink() or not entry.is_dir():
                 entry.unlink()
             else:
                 shutil.rmtree(entry, ignore_errors=True)
+                if entry.exists():  # a folder made read-only, as go's module cache is
+                    for at, _folders, _files in os.walk(entry):
+                        with contextlib.suppress(OSError):
+                            os.chmod(at, 0o700)
+                    shutil.rmtree(entry, ignore_errors=True)

@@ -259,3 +259,76 @@ def test_what_is_mounted_in_the_folder_is_never_emptied(tmp_path, monkeypatch):
     monkeypatch.setattr(gatehost, "_mounts_under", lambda f: real(f, mounts=table))
     gatehost._empty(own)
     assert (own / "a" / "data" / "precious").exists() and not (own / "b").exists()
+
+
+@pytest.mark.parametrize(
+    "name, written",
+    [
+        ("sp ace", b"sp\\040ace"),
+        ("ta\tb", b"ta\\011b"),
+        ("new\nline", b"new\\012line"),
+        ("back\\slash", b"back\\134slash"),
+        ("nb\u00a0sp", "nb\u00a0sp".encode()),
+        ("ls\u2028x", "ls\u2028x".encode()),
+    ],
+)
+@pytest.mark.skipif(os.name == "nt", reason="POSIX paths and modes")
+def test_a_mount_is_told_whatever_its_name_holds(tmp_path, name, written):
+    table = tmp_path / "mounts"
+    where = os.fsencode(os.path.realpath(tmp_path)) + b"/own/"
+    table.write_bytes(b"/dev/sda1 / ext4 rw 0 0\ntmpfs " + where + written + b" tmpfs\n")
+    found = gatehost._mounts_under(tmp_path / "own", mounts=table)
+    assert [at.name for at in found] == [name]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX paths and modes")
+def test_nothing_is_emptied_when_the_mounts_cannot_be_read(tmp_path, monkeypatch):
+    own = tmp_path / "own" / "app"
+    own.mkdir(parents=True, mode=0o700)
+    own.parent.chmod(0o700)
+    (own / "left").write_text("x")
+
+    def unreadable(folder):
+        raise PermissionError("no")
+
+    monkeypatch.setattr(gatehost, "_mounts_under", unreadable)
+    gatehost.clear_leftovers(own)
+    assert (own / "left").exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX paths and modes")
+def test_another_landers_running_gate_keeps_its_files(tmp_path):
+    own = tmp_path / "own" / "app"
+    with gatehost.gate_tmpdir(own, empty=True):
+        (own / "in use").write_text("x")
+        gatehost.clear_leftovers(own)
+        with gatehost.gate_tmpdir(own, empty=True):
+            pass
+        assert (own / "in use").exists()
+    assert list(own.iterdir()) == []
+
+
+@pytest.mark.skipif(os.name == "nt", reason="POSIX paths and modes")
+def test_a_read_only_leftover_goes_too(tmp_path):
+    own = tmp_path / "own" / "app"
+    with gatehost.gate_tmpdir(own, empty=True):
+        kept = own / "mod" / "cache"
+        kept.mkdir(parents=True)
+        (kept / "f").write_text("x")
+        kept.chmod(0o555)
+    assert list(own.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "log",
+    [
+        "FAILED t.py::test_a[ENOSPC] - assert 1 == 2",
+        '  ● a › b\n\n    thrown: "nope"\n\n      console.warn ENOSPC',
+        "  1) [chromium] › a.spec.ts:3:1 › home\n\n    Test timeout of 30000ms exceeded.\n"
+        "\n    [WebServer] ENOSPC: no space left on device",
+        "thread 'a' panicked at src/l.rs:5:5:\nassertion failed: x\n"
+        "warn: No space left on device",
+    ],
+)
+def test_a_mark_beside_the_reason_or_in_a_name_is_not_the_reason(log):
+    assert _said(log, failing_tests=["t"]) == ""
