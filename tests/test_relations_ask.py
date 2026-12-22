@@ -434,13 +434,17 @@ def test_the_one_line_form_sees_through_the_marks_between_the_parts(wrap):
 def test_the_time_a_line_takes_grows_with_its_length_and_no_faster(line):
     import time
 
-    def taken(n):
+    def taken(n, rounds):
         text = "\n".join([line * (n // len(line))] * 3)
         times = []
-        for _ in range(3):
+        for _ in range(2):
             start = time.process_time()
-            publishable_lines(text, 2000)
+            for _ in range(rounds):
+                publishable_lines(text, 2000)
             times.append(time.process_time() - start)
         return min(times)
 
-    assert taken(32000) < 0.05 + 12 * taken(8000)  # quadratic would be 16 times
+    rounds = 1  # enough to see on a clock that moves in steps of 16 ms (Windows)
+    while (short := taken(8000, rounds)) < 0.04:
+        rounds *= 2
+    assert taken(32000, rounds) < 12 * short  # quadratic would be 16 times
