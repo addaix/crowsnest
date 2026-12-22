@@ -3495,8 +3495,10 @@ def bias_outside(
             out["errors"].append("journal: another tick holds it")
             return out
         if not short or gb <= 0:
+            _sweep_journal(journal, proc=proc)
             _restore_biases(journal, value=value, proc=proc, out=out)
             return out
+        _sweep_journal(journal, proc=proc)
         hosts = _hosts_of_claude(proc)
         _restore_biases(journal, value=value, proc=proc, out=out, only=hosts)
         _journal_inherited(journal, value=value, proc=proc, out=out)
@@ -3523,6 +3525,7 @@ def bias_outside(
                 name = f"{pid}-{start}"
                 entry = {"was": now, "value": value, "sid": _session_of(proc, pid)}
                 entry["uid"] = uid
+                entry["boot"] = _boot_of(proc)
                 known = (journal / name).exists()
                 if not known:  # journalled before the write: a crash loses nothing
                     _keep(journal, name, entry)
@@ -3547,7 +3550,55 @@ def _adj(proc: Path, pid: int) -> int:
     return int((proc / str(pid) / "oom_score_adj").read_text().strip() or 0)
 
 
+def _boot_of(proc: Path) -> str:
+    """This boot's id, ``""`` where it cannot be read."""
+    try:
+        return (proc / "sys/kernel/random/boot_id").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+#: How old a temporary journal file is before it is a crash's leftover, not a write.
+JOURNAL_TMP_S = 24 * 3600
+
+
+def _sweep_journal(journal: Path, *, proc: Path) -> None:
+    """Drop what no process of this boot can own (#691): entries of an earlier boot (the
+    process they name ended with it, and its pid and start time may be another's now),
+    and temporary files a crash left more than :data:`JOURNAL_TMP_S` ago. An entry that
+    does not say its boot, or cannot be read, stays."""
+    boot = _boot_of(proc)
+    for file in list(journal.iterdir()) if journal.is_dir() else ():
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            if file.name.startswith(".") and file.name.endswith(".tmp"):
+                if time.time() - file.stat().st_mtime > JOURNAL_TMP_S:
+                    file.unlink()
+            elif file.name[:1].isdigit():
+                was = json.loads(file.read_text(encoding="utf-8")).get("boot")
+                if boot and was and was != boot:
+                    file.unlink()
+
+
+def _parses(file: Path) -> bool:
+    """Does a journal entry say the two values a restore needs?"""
+    try:
+        entry = json.loads(file.read_text(encoding="utf-8"))
+        int(entry["was"]), int(entry["value"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return True
+
+
 def _keep(journal: Path, name: str, entry: Mapping) -> None:
+    """:func:`_keep_entry`, whose "no such file" is the journal's, never the process's:
+    callers read ``FileNotFoundError`` as "it exited" and would say nothing (#691)."""
+    try:
+        _keep_entry(journal, name, entry)
+    except FileNotFoundError as exc:
+        raise OSError(f"journal: {exc.strerror}: {exc.filename}") from exc
+
+
+def _keep_entry(journal: Path, name: str, entry: Mapping) -> None:
     """Put ``entry`` in the journal as ``name``, whole. One there already keeps the old
     value it found first (``was``) and takes the rest of ``entry``: a tier raised since
     is the value to look for when putting it back."""
@@ -3652,7 +3703,9 @@ def _journal_inherited(journal: Path, *, value: int, proc: Path, out: dict) -> N
             try:  # the hog's session and uid, so its children's leftovers are found too
                 parent = json.loads(file.read_text(encoding="utf-8"))
                 family_of = {k: int(parent[k]) for k in ("sid", "uid") if k in parent}
-            except (OSError, ValueError, TypeError):
+                if parent.get("boot"):
+                    family_of["boot"] = str(parent["boot"])
+            except (OSError, ValueError, TypeError, AttributeError):
                 family_of = {}
             kids = _children(proc) if kids is None else kids
             todo = list(kids.get(pid, ()))
@@ -3662,7 +3715,10 @@ def _journal_inherited(journal: Path, *, value: int, proc: Path, out: dict) -> N
                 with contextlib.suppress(FileNotFoundError, IndexError):
                     if _adj(proc, step) == at:
                         name = f"{step}-{_start_of(proc, step)}"
-                        if not (journal / name).exists():  # its own entry knows it best
+                        # its own entry knows it best, unless it cannot be read: then
+                        # nobody would know the value it holds once the tier changes
+                        if not _parses(journal / name):
+                            (journal / name).unlink(missing_ok=True)
                             entry = {**family_of, "was": was, "value": at}
                             _keep(journal, name, entry)
         except FileNotFoundError:
@@ -3786,13 +3842,19 @@ def _bias(
 
     def bias(reading: Mapping, *, short: bool) -> Mapping:
         outside = reading.get("outside")
-        return bias_outside(
+        done = bias_outside(
             outside if isinstance(outside, list) else (),
             gb=settings.bias_outside_gb,
             value=settings.oom["outside"],
             short=short,
             journal=journal,
         )
+        if settings.bias_outside_gb and not PROC.is_dir():
+            # set where it can do nothing: said, not silent (#691)
+            done["unsupported"] = (
+                "[guard] bias_outside_gb needs /proc: it does nothing here"
+            )
+        return done
 
     return bias
 

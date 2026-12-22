@@ -499,3 +499,87 @@ def test_a_raised_tier_not_journalled_is_undone(proc, monkeypatch):
     monkeypatch.setattr(guard, "_keep", full)
     got = proc.bias([20], value=950)
     assert got["errors"] and proc.adj(20) == 900
+
+
+# ---------------------------------------------------------- rare leftovers (#691)
+
+
+def _boot(proc, value):
+    folder = proc.root / "sys/kernel/random"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "boot_id").write_text(value + "\n")
+
+
+def test_a_child_s_unreadable_entry_is_written_again(tmp_path):
+    """Its hog killed after the tier changed, the child is still put back."""
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.bias([50])
+    proc.add(51, ppid=50, gb=0.1, adj=900)
+    proc.bias([50])
+    [entry] = proc.journal.glob("51-*")
+    entry.write_text("{damaged")
+    proc.bias([50])
+    assert json.loads(entry.read_text())["was"] == 100
+    import shutil
+
+    shutil.rmtree(proc.root / "50")
+    proc.stat(51, ppid=1, start=1051)
+    proc.bias([], short=False, value=950)  # the tier was changed since
+    assert proc.adj(51) == 100
+
+
+def test_a_journal_that_is_gone_is_an_error_not_an_exit(tmp_path, monkeypatch):
+    proc = Proc(tmp_path)
+    proc.add(50)
+
+    def gone(*a, **k):
+        raise FileNotFoundError(2, "No such file", "biased/50-1050")
+
+    monkeypatch.setattr(guard, "_keep_entry", gone)
+    out = proc.bias([50])
+    assert out["errors"] and "journal" in out["errors"][0] and proc.adj(50) == 0
+
+
+def test_an_entry_of_an_earlier_boot_is_dropped_and_touches_nothing(tmp_path):
+    proc = Proc(tmp_path)
+    _boot(proc, "one")
+    proc.add(50, adj=100)
+    proc.bias([50])
+    assert json.loads((proc.journal / "50-1050").read_text())["boot"] == "one"
+    _boot(proc, "two")  # the same pid and start time, another process
+    out = proc.bias([], short=False)
+    assert proc.entries() == [] and out["restored"] == {} and proc.adj(50) == 900
+
+
+def test_an_entry_without_a_boot_is_still_put_back(tmp_path):
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.bias([50])  # written where no boot id could be read
+    _boot(proc, "two")
+    assert proc.bias([], short=False)["restored"] == {50: 100}
+
+
+def test_only_old_temporary_files_are_swept(tmp_path):
+    import os
+    import time
+
+    proc = Proc(tmp_path)
+    proc.journal.mkdir()
+    old, new = proc.journal / ".50-1.9.9.tmp", proc.journal / ".51-1.9.9.tmp"
+    for file in (old, new):
+        file.write_text("{}")
+    os.utime(old, (time.time() - 2 * 86400,) * 2)
+    proc.bias([])
+    assert not old.exists() and new.exists()
+
+
+def test_a_box_without_proc_says_the_setting_does_nothing(tmp_path, monkeypatch):
+    settings = GuardSettings(bias_outside_gb=8, resources=True, swap_above_gb=1)
+    given = {"journal": tmp_path / "j"}
+    monkeypatch.setattr(guard, "PROC", tmp_path / "none")
+    done = guard._bias(settings, **given)({}, short=True)
+    assert "does nothing here" in done["unsupported"]
+    (tmp_path / "there").mkdir()
+    monkeypatch.setattr(guard, "PROC", tmp_path / "there")
+    assert "unsupported" not in guard._bias(settings, **given)({}, short=True)
