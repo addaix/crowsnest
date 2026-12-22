@@ -906,6 +906,12 @@ break what the batch relies on in ways its own files do not show), the batch mus
 still merge cleanly, and the gate must pass on the result. Anything else, the batch
 stays queued for the next tick, which validates it from the start.
 
+The gate runs here, on exactly the tree returned, and not through mergeset’s
+`analyze` (#607, tried and reviewed): that is a search. It orders the batch itself,
+so it can gate another tree than the one that lands; it looks for the culprit after a
+failure, unpaced, in the landing step; and it logs a failure nobody confirmed, which
+the next tick would believe and send a good change back for.
+
 `why` is posted on the pull request, so it names a failure’s kind only (#716): its
 own words, which can name this machine’s folders, go to `note`.
 

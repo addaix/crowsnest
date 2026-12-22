@@ -1675,6 +1675,11 @@ the commits between them may change no file the batch changes (a change there ma
 break what the batch relies on in ways its own files do not show), the batch must
 still merge cleanly, and the gate must pass on the result. Anything else, the batch
 stays queued for the next tick, which validates it from the start.</p>
+<p>The gate runs here, on exactly the tree returned, and not through mergeset’s
+<code class="docutils literal notranslate"><span class="pre">analyze</span></code> (#607, tried and reviewed): that is a search. It orders the batch itself,
+so it can gate another tree than the one that lands; it looks for the culprit after a
+failure, unpaced, in the landing step; and it logs a failure nobody confirmed, which
+the next tick would believe and send a good change back for.</p>
 <p><code class="docutils literal notranslate"><span class="pre">why</span></code> is posted on the pull request, so it names a failure’s kind only (#716): its
 own words, which can name this machine’s folders, go to <code class="docutils literal notranslate"><span class="pre">note</span></code>.</p>
 <dl class="field-list simple">
@@ -2011,7 +2016,7 @@ child can fail alone and be sent back for it.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=0d6b8c48"></script>
+      <script src="../_static/documentation_options.js?v=3a930622"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
