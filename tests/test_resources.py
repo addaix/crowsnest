@@ -727,6 +727,31 @@ def test_a_lander_this_box_no_longer_carries_is_not_its_stalled_queue(tmp_path):
     assert len(resources.dflt_queues(read=read, local_repos=unreadable)) == 3
 
 
+def test_the_guards_tick_reads_the_queues_with_the_config_it_was_given(
+    tmp_path, monkeypatch
+):
+    """#683: ``guard tick --config F`` must not judge the landers by the default file."""
+    from crowsnest import guard, queues, resources
+
+    given, dflt = tmp_path / "given.toml", tmp_path / "dflt.toml"
+    given.write_text('[lander."me/app"]\ncheckout = "/x"\n')
+    dflt.write_text("")
+    monkeypatch.setenv("CROWSNEST_CONFIG", str(dflt))
+    status = {"name": "lander-me-app", "kind": "lander", "repo": "me/app"}
+    monkeypatch.setattr(queues, "read_all", lambda *a, **k: [dict(status)])
+    seen = {}
+
+    def check(settings, *, read, **_):
+        seen["queues"] = read(sessions=(), settings=settings, now=None)["queues"]
+        return {}
+
+    monkeypatch.setattr(resources, "check", check)
+    guard._resources(_settings(), sessions=[], home=None, config=given)
+    assert [q["name"] for q in seen["queues"]] == ["lander-me-app"]
+    guard._resources(_settings(), sessions=[], home=None, config=dflt)
+    assert seen["queues"] == []
+
+
 @pytest.mark.parametrize(
     "toml, kept",
     [

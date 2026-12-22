@@ -3722,6 +3722,10 @@ def _resources(
         causes_of=lambda reading: resources.causes(reading, roots=settings.scratch_roots),
         beacon=_beacon(settings),
         history=_history_store(settings, sessions=sessions, config=config),
+        # the config file this tick was given, for the queues too (#683)
+        read=lambda **kw: resources.reading(
+            queue_list=lambda: resources.dflt_queues(config=config), **kw
+        ),
         handover=_handover(settings, config=config),
         bias=_bias(settings),
         state_path=folder / RESOURCES_STATE,

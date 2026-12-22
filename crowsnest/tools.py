@@ -5535,7 +5535,8 @@ def queue(
     at all is listed too, as stopped (``state: no status``). So is a lander that never
     ran here but that this box knows of (``known_repos``, default
     :func:`_known_landers`: the repositories ``crowsnest land`` handed a change to from
-    this box, and ``[queue] landers``), as ``state: not here`` (#674): ``crowsnest
+    this box, and ``[queue] landers``), as ``state: not here`` (#674), ``stopped`` only
+    when its repository says it is on and nothing ticks it: ``crowsnest
     queue`` and ``crowsnest land`` then agree on where it runs. A lander this box neither
     runs, handed off to nor lists is still not here: ``queue`` is not the authority on
     whether a repository has a lander; its ``CROWSNEST_LANDER`` variable is (``gh
@@ -5654,8 +5655,9 @@ def queue(
             doc["located"] = value
             if doc.get("state") == "not here" and isinstance(value, Mapping):
                 # a lander this box only knows of is stopped when its repository says
-                # nothing ticks it (#674's review: `--json` readers act on `stopped`)
-                doc["stopped"] = value.get("where") in ("absent", "off", "unknown")
+                # nothing ticks it though it is on (#674's review: `--json` readers act
+                # on `stopped`; one switched off is not stalled, #683)
+                doc["stopped"] = value.get("where") in ("absent", "unknown")
         elif kind == "error":
             doc["located_error"] = value
         else:

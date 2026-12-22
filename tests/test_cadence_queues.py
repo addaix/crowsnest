@@ -695,7 +695,7 @@ def test_a_stray_file_hides_no_other_record(tmp_path):
         ("elsewhere", False),
         ("here", False),
         ("absent", True),
-        ("off", True),
+        ("off", False),  # switched off is not stalled (#683)
         ("unknown", True),
     ],
 )

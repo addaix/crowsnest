@@ -323,6 +323,39 @@ def test_hand_off_refuses_a_depends_on_line_the_tick_could_not_read(world):
     assert forge.labels[1] == set()
 
 
+@pytest.mark.parametrize("again, told", [("s2", 1), ("s1", 0)])
+def test_a_queued_pr_whose_line_went_bad_is_sent_back_with_a_reply(world, again, told):
+    """#683: a comment on it, and its session told unless it is the one asking."""
+    pytest.importorskip("mergeset")
+    forge = FakeForge(world)
+    body = "Depends-On: #12 (stacked: the other branch is merged in)\n"
+    head = world.branch("f1", {"a.txt": "one\n"})
+    forge.add_pr(1, "f1", head, body=body, handed="2026-12-03T10:01:00+00:00")
+    heard, tell = told_list()
+    session = {"session_id": again, "name": "n"}
+    if again == "s1":  # the session the marker names
+        assert lander.parse_handoff(forge.comments(1))["session"] == "s1"
+    out = lander.hand_off(1, "o/app", forge=forge, session=session, tell=tell)
+    assert not out["queued"] and forge.labels[1] == set()
+    assert "Sent back" in forge.said(1) and "(stacked" in forge.said(1)
+    assert len(heard) == told
+
+
+def test_a_label_the_forge_will_not_remove_is_said_in_the_refusal(world):
+    pytest.importorskip("mergeset")
+    forge = FakeForge(world)
+    head = world.branch("f1", {"a.txt": "one\n"})
+    forge.add_pr(1, "f1", head, body="Depends-On: #12 (stacked: x)\n")
+
+    def refuse(number, label):
+        raise lander.LanderError("gh: HTTP 502")
+
+    forge.remove_label = refuse
+    out = lander.hand_off(1, "o/app", forge=forge, session={}, tell=told_list()[1])
+    assert not out["queued"] and "still in the queue" in out["why"]
+    assert "HTTP 502" in out["why"] and "Sent back" not in forge.said(1)
+
+
 # --------------------------------------------------------------------------- ticks
 
 
@@ -672,7 +705,7 @@ def test_a_gate_that_raises_on_the_moved_base_is_a_reason_not_a_crash(world, tmp
     def check(worktree):
         calls.append(worktree)
         if analysed:
-            raise RuntimeError("boom")
+            raise RuntimeError("boom in /srv/checkout")
         return True
 
     check.fingerprint = "boom-after-analysis"
@@ -680,8 +713,12 @@ def test_a_gate_that_raises_on_the_moved_base_is_a_reason_not_a_crash(world, tmp
         world, forge, tmp_path, analyze=analyze, validate=callable_validation(check)
     )
     assert out["state"] == "halted" and forge.squashed == []
-    assert "could not be run" in forge.said(1) and "boom" in forge.said(1)
-    assert list((tmp_path / "lander").rglob("runs.jsonl"))
+    assert "could not be run" in forge.said(1) and "(RuntimeError)" in forge.said(1)
+    # #716: its text can name local folders, so it stays in this machine's records
+    assert "boom" not in forge.said(1) and "/srv" not in forge.said(1)
+    assert out["requeue_detail"] == "RuntimeError: boom in /srv/checkout"
+    (runs,) = (tmp_path / "lander").rglob("runs.jsonl")
+    assert "boom in /srv/checkout" in runs.read_text()
 
 
 def test_a_change_taken_out_while_main_moved_costs_no_gate_run(world, tmp_path):
@@ -1441,12 +1478,14 @@ def test_rebased_tree_says_why_the_merged_tree_could_not_be_built(world):
     base = world.main()
     head = world.branch("f9", {"z.txt": "z\n"})
     sh(world.checkout, "fetch", "-q", "origin")
+    kept = []
     tree, why = lander.rebased_tree(
         str(world.checkout), old=base, new=base, heads=[("#9", head)],
-        validate=lambda wt: None, worktree="/nonexistent/reuse",
+        validate=lambda wt: None, worktree="/nonexistent/reuse", note=kept.append,
     )  # fmt: skip
     assert tree == "" and "reuse worktree is missing" in why, why
     assert "/nonexistent" not in why  # a local path never reaches a public comment
+    assert "/nonexistent/reuse" in "".join(kept)
 
 
 def test_a_tick_past_its_time_starts_no_more_gate_runs(world, tmp_path):

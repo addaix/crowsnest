@@ -1391,6 +1391,7 @@ def hand_off(
     session: Mapping | None = None,
     host: str | None = None,
     now: datetime | None = None,
+    tell: Callable | None = None,
 ) -> dict:
     """Hand PR ``number`` of ``repo`` to the lander; ``{"queued", "why", ...}``.
 
@@ -1398,9 +1399,14 @@ def hand_off(
     no lander ticking, the PR is not open, it is a draft, or a ``Depends-On`` line in its
     description cannot be read (:func:`unreadable_depends`, #675: the tick would only send
     it back, hours later, with the same words). Handing off twice is harmless: the label
-    is already there and the marker is rewritten.
+    is already there and the marker is rewritten. A PR already in the queue whose line went
+    bad since is sent back (:func:`send_back`: a comment on it, and ``tell``, default
+    :func:`_tell_session`, to the session that handed it off, unless that is this one).
     """
+    from crowsnest.lineage import current_session
+
     forge = forge or GhForge(repo)
+    session = current_session() if session is None else session
     out = {"repo": repo, "number": number, "queued": False}
     ok, why = accepting(repo, forge=forge, now=now)
     if not ok:
@@ -1421,17 +1427,21 @@ def hand_off(
         }:
             # handed off before the line went bad: the tick would send it back hours
             # later, which is what this refusal is for
-            forge.remove_label(number, LABEL)
+            out["sent_back"] = _send_back_unreadable(
+                forge, pr, unreadable, session=session, tell=tell, repo=repo
+            )
         out["why"] = (
             f"#{number}'s description has a Depends-On line the lander cannot read: "
             f"{unreadable}. Fix the line (gh pr edit {number} -R {repo} --body-file ...) "
-            "and hand it off again."
+            f"and hand it off again. (Read with this machine's mergeset"
+            f"{_mergeset_version()}; the lander's may be another version.)"
         )
+        if (out.get("sent_back") or {}).get("error"):
+            out["why"] += (
+                f" It is still in the queue: its `{LABEL}` label could not be removed "
+                f"({out['sent_back']['error']})."
+            )
         return out
-    if session is None:
-        from crowsnest.lineage import current_session
-
-        session = current_session()
     forge.add_label(number, LABEL)
     forge.comment(
         number,
@@ -1445,6 +1455,36 @@ def hand_off(
         "(and here, when this session is alive): Landed, or Sent back with the reason."
     )
     return out
+
+
+def _send_back_unreadable(
+    forge, pr: Mapping, unreadable: str, *, session: Mapping, tell, repo: str
+) -> dict:
+    """Send a queued PR back for its ``Depends-On`` line (#683); :func:`send_back`'s
+    answer. The session handing it off again reads the refusal, so it is not told too."""
+    change = Queued(dict(pr))
+    with contextlib.suppress(
+        LanderError
+    ):  # without the marker, the comment still says it
+        change.handoff = parse_handoff(forge.comments(change.number))
+    mine = str((session or {}).get("session_id") or "")
+    if mine and change.handoff.get("session") == mine:
+        tell = _no_tell
+    why = (
+        f"its description has a Depends-On line the lander cannot read: {unreadable}. "
+        "Fix the line and hand it off again."
+    )
+    return send_back(forge, change, why, tell=tell or _tell_session, repo=repo)
+
+
+def _mergeset_version() -> str:
+    """``' 1.2.3'``, or ``''`` when its metadata cannot be read."""
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return f" {version('mergeset')}"
+    except PackageNotFoundError:
+        return ""
 
 
 def unreadable_depends(body: str, *, repo: str) -> str:
@@ -1876,6 +1916,22 @@ def _build_failure(made) -> str:
     return "an unexpected git failure"
 
 
+def _exception_text(exc: BaseException) -> str:
+    """An exception for this machine's own records, never for a public comment."""
+    return f"{type(exc).__name__}: {exc}"
+
+
+def _exception_kind(exc: BaseException) -> str:
+    """An exception fit for a public comment: its type, or the lander's own words.
+
+    >>> _exception_kind(OSError("/srv/x: no space left"))
+    'OSError'
+    >>> _exception_kind(GateDeferred("the load rose to 9 during the tick", "the load"))
+    'the load rose to 9 during the tick'
+    """
+    return exc.why if isinstance(exc, GateDeferred) else type(exc).__name__
+
+
 def rebased_tree(
     checkout: str,
     *,
@@ -1884,6 +1940,7 @@ def rebased_tree(
     heads: Sequence[tuple[str, str]],
     validate: Callable,
     worktree: str | None = None,
+    note: Callable[[str], None] | None = None,
 ) -> tuple[str, str]:
     """The tree of the batch ``heads`` rebased from ``old`` onto ``new``, checked once by
     ``validate``: ``(tree, "")``, or ``("", why)`` when it cannot be landed this run.
@@ -1893,7 +1950,11 @@ def rebased_tree(
     break what the batch relies on in ways its own files do not show), the batch must
     still merge cleanly, and the gate must pass on the result. Anything else, the batch
     stays queued for the next tick, which validates it from the start.
+
+    ``why`` is posted on the pull request, so it names a failure's kind only (#716): its
+    own words, which can name this machine's folders, go to ``note``.
     """
+    note = note or (lambda _text: None)
     from mergeset.gitops import (
         changed_files,
         is_ancestor,
@@ -1926,13 +1987,17 @@ def rebased_tree(
             if tree_dir is None:
                 # say what failed (#607), by kind only: mergeset's detail holds
                 # local paths, and this reason is posted on the PR
+                note(str(getattr(made, "detail", "") or ""))
                 return "", (
                     "its merged tree could not be built on the new default branch "
                     f"({_build_failure(made)})"
                 )
             outcome = validate(tree_dir)
     except Exception as exc:  # noqa: BLE001 -- nothing has landed: say so, never raise
-        return "", f"its gate could not be run on the new default branch ({exc})"
+        note(_exception_text(exc))
+        return "", (
+            f"its gate could not be run on the new default branch ({_exception_kind(exc)})"
+        )
     if not getattr(outcome, "ok", False):
         return "", "its gate fails on the new default branch"
     return tree_of(checkout, after.commit), ""
@@ -2944,6 +3009,7 @@ def _land(
         moved_to = outcome.get("moved_to")
         if not moved_to or outcome["landed"] or outcome["refused"]:
             break
+        details: list[str] = []
         # Nothing has landed in this loop, so a failure here may stop it but never
         # raise: the run is logged and every change keeps its place.
         try:
@@ -2962,9 +3028,15 @@ def _land(
                 heads=heads,
                 validate=counted,
                 worktree=worktree,
+                note=details.append,
             )
         except Exception as exc:  # noqa: BLE001 -- see above
-            tree, requeue_why = "", f"it could not be checked again ({exc})"
+            details.append(_exception_text(exc))
+            tree = ""
+            requeue_why = f"it could not be checked again ({_exception_kind(exc)})"
+        if details:
+            # what the comment leaves out, kept in runs.jsonl and the tick's result
+            run["requeue_detail"] = result["requeue_detail"] = "; ".join(details)
         if not tree:
             break
         run["rebased"] = [*run.get("rebased", []), moved_to]
