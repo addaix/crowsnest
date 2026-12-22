@@ -584,6 +584,12 @@ def _resolve(token: str, cwd: str) -> str | None:
 _SPLITS: tuple[Callable[[str], list[str]], ...] = (split_parts, _PARTS.split)
 
 
+#: What stands before a heredoc although the line is inside double quotes there (``"$(cat
+#: <<EOF``), and before two angle brackets that shift a number (``$((1<<20))``).
+_RUN_IN_QUOTES = re.compile(r"\$\(\s*[\w-]+[^()'\"]*$")
+_IN_SUM = re.compile(r"\(\([^()]*$")
+
+
 def without_heredocs(text: str) -> str:
     """A command without the bodies of its heredocs: what is written there is a file's
     text or another program's script, not lines this shell runs.
@@ -591,15 +597,22 @@ def without_heredocs(text: str) -> str:
     >>> without_heredocs("cat > n.md <<'E'\\ngit commit -m x\\nE\\nls")
     "cat > n.md <<'E'\\nls"
     """
-    kept, end = [], ""
+    kept: list[str] = []
+    ends: list[tuple[str, bool]] = []  # the bodies still to come, as the line opened them
     for line in text.splitlines():
-        if end:
-            end = "" if line.strip() == end else end
+        if ends:
+            end, tabs = ends[0]
+            if (line.lstrip("\t") if tabs else line) == end:
+                ends.pop(0)
             continue
         kept.append(line)
-        opener = _HEREDOC.search(line)
-        if opener and not _quoted_at(line, opener.start()):
-            end = opener.group(2)
+        for opener in _HEREDOC.finditer(line):
+            before = line[: opener.start()]
+            if _IN_SUM.search(before):
+                continue
+            if _quoted_at(line, opener.start()) and not _RUN_IN_QUOTES.search(before):
+                continue
+            ends.append((opener.group(2), opener[0].startswith("<<-")))
     return "\n".join(kept)
 
 

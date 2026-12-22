@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+import time
 
 import fixtures as fx
 import pytest
@@ -36,6 +37,14 @@ def write(path, records):
         ("git -C /w/app -c user.name=x commit -m y", {"/w/app"}),
         ("cd /w/app && GIT_EDITOR=true git commit --amend", {"/w/app"}),
         ("cat > /w/app/n.md <<'E'\ngit commit -m x\nE", set()),
+        ("cd /w/app && git add -A\ngit commit -m x", {"/w/app"}),
+        ("cd /w/app && git log --grep x || git commit-graph write", set()),
+        ("cd /w/app && git commit --dry-run", set()),
+        ('cd "$W" && git commit -m x', set()),
+        ("if true; then (cd /w/app; env A=1 git commit -m x); fi", {"/w/app"}),
+        ("gh pr create --body \"$(cat <<'E'\ngit commit -m x\nE\n)\"", set()),
+        ("x=$((1<<20))\ncd /w/app && git commit -m x", {"/w/app"}),
+        ("git tag -m 'one\ngit commit two\nthree'", set()),
         ("cd /w/app && git pull", set()),
         ("cd /w/app && git log --grep commit", set()),
         ("cd /w/app; git commit -m x\ncd /w/lib && git commit --amend", {"/w/lib"}),
@@ -121,3 +130,67 @@ def test_the_relations_document_links_the_session_to_the_repository(repos, tmp_p
     assert (link["source"], link["target"]) == ("session:a1", "repo:someone/lib")
     assert link["data"]["confidence"] == "recorded" and link["data"]["at"]
     assert "changes" in relations.LINK_TYPES
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "git" + " -c" * 5000 + " commit-",
+        "git" + ' -C "a"' * 5000 + " commit-",
+        "git" + " -C -c" * 5000 + " commit-",
+        "cd a; " * 5000 + "git commit",
+        "git commit " + "x" * 20_000_000,
+    ],
+    ids=["-c", "-C", "both", "cd", "long"],
+)
+def test_no_command_takes_long(said):
+    began = time.perf_counter()
+    edits.folders_in(ran(said))
+    assert time.perf_counter() - began < 5
+
+
+@pytest.mark.parametrize(
+    "odd",
+    [
+        {"timestamp": "0001-01-01T00:00:00+05:00"},
+        {"timestamp": "9999-12-31T23:59:59-05:00"},
+        {
+            "toolUseResult": {
+                "filePath": "/w/" + "n" * 300 + "/x.py",
+                "structuredPatch": [],
+            }
+        },
+        {"toolUseResult": {"filePath": "/w" + "/n" * 60_000, "structuredPatch": []}},
+        {"toolUseResult": {"filePath": "/w/\x00/x.py", "structuredPatch": []}},
+        {"toolUseResult": {"filePath": 3, "structuredPatch": []}},
+    ],
+    ids=["first day", "last day", "long name", "deep", "nul", "number"],
+)
+def test_an_odd_record_costs_nothing_beside_it(odd, repos, tmp_path):
+    good = edited(repos["lib"] / "z.py")
+    talk = write(tmp_path / "t" / "a1.jsonl", [{**good, **odd}, good])
+    found = edits.changed_elsewhere(
+        [{"session_id": "a1"}], locate=lambda r: talk, cache_dir=tmp_path / "cache"
+    )
+    assert list(found["a1"]) == ["https://github.com/Someone/lib"]
+
+
+@pytest.mark.parametrize(
+    "own", ["http://github.com/Someone/LIB", "https://www.github.com/someone/lib/"]
+)
+def test_its_own_repository_is_its_own_however_it_is_written(own, repos, tmp_path):
+    talk = write(tmp_path / "t" / "a1.jsonl", [edited(repos["lib"] / "z.py")])
+    row = {"session_id": "a1", "repo_url": own}
+    assert not edits.changed_elsewhere(
+        [row], locate=lambda r: talk, cache_dir=tmp_path / "cache"
+    )
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["ssh://{}@github.com/o/r", "{}@github.com:o/r.git", "HTTPS://{}@github.com/o/r/",
+     "git://{}@github.com/o/r.git/", "https://github.com/o/r?token={}"],
+)  # fmt: skip
+def test_a_remotes_credentials_never_reach_its_link(address):
+    link = tools._normalise_remote(address.format("me:made/up"))
+    assert link == "https://github.com/o/r"

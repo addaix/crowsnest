@@ -45,11 +45,11 @@ def instant(text) -> str:
     """
     try:
         at = datetime.fromisoformat(str(text or "").replace("Z", "+00:00"))
-    except ValueError:
+        if at.tzinfo is None:
+            return ""
+        return at.astimezone(timezone.utc).isoformat(timespec="seconds")
+    except (ValueError, OverflowError):  # the first or the last day there is, elsewhere
         return ""
-    if at.tzinfo is None:
-        return ""
-    return at.astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
 def first(old: str | None, new: str) -> str:
@@ -76,7 +76,7 @@ def facts_of(
     Raises ``OSError`` for a transcript that cannot be read. A cache that cannot be
     written costs the next call a whole read, nothing else.
     """
-    name = hashlib.sha1(str(path).encode("utf-8")).hexdigest()
+    name = hashlib.sha1(os.fsencode(path)).hexdigest()
     target = Path(cache_dir) / f"{name}.json"
     kept = _kept(target, version=version, kinds=kinds)
     size = path.stat().st_size

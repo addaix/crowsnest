@@ -29,12 +29,26 @@ CACHE_VERSION = 1
 #: What a line must hold to be decoded: an edit's result, or a call that commits.
 _MARKS = (b'"structuredPatch"', b"commit")
 
-#: One command of a line that makes a commit, and the ``-C`` folder it makes it in.
+#: What may stand before a command of a line and change nothing about where it runs.
+_LEAD = r"(?:[\s({]|(?:then|do|else|env)\s|\w+=\S*\s)*"
+
+#: A command that makes a commit, and the ``-C`` folder it makes it in. Each option can be
+#: read in one way only, so a line of many options is not tried in every combination.
 _COMMITS = re.compile(
-    r"[\s({]*(?:\w+=\S*\s+)*git"
-    r"(?:\s+-C\s+(?P<folder>\"[^\"]*\"|'[^']*'|\S+)|\s+-c\s+\S+|\s+--?[\w-]+(?:=\S+)?)*"
-    r"\s+commit\b"
+    _LEAD + r"git(?:\s+(?:-C\s+(?P<folder>\"[^\"]*\"|'[^']*'|[^\s\"'-]\S*)|-c\s+[^\s-]\S*"
+    r"|(?!-[Cc]\s)--?\w[\w-]*(?:=\S+)?))*"
+    r"\s+commit(?![\w-])(?!.*\s--(?:dry-run|help)\b)",
+    re.DOTALL,
 )
+
+#: A command that moves the shell, and where to.
+_MOVES = re.compile(_LEAD + r"(?:cd|pushd)\s+(?P<to>\"[^\"]*\"|'[^']*'|[^\s\"']+)")
+
+#: The longest command looked into, the longest path a folder may have, and how many times
+#: a command may move. Past any of them it is no command a person or an agent wrote, and reading it would cost more than it tells.
+_LONGEST_COMMAND = 100_000
+_LONGEST_PATH = 4096
+_MOST_MOVES = 100
 
 #: The kind of fact kept: ``{repository url: last time}``.
 _KIND = "changed"
@@ -59,8 +73,6 @@ def folders_in(record: Mapping) -> set[str]:
     >>> [Path(f).name for f in folders_in({"cwd": "/w", "message": {"content": [call]}})]
     ['app']
     """
-    from crowsnest.ownwork import Command, without_heredocs
-
     done = record.get("toolUseResult")
     if isinstance(done, Mapping) and "structuredPatch" in done:
         path = done.get("filePath")
@@ -72,13 +84,35 @@ def folders_in(record: Mapping) -> set[str]:
     for call in content if isinstance(content, list) else ():
         given = call.get("input") if isinstance(call, Mapping) else None
         said = given.get("command") if isinstance(given, Mapping) else None
-        if not isinstance(said, str) or "commit" not in said:
-            continue
-        command = Command(without_heredocs(said), cwd)
-        for part, here in command.part_cwds():
-            if made := _COMMITS.match(part):
-                named = (made["folder"] or "").strip("\"'")
-                found.add((command._resolve(named, here) or "") if named else here)
+        if isinstance(said, str) and "commit" in said:
+            found |= _committed_in(said, cwd)
+    return found - {""}
+
+
+def _committed_in(said: str, cwd: str) -> set[str]:
+    """The folders a shell command makes commits in. A folder that only the shell knows
+    (``cd "$W"``) is not guessed: a commit made there is left out.
+
+    >>> [Path(f).name for f in _committed_in("cd /w/app && git add -A\\ngit commit -m x", "/w")]
+    ['app']
+    >>> _committed_in('cd "$W" && git commit -m x', "/w")
+    set()
+    """
+    from crowsnest.ownwork import Command, split_parts, without_heredocs
+
+    if len(said) > _LONGEST_COMMAND:
+        return set()
+    command, here, found, moves = Command(said, cwd), cwd, set(), 0
+    # split as one text, not line by line: a quoted message may hold lines of its own
+    for part in split_parts(without_heredocs(said)):
+        if moved := _MOVES.match(part):
+            moves += 1
+            if moves > _MOST_MOVES:
+                break
+            here = command._resolve(moved["to"].strip("\"'"), here) or ""
+        elif made := _COMMITS.match(part):
+            named = (made["folder"] or "").strip("\"'")
+            found.add((command._resolve(named, here) or "") if named else here)
     return found - {""}
 
 
@@ -90,10 +124,11 @@ def repo_at(folder: str) -> str:
     from crowsnest.links import github_ref
     from crowsnest.tools import repo_url
 
-    if not os.path.isabs(folder) or is_app_data(folder):
+    if len(folder) > _LONGEST_PATH or not os.path.isabs(folder) or is_app_data(folder):
         return ""
     for at in (Path(folder), *Path(folder).parents):
-        if (at / ".git").exists():
+        # `os.path.exists` answers no, where `Path.exists` raises for a name too long
+        if os.path.exists(at / ".git"):
             kind, owner, name, _ = github_ref(repo_url(str(at)))
             return f"https://github.com/{owner}/{name}" if kind == "repo" else ""
     return ""
@@ -148,6 +183,11 @@ def changed_elsewhere(
     ``reading`` goes to :func:`repos_changed`.
     """
     from crowsnest.guard import _transcripts
+    from crowsnest.links import github_ref
+
+    def named(url) -> tuple[str, str]:
+        _, owner, name, _ = github_ref(str(url or ""))
+        return owner.lower(), name.lower()
 
     since, out = instant(since), {}
     for row in rows:
@@ -155,11 +195,11 @@ def changed_elsewhere(
         path = locate(row) if sid else None
         if path is None:
             continue
-        own = str(row.get("repo_url") or "").lower()
+        own = named(row.get("repo_url"))
         found = {
             url: at
             for url, at in repos_changed(_transcripts(Path(path)), **reading).items()
-            if url.lower() != own and at >= since
+            if named(url) != own and at >= since
         }
         if found:
             out[sid] = found
