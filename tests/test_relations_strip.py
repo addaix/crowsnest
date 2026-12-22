@@ -59,6 +59,20 @@ def on_the_map(page):
     )
 
 
+def settled(page):
+    """Where the map is looked at from, once it has stood still for half a second."""
+    eye = "() => { const d = document.getElementById('cy').dataset; return [d.zoom, d.pan]; }"
+    last, still = page.evaluate(eye), 0
+    for _ in range(100):
+        page.wait_for_timeout(100)
+        now = page.evaluate(eye)
+        still = still + 1 if now == last else 0
+        last = now
+        if still == 5:
+            return last
+    raise AssertionError("the map never stands still")
+
+
 def board(page):
     """The sessions the board's cards say they hold, by their states, and how many rows."""
     return page.locator("#board .card-dots").all_inner_texts(), page.locator(
@@ -111,15 +125,12 @@ def test_a_part_fades_the_others_on_the_overview_and_moves_nothing(opened):
 
 def test_a_part_leaves_the_map_where_it_was_moved_to(opened):
     page = opened("#lens=map", width=1280, height=760)
-    page.wait_for_timeout(300)
+    drawn = settled(page)
     page.locator("#zoom-in").click()
-    page.locator("#zoom-in").click()
-    page.wait_for_timeout(400)
-    eye = "() => [document.getElementById('cy').dataset.zoom, document.getElementById('cy').dataset.pan]"
-    before = page.evaluate(eye)
+    before = settled(page)
+    assert before != drawn
     part(page, "working").click()
-    page.wait_for_timeout(400)
-    assert page.evaluate(eye) == before and on_the_map(page)[1] == ["working"]
+    assert settled(page) == before and on_the_map(page)[1] == ["working"]
 
 
 @pytest.mark.parametrize("show", ["key", "more", "all"])
