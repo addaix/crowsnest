@@ -44,6 +44,7 @@ the free percentage. Without the extra the cap applies only when ``max_sessions`
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import contextvars
 import functools
@@ -2039,6 +2040,8 @@ def _post_ntfy(url, title, body, *, timeout, click, priority, actions) -> None:
     with ntfy's headers. Kept for the URLs :func:`plain_ntfy_url` turns away."""
     import urllib.request
 
+    if not title.isascii():  # a header carries ASCII; ntfy reads RFC 2047's encoding
+        title = f"=?UTF-8?B?{base64.b64encode(title.encode()).decode()}?="
     headers = {
         "Title": title,
         **({"Click": click} if click else {}),
