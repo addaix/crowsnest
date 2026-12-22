@@ -20,13 +20,17 @@ span, or whole consecutive lines of one fenced block, never prose that happens t
 contain it, a span the text says not to run, or a span cut short. The source is the
 asks, which sessions wrote, and the issue's title and body only when its author is the
 repository's owner, a member or a collaborator (``author_association``): an outsider's
-issue gives no command and no browser steps. The free-text fields may name no URL,
+issue gives no command and no browser steps. The same holds for its comments, of which
+only a trusted author's are read at all (:func:`comments_of`): a "done" or a
+recommendation posted there reaches the card, and a later comment that warns or takes
+something back leaves nothing written before it to copy. The free-text fields may name no URL,
 ``www.`` host or code span that source does not hold (an outsider's words, not their
 code or links), and carry no markdown link or image. A command that
 the sanitiser had to rewrite (a withheld credential, another person's home) is dropped:
 it would not run as shown.
 
-Seams: ``fetch=`` (``(url) -> {title, body, state, updated_at, author_association}``),
+Seams: ``fetch=`` (``(url) -> {title, body, state, updated_at, author_association,
+comments}``, the last being ``[{body, author_association}]``, oldest first, optional),
 ``synthesiser=``, ``store=``.
 """
 
@@ -53,6 +57,10 @@ TRUSTED_AUTHORS = frozenset({"OWNER", "MEMBER", "COLLABORATOR"})
 BODY_LIMIT = 6000
 ASK_LIMIT = 1200
 
+#: How many of the issue's last trusted comments it is shown, and how much of each.
+COMMENTS_SHOWN = 4
+COMMENT_LIMIT = 1500
+
 #: Word limits on what is kept.
 WHAT_WORDS = 30
 RECOMMENDATION_WORDS = 60
@@ -62,7 +70,7 @@ BROWSER_WORDS = 120
 NAMESPACE = uuid.UUID("6b1d1c56-9f3b-4f43-8a3e-6c4a8f0d2f79")
 
 #: Bumped when the prompt or the kept fields change, so every card is remade once.
-PROMPT_VERSION = "3"
+PROMPT_VERSION = "4"
 
 #: A card whose fetch failed (a 404, a private repository) is not fetched again for this
 #: many hours, doubling with each further failure up to ``BACKOFF_MAX_HOURS``; it takes no
@@ -73,8 +81,9 @@ BACKOFF_MAX_HOURS = 96.0
 KINDS = ("command", "browser", "decision", "review", "physical", "other")
 
 PROMPT = """You prepare one card for a busy person who reads on a phone. Coding sessions \
-wrote ASKS (what they need from the person) and they all point at ISSUE. Answer with one \
-JSON object and nothing else:
+wrote ASKS (what they need from the person) and they all point at ISSUE. ISSUE.comments, \
+when there are any, came after its body, the oldest first: where they differ, the last one \
+is right. Answer with one JSON object and nothing else:
 {"what": "<one sentence: exactly what the person must do or decide>",
  "kind": "command" | "browser" | "decision" | "review" | "physical" | "other",
  "recommendation": "<one or two sentences: what to do. Use the issue's Recommendation or \
@@ -85,7 +94,8 @@ input.>",
  "browser_steps": "<when the person must click in a web console: the URL and the steps, \
 from the input, else null>",
  "stale": true | false}
-"stale" is true only when the input itself says the ask is already done or withdrawn.
+"stale" is true only when the input itself (a comment too) says the ask is already done \
+or withdrawn.
 Input: """
 
 _URL = re.compile(r"(?:https?://|www\.)[^\s)>\]`'\"]+", re.IGNORECASE)
@@ -152,13 +162,34 @@ _OUTAGE = (
 )  # fmt: skip
 
 
+#: How many comments GitHub gives a page: the last page is the one read.
+_COMMENTS_A_PAGE = 100
+
+
 def _dflt_fetch(url: str) -> dict:
-    """The issue or pull request at ``url``: title, body, state, ``updated_at``."""
+    """The issue or pull request at ``url``: title, body, state, ``updated_at``, and the
+    last page of its comments (a second call, only when it has any)."""
     parts = url.rstrip("/").split("/")
     owner, repo, number = parts[3], parts[4], parts[6]
+    at = f"repos/{owner}/{repo}/issues/{number}"
+    issue = _gh(at, "{title, body, state, updated_at, author_association, comments}")
+    count = issue.get("comments") or 0
+    page = -(-count // _COMMENTS_A_PAGE)
+    issue["comments"] = (
+        _gh(
+            f"{at}/comments?per_page={_COMMENTS_A_PAGE}&page={page}",
+            "[.[] | {body, author_association}]",
+        )
+        if count
+        else []
+    )
+    return issue
+
+
+def _gh(path: str, jq: str):
+    """What ``gh api`` answers for ``path``; :class:`FetchOutage` or :class:`IssueGone`."""
     done = subprocess.run(
-        ["gh", "api", f"repos/{owner}/{repo}/issues/{number}", "--jq",
-         "{title, body, state, updated_at, author_association}"],
+        ["gh", "api", path, "--jq", jq],
         capture_output=True, text=True, check=False, timeout=30,
     )  # fmt: skip
     if done.returncode:
@@ -167,6 +198,27 @@ def _dflt_fetch(url: str) -> dict:
             raise FetchOutage(said)
         raise IssueGone(said)
     return json.loads(done.stdout)
+
+
+def comments_of(issue: Mapping) -> list[str]:
+    """The last :data:`COMMENTS_SHOWN` comments a trusted author wrote, oldest first. A
+    session's claim on the issue (:mod:`crowsnest.ghclaims`) says nothing of the ask, and
+    changes daily, so it is none of them.
+
+    >>> comments_of({"comments": [{"body": "Done.", "author_association": "OWNER"},
+    ...                           {"body": "Me too", "author_association": "NONE"}]})
+    ['Done.']
+    """
+    from openloops.claims import MARKER
+
+    found = issue.get("comments")
+    said = [
+        str(c.get("body") or "").strip()
+        for c in (found if isinstance(found, list) else ())
+        if isinstance(c, Mapping)
+        and str(c.get("author_association") or "").upper() in TRUSTED_AUTHORS
+    ]
+    return [text for text in said if text and MARKER not in text][-COMMENTS_SHOWN:]
 
 
 def dflt_store(root: str | Path | None = None) -> MutableMapping[str, dict]:
@@ -192,10 +244,11 @@ def key_of(url: str) -> str:
 
 
 def rev_of(issue: Mapping, asks: Iterable[str]) -> str:
-    """What a card is made from: the issue's text and the asks quoted on it.
+    """What a card is made from: the issue's text, its trusted comments, and the asks
+    quoted on it.
 
-    The issue's ``updated_at`` is not in it: a comment, a label or a reaction moves that
-    and changes nothing the model is shown, so it would spend a call for no new input.
+    The issue's ``updated_at`` is not in it: a label, a reaction or a session's claim moves
+    that and changes nothing the model is shown, so it would spend a call for no new input.
 
     >>> a = rev_of({'title': 't', 'body': 'b', 'updated_at': '1'}, ['x'])
     >>> a == rev_of({'title': 't', 'body': 'b', 'updated_at': '2'}, ['x'])
@@ -205,7 +258,13 @@ def rev_of(issue: Mapping, asks: Iterable[str]) -> str:
     """
     asked = hashlib.sha256("\n".join(sorted(asks)).encode()).hexdigest()[:16]
     seen = "\x00".join(
-        str(issue.get(f) or "") for f in ("title", "body", "state", "author_association")
+        [
+            *(
+                str(issue.get(f) or "")
+                for f in ("title", "body", "state", "author_association")
+            ),
+            *comments_of(issue),
+        ]
     )
     return f"{PROMPT_VERSION}|{hashlib.sha256(seen.encode()).hexdigest()[:16]}|{asked}"
 
@@ -260,6 +319,10 @@ def _lines_clipped(text: str, limit: int) -> str:
     return "\n".join(out)
 
 
+def _comments_shown(issue: Mapping) -> list[str]:
+    return [_lines_clipped(text, COMMENT_LIMIT) for text in comments_of(issue)]
+
+
 def brief_of(card: Mapping, issue: Mapping) -> dict:
     """What the model is shown: the card's asks and the issue, sanitised, line by line,
     and cut at a whole line (so a fenced block keeps its lines and no command is cut)."""
@@ -273,6 +336,7 @@ def brief_of(card: Mapping, issue: Mapping) -> dict:
             "state": str(issue.get("state") or ""),
             "author": str(issue.get("author_association") or "NONE").upper(),
             "body": _lines_clipped(issue.get("body") or "", BODY_LIMIT),
+            **({"comments": said} if (said := _comments_shown(issue)) else {}),
         },
     }
 
@@ -281,14 +345,29 @@ def _trusted(brief: Mapping) -> bool:
     return (brief.get("ISSUE") or {}).get("author") in TRUSTED_AUTHORS
 
 
+#: What a later comment takes earlier words back with, beside :data:`_WARNING`.
+_TAKES_BACK = re.compile(
+    r"(?i)\b(?:wrong|outdated|obsolete|superseded?s?|withdrawn|retracted|replace[sd]?"
+    r"|instead|stop|broken|ignore)\b"
+)
+
+
 def _source_text(brief: Mapping) -> str:
     """What a kept field may quote code or a URL from: the asks (the sessions' own
-    words), and the issue's title and body only from a trusted author: an outsider writes
-    the title too (#406)."""
+    words), the issue's title and body only from a trusted author (an outsider writes the
+    title too, #406), and its comments, all by trusted authors.
+
+    A comment that warns or takes something back leaves out the body and the comments
+    before it: which of their commands it speaks of is not something to guess at.
+    """
     issue = brief.get("ISSUE") or {}
-    theirs = _trusted(brief)
-    title, body = (issue.get("title", ""), issue.get("body", "")) if theirs else ("", "")
-    return "\n".join([*(brief.get("ASKS") or ()), title, body])
+    theirs = [issue.get("title", ""), issue.get("body", "")] if _trusted(brief) else []
+    for text in issue.get("comments") or ():
+        if _WARNING.search(text) or _TAKES_BACK.search(text):
+            theirs = []
+        # a paragraph of its own; one that ends in a warning still covers the next (code_in)
+        theirs += ["", text]
+    return "\n".join([*(brief.get("ASKS") or ()), *theirs])
 
 
 def code_in(source: str) -> tuple[set[str], list[list[str]]]:
@@ -557,7 +636,8 @@ def template_answer(brief: Mapping) -> dict | None:
     fenced shell block outside ``<details>`` (the command; two or more are left to the
     model to choose from). ``**Recommendation:**`` or else ``**Default if no answer:**``
     is the recommendation. A ``**Run it:**`` line (:func:`managed_command`) is the command
-    whatever blocks follow it. The answer still goes through :func:`kept`.
+    whatever blocks follow it. An issue with comments is the model's: one of them may say
+    it is done. The answer still goes through :func:`kept`.
 
     >>> body = ('**Ask:** Set the token on the server.\\n\\n**Recommendation:** do it today.'
     ...         '\\n\\n```bash\\npriv secrets push X --to tw\\n```\\n')
@@ -568,9 +648,9 @@ def template_answer(brief: Mapping) -> dict | None:
     >>> template_answer({'ASKS': [], 'ISSUE': {'author': 'NONE', 'body': body}}) is None
     True
     """
-    if not _trusted(brief):
-        return None
     issue = brief.get("ISSUE") or {}
+    if not _trusted(brief) or issue.get("comments"):
+        return None
     body = _DETAILS.sub("", str(issue.get("body") or ""))
     fields: dict[str, str] = {}
     for line in body.splitlines():
