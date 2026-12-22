@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.440] - 2026-12-22
+
+- Skill: what the Claude app's notifications cover, beside the watch stream ([#774](https://github.com/addaix/crowsnest/pull/774))
+
 ## [0.0.439] - 2026-12-22
 
 - The page tests run in a browser in CI ([#220](https://github.com/addaix/crowsnest/issues/220), part) ([#773](https://github.com/addaix/crowsnest/pull/773))
