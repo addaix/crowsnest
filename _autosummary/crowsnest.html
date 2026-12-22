@@ -158,6 +158,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.usage.html">crowsnest.usage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.vanished.html">crowsnest.vanished</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.waitpush.html">crowsnest.waitpush</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.words.html">crowsnest.words</a></li>
 </ul>
@@ -184,9 +185,11 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.LiveSession"><code class="docutils literal notranslate"><span class="pre">LiveSession</span></code></a><ul>
 <li><a class="reference internal" href="#crowsnest.LiveSession.as_dict"><code class="docutils literal notranslate"><span class="pre">LiveSession.as_dict()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.LiveSession.label"><code class="docutils literal notranslate"><span class="pre">LiveSession.label</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.LiveSession.name_source"><code class="docutils literal notranslate"><span class="pre">LiveSession.name_source</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.LiveSession.pid_domain"><code class="docutils literal notranslate"><span class="pre">LiveSession.pid_domain</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.LiveSession.proc_start"><code class="docutils literal notranslate"><span class="pre">LiveSession.proc_start</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.LiveSession.project"><code class="docutils literal notranslate"><span class="pre">LiveSession.project</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.LiveSession.public_label"><code class="docutils literal notranslate"><span class="pre">LiveSession.public_label</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.LiveSession.session_url"><code class="docutils literal notranslate"><span class="pre">LiveSession.session_url</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.LiveSession.socket"><code class="docutils literal notranslate"><span class="pre">LiveSession.socket</span></code></a></li>
 </ul>
@@ -395,7 +398,7 @@ references openloops found in the window – issues, pull requests – each a di
 
 <dl class="py class">
 <dt class="sig sig-object py" id="crowsnest.LiveSession">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.</span></span><span class="sig-name descname"><span class="pre">LiveSession</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pid</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">session_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">status</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">waiting_for</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">status_since</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">started_at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remote_control</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">transcript</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bridge_session_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">socket</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">proc_start</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pid_domain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/registry.html#LiveSession"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.LiveSession" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.</span></span><span class="sig-name descname"><span class="pre">LiveSession</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pid</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">session_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cwd</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">kind</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">status</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">waiting_for</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">status_since</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">started_at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">remote_control</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">version</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">transcript</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">bridge_session_id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">socket</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">proc_start</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pid_domain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name_source</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/registry.html#LiveSession"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.LiveSession" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>One running session, as the registry describes it. Flat and JSON-shaped.</p>
 <dl class="field-list simple">
@@ -415,6 +418,19 @@ references openloops found in the window – issues, pull requests – each a di
 <dt class="sig sig-object py" id="crowsnest.LiveSession.label">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">label</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.LiveSession.label" title="Link to this definition">#</a></dt>
 <dd><p>The name the user gave the session, else the head of its id.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="crowsnest.LiveSession.name_source">
+<span class="sig-name descname"><span class="pre">name_source</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">''</span></span><a class="headerlink" href="#crowsnest.LiveSession.name_source" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">user</span></code>, or <code class="docutils literal notranslate"><span class="pre">derived</span></code> from the folder.
+Any other, and <code class="docutils literal notranslate"><span class="pre">''</span></code> (an older Claude Code), may be a title made from the
+conversation.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Where the name comes from (<code class="docutils literal notranslate"><span class="pre">nameSource</span></code>)</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py attribute">
@@ -447,6 +463,26 @@ reused pid can be told from the session that registered it.</p>
 <dt class="sig sig-object py" id="crowsnest.LiveSession.project">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">project</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.LiveSession.project" title="Link to this definition">#</a></dt>
 <dd><p>The working directory’s last component – the name a human uses for it.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.LiveSession.public_label">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">public_label</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#crowsnest.LiveSession.public_label" title="Link to this definition">#</a></dt>
+<dd><p>the name only when a person gave it
+or it comes from the folder, else the project and the head of the id. Claude Code
+titles an unnamed session from what was asked in it; a title the person asked for
+with a bare <code class="docutils literal notranslate"><span class="pre">/rename</span></code> is recorded as theirs and cannot be told apart.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span> <span class="o">=</span> <span class="n">LiveSession</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="s1">'abcdef0123'</span><span class="p">,</span> <span class="s1">'Rotate the bank key'</span><span class="p">,</span> <span class="s1">'/w/demo'</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span>
+</span><span data-line="2"><span class="gp">... </span>                <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="kc">False</span><span class="p">,</span> <span class="s1">''</span><span class="p">,</span> <span class="s1">''</span><span class="p">)</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">s</span><span class="o">.</span><span class="n">public_label</span>
+</span><span data-line="4"><span class="go">'demo abcdef01'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The label for words that leave the machine</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py property">
@@ -1125,10 +1161,13 @@ silently wrote nothing would be worse than a stack trace.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="crowsnest.vanished.html#module-crowsnest.vanished" title="crowsnest.vanished"><code class="xref py py-obj docutils literal notranslate"><span class="pre">vanished</span></code></a></p></td>
 <td><p>Sessions that vanished without crowsnest closing them (#646).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.watch.html#module-crowsnest.watch" title="crowsnest.watch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.waitpush.html#module-crowsnest.waitpush" title="crowsnest.waitpush"><code class="xref py py-obj docutils literal notranslate"><span class="pre">waitpush</span></code></a></p></td>
+<td><p>One push when a session starts waiting for its person (#650).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.watch.html#module-crowsnest.watch" title="crowsnest.watch"><code class="xref py py-obj docutils literal notranslate"><span class="pre">watch</span></code></a></p></td>
 <td><p>A stream of what changed, so a monitor is told instead of made to poll.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.words.html#module-crowsnest.words" title="crowsnest.words"><code class="xref py py-obj docutils literal notranslate"><span class="pre">words</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.words.html#module-crowsnest.words" title="crowsnest.words"><code class="xref py py-obj docutils literal notranslate"><span class="pre">words</span></code></a></p></td>
 <td><p>The words crowsnest prints for its places, each defined once.</p></td>
 </tr>
 </tbody>
@@ -1176,7 +1215,7 @@ silently wrote nothing would be worse than a stack trace.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=c4f42cc0"></script>
+      <script src="../_static/documentation_options.js?v=f30ca6aa"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -119,7 +119,7 @@ The activity as a plain dict.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### *class* crowsnest.LiveSession(pid, session_id, name, cwd, kind, status, waiting_for, status_since, started_at, remote_control, version, transcript, home='', bridge_session_id='', socket='', proc_start='', pid_domain='')
+### *class* crowsnest.LiveSession(pid, session_id, name, cwd, kind, status, waiting_for, status_since, started_at, remote_control, version, transcript, home='', bridge_session_id='', socket='', proc_start='', pid_domain='', name_source='')
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -135,6 +135,15 @@ The record as a plain dict, with its `project` and `label` added.
 #### *property* label *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 The name the user gave the session, else the head of its id.
+
+#### name_source *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+`user`, or `derived` from the folder.
+Any other, and `''` (an older Claude Code), may be a title made from the
+conversation.
+
+* **Type:**
+  Where the name comes from (`nameSource`)
 
 #### pid_domain *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
@@ -157,6 +166,23 @@ reused pid can be told from the session that registered it.
 #### *property* project *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 The working directory’s last component – the name a human uses for it.
+
+#### *property* public_label *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+the name only when a person gave it
+or it comes from the folder, else the project and the head of the id. Claude Code
+titles an unnamed session from what was asked in it; a title the person asked for
+with a bare `/rename` is recorded as theirs and cannot be told apart.
+
+```pycon
+>>> s = LiveSession(1, 'abcdef0123', 'Rotate the bank key', '/w/demo', '', '', '',
+...                 0, 0, False, '', '')
+>>> s.public_label
+'demo abcdef01'
+```
+
+* **Type:**
+  The label for words that leave the machine
 
 #### *property* session_url *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
@@ -628,5 +654,6 @@ silently wrote nothing would be worse than a stack trace.
 | [`triage`](crowsnest.triage.html.md#module-crowsnest.triage)                 | Which sessions need you, which are safe to close, and which are still going.                                                                                                    |
 | [`usage`](crowsnest.usage.html.md#module-crowsnest.usage)                   | Read the weekly usage a token burn paces on, from the status-line log (#207).                                                                                                   |
 | [`vanished`](crowsnest.vanished.html.md#module-crowsnest.vanished)             | Sessions that vanished without crowsnest closing them (#646).                                                                                                                   |
+| [`waitpush`](crowsnest.waitpush.html.md#module-crowsnest.waitpush)             | One push when a session starts waiting for its person (#650).                                                                                                                   |
 | [`watch`](crowsnest.watch.html.md#module-crowsnest.watch)                   | A stream of what changed, so a monitor is told instead of made to poll.                                                                                                         |
 | [`words`](crowsnest.words.html.md#module-crowsnest.words)                   | The words crowsnest prints for its places, each defined once.                                                                                                                   |

@@ -158,6 +158,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.usage.html">crowsnest.usage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.vanished.html">crowsnest.vanished</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.waitpush.html">crowsnest.waitpush</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.watch.html">crowsnest.watch</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.words.html">crowsnest.words</a></li>
 </ul>
@@ -250,7 +251,8 @@ the transcript tail. It writes nothing a human or the session would have had to 
 about: <a class="reference internal" href="crowsnest.ledger.html#module-crowsnest.ledger" title="crowsnest.ledger"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.ledger</span></code></a> says why. A stop whose final message asks the person for
 something (read as a ledger’s “for &lt;person&gt;” sections are,
 <a class="reference internal" href="crowsnest.triage.html#crowsnest.triage.asks_in" title="crowsnest.triage.asks_in"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.triage.asks_in()</span></code></a>) adds a second line, <code class="docutils literal notranslate"><span class="pre">ask</span></code>, so a watcher that only
-listens for loud kinds still hears it (#141).</p>
+listens for loud kinds still hears it (#141). With <code class="docutils literal notranslate"><span class="pre">[wait_push]</span></code> on, a notification that
+a session waits for its person is also pushed to their phone (<a class="reference internal" href="crowsnest.waitpush.html#module-crowsnest.waitpush" title="crowsnest.waitpush"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.waitpush</span></code></a>).</p>
 <p><strong>It runs inside somebody else’s session, so it may not fail and may not be slow.</strong> Every
 error is swallowed into one line in <code class="docutils literal notranslate"><span class="pre">&lt;data</span> <span class="pre">dir&gt;/hook.log</span></code> and reported in the returned
 dict; the caller (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">hook</span></code>) prints nothing and exits 0 whatever happens. The
@@ -414,13 +416,14 @@ a kind of data owns where that kind of data goes; <code class="docutils literal 
 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.hook.handle">
-<span class="sig-prename descclassname"><span class="pre">crowsnest.hook.</span></span><span class="sig-name descname"><span class="pre">handle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">payload</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ledger_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">events_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/hook.html#handle"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.hook.handle" title="Link to this definition">#</a></dt>
+<span class="sig-prename descclassname"><span class="pre">crowsnest.hook.</span></span><span class="sig-name descname"><span class="pre">handle</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">event</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">payload</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ledger_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">events_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/hook.html#handle"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.hook.handle" title="Link to this definition">#</a></dt>
 <dd><p>Record one hook event: an event line always, a ledger update on <code class="docutils literal notranslate"><span class="pre">stop</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">event</span></code> is <code class="docutils literal notranslate"><span class="pre">stop</span></code> or <code class="docutils literal notranslate"><span class="pre">notification</span></code> (the <code class="docutils literal notranslate"><span class="pre">hook_event_name</span></code> spelling works
 too; case does not matter). <code class="docutils literal notranslate"><span class="pre">payload</span></code> is the JSON Claude Code wrote on the hook’s
 stdin – see the module docstring for which of its fields are read.</p>
 <p>Returns a JSON-able dict: <code class="docutils literal notranslate"><span class="pre">ok</span></code>, the <code class="docutils literal notranslate"><span class="pre">record</span></code> written, the <code class="docutils literal notranslate"><span class="pre">events</span></code> file it went
-to, and the <code class="docutils literal notranslate"><span class="pre">ledger</span></code> path when one was updated. <strong>Never raises</strong>: a failure comes
+to, the <code class="docutils literal notranslate"><span class="pre">ledger</span></code> path when one was updated, and <code class="docutils literal notranslate"><span class="pre">wait_push</span></code>, what came of the push
+a notification asked for (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>: none, the default, <a class="reference internal" href="crowsnest.waitpush.html#module-crowsnest.waitpush" title="crowsnest.waitpush"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.waitpush</span></code></a>). <strong>Never raises</strong>: a failure comes
 back as <code class="docutils literal notranslate"><span class="pre">ok=False</span></code> with the reason, and is also one line in the hook log.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
@@ -509,7 +512,7 @@ again at the beginning of the new file, which is what
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=c4f42cc0"></script>
+      <script src="../_static/documentation_options.js?v=f30ca6aa"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

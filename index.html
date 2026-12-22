@@ -158,6 +158,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.triage.html">crowsnest.triage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.usage.html">crowsnest.usage</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.vanished.html">crowsnest.vanished</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.waitpush.html">crowsnest.waitpush</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.watch.html">crowsnest.watch</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.words.html">crowsnest.words</a></li>
 </ul>
@@ -753,6 +754,14 @@ data-aria-dark="Switch to auto color mode">
 </span></pre></div>
 </div>
 <p>With those two lines, a turn ending becomes a <code class="docutils literal notranslate"><span class="pre">stopped</span></code> line in <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span></code> carrying the session’s last words, and a permission prompt or a question becomes a <code class="docutils literal notranslate"><span class="pre">needs-you</span></code> line carrying the message — both a poll sooner than the registry could notice, and both with the reason rather than a guess at it. A turn that ends by asking you for something (“For the user: …”, read the way a ledger’s requests are) also becomes an <code class="docutils literal notranslate"><span class="pre">ask</span></code> line, which <code class="docutils literal notranslate"><span class="pre">--kinds</span> <span class="pre">loud</span></code> keeps, and a wait is announced once, by whichever of <code class="docutils literal notranslate"><span class="pre">waiting</span></code> and <code class="docutils literal notranslate"><span class="pre">needs-you</span></code> comes first. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">hook</span></code> prints nothing and exits 0 whatever happens; <code class="docutils literal notranslate"><span class="pre">async</span></code> means Claude Code does not wait for it either, so watching costs the watched sessions no wall-clock. Without the hooks installed, <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span></code> is exactly the registry diff it always was. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">init</span> <span class="pre">--hooks</span></code> writes all of this for you.</p>
+<p>The same hook can push to your phone when a session waits for you (off by default):</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c1"># ~/.config/crowsnest/config.toml</span>
+</span><span data-line="2"><span class="k">[wait_push]</span>
+</span><span data-line="3"><span class="n">enabled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</span><span data-line="4"><span class="n">notify</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://ntfy.sh/&lt;topic&gt;"</span><span class="w">   </span><span class="c1"># default: the [guard] notify one</span>
+</span></pre></div>
+</div>
+<p>One push per wait, naming the session and whether it needs a permission or an answer, with a link when it runs with Remote Control; never the request itself, nor a title Claude Code made from the conversation, except one you asked for with a bare <code class="docutils literal notranslate"><span class="pre">/rename</span></code> (an unnamed session is its folder and the head of its id). A push that fails is not retried; <code class="docutils literal notranslate"><span class="pre">hook.log</span></code> in the data folder says so. Claude Code sends the event after about six seconds without an answer, so a prompt you answer at the keyboard pushes nothing. With the <code class="docutils literal notranslate"><span class="pre">beacon</span></code> extra, <code class="docutils literal notranslate"><span class="pre">beaconry</span> <span class="pre">list</span> <span class="pre">crowsnest-waits</span></code> shows them, and <code class="docutils literal notranslate"><span class="pre">beaconry</span> <span class="pre">silence</span> <span class="pre">crowsnest-waits</span> <span class="pre">&lt;session&gt;</span> <span class="pre">--for</span> <span class="pre">4h</span> <span class="pre">--reason</span> <span class="pre">&quot;at</span> <span class="pre">my</span> <span class="pre">desk&quot;</span> <span class="pre">--by</span> <span class="pre">me</span></code> quiets one.</p>
 </section>
 <section id="the-event-log-and-messaging-from-anywhere">
 <h2>The event log, and messaging from anywhere<a class="headerlink" href="#the-event-log-and-messaging-from-anywhere" title="Link to this heading">#</a></h2>
@@ -986,7 +995,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 09:16 UTC from <a href="https://github.com/addaix/crowsnest/commit/d6353b9e254c589572412375c0db441497d6f079">d6353b9</a> (main) · crowsnest 0.0.431 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 09:36 UTC from <a href="https://github.com/addaix/crowsnest/commit/1d5983a24bb52aebb419c740a6938cc55e73d2a2">1d5983a</a> (main) · crowsnest 0.0.432 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -1021,7 +1030,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=c4f42cc0"></script>
+      <script src="_static/documentation_options.js?v=f30ca6aa"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

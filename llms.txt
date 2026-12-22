@@ -99,10 +99,11 @@
 - [crowsnest.triage](_autosummary/crowsnest.triage.html.md): Which sessions need you, which are safe to close, and which are still going.
 - [crowsnest.usage](_autosummary/crowsnest.usage.html.md): Read the weekly usage a token burn paces on, from the status-line log (#207).
 - [crowsnest.vanished](_autosummary/crowsnest.vanished.html.md): Sessions that vanished without crowsnest closing them (#646).
+- [crowsnest.waitpush](_autosummary/crowsnest.waitpush.html.md): One push when a session starts waiting for its person (#650).
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 09:16 UTC from commit d6353b9 on branch main, for crowsne...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 09:36 UTC from commit 1d5983a on branch main, for crowsne...
 
 ## Optional
 

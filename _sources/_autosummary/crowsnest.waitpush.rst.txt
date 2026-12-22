@@ -1,0 +1,22 @@
+crowsnest.waitpush
+==================
+
+.. automodule:: crowsnest.waitpush
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      WAITS
+      SOURCE
+      UNDATED_S
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      asks
+      check_key
+      push_wait
+   

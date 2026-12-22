@@ -26,7 +26,8 @@ the transcript tail. It writes nothing a human or the session would have had to 
 about: [`crowsnest.ledger`](crowsnest.ledger.html.md#module-crowsnest.ledger) says why. A stop whose final message asks the person for
 something (read as a ledger’s “for <person>” sections are,
 [`crowsnest.triage.asks_in()`](crowsnest.triage.html.md#crowsnest.triage.asks_in)) adds a second line, `ask`, so a watcher that only
-listens for loud kinds still hears it (#141).
+listens for loud kinds still hears it (#141). With `[wait_push]` on, a notification that
+a session waits for its person is also pushed to their phone ([`crowsnest.waitpush`](crowsnest.waitpush.html.md#module-crowsnest.waitpush)).
 
 **It runs inside somebody else’s session, so it may not fail and may not be slow.** Every
 error is swallowed into one line in `<data dir>/hook.log` and reported in the returned
@@ -142,7 +143,7 @@ a kind of data owns where that kind of data goes; `paths` owns only the root.
 * **Return type:**
   [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
 
-### crowsnest.hook.handle(event, payload, `*`, home=None, ledger_dir=None, events_path=None)
+### crowsnest.hook.handle(event, payload, `*`, home=None, ledger_dir=None, events_path=None, config=None)
 
 Record one hook event: an event line always, a ledger update on `stop`.
 
@@ -151,7 +152,8 @@ too; case does not matter). `payload` is the JSON Claude Code wrote on the hook�
 stdin – see the module docstring for which of its fields are read.
 
 Returns a JSON-able dict: `ok`, the `record` written, the `events` file it went
-to, and the `ledger` path when one was updated. **Never raises**: a failure comes
+to, the `ledger` path when one was updated, and `wait_push`, what came of the push
+a notification asked for (`""`: none, the default, [`crowsnest.waitpush`](crowsnest.waitpush.html.md#module-crowsnest.waitpush)). **Never raises**: a failure comes
 back as `ok=False` with the reason, and is also one line in the hook log.
 
 * **Return type:**
