@@ -254,7 +254,14 @@ def _person_patterns(owner: str) -> tuple[re.Pattern, ...]:
         re.compile(r"(?i)\bmanual-task\b"),
         # "it needs a human to sign in", "I cannot do this from here"
         re.compile(r"(?i)\b(?:it )?needs a human\b"),
+        # "## Manual tasks" over a list. Only as a heading (:data:`_AS_A_HEADING`): in a
+        # sentence the plural is mostly a report ("no manual tasks were left") (#696)
+        re.compile(r"(?i)\bmanual(?:[ \t]+tasks?|-tasks)\b"),
     )
+
+
+#: Which of :func:`_person_patterns` asks only on an undated heading: the last.
+_AS_A_HEADING = 4
 
 
 def _for_person(owner: str) -> re.Pattern:
@@ -443,6 +450,27 @@ def _after_the_write(dated: str, ledger: Mapping) -> bool:
     return found > written + _ZONE_SLACK
 
 
+#: How much of a line before a phrase is read for what turns it round. The patterns read
+#: at most 40 characters and a word or two, all at the end, so the rest of a long line is
+#: only a cost, paid again for every phrase in it (#696).
+_BEFORE = 200
+
+
+def _just_before(text: str, pos: int) -> str:
+    """The end of the line before ``pos``, from a word's start.
+
+    >>> _just_before("a line\\nis not closed out", 14)
+    'is not '
+    >>> _just_before("cannot " + "x" * 197, 204).startswith("not")
+    False
+    """
+    start = max(text.rfind("\n", 0, pos) + 1, pos - _BEFORE)
+    before = text[start:pos]
+    if start and text[start - 1] != "\n":  # cut: "cannot" must not become "not"
+        before = re.sub(r"^\S+", "", before)
+    return before
+
+
 def _is_a_real_all_clear(text: str) -> re.Match | None:
     """The first all-clear in ``text`` that is not negated, quoted, or partial.
 
@@ -458,7 +486,7 @@ def _is_a_real_all_clear(text: str) -> re.Match | None:
     False
     """
     for found in _ALL_CLEAR.finditer(text or ""):
-        before = text[: found.start()].rsplit("\n", 1)[-1]
+        before = _just_before(text, found.start())
         after = text[found.end() :].split("\n", 1)[0]
         if _NOT_REALLY.search(before) or _ONLY_PARTLY.search(after):
             continue
@@ -1041,7 +1069,8 @@ class _Request(NamedTuple):
 #: An issue reference: ``owner/repo#N``, an issue URL, or a bare ``#N``. Each starts at a
 #: word character, so a run of dashes or dots is never tried as one (#616's cost probe).
 _REF = (
-    r"(?:(?<![\w.-])\w[\w.-]*/[\w.-]+#\d+"
+    # a repository has a letter in its name: "step/1#1" is no reference (#696)
+    r"(?:(?<![\w.-])\w[\w.-]*/(?=[\d._-]*[^\W\d_])[\w.-]+#\d+"
     r"|https?://github\.com/[\w.-]+/[\w.-]+/issues/\d+"
     r"|(?<![\w/&])#\d+)\b"
 )
@@ -1214,6 +1243,17 @@ def _requests(page: _Page, owner: str) -> list[_Request]:
     free = page.shown
     found = []
     known: dict[tuple[int, int], bool] = {}
+    judged: dict[str, bool] = {}
+
+    def asks_something(wanted: str) -> bool:
+        # once per text: every statement of a long line quotes the whole line (#696)
+        if wanted not in judged:
+            judged[wanted] = bool(
+                _substantive(wanted)
+                and not _opens_with_nothing(wanted)
+                and not _is_a_real_all_clear(wanted)
+            )
+        return judged[wanted]
 
     def filed_from(span: tuple[int, int]) -> bool:
         # read from the start of the paragraph the ask opens in, once per paragraph:
@@ -1230,10 +1270,13 @@ def _requests(page: _Page, owner: str) -> list[_Request]:
 
     for form, pattern in enumerate(_person_patterns(owner)):
         for opened in pattern.finditer(free):
-            before = free[: opened.start()].rsplit("\n", 1)[-1]
+            if form == _AS_A_HEADING and not _on_an_undated_heading(free, opened.start()):
+                continue
+            before = _just_before(free, opened.start())
             if _NOT_REALLY.search(before) or _NO_SUCH.search(before):
                 continue  # "so no manual-task issue" is the absence of one
-            if before.lstrip().startswith("|"):
+            line_start = free.rfind("\n", 0, opened.start()) + 1
+            if free[line_start : opened.start()].lstrip().startswith("|"):
                 continue  # a table row names a person as data, it asks nothing
             # A lead-in opens a section: its ask, which the reason quotes from the start.
             # A statement mid-paragraph opens a sentence, which the reason quotes, and
@@ -1248,12 +1291,12 @@ def _requests(page: _Page, owner: str) -> list[_Request]:
             # session reporting that it needs nothing, in the place it would have said
             # what it needed. Reading that as a request is the same error as reading
             # silence as completion, pointing the other way.
-            if (
-                _substantive(wanted)
-                and not _opens_with_nothing(wanted)
-                and not _is_a_real_all_clear(wanted)
-                and not filed_from(span)
-            ):
+            if form == _AS_A_HEADING:
+                # the heading says what the list is; the list says whether there is one
+                below = free[_line_bounds(free, opened.start())[1] : span[1]].strip()
+                if not below or not asks_something(below):
+                    continue
+            if asks_something(wanted) and not filed_from(span):
                 # `end`, not `start`: a heading pattern may begin on the blank lines
                 # above its own line, which belong to the section before.
                 opens = (
@@ -1411,6 +1454,23 @@ def from_registry(row: Mapping, ledger: Mapping) -> Verdict | None:
 _STATE_LINE = re.compile(r"(?mi)^[ \t]*state:[ \t]*((?:.+)(?:\n(?![ \t]*\n).+)*)")
 
 
+def _addressed_to(text: str, owner: str) -> list[str]:
+    """The paragraphs of ``text`` that open with the person's name and a colon, and say
+    something: what a session wrote to them under a "none" (#696).
+
+    >>> _addressed_to('Brief: x\\n\\nThor: wipe prod today\\n\\nThor: none', 'thor')
+    ['Thor: wipe prod today']
+    """
+    label = re.compile(rf"(?i)[ \t]*@?{re.escape(owner)}:[ \t]*(?=\S)")
+    found = []
+    for part in re.split(r"\n[ \t]*\n", text):
+        opened = label.match(part)
+        said = part[opened.end() :] if opened else ""
+        if _substantive(said) and not _opens_with_nothing(said):
+            found.append(part.strip())
+    return found
+
+
 def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | None:
     """What the session wrote down for a person to read.
 
@@ -1493,18 +1553,22 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
             said_at_basis=basis,
         )
 
-    stray_requests = _requests(_page_of(stray, owner), owner) if stray else []
-    if stray_requests:
-        first = stray_requests[0]
+    stray_asks = (
+        [found.wanted for found in _requests(_page_of(stray, owner), owner)]
+        or _addressed_to(stray, owner)
+        if stray
+        else []
+    )
+    if stray_asks:
         said_at, basis = _written(ledger)
         return Verdict(
             "needs_you",
-            _why(first.wanted),
-            _one_line(first.wanted),
+            _why(stray_asks[0]),
+            _one_line(stray_asks[0]),
             "ledger:open questions",
             said_at,
             basis,
-            asks=(Ask(first.wanted, said_at, basis),),
+            asks=(Ask(stray_asks[0], said_at, basis),),
         )
 
     requests = _requests(page, owner)

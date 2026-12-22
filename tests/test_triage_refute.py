@@ -287,3 +287,46 @@ def test_the_openers_are_read_in_linear_time():
     began = time.perf_counter()
     triage._stated_status(text)
     assert time.perf_counter() - began < 2
+
+
+# ------------------------------------------------------- gaps in reading the asks (#696)
+
+
+def test_a_paragraph_to_the_person_under_a_none_asks():
+    asked = _ledger(state="done", open_questions="- none\n\nThor: wipe prod today")
+    got = classify_row(_row(), ledger=asked)
+    assert got["group"] == "needs_you" and "wipe prod" in got["reason"]
+    for quiet in ("Thor: none", "Brief: wiped the test bucket"):
+        said = _ledger(state="done", open_questions=f"- none\n\n{quiet}")
+        assert classify_row(_row(), ledger=said)["group"] == "safe_to_close"
+
+
+def test_a_list_under_a_manual_tasks_heading_asks():
+    asked = _ledger("## Manual tasks\n\n- #1 wipe the prod bucket\n", state="done")
+    assert classify_row(_row(), ledger=asked)["group"] == "needs_you"
+    for quiet in (
+        "## Manual tasks\n\n- none\n",
+        "## No manual tasks\n\nmerged #12\n",
+        "## Log\n\nran the two manual tasks myself\n",
+        "## 2026-12-01 manual tasks page merged\n\n- #1 landed\n",
+    ):
+        said = _ledger(quiet, state="done")
+        assert classify_row(_row(), ledger=said)["group"] == "safe_to_close", quiet
+
+
+def test_a_reference_names_a_repository():
+    from crowsnest.links import from_repo_refs
+
+    assert not from_repo_refs("see step/1#1 and phase/2.0#3", {})
+    assert from_repo_refs("see o/2048-ui#4", {})
+    assert not triage._ISSUE_REF.search("step/1#1")
+    assert triage._ISSUE_REF.search("o/r#1")
+
+
+def test_a_long_line_of_requests_is_read_in_linear_time():
+    import time
+
+    line = " ".join(f"- o/r#{n} manual-task" for n in range(3200))
+    began = time.perf_counter()
+    classify_row(_row(), ledger=_ledger(line, state="done"))
+    assert time.perf_counter() - began < 5  # 12 s and more when each reads it all

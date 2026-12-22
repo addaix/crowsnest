@@ -340,7 +340,9 @@ def _trim(url: str) -> str:
 #: make this the tail of a path or a URL. Without that, ``src/foo.py#12`` and the ``#``
 #: fragment of any URL become repositories.
 _REPO_REF = re.compile(
-    r"(?<![\w/#.:-])([A-Za-z0-9][\w-]{0,38})/([A-Za-z0-9][\w.-]{0,99})#(\d{1,6})\b"
+    r"(?<![\w/#.:-])([A-Za-z0-9][\w-]{0,38})/"
+    # a repository has a letter in its name: "step/1#1" is no reference (#696)
+    r"(?=[\d._-]*[A-Za-z])([A-Za-z0-9][\w.-]{0,99})#(\d{1,6})\b"
 )
 
 
