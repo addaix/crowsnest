@@ -211,6 +211,7 @@
     return out;
   }
   function says(n) { return n.data.group === 'assistant' ? 'assistant' : CLASS_WORDS[cls(n)]; } /* the word for one session */
+  function rowAsk(n) { return n.data.action || plainAsk(n); } /* an ask's row leads with what to do, when the report wrote that; its details hold the session's own words */
   function plainAsk(n) { return String(n.data.ask || n.data.state || n.data.waiting_for || '').replace(/^[\s\-–•*]+/, '').replace(/^owner( items?)?:\s*/i, ''); }
 
   /* ---------- the details sheet: one node, what it says, what it is linked to ---------- */
@@ -245,8 +246,9 @@
     body.appendChild(el('div', { class: 'sheet-head' }, [el('span', { class: 'dot big ' + kind }), el('h3', { text: d.label || id }),
       chip(n.type === 'session' ? says(n) : n.type, kind)]));
     var said = d.ask || d.state || d.waiting_for;
+    if (d.action) body.appendChild(el('p', { class: 'said todo' }, [linked(d.action), el('span', { class: 'gen-tag', text: 'summary, not its words' })]));
     if (said) {
-      body.appendChild(el('p', { class: 'said' }, [d.said_at ? el('time', { text: clock(d.said_at) + ' · ' + age(d.said_at) + ' ' }) : null, linked(plainAsk(n))]));
+      body.appendChild(el('p', { class: 'said' + (d.whole ? ' whole' : '') }, [d.said_at ? el('time', { text: clock(d.said_at) + ' · ' + age(d.said_at) + ' ' }) : null, linked(d.whole || plainAsk(n))]));
     }
     var facts = [];
     if (n.type === 'session') { if (d.model) facts.push(d.model); if (d.status) facts.push(d.status + (d.since ? ' since ' + clock(d.since) : '')); }
@@ -706,7 +708,7 @@
   function docketRow(n) {
     var d = n.data, c = cls(n), where = placeOf(n.id);
     return el('button', { class: 'row ' + c, type: 'button', on: { click: function () { select(n.id); } } }, [
-      el('span', { class: 'row-say', text: plainAsk(n) || says(n) }),
+      el('span', { class: 'row-say', text: rowAsk(n) || says(n) }),
       el('span', { class: 'row-meta' }, [el('time', { text: clock(d.said_at || d.since) }), el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null])]);
   }
   function listOf(title, nodes, open, cap) {
@@ -856,7 +858,7 @@
       notice.textContent = '';
       notice.hidden = !(n && failed);
       if (notice.hidden) return;
-      notice.appendChild(document.createTextNode((n === 1 ? '1 label is' : n + ' labels are') + ' kept on this device only: ' + (failed === 'signed-out' ? 'you are signed out. ' : 'the record could not be reached. ')));
+      notice.appendChild(document.createTextNode((n === 1 ? '1 label is' : n + ' labels are') + ' kept on this device only: ' + (failed === 'signed-out' ? 'you are signed out. ' : failed === 'full' ? 'the record is full. ' : 'the record could not be reached. ')));
       notice.appendChild(failed === 'signed-out'
         ? el('button', { type: 'button', class: 'linkish', text: 'Sign in', on: { click: function () { signIn(); } } })
         : el('button', { type: 'button', class: 'linkish', text: 'Retry', on: { click: function () { this.textContent = 'Sending…'; flush(); } } }));
@@ -864,8 +866,9 @@
     function send(item, entry) {
       var next = sending.catch(function () {}).then(function () {
         if (mine[item] !== entry || entry.sent) return null; /* a later change to the item took its place */
-        var doc = db.doc(item);
-        return doc.get().then(function (snap) {
+        var won = 'ours';
+        return db.doc(item).change(function (snap) { /* asked again when another page wrote the document meanwhile */
+          won = 'ours';
           var found = snap.exists ? snap.data() : null;
           /* No record of the item yet: the document made here says nothing of the owner's attention,
              so it is stamped older than any record and the first real one wins, labels and all. */
@@ -873,15 +876,15 @@
           var ext = found.ext && typeof found.ext === 'object' ? found.ext : {}, theirs = ext.labels ? at(ext.labels.at) : 0;
           if (theirs >= at(entry.at)) {
             var same = theirs === at(entry.at) && Array.isArray(ext.labels.ids) && ext.labels.ids.join('\n') === entry.ids.join('\n');
-            if (same) return 'ours'; /* it was written, and the answer was lost */
+            if (same) return null; /* it was written, and the answer was lost */
             var just = fresh[item] && fresh[item].entry === entry && Date.now() - fresh[item].made < FRESH_MS;
-            if (!just) return { ids: ext.labels.ids, rev: ext.labels.rev, at: ext.labels.at };
+            if (!just) { won = { ids: ext.labels.ids, rev: ext.labels.rev, at: ext.labels.at }; return null; }
             entry.at = new Date(Math.max(Date.now(), theirs + 1)).toISOString();
           }
           var body = Object.assign({}, found, { id: item, ext: Object.assign({}, ext, { labels: { ids: entry.ids, rev: entry.rev, at: entry.at } }) });
           if (!body.updated_at) body.updated_at = LCFG.no_record_at || '1970-01-01T00:00:00.000Z';
-          return doc.set(body).then(function () { return 'ours'; });
-        });
+          return body;
+        }).then(function () { return won; });
       });
       sending = next;
       return next.then(function (won) {
@@ -893,7 +896,7 @@
           if (info[item]) { rows.setLabels(item, held(item)); redraw(); }
         }
         tell();
-      }, function (err) { failed = err && err.code === 'signed-out' ? 'signed-out' : 'offline'; tell(); });
+      }, function (err) { failed = err && err.code === 'signed-out' ? 'signed-out' : err && err.code === 'http-507' ? 'full' : 'offline'; tell(); });
     }
     function flush() { unsent().forEach(function (item) { send(item, mine[item]); }); }
     function keep(item, ids) { /* this browser first, so the label holds at once and with no network; then the record */
@@ -972,11 +975,11 @@
     function urlOf(item) { var it = info[item], url = it.kind === 'ask' ? it.node.data.url : it.row.url; return /^https?:\/\//i.test(url || '') ? url : ''; }
     /* A row is named by what it says, so two asks of one session never share a name; the session is said under it. */
     function brief(text) { text = plain(text); return text.length > 80 ? text.slice(0, 77) + '...' : text; }
-    function titleOf(item) { var it = info[item]; return brief(it.kind === 'ask' ? plainAsk(it.node) || CLASS_WORDS.needs : it.row.q); }
+    function titleOf(item) { var it = info[item]; return brief(it.kind === 'ask' ? rowAsk(it.node) || CLASS_WORDS.needs : it.row.q); }
     function rowOf(item) { var it = info[item]; return { title: titleOf(item), subtitle: it.kind === 'ask' ? it.node.data.label : it.row.who }; }
     function words(item) { /* what the row says, whole, for pasting anywhere */
       var it = info[item], a = it.row;
-      if (it.kind === 'ask') return it.node.data.label + ' asks: ' + (plainAsk(it.node) || CLASS_WORDS.needs);
+      if (it.kind === 'ask') return it.node.data.label + ' asks: ' + (it.node.data.whole || plainAsk(it.node) || CLASS_WORDS.needs);
       return 'Q: ' + a.q + '\n\nA (' + a.who + (a.answered ? ', ' + a.answered : '') + '):\n' + (a.state === 'unanswered' ? 'No answer yet.' : a.a + (a.cut ? '\n[This is its beginning; the rest is in the session.]' : ''));
     }
     function reference(item) { /* enough for an agent to find it: what it is, the session, and the command that prints it whole */
@@ -1086,7 +1089,7 @@
     var d = n.data, where = placeOf(n.id);
     return item(askItem(n), el('button', { class: 'row ask', type: 'button', on: { click: function () { select(n.id); } } }, [
       el('span', { class: 'row-kind' }, [el('b', { text: cls(n) === 'needs' ? (KIND[d.why] || KIND.question) : says(n) }), el('time', { text: clock(d.said_at || d.since) })]),
-      el('span', { class: 'row-say', text: plainAsk(n) || CLASS_WORDS.needs }),
+      el('span', { class: 'row-say', text: rowAsk(n) || CLASS_WORDS.needs }),
       el('span', { class: 'row-meta' }, [el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null])]), cls(n) === 'needs' ? 'ask' : 'session');
   }
   var INLINE = /\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g;
@@ -1339,7 +1342,7 @@
       var card = el('details', { class: 'card' + (counts[0][0] === 'needs' ? ' hot' : '') }, [el('summary', {}, [
         el('span', { class: 'card-name', text: p === 'none' ? 'no folder' : label(p) }),
         el('span', { class: 'card-dots' }, counts.map(function (c) { return el('span', { class: 'tally ' + c[0], text: c[1] + ' ' + CLASS_WORDS[c[0]] }); })),
-        list[0] && cls(list[0]) === 'needs' ? el('span', { class: 'card-say', text: plainAsk(list[0]) }) : null])]);
+        list[0] && cls(list[0]) === 'needs' ? el('span', { class: 'card-say', text: rowAsk(list[0]) }) : null])]);
       list.forEach(function (n) { card.appendChild(docketRow(n)); });
       into.appendChild(card);
     });
@@ -1682,8 +1685,8 @@
   function staticRecs() {
     var out = [];
     SESSIONS.forEach(function (n) {
-      var d = n.data, place = placeOf(n.id), where = place ? label(place) : '', needs = cls(n) === 'needs', ask = plainAsk(n);
-      out.push(rec(needs ? 'ask' : 'session', n.id, needs && ask ? ask : d.label, d.label + ' ' + where, ask, d.said_at || d.since, needs, function () { goNode(n.id); },
+      var d = n.data, place = placeOf(n.id), where = place ? label(place) : '', needs = cls(n) === 'needs', ask = rowAsk(n);
+      out.push(rec(needs ? 'ask' : 'session', n.id, needs && ask ? ask : d.label, d.label + ' ' + where, d.whole || plainAsk(n), d.said_at || d.since, needs, function () { goNode(n.id); },
         needs ? d.label + (where ? ' · ' + where : '') : says(n) + (where ? ' · ' + where : ''), [n.id.replace(/^session:/, '')])); /* a session's name is its title: not said twice */
     });
     (ANSWERS ? ANSWERS.rows : []).forEach(function (a) {
