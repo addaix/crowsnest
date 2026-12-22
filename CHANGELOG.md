@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.400] - 2026-12-22
+
+- reaper: tee and git's writing verbs count as writes; a compaction summary is no input ([#726](https://github.com/addaix/crowsnest/pull/726))
+
 ## [0.0.399] - 2026-12-22
 
 - spawn: the session markers of Claude Code 2.1.354 ([#729](https://github.com/addaix/crowsnest/pull/729))
