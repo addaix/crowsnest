@@ -411,7 +411,9 @@ def test_questions_without_bullets_are_each_one(tmp_path):
     assert len(one["open_questions"]) == 6
     page = day.render(got)
     assert "| m1 | 1 | 0 | 6 |" in page and "question 6" in page
-    plain, _ = _session(tmp_path, "open questions:\nsquash?\nwhich key?\n* rebase\n  it?\n")
+    plain, _ = _session(
+        tmp_path, "open questions:\nsquash?\nwhich key?\n* rebase\n  it?\n"
+    )
     assert plain["open_questions"] == ["squash?", "which key?", "rebase it?"]
 
 
@@ -428,11 +430,15 @@ def test_a_line_that_starts_with_no_can_still_have_shipped(tmp_path):
         "~~~\nclosed: o/r#1\n~~~\nnoissue: No more flicker, https://e.org/pull/9\n"
         "closed: No-op release fixed o/r#3\nclosed: No, o/r#4 is open\n"
         "closed: no - o/r#5 is open\nclosed: no (o/r#6 is open)\n"
+        "closed: no\u2014 o/r#7 is open\nclosed: No- o/r#8 is open\n"
+        "noissue: No --verify flag any more, o/r#9\nnoissue: No (more) hangs, o/r#10\n"
     )
     one, _ = _session(tmp_path, text)
     assert one["shipped"] == [
         "noissue: No more flicker, https://e.org/pull/9",
         "closed: No-op release fixed o/r#3",
+        "noissue: No --verify flag any more, o/r#9",
+        "noissue: No (more) hangs, o/r#10",
     ]
 
 

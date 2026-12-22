@@ -179,7 +179,10 @@ def _outside_fences(text: str) -> str:
 #: nothing.
 _NAMES_WORK = re.compile(r"#\d+\b|https?://\S")
 _NOT_DONE = re.compile(
-    r"(?:not|nothing|never)\b|no(?:\s*[,.;:]|\s+[-(\u2013\u2014])", re.IGNORECASE
+    r"(?:not|nothing|never)\b"
+    # "no, ...", "no - ...", "no (...)" and nothing after it; not "No --flag" or "No (more) x"
+    r"|no(?:\s*[,.;:]|\s*[\u2013\u2014]|\s*-+\s|\s+\([^)]*\)[\s.]*$)",
+    re.IGNORECASE,
 )
 
 
