@@ -1,0 +1,30 @@
+# The page tests that need a browser (tests/browsers.py), on every push and pull request.
+#
+# The main CI has no browser, so it skips them. Here a missing one is a failure
+# (CROWSNEST_BROWSER_TESTS), so this job cannot pass by running nothing.
+name: Browser tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: browser-tests-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # on main each merge keeps its own answer
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          activate-environment: true
+      - run: uv pip install -e '.[dev,browser]'
+      - run: playwright install --with-deps chromium
+      - run: python -m pytest tests -m browser -n auto --dist loadscope -rs --durations=10
+        env:
+          CROWSNEST_BROWSER_TESTS: "1"

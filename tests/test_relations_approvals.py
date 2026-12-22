@@ -15,13 +15,12 @@ import json
 import re
 
 import pytest
+from browsers import expect
 
 from crowsnest import relations as R
 from crowsnest.relations_page import render_relations_page
 from crowsnest.words import APPROVALS
 
-sync_api = pytest.importorskip("playwright.sync_api")
-expect = sync_api.expect
 expect.set_options(
     timeout=20_000
 )  # a loaded machine answers late; nothing here waits on a clock
@@ -97,17 +96,6 @@ class FakeStore:
         return route.fulfill(
             status=200, content_type="application/json", body=json.dumps(body)
         )
-
-
-@pytest.fixture(scope="module")
-def browser():
-    with sync_api.sync_playwright() as play:
-        try:
-            found = play.chromium.launch(args=["--mute-audio"])
-        except Exception as exc:  # noqa: BLE001 -- no browser on this machine
-            pytest.skip(f"no Chromium for Playwright here: {exc}")
-        yield found
-        found.close()
 
 
 @pytest.fixture

@@ -17,6 +17,7 @@ import json
 import re
 
 import pytest
+from browsers import expect, missing
 
 from crowsnest import relations as R
 from crowsnest.config import relations_settings
@@ -126,8 +127,6 @@ def test_the_setting_is_read(tmp_path):
 
 # ---------------------------------------------------------------------- in a browser
 
-sync_api = pytest.importorskip("playwright.sync_api")
-expect = sync_api.expect
 expect.set_options(timeout=20_000)
 
 
@@ -169,17 +168,6 @@ class FakeBoard:
                 status=200, content_type="application/json", body='{"created": true}'
             )
         return route.fulfill(status=404, body="")
-
-
-@pytest.fixture(scope="module")
-def browser():
-    with sync_api.sync_playwright() as play:
-        try:
-            found = play.chromium.launch(args=["--mute-audio"])
-        except Exception as exc:  # noqa: BLE001 -- no browser on this machine
-            pytest.skip(f"no Chromium for Playwright here: {exc}")
-        yield found
-        found.close()
 
 
 @pytest.fixture
@@ -313,7 +301,7 @@ def test_every_place_fits_a_390_bar_with_approvals_on(served):
         " return c.measureText('Inbox Sessions Approvals Pile').width; }"
     )
     if wide > PHONE_LINE:
-        pytest.skip(f"no phone-like font here: the bar's words take {wide:.0f} px")
+        missing(f"no font is like a phone's: the bar's words take {wide:.0f} px")
     seg = page.locator("#lenses").bounding_box()
     for box in picks:
         assert box["x"] >= seg["x"] - 1

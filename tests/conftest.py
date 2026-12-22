@@ -108,3 +108,19 @@ def _no_real_action_keys(monkeypatch, tmp_path):
 
     keys_dir.__wrapped__ = real  # the real one, for the test of its default
     monkeypatch.setattr(courier, "action_keys_dir", keys_dir)
+
+
+def pytest_collection_modifyitems(items):
+    """Every test that opens a page is marked ``browser``: ``pytest -m browser``."""
+    for item in items:
+        if "browser" in getattr(item, "fixturenames", ()):
+            item.add_marker(pytest.mark.browser)
+
+
+@pytest.fixture(scope="module")
+def browser():
+    """A headless Chromium for the tests of one file (``browsers.py``)."""
+    from browsers import chromium
+
+    with chromium() as found:
+        yield found

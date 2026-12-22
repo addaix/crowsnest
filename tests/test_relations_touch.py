@@ -12,11 +12,10 @@ swipe that began on it panned or zoomed the graph and nothing below it could be 
 from __future__ import annotations
 
 import pytest
+from browsers import missing
 
 from crowsnest import relations as R
 from crowsnest.relations_page import inbox_answers, render_relations_page
-
-sync_api = pytest.importorskip("playwright.sync_api")
 
 PHONE = {"width": 390, "height": 844}
 TARGET = 44  # the least a thumb can hit, in CSS pixels
@@ -55,17 +54,6 @@ def _rows():
 
 
 @pytest.fixture(scope="module")
-def browser():
-    with sync_api.sync_playwright() as play:
-        try:
-            found = play.chromium.launch(args=["--mute-audio"])
-        except Exception as exc:  # noqa: BLE001 -- no browser on this machine
-            pytest.skip(f"no Chromium for Playwright here: {exc}")
-        yield found
-        found.close()
-
-
-@pytest.fixture(scope="module")
 def finger(browser):
     """Skips where a made-up finger moves nothing at all (some headless builds): there a
     page that scrolls and one that does not look the same."""
@@ -76,7 +64,7 @@ def finger(browser):
     moved = page.evaluate("() => window.scrollY")
     context.close()
     if not moved:
-        pytest.skip("this browser's touch gestures scroll nothing, not even a plain page")
+        missing("a made-up finger scrolls nothing, not even a plain page")
 
 
 @pytest.fixture
@@ -101,11 +89,17 @@ def phone(browser, tmp_path):
 def swipe(page, x, y, *, up=300):
     """One finger down at ``(x, y)``, dragged up by ``up`` pixels, lifted."""
     cdp = page.context.new_cdp_session(page)
-    cdp.send(
-        "Input.synthesizeScrollGesture",
-        {"x": x, "y": y, "yDistance": -up, "gestureSourceType": "touch", "speed": 1200},
-    )
-    page.wait_for_timeout(250)
+
+    def finger(kind, *points):
+        cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": list(points)})
+
+    # its own moves: `Input.synthesizeScrollGesture` scrolls nothing in newer builds
+    finger("touchStart", {"x": x, "y": y})
+    for step in range(1, 21):
+        finger("touchMove", {"x": x, "y": y - up * step / 20})
+        page.wait_for_timeout(16)
+    finger("touchEnd")
+    page.wait_for_timeout(400)
 
 
 def centre(page, selector):

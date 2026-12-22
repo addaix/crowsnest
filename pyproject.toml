@@ -53,6 +53,8 @@ local = ["fastapi>=0.110", "uvicorn>=0.23"]
 marks = ["cryptography>=42"]
 # The resource guard's beacon ([guard] beacon): its figures as beaconry notices.
 beacon = ["beaconry>=0.0.11"]
+# The page tests in a real browser (tests/browsers.py), run by the browser-tests workflow.
+browser = ["playwright>=1.49", "pytest-xdist>=3.6"]
 dev = ["pytest>=7.0", "ruff>=0.1.0", "orjson>=3.9.15", "fastapi>=0.110", "httpx>=0.27", "uvicorn>=0.23", "whenthen>=0.0.58", "ps>=0.1.25", "cryptography>=42", "beaconry>=0.0.11"]
 
 [tool.hatch.build.targets.wheel]
@@ -68,6 +70,7 @@ only-include = ["crowsnest", "tests", ".github", "README.md", "LICENSE", "pyproj
 [tool.pytest.ini_options]
 testpaths = ["tests", "crowsnest"]
 addopts = "--doctest-modules"
+markers = ["browser: opens a page in headless Chromium (tests/browsers.py)"]
 
 [tool.ruff]
 line-length = 90
