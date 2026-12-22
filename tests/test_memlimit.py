@@ -92,6 +92,20 @@ def test_the_limit_this_process_runs_under(tmp_path):
     assert memlimit.own_limit(proc=tmp_path / "none") == 0
 
 
+def test_how_much_of_its_limit_a_session_uses(tmp_path):
+    scope = tmp_path / "sys" / memlimit.SLICE / "run-1.scope"
+    scope.mkdir(parents=True)
+    (scope / "memory.max").write_text(f"{GB}\n")
+    cgroup = tmp_path / "cgroup"
+    cgroup.write_text(f"0::/{memlimit.SLICE}/run-1.scope\n")
+    asked = {"proc": cgroup, "root": tmp_path / "sys"}
+    assert memlimit.usage(**asked) == {"limit": GB}
+    (scope / "memory.current").write_text("4096\n")
+    assert memlimit.usage(**asked) == {"limit": GB, "used": 4096}
+    cgroup.write_text("0::/user.slice\n")
+    assert memlimit.usage(**asked) == {}
+
+
 def test_what_decides_the_limit_of_a_spawn(tmp_path):
     cfg, lineage = tmp_path / "config.toml", tmp_path / "lineage.jsonl"
     cfg.write_text("")

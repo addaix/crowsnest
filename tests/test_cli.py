@@ -49,6 +49,16 @@ def test_show_resolves_by_prefix_and_prints_the_question(home, capsys):
     assert "## Waiting on you\nSquash or rebase?" in out
 
 
+def test_show_says_how_much_of_its_memory_limit_a_session_uses(home, capsys, monkeypatch):
+    from crowsnest import memlimit
+
+    monkeypatch.setattr(
+        memlimit, "usage", lambda **kw: {"limit": 8 * 1024**3, "used": 3 * 1024**3}
+    )
+    main(["show", "ship", "--home", str(home)])
+    assert "memory: 3.0 of 8.0 GB (its limit)" in capsys.readouterr().out
+
+
 def test_show_json_is_the_tools_dict(home, capsys):
     main(["show", "102", "--home", str(home), "--json"])
     data = json.loads(capsys.readouterr().out)

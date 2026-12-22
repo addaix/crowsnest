@@ -1032,6 +1032,8 @@ def show(
     ``session`` carries ``session_url`` (claude.ai, when the session runs with Remote
     Control) and ``open_command`` (the terminal command that reaches it either way), as
     every :func:`roster` row does -- the two things a page naming the session links it by.
+    ``memory`` is there only for a session on this machine that runs under a memory limit
+    (:func:`crowsnest.memlimit.usage`).
     """
     s = resolve(session, home=home, all_homes=all_homes, config=config)
     if links:  # the only use of a ledger here, as in `roster`
@@ -1048,6 +1050,8 @@ def show(
         },
         "activity": act.as_dict(),
     }
+    if held := _memory_of(s):
+        row["memory"] = held
     if links:
         row["links"] = _links_of(
             {**s.as_dict(), "repo_url": repo_url(s.cwd), "activity": act.as_dict()},
@@ -1056,6 +1060,16 @@ def show(
             limit=None,
         )
     return row
+
+
+def _memory_of(session) -> dict:
+    """The memory limit ``session`` runs under and what it uses of it, ``{}`` for none."""
+    from crowsnest.memlimit import usage
+    from crowsnest.registry import is_local
+
+    if not is_local(session.pid_domain):
+        return {}
+    return usage(proc=f"/proc/{session.pid}/cgroup")
 
 
 def report(
@@ -5873,6 +5887,7 @@ def schedule_add(
     close_finished: bool = False,
     for_app: str = "",
     owner_asked: str = "",
+    memory_max: str | None = None,
     replace: bool = False,
     dry_run: bool = False,
     config: str | Path | None = None,
@@ -5889,11 +5904,14 @@ def schedule_add(
     in a run's bare environment (a bypass as root needs ``root_bypass_ok``), else ``add``
     refuses. On a machine that serves apps, ``for_app`` or ``owner_asked`` must say why
     its runs belong there (:func:`crowsnest.guard.app_server_gate`, asked now, and again
-    by each run's ``spawn``), else ``add`` refuses.
+    by each run's ``spawn``), else ``add`` refuses. ``memory_max`` is each run's hard
+    memory limit (``""``: none, whatever the config file says; ``None``: what it says),
+    and must hold on this machine, or every run would fail.
     """
     from crowsnest import schedule
     from crowsnest.account import account_home
     from crowsnest.guard import app_server_gate
+    from crowsnest.memlimit import checked_scope, parse_size
     from crowsnest.spawn import pick_permission_mode, trusted
     from crowsnest.standing import lasting_program
 
@@ -5921,6 +5939,8 @@ def schedule_add(
                 f"--add-dirs {extra} is not a trusted folder for {where}: start one "
                 "session there first (`crowsnest spawn ... --trust`)"
             )
+    if limit := parse_size(memory_max or ""):
+        checked_scope(limit)
     dirs = ",".join(map(str, folders))
     mode = pick_permission_mode(permission_mode, config=config)
     # whenthen hands a run only HOME, PATH and a few locale variables: no IS_SANDBOX, no
@@ -5945,6 +5965,7 @@ def schedule_add(
         close_finished=close_finished,
         for_app=for_app,
         owner_asked=owner_asked,
+        memory_max=memory_max,
         replace=replace,
         dry_run=dry_run,
         scheduler=scheduler,

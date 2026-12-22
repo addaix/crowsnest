@@ -5,12 +5,15 @@ seconds falls between two ticks, and the kernel then picks a victim among every 
 A limit on the session's own cgroup acts at once and only inside it. :func:`scope_argv` is
 the ``systemd-run --scope`` line a spawner puts before ``claude``: the session and
 everything it starts, subagents' shells included, share the limit. At the limit the kernel
-stops the largest process inside: the runaway one, and the session carries on; where many
-small processes fill it together, that can be ``claude`` itself, and the session ends.
+stops the largest process inside: the runaway one, and the session carries on. Where many
+small processes fill it together, that could be ``claude`` itself, which ends the session,
+so the guard's tick (:func:`crowsnest.guard.oom_pass`) puts what a limited session started
+before ``claude`` in the kernel's order (#731).
 
 * :func:`parse_size` reads a size (``8G``, ``1500M``);
 * :func:`checked_scope` is the line, after proving on this machine that it holds;
-* :func:`own_limit` is the limit this process runs under, which a spawn hands on.
+* :func:`own_limit` is the limit this process runs under, which a spawn hands on;
+* :func:`usage` is a session's limit and how much of it is used.
 
 A process that systemd or a tmux server starts for the session is that server's child,
 not the session's, and is outside the limit.
@@ -26,7 +29,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-__all__ = ["SLICE", "checked_scope", "own_limit", "parse_size", "scope_argv"]
+__all__ = ["SLICE", "checked_scope", "own_limit", "parse_size", "scope_argv", "usage"]
 
 #: The slice every limited session runs in, so that one limit can be set on all of them
 #: together (``systemctl set-property crowsnest.slice MemoryMax=...``).
@@ -163,14 +166,30 @@ def own_limit(
     *, proc: str | Path = "/proc/self/cgroup", root: str | Path = "/sys/fs/cgroup"
 ) -> int:
     """The limit in bytes of the :data:`SLICE` scope this process runs in, ``0`` when it
-    is in none."""
+    is in none. ``proc`` is the cgroup file of the process to ask about."""
+    return usage(proc=proc, root=root).get("limit", 0)
+
+
+def usage(
+    *, proc: str | Path = "/proc/self/cgroup", root: str | Path = "/sys/fs/cgroup"
+) -> dict[str, int]:
+    """``{"limit", "used"}`` in bytes of the :data:`SLICE` scope a process runs in, all
+    it started included (``used`` left out where the kernel does not say); ``{}`` when it
+    is in none. ``used`` counts file cache, which the kernel gives back before the limit
+    stops anything."""
     try:
         lines = Path(proc).read_text(encoding="utf-8").splitlines()
         path = next(x[3:] for x in lines if x.startswith("0::"))
         parts = path.strip("/").split("/")
         if SLICE not in parts:
-            return 0
-        scope = parts[: parts.index(SLICE) + 2]  # what is under the slice: the scope
-        return int(Path(root, *scope, "memory.max").read_text(encoding="utf-8"))
+            return {}
+        # what is right under the slice: the scope
+        scope = Path(root, *parts[: parts.index(SLICE) + 2])
+        found = {"limit": int((scope / "memory.max").read_text(encoding="utf-8"))}
     except (OSError, ValueError, StopIteration):
-        return 0
+        return {}
+    try:
+        found["used"] = int((scope / "memory.current").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        pass
+    return found

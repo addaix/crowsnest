@@ -256,6 +256,29 @@ def test_tools_pin_home_mode_and_absolute_folders(tmp_path, monkeypatch):
         )  # fmt: skip
 
 
+def test_a_memory_limit_is_written_into_each_run_and_tried_at_add(tmp_path, monkeypatch):
+    from crowsnest import memlimit
+
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "acct"))
+    monkeypatch.setattr(SPAWN, "trusted", lambda folder, home=None: None)
+    tried = []
+    monkeypatch.setattr(memlimit, "checked_scope", lambda limit: tried.append(limit))
+    sched = FakeScheduler()
+
+    def add(**asked):
+        tools.schedule_add(
+            "w", cwd=str(tmp_path), prompt="go", every="1w", permission_mode="plan",
+            confirmed_by="me", scheduler=sched, replace=True, **asked,
+        )  # fmt: skip
+        return shlex.split(sched.added[-1]["command"])
+
+    assert "--memory-max=8G" in add(memory_max="8G") and tried == [8 * 1024**3]
+    assert "--memory-max=" in add(memory_max="") and len(tried) == 1
+    assert not [a for a in add() if a.startswith("--memory-max")]
+    with pytest.raises(ValueError, match="not a memory size"):
+        add(memory_max="lots")
+
+
 def test_an_untrusted_folder_is_refused_at_add(tmp_path, monkeypatch):
     monkeypatch.setattr(SPAWN, "trusted", lambda folder, home=None: False)
     with pytest.raises(ValueError, match="not a trusted folder"):

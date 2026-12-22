@@ -330,7 +330,7 @@ spawn_model = "sonnet"   # or "haiku", "opus", ...; "" = the account's default
 
 ### A memory limit for each session (Linux)
 
-`crowsnest spawn NAME --memory-max 8G` holds a session and everything it starts to that much memory. At the limit the kernel stops the largest process inside, which is the test that ran away: the session carries on, and nothing else on the machine pays for it. (Where many small processes fill the limit together, the largest can be Claude Code itself, and the session ends.) In the config file it applies to every spawn, resumes included:
+`crowsnest spawn NAME --memory-max 8G` holds a session and everything it starts to that much memory. At the limit the kernel stops the largest process inside, which is the test that ran away: the session carries on, and nothing else on the machine pays for it. (Where many small processes fill the limit together, the largest can be Claude Code itself, and the session ends; with `crowsnest guard tick` running, what the session started goes first.) `crowsnest show NAME` says how much of its limit a session uses, and `crowsnest schedule add --memory-max 8G` holds each scheduled run to one. In the config file it applies to every spawn, resumes included:
 
 ```toml
 spawn_memory_max = "8G"   # off when left out; "" = no limit
