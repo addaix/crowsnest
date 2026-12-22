@@ -2476,6 +2476,21 @@ def test_a_gate_that_fails_only_for_a_full_disk_leaves_the_default_branch_alone(
     assert "/tmp" not in forge.said(1)
 
 
+@pytest.mark.parametrize(
+    "text, said",
+    [
+        ("open '/tmp/a1/web/3f' failed", "open '…/3f' failed"),
+        ("at ~/src/app/x.py:12", "at …/x.py:12"),
+        (r"C:\Users\me\x.py is gone", "…/x.py is gone"),
+        ("GET /health answered 500", "GET /health answered 500"),
+        ("git@github.com:o/app.git and o/app#3", "git@github.com:o/app.git and o/app#3"),
+        ("gh: https://api.github.com/repos/o/app: 502", None),
+    ],
+)
+def test_a_quoted_log_line_names_no_folder(text, said):
+    assert lander.without_folders(text) == (text if said is None else said)
+
+
 def test_a_failure_put_down_to_the_machine_is_believed_after_a_few_ticks(world, tmp_path):
     forge = FakeForge(world)
     forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))

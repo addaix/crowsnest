@@ -1795,9 +1795,26 @@ def _failure_of(analysis, conflict) -> str:
             tests = list(outcome.failing_tests or outcome.failing_files or ())[:5]
             if tests:
                 return ": " + ", ".join(f"`{t}`" for t in tests)
-            line = failure_line(outcome.stdout_tail or "")
+            line = without_folders(failure_line(outcome.stdout_tail or ""))
             return f": `{line}`" if line else ""
     return ""
+
+
+#: An absolute path of two parts or more, in a gate's log or a tool's error; never the
+#: path of a URL, nor a relative one.
+_LOCAL_PATH = re.compile(r"(?<![\w:/.~-])(?:~|[A-Za-z]:)?(?:[/\\][^\s/\\'\"`:(),]+){2,}")
+
+
+def without_folders(text: str) -> str:
+    """``text`` with each absolute path cut to its last part: a gate's own words are
+    quoted on the pull request, and must not name this machine's folders there.
+
+    >>> without_folders("Error: Cannot find module '/srv/me/worktree/src/a.js'")
+    "Error: Cannot find module '…/a.js'"
+    >>> without_folders("src/a.ts(3,1): see https://example.com/a/b and tests/x/y.py")
+    'src/a.ts(3,1): see https://example.com/a/b and tests/x/y.py'
+    """
+    return _LOCAL_PATH.sub(lambda m: "…/" + re.split(r"[/\\]", m.group(0))[-1], str(text))
 
 
 def failure_line(tail: str) -> str:
@@ -3267,7 +3284,7 @@ def _land(
             send_back(forge, by_id[odd], why, tell=tell, repo=repo)
         )
     refused = {
-        i: f"the forge refused to merge it: {_forge_words(message)}"
+        i: f"the forge refused to merge it: {without_folders(_forge_words(message))}"
         for i, message in outcome["refused"].items()
     }
     # a merge the forge keeps not answering must not hold the queue behind it for good
@@ -3281,7 +3298,7 @@ def _land(
         count = (so_far if isinstance(so_far, int) else 0) + counted_now
         if count >= MERGE_TICKS and not _reads_merged(forge, change_id):
             words, status = _forge_said(message)
-            said = f"; it said: {words}" if status else ""
+            said = f"; it said: {without_folders(words)}" if status else ""
             refused[change_id] = (
                 f"the forge did not merge it in {count} ticks of the lander{said}. "
                 "Look at the pull request, then hand it off again."
