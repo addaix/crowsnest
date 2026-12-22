@@ -2829,6 +2829,13 @@ def test_input_after_a_claim_withdraws_it(repo, tmp_path):
     assert guard.archive_state(s, ctx)["archivable"]
     _append(s, user("also deploy", at="2026-01-01T00:08:00Z"))
     assert not guard.archive_state(s, ctx)["archivable"]
+    # A notice the summary quotes is not a job's report.
+    s = _worker(repo, tmp_path, 10, name="compacted-at-work")
+    _append(s, _call("sleep 999", at="2026-01-01T00:04:00Z", run_in_background=True))
+    _append(s, user(f"{summary} <task-notification>", at=after, isCompactSummary=True))
+    ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch(LATER)
+    assert "background job" in guard.archive_state(s, ctx)["why"]
     # A hook's own note is not input: only the marks above make an isMeta record one.
     s = _worker(repo, tmp_path, 9, name="hooked")
     ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")

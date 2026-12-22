@@ -262,18 +262,48 @@ def test_a_git_read_of_a_changed_file_keeps_nothing(repo, tmp_path):
         ("git -C wts/x commit -m y", True),
         ("git stash", True),
         ("git log; git add .", True),
+        ('git log -- "x ; git add y', True),  # an unbalanced quote hides nothing
         ("git status", False),
         ("git log --oneline", False),
+        ("git merge-base HEAD main", False),
+        ("git log --grep merge -- a.txt", False),
+        ("git diff main..fix-commit -- add.py", False),
+        ("git -C wts/fix-merge status", False),
+        ("git stash list", False),
     ],
 )
 def test_the_writing_verbs(line, writes):
-    assert bool(ownwork.WRITE_VERB.search(line)) is writes
+    assert ownwork.writes(line) is writes
 
 
-@pytest.mark.parametrize("unit", ["git --no-pager ", "tmux new ", "screen "])
+@pytest.mark.parametrize(
+    "land",
+    ["git add a.txt && git commit -m 'merge x' && git push", "git commit -m m a.txt"],
+)
+def test_staging_a_file_its_tools_edited_still_judges_it_by_its_lines(
+    repo, tmp_path, land
+):
+    """#641's rule for the usual flow (edit, add, commit, push): another session's later
+    line in the shared file is not this one's."""
+    path = repo / "a.txt"
+    path.write_text("a\nmine is here\n")
+    _git("commit", "-qam", "mine", cwd=repo)
+    _git("push", "-q", cwd=repo)
+    path.write_text("a\nmine is here\ntheirs is not\n")
+    edit = _tool(
+        "Edit", file_path=str(path), old_string="a\n", new_string="a\nmine is here\n"
+    )
+    work = _work(tmp_path, edit, _tool("Bash", command=land), cwd=repo)
+    assert _found(work, repo) == []
+
+
+@pytest.mark.parametrize(
+    "unit",
+    ["git --no-pager ", "tmux new ", "screen ", "sed -", "find -", "ruff check --"],
+)
 def test_a_long_line_of_openers_is_read_in_linear_time(unit):
     """#694: ten times the line may take about ten times as long, never a hundred."""
-    from time import perf_counter
+    from time import process_time
 
     patterns = (
         ownwork._DETACHED,
@@ -284,11 +314,11 @@ def test_a_long_line_of_openers_is_read_in_linear_time(unit):
 
     def took(n):
         best = float("inf")
-        for _ in range(3):
-            start = perf_counter()
+        for _ in range(5):
+            start = process_time()
             for p in patterns:
                 p.search(unit * n)
-            best = min(best, perf_counter() - start)
+            best = min(best, process_time() - start)
         return best
 
     assert took(4000) < 40 * took(400)

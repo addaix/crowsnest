@@ -2433,10 +2433,6 @@ def _brings_input(record: Mapping) -> bool:
         return (record.get("attachment") or {}).get("type") == "queued_command"
     if kind != "user" or _only_tool_results(record):
         return False
-    if record.get("isCompactSummary"):
-        # what the harness writes when it compacts: it restates what the session knew,
-        # and hands it nothing new (#721; ``last_prompt_at`` skips it too)
-        return False
     if record.get("isMeta"):
         text = _record_text(record)
         return any(mark in text for mark in _INPUT_MARKS)
@@ -2466,7 +2462,9 @@ def _since_claim(transcript: str | Path, *, said: float, asked: float) -> str | 
     records, _ = tail_records(transcript, enough=reaches)
     made = launched = reported = 0
     for record in records:
-        if record.get("isSidechain"):
+        if record.get("isSidechain") or record.get("isCompactSummary"):
+            # The summary the harness writes when it compacts restates what the session
+            # knew (#721): no input, and a job's notice it quotes is no report.
             continue
         at = _epoch(str(record.get("timestamp") or ""))
         for block in _tool_uses(record):
