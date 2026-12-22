@@ -184,8 +184,23 @@ def test_session_vars_names_the_markers_that_actually_identify_a_session():
         "CLAUDE_JOB_DIR",
         "CLAUDE_EFFORT",
         "CLAUDE_PID",
+        # what a starting session is told by the one that started it (#724)
+        "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
+        "CLAUDE_CODE_PERSONS_COREDUMP_FILTER",
+        "CLAUDE_CODE_RESUME_FROM_SESSION",
     ):
         assert name in SESSION_VARS, name
+
+
+def test_settings_that_look_like_markers_are_inherited():
+    """A person exports these; a spawned session must still get them."""
+    for name in (
+        "CLAUDE_CODE_TASK_LIST_ID",
+        "CLAUDE_CODE_EFFORT_LEVEL",
+        "CLAUDE_CODE_RESUME_THRESHOLD_MINUTES",
+        "CLAUDE_CODE_USE_BEDROCK",
+    ):
+        assert name not in SESSION_VARS and child_env({name: "x"}) == {name: "x"}
 
 
 def test_session_vars_is_well_formed_and_leaves_the_account_alone():
@@ -197,13 +212,11 @@ def test_session_vars_is_well_formed_and_leaves_the_account_alone():
 #: ``CLAUDE*`` variables seen in a live session that are the person's configuration, not
 #: the session's identity or account: a spawned child should inherit them (#433).
 #: ``CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION`` is a limit the person sets (the binary
-#: names it only in its "raise it" messages); ``CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS``
-#: is a switch for what a starting session reads; ``CLAUDE_USAGE_DIR`` is crowsnest's own
+#: names it only in its "raise it" messages); ``CLAUDE_USAGE_DIR`` is crowsnest's own
 #: (``crowsnest.usage`` reads it for the status-line log), so every account shares it.
 CONFIGURATION_VARS = frozenset(
     {
         "CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION",
-        "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS",
         "CLAUDE_USAGE_DIR",
     }
 )
