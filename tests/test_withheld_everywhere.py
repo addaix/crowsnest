@@ -138,3 +138,9 @@ def test_marks_a_terminal_leaves_hide_no_cut_token():
     ]:
         shown = withhold_lines(f"see\n{one}\n{two}")
         assert A not in shown and B not in shown
+
+
+def test_a_boxed_token_squeezed_onto_one_line():
+    for bar in ("\u2502 ", "\u2502"):  # a space inside it or none
+        shown = publishable_line(f"see {bar}{A} \u2502 {bar}{B} \u2502 there")
+        assert A not in shown and B not in shown
