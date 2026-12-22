@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.438] - 2026-12-22
+
+- The board and crowsnest groups draw from one grouping; the board groups by the session that started them ([#108](https://github.com/addaix/crowsnest/issues/108)) ([#772](https://github.com/addaix/crowsnest/pull/772))
+
 ## [0.0.437] - 2026-12-22
 
 - crowsnest day: what every session did since a time, on every machine ([#766](https://github.com/addaix/crowsnest/pull/766))
