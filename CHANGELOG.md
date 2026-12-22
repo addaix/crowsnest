@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.409] - 2026-12-22
+
+- close, reap: name another home's session that is acting on its sessions ([#737](https://github.com/addaix/crowsnest/pull/737))
+
 ## [0.0.408] - 2026-12-22
 
 - lander: what passed lands before the search ends; the likely fix goes first; a long tick names its gate run ([#739](https://github.com/addaix/crowsnest/pull/739))
