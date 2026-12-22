@@ -3,6 +3,8 @@ first when the report wrote it, and the whole of it is in the details."""
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from crowsnest import relations as R
@@ -132,6 +134,22 @@ REST = "Zp4" + "Lm8" + "Qw2"  # the second half of a secret that was wrapped
         "**LABEL**\n{}",
         "## HEAD\n\n{}",
         "LABEL `{}`",
+        "```LABEL\n{}\n```",
+        "LABEL\n```{}```",
+        "## HEAD\n: {}",
+        "# HEAD\n= {}",
+        "old LABEL abc" + "123" + "def456ghi789, new LABEL\n{} (since today)",
+        "HEAD\n=====\n{}",
+        "- [ ] LABEL\n- [ ] {}",
+        "__LABEL__\n{}",
+        "<b>LABEL</b>\n{}",
+        "LABEL\\\n{}",
+        "LABEL\na) {}",
+        "HEAD: >-\n  {}",
+        "[withheld] the LABEL\n{}",
+        "| service | HEAD |\n|---|---|\n| npm | {} |",
+        "| HEAD |\n|---|\n| `{}` |",
+        "service | HEAD\n--- | ---\nnpm | {}",
         "| what | value |\n|---|---|\n| HEAD | `{}` |",
         "HEAD\n:\n{}",
         "HEAD\n= {}",
@@ -150,6 +168,56 @@ def test_a_secret_is_withheld_however_it_is_set_beside_its_label(text):
     for limit in (2000, *range(20, 90, 7)):
         shown = publishable_lines(text, limit)
         assert SECRET[:8] not in shown and REST not in shown, shown
+
+
+def test_a_withheld_line_hides_no_link_file_or_later_line():
+    from crowsnest.live import publishable_lines
+
+    after = (
+        "- https://example.org/pull/27\nhttps://example.org/pull/28\ntests/test_a1.py\n"
+        "v0.0.412\n\nstep10\n- step11"
+    )
+    shown = publishable_lines(f"rotated {LABEL} {SECRET}\n{after}", 2000)
+    assert SECRET not in shown and shown.split("\n", 1)[1] == after
+
+
+def test_a_typed_note_is_text_like_any_other():
+    from crowsnest.live import publishable_lines
+
+    text = "- [withheld by legal] the report\nv0.0.412"
+    assert publishable_lines(text, 2000) == text
+    assert len(publishable_lines("- [withheld by legal] " + "word " * 5000, 40)) < 60
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the old **LABEL** {}",
+        "the LABEL `{}`",
+        "LABEL - {} - rotate it",
+        "LABEL ```{}```",
+    ],
+)
+def test_the_headline_withholds_what_the_details_do(text):
+    from crowsnest.live import publishable_line
+
+    text = text.replace("{}", SECRET).replace("LABEL", LABEL)
+    assert SECRET not in publishable_line(text)
+    row = {
+        "session_id": "a1", "label": "cn", "status": "idle",
+        "verdict": {"group": "needs_you", "why": "ask", "reason": text, "asks": []},
+    }  # fmt: skip
+    assert SECRET not in json.dumps(R.relations([row], as_of="2026-01-01T00:00:00Z"))
+
+
+def test_a_key_header_without_end_costs_no_time():
+    import time
+
+    from crowsnest.live import withhold_blocks
+
+    began = time.perf_counter()
+    withhold_blocks("-----" + "BEGIN " + "PRIVATE KEY " * 7000)
+    assert time.perf_counter() - began < 2
 
 
 def test_ordinary_lines_are_shown_as_they_are():
