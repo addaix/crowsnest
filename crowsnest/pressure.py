@@ -37,12 +37,16 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import glob
+import hashlib
 import json
 import math
 import os
 import shlex
+import stat
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -257,21 +261,62 @@ def write_state(path: Path, state: Mapping, **dumps: Any) -> str:
     return ""
 
 
-def may_say_unsaved(path: Path, *, now: float, hours: float) -> bool:
-    """Whether to push although the state at ``path`` cannot be written, so nothing there
-    remembers it: once per ``hours``. The time is an empty file's date, which a full
-    disk can still change; where even that fails, nothing is pushed rather than the same
-    push at every tick."""
-    mark = path.with_name(f".{path.name}.unsaved")
-    try:
-        with contextlib.suppress(FileNotFoundError):
-            if 0 <= now - mark.stat().st_mtime < hours * 3600:
-                return False
-        mark.touch()
-        os.utime(mark, (now, now))
-    except OSError:
+class Unsaved:
+    """What was said while the state at ``path`` could not be written, so that it is not
+    said again at every tick: one empty file per ``what``, whose date is when. It stands
+    beside the state, else in the system's temporary folder: a full disk often still
+    takes an empty file, and not always. Where neither does, nothing is remembered and
+    the alarm comes again, since an alarm too many costs less than none."""
+
+    def __init__(self, path: str | Path, *, elsewhere: str | Path | None = None):
+        path = Path(path)
+        whose = hashlib.sha256(os.fsencode(path.absolute())).hexdigest()[:12]
+        self._stems = [
+            path.with_name(f".{path.name}.unsaved"),
+            Path(elsewhere or tempfile.gettempdir()) / f".crowsnest-{whose}.unsaved",
+        ]
+
+    def _marks(self, what: str) -> list[Path]:
+        return [stem.with_name(f"{stem.name}-{what}") for stem in self._stems]
+
+    def said_at(self, what: str) -> float | None:
+        """When :meth:`note` last kept ``what``; ``None`` when it did not. Another user's
+        file, or a link, says nothing."""
+        found = []
+        for mark in self._marks(what):
+            with contextlib.suppress(OSError):
+                info = mark.lstat()
+                if stat.S_ISREG(info.st_mode) and info.st_uid == _uid(info):
+                    found.append(info.st_mtime)
+        return max(found, default=None)
+
+    def recently(self, what: str, *, now: float, hours: float) -> bool:
+        """Whether ``what`` was said within ``hours`` before ``now``."""
+        at = self.said_at(what)
+        return at is not None and 0 <= now - at < hours * 3600
+
+    def note(self, what: str, *, now: float) -> bool:
+        """Remember that ``what`` was said at ``now``; whether that could be kept."""
+        for mark in self._marks(what):
+            with contextlib.suppress(OSError):
+                flags = os.O_CREAT | os.O_WRONLY | getattr(os, "O_NOFOLLOW", 0)
+                os.close(os.open(mark, flags, 0o600))
+                os.utime(mark, (now, now))
+                return True
         return False
-    return True
+
+    def forget(self) -> None:
+        """Once the state could be written: it remembers from here on."""
+        for stem in self._stems:
+            with contextlib.suppress(OSError):
+                for mark in stem.parent.glob(f"{glob.escape(stem.name)}-*"):
+                    with contextlib.suppress(OSError):
+                        mark.unlink()
+
+
+def _uid(info: os.stat_result) -> int:
+    """This user's id; on Windows, where a file has none to compare, the file's own."""
+    return os.getuid() if hasattr(os, "getuid") else info.st_uid
 
 
 def _waiting(state: Mapping, now: float, every_hours: float) -> float | None:
@@ -323,11 +368,15 @@ def check(
     last = _waiting(_load(path), now, every_hours)
     if last is not None:
         return {**out, "cooling": True, "last_looked_at": last}
+    said = Unsaved(path)
+    if said.recently("proposed", now=now, hours=every_hours) or said.recently(
+        "checked", now=now, hours=RECHECK_HOURS
+    ):
+        return {**out, "cooling": True}
     unsaved = write_state(path, {"checked_at": now, "why": why})
-    if unsaved:  # the look and the push would come again at every tick
+    if unsaved:  # the look, which takes minutes, would come again at every tick
         out["state_error"] = unsaved
-        if not may_say_unsaved(path, now=now, hours=every_hours):
-            return out
+        said.note("checked", now=now)
     try:
         found = finished()
         line, ids = close_line(found)
@@ -350,7 +399,10 @@ def check(
     sent = bool(notify and notify(title, body))
     # A push that did not go out is looked at again soon, not in `every_hours`.
     key = "proposed_at" if sent or notify is None else "checked_at"
-    write_state(path, {key: now, "line": line, "archive": archive, "why": why})
+    if write_state(path, {key: now, "line": line, "archive": archive, "why": why}):
+        said.note(key.removesuffix("_at"), now=now)
+    else:
+        said.forget()
     return {
         **out,
         "proposed": line,

@@ -261,18 +261,35 @@ def _we_closed(row: Mapping, closed: Collection[str]) -> bool:
 
 def _counted(window: Mapping[str, Mapping]) -> dict[str, Mapping]:
     """The rows a collapse is a share of. A session crowsnest closed counts while a gone
-    one was last seen before it: it was there when that one went, so closing it later
-    does not turn a few kills into a collapse. One closed first was not."""
+    one was last seen before it: it was there when that one went, so closing it later does
+    not turn a few kills into a collapse. One closed first was not.
+
+    Each kill is asked in turn, the earliest first, whether the sessions that were there
+    then went: one killed before a clean-up does not hide that all the others were killed
+    after it. The sessions gone earlier are part of what is told."""
 
     def seen(row: Mapping) -> float:
         return float(row.get("last_seen") or 0)
 
-    first = min((seen(r) for r in window.values() if r.get("gone") is True), default=None)
-    return {
-        sid: row
-        for sid, row in window.items()
-        if row.get("closed") is not True or (first is not None and seen(row) > first)
-    }
+    def there(at: float) -> dict[str, Mapping]:
+        return {
+            sid: row
+            for sid, row in window.items()
+            if (row.get("closed") is not True or seen(row) > at)
+            and (row.get("gone") is not True or seen(row) >= at)
+        }
+
+    gone = {sid: row for sid, row in window.items() if row.get("gone") is True}
+    if not gone:
+        return {sid: row for sid, row in window.items() if row.get("closed") is not True}
+    kills = sorted({seen(row) for row in gone.values()})
+    for at in kills:
+        rows = there(at)
+        if len(rows.keys() & gone.keys()) > COLLAPSE_SHARE * len(rows):
+            told = {sid: window[sid] for sid in window if sid in rows or sid in gone}
+            if collapse(told):
+                return told
+    return there(kills[0])
 
 
 def _resume(row: Mapping) -> str:

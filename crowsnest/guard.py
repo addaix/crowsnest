@@ -3917,7 +3917,9 @@ def _drop_covered(journal: Path, *, value: int, proc: Path) -> None:
     """Drop the entry of a process that is gone when another entry answers for what it
     left (:func:`_orphans_of`): one of the same session, user, old value and bias, which
     started before it and whose process still runs. A hog that forks a worker a second
-    would else fill the journal for as long as memory stays short."""
+    would else fill the journal for as long as memory stays short. What it left
+    that still runs gets an entry of its own first: the other entry may not know it any
+    more once the tier changes."""
     rows = []
     for file, pid, start, was, at in _entries(journal, value):
         with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
@@ -3933,10 +3935,21 @@ def _drop_covered(journal: Path, *, value: int, proc: Path) -> None:
     for _, start, kin, runs in rows:
         if runs:
             oldest[kin] = min(start, oldest.get(kin, start))
-    for file, start, kin, runs in rows:
-        if not runs and kin in oldest and oldest[kin] < start:
-            with contextlib.suppress(OSError):
-                file.unlink()
+    gone = [r for r in rows if not r[3] and r[2] in oldest and oldest[r[2]] < r[1]]
+    if not gone:
+        return
+    processes = _processes(proc)
+    own = {(pid, start) for _, pid, start, *_ in _entries(journal, value)}
+    for file, start, kin, _ in gone:
+        with contextlib.suppress(OSError, ValueError, IndexError):  # tried next tick
+            entry = {**json.loads(file.read_text(encoding="utf-8")), "value": kin[3]}
+            for pid in _orphans_of(
+                file, start=str(start), at=kin[3], proc=proc, processes=processes, own=own
+            ):
+                began = _start_of(proc, pid)
+                _keep(journal, f"{pid}-{began}", entry)
+                own.add((pid, began))
+            file.unlink()
 
 
 def _not_a_hog(
@@ -4386,15 +4399,18 @@ def _oom_part(settings: GuardSettings, sessions: Sequence[LiveSession]) -> dict:
 
 def failed(tick: Mapping) -> list[str]:
     """The parts of a :func:`tick` that raised, each with why: the caller's exit status,
-    so a timer still sees a guard that does not work.
+    so a timer still sees a guard that does not work. A state that cannot be written is
+    one when the push that says so did not go out: then nobody else heard of it.
 
     >>> failed({'oom': {'set': {}, 'errors': []}, 'resources': {'error': 'OSError: x'}})
     ['resources: OSError: x']
     """
-    return [
-        f"{part}: {tick[part]['error']}"
-        for part in ("oom", "resources")
-        if (tick.get(part) or {}).get("error")
+    parts = {part: tick.get(part) or {} for part in ("oom", "resources", "pressure")}
+    out = [f"{p}: {parts[p]['error']}" for p in ("oom", "resources") if parts[p].get("error")]
+    return out + [
+        f"{p}: its state cannot be written: {parts[p]['state_error']}"
+        for p in ("resources", "pressure")
+        if parts[p].get("state_error") and parts[p].get("notified") is False
     ]
 
 

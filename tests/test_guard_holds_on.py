@@ -110,6 +110,7 @@ class Checks:
         self.path, self.now = tmp_path / "guard" / "resources.json", NOW
         self.got = {**CALM, **over}
         self.pushes, self.order, self.handed = [], [], []
+        self.reached = True  # whether a push goes out
 
     def tick(self, minutes=5, **settings):
         self.now += minutes * 60
@@ -125,8 +126,9 @@ class Checks:
 
         def push(title, body):
             self.order.append("push")
-            self.pushes.append(body)
-            return True
+            if self.reached:
+                self.pushes.append(body)
+            return self.reached
 
         def hand(*a):
             self.handed.append(self.now)
@@ -159,15 +161,93 @@ def test_a_full_disk_is_said_once_and_runs_no_pass(tmp_path, full_disk):
     assert all("No space left" in out["state_error"] for out in outs)
     c.tick(minutes=24 * 60)  # past alert_every_hours, and still true
     assert len(c.pushes) == 2
-    assert [p.name for p in c.path.parent.iterdir()] == [".resources.json.unsaved"]
+    assert sorted(p.name for p in c.path.parent.iterdir()) == [
+        ".resources.json.unsaved-disk",
+        ".resources.json.unsaved-load",
+    ]
 
 
-def test_a_full_disk_where_nothing_can_be_noted_pushes_nothing(tmp_path, full_disk, monkeypatch):  # fmt: skip
-    monkeypatch.setattr(os, "utime", lambda *a, **k: (_ for _ in ()).throw(OSError("ro")))
+@pytest.fixture
+def no_new_file(monkeypatch, full_disk):
+    """No file can be made at all in the folders added to it: no inode is left there."""
+    folders, real = [], os.open
+
+    def refuse(path, flags, *a, **k):
+        if flags & os.O_CREAT and any(str(path).startswith(str(f)) for f in folders):
+            raise OSError(28, "No space left on device")
+        return real(path, flags, *a, **k)
+
+    monkeypatch.setattr(os, "open", refuse)
+    return folders
+
+
+def test_a_disk_that_takes_no_file_at_all_is_noted_elsewhere(tmp_path, no_new_file, monkeypatch):  # fmt: skip
+    elsewhere = tmp_path / "tmp"
+    elsewhere.mkdir()
+    monkeypatch.setattr(pressure.tempfile, "tempdir", str(elsewhere))
+    no_new_file.append(tmp_path / "guard")
     c = Checks(tmp_path, **LOW_DISK)
-    for _ in range(3):
+    for _ in range(12):
         c.tick()
-    assert c.pushes == []
+    assert len(c.pushes) == 1 and len(list(elsewhere.iterdir())) == 1
+    no_new_file.append(elsewhere)  # and nowhere: said at every tick rather than never
+    c.got.update(LOW_MEMORY)
+    for _ in range(3):
+        c.tick(pressure_below_percent=10)
+    assert len(c.pushes) == 4 and all("memory" in body for body in c.pushes[1:])
+
+
+def test_a_push_that_failed_on_a_full_disk_is_tried_again(tmp_path, full_disk):
+    c = Checks(tmp_path, **LOW_DISK)
+    c.reached = False
+    out = [c.tick() for _ in range(3)][-1]
+    assert guard.failed({"resources": out}) == [
+        "resources: its state cannot be written: [Errno 28] No space left on device"
+    ]
+    assert guard.failed({"resources": {"notified": False}}) == []
+    c.reached = True
+    outs = [c.tick() for _ in range(3)]
+    assert len(c.pushes) == 1
+    assert [guard.failed({"resources": out}) for out in outs] == [[], [], []]
+
+
+def test_each_figure_is_said_on_a_full_disk(tmp_path, full_disk):
+    c = Checks(tmp_path, **LOW_DISK)
+    c.tick(pressure_below_percent=10)
+    c.got.update(LOW_MEMORY)
+    for _ in range(3):
+        c.tick(pressure_below_percent=10)
+    assert len(c.pushes) == 2 and "memory" in c.pushes[1]
+
+
+def test_a_disk_that_was_freed_and_filled_again_is_said_again(tmp_path, monkeypatch):
+    c = Checks(tmp_path, **LOW_DISK)
+
+    def full():
+        with monkeypatch.context() as m:
+            m.setattr(os, "replace", lambda *a: (_ for _ in ()).throw(OSError(28, "full")))
+            c.tick()
+
+    full()
+    c.got.update(disk=CALM["disk"])
+    c.tick()
+    assert list(c.path.parent.glob(".*unsaved*")) == []
+    c.got.update(LOW_DISK)
+    full()
+    assert len(c.pushes) == 2
+
+
+def test_a_mark_somebody_else_left_is_not_ours(tmp_path):
+    said = pressure.Unsaved(tmp_path / "s.json", elsewhere=tmp_path / "t")
+    (tmp_path / "file").write_text("")
+    for mark in said._marks("disk")[:1]:
+        mark.symlink_to(tmp_path / "file")
+    assert said.said_at("disk") is None
+    assert not said.note("disk", now=NOW) or not hasattr(os, "O_NOFOLLOW")
+    (tmp_path / "t").mkdir()
+    assert said.note("disk", now=NOW) and said.recently("disk", now=NOW + 60, hours=1)
+    assert not said.recently("disk", now=NOW - 60, hours=1)  # a clock set back
+    assert not said.recently("disk", now=NOW + 3601, hours=1)
 
 
 def test_once_the_state_can_be_written_the_guard_goes_on(tmp_path, monkeypatch):
@@ -178,11 +258,13 @@ def test_once_the_state_can_be_written_the_guard_goes_on(tmp_path, monkeypatch):
     for _ in range(3):
         out = c.tick()
     assert "state_error" not in out
-    assert c.order.count("pass") == 1 and len(c.pushes) == 2  # one unsaved, one saved
+    assert c.order.count("pass") == 1 and len(c.pushes) == 1  # said, and now kept too
+    assert json.loads(c.path.read_text())["alerts"]["disk"]["pushed_at"] == NOW + 300
+    assert list(c.path.parent.glob(".*unsaved*")) == []
 
 
 def test_the_pressure_check_is_quiet_on_a_full_disk_too(tmp_path, full_disk):
-    looks, pushes = [], []
+    looks, pushes, outs = [], [], []
     for n in range(12):
         out = pressure.check(
             below_percent=10,
@@ -193,9 +275,39 @@ def test_the_pressure_check_is_quiet_on_a_full_disk_too(tmp_path, full_disk):
             state_path=tmp_path / "pressure.json",
             now=NOW + 300 * n,
         )
+        outs.append(out)
     assert (len(looks), len(pushes)) == (1, 1)
-    assert "No space left" in out["state_error"]
+    assert "No space left" in outs[0]["state_error"] and outs[1]["cooling"]
     assert list(tmp_path.glob("*.tmp")) == list(tmp_path.glob(".*.tmp")) == []
+
+
+@pytest.mark.parametrize("first", ["the push fails", "the look raises", "nothing found"])
+def test_a_pressure_look_that_said_nothing_is_taken_again(tmp_path, full_disk, first):
+    looks, pushes, at = [], [], []
+
+    def finished():
+        looks.append(at[-1])
+        if len(looks) == 1 and first == "the look raises":
+            raise OSError("no")
+        return {"finished": [] if len(looks) == 1 and first == "nothing found" else ["a"]}
+
+    def push(title, body):
+        if len(looks) == 1 and first == "the push fails":
+            return False
+        return pushes.append(title) or True
+
+    for n in range(25):  # two hours
+        at.append(5 * n)
+        pressure.check(
+            below_percent=10,
+            every_hours=6,
+            read=lambda: {"available_percent": 3.0},
+            finished=finished,
+            notify=push,
+            state_path=tmp_path / "pressure.json",
+            now=NOW + 300 * n,
+        )
+    assert (looks, len(pushes)) == ([0, 60], 1)
 
 
 # Closing with a log that cannot be written
@@ -265,6 +377,41 @@ def test_a_figure_that_cannot_be_read_leaves_the_bias_as_it_is(tmp_path):
     c.got["memory"] = CALM["memory"]
     c.tick(**on)
     assert c.order[-2:] == ["bias False", "bias False"]
+
+
+def test_a_figure_that_stays_unreadable_does_not_hold_the_bias_for_good(tmp_path):
+    c = Checks(tmp_path, **LOW_MEMORY)
+    on = {"pressure_below_percent": 10, "bias_outside_gb": 8, "propose_every_hours": 0}
+    c.tick(**on)
+    c.got["memory"] = {"available_percent": None, "pressure": None, "error": "x"}
+    for _ in range(11):  # 55 minutes
+        c.tick(**on)
+    assert [o for o in c.order if "bias" in o] == ["bias True"]
+    c.tick(**on)
+    c.tick(**on)
+    assert [o for o in c.order if "bias" in o] == ["bias True", "bias False", "bias False"]
+
+
+@needs_flock
+@pytest.mark.parametrize("then", ["the tier changes", "the hog's entry is damaged"])
+def test_what_a_gone_worker_left_is_put_back_whatever_becomes_of_the_hog(proc, then):  # noqa: F811
+    import shutil
+
+    proc.add(20, start=5)
+    proc.bias([20])
+    proc.add(30, ppid=20, gb=0.1, adj=900, start=50)
+    proc.bias([20])
+    proc.add(31, ppid=30, gb=0.1, adj=900, start=60)  # forked after that look
+    shutil.rmtree(proc.root / "30")
+    proc.stat(31, ppid=1, start=60)
+    proc.bias([20])
+    assert "30-50" not in proc.entries() and "31-60" in proc.entries()
+    if then == "the tier changes":
+        proc.bias([20], value=950)
+    else:
+        (proc.journal / "20-5").write_text("{")
+    proc.bias([], short=False)
+    assert proc.adj(31) == 0
 
 
 @needs_flock
@@ -416,6 +563,45 @@ def test_closing_sessions_does_not_turn_a_few_kills_into_a_collapse(tmp_path):
     f.log.write_text("")  # a close once seen is remembered without the log
     f.killed = {f"s{i}" for i in range(10)}
     assert f.tick([_session(3)], NOW + 900)["gone"] == 3 and f.pushes == []
+
+
+def test_a_kill_before_a_clean_up_does_not_hide_the_collapse_after_it(tmp_path):
+    f = Fleet(tmp_path)
+    f.tick([_session(i) for i in range(20)], NOW)
+    f.killed = {"s0"}
+    f.tick([_session(i) for i in range(1, 20)], NOW + 300)
+    f.close(range(1, 11), NOW + 310)
+    f.tick([_session(i) for i in range(11, 20)], NOW + 600)
+    f.killed = {f"s{i}" for i in range(20)}
+    got = f.tick([], NOW + 900)
+    assert f.pushes == ["10 of 10 sessions vanished"]
+    assert "s0" in {row["session_id"] for row in got["lost"]}
+    f.tick([_session(100 + i) for i in range(10)], NOW + 1200)
+    assert len(f.pushes) == 1
+
+
+def test_one_more_kill_after_a_clean_up_is_no_collapse(tmp_path):
+    f = Fleet(tmp_path)
+    f.tick([_session(i) for i in range(10)], NOW)
+    f.killed = {"s0", "s1", "s2"}
+    f.tick([_session(i) for i in range(3, 10)], NOW + 300)
+    f.close(range(3, 8), NOW + 310)
+    f.tick([_session(8), _session(9)], NOW + 600)
+    f.killed.add("s8")
+    f.tick([_session(9)], NOW + 900)
+    assert f.pushes == []
+
+
+def test_all_that_a_clean_up_left_vanishing_is_told(tmp_path):
+    f = Fleet(tmp_path)
+    f.tick([_session(i) for i in range(8)], NOW)
+    f.killed = {"s0"}
+    f.tick([_session(i) for i in range(1, 8)], NOW + 300)
+    f.close(range(1, 5), NOW + 310)
+    f.tick([_session(i) for i in range(5, 8)], NOW + 600)
+    f.killed = {f"s{i}" for i in range(8)}
+    f.tick([], NOW + 900)
+    assert f.pushes == ["4 of 4 sessions vanished"]
 
 
 def test_a_collapse_after_a_clean_up_is_still_one(tmp_path):
