@@ -2666,8 +2666,9 @@ def _since_claim(transcript: str | Path, *, said: float, asked: float) -> str | 
     Another session's message withdraws the claim even when the session only acknowledged
     it (#710). That is on purpose: from these records, a message that asked for nothing
     looks like one that did, like the person's own words queued in the same turn, or like
-    an answer that asks a question back; and each of those closed by mistake is lost work,
-    while a claim withdrawn for nothing costs one more ``crowsnest archivable``.
+    one the session answered with a question of its own; and each of those closed by
+    mistake is lost work, while a claim withdrawn for nothing costs one more ``crowsnest
+    archivable``.
     """
     from crowsnest.activity import tail_records
 
