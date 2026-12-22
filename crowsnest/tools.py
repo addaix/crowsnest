@@ -5534,7 +5534,8 @@ def queue(
     repository's own variables say it runs (``locate``, default
     :func:`crowsnest.lander.located`; ``local_repos``, default
     :func:`crowsnest.config.lander_repos`). A ``[lander]`` repository with no status file
-    at all is listed too, as stopped (``state: no status``). So is a lander that never
+    at all is listed too, as stopped (``state: no status``). One its repository says is
+    switched off, or run by another box, is not ``stopped``. So is a lander that never
     ran here but that this box knows of (``known_repos``, default
     :func:`_known_landers`: the repositories ``crowsnest land`` handed a change to from
     this box, and ``[queue] landers``), as ``state: not here`` (#674), ``stopped`` only
@@ -5655,13 +5656,14 @@ def queue(
         )
         if kind == "ok":
             doc["located"] = value
-            if doc.get("state") == "not here" and isinstance(value, Mapping):
-                # a lander this box only knows of is stopped when its repository says
-                # nothing ticks it though it is on (#674's review: `--json` readers act
-                # on `stopped`; one switched off is not stalled, #683)
-                doc["stopped"] = value.get("where") == "absent"
-            elif doc.get("state") == "no status" and isinstance(value, Mapping):
-                doc["stopped"] = value.get("where") != "off"
+            where = value.get("where")
+            # `--json` readers act on `stopped` (#674's review). A lander this box only
+            # knows of is stopped when nothing ticks it though it is on; one switched off
+            # or run by another box is not, whatever file it left here (#683)
+            if doc.get("state") == "not here":
+                doc["stopped"] = where == "absent"
+            elif where in ("off", "elsewhere"):
+                doc["stopped"] = False
         elif kind == "error":
             doc["located_error"] = value
         else:

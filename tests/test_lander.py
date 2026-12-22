@@ -378,6 +378,24 @@ def test_a_label_the_forge_will_not_remove_is_said_in_the_refusal(world):
     assert "HTTP 502" in out["why"] and "Sent back" not in forge.said(1)
 
 
+def test_a_refusal_that_empties_the_queue_says_so_and_whether_the_comment_went(world):
+    pytest.importorskip("mergeset")
+    forge = FakeForge(world)
+    head = world.branch("f1", {"a.txt": "one\n"})
+    forge.add_pr(1, "f1", head, body="Depends-On: #12 (stacked: x)\n")
+    ask = {"forge": forge, "session": {}, "tell": told_list()[1]}
+    said = lander.hand_off(1, "o/app", **ask)["why"]
+    assert "taken out of the queue, with a comment on it" in said
+
+    def broken(number, text):
+        raise lander.LanderError("gh: HTTP 502")
+
+    forge.add_label(1, lander.LABEL)
+    forge.comment = broken
+    said = lander.hand_off(1, "o/app", **ask)["why"]
+    assert "taken out of the queue, but the comment saying so failed" in said
+
+
 # --------------------------------------------------------------------------- ticks
 
 
@@ -1054,6 +1072,55 @@ def test_a_child_lagging_its_parent_is_sent_back_rather_than_wedging(world, tmp_
         if p["state"] == "OPEN" and "lander" in forge.labels[n]
     ]
     assert len(queued) < 2
+
+
+@pytest.mark.parametrize(
+    "command, unanswered",
+    [
+        ("echo 'gh: Pull Request is not mergeable (HTTP 405)' >&2; exit 1", False),
+        ("echo 'error connecting to 10.0.0.7' >&2; exit 1", True),
+        ("echo 'gh: Bad credentials (HTTP 401)' >&2; exit 1", True),
+        ("echo 'gh: Server Error (HTTP 502)' >&2; exit 1", True),
+    ],
+)
+@pytest.mark.skipif(os.name == "nt", reason="a shell script stands in for gh")
+def test_a_call_the_forge_never_answered_is_told_apart(
+    tmp_path, monkeypatch, command, unanswered
+):
+    fake = tmp_path / "bin" / "gh"
+    fake.parent.mkdir()
+    fake.write_text(f"#!/bin/sh\n{command}\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
+    with pytest.raises(lander.LanderError) as raised:
+        lander._run(["gh", "api"])
+    assert isinstance(raised.value, lander.Unanswered) is unanswered
+
+
+def test_a_merge_the_forge_never_answered_is_no_refusal(world, tmp_path, monkeypatch):
+    """The change stays queued, and this machine's words stay off its pull request."""
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    tries = []
+
+    def lost(number, **kwargs):
+        tries.append(number)
+        raise lander.Unanswered("gh api -X PUT failed: error connecting to 10.0.0.7")
+
+    monkeypatch.setattr(forge, "squash", lost)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert out["state"] == "halted" and not out["sent_back"]
+    assert [h["id"] for h in out["held"]] == ["#1"] and forge.labels[1] == {"lander"}
+    assert len(tries) == lander.SQUASH_RETRIES + 1 and "10.0.0.7" not in forge.said(1)
+
+
+def test_a_refusal_is_quoted_in_the_forges_words_alone(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    forge.refuse[1] = "gh api -X PUT failed: gh: Not mergeable (HTTP 405)"
+    run_tick(world, forge, tmp_path)
+    assert "refused to merge it: Not mergeable (HTTP 405)" in forge.said(1)
 
 
 def test_a_merge_the_forge_refuses_sends_that_change_back_and_keeps_what_landed(

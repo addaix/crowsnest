@@ -296,6 +296,28 @@ def test_a_lander_switched_off_that_never_wrote_a_status_is_not_stopped(tmp_path
     assert doc["state"] == "no status" and not doc["stopped"]
 
 
+@pytest.mark.parametrize(
+    "where, stopped",
+    [("off", False), ("elsewhere", False), ("absent", True), ("unknown", True)],
+)
+@pytest.mark.parametrize("wrote", [True, False])
+def test_a_queue_is_stopped_by_what_its_repository_says(tmp_path, where, stopped, wrote):
+    """One rule, whether a status file was left here (long stale) or never written."""
+    from crowsnest import tools
+
+    if wrote:
+        doc = {
+            "kind": "lander",
+            "repo": "o/quiet",
+            "last_tick": "2020-01-01T00:00:00+00:00",
+        }
+        write_status("lander-o-quiet", {**doc, "interval_s": 60, "running": False})
+    (doc,) = tools.queue(
+        locate=lambda repo: {"where": where}, local_repos=lambda: ["o/quiet"]
+    )
+    assert doc["stopped"] is stopped and doc["located"] == {"where": where}
+
+
 def test_queue_lists_a_lander_of_this_box_that_never_wrote_a_status(tmp_path):
     """#655: a [lander] table here and a paused job: queue lists it, and where it runs."""
     from crowsnest import tools

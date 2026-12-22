@@ -568,6 +568,18 @@ def test_the_report_renders_and_sends(tmp_path, monkeypatch):
     assert "Resource guard" in Path(out["path"]).read_text()
 
 
+def test_the_report_reads_the_queues_of_the_config_it_was_given(tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "_local_sessions", lambda **kw: [])
+    given = []
+    monkeypatch.setattr(
+        resources, "reading", lambda **kw: given.append(kw.get("config")) or _reading()
+    )
+    path = tmp_path / "config.toml"
+    path.write_text("[guard]\n")
+    tools.guard_report(config=path)
+    assert given == [path]
+
+
 def test_the_config_reads_the_resource_keys(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text(

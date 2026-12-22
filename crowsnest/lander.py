@@ -252,6 +252,40 @@ def handed_repos(
 # --------------------------------------------------------------------------- the forge
 
 
+class Unanswered(LanderError):
+    """A forge call that got no answer about what it asked: the network, a timeout, the
+    forge's own trouble (5xx), or this machine's credentials (401, 403, 429). It says
+    nothing about a change, and its words are this machine's, never a comment's."""
+
+
+#: What ``gh`` prints for an error the forge answered: its words and the status.
+_FORGE_SAID = re.compile(r"(?:^|\bgh: )([^\n]*\(HTTP (\d{3})\))", re.M)
+
+
+def _unanswered(argv: Sequence[str], said: str) -> bool:
+    """Whether a failed ``argv`` that printed ``said`` is :class:`Unanswered`.
+
+    >>> _unanswered(["gh", "api"], "gh: Pull Request is not mergeable (HTTP 405)")
+    False
+    >>> _unanswered(["gh", "api"], "error connecting to api.github.com")
+    True
+    """
+    if argv[0] != "gh":
+        return False
+    found = _FORGE_SAID.search(said)
+    return found is None or found[2][0] == "5" or found[2] in ("401", "403", "429")
+
+
+def _forge_words(message: str) -> str:
+    """The forge's own words in a :class:`LanderError`'s ``message``, fit for a comment.
+
+    >>> _forge_words("gh api -X PUT failed: gh: Not mergeable (HTTP 405)")
+    'Not mergeable (HTTP 405)'
+    """
+    found = _FORGE_SAID.search(message)
+    return found[1].rpartition("gh: ")[2] if found else message
+
+
 def _run(argv: Sequence[str], *, cwd: str | None = None, input: str | None = None) -> str:
     """stdout of ``argv``; :class:`LanderError` with its stderr when it fails."""
     try:
@@ -265,11 +299,11 @@ def _run(argv: Sequence[str], *, cwd: str | None = None, input: str | None = Non
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise LanderError(f"{argv[0]}: {exc}") from exc
+        raise Unanswered(f"{argv[0]}: {exc}") from exc
     if done.returncode:
-        raise LanderError(
-            f"{' '.join(argv[:4])} failed: {(done.stderr or done.stdout).strip()[:400]}"
-        )
+        said = (done.stderr or done.stdout).strip()
+        kind = Unanswered if _unanswered(argv, said) else LanderError
+        raise kind(f"{' '.join(argv[:4])} failed: {said[:400]}")
     return done.stdout
 
 
@@ -1436,10 +1470,18 @@ def hand_off(
             "and hand it off again. (Read with this machine's mergeset; the lander's may "
             "be another version.)"
         )
-        if (out.get("sent_back") or {}).get("error"):
+        sent = out.get("sent_back") or {}
+        if sent.get("error"):
             out["why"] += (
                 f" It is still in the queue: its `{LABEL}` label could not be removed "
-                f"({out['sent_back']['error']})."
+                f"({sent['error']})."
+            )
+        elif sent:
+            out["why"] += " It was taken out of the queue"
+            out["why"] += (
+                f", but the comment saying so failed ({sent['comment_error']})."
+                if sent.get("comment_error")
+                else ", with a comment on it."
             )
         return out
     forge.add_label(number, LABEL)
@@ -1727,7 +1769,8 @@ def land_in_order(
     A stack's child the forge refuses right after its parent landed in this run is
     tried :data:`SQUASH_RETRIES` more times, :data:`SQUASH_RETRY_S` apart, and then
     ``held`` (``{id: message}``), never ``refused``: the forge may only be catching up
-    with the moved base, and the next tick lands it (#649). After every refusal it reads
+    with the moved base, and the next tick lands it (#649). So is any change whose merge
+    the forge did not answer (:class:`Unanswered`). After every such refusal it reads
     the default branch and the change again: one that a timed-out try merged counts as
     landed, and a base that moved otherwise, or cannot be read, holds it at once.
 
@@ -1808,7 +1851,7 @@ def land_in_order(
         # a stack's child, right after its parent's squash moved the base: GitHub
         # often answers "Base branch was modified" for a moment (#649's review)
         after_parent = member.base in landed_branches
-        for attempt in range(SQUASH_RETRIES + 1 if after_parent else 1):
+        for attempt in range(SQUASH_RETRIES + 1):
             try:
                 forge.squash(
                     member.number,
@@ -1818,7 +1861,7 @@ def land_in_order(
                 )
                 break
             except LanderError as exc:
-                if not after_parent:
+                if not after_parent and not isinstance(exc, Unanswered):
                     result["refused"][member.id] = str(exc)
                     result["halted"] = f"the forge refused to merge {member.id}"
                     return result
@@ -1828,9 +1871,9 @@ def land_in_order(
                     break  # a try did merge it: checked below as landed
                 if not again and attempt < SQUASH_RETRIES:
                     continue
-                # its parent is in: it waits for the next tick, never sent back on a
-                # refusal that may be the forge catching up, and never squashed onto a
-                # base nobody validated
+                # its parent is in, or the forge never answered: it waits for the next
+                # tick, never sent back on a refusal that may be the forge catching up or
+                # that says nothing of it, and never squashed onto a base nobody validated
                 result["held"] = {member.id: str(exc)}
                 if again == "unreadable":
                     result["halted"] = (
@@ -3101,8 +3144,8 @@ def _land(
         result["held"].append(
             {
                 "id": change_id,
-                "why": "the forge refused it right after the change it is stacked on "
-                f"landed ({message}); it stays queued for the next tick",
+                "why": f"the forge did not merge it, for no reason of its own ({message}); "
+                "it stays queued for the next tick",
             }
         )
     for change_id, message in outcome["refused"].items():
@@ -3110,7 +3153,7 @@ def _land(
             send_back(
                 forge,
                 by_id[change_id],
-                f"the forge refused to merge it: {message}",
+                f"the forge refused to merge it: {_forge_words(message)}",
                 tell=tell,
                 repo=repo,
             )
