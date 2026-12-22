@@ -140,6 +140,7 @@
     if (url === location.hash) return false;
     try { if (push) history.pushState({ at: depth() + 1, pane: push === 'pane', had: S.only }, '', url); else history.replaceState(history.state, '', url); } catch (e) { return false; /* a sandboxed frame: the view still works */ }
     here = history.state;
+    if (push && push !== 'pane') sheetPushed = explorePushed = focusPushed = FIND.pushed = false; /* a place: what shows over it closes there, not by going back */
     tellAround();
     return !!push;
   }
@@ -153,15 +154,19 @@
   function stamp(more) { here = Object.assign({}, history.state, more); try { history.replaceState(here, ''); } catch (e) { /* a sandboxed frame */ } }
   window.addEventListener('popstate', function () {
     var was = here, now = history.state, closed = !!(was && was.pane && now && now.at === was.at - 1);
-    var kept = closed && S.only !== was.had ? S.only : null; /* what was chosen or cleared beside a pane stays so when it closes */
-    if (now && now.at !== undefined) here = now; else stamp({ at: depth() + 1 }); /* an address followed */
+    var chosen = S.only, kept = closed && S.only !== was.had ? S.only : null; /* what was chosen or cleared beside a pane stays so when it closes */
+    if (now && typeof now.at === 'number') here = now; else stamp({ at: depth() + 1 }); /* an address followed */
     S.sel = ''; S.focus = ''; S.explore = ''; S.only = ''; S.box = 'all'; S.lens = OPENS_ON; S.approval = ''; S.find = null;
     readHash();
     var over = !!here.pane; /* what Close closes by going back: a place may show the details too, and Close leaves it where it is */
     FIND.pushed = over && S.find !== null;
     if (carry) { S.view = carry.view; S.show = carry.show; S.on = carry.on; S.refs = carry.refs; S.only = carry.only; carry = null; writeHash(); }
     if (kept !== null && kept !== S.only) { S.only = kept; writeHash(); }
-    if (closed && was.left && S.view === 'focus') { S.view = 'all'; S.focus = ''; writeHash(); }
+    if (closed && !inSessions()) S.only = chosen; /* the Inbox's address does not say it: it waits for the map */
+    if (closed && was.left) {
+      if (S.view === 'focus') { S.view = 'all'; S.focus = ''; writeHash(); }
+      if (here.pane) stamp({ left: true }); /* a Focus may be under this pane too */
+    }
     if (here.pane && was && here.at > was.at) stamp({ had: S.only }); /* gone forward to it: opened anew */
     sheetPushed = over && !!S.sel;
     explorePushed = over && !!S.explore && !S.sel;
@@ -2421,7 +2426,7 @@
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('cy')); else window.addEventListener('resize', refit);
   if (window.matchMedia) { var dark = window.matchMedia('(prefers-color-scheme: dark)'); var restyle = function () { if (cy) cy.style(style()); }; if (dark.addEventListener) dark.addEventListener('change', restyle); }
   readHash();
-  if (history.state && history.state.at !== undefined) here = history.state; else stamp({ at: 0 });
+  if (history.state && typeof history.state.at === 'number') here = history.state; else stamp({ at: 0 });
   tellAround(); /* the address bar says where this opened */
   apStart();
   plStart();

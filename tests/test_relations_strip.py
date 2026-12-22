@@ -482,6 +482,116 @@ def test_a_place_gone_forward_to_has_its_own_filter(opened):
     assert chosen(page) == ["quiet"]
 
 
+def in_inbox(page):
+    page.locator("#brief .onward .all").first.click()
+    expect(page.locator("#strip")).to_be_hidden()
+
+
+def in_sessions(page):
+    page.locator("#lenses .pick", has_text="Sessions").click()
+    expect(page.locator("#strip")).to_be_visible()
+
+
+def test_an_ask_read_in_the_inbox_leaves_the_maps_filter_alone(opened):
+    page = opened("#lens=map&view=all&show=key", width=1280, height=760)
+    part(page, "quiet").click()
+    page.locator("#lenses .pick", has_text="Inbox").click()
+    page.locator("#asks .row").first.click()
+    expect(page.locator("#sheet")).to_be_visible()
+    closed(page)
+    in_sessions(page)
+    assert chosen(page) == ["quiet"]
+
+
+def test_what_shows_over_a_place_closes_there(opened):
+    """The details, or Focus, opened before the place: closing them is no way back."""
+    page = opened("#lens=map", width=1280, height=760)
+    beside(page)
+    in_inbox(page)
+    closed(page)
+    expect(page.locator("#strip")).to_be_hidden()  # still the Inbox
+    in_sessions(page)
+    beside(page)
+    page.locator("#sheet .btn", has_text="Focus here").click()
+    in_inbox(page)
+    in_sessions(page)
+    page.locator("#views .pick").first.click()
+    expect(page.locator("#views")).not_to_contain_text("Focus on")
+    expect(page.locator("#strip")).to_be_visible()
+
+
+def test_the_opened_map_closed_by_its_button_keeps_the_filter(opened):
+    page = opened("#lens=map")
+    part(page, "quiet").tap()
+    page.locator("#explore").tap()
+    page.locator("#explore-close").tap()
+    expect(page.locator("#strip")).to_be_visible()
+    assert chosen(page) == ["quiet"]
+
+
+def test_details_opened_by_forward_close_by_going_back(opened):
+    page = opened("#lens=map", width=1280, height=760)
+    beside(page)
+    closed(page)
+    forward(page)
+    closed(page)
+    page.go_forward()  # so there is still something to go forward to
+    expect(page.locator("#sheet")).to_be_visible()
+
+
+def test_a_part_tapped_in_focus_is_kept_on_back(opened):
+    page = opened("#lens=map", width=1280, height=760, sources=LINKED)
+    beside(page)
+    page.locator("#sheet .btn", has_text="Focus here").click()
+    expect(page.locator("#views")).to_contain_text("Focus on")
+    part(page, "working").click()
+    page.go_back()
+    expect(page.locator("#sheet")).to_be_visible()
+    assert chosen(page) == ["working"]
+
+
+def test_a_part_tapped_beside_search_is_kept_and_focus_stays_left(opened):
+    page = opened("#lens=map", width=1280, height=760, sources=LINKED)
+    beside(page)
+    page.locator("#sheet .btn", has_text="Focus here").click()
+    expect(page.locator("#views")).to_contain_text("Focus on")
+    page.locator("#find-open").click()
+    page.locator("#find-q").fill("session-1")
+    page.locator("#find-list .find-row, #find-list button").first.click()
+    expect(page.locator("#sheet")).to_be_visible()
+    part(page, "working").click()
+    closed(page)
+    expect(page.locator("#finder")).to_be_visible()
+    page.go_back()
+    expect(page.locator("#finder")).to_be_hidden()
+    expect(page.locator("#views")).not_to_contain_text("Focus on")
+    assert chosen(page) == ["working"]
+
+
+def test_back_from_an_address_followed_is_no_pane_closing(opened):
+    page = opened("#lens=map", width=1280, height=760)
+    beside(page)
+    page.evaluate("location.hash = '#lens=map&view=places'")
+    expect(page.locator("#sheet")).to_be_hidden()
+    beside(page)
+    part(page, "quiet").click()
+    page.evaluate("history.go(-3)")  # over the place followed, to where the page began
+    expect(page.locator("#sheet")).to_be_hidden()
+    page.wait_for_function("!location.hash.includes('places')")
+    assert chosen(page) == []
+
+
+@pytest.mark.parametrize("state", ["'x'", "[1]", "{at: 'z', pane: true}"])
+def test_a_first_entry_with_somebody_elses_state_is_a_place_like_any(opened, state):
+    page = opened("#lens=map", width=1280, height=760)
+    page.evaluate(f"history.replaceState({state}, '')")
+    page.reload()
+    beside(page)
+    part(page, "quiet").click()
+    closed(page)
+    assert chosen(page) == ["quiet"]
+
+
 def test_the_state_chosen_before_focus_can_be_asked_for_from_it(opened):
     page = opened("#lens=map&only=quiet", width=1280, height=760, sources=LINKED)
     beside(page)
