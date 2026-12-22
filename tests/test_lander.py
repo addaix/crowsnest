@@ -1688,6 +1688,43 @@ def test_a_comment_that_fails_on_a_deferral_is_tried_next_tick(world, tmp_path):
     assert len([c for c in forge.comments_[1] if "put off" in c]) == 1
 
 
+def test_the_check_of_a_rebased_batch_is_kept_for_the_next_tick(world):
+    """#607: the verdict on the moved base goes to mergeset's log, so nothing gates that
+    set on that base again."""
+    from mergeset import Change, analyze
+
+    base = world.main()
+    head = world.branch("f9", {"a.txt": "a\n"})
+    world.branch("hotfix", {"c.txt": "hot\n"})
+    sh(world.checkout, "fetch", "-q", "origin")
+    moved = sh(world.checkout, "rev-parse", "origin/hotfix").strip()
+    runs = []
+
+    def gate(worktree):
+        runs.append(worktree)
+        return files_ok()(worktree)
+
+    gate.fingerprint = "kept"
+    gate = callable_validation(gate)
+    tree, why = lander.rebased_tree(
+        str(world.checkout),
+        old=base,
+        new=moved,
+        heads=[("#9", head)],
+        validate=gate,
+    )
+    assert tree and not why and len(runs) == 1
+    again = analyze(
+        str(world.checkout),
+        [Change(id="#9", head=head, base=moved)],
+        base=moved,
+        validate=gate,
+        check_base=False,
+        use_ci_status=False,
+    )
+    assert again.maximal_sets and len(runs) == 1
+
+
 def test_rebased_tree_says_why_the_merged_tree_could_not_be_built(world):
     """#607 point 3: a reuse worktree that is not one is said, not hidden."""
     base = world.main()
