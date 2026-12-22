@@ -413,6 +413,18 @@ def test_a_synced_copy_waits_since_when_its_own_machine_says(monkeypatch, tmp_pa
     assert datetime.fromisoformat(one["since"]) == NOW - timedelta(seconds=60)
 
 
+@pytest.mark.parametrize("since", ["", "garbage", None])
+def test_a_time_that_is_none_leaves_the_copys(since):
+    """Not 1970, which would read as an ask that has waited for ever."""
+    copy = {**row("t1"), "home": "mac", "status": "waiting"}
+    copy["status_since"] = NOW.timestamp() - 900
+    file = snap(rows=[row("t1", "Ship it?")])
+    file["asks"][0]["status_since"] = since
+    said = inboxes.spoken_for([copy], [file], far=["mac"], as_of=AS_OF)
+    assert said.rows[0]["verdict"]["reason"] == "Ship it?"
+    assert said.rows[0]["status_since"] == NOW.timestamp() - 900
+
+
 def test_the_page_knows_which_asks_are_of_a_synced_copy(monkeypatch, tmp_path):
     """Without a file from its machine, a copy that leaves the page says nothing of its ask."""
     rows = [{**row("t1"), "home": "mac"}, row("a1")]

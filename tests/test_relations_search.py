@@ -187,6 +187,7 @@ def test_a_result_opens_what_it_names_and_the_keys_open_the_box_on_a_wide_window
     page.keyboard.press("Control+k")
     expect(page.locator("#find-list h3").first).to_be_visible()
     page.keyboard.press("Escape")
+    expect(page.locator("#finder")).to_be_hidden()
     # typing a slash into the field is typing, not a command
     page.keyboard.press("Control+k")
     page.keyboard.type("a/b")
