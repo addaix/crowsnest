@@ -1775,6 +1775,108 @@ def pick_batch(ready: Sequence[Queued], size: int, *, default: str) -> list[Queu
     return chosen
 
 
+class _Proven(Exception):
+    """A part of the batch passed the gate while the search for what fails goes on."""
+
+    def __init__(self, ids: frozenset[str]):
+        super().__init__(f"{', '.join(sorted(ids))} passed")
+        self.ids = ids
+
+
+class _NotInLog(Exception):
+    """A question the evaluation log does not answer: a gate run would have to."""
+
+
+#: How long a gate run must take, in ticks' intervals, for a passed part of a batch to
+#: land before the search ends (#722): with a quicker gate, the next tick is the slower way.
+EARLY_AFTER = 1.0
+
+
+class _Search:
+    """What the culprit search is doing, from mergeset's events (``on_event``): it ends
+    the search with :class:`_Proven` once a part of a set that failed has passed, when a
+    gate run takes at least ``slow_s`` (#722). The rest of the search is then done by the
+    next ticks, on top of what landed, instead of what passed waiting for it. With a
+    quicker gate, finishing the search is quicker than another tick. A set that leaves
+    out another that passed does not end it: that one would have to be run again (the
+    batch's unrelated parts, which mergeset runs one by one before all together)."""
+
+    def __init__(
+        self,
+        *,
+        slow_s: float,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.slow_s = slow_s
+        self.runs = 0
+        self.declined: set[frozenset[str]] = set()  # passed, but not by the full gate
+        self._clock = clock
+        self._began = clock()
+        self._longest = 0.0
+        self._failed: list[frozenset[str]] = []
+        self._passed: list[frozenset[str]] = []
+
+    def __call__(self, name: str, payload: Mapping) -> None:
+        if name == "validating":
+            self._began = self._clock()
+        if name != "evaluated":
+            return
+        ids = frozenset(payload.get("subset") or ())
+        if not payload.get("cached"):
+            self.runs += 1
+            self._longest = max(self._longest, self._clock() - self._began)
+        if payload.get("verdict") == "fail":
+            self._failed.append(ids)
+        if payload.get("verdict") != "pass" or not ids:
+            return
+        self._passed.append(ids)
+        if (
+            any(ids < failed for failed in self._failed)
+            and all(passed <= ids for passed in self._passed)
+            and ids not in self.declined
+            and self._longest >= self.slow_s
+        ):
+            raise _Proven(ids)
+
+
+def carry_failures(
+    log, *, base: str, onto: str, heads: Mapping[str, str], landed: Iterable[str]
+) -> int:
+    """Write what ``log`` says failed on ``base`` again for ``onto``, the commit whose
+    tree is ``base`` with ``landed`` merged; how many rows (#722).
+
+    A set that failed on ``base`` fails with more changes under it (the assumption of
+    the whole search), so without the landed ones it fails on ``onto``: the next tick
+    goes on with the search instead of running the same trees again. mergeset still runs
+    a conflict once more, for real, before it names one. Only failures of the gate, of
+    these very heads, are carried; a merge conflict costs nothing to find again."""
+    from dataclasses import replace as changed
+
+    landed = frozenset(landed)
+    last = {}
+    for row in log.rows:
+        if row.base_sha == base and all(heads.get(c) == h for c, h in row.heads.items()):
+            last[(row.subset, row.validator)] = row
+    carried = 0
+    for (subset, validator), row in last.items():
+        rest = subset - landed
+        if row.ok or row.verdict.value != "fail" or row.validation is None or not rest:
+            continue
+        onto_log = log.pinned(
+            base=onto,
+            heads={c: heads[c] for c in rest},
+            validator=validator,
+            resolver=row.resolver,
+        )
+        if onto_log.exact(rest) is None:
+            note = f"failed on {base[:8]} with {', '.join(sorted(landed))}, since landed"
+            onto_log.record(
+                changed(row, subset=rest, base_sha=None, heads={}, at=None, note=note)
+            )
+            carried += 1
+    return carried
+
+
 def why_dropped(
     change_id: str, analysis, *, landed: Iterable[str] = (), base_checked: bool = True
 ) -> str:
@@ -2989,13 +3091,50 @@ def _tick_locked(
         f"the gate on {len(batch)} changes",
         interval_s=int((longest + settings.interval_minutes) * 60),
     )
-    analysis = analyze(
-        checkout,
-        [change_of(c) for c in batch],
-        check_base=check_base,
-        max_evaluations=settings.max_evaluations,
-        **common,
-    )
+
+    def not_in_log() -> None:
+        raise _NotInLog
+
+    def from_log(ids: frozenset[str]):
+        """The verified plan for exactly ``ids`` as the log has it, with no gate run."""
+        known = {k: v for k, v in common.items() if k not in ("fail_first", "risk")}
+        try:
+            found = analyze(
+                checkout,
+                [change_of(c) for c in batch if c.id in ids],
+                check_base=False,
+                max_evaluations=1,
+                **{
+                    **known,
+                    "validate": _around(gate, before=not_in_log, after=not_in_log),
+                },
+            )
+        except _NotInLog:
+            return None
+        for p in found.merge_plan():
+            if p.get("verified") and set(p["changes"]) == ids:
+                return found, p
+        return None
+
+    search = _Search(slow_s=EARLY_AFTER * settings.interval_minutes * 60)
+    early = None  # what passed while the search went on, and its plan (#722)
+    while True:
+        try:
+            analysis = analyze(
+                checkout,
+                [change_of(c) for c in batch],
+                check_base=check_base,
+                max_evaluations=max(1, settings.max_evaluations - search.runs),
+                on_event=search,
+                **common,
+            )
+            break
+        except _Proven as proven:
+            early = from_log(proven.ids)
+            if early:
+                analysis = early[0]
+                break
+            search.declined.add(proven.ids)
     if deadline is not None:
         deadline.check()
     run = {
@@ -3004,7 +3143,7 @@ def _tick_locked(
         "base": base_sha,
         "members": [c.id for c in batch],
         "checked_base": check_base,
-        "evaluations": analysis.evaluations_this_run,
+        "evaluations": search.runs if early else analysis.evaluations_this_run,
         "narrowed": getattr(analysis, "narrowed_evaluations", 0),
         "dry_run": dry_run,
     }
@@ -3064,6 +3203,10 @@ def _tick_locked(
         analysis, plan, batch = mend
         run.update(fixed_base=True, members=[c.id for c in batch])
         check_base = True  # the base was checked: it is red
+    elif early:
+        kept_out = [c.id for c in batch if c.id not in early[1]["changes"]]
+        plan = {**early[1], "dropped": kept_out}
+        run["early"] = True
     else:
         plans = [p for p in analysis.merge_plan() if p.get("verified")]
         if not plans:
@@ -3130,11 +3273,26 @@ def _tick_locked(
             worktree=worktree,
             host=host,
         )
+    if early and landed_ids and not halted and not run.get("rebased"):
+        with contextlib.suppress(Exception):  # a tick that runs them again, at worst
+            onto = git(checkout, "rev-parse", f"origin/{default}")
+            if tree_of(checkout, onto) == _read_state(folder)["gated"]["tree"]:
+                run["carried"] = carry_failures(
+                    analysis.log,
+                    base=base_sha,
+                    onto=onto,
+                    heads={c.id: c.head for c in batch},
+                    landed=landed_ids,
+                )
     unproven_alone = False
     # mergeset's evidence is against the base the run started on: after a landing on a
     # moved base it proves nothing, so every dropped change waits for the next tick
     rebased = bool(run.get("rebased"))
     for change_id in plan["dropped"]:
+        if early:
+            why = "the search for what fails goes on, on top of what landed"
+            result["held"].append({"id": change_id, "why": why})
+            continue
         why = why_dropped(change_id, analysis, landed=landed_ids, base_checked=check_base)
         if why and not halted and not rebased:
             result["sent_back"].append(

@@ -2743,3 +2743,141 @@ def test_a_nearly_full_disk_holds_the_batch_before_any_gate_run(world, tmp_path)
     )
     assert out["state"] == "waiting" and out["waiting_on"] == "room on the disk"
     assert gate.runs == 0 and "GB free" in out["note"]
+
+
+# --------------------------------------------------------------------------- what passed lands first (#722)
+
+
+def _counting(runs):
+    """:func:`files_ok`, writing down the files each gate run saw changed."""
+    inner = files_ok()
+
+    def check(worktree):
+        held = {p.name: p.read_text() for p in Path(worktree).glob("*.txt")}
+        runs.append(sorted(n for n, text in held.items() if text.strip() != n))
+        return inner(worktree).ok
+
+    check.fingerprint = "counting"
+    return callable_validation(check)
+
+
+def _four_with_one_bad(world, forge):
+    for n, (name, text) in enumerate(
+        {"a": "fine", "b": "fine", "c": "bad", "d": "fine"}.items(), start=1
+    ):
+        forge.add_pr(
+            n,
+            f"f{n}",
+            world.branch(f"f{n}", {f"{name}.txt": text}),
+            handed=f"2026-12-03T10:0{n}:00+00:00",
+        )
+
+
+def test_with_a_slow_gate_what_passed_lands_before_the_search_ends(
+    world, tmp_path, monkeypatch
+):
+    forge, runs = FakeForge(world), []
+    _four_with_one_bad(world, forge)
+    monkeypatch.setattr(lander, "EARLY_AFTER", 0)  # every gate run is a slow one
+    whole = settings(world, decompose=False)  # the batch at once, then its parts
+    given = {"validate": _counting(runs), "settings": whole}
+    out, _ = run_tick(world, forge, tmp_path, **given)
+    first = {x["id"] for x in out["landed"]}
+    assert first and first < {"#1", "#2", "#4"} and out["sent_back"] == []
+    assert {h["id"] for h in out["held"]} == {"#1", "#2", "#3", "#4"} - first
+    assert all("the search for what fails goes on" in h["why"] for h in out["held"])
+    lines = (tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()
+    row = json.loads(lines[-1])
+    assert row["early"] is True and row["carried"] >= 1
+    assert row["evaluations"] == len(runs) - 1  # the base's own run is not one
+
+    back = []
+    for _ in range(6):
+        out, _ = run_tick(world, forge, tmp_path, **given)
+        back += [x["id"] for x in out["sent_back"]]
+    assert back == ["#3"] and "fails validation alone" in forge.said(3)
+    assert [forge.prs[n]["state"] for n in (1, 2, 3, 4)] == [
+        "MERGED",
+        "MERGED",
+        "OPEN",
+        "MERGED",
+    ]
+    # nothing is run again after a landing, but what mergeset confirms on purpose
+    trees = [tuple(r) for r in runs]
+    assert max(trees.count(t) for t in set(trees)) <= 2
+
+
+def test_with_a_quick_gate_the_search_ends_first(world, tmp_path):
+    forge = FakeForge(world)
+    _four_with_one_bad(world, forge)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert sorted(x["id"] for x in out["landed"]) == ["#1", "#2", "#4"]
+    assert [x["id"] for x in out["sent_back"]] == ["#3"]
+
+
+def test_parts_run_one_by_one_first_are_not_landed_one_by_one(
+    world, tmp_path, monkeypatch
+):
+    """mergeset runs changes that share no file apart, then together: landing one of
+    them would have the others run again."""
+    monkeypatch.setattr(lander, "EARLY_AFTER", 0)
+    forge = FakeForge(world)
+    _four_with_one_bad(world, forge)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert sorted(x["id"] for x in out["landed"]) == ["#1", "#2", "#4"]
+    assert [x["id"] for x in out["sent_back"]] == ["#3"]
+
+
+def test_a_pass_the_log_does_not_hold_lands_nothing_early(world, tmp_path, monkeypatch):
+    """A narrowed run, or a log that could not be written: the search just goes on."""
+    forge, asked = FakeForge(world), []
+    _four_with_one_bad(world, forge)
+    from mergeset import analyze
+
+    def forgetful(repo, changes, **kw):
+        if "on_event" not in kw:  # the question put to the log alone
+            asked.append(len(changes))
+            from mergeset import EvaluationLog, MemoryLines
+
+            kw["log"] = EvaluationLog(MemoryLines())
+        return analyze(repo, changes, **kw)
+
+    monkeypatch.setattr(lander, "EARLY_AFTER", 0)
+    whole = settings(world, decompose=False)
+    out, _ = run_tick(world, forge, tmp_path, analyze=forgetful, settings=whole)
+    assert asked and sorted(x["id"] for x in out["landed"]) == ["#1", "#2", "#4"]
+    assert [x["id"] for x in out["sent_back"]] == ["#3"]
+
+
+def test_only_failures_of_these_heads_on_this_base_are_carried():
+    from mergeset import EvaluationLog, MemoryLines
+    from mergeset.base import Evaluation, MergeOutcome, ValidationOutcome, Verdict
+
+    log = EvaluationLog(MemoryLines())
+    heads = {"a": "A", "b": "B", "c": "C"}
+
+    def row(ids, *, ok=False, base="old", heads=heads, merge=None):
+        log.record(
+            Evaluation(
+                frozenset(ids),
+                Verdict.PASS if ok else Verdict.FAIL,
+                merge=merge,
+                validation=None if merge else ValidationOutcome(ok=ok),
+                base_sha=base,
+                heads={i: heads[i] for i in ids},
+                validator="v",
+                resolver="none",
+            )
+        )
+
+    row("abc")
+    row("a", ok=True)
+    row("c", base="older")
+    row("b", heads={"b": "B0"})
+    row("bc", merge=MergeOutcome(False, "conflict"))
+    given = {"base": "old", "onto": "new", "heads": heads, "landed": ["a"]}
+    assert lander.carry_failures(log, **given) == 1
+    assert lander.carry_failures(log, **given) == 0  # said once
+    onto = log.pinned(base="new", heads={"b": "B", "c": "C"}, validator="v")
+    assert onto.known(frozenset("bc")).verdict is Verdict.FAIL
+    assert onto.known(frozenset("c")).verdict is None
