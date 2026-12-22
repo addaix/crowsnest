@@ -304,9 +304,14 @@ def test_a_file_someone_else_changed_while_it_looked_or_waited_is_not(
         """x="$(y="$(echo "2) y")"\n./gen)\"""",
         """echo "$(echo $((1<<2))\n./gen)\"""",
         """echo "${x:-"it's"}"\n./gen""",
+        """echo "$(git log -1\ngit diff --stat)"; ./gen; echo "one\ntwo\"""",
+        """gh pr create --body "$(cat a.md\necho b)" && ./gen && gh pr comment 3 --body "1\n2\"""",
+        "grep -nE '^$|$(echo' a.py; ./gen; grep -nE ')$' a.py",
+        """grep -n "\\$(echo" a.py; ./gen; grep -n ")" a.py""",
         # what is quoted, but run further on
         """P='{ system("./gen"); }'; awk "$P" docs/i.md""",
         "echo 'cd repo; ./gen' | ssh localhost bash",
+        "echo 'cd repo; ./gen' | timeout 60 ssh localhost bash",
         "echo 's|a|b|w b.py' | sed -f - a.py",
         "grep() { ./gen; }; grep 'a|b' x",
         "awk -d 'BEGIN{x=1}'",
@@ -340,6 +345,8 @@ def test_a_comment_or_an_open_quote_hides_no_later_command():
     assert not ownwork.may_write("sleep 1 # ./gen.sh; ./gen.sh\nsleep 1")
     assert ownwork.may_write("echo it's; ./gen.sh")
     assert not ownwork.may_write("echo ${x%% *}; sleep 1 # it's; ./gen.sh")
+    for line in ("rg 'a => b' docs", "echo 'x -> y'", "gh pr comment 3 --body 'a > b'"):
+        assert not ownwork.may_write(line)
 
 
 def test_an_unknown_command_answers_only_for_the_time_it_ran(repo, told):

@@ -399,8 +399,9 @@ _SUBSTITUTED = re.compile(r"[$<>]\(([^()]*)\)|`([^`]*)`")
 #: inside ``${...}``, a ``$(`` in single quotes, text piped into ``ssh`` or ``sed -f``, a
 #: program held in a variable (``awk "$P"``), a function that may be named ``grep``.
 _IN_DOUBT = re.compile(
-    r"\$\{[^{}\n]{0,400}['\"][^{}\n]{0,400}\}|'[^'\n$`]{0,400}(?:\$\(|`)[^'\n]{0,400}'"
-    r"|\|\s*(?:ssh\s|sed\s[^\n|;]{0,400}-\w*f)|\b(?:awk|sed)\s[^\n|;'$]{0,400}\$"
+    r"\$\{[^{}\n]{0,400}['\"][^{}\n]{0,400}\}"
+    r"|'[^'\n]{0,400}?(?:\$\(|`)[^'\n]{0,400}'|\\\$\("
+    r"|\|\s*(?:(?:timeout\s+\S+|env|sudo|nohup)\s+)?(?:ssh\s|sed\s[^\n|;]{0,400}-\w*f)|\b(?:awk|sed)\s[^\n|;'$]{0,400}\$"
     r"|\w\s*\(\)\s*[{(]"
 )
 
@@ -1114,6 +1115,13 @@ class Command:
         return self._parts[split]
 
     @functools.cached_property
+    def _after_quote(self) -> list[str]:
+        """For a line that starts in a quote it was not taken as the text of
+        (:attr:`_held`), what comes after that quote; else ``""``."""
+        found = zip(_held_lines(self.lines), self._held)
+        return [held[1] if held and not text else "" for held, text in found]
+
+    @functools.cached_property
     def _held(self) -> list[tuple[int, str] | None]:
         """:func:`_held_lines`, only for what holds text: a script's lines run."""
         lines = self.lines
@@ -1139,6 +1147,8 @@ class Command:
         for k, (line, here, joined) in enumerate(self.line_cwds):
             runs = held[1] if (held := self._held[k]) else line
             out.append((line, here, joined, runs))
+            if after := self._after_quote[k]:  # as if it began in the quote, too
+                out.append((line, here, joined, after))
             out += [(line, h, h, runs) for h in moved.get(k, ()) if h != here]
         return out
 
