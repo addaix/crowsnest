@@ -1084,7 +1084,7 @@ def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
 #: Bump when what a :attr:`ReapContext.derived` answer means changes (a rule of
 #: :func:`_since_claim` or of :mod:`crowsnest.ownwork`): every kept answer is then read
 #: again (#638).
-DERIVED_VERSION = 4
+DERIVED_VERSION = 5
 
 #: How long the roster's archive marks reuse a verdict that *keeps* a session, while its
 #: transcripts and its checkouts' git metadata are unchanged (#638), at least: each
@@ -2462,7 +2462,9 @@ def _since_claim(transcript: str | Path, *, said: float, asked: float) -> str | 
     records, _ = tail_records(transcript, enough=reaches)
     made = launched = reported = 0
     for record in records:
-        if record.get("isSidechain"):
+        if record.get("isSidechain") or record.get("isCompactSummary"):
+            # The summary the harness writes when it compacts restates what the session
+            # knew (#721): no input, and a job's notice it quotes is no report.
             continue
         at = _epoch(str(record.get("timestamp") or ""))
         for block in _tool_uses(record):
@@ -2473,7 +2475,13 @@ def _since_claim(transcript: str | Path, *, said: float, asked: float) -> str | 
                 launched += 1
         if at > said + 1 and _brings_input(record):
             return "it was given input after it said it can be archived"
-        if at >= asked and "<task-notification" in _record_text(record):
+        if (
+            at >= asked
+            and _brings_input(record)
+            and "<task-notification" in _record_text(record)
+        ):
+            # The record that hands the notice over: its copy in the queue is the same
+            # one, and a tool's output or a reply may only quote the tag.
             reported += 1
     if not made:
         return "its claim was not made by its own turn (`crowsnest archivable`)"

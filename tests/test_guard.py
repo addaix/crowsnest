@@ -2819,6 +2819,33 @@ def test_input_after_a_claim_withdraws_it(repo, tmp_path):
         _append(s, record)
         got = guard.archive_state(s, ctx)
         assert "given input after" in got["why"], shape
+    # The harness's compaction summary restates the session, and asks nothing (#721); a
+    # prompt after it still withdraws the claim.
+    s = _worker(repo, tmp_path, 8, name="compacted")
+    ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch(LATER)
+    summary = "This session is being continued from a previous conversation that ran out"
+    _append(s, user(summary, at=after, isCompactSummary=True))
+    assert guard.archive_state(s, ctx)["archivable"]
+    _append(s, user("also deploy", at="2026-01-01T00:08:00Z"))
+    assert not guard.archive_state(s, ctx)["archivable"]
+    # A notice that is only quoted, by the summary, a tool's output or the session, or
+    # the queue's copy of one, is not a job's report.
+    s = _worker(repo, tmp_path, 10, name="compacted-at-work")
+    _append(s, _call("sleep 999", at="2026-01-01T00:04:00Z", run_in_background=True))
+    _append(s, user(f"{summary} <task-notification>", at=after, isCompactSummary=True))
+    ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch(LATER)
+    assert "background job" in guard.archive_state(s, ctx)["why"]
+    at, tag = "2026-01-01T00:04:30Z", "<task-notification>"
+    result = [{"type": "tool_result", "tool_use_id": "x", "content": tag}]
+    for quoted in (
+        {"type": "user", "message": {"role": "user", "content": result}},
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": tag}]}},
+        {"type": "queue-operation", "operation": "enqueue", "content": tag},
+    ):
+        _append(s, {**quoted, "timestamp": at})
+    assert "background job" in guard.archive_state(s, ctx)["why"]
     # A hook's own note is not input: only the marks above make an isMeta record one.
     s = _worker(repo, tmp_path, 9, name="hooked")
     ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")

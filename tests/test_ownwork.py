@@ -236,6 +236,114 @@ def test_a_file_a_writing_shell_command_names_keeps_it(repo, tmp_path):
     assert "a.txt" in _found(work, repo)[0]
 
 
+@pytest.mark.parametrize(
+    "command", ["git add a.txt", "git checkout main -- a.txt", "make x | tee a.txt"]
+)
+def test_a_file_a_git_write_or_tee_names_keeps_it(repo, tmp_path, command):
+    """#711: a missing ``|`` made ``tee`` and git's writing verbs match nothing."""
+    (repo / "a.txt").write_text("changed\n")
+    os.utime(repo / "a.txt", (1e9, 1e9))  # long before the command: only its name counts
+    work = _work(tmp_path, _tool("Bash", command=command), cwd=repo)
+    assert "a.txt" in _found(work, repo)[0]
+
+
+def test_a_git_read_of_a_changed_file_keeps_nothing(repo, tmp_path):
+    (repo / "a.txt").write_text("changed by someone else\n")
+    os.utime(repo / "a.txt", (1e9, 1e9))
+    work = _work(tmp_path, _tool("Bash", command="git diff a.txt | cat"), cwd=repo)
+    assert _found(work, repo) == []
+
+
+@pytest.mark.parametrize(
+    "line, writes",
+    [
+        ("tee out.txt", True),
+        ("git add .", True),
+        ("git -C wts/x commit -m y", True),
+        ("git stash", True),
+        ("git log; git add .", True),
+        ('git log -- "x ; git add y', True),  # an unbalanced quote hides nothing
+        ("git status", False),
+        ("git log --oneline", False),
+        ("cat $(python fix.py)", True),
+        ("ls `sed -i s/a/b/ a.txt`", True),
+        ("git -C log/sub stash pop", True),
+        ("git -c status.showUntrackedFiles=no checkout main -- a.txt", True),
+        ("git -c core.pager=cat log --grep merge", False),
+        ("git merge-base HEAD main", False),
+        ("git log --grep merge -- a.txt", False),
+        ("git diff main..fix-commit -- add.py", False),
+        ("git -C wts/fix-merge status", False),
+        ("git stash list", False),
+    ],
+)
+def test_the_writing_verbs(line, writes):
+    assert ownwork.writes(line) is writes
+
+
+@pytest.mark.parametrize(
+    "line, changes",
+    [
+        ("git add a.txt && git commit -m x", False),
+        ("git -c commit.gpgsign=false commit -m x a.txt", False),
+        ("git -c commit.gpgsign=false stash pop", True),
+        ('git commit -m "$(python fix.py)"', True),
+        ("git add a.txt && git checkout -- a.txt", True),
+    ],
+)
+def test_what_may_change_a_files_content(line, changes):
+    assert ownwork.writes(line, content=True) is changes
+
+
+@pytest.mark.parametrize(
+    "land",
+    ["git add a.txt && git commit -m 'merge x' && git push", "git commit -m m a.txt"],
+)
+def test_staging_a_file_its_tools_edited_still_judges_it_by_its_lines(
+    repo, tmp_path, land
+):
+    """#641's rule for the usual flow (edit, add, commit, push): another session's later
+    line in the shared file is not this one's."""
+    path = repo / "a.txt"
+    path.write_text("a\nmine is here\n")
+    _git("commit", "-qam", "mine", cwd=repo)
+    _git("push", "-q", cwd=repo)
+    path.write_text("a\nmine is here\ntheirs is not\n")
+    edit = _tool(
+        "Edit", file_path=str(path), old_string="a\n", new_string="a\nmine is here\n"
+    )
+    work = _work(tmp_path, edit, _tool("Bash", command=land), cwd=repo)
+    assert _found(work, repo) == []
+
+
+@pytest.mark.parametrize(
+    "unit",
+    ["git --no-pager ", "tmux new ", "screen ", "sed -", "find -", "ruff check --"],
+)
+def test_a_long_line_of_openers_is_read_in_linear_time(unit):
+    """#694: ten times the line may take about ten times as long, never a hundred."""
+    from time import process_time
+
+    patterns = (
+        ownwork._DETACHED,
+        ownwork._COMMITS,
+        ownwork._STASH_PUSH,
+        ownwork.WRITE_VERB,
+    )
+
+    def took(n):
+        best = float("inf")
+        for _ in range(5):
+            start = process_time()
+            for p in patterns:
+                p.search(unit * n)
+            best = min(best, process_time() - start)
+        return best
+
+    # a clock that ticks every 16 ms (Windows) reads the short line as no time at all
+    assert took(4000) < 40 * max(took(400), 0.005)
+
+
 def test_a_file_it_only_read_keeps_nothing(repo, tmp_path):
     (repo / "a.txt").write_text("changed by someone else\n")
     work = _work(

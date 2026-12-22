@@ -174,19 +174,32 @@ def _edit_lines(tool: str, given: Mapping) -> tuple[frozenset, frozenset] | None
     return (frozenset(added), frozenset(removed)) if added else None
 
 
-_GIT = r"\bgit\b[^\n;&|]*?\b"
+def _up_to(opener: str, *, within: str = r"[^\n]") -> str:
+    """``opener`` and anything ``within`` reach up to what follows. It stops at a second
+    ``opener``, which would start the same match itself: scanning past it made a long
+    line of them quadratic (#694)."""
+    return rf"{opener}(?:(?!{opener}){within})*?"
 
-#: A shell command line that may write files. A read (``cat``, ``rg``, ``sed -n``)
-#: attributes nothing. Broad on purpose: a write is attributed only to paths the line
-#: names, or that changed while it ran, under a folder the line names or ran in.
+
+_GIT = _up_to(r"\bgit\b", within=r"[^\n;&|]") + r"\b"
+
+#: What a shell command line that may write files holds. A read (``cat``, ``rg``, ``sed
+#: -n``) attributes nothing. Broad on purpose: a write is attributed only to paths the
+#: line names, or that changed while it ran, under a folder the line names or ran in.
+#: Asked through :func:`writes`, which leaves out the reads a verb's name slips into.
 WRITE_VERB = re.compile(
-    r"\bsed\b[^\n]*\s-i|\bperl\s+-[a-z]*i|(?<![<>&\d])>{1,2}\s*[^\s&>]|\btee\b"
+    _up_to(r"\bsed\b")
+    + r"\s-i|\bperl\s+-[a-z]*i|(?<![<>&\d])>{1,2}\s*[^\s&>]|\btee\b|"
     + _GIT
     + r"(?:add|mv|rm|apply|am|commit|checkout|restore|reset|stash|merge|rebase"
     r"|cherry-pick|pull|revert|switch)\b"
-    r"|\b(?:mv|cp|rm|touch|patch|mkdir|unzip|tar|ln|install|rsync|xargs)\s"
-    r"|\bfind\b[^\n]*-(?:exec|delete)"
-    r"|\b(?:ruff\s+(?:format|check[^\n]*--fix)|black|isort|prettier|eslint[^\n]*--fix)\b"
+    r"|\b(?:mv|cp|rm|touch|patch|mkdir|unzip|tar|ln|install|rsync|xargs)\s|"
+    + _up_to(r"\bfind\b")
+    + r"-(?:exec|delete)|\b(?:ruff\s+format|black|isort|prettier)\b|"
+    + _up_to(r"\bruff\s+check")
+    + r"--fix\b|"
+    + _up_to(r"\beslint")
+    + r"--fix\b"
     r"|\b(?:npm|pnpm|yarn|npx|uv|pip|cargo|make|wads|priv)\b"
     r"|\b(?:python\d*(?:\.\d+)?|node|ruby|bash|sh|zsh)\s"
 )
@@ -241,7 +254,7 @@ def split_parts(text: str) -> list[str]:
 #: Anything else counts, which errs toward keeping a session.
 _READS = re.compile(
     r"\s*(?:\w+=\S*\s+)*(?:"
-    r"git(?:\s+(?:-[Cc]\s+[^\s-]\S*|--?\w[\w-]*(?:=\S+)?))*\s+(?:(?:show|log|diff|cat-file|ls-tree"
+    r"git(?:\s+(?:-[Cc]\s+[^\s-]\S*|(?!-[Cc]\s)--?\w[\w-]*(?:=\S+)?))*\s+(?:(?:show|log|diff|cat-file|ls-tree"
     r"|ls-files|rev-parse|rev-list|merge-base|blame|shortlog|describe|name-rev|grep"
     r"|status|for-each-ref|show-ref|cherry|range-diff|whatchanged)(?![\w-])"
     # listings that only print (#663): `git branch -a`, `git worktree list`, ...
@@ -262,6 +275,55 @@ _READS = re.compile(
     r")(?![^>]*>)"
 )
 
+#: A simple command that records what is there and changes no file's content: ``git add``
+#: and ``git commit``, with no redirect.
+_RECORDS = re.compile(
+    r"\s*(?:\w+=\S*\s+)*git(?:\s+(?:-[Cc]\s+[^\s-]\S*|(?!-[Cc]\s)--?\w[\w-]*(?:=\S+)?))*\s+"
+    r"(?:add|commit)(?![\w-])(?![^>]*>)"
+)
+
+
+#: Where a command holds another that runs first: ``$(...)``, a backquote, ``<(...)``.
+_SUBSTITUTES = re.compile(r"\$\(|`|[<>]\(")
+
+
+def writes(line: str, *, content: bool = False) -> bool:
+    """Whether a shell command line may write files: :data:`WRITE_VERB` in a part of it
+    that is not a read (:data:`_READS`), split either way, as in
+    :attr:`OwnWork.acting_text`. A verb's name slips into reads: ``git merge-base A B``,
+    ``git log --grep merge``, ``git diff add.py``. What a read substitutes is judged too.
+    ``content``: may it change what a file *holds*, which ``git add`` and ``git commit``
+    do not (a hook that rewrites files as it commits is not seen).
+
+    >>> writes("git add a.py"), writes("git add a.py", content=True)
+    (True, False)
+    >>> writes("git diff main..fix-commit -- a.py"), writes("git log -1; git stash")
+    (False, True)
+    >>> writes("cat $(python fix.py)")
+    True
+    """
+    # asked of every line; only the few that pass take a place in the cache
+    return bool(WRITE_VERB.search(line)) and _acts(line, content)
+
+
+@functools.lru_cache(maxsize=2**14)
+def _acts(line: str, content: bool) -> bool:
+    def acts(part: str) -> bool:
+        quiet = _QUIET.sub("", part)
+        return not _READS.match(quiet) and not (content and _RECORDS.match(quiet))
+
+    for split in (split_parts, _PARTS.split):
+        acting = [
+            piece
+            for part in split(line)
+            for piece in ([part] if acts(part) else _SUBSTITUTES.split(part)[1:])
+            if acts(piece)
+        ]
+        if WRITE_VERB.search(";".join(acting)):
+            return True
+    return False
+
+
 #: A part that writes text it holds to a file (``echo ... >> notes``, ``printf ... >
 #: out``): the branch names in it are what it says, not branches it acted on (#663).
 _SAYS = re.compile(r"\s*(?:echo|printf)(?![\w-])")
@@ -280,7 +342,8 @@ _SAYS_ALONE = re.compile(
 #: unnamed changes is not capped at :data:`LAST_WINDOW`, like a background call's.
 _DETACHED = re.compile(
     r"(?<![&|>])&(?![&>])|(?<![\w-])(?:nohup|setsid|disown)(?![\w-])"
-    r"|\btmux[ \t]+new(?:-session)?\b[^\n]*[ \t]-d|\bscreen\b[^\n]*[ \t]-d",
+    r"|" + _up_to(r"\btmux[ \t]+new\b") + r"[ \t]-d"
+    r"|" + _up_to(r"\bscreen\b") + r"[ \t]-d",
     re.MULTILINE,
 )
 
@@ -606,7 +669,7 @@ class Command:
         quiet = _QUIET.sub("", line)
         words = _REDIRECT.findall(quiet)
         rest = _REDIRECT.sub(" ", quiet)
-        if not words or WRITE_VERB.search(rest):
+        if not words or writes(rest):
             return None
         # only a known read or text writes nothing but its redirect: `pre-commit run -a
         # > log` still reformats files (#663's review)
@@ -770,6 +833,8 @@ class OwnWork:
         writing command names it, or when a writing command ran in or named a folder
         holding it and the path changed while that command ran (a script, a formatter, a
         ``git stash pop``). A path that no longer exists counts under such a folder.
+        ``tools=False`` asks only of the shell, and whether it may have changed what the
+        path *holds*: staging and committing a file its edit tools wrote does not.
         """
         if tools and any(w == path or _under(w, path) for w in self.written):
             return True
@@ -779,7 +844,7 @@ class OwnWork:
             changed = None
         for cmd in self.commands:
             for line, here, joined in cmd.line_cwds:
-                if not WRITE_VERB.search(line):
+                if not writes(line, content=not tools):
                     continue
                 targets = cmd.redirect_targets(line, here)
                 if targets is not None:
@@ -847,7 +912,7 @@ class OwnWork:
         inside the checkout at ``root`` (not ``root`` itself)?"""
         for cmd in self.commands:
             for line, here, _ in cmd.line_cwds:
-                if not WRITE_VERB.search(line):
+                if not writes(line):
                     continue
                 for p in cmd.paths(line, here):
                     if p == path or (p != root and _under(path, p) and _under(p, root)):
@@ -862,7 +927,7 @@ class OwnWork:
             return True
         for cmd in self.commands:
             for line, here, _ in cmd.line_cwds:
-                if WRITE_VERB.search(line) and any(
+                if writes(line) and any(
                     _under(p, f) for p in cmd.paths(line, here) for f in folders
                 ):
                     return True
