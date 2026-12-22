@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.451] - 2026-12-22
+
+- Every page withholds a secret that only shows over several lines ([#787](https://github.com/addaix/crowsnest/pull/787))
+
 ## [0.0.450] - 2026-12-22
 
 - Leaving one Focus on the relations page leaves no other ([#790](https://github.com/addaix/crowsnest/pull/790))
