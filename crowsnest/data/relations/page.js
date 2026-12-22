@@ -127,7 +127,7 @@
     if (S.explore && (S.lens !== 'map' || WIDE.matches)) { S.explore = ''; said = true; } /* exploring is the narrow map's alone (#614) */
     if (said) writeHash(); /* the address says where the page is, not where the old link pointed */
   }
-  function writeHash(push) {
+  function writeHash(push) { /* `true`: a place, 'pane': something over this one, that Back closes */
     var p = new URLSearchParams();
     ['lens', 'view', 'show', 'focus', 'sel', 'explore'].forEach(function (k) { if (S[k]) p.set(k, S[k]); });
     if (S.only && inSessions()) p.set('only', S.only);
@@ -138,7 +138,7 @@
     if (S.find !== null) p.set('find', S.find);
     var url = '#' + p.toString();
     if (url === location.hash) return false;
-    try { if (push) history.pushState({ ours: true, under: location.hash }, '', url); else history.replaceState(history.state, '', url); } catch (e) { return false; /* a sandboxed frame: the view still works */ }
+    try { if (push) history.pushState({ at: depth() + 1, pane: push === 'pane', had: S.only }, '', url); else history.replaceState(history.state, '', url); } catch (e) { return false; /* a sandboxed frame: the view still works */ }
     here = history.state;
     tellAround();
     return !!push;
@@ -147,18 +147,25 @@
     try { if (window.parent !== window) window.parent.postMessage({ type: 'place', hash: location.hash }, location.origin); } catch (e) { /* no parent of ours */ }
   }
   var carry = null; /* what was chosen in a mode that is being left by going back: it stays chosen */
-  var here = null; /* the state of the entry being shown: a pane's says which address it was opened over (`under`) */
+  /* What each entry of the history holds: its depth (`at`); for a pane (the details, the opened map, Focus, search) `pane`, and the filter it was opened with (`had`); `left`, when the Focus under it was left meanwhile. */
+  var here = null; /* that, of the entry shown */
+  function depth() { return (here && here.at) || 0; }
+  function stamp(more) { here = Object.assign({}, history.state, more); try { history.replaceState(here, ''); } catch (e) { /* a sandboxed frame */ } }
   window.addEventListener('popstate', function () {
-    var ours = !!(history.state && history.state.ours), kept = here && here.under === location.hash ? S.only : null; /* a pane closed: what was chosen or cleared beside it stays so */
-    here = history.state;
+    var was = here, now = history.state, closed = !!(was && was.pane && now && now.at === was.at - 1);
+    var kept = closed && S.only !== was.had ? S.only : null; /* what was chosen or cleared beside a pane stays so when it closes */
+    if (now && now.at !== undefined) here = now; else stamp({ at: depth() + 1 }); /* an address followed */
     S.sel = ''; S.focus = ''; S.explore = ''; S.only = ''; S.box = 'all'; S.lens = OPENS_ON; S.approval = ''; S.find = null;
     readHash();
-    FIND.pushed = ours && S.find !== null;
+    var over = !!here.pane; /* what Close closes by going back: a place may show the details too, and Close leaves it where it is */
+    FIND.pushed = over && S.find !== null;
     if (carry) { S.view = carry.view; S.show = carry.show; S.on = carry.on; S.refs = carry.refs; S.only = carry.only; carry = null; writeHash(); }
     if (kept !== null && kept !== S.only) { S.only = kept; writeHash(); }
-    sheetPushed = ours && !!S.sel;
-    explorePushed = ours && !!S.explore && !S.sel;
-    focusPushed = ours && S.view === 'focus' && !S.sel;
+    if (closed && was.left && S.view === 'focus') { S.view = 'all'; S.focus = ''; writeHash(); }
+    if (here.pane && was && here.at > was.at) stamp({ had: S.only }); /* gone forward to it: opened anew */
+    sheetPushed = over && !!S.sel;
+    explorePushed = over && !!S.explore && !S.sel;
+    focusPushed = over && S.view === 'focus' && !S.sel;
     document.body.classList.toggle('exploring', !!S.explore);
     render();
     if (S.sel) { sheetFor(S.sel); } else hideSheet();
@@ -266,7 +273,7 @@
   function showOnly(c) {
     var around = S.lens === 'map' && S.view === 'focus';
     S.only = c;
-    if (around) { S.view = 'all'; S.focus = ''; writeHash(); render(); $('strip').querySelector('[data-only="' + c + '"]').focus({ preventScroll: true }); return; } /* asked of every session, not of what is around one */
+    if (around) { if (S.sel && here && here.pane) stamp({ left: true }); S.view = 'all'; S.focus = ''; writeHash(); render(); $('strip').querySelector('[data-only="' + c + '"]').focus({ preventScroll: true }); return; } /* asked of every session, not of what is around one */
     writeHash();
     stripMarks();
     if (S.lens === 'board') drawBoard();
@@ -348,7 +355,7 @@
     var acts = el('div', { class: 'acts' });
     /* Only a web address becomes a link: a reference is text a session wrote. */
     if (/^https?:\/\//i.test(d.url || '')) { acts.appendChild(el('a', { class: 'btn', href: d.url, target: '_blank', rel: 'noopener noreferrer', text: n.type === 'session' ? 'Open session' : 'Open' })); acts.lastChild.insertAdjacentHTML('beforeend', EXTERNAL); }
-    acts.appendChild(el('button', { class: 'btn', type: 'button', text: 'Focus here', on: { click: function () { press(this); hideSheet(); sheetPushed = false; S.lens = 'map'; S.view = 'focus'; S.focus = id; focusPushed = writeHash(true); render(); } } }));
+    acts.appendChild(el('button', { class: 'btn', type: 'button', text: 'Focus here', on: { click: function () { press(this); hideSheet(); sheetPushed = false; S.lens = 'map'; S.view = 'focus'; S.focus = id; focusPushed = writeHash('pane'); render(); } } }));
     body.appendChild(acts);
     var t = function (type, dir) { return (dir === 'in' ? ins(type, id).map(function (l) { return l.source; }) : outs(type, id).map(function (l) { return l.target; })); };
     var linkAge = function (type, dir) { return function (other) { var l = (dir === 'in' ? ins(type, id) : outs(type, id)).filter(function (x) { return (dir === 'in' ? x.source : x.target) === other; })[0]; return l && l.data.at ? age(l.data.at) : (l && l.data.count ? l.data.count + '×' : ''); }; };
@@ -405,7 +412,7 @@
     var fresh = !S.sel;
     S.sel = id;
     sheetFor(id);
-    if (fresh) sheetPushed = writeHash(true); else writeHash();
+    if (fresh) sheetPushed = writeHash('pane'); else writeHash();
     if (!cy || S.lens !== 'map') return;
     var node = cy.getElementById(id);
     if (!node.length && N.has(id) && N.get(id).type === 'session') { expanded.add(id); drawMap(); node = cy.getElementById(id); }
@@ -435,7 +442,7 @@
   }
   function explore(open, fromHistory) {
     if (open === exploring()) return;
-    if (open) { explorePushed = false; S.explore = '1'; if (!fromHistory) explorePushed = writeHash(true); }
+    if (open) { explorePushed = false; S.explore = '1'; if (!fromHistory) explorePushed = writeHash('pane'); }
     else if (!fromHistory && explorePushed) { explorePushed = false; if (S.view !== 'focus') carry = { view: S.view, show: S.show, on: S.on.slice(), refs: S.refs, only: S.only }; history.back(); return; }
     else { S.explore = ''; if (!fromHistory) writeHash(); }
     document.body.classList.toggle('exploring', open);
@@ -2239,7 +2246,7 @@
   }
   function openFind() {
     if (S.find !== null) { $('find-q').focus(); $('find-q').select(); return; } /* already open (one came back to it): the key or tap puts the cursor in it */
-    S.find = ''; FIND.kind = ''; FIND.needs = false; FIND.pushed = writeHash(true); showFind(true);
+    S.find = ''; FIND.kind = ''; FIND.needs = false; FIND.pushed = writeHash('pane'); showFind(true);
   }
   function closeFind() {
     if (S.find === null) return;
@@ -2414,6 +2421,7 @@
   if (window.ResizeObserver) new ResizeObserver(refit).observe($('cy')); else window.addEventListener('resize', refit);
   if (window.matchMedia) { var dark = window.matchMedia('(prefers-color-scheme: dark)'); var restyle = function () { if (cy) cy.style(style()); }; if (dark.addEventListener) dark.addEventListener('change', restyle); }
   readHash();
+  if (history.state && history.state.at !== undefined) here = history.state; else stamp({ at: 0 });
   tellAround(); /* the address bar says where this opened */
   apStart();
   plStart();

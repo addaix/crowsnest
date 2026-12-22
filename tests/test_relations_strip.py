@@ -350,13 +350,146 @@ def test_closing_the_details_keeps_what_was_chosen_beside_them(
     assert ("only=" in page.evaluate("location.hash")) == bool(after)
 
 
-def test_an_address_followed_beside_the_details_brings_its_own_choice(opened):
-    page = opened("#lens=map&only=quiet", width=1280, height=760)
-    page.evaluate(TAP, "session:s0")
+def beside(page, name="s0"):
+    page.evaluate(TAP, f"session:{name}")
     expect(page.locator("#sheet")).to_be_visible()
-    page.evaluate("location.hash = '#lens=map&view=places'")
+
+
+def closed(page, how="x"):
+    page.locator("#sheet-close").click() if how == "x" else page.go_back()
+    expect(page.locator("#sheet")).to_be_hidden()
+
+
+def forward(page):
+    page.go_forward()
+    expect(page.locator("#sheet")).to_be_visible()
+
+
+@pytest.mark.parametrize("address", ["#lens=map&view=places", "#lens=map"])
+def test_an_address_followed_beside_the_details_brings_its_own_choice(opened, address):
+    page = opened("#lens=map", width=1280, height=760)
+    beside(page)
+    part(page, "quiet").click()
+    page.evaluate("to => { location.hash = to; }", address)
     expect(page.locator("#sheet")).to_be_hidden()
     assert chosen(page) == []
+    beside(page)  # and a pane over what was followed is a pane like any other
+    part(page, "working").click()
+    closed(page)
+    assert chosen(page) == ["working"]
+
+
+@pytest.mark.parametrize("how", ["x", "back"])
+def test_the_details_opened_again_by_forward_are_a_pane_again(opened, how):
+    page = opened("#lens=map", width=1280, height=760)
+    beside(page)
+    part(page, "quiet").click()
+    closed(page, how)
+    forward(page)
+    assert chosen(page) == ["quiet"]
+    part(page, "quiet").click()  # cleared beside them, the second time
+    closed(page, how)
+    assert chosen(page) == []
+
+
+def test_what_is_cleared_on_the_map_is_not_brought_back_by_the_details(opened):
+    page = opened("#lens=map&view=all&show=key", width=1280, height=760)
+    beside(page)
+    part(page, "quiet").click()
+    closed(page)
+    part(page, "quiet").click()
+    forward(page)
+    closed(page, "back")
+    assert chosen(page) == []
+
+
+@pytest.mark.parametrize("cleared_there", [False, True])
+def test_back_from_another_place_gives_the_map_its_own_filter(opened, cleared_there):
+    page = opened("#lens=map&only=quiet", width=1280, height=760)
+    page.locator("#brief .onward .all").first.click()
+    expect(page.locator("#strip")).to_be_hidden()
+    if cleared_there:
+        page.locator("#lenses .pick", has_text="Sessions").click()
+        part(page, "quiet").click()
+        assert chosen(page) == []
+    else:
+        page.go_back()
+        assert chosen(page) == ["quiet"]
+        page.go_forward()
+        expect(page.locator("#strip")).to_be_hidden()
+    page.go_back()
+    expect(page.locator("#strip")).to_be_visible()
+    assert chosen(page) == ["quiet"] and "only=quiet" in page.evaluate("location.hash")
+
+
+@pytest.mark.parametrize("between", ["reload", "inbox"])
+def test_a_choice_beside_the_details_outlives_a_reload_and_another_place(opened, between):
+    page = opened("#lens=map", width=1280, height=760)
+    beside(page)
+    part(page, "quiet").click()
+    if between == "reload":
+        page.reload()
+    else:
+        page.locator("#brief .onward .all").first.click()
+        expect(page.locator("#strip")).to_be_hidden()
+        page.go_back()
+    expect(page.locator("#sheet")).to_be_visible()
+    closed(page, "back")
+    assert chosen(page) == ["quiet"]
+
+
+@pytest.mark.parametrize("again", [False, True])
+def test_a_part_tapped_beside_the_details_leaves_focus_for_good(opened, again):
+    page = opened("#lens=map", width=1280, height=760, sources=LINKED)
+    beside(page)
+    page.locator("#sheet .btn", has_text="Focus here").click()
+    expect(page.locator("#views")).to_contain_text("Focus on")
+    beside(page, "s1")
+    part(page, "working").click()
+    if again:  # Focus once more, over them: closing it is not closing them
+        page.locator("#sheet .btn", has_text="Focus here").click()
+        expect(page.locator("#views")).to_contain_text("Focus on")
+        page.go_back()
+        expect(page.locator("#sheet")).to_be_visible()
+    closed(page)
+    expect(page.locator("#views")).not_to_contain_text("Focus on")
+    assert chosen(page) == ["working"]
+    assert "focus=" not in page.evaluate("location.hash")
+
+
+def test_the_details_closed_over_focus_give_focus_back(opened):
+    page = opened("#lens=map", width=1280, height=760, sources=LINKED)
+    beside(page)
+    page.locator("#sheet .btn", has_text="Focus here").click()
+    beside(page, "s1")
+    closed(page)
+    expect(page.locator("#views")).to_contain_text("Focus on")
+
+
+def test_a_place_gone_forward_to_has_its_own_filter(opened):
+    page = opened("#lens=map", width=1280, height=760)
+    beside(page)
+    page.locator("#brief .onward .all").first.click()
+    page.locator("#lenses .pick", has_text="Sessions").click()
+    part(page, "quiet").click()
+    page.go_back()
+    expect(page.locator("#sheet")).to_be_visible()
+    part(page, "working").click()
+    page.go_forward()
+    expect(part(page, "quiet")).to_have_attribute("aria-pressed", "true")
+    closed(page)  # the details are part of that place: closing them stays there
+    expect(page.locator("#strip")).to_be_visible()
+    assert chosen(page) == ["quiet"]
+
+
+def test_the_state_chosen_before_focus_can_be_asked_for_from_it(opened):
+    page = opened("#lens=map&only=quiet", width=1280, height=760, sources=LINKED)
+    beside(page)
+    page.locator("#sheet .btn", has_text="Focus here").click()
+    expect(page.locator("#views")).to_contain_text("Focus on")
+    part(page, "quiet").click()  # not pressed there, so this does not clear it
+    assert chosen(page) == ["quiet"]
+    assert on_the_map(page) == [sorted(COUNTS), ["quiet"]]
 
 
 def test_a_filter_cleared_on_the_opened_map_stays_cleared_on_back(opened):
