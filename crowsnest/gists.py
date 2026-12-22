@@ -24,8 +24,11 @@ import hashlib
 import json
 import uuid
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
-from datetime import datetime, timezone
+from datetime import datetime
+from functools import partial
 from pathlib import Path
+
+from crowsnest import generated
 
 __all__ = [
     "DFLT_LIMIT",
@@ -188,53 +191,33 @@ def refresh(
     ``sessions`` is what :func:`crowsnest.questions.scan` returns. Returns counts:
     ``{"made", "failed", "current", "waiting"}``.
     """
-    store = dflt_store() if store is None else store
     if synthesiser is None:
         from crowsnest.actions import claude_synthesiser
 
         synthesiser = claude_synthesiser(prompt=PROMPT, timeout=DFLT_TIMEOUT)
-    now = datetime.now(timezone.utc) if now is None else now
-    wanted, current = [], 0
-    for session in sessions:
-        sid = str(session.get("session") or "")
-        for exchange in session.get("exchanges") or ():
-            if not exchange.get("closed") and not exchange.get("reply"):
-                continue
-            key, rev = key_of(sid, str(exchange.get("uuid") or "")), revision_of(exchange)
-            if (store.get(key) or {}).get("rev") == rev:
-                current += 1
-                continue
-            wanted.append((str(exchange.get("asked_at") or ""), key, rev, exchange))
-    wanted.sort(key=lambda w: w[0], reverse=True)
-    from concurrent.futures import ThreadPoolExecutor
-
-    def ask(exchange):
-        try:
-            return synthesiser(brief_of(exchange))
-        except Exception:  # noqa: BLE001 -- a model or CLI failing must not fail the page
-            return None
-
-    batch = wanted[:limit]
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        answers = list(pool.map(ask, [exchange for *_, exchange in batch]))
-    made = failed = 0
-    for (_, key, rev, _exchange), answer in zip(batch, answers, strict=True):
-        if answer is None:
-            failed += 1
-            continue
-        store[key] = {
-            "rev": rev,
-            "questions": kept(answer if isinstance(answer, Mapping) else {}),
-            "model": str((answer or {}).get("model") or ""),
-            "made_at": now.isoformat(timespec="seconds"),
-        }
-        made += 1
-    return {
-        "made": made,
-        "failed": failed,
-        "current": current,
-        "waiting": max(0, len(wanted) - limit),
-    }
+    finished = [
+        (str(session.get("session") or ""), exchange)
+        for session in sessions
+        for exchange in session.get("exchanges") or ()
+        if exchange.get("closed") or exchange.get("reply")
+    ]
+    finished.sort(key=lambda one: str(one[1].get("asked_at") or ""), reverse=True)
+    return generated.refresh(
+        (
+            generated.Job(
+                key_of(sid, str(exchange.get("uuid") or "")),
+                revision_of(exchange),
+                partial(brief_of, exchange),
+            )
+            for sid, exchange in finished
+        ),
+        store=dflt_store() if store is None else store,
+        synthesiser=synthesiser,
+        kept=lambda job, answer: {"questions": kept(answer)},
+        limit=limit,
+        workers=workers,
+        now=now,
+    )
 
 
 # --------------------------------------------------------------------------------------
@@ -317,50 +300,30 @@ def refresh_pairs(
 ) -> dict:
     """Ask, for each ``(item, question, candidates)`` whose stored pairing is for other
     candidates, which reply answers it; at most ``limit``, ``workers`` at a time."""
-    store = dflt_store() if store is None else store
     if synthesiser is None:
         from crowsnest.actions import claude_synthesiser
 
         synthesiser = claude_synthesiser(prompt=PAIR_PROMPT, timeout=DFLT_TIMEOUT)
-    now = datetime.now(timezone.utc) if now is None else now
-    todo, current = [], 0
+    jobs, count = [], {}
     for item, question, found in wanted:
         if not found:
             continue
-        key, rev = pair_key(item), pair_revision(question, found)
-        if (store.get(key) or {}).get("rev") == rev:
-            current += 1
-            continue
-        todo.append((key, rev, question, found))
-    from concurrent.futures import ThreadPoolExecutor
-
-    def ask(job):
-        _, _, question, found = job
-        try:
-            return synthesiser(pair_brief(question, found))
-        except Exception:  # noqa: BLE001 -- a model or CLI failing must not fail the page
-            return None
-
-    batch = todo[:limit]
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        answers = list(pool.map(ask, batch))
-    made = failed = 0
-    for (key, rev, _, found), answer in zip(batch, answers, strict=True):
-        if answer is None:
-            failed += 1
-            continue
-        store[key] = {
-            "rev": rev,
-            **kept_pair(answer if isinstance(answer, Mapping) else {}, len(found)),
-            "made_at": now.isoformat(timespec="seconds"),
-        }
-        made += 1
-    return {
-        "made": made,
-        "failed": failed,
-        "current": current,
-        "waiting": max(0, len(todo) - limit),
-    }
+        job = generated.Job(
+            pair_key(item),
+            pair_revision(question, found),
+            partial(pair_brief, question, found),
+        )
+        jobs.append(job)
+        count[job.key] = len(found)
+    return generated.refresh(
+        jobs,
+        store=dflt_store() if store is None else store,
+        synthesiser=synthesiser,
+        kept=lambda job, answer: kept_pair(answer, count[job.key]),
+        limit=limit,
+        workers=workers,
+        now=now,
+    )
 
 
 def pairing(
