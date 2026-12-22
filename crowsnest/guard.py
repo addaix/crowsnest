@@ -48,6 +48,7 @@ import base64
 import contextlib
 import contextvars
 import functools
+import hashlib
 import json
 import math
 import os
@@ -609,10 +610,35 @@ def _paths_in(kind: bytes, value: str) -> Iterable[str]:
             yield path
 
 
+#: Bump when what :func:`_touched_dirs` finds changes, so a kept answer is read again.
+_TOUCHED_VERSION = 2
+
+
+def _reached_dirs(work) -> set[str]:
+    """The folders a session's commands ran in or named by a path only their own folder
+    explains (``cd ../other && sed -i ...``, ``$HOME/x``, a ``cd`` on an earlier line).
+    ``work`` is the session's :class:`crowsnest.ownwork.OwnWork`."""
+    known: dict[str, bool] = {}
+    # in scratch space only what a session running there reaches (:data:`_NOT_WORK`)
+    scratch = any(c.startswith(_NOT_WORK) for c in work.cwds)
+
+    def is_dir(path: str) -> bool:
+        if path not in known:
+            # every other app's folder is under `Library`: read in full only then
+            apart = (path.startswith(_NOT_WORK) and not scratch) or (
+                "library" in path.lower() and is_app_data(path)
+            )
+            known[path] = not apart and os.path.isdir(path)
+        return known[path]
+
+    return work.reached_dirs(is_dir)
+
+
 def _touched_dirs(transcript: Path, *, cache_dir: Path | None = None) -> list[str]:
     """Paths a session's transcripts name: each record's ``cwd`` (it follows ``cd``), the
-    folder of every ``file_path`` an edit named, and every absolute path a shell command
-    names (``git -C``, ``sed -i``, a heredoc) -- its subagents' transcripts included.
+    folder of every ``file_path`` an edit named, every absolute path a shell command
+    names (``git -C``, ``sed -i``, a heredoc), and the folders its commands reach by any
+    other path (:func:`_reached_dirs`) -- its subagents' transcripts included.
 
     Path *metadata* only -- no turn, prompt or reply is read, which is openloops' business.
     Taking too many paths only keeps more sessions. Cached under ``data_dir()/guard/
@@ -621,15 +647,22 @@ def _touched_dirs(transcript: Path, *, cache_dir: Path | None = None) -> list[st
     caller keeps the session then.
     """
     files = _transcripts(transcript)
-    key = [[f.name, f.stat().st_size, f.stat().st_mtime_ns] for f in files]
+    key = [
+        _TOUCHED_VERSION,
+        *([f.name, f.stat().st_size, f.stat().st_mtime_ns] for f in files),
+    ]
     cache_dir = data_dir() / "guard" / "touched" if cache_dir is None else cache_dir
-    cache = cache_dir / f"{transcript.stem}.json"
+    # the folder too: transcripts of one name in two places would undo each other's
+    place = hashlib.sha1(str(transcript.parent).encode()).hexdigest()[:8]
+    cache = cache_dir / f"{transcript.stem}-{place}.json"
     try:
         cached = json.loads(cache.read_text())
         if cached.get("key") == key:
             return cached["dirs"]
     except (OSError, ValueError, AttributeError, KeyError):
         pass
+    from crowsnest import ownwork
+
     found: set[str] = set()
     for file in files:
         with file.open("rb") as f:
@@ -640,6 +673,7 @@ def _touched_dirs(transcript: Path, *, cache_dir: Path | None = None) -> list[st
                     except ValueError:
                         continue
                     found.update(_paths_in(kind, value))
+    found |= _reached_dirs(ownwork.own_work(files))
     dirs = sorted(found)
     try:
         cache_dir.mkdir(parents=True, exist_ok=True)
@@ -658,7 +692,13 @@ def _git(args: Sequence[str], *, cwd: str | Path) -> str:
         text=True,
         timeout=GIT_TIMEOUT,
         check=False,
-        env={**os.environ, "GIT_TERMINAL_PROMPT": "0", "GIT_OPTIONAL_LOCKS": "0"},
+        # LC_ALL: what git says when it fails is read (:data:`_NO_CHECKOUT`)
+        env={
+            **os.environ,
+            "GIT_TERMINAL_PROMPT": "0",
+            "GIT_OPTIONAL_LOCKS": "0",
+            "LC_ALL": "C",
+        },
     )
     if result.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} in {cwd}: {result.stderr.strip()}")
@@ -716,12 +756,19 @@ def is_app_data(path: str | Path, *, home: str | Path | None = None) -> bool:
     return False
 
 
+#: What git says of a folder that is in no checkout: outside any repository, or inside a
+#: git dir or a bare repository.
+_NO_CHECKOUT = ("not a git repository", "must be run in a work tree")
+
+
 def _checkouts(dirs: Iterable[str]) -> dict[str, set[str]]:
     """``{git common dir: {worktree roots}}`` for every directory that is in a git checkout.
 
     A path that does not exist is walked up to the nearest folder that does. Git prints
     the common dir relative to the folder it ran in, so it is resolved against that one.
-    A path in another app's data (:func:`is_app_data`) is skipped untouched.
+    A path in another app's data (:func:`is_app_data`) is skipped untouched, and so is a
+    folder that is gone or cannot be entered. Any other failure (a timeout on a busy
+    machine) raises, which keeps the session: a checkout left out is work nobody looked at.
     """
     found: dict[str, set[str]] = {}
     seen: set[Path] = set()
@@ -738,7 +785,13 @@ def _checkouts(dirs: Iterable[str]) -> dict[str, set[str]]:
             top, common = _git(
                 ["rev-parse", "--show-toplevel", "--git-common-dir"], cwd=here
             ).splitlines()[:2]
-        except (RuntimeError, ValueError, OSError, subprocess.TimeoutExpired):
+        except RuntimeError as exc:
+            if any(said in str(exc) for said in _NO_CHECKOUT):
+                continue
+            raise
+        except (FileNotFoundError, NotADirectoryError, PermissionError):
+            if here.is_dir() and os.access(here, os.X_OK):
+                raise  # git itself could not be run
             continue
         found.setdefault(str((here / common).resolve()), set()).add(top)
     return found
@@ -1085,6 +1138,8 @@ def _not_done(
     # The all-clear must be this session's, and newer than the last thing it was asked:
     # a ledger is keyed by name, so a reused name inherits one, and a session given new
     # work after writing it is no longer done.
+    if why := _not_its_ledger(session, ctx):
+        return why
     said = _epoch(str(verdict.get("said_at") or ""))
     if not said and verdict.get("source") == STATE_SOURCE:
         said = _state_written_at(session, ctx)
@@ -1115,6 +1170,33 @@ def _not_done(
 STATE_SOURCE = "ledger:state"
 
 
+def _not_its_ledger(session: LiveSession, ctx: ReapContext) -> str | None:
+    """Why the ledger named after this session may hold another's words, or ``None``.
+
+    A ledger is one file per name, and two homes may each hold a session of that name:
+    one's "done" then read as the other's. Kept when another live session of the name
+    is about (:attr:`ReapContext.live`), or when the ledger's own ``sessions`` list ends
+    with another session. A ledger that lists none is taken as this session's."""
+    from crowsnest.ledger import ledger_path, read_ledger, session_entries
+
+    path = ledger_path(session.label, ledger_dir=ctx.ledger_dir)
+    try:
+        page = read_ledger(session.label, ledger_dir=path.parent)
+        entries = session_entries(page["fields"]["sessions"])
+    except (OSError, ValueError, KeyError):
+        return None  # triage read it a moment ago: the verdict stands on what it read
+    if entries and entries[-1]["id"] != session.session_id:
+        return "its ledger's last session is another one of its name"
+    if not any(page["fields"].values()):
+        return None  # no ledger here: the verdict came from elsewhere
+    for label, session_id in sorted(ctx.live):
+        if session_id == session.session_id or not label:
+            continue
+        if ledger_path(label, ledger_dir=ctx.ledger_dir) == path:
+            return f"another live session ({session_id[:8]}) shares its ledger"
+    return None
+
+
 def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
     """When the session last wrote its ledger's current ``state`` by hand, from its own
     tool calls (:func:`crowsnest.ownwork.wrote_words_at`, #583): a ``state`` edited in
@@ -1138,7 +1220,7 @@ def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
 #: Bump when what a :attr:`ReapContext.derived` answer means changes (a rule of
 #: :func:`_since_claim` or of :mod:`crowsnest.ownwork`): every kept answer is then read
 #: again (#638).
-DERIVED_VERSION = 6
+DERIVED_VERSION = 7
 
 #: How long the roster's archive marks reuse a verdict that *keeps* a session, while its
 #: transcripts and its checkouts' git metadata are unchanged (#638), at least: each
@@ -2684,7 +2766,9 @@ def _launches_background(block: Mapping) -> bool:
     return bool(inputs.get("run_in_background")) or block.get("name") == "Monitor"
 
 
-def _since_claim(transcript: str | Path, *, said: float, asked: float) -> str | None:
+def _since_claim(
+    transcript: str | Path, *, said: float, asked: float, began: float | None = None
+) -> str | None:
     """Why the session's own transcript takes its claim back, or ``None``.
 
     Three readings of record *metadata* (types, timestamps, a shell call's command):
@@ -2692,7 +2776,10 @@ def _since_claim(transcript: str | Path, *, said: float, asked: float) -> str | 
     archivable`` shell call near its time (a subagent or a child process shares the
     session id, not its transcript); nothing may have brought the session input since
     (a prompt, a queued one, another session's message, a background job's notice);
-    and every background job it started since its last prompt must have reported.
+    and every background job it started since its last prompt must have reported, and
+    none it started at any time since ``began`` (its process's start) may still be armed
+    (:func:`crowsnest.activity.armed_tasks`: a watch's events are no report of another
+    job, and a subagent is sent to the background without a flag).
 
     Another session's message withdraws the claim even when the session only acknowledged
     it (#710). That is on purpose: from these records, a message that asked for nothing
@@ -2701,7 +2788,7 @@ def _since_claim(transcript: str | Path, *, said: float, asked: float) -> str | 
     mistake is lost work, while a claim withdrawn for nothing costs one more ``crowsnest
     archivable``.
     """
-    from crowsnest.activity import tail_records
+    from crowsnest.activity import armed_tasks, tail_records
 
     def reaches(records: list[dict]) -> bool:
         return any(0 < _epoch(str(r.get("timestamp") or "")) < asked for r in records)
@@ -2732,7 +2819,7 @@ def _since_claim(transcript: str | Path, *, said: float, asked: float) -> str | 
             reported += 1
     if not made:
         return "its claim was not made by its own turn (`crowsnest archivable`)"
-    if launched > reported:
+    if launched > reported or armed_tasks(transcript, since=began):
         return "a background job it started may still be running"
     return None
 
@@ -2772,15 +2859,18 @@ def check_claimed(session: LiveSession, ctx: ReapContext) -> str | None:
         return "it was prompted after it said it can be archived"
     store = ctx.derived
     if store is None:
-        return _since_claim(session.transcript, said=said, asked=asked)
+        return _since_claim(
+            session.transcript, said=said, asked=asked, began=session.started_at
+        )
     # A reading of the transcript alone: kept while the file and the two times are the same.
     key = _derived_key("claim", session)
-    stamp = [_files_stamp([Path(session.transcript)]), said, asked]
+    began = session.started_at
+    stamp = [_files_stamp([Path(session.transcript)]), said, asked, began]
     with contextlib.suppress(KeyError, TypeError, ValueError, OSError):
         kept = store[key]
         if stamp[0] is not None and kept["stamp"] == stamp:
             return kept["why"]
-    why = _since_claim(session.transcript, said=said, asked=asked)
+    why = _since_claim(session.transcript, said=said, asked=asked, began=began)
     if stamp[0] is not None:
         with contextlib.suppress(Exception):  # a cache never fails its reader
             store[key] = {"stamp": stamp, "why": why}

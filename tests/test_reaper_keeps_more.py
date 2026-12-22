@@ -1,0 +1,349 @@
+"""Ways the reaper read unlanded work as somebody else's, or as nobody's, and closed it.
+
+Each test makes the work for real, in a synthetic repository, and tells the session's side
+of it as a transcript would: which command, in which folder, when, and when it returned.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import time
+from datetime import datetime, timezone
+
+import pytest
+
+from crowsnest import guard, ownwork
+from crowsnest.config import GuardSettings
+from crowsnest.registry import LiveSession
+
+HOUR = 3600.0
+
+
+@pytest.fixture
+def git_env(monkeypatch):
+    for who in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{who}_NAME", "t")
+        monkeypatch.setenv(f"GIT_{who}_EMAIL", "t@example.com")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+
+
+def _git(*args, cwd):
+    done = subprocess.run(
+        ["git", *args], cwd=cwd, capture_output=True, text=True, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    return done.stdout
+
+
+def _checkout(tmp_path, name):
+    """A checkout on ``main``, pushed, with a file and a folder in it."""
+    here, remote = tmp_path / name, tmp_path / f"{name}.git"
+    _git("init", "-q", "--bare", "-b", "main", str(remote), cwd=tmp_path)
+    _git("init", "-q", "-b", "main", str(here), cwd=tmp_path)
+    (here / "docs").mkdir()
+    (here / "docs" / "i.md").write_text("i\n")
+    (here / "a.py").write_text("a = 1\n")
+    _git("add", ".", cwd=here)
+    _git("commit", "-qm", "first", cwd=here)
+    _git("remote", "add", "origin", str(remote), cwd=here)
+    _git("push", "-q", "-u", "origin", "main", cwd=here)
+    return here
+
+
+@pytest.fixture
+def repo(tmp_path, git_env):
+    return _checkout(tmp_path, "work")
+
+
+class Told:
+    """A session's transcript, one call at a time; every call says when it returned."""
+
+    def __init__(self, tmp_path, cwd):
+        self.tmp_path, self.cwd, self.records, self.now = tmp_path, cwd, [], time.time()
+        self._add(0, type="user", message={"role": "user", "content": "do it"})
+
+    def _add(self, at, **record):
+        stamp = datetime.fromtimestamp(self.now + at, timezone.utc).isoformat()
+        self.records.append({"timestamp": stamp, "cwd": str(self.cwd), **record})
+
+    def call(self, tool, *, at=0.0, took=1.0, result="ok", **given):
+        """One tool call, ``at`` seconds from now, that returned ``took`` later."""
+        name = f"c{len(self.records)}"
+        use = {"type": "tool_use", "id": name, "name": tool, "input": given}
+        self._add(at, type="assistant", message={"role": "assistant", "content": [use]})
+        if took is not None:
+            came = {"type": "tool_result", "tool_use_id": name, "content": result}
+            self._add(at + took, type="user", message={"role": "user", "content": [came]})
+        return self
+
+    def sh(self, command, **how):
+        return self.call("Bash", command=command, **how)
+
+    @property
+    def transcript(self):
+        path = self.tmp_path / "t" / "sid.jsonl"
+        path.parent.mkdir(exist_ok=True)
+        records = sorted(self.records, key=lambda r: r["timestamp"])
+        path.write_text("".join(json.dumps(r) + "\n" for r in records))
+        return path
+
+    def session(self, **kw):
+        given = {
+            "pid": 1, "session_id": "sid", "name": "w", "cwd": str(self.cwd),
+            "kind": "interactive", "status": "idle", "waiting_for": "",
+            "status_since": self.now, "started_at": self.now - HOUR,
+            "remote_control": False, "version": "2", "transcript": str(self.transcript),
+        }  # fmt: skip
+        return LiveSession(**{**given, **kw})
+
+    def why(self):
+        """Why its unlanded work keeps it; ``None`` when the reaper may close it."""
+        ctx = guard.ReapContext(
+            settings=GuardSettings(),
+            prs=lambda slug, branch: [],
+            touched_cache=self.tmp_path / "touched",
+        )
+        return guard.check_nothing_unlanded(self.session(), ctx)
+
+
+@pytest.fixture
+def told(repo, tmp_path):
+    return Told(tmp_path, repo)
+
+
+def _written_at(path, text, when):
+    path.write_text(text)
+    os.utime(path, (when, when))
+
+
+# A file and its folder ------------------------------------------------------------------
+
+
+def test_a_redirect_after_a_cd_on_an_earlier_line_is_its_file(repo, told):
+    (repo / "docs" / "r.txt").write_text("hi\n")
+    told.sh("cd docs\necho hi > r.txt")
+    assert "r.txt" in told.why()
+
+
+@pytest.mark.parametrize(
+    "target",
+    ["'docs/my r.txt'", '"docs/my r.txt"', r"docs/my\ r.txt", 'docs/"my r.txt"'],
+)
+def test_a_redirect_to_a_name_with_a_space_is_its_file(repo, told, target):
+    (repo / "docs" / "my r.txt").write_text("hi\n")
+    told.sh(f"echo hi > {target}")
+    assert "my r.txt" in told.why()
+
+
+@pytest.mark.parametrize("line", ["cd {}\npython3 fix.py", "cd {} && ls\npython3 fix.py"])
+def test_a_script_run_after_a_cd_of_its_own_line_writes_there(tmp_path, repo, told, line):
+    other = _checkout(tmp_path, "other")
+    (other / "a.py").write_text("a = 2\n")
+    told.sh(line.format(other))
+    assert str(other) in told.why()
+
+
+def test_a_checkout_reached_by_a_relative_path_is_looked_at(tmp_path, repo, told):
+    other = _checkout(tmp_path, "other")
+    (other / "a.py").write_text("a = 2\n")
+    told.sh("cd ../other && sed -i s/1/2/ a.py")
+    assert str(other) in told.why()
+
+
+# What writes ----------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "./gen.sh",
+        "gofmt -w .",
+        "yq -i '.a = 1' a.py",
+        "sed --in-place s/1/2/ a.py",
+        "perl -p -i -e s/1/2/ a.py",
+        "for f in *.py; do ./fix.sh $f; done",
+        "./gen &> a.py",
+        "sleep 1; terraform fmt",
+    ],
+)
+def test_a_file_changed_while_an_unknown_command_ran_is_its_own(repo, told, command):
+    _written_at(repo / "a.py", "a = 2\n", told.now + 5)
+    told.sh(command, took=10)
+    assert "a.py" in told.why()
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "sleep 30",
+        "git status && git log --oneline",
+        "gh pr checks 3 --watch",
+        "sed -n 1,20p a.py | awk '{print $1}'",
+        "until git fetch; do sleep 5; done",
+        "curl -s localhost:8000/health",
+        "echo waiting",
+        "# only a comment",
+    ],
+)
+def test_a_file_someone_else_changed_while_it_looked_or_waited_is_not(
+    repo, told, command
+):
+    _written_at(repo / "a.py", "a = 2\n", told.now + 5)
+    told.sh(command, took=10)
+    assert told.why() is None
+
+
+def test_an_unknown_command_answers_only_for_the_time_it_ran(repo, told):
+    told.sh("./gen a.py", took=10).sh("git status", at=900)
+    _written_at(repo / "a.py", "a = 2\n", told.now + 600)
+    assert told.why() is None
+
+
+def test_a_script_after_its_landed_edit_is_not_an_edit_tool(repo, told):
+    """The lines its edit wrote are landed; what the script then wrote is not."""
+    told.call(
+        "Edit", file_path=str(repo / "a.py"), old_string="a = 1", new_string="a = 2"
+    )
+    (repo / "a.py").write_text("a = 2\n")
+    _git("commit", "-qam", "two", cwd=repo)
+    _git("push", "-q", "origin", "main", cwd=repo)
+    told.sh("./fmt.sh", at=60, took=10)
+    _written_at(repo / "a.py", "a = 2\nb = 7\n", told.now + 65)
+    assert "a.py" in told.why()
+
+
+# When -----------------------------------------------------------------------------------
+
+
+def test_a_file_moved_in_with_its_old_time_is_its_own(tmp_path, repo, told):
+    old = tmp_path / "r.md"
+    _written_at(old, "r\n", told.now - 5 * HOUR)
+    old.rename(repo / "docs" / "r.md")
+    told.sh("./collect.sh")
+    assert "r.md" in told.why()
+
+
+def test_a_long_call_beside_a_short_one_keeps_its_own_time(repo, told):
+    told.sh("python3 gen.py", took=300).sh("git log -1", at=0.5)
+    _written_at(repo / "docs" / "g.md", "g\n", told.now + 280)
+    assert "g.md" in told.why()
+
+
+# Commits on main ------------------------------------------------------------------------
+
+
+def test_commits_it_left_on_main_keep_it(repo, told):
+    (repo / "b.py").write_text("b\n")
+    _git("add", "b.py", cwd=repo)
+    _git("commit", "-qm", "b", cwd=repo)
+    _git("switch", "-qc", "other", "origin/main", cwd=repo)
+    told.sh("git add b.py && git commit -qm b").sh(
+        "git switch -qc other origin/main", at=30
+    )
+    assert "made on main" in told.why()
+
+
+def test_commits_another_session_left_on_main_do_not(repo, told):
+    (repo / "b.py").write_text("b\n")
+    _git("add", "b.py", cwd=repo)
+    _git("commit", "-qm", "b", cwd=repo)
+    _git("switch", "-qc", "other", "origin/main", cwd=repo)
+    told.sh("git commit -qm mine", at=-5 * HOUR).sh("git status", at=-4 * HOUR)
+    assert told.why() is None
+
+
+# What cannot be told --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "failed",
+    [subprocess.TimeoutExpired("git", 20), RuntimeError("git: fatal: cannot fork")],
+)
+def test_a_checkout_git_could_not_be_asked_about_is_not_left_out(
+    repo, monkeypatch, failed
+):
+    def fails(args, *, cwd):
+        raise failed
+
+    monkeypatch.setattr(guard, "_git", fails)
+    with pytest.raises(type(failed)):
+        guard._checkouts([str(repo)])
+
+
+def test_a_folder_in_no_checkout_is_left_out(repo):
+    assert list(guard._checkouts([str(repo), str(repo.parent), str(repo / ".git")]))
+
+
+# A claim, and whose ledger --------------------------------------------------------------
+
+
+def _claimed(told, at):
+    told.sh('crowsnest archivable "merged"', at=at)
+    asked = told.now
+    return guard._since_claim(
+        told.transcript, said=told.now + at, asked=asked, began=asked
+    )
+
+
+def test_a_watch_s_events_do_not_stand_in_for_a_job_still_running(told):
+    told.sh("python3 train.py", at=1, run_in_background=True,
+            result="Command running in background with ID: b1.")  # fmt: skip
+    told.call("Monitor", at=3, command="tail -f x", persistent=True,
+              result="Monitor started (task m1, timeout 300000ms)")  # fmt: skip
+    for n in (10, 20):
+        event = f"<task-notification>\n<task-id>m1</task-id>\n<event>{n}</event></task-notification>"
+        told._add(n, type="user", isMeta=True, message={"role": "user", "content": event})
+    assert "background job" in _claimed(told, 60)
+
+
+def test_a_subagent_sent_to_the_background_without_a_flag_counts(told):
+    told.call("Agent", at=1, description="x", prompt="y",
+              result="Async agent launched successfully.\nagentId: a1")  # fmt: skip
+    assert "background job" in _claimed(told, 60)
+
+
+def test_a_claim_with_every_job_done_stands(told):
+    told.sh("python3 train.py", at=1, run_in_background=True,
+            result="Command running in background with ID: b1.")  # fmt: skip
+    done = "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status></task-notification>"
+    told._add(30, type="user", isMeta=True, message={"role": "user", "content": done})
+    assert _claimed(told, 60) is None
+
+
+def test_an_all_clear_two_live_sessions_share_is_neither_s(told, tmp_path):
+    """One ledger per name: a session of the same name in another home reads the same one."""
+    from crowsnest.ledger import update_ledger
+
+    update_ledger("w", ledger_dir=tmp_path / "ledgers", state="done, merged")
+    said = datetime.fromtimestamp(told.now + 60, timezone.utc).isoformat()
+    ctx = guard.ReapContext(
+        settings=GuardSettings(),
+        verdicts={"sid": {"group": "safe_to_close", "said_at": said}},
+        ledger_dir=tmp_path / "ledgers",
+    )
+    ctx.live = frozenset({("w", "sid"), ("other", "sid-3")})
+    before = guard.check_ledger_done(told.session(), ctx)
+    ctx.live |= {("w", "sid-2")}
+    assert "shares its ledger" in guard.check_ledger_done(told.session(), ctx)
+    assert "shares" not in str(before)
+
+
+def test_an_all_clear_whose_ledger_ends_with_another_session_is_not_its(told, tmp_path):
+    from crowsnest.ledger import update_ledger
+
+    folder = tmp_path / "ledgers"
+    entry = "sid-2@main as w · first seen 2026-01-01T00:00Z"
+    update_ledger("w", ledger_dir=folder, state="done, merged", sessions=[entry])
+    ctx = guard.ReapContext(settings=GuardSettings(), ledger_dir=folder)
+    assert "another one of its name" in guard._not_its_ledger(told.session(), ctx)
+    assert guard._not_its_ledger(told.session(session_id="sid-2"), ctx) is None
+
+
+def test_harmless_and_unknown_commands():
+    assert not ownwork.may_write("cd x && test -f y || true")
+    assert ownwork.may_write("gh pr checkout 12") and ownwork.may_write(
+        "curl -o a.py x.org"
+    )
