@@ -25,6 +25,7 @@ from crowsnest.relations_page import render_relations_page
 ORIGIN = "http://crowsnest.test"
 BOARD = "/api/openloops"
 PHONE = {"width": 390, "height": 844}
+PHONE_LINE = 200  # the bar's words in a phone's font, at most, in CSS pixels
 TARGET = 44
 
 
@@ -302,6 +303,15 @@ def test_every_place_fits_a_390_bar_with_approvals_on(served):
     page.wait_for_function(
         "() => document.getElementById('ap-badge') && !document.getElementById('ap-badge').hidden"
     )
+    # A phone's font sets this line in at most 200 px (Roboto, Helvetica, San Francisco);
+    # a machine with only a wide fallback font cannot say whether the bar fits a phone.
+    wide = page.evaluate(
+        "() => { const c = document.createElement('canvas').getContext('2d');"
+        " c.font = '14px ' + getComputedStyle(document.body).fontFamily;"
+        " return c.measureText('Inbox Sessions Approvals Pile').width; }"
+    )
+    if wide > PHONE_LINE:
+        pytest.skip(f"no phone-like font here: the bar's words take {wide:.0f} px")
     seg = page.locator("#lenses").bounding_box()
     for pick in page.locator("#lenses .pick").all():
         box = pick.bounding_box()
