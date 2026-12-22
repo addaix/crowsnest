@@ -2345,8 +2345,7 @@ def rebased_tree(
     note: Callable[[str], None] | None = None,
 ) -> tuple[str, str]:
     """The tree of the batch ``heads`` rebased from ``old`` onto ``new``, checked once by
-    ``validate`` (a mergeset evaluation of the whole batch, kept in its log): ``(tree,
-    "")``, or ``("", why)`` when it cannot be landed this run.
+    ``validate``: ``(tree, "")``, or ``("", why)`` when it cannot be landed this run.
 
     Only a move that is safe to build on is taken: ``new`` must descend from ``old``,
     the commits between them may change no file the batch changes (a change there may
@@ -2354,15 +2353,22 @@ def rebased_tree(
     still merge cleanly, and the gate must pass on the result. Anything else, the batch
     stays queued for the next tick, which validates it from the start.
 
+    The gate runs here, on exactly the tree returned, and not through mergeset's
+    ``analyze`` (#607, tried and reviewed): that is a search. It orders the batch itself,
+    so it can gate another tree than the one that lands; it looks for the culprit after a
+    failure, unpaced, in the landing step; and it logs a failure nobody confirmed, which
+    the next tick would believe and send a good change back for.
+
     ``why`` is posted on the pull request, so it names a failure's kind only (#716): its
     own words, which can name this machine's folders, go to ``note``.
     """
     note = note or (lambda _text: None)
-    from types import SimpleNamespace
-
-    from mergeset import Change
-    from mergeset import analyze as whole_batch
-    from mergeset.gitops import changed_files, is_ancestor, merge_sequence
+    from mergeset.gitops import (
+        changed_files,
+        is_ancestor,
+        merge_sequence,
+        merged_worktree,
+    )
 
     if not is_ancestor(checkout, old, new):
         return "", "the default branch was rewritten, not moved forward"
@@ -2385,37 +2391,22 @@ def rebased_tree(
             ),
         )
     try:
-        # one gate run on the whole batch, through mergeset (#607): its log keeps the
-        # verdict, so a failure is there for the next tick, which starts from this base
-        found = whole_batch(
-            checkout,
-            [Change(id=i, head=head, base=new) for i, head in heads],
-            base=new,
-            validate=validate,
-            check_base=False,
-            max_evaluations=1,
-            decompose=False,
-            confirm_conflicts=False,
-            use_ci_status=False,
-            reuse_worktree=worktree,
-        )
+        with merged_worktree(checkout, new, heads, reuse=worktree) as (tree_dir, made):
+            if tree_dir is None:
+                # say what failed (#607), by kind only: mergeset's detail holds
+                # local paths, and this reason is posted on the PR
+                note(str(getattr(made, "detail", "") or ""))
+                return "", (
+                    "its merged tree could not be built on the new default branch "
+                    f"({_build_failure(made)})"
+                )
+            outcome = validate(tree_dir)
     except Exception as exc:  # noqa: BLE001 -- nothing has landed: say so, never raise
         note(_exception_text(exc))
         return "", (
             f"its gate could not be run on the new default branch ({_exception_kind(exc)})"
         )
-    if found.aborted:
-        # say what failed (#607), by kind only: mergeset's detail holds local paths, and
-        # this reason is posted on the PR
-        note(str(found.aborted))
-        built = _build_failure(SimpleNamespace(detail=found.aborted))
-        return "", (
-            f"its merged tree could not be built on the new default branch ({built})"
-        )
-    whole = {i for i, _ in heads}
-    if not any(
-        p.get("verified") and set(p["changes"]) == whole for p in found.merge_plan()
-    ):
+    if not getattr(outcome, "ok", False):
         return "", "its gate fails on the new default branch"
     return tree_of(checkout, after.commit), ""
 
@@ -3652,11 +3643,9 @@ def _land(
             outcome = in_turn(tips)
         return outcome
 
-    def count() -> None:
+    def counted(tree_dir):
         run["evaluations"] += 1  # a gate run, counted only when it runs
-
-    # keeping what mergeset reads off the gate: its log takes the verdict only so
-    counted = recheck and _around(recheck, before=count, after=_nothing)
+        return recheck(tree_dir)
 
     outcome = land(base_sha, gated_tree)
     requeue_why, quiet = "", False

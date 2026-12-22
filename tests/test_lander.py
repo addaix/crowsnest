@@ -4,6 +4,7 @@ the tree that was validated, one commit per change, and every change gets its re
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import subprocess
@@ -1688,13 +1689,50 @@ def test_a_comment_that_fails_on_a_deferral_is_tried_next_tick(world, tmp_path):
     assert len([c for c in forge.comments_[1] if "put off" in c]) == 1
 
 
-def test_the_check_of_a_rebased_batch_is_kept_for_the_next_tick(world):
-    """#607: the verdict on the moved base goes to mergeset's log, so nothing gates that
-    set on that base again."""
-    from mergeset import Change, analyze
+def test_the_gate_sees_exactly_the_tree_a_rebased_batch_lands_as(world):
+    """#607: the order of ``heads`` decides the tree. A parent that took its change back
+    and a child still on the older parent give another tree the other way round."""
+    old = world.main()
+    git = functools.partial(sh, world.checkout)
 
+    def on(at, **files):
+        git("checkout", "-q", "--detach", at)
+        for name, text in files.items():
+            (world.checkout / f"{name}.txt").write_text(text)
+        git("add", "-A")
+        git("commit", "-q", "-m", "x")
+        return git("rev-parse", "HEAD").strip()
+
+    start = on(old, f="a\n")
+    parent = on(start, f="b\n")
+    child = on(parent, c="c\n")
+    parent = on(parent, f="a\n", p="p\n")
+    first = on(start, f="b\n", d="d\n")
+    moved = on(start, n="n\n")
+    gated = []
+
+    def gate(worktree):
+        git("-C", str(worktree), "add", "-A")
+        gated.append(git("-C", str(worktree), "write-tree").strip())
+        return files_ok()(worktree)
+
+    tree, why = lander.rebased_tree(
+        str(world.checkout),
+        old=start,
+        new=moved,
+        heads=[("#1", first), ("#9", parent), ("#10", child)],
+        validate=gate,
+    )
+    assert not why and gated == [tree]
+
+
+def test_a_rebased_batch_that_fails_costs_one_gate_run(world):
+    """The landing step looks for no culprit: the batch waits for the next tick."""
     base = world.main()
-    head = world.branch("f9", {"a.txt": "a\n"})
+    heads = [
+        (f"#{i}", world.branch(f"r{i}", {f"r{i}.txt": "bad\n" if i == 3 else "ok\n"}))
+        for i in range(1, 6)
+    ]
     world.branch("hotfix", {"c.txt": "hot\n"})
     sh(world.checkout, "fetch", "-q", "origin")
     moved = sh(world.checkout, "rev-parse", "origin/hotfix").strip()
@@ -1704,25 +1742,10 @@ def test_the_check_of_a_rebased_batch_is_kept_for_the_next_tick(world):
         runs.append(worktree)
         return files_ok()(worktree)
 
-    gate.fingerprint = "kept"
-    gate = callable_validation(gate)
     tree, why = lander.rebased_tree(
-        str(world.checkout),
-        old=base,
-        new=moved,
-        heads=[("#9", head)],
-        validate=gate,
+        str(world.checkout), old=base, new=moved, heads=heads, validate=gate
     )
-    assert tree and not why and len(runs) == 1
-    again = analyze(
-        str(world.checkout),
-        [Change(id="#9", head=head, base=moved)],
-        base=moved,
-        validate=gate,
-        check_base=False,
-        use_ci_status=False,
-    )
-    assert again.maximal_sets and len(runs) == 1
+    assert not tree and "gate fails" in why and len(runs) == 1
 
 
 def test_rebased_tree_says_why_the_merged_tree_could_not_be_built(world):
