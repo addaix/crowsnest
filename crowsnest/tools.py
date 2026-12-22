@@ -3044,6 +3044,11 @@ def relations(
     something crowsnest does not own is added without giving up the spawn forest and the
     event log.
 
+    Messages are the event log's (``crowsnest tell``) and the ones sessions sent each
+    other with ``SendMessage``, read from their transcripts
+    (:func:`crowsnest.messages.native_messages`: ids and times, and after the first run
+    only what a transcript grew by).
+
     The spawn forest is read from the spawn records only, as :func:`report` reads it:
     no ``ps`` runs, so this is safe on a schedule.
     """
@@ -3069,10 +3074,16 @@ def relations(
             since=since or None, events=("message", "intent"), events_path=events_path
         )
         from crowsnest.lineage import spawn_records
+        from crowsnest.messages import native_messages
 
+        native = native_messages(
+            rows,
+            locate=_transcript_locator(home=home, all_homes=all_homes, config=config),
+            since=eventlog.since_of(since).isoformat() if since else "",
+        )
         sources = _relations.dflt_sources(
             lineage=forest,
-            events=events,
+            events=[*events, *native],
             spawns=spawn_records(lineage_path=lineage_path),
         )
     sources = [*sources, *extra_sources]
