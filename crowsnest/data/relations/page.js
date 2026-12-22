@@ -80,7 +80,7 @@
     ['free', 'Free', 'Everything shown, pulled together by its links: what clusters around what.']
   ];
   var OPENS_ON = CFG.entry === 'inbox' || CFG.entry === 'docket' ? 'inbox' : CFG.entry === 'board' ? 'board' : 'map'; /* the lens an address that names none means */
-  var S = { lens: OPENS_ON, box: 'all', view: 'all', show: 'key', focus: '', sel: '', explore: '', on: [], refs: false, approval: '', find: null }; /* find: what is typed in the search box; null when it is closed */
+  var S = { lens: OPENS_ON, box: 'all', view: 'all', show: 'key', focus: '', sel: '', explore: '', only: '', on: [], refs: false, approval: '', find: null }; /* find: what is typed in the search box; null when it is closed */
   var WORD = CFG.approvals || null; /* the one word for the place where a message waits for a yes */
   var APPROVALS_ON = !!(CFG.console && WORD && typeof cnHttpStore !== 'undefined'); /* the store's script declares it; without one the page has no such place */
   var ANSWERS = CFG.answers || null; /* null: the page was made without the person's questions */
@@ -122,12 +122,14 @@
     if (lane ? (!ANSWERS && S.box !== 'all') : !(LCFG && LOGIC && S.box.length <= 82 && !/\s/.test(S.box))) S.box = 'all'; /* a label's name is a box too; one nothing holds falls back when the inbox is drawn */
     if (!BUILD[S.view]) S.view = 'all';
     if (!SHOW.hasOwnProperty(S.show)) S.show = 'key';
+    if (S.only && parts().indexOf(S.only) < 0) { S.only = ''; said = true; } /* none is in that state now */
     if (S.explore && (S.lens !== 'map' || WIDE.matches)) { S.explore = ''; said = true; } /* exploring is the narrow map's alone (#614) */
     if (said) writeHash(); /* the address says where the page is, not where the old link pointed */
   }
   function writeHash(push) {
     var p = new URLSearchParams();
     ['lens', 'view', 'show', 'focus', 'sel', 'explore'].forEach(function (k) { if (S[k]) p.set(k, S[k]); });
+    if (S.only && inSessions()) p.set('only', S.only);
     if (S.on.length) p.set('on', S.on.join(','));
     if (S.refs) p.set('refs', '1');
     if (S.lens === 'inbox' && S.box !== 'all') p.set('box', S.box);
@@ -145,10 +147,10 @@
   var carry = null; /* what was chosen in a mode that is being left by going back: it stays chosen */
   window.addEventListener('popstate', function () {
     var ours = !!(history.state && history.state.ours);
-    S.sel = ''; S.focus = ''; S.explore = ''; S.box = 'all'; S.lens = OPENS_ON; S.approval = ''; S.find = null;
+    S.sel = ''; S.focus = ''; S.explore = ''; S.only = ''; S.box = 'all'; S.lens = OPENS_ON; S.approval = ''; S.find = null;
     readHash();
     FIND.pushed = ours && S.find !== null;
-    if (carry) { S.view = carry.view; S.show = carry.show; S.on = carry.on; S.refs = carry.refs; carry = null; writeHash(); }
+    if (carry) { S.view = carry.view; S.show = carry.show; S.on = carry.on; S.refs = carry.refs; S.only = carry.only; carry = null; writeHash(); }
     sheetPushed = ours && !!S.sel;
     explorePushed = ours && !!S.explore && !S.sel;
     focusPushed = ours && S.view === 'focus' && !S.sel;
@@ -200,7 +202,51 @@
       .map(function (p) { return p[0] + ' ' + (p[0] === 1 ? p[1] : p[2]); });
     var lead = mine.length ? mine.join(' and ') + (why.decision + why.action === 1 ? ' waits on you' : ' wait on you') : (why.question ? 'No decision or errand waits on you' : 'Nothing waits on you');
     box.appendChild(el('b', { text: lead + (why.question ? ', and ' + why.question + (why.question === 1 ? ' question.' : ' questions.') : '.') }));
-    box.appendChild(document.createTextNode(' ' + BY_CLASS.working.length + ' working, ' + BY_CLASS.closable.length + ' can be closed, ' + BY_CLASS.quiet.length + ' quiet.'));
+    if (!inSessions()) box.appendChild(document.createTextNode(' ' + BY_CLASS.working.length + ' working, ' + BY_CLASS.closable.length + ' can be closed, ' + BY_CLASS.quiet.length + ' quiet.')); /* over the sessions, the strip says it */
+  }
+
+  /* ---------- the strip: every live session as one bar, each part of it a filter ---------- */
+  function parts() { return CLASSES.filter(function (c) { return c !== 'gone' && BY_CLASS[c].length; }); }
+  function strip() {
+    var box = $('strip'), all = parts();
+    box.textContent = '';
+    box.hidden = !all.length;
+    box.appendChild(el('span', { class: 'strip-bar', 'aria-hidden': 'true' }, all.map(function (c) {
+      var part = el('i', { class: c, 'data-part': c });
+      part.style.flexGrow = BY_CLASS[c].length;
+      return part;
+    })));
+    all.forEach(function (c) {
+      var n = BY_CLASS[c].length;
+      box.appendChild(el('button', { type: 'button', class: 'strip-part', 'data-only': c, on: { click: function () { press(this); showOnly(S.only === c ? '' : c); } } }, [
+        el('span', { class: 'strip-n' }, [el('span', { class: 'dot ' + c }), el('b', { text: String(n) })]), ' ', el('span', { text: c === 'needs' && n === 1 ? 'needs you' : CLASS_WORDS[c] })]));
+    });
+    stripMarks();
+  }
+  function stripMarks() { /* which part is chosen: written in place, so the key pressed keeps the keyboard */
+    document.body.classList.toggle('only', !!S.only);
+    $('strip').querySelectorAll('[data-only]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-only') === S.only)); });
+    $('strip').querySelectorAll('[data-part]').forEach(function (b) { b.classList.toggle('off', !!S.only && b.getAttribute('data-part') !== S.only); });
+  }
+  function showOnly(c) {
+    S.only = c;
+    writeHash();
+    stripMarks();
+    if (S.lens === 'board') drawBoard();
+    else if (S.view === 'all' && cy) dim(); /* the Overview draws every session: nothing moves, the others fade */
+    else drawMap();
+  }
+  function dim() { /* fades what the strip leaves out, and hides its rows under the map */
+    if (cy) cy.batch(function () {
+      cy.elements().removeClass('off');
+      if (!S.only) return;
+      cy.nodes('[type="session"]').filter(function (n) { return n.data('cls') !== S.only; }).addClass('off');
+      cy.nodes('[type="bundle"]').filter(function (n) { return !((bundles[n.id()] || {}).members || []).some(function (id) { return cls(N.get(id)) === S.only; }); }).addClass('off');
+      cy.edges().filter(function (e) { return e.source().hasClass('off') || e.target().hasClass('off'); }).addClass('off');
+    });
+    var left = 0;
+    $('rest').querySelectorAll('[data-cls]').forEach(function (row) { row.hidden = !!S.only && row.getAttribute('data-cls') !== S.only; left += row.hidden ? 0 : 1; });
+    $('rest').hidden = !left;
   }
   function linked(text) { /* a line of text, its owner/repo#N references as links */
     var out = document.createDocumentFragment(), re = /\b([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)\b/g, last = 0, m;
@@ -348,7 +394,7 @@
   function explore(open, fromHistory) {
     if (open === exploring()) return;
     if (open) { explorePushed = false; S.explore = '1'; if (!fromHistory) explorePushed = writeHash(true); }
-    else if (!fromHistory && explorePushed) { explorePushed = false; if (S.view !== 'focus') carry = { view: S.view, show: S.show, on: S.on.slice(), refs: S.refs }; history.back(); return; }
+    else if (!fromHistory && explorePushed) { explorePushed = false; if (S.view !== 'focus') carry = { view: S.view, show: S.show, on: S.on.slice(), refs: S.refs, only: S.only }; history.back(); return; }
     else { S.explore = ''; if (!fromHistory) writeHash(); }
     document.body.classList.toggle('exploring', open);
     gestures();
@@ -395,8 +441,9 @@
   }
   function ringRoom(st) { var r = sessionRing(st); return Math.max(6, Math.min(Math.floor(r.ring.room), r.slim ? 16 : 40)); }
   function visibleSessions(room) {
-    var live = SESSIONS.filter(function (n) { return cls(n) !== 'gone'; }), picked;
+    var live = SESSIONS.filter(function (n) { return cls(n) !== 'gone' && (!S.only || cls(n) === S.only); }), picked;
     if (S.show === 'all') picked = live;
+    else if (S.only) picked = S.show === 'more' ? live : BY_CLASS[S.only].slice(0, room || 18);
     else if (S.show === 'more') picked = live.filter(function (n) { var c = cls(n); return n.data.interest >= SHOW.more || c === 'working' || c === 'needs'; });
     else {
       room = room || 18;
@@ -619,7 +666,8 @@
       { selector: 'node[type="doc"]', style: { 'shape': 'rectangle', 'background-color': surface, 'border-width': 2, 'border-color': rule, 'width': 14, 'height': 18, 'font-size': 9, 'color': soft } },
       { selector: 'node[type="bundle"]', style: { 'shape': 'round-rectangle', 'background-color': surface, 'border-width': 1.5, 'border-style': 'dashed', 'border-color': soft, 'width': 'data(w)', 'height': 26, 'text-valign': 'center', 'text-halign': 'center', 'text-margin-x': 0, 'text-margin-y': 0, 'text-max-width': 460, 'color': soft, 'text-outline-width': 0 } },
       { selector: 'node[type="box"]', style: { 'compound-sizing-wrt-labels': 'exclude', 'shape': 'round-rectangle', 'background-color': surface, 'background-opacity': 0.6, 'border-width': 1.5, 'border-color': rule, 'padding': 14, 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -4, 'color': soft, 'font-size': 12, 'text-max-width': 200 } },
-      { selector: 'node:selected', style: { 'border-width': 4, 'border-color': accent, 'border-style': 'solid', 'opacity': 1 } },
+      { selector: 'node.off', style: { 'opacity': 0.14, 'text-opacity': 0 } },
+      { selector: 'node:selected', style: { 'border-width': 4, 'border-color': accent, 'border-style': 'solid', 'opacity': 1, 'text-opacity': 1 } },
       { selector: 'edge', style: { 'width': 1.4, 'line-color': rule, 'curve-style': 'bezier', 'target-arrow-shape': 'none', 'target-arrow-color': rule, 'arrow-scale': 0.9, 'opacity': 0.9 } },
       { selector: 'edge[conf="observed"]', style: { 'line-style': 'dashed' } },
       { selector: 'edge[conf="inferred"]', style: { 'line-style': 'dotted', 'line-color': unsure, 'opacity': 0.75 } },
@@ -630,7 +678,7 @@
       { selector: 'edge[type="spawned"]', style: { 'line-color': soft, 'target-arrow-color': soft, 'target-arrow-shape': 'triangle' } },
       { selector: 'edge[?tree]', style: { 'curve-style': 'taxi', 'taxi-direction': 'rightward', 'taxi-turn': 22, 'taxi-turn-min-distance': 6 } },
       { selector: 'edge[type="mentions"]', style: { 'line-color': rule, 'width': 1 } },
-      { selector: '.faded', style: { 'opacity': 0.12, 'text-opacity': 0 } }
+      { selector: 'edge.off', style: { 'opacity': 0.1 } }
     ];
   }
   function elements(built) {
@@ -676,11 +724,11 @@
     var rest = $('rest');
     rest.textContent = '';
     (built.rest || []).forEach(function (r) {
-      var row = el('button', { type: 'button', class: 'restb', 'aria-label': r[3], on: { click: function () { press(this); select(r[0]); } } }, [el('span', { class: 'dot ' + r[2] }), el('span', { text: r[1] })]);
+      var row = el('button', { type: 'button', class: 'restb', 'data-cls': r[2], 'aria-label': r[3], on: { click: function () { press(this); select(r[0]); } } }, [el('span', { class: 'dot ' + r[2] }), el('span', { text: r[1] })]);
       row.insertAdjacentHTML('beforeend', CHEVRON);
       rest.appendChild(row);
     });
-    rest.hidden = !(built.rest || []).length;
+    dim();
     $('map-empty').hidden = !built.empty;
     $('map-empty').textContent = built.empty || '';
     if (built.layout === 'cose') {
@@ -1175,7 +1223,7 @@
       var m = ((LCFG && LCFG.asks) || {})[n.id] || {}, d = n.data;
       marks[n.id] = {
         rev: String(m.rev || d.said_at || '') + (d.status === 'waiting' && d.since ? '@' + d.since : ''),
-        on: d.machine && d.machine !== CFG.machine ? d.machine : (CFG.copied_asks || []).indexOf(n.id) >= 0 ? '?' : ''
+        on: m.on ? m.on : d.machine && d.machine !== CFG.machine ? d.machine : (CFG.copied_asks || []).indexOf(n.id) >= 0 ? '?' : ''
       };
     });
     try { box = window.localStorage; } catch (e) { box = null; }
@@ -1221,7 +1269,7 @@
       var to = later ? was : visit;
       try { if (box) box.setItem(KEY, JSON.stringify({ at: shown || !was ? Date.now() : was.at, began: to.began, of: mine, seen: seen, base: to.base, since: to.since })); } catch (e) { /* a private window: nothing is kept, so nothing reads as new */ }
     }
-    function isNew(n) { return !!visit && !!visit.base && has(marks, n.id) && (!has(visit.base, n.id) || visit.base[n.id].rev !== marks[n.id].rev); }
+    function isNew(n) { return !!visit && !!visit.base && has(marks, n.id) && !away(n.id) && (!has(visit.base, n.id) || visit.base[n.id].rev !== marks[n.id].rev); }
     function line() { /* "2 new, 1 cleared since 09:12"; '' on a first visit or when nothing moved */
       if (!visit || !visit.base) return '';
       var made = asks().filter(isNew).length;
@@ -1615,15 +1663,15 @@
     var into = $('board');
     into.textContent = '';
     var groups = {};
-    SESSIONS.forEach(function (n) { if (cls(n) === 'gone') return; var p = placeOf(n.id) || 'none'; (groups[p] = groups[p] || []).push(n); });
+    SESSIONS.forEach(function (n) { if (cls(n) === 'gone' || (S.only && cls(n) !== S.only)) return; var p = placeOf(n.id) || 'none'; (groups[p] = groups[p] || []).push(n); });
     var rank = function (list) { return [list.filter(function (n) { return cls(n) === 'needs'; }).length, list.filter(function (n) { return cls(n) === 'working'; }).length, list.length]; };
     var keys = Object.keys(groups).sort(function (a, b) { var x = rank(groups[a]), y = rank(groups[b]); return (y[0] - x[0]) || (y[1] - x[1]) || (y[2] - x[2]); });
     keys.forEach(function (p) {
       var list = groups[p].sort(byInterest), counts = CLASSES.map(function (c) { return [c, list.filter(function (n) { return cls(n) === c; }).length]; }).filter(function (c) { return c[1]; });
-      var card = el('details', { class: 'card' + (counts[0][0] === 'needs' ? ' hot' : '') }, [el('summary', {}, [
+      var card = el('details', { class: 'card' + (counts[0][0] === 'needs' ? ' hot' : ''), open: S.only ? '' : null }, [el('summary', {}, [
         el('span', { class: 'card-name', text: p === 'none' ? 'no folder' : label(p) }),
         el('span', { class: 'card-dots' }, counts.map(function (c) { return el('span', { class: 'tally ' + c[0], text: c[1] + ' ' + CLASS_WORDS[c[0]] }); })),
-        list[0] && cls(list[0]) === 'needs' ? el('span', { class: 'card-say', text: rowAsk(list[0]) }) : null])]);
+        list[0] && cls(list[0]) === 'needs' && !S.only ? el('span', { class: 'card-say', text: rowAsk(list[0]) }) : null])]);
       list.forEach(function (n) { card.appendChild(docketRow(n)); });
       into.appendChild(card);
     });
@@ -2201,6 +2249,7 @@
     else if (S.lens === 'inbox') drawInbox();
     else { /* Sessions: the same brief and switch over either form (#332) */
       if (CFG.entry === 'hybrid') drawBrief();
+      strip();
       if (S.lens === 'map') drawMap(); else drawBoard();
     }
   }

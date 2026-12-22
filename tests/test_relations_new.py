@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 import pytest
 from browsers import expect
 
+from crowsnest import inboxes
 from crowsnest import relations as R
 from crowsnest.relations_page import render_relations_page
 
@@ -27,6 +28,7 @@ def _page(
     asks,
     *,
     archived=(),
+    saved=(),
     said=None,
     waits=None,
     theirs=(),
@@ -59,6 +61,7 @@ def _page(
         for i in range(12)
     ]
     held = {i: {"ids": ["archive/done"], "at": "2026-01-01T10:00:00Z"} for i in archived}
+    held.update({i: {"ids": ["saved"], "at": "2026-01-01T10:00:00Z"} for i in saved})
     for i, when in (said or {}).items():
         held[i] = {"ids": [], "at": "2026-01-01T10:00:00Z", "said": when}
     as_of = as_of or "2026-01-01T12:00:00+00:00"
@@ -443,3 +446,85 @@ def test_two_pages_of_one_site_keep_their_own(visit):
 def test_nothing_a_session_said_is_kept(visit):
     kept = visit.stored(visit({0: "a"}))
     assert "choose" not in kept and "session-0" not in kept
+
+
+# What the review of the first version left --------------------------------------------------
+
+
+def test_an_ask_archived_elsewhere_is_not_new_in_the_archived_list(visit):
+    """It came and was put away on another device, before this one ever showed it."""
+    visit({0: "a"})
+    page = visit({0: "a", 1: "a"}, archived=[1], after=120, at="#lens=inbox&box=archive")
+    expect(page.locator("#kept .row")).to_have_count(1)
+    assert page.locator("#kept .row-new:not([hidden])").count() == 0
+
+
+def test_an_ask_archived_from_another_list_is_never_called_cleared(visit):
+    """The Saved list draws no lane of asks; what is put away there is kept all the same."""
+    visit({0: "a", 1: "a"}, saved=[1])
+    page = visit({0: "a", 1: "a"}, saved=[1], after=120)
+    page.locator('#boxes [data-box="saved"]').click()
+    page.locator(f'#kept [data-labelled-id="{ITEM[1]}"] button.row').focus()
+    page.keyboard.press("e")
+    page.wait_for_function(
+        "([key, id]) => JSON.parse(localStorage.getItem(key)).seen[id].away",
+        arg=[KEY, "session:s1"],
+    )
+    assert _moved(visit({0: "a"}, after=120)) == ""
+
+
+def test_what_one_tab_saw_is_not_new_in_a_later_visit_of_another(visit):
+    many = dict.fromkeys(range(8), "a")
+    visit({0: "a"})
+    first = visit(many, after=120)
+    second = visit(many, after=60, beside=True)  # a visit of its own, begun later
+    second.locator("#asks").get_by_role("button", name="more asks").tap()
+    _archive(first, 0)  # the older tab writes last
+    kept = json.loads(visit.stored(first))
+    assert len(kept["seen"]) == 8 and kept["began"] == START + 180 * 60_000
+    assert _moved(visit(many, after=120)) == ""
+
+
+@pytest.mark.parametrize("home", ["laptop", "another-name"])
+def test_a_synced_home_of_another_name_still_says_what_was_cleared(
+    visit, monkeypatch, home
+):
+    """The machine is heard through its own file, whatever this one calls its folder."""
+
+    def page(asking, hour):
+        base = {"session_id": "s1", "label": "p", "home": home, "cwd": "/w/x"}
+        base.update(status="idle", status_since=1.0)
+        quiet = {"group": "unclassified", "why": "", "reason": ""}
+        waits = {"group": "needs_you", "why": "decision", "reason": "Go?", "asks": []}
+        made = inboxes.snapshot(
+            [{**base, "verdict": waits}] if asking else [],
+            machine="laptop",
+            made_at=f"2026-01-01T{hour}:00:00+00:00",
+            every=600,
+            marks={"session:s1": {"item": ITEM[1], "rev": "r", "said": ""}},
+        )
+        as_of = f"2026-01-01T{hour}:01:00+00:00"
+        voices = inboxes.spoken_for(
+            [{**base, "verdict": quiet}],
+            [inboxes.checked(made, machine="laptop")],
+            far=[home],
+            as_of=as_of,
+        )
+        theirs = inboxes.elements(voices.found, me="server", machine_of=voices.machine_of)
+        return render_relations_page(
+            R.relations(
+                voices.rows,
+                as_of=as_of,
+                sources=(R.from_sessions, R.from_verdicts, theirs),
+            ),
+            entry="inbox",
+            machine="server",
+            machines=inboxes.notices(voices.found),
+            asks=inboxes.merged_marks({}, voices.found, store={}),
+        )
+
+    monkeypatch.setitem(globals(), "_page", lambda asks, **more: page(True, "10"))
+    assert _new(visit({})) == []
+    monkeypatch.setitem(globals(), "_page", lambda asks, **more: page(False, "12"))
+    said = visit({}, after=120).locator("#asks .calm").inner_text()
+    assert "1 cleared since" in said
