@@ -424,11 +424,13 @@ def tail_events(path: str | Path, position: Position) -> tuple[list[dict], Posit
     inode, offset = position
     try:
         stream = path.open("rb")
-    except OSError:
+    except FileNotFoundError:
         # between a rotation's rename and the next line there is no file: the place in
         # the one that was renamed is kept, or its last lines would never be read
         kept = _retired_with_inode(path, inode) is not None
         return [], (position if kept else _NOWHERE)
+    except OSError:
+        return [], position  # the log is there and could not be opened this once
     with stream:
         # the opened file's own inode, not the path's: a rotation may come in between
         stat = os.fstat(stream.fileno())
@@ -458,10 +460,11 @@ def _retired_since(path: Path, inode: int, offset: int, *, until: int) -> list[d
     from crowsnest import eventlog
 
     ordered = eventlog.files(path)
+    after = ordered[ordered.index(old) :] if old in ordered else [old]
     records: list[dict] = []
-    for n, retired in enumerate(
-        ordered[ordered.index(old) :] if old in ordered else [old]
-    ):
+    # never the live file, even one that was not the live one a moment ago: its place is
+    # the caller's to keep
+    for n, retired in enumerate(f for f in after if f != path):
         try:
             with retired.open("rb") as stream:
                 if os.fstat(stream.fileno()).st_ino == until:
