@@ -110,17 +110,35 @@ def publishable(value, *, limit: int | None = None) -> str:
     >>> publishable('one   two three', limit=8)
     'one two…'
     """
-    clean = _html.unescape(_CutSafeSanitizer().text(value))
+    return _clipped(_judged(value)[0], limit)
+
+
+def _judged(value) -> tuple[str, bool]:
+    """``value`` as the page shows it, and whether the sanitiser withheld it: asked of the
+    sanitiser, since a person can type its note."""
+    safe = _CutSafeSanitizer()
+    clean = _html.unescape(safe.text(value))
+    return clean, bool(safe.withheld)
+
+
+def _clipped(clean: str, limit: int | None) -> str:
+    """Clean text cut to ``limit`` characters, and sanitised again when that cut it."""
     if limit is None:
         return clean
     clipped = _clip(clean, limit)
     return clipped if clipped == clean else _html.unescape(_Sanitizer().text(clipped))
 
 
+#: The three shapes openloops' ``private_key_block`` knows: PEM, PGP and ssh.com's SSH2.
 _KEY_BLOCK = re.compile(
-    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z0-9 ]*-----.*?(?:-----END [^-]*-----|\Z)",
+    r"-{4,5} ?BEGIN [A-Z0-9 ]{0,40}(?:PRIVATE|SECRET) KEY[A-Z0-9 ]{0,40}-{4,5}"
+    r".*?(?:-{4,5} ?END [^-\n]*-{4,5}|\Z)",
     re.DOTALL,
 )
+
+
+#: What stands where a private key was.
+_BLOCK_NOTE = "[withheld: private key]"
 
 
 def withhold_blocks(text: str) -> str:
@@ -131,7 +149,183 @@ def withhold_blocks(text: str) -> str:
     >>> withhold_blocks("a\\n-----BEGIN PRIVATE KEY-----\\nMIIE\\n-----END PRIVATE KEY-----\\nb")
     'a\\n[withheld: private key]\\nb'
     """
-    return _KEY_BLOCK.sub("[withheld: private key]", str(text or ""))
+    return _KEY_BLOCK.sub(_BLOCK_NOTE, str(text or ""))
+
+
+#: The marks a line may carry around a secret or its label: emphasis, code, a table's bars, a
+#: tag, a line break's backslash.
+_INLINE_MARKS = re.compile(r"[`*|]+|(?<!\w)[_~]+|[_~]+(?!\w)|</?[a-zA-Z]{1,10} ?/?>|\\$")
+
+#: What a line may open with before its words: a bullet, a box to tick, a number or a
+#: letter, a quote, a heading.
+_LEAD_MARKS = re.compile(
+    r"^(?:\s*(?:[-+*\u2022>]|\[[ xX]\]|(?:\d{1,3}|[a-zA-Z])[.)]|(#+))\s+)+"
+)
+
+#: A code fence, and what stands on its line: a language, or text.
+_FENCE = re.compile(r"\s*(?:`{3,}|~{3,})\s*(.*)")
+
+#: The line under a table's header, and the one under a heading.
+_TABLE_RULE = re.compile(r"\s*\|?(?:\s*:?-{2,}:?\s*\|)*\s*:?(?:-{2,}:?)?\s*")
+_UNDERLINE = re.compile(r"\s*(?:={3,}|-{3,})\s*")
+
+#: How many lines back a label may stand from its value.
+_LOOK_BACK = 3
+
+
+def _unmarked(line: str) -> str:
+    """``line`` without its markdown, to be judged and never shown; a heading reads as a
+    label. A line of marks alone (a code fence, a rule) is ``""``.
+
+    >>> _unmarked("> - `abc`"), _unmarked("## Old key"), _unmarked("```text"), _unmarked("---")
+    ('abc', 'Old key:', '', '')
+    """
+    if _UNDERLINE.fullmatch(line):
+        return ""
+    if fence := _FENCE.match(line):
+        if re.fullmatch(r"[\w+.#-]*", fence[1]) and not _is_opaque(fence[1]):
+            return ""  # its language
+        line = fence[1]
+    lead = _LEAD_MARKS.match(line)
+    text = line[lead.end() :] if lead else line
+    text = " ".join(_INLINE_MARKS.sub(" ", text).split())
+    text = re.sub(r"(?<=:) ?>?[-+]?$", "", text)  # YAML's block marks
+    if not re.search(r"\w|[:=]", text):
+        return ""
+    return f"{text}:" if lead and lead[1] and text[-1] not in ":=" else text
+
+
+def _squeezed(line: str) -> str:
+    """:func:`_unmarked`, for a line made of several: the marks that opened each go too.
+
+    >>> _squeezed("the key: - `abc` 2) then this")
+    'the key: abc then this'
+    """
+    inner = r"(?<=\s)(?:[-+>\u2022]|#+|\d{1,3}[.)])(?=\s)"
+    return _unmarked(re.sub(inner, " ", line))
+
+
+def _is_opaque(text: str) -> bool:
+    """Whether ``text`` is one word no person would write: what follows a withheld line is
+    then the rest of the secret, wrapped. A link, a file and a version are words.
+
+    >>> _is_opaque("x7Kq9" + "Zp2Lm4"), _is_opaque("yesterday"), _is_opaque("is old")
+    (True, False, False)
+    >>> _is_opaque("v0.0.412"), _is_opaque("tests/test_a1.py"), _is_opaque("https://a.org/27")
+    (False, False, False)
+    """
+    return bool(
+        re.fullmatch(r"\S{6,}", text)
+        and re.search(r"[A-Za-z]", text)
+        and re.search(r"\d", text)
+        and "://" not in text
+        and not re.search(r"\.\w{1,5}$", text)
+    )
+
+
+def _cells(line: str) -> list[str]:
+    """The cells of a table's row, without their marks; ``[]`` for a line that is none."""
+    if "|" not in line or not (line.strip().startswith("|") or " | " in line):
+        return []
+    return [_unmarked(cell) for cell in line.strip().strip("|").split("|")]
+
+
+class _LineJudge:
+    """Says of each line of a text, in order, whether it shows a secret: by itself, without
+    its markdown, or read with the lines before it."""
+
+    def __init__(self) -> None:
+        self.raw = ""  # the line above, as written
+        self.before: list[str] = []  # the bare words of the lines above, the nearest last
+        self.held = ""  # the note of the line just above, when it was withheld
+        self.row: list[str] = []  # the table row just above
+        self.header: list[str] = []  # the header of the table this line is in
+
+    def note(self, line: str) -> str:
+        """The sanitiser's note for ``line`` when it must be withheld, else ``""``."""
+        bare = _unmarked(line)
+        found = _note(line) or (self._beside(line, bare) if bare else "")
+        self._remember(line, bare, found)
+        return found
+
+    def _beside(self, line: str, bare: str) -> str:
+        if self.held and _is_opaque(bare) and not _LEAD_MARKS.match(line):
+            return self.held
+        cells = _cells(line)
+        alone = [bare, _squeezed(line), ": ".join(cells)]
+        alone += [f"{name}: {cell}" for name, cell in zip(self.header, cells) if cell]
+        for text in alone:
+            if text != line.strip() and (found := _note(text)):
+                return found
+        with_raw = f"{self.raw} {line.strip()}"
+        if self.raw and not _note(self.raw) and (found := _note(with_raw)):
+            return found
+        # the lines above, whole: a pattern found in none of it is in no part of it
+        near = self.before if _note(" ".join([*self.before, bare])) else []
+        aboves = [" ".join(near[i:]) for i in range(len(near) - 1, -1, -1)]
+        # and a label by itself, whatever stands between it and here, or before it
+        ends = [text for text in self.before if text[-1] in ":="]
+        aboves += [*ends, *(" ".join(text.split()[-2:]) for text in ends)]
+        for above in aboves:
+            if not _note(above) and (found := _note(f"{above} {bare}")):
+                return found
+        return ""
+
+    def _remember(self, line: str, bare: str, found: str) -> None:
+        if self.row and "|" in line and _TABLE_RULE.fullmatch(line):
+            self.header = self.row
+        elif "|" not in line:
+            self.header = []
+        self.row = _cells(line)
+        self.held = found
+        if bare:
+            self.before = [*self.before, bare][-_LOOK_BACK:]
+        if self.before and _UNDERLINE.fullmatch(line) and self.before[-1][-1] not in ":=":
+            self.before[-1] += ":"  # it was a heading
+        self.raw = line.strip() or self.raw
+
+
+def _note(text: str) -> str:
+    """The sanitiser's note when it withholds ``text``, else ``""``."""
+    shown, withheld = _judged(text)
+    return shown if withheld else ""
+
+
+def publishable_lines(value, limit: int) -> str:
+    """``value`` sanitised line by line (:func:`publishable`), its line breaks kept,
+    clipped at about ``limit`` characters.
+
+    A line is also judged without its markdown, and read after the lines before it (up to
+    :data:`_LOOK_BACK`): "the password:", then the password, in a code fence, a list or a
+    table, is withheld, and so is the rest of a secret that was wrapped
+    (:class:`_LineJudge`).
+
+    >>> publishable_lines("Two things:\\n\\n- one\\n- two", 200)
+    'Two things:\\n\\n- one\\n- two'
+    >>> publishable_lines("first\\nsecond\\nthird", 8)
+    'first\\ns\u2026\\n\u2026'
+    """
+    out: list[str] = []
+    judge = _LineJudge()
+    left = limit
+    for line in withhold_blocks(value).splitlines():
+        if left <= 0:
+            out.append("\u2026")
+            break
+        out.append(judge.note(line) or publishable(line, limit=left))
+        left -= len(line) + 1
+    return "\n".join(out)
+
+
+def publishable_line(value, *, limit: int | None = None) -> str:
+    """Text that was squeezed onto one line, as :func:`publishable`, also judged without
+    the markdown it still carries: "**password:** x", or a list's marks between words.
+
+    >>> publishable_line("merge `a_b` - then **ship**")
+    'merge `a_b` - then **ship**'
+    """
+    text = withhold_blocks(value)
+    return _note(text) or _note(_squeezed(text)) or publishable(text, limit=limit)
 
 
 #: A sentence's end inside a clip window: where a clip would rather stop.
