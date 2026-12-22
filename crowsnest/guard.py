@@ -2475,7 +2475,13 @@ def _since_claim(transcript: str | Path, *, said: float, asked: float) -> str | 
                 launched += 1
         if at > said + 1 and _brings_input(record):
             return "it was given input after it said it can be archived"
-        if at >= asked and "<task-notification" in _record_text(record):
+        if (
+            at >= asked
+            and _brings_input(record)
+            and "<task-notification" in _record_text(record)
+        ):
+            # The record that hands the notice over: its copy in the queue is the same
+            # one, and a tool's output or a reply may only quote the tag.
             reported += 1
     if not made:
         return "its claim was not made by its own turn (`crowsnest archivable`)"

@@ -254,7 +254,7 @@ def split_parts(text: str) -> list[str]:
 #: Anything else counts, which errs toward keeping a session.
 _READS = re.compile(
     r"\s*(?:\w+=\S*\s+)*(?:"
-    r"git(?:\s+(?:-[Cc]\s+[^\s-]\S*|--?\w[\w-]*(?:=\S+)?))*\s+(?:(?:show|log|diff|cat-file|ls-tree"
+    r"git(?:\s+(?:-[Cc]\s+[^\s-]\S*|(?!-[Cc]\s)--?\w[\w-]*(?:=\S+)?))*\s+(?:(?:show|log|diff|cat-file|ls-tree"
     r"|ls-files|rev-parse|rev-list|merge-base|blame|shortlog|describe|name-rev|grep"
     r"|status|for-each-ref|show-ref|cherry|range-diff|whatchanged)(?![\w-])"
     # listings that only print (#663): `git branch -a`, `git worktree list`, ...
@@ -278,32 +278,46 @@ _READS = re.compile(
 #: A simple command that records what is there and changes no file's content: ``git add``
 #: and ``git commit``, with no redirect.
 _RECORDS = re.compile(
-    r"\s*(?:\w+=\S*\s+)*git(?:\s+(?:-[Cc]\s+[^\s-]\S*|--?\w[\w-]*(?:=\S+)?))*\s+"
+    r"\s*(?:\w+=\S*\s+)*git(?:\s+(?:-[Cc]\s+[^\s-]\S*|(?!-[Cc]\s)--?\w[\w-]*(?:=\S+)?))*\s+"
     r"(?:add|commit)(?![\w-])(?![^>]*>)"
 )
 
 
-@functools.lru_cache(maxsize=2**14)
+#: Where a command holds another that runs first: ``$(...)``, a backquote, ``<(...)``.
+_SUBSTITUTES = re.compile(r"\$\(|`|[<>]\(")
+
+
 def writes(line: str, *, content: bool = False) -> bool:
     """Whether a shell command line may write files: :data:`WRITE_VERB` in a part of it
     that is not a read (:data:`_READS`), split either way, as in
     :attr:`OwnWork.acting_text`. A verb's name slips into reads: ``git merge-base A B``,
-    ``git log --grep merge``, ``git diff add.py``. ``content``: may it change what a file
-    *holds*, which ``git add`` and ``git commit`` do not.
+    ``git log --grep merge``, ``git diff add.py``. What a read substitutes is judged too.
+    ``content``: may it change what a file *holds*, which ``git add`` and ``git commit``
+    do not (a hook that rewrites files as it commits is not seen).
 
     >>> writes("git add a.py"), writes("git add a.py", content=True)
     (True, False)
     >>> writes("git diff main..fix-commit -- a.py"), writes("git log -1; git stash")
     (False, True)
+    >>> writes("cat $(python fix.py)")
+    True
     """
-    if not WRITE_VERB.search(line):
-        return False
+    # asked of every line; only the few that pass take a place in the cache
+    return bool(WRITE_VERB.search(line)) and _acts(line, content)
+
+
+@functools.lru_cache(maxsize=2**14)
+def _acts(line: str, content: bool) -> bool:
+    def acts(part: str) -> bool:
+        quiet = _QUIET.sub("", part)
+        return not _READS.match(quiet) and not (content and _RECORDS.match(quiet))
+
     for split in (split_parts, _PARTS.split):
         acting = [
-            part
+            piece
             for part in split(line)
-            if not _READS.match(_QUIET.sub("", part))
-            and not (content and _RECORDS.match(_QUIET.sub("", part)))
+            for piece in ([part] if acts(part) else _SUBSTITUTES.split(part)[1:])
+            if acts(piece)
         ]
         if WRITE_VERB.search(";".join(acting)):
             return True

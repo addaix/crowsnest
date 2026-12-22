@@ -265,6 +265,11 @@ def test_a_git_read_of_a_changed_file_keeps_nothing(repo, tmp_path):
         ('git log -- "x ; git add y', True),  # an unbalanced quote hides nothing
         ("git status", False),
         ("git log --oneline", False),
+        ("cat $(python fix.py)", True),
+        ("ls `sed -i s/a/b/ a.txt`", True),
+        ("git -C log/sub stash pop", True),
+        ("git -c status.showUntrackedFiles=no checkout main -- a.txt", True),
+        ("git -c core.pager=cat log --grep merge", False),
         ("git merge-base HEAD main", False),
         ("git log --grep merge -- a.txt", False),
         ("git diff main..fix-commit -- add.py", False),
@@ -274,6 +279,20 @@ def test_a_git_read_of_a_changed_file_keeps_nothing(repo, tmp_path):
 )
 def test_the_writing_verbs(line, writes):
     assert ownwork.writes(line) is writes
+
+
+@pytest.mark.parametrize(
+    "line, changes",
+    [
+        ("git add a.txt && git commit -m x", False),
+        ("git -c commit.gpgsign=false commit -m x a.txt", False),
+        ("git -c commit.gpgsign=false stash pop", True),
+        ('git commit -m "$(python fix.py)"', True),
+        ("git add a.txt && git checkout -- a.txt", True),
+    ],
+)
+def test_what_may_change_a_files_content(line, changes):
+    assert ownwork.writes(line, content=True) is changes
 
 
 @pytest.mark.parametrize(
