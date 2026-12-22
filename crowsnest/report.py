@@ -68,7 +68,8 @@ import json as _json
 import os
 import re
 import shlex
-from collections.abc import Mapping, MutableMapping, Sequence
+from collections import Counter
+from collections.abc import Callable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone, tzinfo
 from pathlib import Path
@@ -79,13 +80,12 @@ from openloops.dashboard import rail as _ol_rail
 from openloops.dashboard import register as _ol_register
 
 import crowsnest.attention as _attention
-import crowsnest.themes as _themes
 from crowsnest import said as _said
 from crowsnest.config import DFLT_STALE_AFTER, AttentionSettings
 from crowsnest.egress import Sanitizer as _Sanitizer
+from crowsnest.groupings import Place, placer, project_of
 from crowsnest.lineage import address as _address
 from crowsnest.lineage import open_command as _open_command
-from crowsnest.links import github_ref
 from crowsnest.links import label_for as _label_for
 from crowsnest.live import publishable as _publishable
 from crowsnest.registry import SHOWN, shown_status
@@ -163,11 +163,14 @@ _action_line: contextvars.ContextVar = contextvars.ContextVar(
     "crowsnest_report_action_line", default=None
 )
 
+#: The board's grouped views for one :func:`render_report` call: ``(key, label, place)``,
+#: each ``place`` a :func:`crowsnest.groupings.placer`.
+_groupings: contextvars.ContextVar = contextvars.ContextVar(
+    "crowsnest_report_groupings", default=()
+)
+
 #: What the person owes their sessions, for one :func:`render_report` call: openloops'
 #: owed envelope (:mod:`crowsnest.owed`), or ``None`` for a page without the register.
-_theme_of: contextvars.ContextVar = contextvars.ContextVar(
-    "crowsnest_report_theme_of", default=lambda row: _themes.Theme(_themes.UNTHEMED, 5)
-)
 _owed: contextvars.ContextVar = contextvars.ContextVar(
     "crowsnest_report_owed", default=None
 )
@@ -2088,16 +2091,20 @@ OVERVIEW_CSS = """
   overflow:hidden;font-family:var(--mono);font-size:.74rem}
 .view-switch label{padding:.3rem .7rem;cursor:pointer;color:var(--ink-soft)}
 .view-switch label+label{border-left:1px solid var(--rule)}
-.view--project,.view--theme{display:none}
-#board-by-project:checked~.view--session,#board-by-theme:checked~.view--session{display:none}
-#board-by-project:checked~.view--project,#board-by-theme:checked~.view--theme{display:block}
+.view--project,.view--theme,.view--starter{display:none}
+#board-by-project:checked~.view--session,#board-by-theme:checked~.view--session,
+#board-by-starter:checked~.view--session{display:none}
+#board-by-project:checked~.view--project,#board-by-theme:checked~.view--theme,
+#board-by-starter:checked~.view--starter{display:block}
 #board-by-session:checked~.view-switch label[for=board-by-session],
 #board-by-project:checked~.view-switch label[for=board-by-project],
-#board-by-theme:checked~.view-switch label[for=board-by-theme]{background:var(--ink);
+#board-by-theme:checked~.view-switch label[for=board-by-theme],
+#board-by-starter:checked~.view-switch label[for=board-by-starter]{background:var(--ink);
   color:var(--ground)}
 #board-by-session:focus-visible~.view-switch label[for=board-by-session],
 #board-by-project:focus-visible~.view-switch label[for=board-by-project],
-#board-by-theme:focus-visible~.view-switch label[for=board-by-theme]{outline:2px solid
+#board-by-theme:focus-visible~.view-switch label[for=board-by-theme],
+#board-by-starter:focus-visible~.view-switch label[for=board-by-starter]{outline:2px solid
   var(--accent);outline-offset:-2px}
 .view-group{margin-top:1rem}
 .view-head{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .6rem}
@@ -3594,31 +3601,9 @@ def _working_row(safe: _Sanitizer, row: Mapping[str, Any], clock: _Clock) -> str
     return _row(safe, row, clock, chip="busy", tone="flight", lines=lines)
 
 
-def _project(row: Mapping[str, Any]) -> tuple[str, str, bool]:
-    """``(key, name, is_folder)``: the repository behind the session's directory, else its
-    folder.
-
-    A session's ``project`` is the name of the directory it runs in, so sessions started
-    in a parent folder were grouped as ``proj`` or ``t``: directories, not work. The
-    ``origin`` of that directory names the work, and keying by ``owner/name`` puts two
-    accounts' sessions on one repository together. Without one, the folder stands, said
-    to be a folder.
-
-    >>> _project({'repo_url': 'https://github.com/o/mergeset', 'project': 'mergeset'})
-    ('o/mergeset', 'mergeset', False)
-    >>> _project({'repo_url': '', 'project': 'proj'})
-    ('folder:proj', 'proj', True)
-    """
-    _, owner, repo, _ = github_ref(str(row.get("repo_url") or ""))
-    if owner and repo:
-        return f"{owner}/{repo}", repo, False
-    folder = str(row.get("project") or "")
-    return f"folder:{folder}", folder or "(no project)", True
-
-
 def _project_label(safe: _Sanitizer, row: Mapping[str, Any]) -> str:
     """The project as a row names it: the repository, or its folder tagged as one."""
-    _, name, is_folder = _project(row)
+    _, name, is_folder = project_of(row)
     tag = ' <span class="folder-tag">folder</span>' if is_folder and name else ""
     return safe.text(name) + tag
 
@@ -3626,16 +3611,16 @@ def _project_label(safe: _Sanitizer, row: Mapping[str, Any]) -> str:
 def _by_project(
     rows: Sequence[Mapping[str, Any]],
 ) -> list[tuple[str, list[Mapping[str, Any]]]]:
-    """Rows grouped by :func:`_project`, repositories by name, folders after them."""
+    """Rows grouped by :func:`crowsnest.groupings.project_of`, repositories by name, folders after them."""
     groups: dict[tuple[bool, str, str], list[Mapping[str, Any]]] = {}
     for row in rows:
-        key, name, is_folder = _project(row)
+        key, name, is_folder = project_of(row)
         groups.setdefault((is_folder, name.casefold(), key), []).append(row)
     return [(_project_heading(found[0]), found) for _, found in sorted(groups.items())]
 
 
 def _project_heading(row: Mapping[str, Any]) -> str:
-    _, name, is_folder = _project(row)
+    _, name, is_folder = project_of(row)
     return f"{name} · no repository" if is_folder else name
 
 
@@ -4495,8 +4480,10 @@ def _board(safe: _Sanitizer, groups: Sequence[_Group], clock: _Clock) -> str:
 
     views = [
         ("session", "Session", _grids(safe, groups, clock)),
-        ("project", "Project", _headed(safe, groups, clock, _project_head)),
-        ("theme", "Theme", _headed(safe, groups, clock, _theme_head)),
+        *(
+            (key, label, _headed(safe, groups, clock, place))
+            for key, label, place in _groupings.get()
+        ),
     ]
     picks = "".join(
         f'<input type="radio" class="view-pick" name="board-view" id="board-by-{key}"'
@@ -4538,49 +4525,53 @@ def _grids(safe: _Sanitizer, groups: Sequence[_Group], clock: _Clock) -> str:
     return "".join(grids)
 
 
-#: A head of the Project or Theme view: ``(sort key, name, tag, tag's title)`` for a row.
-_Head = tuple[str, str, str, str]
+#: Where the *Started by* view puts the sessions no other started and that started none.
+_ON_THEIR_OWN = Place("", "On their own", "")
 
 
-def _project_head(row: Mapping[str, Any]) -> _Head:
-    key, name, is_folder = _project(row)
-    return (
-        key,
-        name,
-        "folder" if is_folder else "",
-        "no repository" if is_folder else "",
-    )
+def _grouped_views(
+    rows: Sequence[Mapping[str, Any]], *, lineage: Mapping[str, Any] | None, themes
+) -> list[tuple[str, str, Callable[[Mapping[str, Any]], Place]]]:
+    """The board's views under heads: what ``crowsnest groups`` says, by project, by theme
+    and, when a session of the page started another, by the one that started it."""
+    placers = {
+        by: placer(by, rows, lineage=lineage, themes=themes)
+        for by in ("project", "theme", "session")
+    }
+    views = [
+        ("project", "Project", placers["project"]),
+        ("theme", "Theme", placers["theme"]),
+    ]
+    sizes = Counter(placers["session"](row).key for row in rows)
+    if max(sizes.values(), default=0) > 1:
 
+        def starter(row: Mapping[str, Any]) -> Place:
+            place = placers["session"](row)
+            return place if sizes[place.key] > 1 else _ON_THEIR_OWN
 
-def _theme_head(row: Mapping[str, Any]) -> _Head:
-    theme = _theme_of.get()(row)
-    return (
-        theme.name,
-        theme.name,
-        theme.how,
-        f"rule {theme.rule}: {_themes.RULES[theme.rule]}",
-    )
+        views.append(("starter", "Started by", starter))
+    return views
 
 
 def _headed(
     safe: _Sanitizer,
     groups: Sequence[_Group],
     clock: _Clock,
-    head_of,
+    place: Callable[[Mapping[str, Any]], Place],
 ) -> str:
-    """The tiles under one head per project or theme, the heads with the most needing
-    the person first, then the freshest ask, then by name."""
-    heads: dict[str, list[tuple[_Head, Mapping[str, Any]]]] = {}
+    """The tiles under one head per group, the heads with the most needing the person
+    first, then the freshest ask, then by name; the sessions of no group last."""
+    heads: dict[str, list[tuple[Place, Mapping[str, Any]]]] = {}
     for g in groups:
         for row in g.rows:
-            head = head_of(row)
-            heads.setdefault(head[0], []).append((head, row))
+            head = place(row)
+            heads.setdefault(head.key, []).append((head, row))
 
     def sort_key(item):
-        _, members = item
+        key, members = item
         needing = [r for _, r in members if _group_of(r) == "needs_you"]
         fresh = max(((_when(r, clock) or (0.0,))[0] for r in needing), default=0.0)
-        return (-len(needing), -fresh, members[0][0][1].casefold())
+        return (not key, -len(needing), -fresh, members[0][0].name.casefold())
 
     out = []
     for _, members in sorted(heads.items(), key=sort_key):
@@ -4591,8 +4582,8 @@ def _headed(
             for g in sub
             if g.kind and g.rows
         )
-        tags = {h[2] for h, _ in members if h[2]}
-        titles = sorted({h[3] for h, _ in members if h[3]})
+        tags = {h.tag for h, _ in members if h.tag}
+        titles = sorted({h.why for h, _ in members if h.why})
         # One kind of head says its kind; a theme some rows were named into and others
         # inferred into says "inferred", with each rule in the title.
         word = next(iter(tags)) if len(tags) == 1 else "inferred"
@@ -4602,7 +4593,7 @@ def _headed(
             if tags
             else ""
         )
-        name = members[0][0][1]
+        name = members[0][0].name
         out.append(
             f'<div class="view-group"><p class="view-head"><b>{safe.text(name)}</b>'
             f' <span class="view-tally">{tally}</span>{tag}</p>'
@@ -5483,13 +5474,8 @@ def render_report(
     owed_token = _owed.set(owed)
     owed_check_token = _owed_check.set(bool(owed_check) and interactive)
     blocked_token = _blocked.set(blocked)
-    table = themes if isinstance(themes, _themes.Themes) else _themes.Themes.of(themes)
-    theme_token = _theme_of.set(
-        _themes.infer(
-            sessions,
-            themes=table,
-            parents=_themes.parents_of(roster.get("lineage")),
-        )
+    groupings_token = _groupings.set(
+        _grouped_views(sessions, lineage=roster.get("lineage"), themes=themes)
     )
     helper_token = _open_helper.set(open_helper or interactive)
     links_token = _links_shown.set(links)
@@ -5526,7 +5512,7 @@ def render_report(
         _owed.reset(owed_token)
         _owed_check.reset(owed_check_token)
         _blocked.reset(blocked_token)
-        _theme_of.reset(theme_token)
+        _groupings.reset(groupings_token)
         _open_helper.reset(helper_token)
         _links_shown.reset(links_token)
 

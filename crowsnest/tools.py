@@ -27,6 +27,7 @@ from typing import Any
 
 from openloops.tools import show as _openloops_digest
 
+from crowsnest import groupings
 from crowsnest.activity import RECENT_TOOLS, read_activity, read_turns
 from crowsnest.assistant import assistant_marker
 from crowsnest.config import (
@@ -38,7 +39,6 @@ from crowsnest.config import (
 )
 from crowsnest.lineage import from_records as _from_records
 from crowsnest.lineage import open_command as _open_command
-from crowsnest.links import github_ref
 from crowsnest.registry import (
     STATUSES,
     LiveSession,
@@ -2842,7 +2842,7 @@ def questions(
 
 
 #: What ``groups`` can group by.
-GROUPINGS = ("theme", "project", "session")
+GROUPINGS = groupings.KINDS
 
 
 def groups(
@@ -2864,12 +2864,11 @@ def groups(
     each session under the live session that started it, or its starter's starter, as
     far up the spawn lineage as a live one goes (#108).
     """
-    from crowsnest import themes as _themes
-
-    if by not in GROUPINGS:
+    if by not in GROUPINGS:  # before the roster is read
         raise ValueError(f"by must be one of {', '.join(GROUPINGS)}, not {by!r}")
     rows = roster(home=home, all_homes=all_homes, config=config)["sessions"]
-    if by in ("theme", "session"):
+    graph = None
+    if by != "project":
         graph = lineage(
             home=home,
             all_homes=all_homes,
@@ -2878,37 +2877,18 @@ def groups(
             sessions_read=rows,
             sources=[lambda: _from_records(lineage_path=lineage_path)],
         )
-    if by == "session":
-        root_of = _live_roots(rows, _themes.parents_of(graph))
-
-        def place(row):
-            return root_of[str(row.get("session_id") or "")], 0
-    elif by == "theme":
-        table = theme_table(path=config) if themes is None else themes
-        theme_of = _themes.infer(
-            rows,
-            themes=_themes.Themes.of(table),
-            parents=_themes.parents_of(graph),
-        )
-
-        def place(row):
-            found = theme_of(row)
-            return found.name, found.rule
-    else:
-
-        def place(row):
-            _, owner, repo, _ = github_ref(str(row.get("repo_url") or ""))
-            return (
-                (f"{owner}/{repo}", 0) if repo else (f"{row.get('project')} (folder)", 0)
-            )
+    if by == "theme" and themes is None:
+        themes = theme_table(path=config)
+    place = groupings.placer(by, rows, lineage=graph, themes=themes)
 
     found: dict[str, dict] = {}
     for row in rows:
-        name, rule = place(row)
-        group = found.setdefault(name, {"name": name, "rules": set(), "sessions": []})
-        group["rules"].add(rule)
-        label = str(row.get("label") or "")
-        group["sessions"].append(f"{label}@{row['home']}" if row.get("home") else label)
+        at = place(row)
+        group = found.setdefault(
+            at.full, {"name": at.full, "rules": set(), "sessions": []}
+        )
+        group["rules"].add(at.rule)
+        group["sessions"].append(groupings.tag_of(row))
     out = []
     for group in sorted(found.values(), key=lambda g: (-len(g["sessions"]), g["name"])):
         rules = sorted(group.pop("rules") - {0})
@@ -2925,26 +2905,6 @@ def groups(
         "groups": out,
         "counts": {"groups": len(out), "sessions": len(rows)},
     }
-
-
-def _live_roots(rows, parents: Mapping[str, str]) -> dict[str, str]:
-    """Each row's session id to the tag of its furthest live ancestor (itself, if none)."""
-    tags = {
-        str(r.get("session_id") or ""): (
-            f"{r.get('label')}@{r['home']}"
-            if r.get("home")
-            else str(r.get("label") or "")
-        )
-        for r in rows
-    }
-    roots = {}
-    for sid in tags:
-        root, seen = sid, {sid}
-        while (up := parents.get(root)) in tags and up not in seen:
-            root = up
-            seen.add(up)
-        roots[sid] = tags[root]
-    return roots
 
 
 def synopsis(
