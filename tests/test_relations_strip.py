@@ -349,6 +349,15 @@ def test_closing_the_details_keeps_what_was_chosen_beside_them(
     assert ("only=" in page.evaluate("location.hash")) == bool(after)
 
 
+def test_an_address_followed_beside_the_details_brings_its_own_choice(opened):
+    page = opened("#lens=map&only=quiet", width=1280, height=760)
+    page.evaluate(TAP, "session:s0")
+    expect(page.locator("#sheet")).to_be_visible()
+    page.evaluate("location.hash = '#lens=map&view=places'")
+    expect(page.locator("#sheet")).to_be_hidden()
+    assert chosen(page) == []
+
+
 def test_a_filter_cleared_on_the_opened_map_stays_cleared_on_back(opened):
     """Also from a node's details over it: two panes, closed one after the other."""
     page = opened("#lens=map")
