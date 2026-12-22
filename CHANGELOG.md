@@ -2,6 +2,22 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.425] - 2026-12-22
+
+- One refresh loop for the report's generated texts ([#756](https://github.com/addaix/crowsnest/pull/756))
+
+## [0.0.424] - 2026-12-22
+
+- relations: the repositories a session changes besides its own ([#755](https://github.com/addaix/crowsnest/pull/755))
+
+## [0.0.423] - 2026-12-22
+
+- schedule: ls names the session a run started; --close-finished closes the archivable ones first ([#752](https://github.com/addaix/crowsnest/pull/752))
+
+## [0.0.422] - 2026-12-22
+
+- cards: the issue's trusted comments reach the card ([#383](https://github.com/addaix/crowsnest/issues/383)) ([#754](https://github.com/addaix/crowsnest/pull/754))
+
 ## [0.0.421] - 2026-12-22
 
 - lineage: a session name holds no line break; why the rule is written out here ([#690](https://github.com/addaix/crowsnest/issues/690)) ([#753](https://github.com/addaix/crowsnest/pull/753))

@@ -2889,6 +2889,7 @@ def spawn(
     strict: bool = False,
     scheduled: bool = False,
     max_live: int = 0,
+    close_finished: bool = False,
     reports_to: str = "",
     for_app: str = "",
     owner_asked: str = "",
@@ -2976,6 +2977,7 @@ def spawn(
     session is named `NAME-YYYYMMDD-HHMM`, and nothing starts (exit 79, `skipped: ...`)
     while an earlier run of NAME in that account is still at work or waiting, or while
     two runs of it are open at all (`--max-live N` raises that, as the schedule says).
+    `--close-finished` first closes the earlier runs that can be archived.
 
     On a machine that serves apps (`[guard] serves_apps = true`), a new session is
     refused unless it says why it runs there: `--for-app "<what it services>"` (open
@@ -3011,6 +3013,8 @@ def spawn(
             )
     roomy = None if (resume or scheduled) else _box_with_room(cwd=cwd)
 
+    if close_finished and not scheduled:
+        raise ValueError("--close-finished closes a schedule's earlier runs: --scheduled")
     if scheduled:
         from crowsnest import schedule as _schedule
         from crowsnest.account import account_home
@@ -3021,8 +3025,21 @@ def spawn(
         # One home for the check and the spawn: the check must read where it starts.
         where = account_home(home=home, profile=profile)
         home, profile = (str(where) if where is not None else None), ""
-        why = _schedule.blocked(
-            name, tools.sessions(home=home), max_live=max_live or _schedule.MAX_LIVE
+        live = tools.sessions(home=home)
+        # one at work blocks the run whatever is closed: known before anything is
+        why = _schedule.blocked(name, live, max_live=len(live) + 1)
+        if close_finished and not why:
+            try:
+                _schedule.close_finished(
+                    name,
+                    live,
+                    close=lambda ids: tools.close(ids, archivable=True, home=home),
+                )
+            except Exception as exc:  # noqa: BLE001 -- tidying never costs the run
+                print(f"could not close finished runs: {exc}")
+            live = tools.sessions(home=home)  # closing takes a while: who is there now
+        why = why or _schedule.blocked(
+            name, live, max_live=max_live or _schedule.MAX_LIVE
         )
         if why:
             print(f"skipped: {why}")
@@ -4401,9 +4418,15 @@ def open(session: str, *, home: str | None = None, all_homes: bool = False) -> s
 
 # `--profile` collides with `--prompt` on `p`, and the parser drops the short flag from
 # both rather than guess. `--prompt` is the flag this verb exists for, so it keeps `-p`
-# and `--profile` gets no short form. `_cw` is the parser's documented function-attribute
-# tier, a plain dict so declaring this costs no import.
-spawn._cw = {"params": {"prompt": {"flags": ["-p", "--prompt"]}}}
+# and `--profile` gets no short form; `--cwd` keeps `-c` beside `--close-finished`. `_cw`
+# is the parser's documented function-attribute tier, a plain dict so declaring this costs
+# no import.
+spawn._cw = {
+    "params": {
+        "prompt": {"flags": ["-p", "--prompt"]},
+        "cwd": {"flags": ["-c", "--cwd"]},
+    }
+}
 
 # `--unread` collides with `--unanswered` on `u`; `-u` was `--unanswered`'s first, and
 # callers (the hatchway profiles) pass it, so it keeps it and `--unread` has none.
@@ -4681,6 +4704,7 @@ def schedule_add(
     permission_mode: str | None = None,
     confirmed_by: str = "",
     max_live: int = 0,
+    close_finished: bool = False,
     for_app: str = "",
     owner_asked: str = "",
     replace: bool = False,
@@ -4696,7 +4720,9 @@ def schedule_add(
     `spawn` would pick here). `--model` defaults as `spawn`'s does. The prompt is
     `--prompt`, `--prompt-file`, or stdin. A schedule starts an agent unattended:
     `--confirmed-by WHO` says who asked for it (`-d` first to read the echo line).
-    `--max-live N` lets N runs be open at once (default 2).
+    `--max-live N` lets N runs be open at once (default 2). `--close-finished` has each
+    run first close the earlier ones that said they can be archived, when the checks of
+    `crowsnest close --archivable` agree.
     On a machine that serves apps, `--for-app` or `--owner-asked` says why its runs
     belong there, as for `spawn`; without one, `add` refuses.
     `crowsnest schedule ls` lists them.
@@ -4721,6 +4747,7 @@ def schedule_add(
         permission_mode=permission_mode,
         confirmed_by=confirmed_by,
         max_live=max_live,
+        close_finished=close_finished,
         for_app=for_app,
         owner_asked=owner_asked,
         replace=replace,
@@ -4802,6 +4829,7 @@ def schedule_ls(*, json: bool = False) -> str:
         return "no scheduled sessions"
     return "\n".join(
         f"{r['name']}  ({r['when']}; next {r['next']}); last {r['last_status'] or 'never'}"
+        + (f" ({r['last_session']['label']})" if r["last_session"] else "")
         + (
             "; open: "
             + ", ".join(
