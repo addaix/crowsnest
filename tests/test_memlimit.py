@@ -141,9 +141,11 @@ def test_a_fresh_restart_with_a_callers_spawner_is_given_no_limit(tmp_path, monk
     monkeypatch.setattr(guard, "last_session", lambda name, home=None: last)
     monkeypatch.setattr(spawn_module, "recorded_memory_max", lambda *a, **k: GB)
     monkeypatch.setattr(
-        tools,
-        "_spawn_session",
-        lambda name, **kw: seen.update(kw) or {"pid": 0, "session_id": ""},
+        spawn_module,
+        "spawn",
+        lambda name, **kw: (
+            seen.update(kw) or {"pid": 0, "session_id": "", "how": "a stub"}
+        ),
     )
     for spawner in (None, lambda argv, **kw: None):
         seen.clear()
