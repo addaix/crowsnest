@@ -65,6 +65,7 @@
    eventlog
    find
    gatehost
+   generated
    ghclaims
    gists
    guard
