@@ -440,6 +440,7 @@ class FakeStore:
         self.docs: dict[str, dict] = {}
         self.status = 200
         self.puts: list[tuple[str, dict]] = []
+        self.meanwhile = []  # what another page does just before each write lands
 
     def handle(self, route):
         request = route.request
@@ -450,7 +451,16 @@ class FakeStore:
         if self.status != 200:
             return route.fulfill(status=self.status, body="")
         item = found.group(1)
+        version = json.dumps(self.docs.get(item), sort_keys=True).encode().hex()
         if request.method == "PUT":
+            if self.meanwhile:
+                self.meanwhile.pop(0)(self.docs, item)
+                version = json.dumps(self.docs.get(item), sort_keys=True).encode().hex()
+            wanted = request.headers.get("if-match")
+            if (wanted and wanted != f'"{version}"') or (
+                request.headers.get("if-none-match") and item in self.docs
+            ):
+                return route.fulfill(status=412, body="")
             self.docs[item] = json.loads(request.post_data or "{}")
             self.puts.append((item, self.docs[item]))
             return route.fulfill(
@@ -459,7 +469,8 @@ class FakeStore:
         if item not in self.docs:
             return route.fulfill(status=404, body="")
         body = json.dumps({"id": item, "data": self.docs[item]})
-        return route.fulfill(status=200, content_type="application/json", body=body)
+        headers = {"content-type": "application/json", "x-doc-version": version}
+        return route.fulfill(status=200, headers=headers, body=body)
 
 
 #: Run before the page's own script: record what it would open or copy instead of doing it.
@@ -1026,6 +1037,24 @@ def test_a_label_that_could_not_be_sent_is_said_and_can_be_sent_again(served):
     drag(page, row(page, 2), by=-330)
     expect(notice).to_contain_text("you are signed out")
     expect(notice.get_by_role("button", name="Sign in")).to_be_visible()
+
+
+def test_a_label_never_undoes_what_another_page_wrote_in_the_same_moment(served):
+    """#625: the document changes between this page's read and its write."""
+    served.store.docs[ITEM[1]] = record(ITEM[1])
+
+    def done_elsewhere(docs, item):
+        docs[item] = {**docs[item], "state": "done", "updated_at": T2}
+
+    served.store.meanwhile.append(done_elsewhere)
+    page = served()
+    drag(page, row(page, 1), by=-330)
+    wrote(page, served.store, 1, ["archive"])
+    assert served.store.docs[ITEM[1]]["state"] == "done"
+    # a store with no room says so, rather than that it cannot be reached
+    served.store.status = 507
+    drag(page, row(page, 2), by=-330)
+    expect(page.locator("#inbox .unsent")).to_contain_text("the record is full")
 
 
 def test_a_label_set_here_is_the_later_act_whatever_another_clock_stamped(served):

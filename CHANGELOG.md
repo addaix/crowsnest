@@ -2,6 +2,14 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.418] - 2026-12-22
+
+- Relations page: an ask can be read whole; two pages no longer write over each other's marks ([#747](https://github.com/addaix/crowsnest/pull/747))
+
+## [0.0.417] - 2026-12-22
+
+- standing, schedule: jobs run the crowsnest that stays; say when nobody would hear of failures ([#748](https://github.com/addaix/crowsnest/pull/748))
+
 ## [0.0.416] - 2026-12-22
 
 - lander: a timed-out call's helpers get the rest of the grace ([#744](https://github.com/addaix/crowsnest/pull/744))

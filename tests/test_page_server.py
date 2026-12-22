@@ -102,6 +102,44 @@ def test_collection_cap_and_limits_are_keywords(root):
     )
 
 
+def _put(client, item, data, **headers):
+    names = {k.replace("_", "-"): v for k, v in headers.items()}
+    return client.put(f"/docs/attention/{item}", json=data, headers=names).status_code
+
+
+def test_a_write_over_a_document_that_changed_is_refused(client, root):
+    """#625: two pages that read the same document cannot write over each other."""
+    assert _put(client, "k", {"n": 0}, if_none_match="*") == 200
+    assert _put(client, "k", {"n": 9}, if_none_match="*") == 412  # it is there by now
+    read = client.get("/docs/attention/k").headers["x-doc-version"]
+    assert _put(client, "k", {"n": 1}, if_match=f'"{read}"') == 200
+    assert _put(client, "k", {"n": 2}, if_match=f'"{read}"') == 412
+    assert client.get("/docs/attention/k").json()["data"] == {"n": 1}
+    assert _put(client, "gone", {"n": 1}, if_match=f'"{read}"') == 412
+    assert _put(client, "k", {"n": 3}) == 200  # a page made before this asks for nothing
+    (root / "db" / "attention" / "k.json").write_text("not json")
+    assert client.get("/docs/attention/k").status_code == 404
+    assert _put(client, "k", {"n": 4}, if_none_match="*") == 200  # unreadable is none
+
+
+def test_a_full_store_makes_room_from_documents_that_hold_nothing(root):
+    client = TestClient(mk_app(root=root, max_docs_per_collection=3))
+
+    def labels(ids, at, **more):
+        ext = {"labels": {"ids": ids, "at": at}}
+        return {"id": "x", "updated_at": "1970-01-01T00:00:00.000Z", "ext": ext, **more}
+
+    old, now = "2020-01-01T00:00:00.000Z", "2999-01-01T00:00:00.000Z"
+    assert _put(client, "emptied", labels([], old)) == 200
+    assert _put(client, "just-emptied", labels([], now)) == 200
+    assert _put(client, "labelled", labels(["saved"], old)) == 200
+    assert _put(client, "new", {"state": "done"}) == 200  # took the place of `emptied`
+    left = {d["id"] for d in client.get("/docs/attention").json()["docs"]}
+    assert left == {"just-emptied", "labelled", "new"}
+    assert _put(client, "another", {"state": "done"}) == 507
+    assert _put(client, "new", {"state": "active"}) == 200  # one already there still fits
+
+
 def test_session_pages_carry_strict_headers_on_every_answer(client, root):
     (root / "sessions" / "link.html").symlink_to(root / "index.html")
     ok = client.get("/sessions/abc-1.html")

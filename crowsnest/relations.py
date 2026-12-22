@@ -99,6 +99,7 @@ is asked about every node, and what it answers stands.
 from __future__ import annotations
 
 import math
+import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -107,7 +108,7 @@ from typing import Any
 
 from crowsnest.lineage import address
 from crowsnest.links import github_ref
-from crowsnest.live import publishable
+from crowsnest.live import publishable, publishable_line, publishable_lines
 
 __all__ = [
     "CONFIDENCES",
@@ -193,6 +194,9 @@ OWNER_ID = "owner:me"
 #: How much of a session's ask a node carries: a line, as the roster clips it.
 ASK_LIMIT = 200
 
+#: How much of the whole ask a node carries beside its line: enough for a list of requests.
+WHOLE_ASK_LIMIT = 2000
+
 #: How many paths a derived link lists under ``via`` before it only counts them.
 VIA_LIMIT = 3
 
@@ -273,6 +277,46 @@ def link(
 def _text(value, *, limit: int | None = None) -> str:
     """``value`` as text the page may show: through the page's sanitiser, always."""
     return publishable(str(value or ""), limit=limit) if value not in (None, "") else ""
+
+
+#: What a line cut out of a longer one opens with: the tail of a bracket ("the
+#: committee) - go"), or a mark that joins it to what came before ("/ the", ", and").
+_CUT_BRACKET = re.compile(r"^[^()\[\]\n]{0,80}[)\]][\s:;,.\u2013\u2014-]*(?=\S)")
+_JOINED = re.compile(r"^(?:[/,;:.)\]|&+=\u2013\u2014-]+\s+)+(?=\S)")
+
+#: The only tail of a bracket that is cut away: a thing named in a few words ("the
+#: committee)"). Anything else may turn the rest around: "if the tests pass) merge it".
+_NAMED = re.compile(
+    r"\W*(?:the|an?|this|that|my|our|your|its|their)\s+[^\W\d]+[)\]]", re.IGNORECASE
+)
+
+
+def _from_its_start(text: str) -> str:
+    """An ask's line from where a sentence starts, when it was cut out of a longer one
+    (#256). A list mark, a quote or an opening bracket is a start and stays.
+
+    >>> _from_its_start("/ the committee) - go or no-go for step 1")
+    'go or no-go for step 1'
+    >>> _from_its_start(", and merge the second one"), _from_its_start("(1) merge it")
+    ('and merge the second one', '(1) merge it')
+    >>> _from_its_start("1) merge it"), _from_its_start("- attach the GIF")
+    ('1) merge it', 'attach the GIF')
+    >>> _from_its_start("attach the GIF (the small one)"), _from_its_start("... )")
+    ('attach the GIF (the small one)', '... )')
+    >>> _from_its_start("/ do not run 1) the drop, 2) the purge")
+    'do not run 1) the drop, 2) the purge'
+    >>> _from_its_start("/ do not merge the big one) delete the store after")
+    'do not merge the big one) delete the store after'
+    >>> _from_its_start("/ if the tests pass) merge it")
+    'if the tests pass) merge it'
+    """
+    line = _JOINED.sub("", text)
+    if line == text:
+        return text  # nothing joins it to an earlier text: it starts where it starts
+    cut = _CUT_BRACKET.match(line)
+    if cut and re.search(r"[^\s-]", text[: -len(line)]) and _NAMED.match(cut[0]):
+        line = line[cut.end() :]
+    return line if re.search(r"\w", line) else text
 
 
 def _web(value) -> str:
@@ -422,14 +466,18 @@ def from_verdicts(rows: Sequence[Mapping]) -> Iterator[Element]:
             continue
         sid = _session_id_of(row)
         group, why = _text(group), _text(verdict.get("why"))
-        ask = _text(verdict.get("reason"), limit=ASK_LIMIT)
         needs = group == "needs_you"
+        reason = str(verdict.get("reason") or "")
+        if needs:  # cleaned before it is cut: a cut can hide what makes a secret one
+            reason = _from_its_start(publishable_line(reason))
+        ask = _text(reason, limit=ASK_LIMIT)
         yield node(
             "session",
             sid.split(":", 1)[1],
             group=group,
             why=why,
             ask=ask if needs else "",
+            whole=_whole_ask(verdict, line=ask) if needs else "",
             state=ask if not needs else "",
         )
         if not needs:
@@ -445,6 +493,40 @@ def from_verdicts(rows: Sequence[Mapping]) -> Iterator[Element]:
             at=_text(verdict.get("said_at")),
             why=why,
         )
+
+
+def _whole_ask(verdict: Mapping, *, line: str) -> str:
+    """Everything a verdict asks, its line breaks kept, ``""`` when ``line`` says it all.
+
+    >>> _whole_ask({"asks": [{"text": "Two things:\\n- one\\n- two"}]}, line="Two things:")
+    'Two things:\\n- one\\n- two'
+    >>> _whole_ask({"asks": [{"text": "run it"}]}, line="run it")
+    ''
+    """
+    asks = [str(a.get("text") or "").strip() for a in verdict.get("asks") or ()]
+    text = "\n\n".join(a for a in asks if a) or str(verdict.get("reason") or "")
+    whole = publishable_lines(text, WHOLE_ASK_LIMIT).strip()
+    return "" if " ".join(whole.split()) == " ".join(line.split()) else whole
+
+
+def from_action_lines(line_of: Callable[[Mapping], str]) -> Reader:
+    """A reader of the generated "what you must do" lines (:mod:`crowsnest.actions`), for
+    the sessions that need their person: ``line_of(row)`` is one, or ``""``.
+
+    >>> row = {'session_id': 'a1', 'label': 'p', 'verdict': {'group': 'needs_you'}}
+    >>> [n['data'] for n in from_action_lines(lambda row: 'Approve the plan.')([row])]
+    [{'action': 'Approve the plan.'}]
+    """
+
+    def read(rows: Sequence[Mapping]) -> Iterator[Element]:
+        for row in rows:
+            if (row.get("verdict") or {}).get("group") != "needs_you":
+                continue
+            line = _text(line_of(row), limit=ASK_LIMIT)
+            if line:
+                yield node("session", _session_id_of(row).split(":", 1)[1], action=line)
+
+    return read
 
 
 def from_lineage(graph: Mapping) -> Reader:
