@@ -2046,13 +2046,16 @@ def _failure_of(analysis, conflict) -> str:
 
 #: What :func:`without_folders` looks at: the URLs, ``git@`` addresses, web routes and
 #: closing tags it leaves alone, then a quoted absolute path (spaces and all) and any
-#: other of two parts or more, a compiler's ``-I/...`` and one reached by ``../`` among
-#: them. Another relative path is neither.
+#: other of two parts or more, a one-letter option's (``-I/...``), an editor's
+#: ``vscode://file/...`` and one reached by ``../`` among them. Another relative path is
+#: neither.
 _LOCAL_PATH = re.compile(
-    r"(?P<kept>(?<![\w+.-])(?!file:)[A-Za-z][\w+.-]*://[^\s'\"`<>]*|\bgit@[\w.-]+:[^\s'\"`]*"
+    r"(?P<kept>(?<![\w+.-])(?!file:|(?!https?:)[\w+.-]{1,30}://file/)[A-Za-z][\w+.-]*://"
+    r"[^\s'\"`<>]*|\bgit@[\w.-]+:[^\s'\"`]*"
     r"|\b(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) /\S*|</\w+>)"
     r"|(?<=['\"`])(?:file://)?(?:…|~|[A-Za-z]:|\\)?[/\\][^'\"`\n]*[/\\][^'\"`\n]*(?=['\"`])"
-    r"|(?:(?:file://|(?<![\w/\\.~-])|(?<=\s-[ILF]))(?:…|~|[A-Za-z]:|\\)?/"
+    r"|(?:(?:file://|(?!https?:)[A-Za-z][\w+.-]{0,30}://file(?=/)|(?<![\w/\\.~-])"
+    r"|(?<=\s-[A-Za-z]))(?:…|~|[A-Za-z]:|\\)?/"
     r"|(?<![\w/.])(?:\.\./)+|(?<!\w)(?:[A-Za-z]:|\\)\\)"
     r"[^\s/\\'\"`:(),]+(?:[/\\][^\s/\\'\"`:(),]+)+[/\\]?"
 )

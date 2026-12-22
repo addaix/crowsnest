@@ -4981,10 +4981,18 @@ def keep(
         return {**doc, "action": "off" if off else "reset" if reset else "on"}
     from crowsnest.config import KeepSettings, keep_settings
 
+    def push(title: str, body: str) -> bool:
+        try:
+            url = guard_settings(path=config).notify
+        except ValueError:
+            return False
+        return guard.notify(url, title, body, priority="high")
+
     try:
         said = keep_settings(name, path=config)
-    except ValueError:
+    except ValueError as exc:
         if not cwd:
+            _keep.cannot(name, str(exc), notify=notify or push, store=store)
             raise
         said = KeepSettings()  # a mistake in the file never stops a keeper told enough
     cwd = os.path.expanduser(cwd or said.cwd)
@@ -5001,10 +5009,14 @@ def keep(
     if restart is None and not cwd:
         # A fresh start (nothing to resume) in the home folder, with no brief, would be a
         # blank session under the kept name, which the keeper then reports as running.
-        raise ValueError(
+        why = (
             "keep needs cwd: the folder a fresh start of it would run in (--cwd, or cwd "
             f"in [keep.{name}] in the config file)"
         )
+        if said != KeepSettings() or name in store:
+            # a session meant to be kept, not a name mistyped in a shell
+            _keep.cannot(name, why, notify=notify or push, store=store)
+        raise ValueError(why)
     if login is None and restart is None:
         from crowsnest.login import login_status
 
@@ -5020,13 +5032,6 @@ def keep(
             if s.name == n:
                 return s
         return None
-
-    def push(title: str, body: str) -> bool:
-        try:
-            url = guard_settings(path=config).notify
-        except ValueError:
-            return False
-        return guard.notify(url, title, body, priority="high")
 
     from crowsnest.locks import held
 

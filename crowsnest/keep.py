@@ -58,6 +58,7 @@ __all__ = [
     "DFLT_STALE_PANE_S",
     "SAY_EVERY_S",
     "STATES",
+    "cannot",
     "dflt_store",
     "down",
     "keep_dir",
@@ -201,6 +202,7 @@ def tick(
     except KeyError:
         doc = {}
     doc.update(v=VERSION, name=name, checked_at=stamp)
+    doc.pop("cannot", None)  # its settings can be read again
 
     def done(action: str) -> dict:
         said = doc.get("said") if isinstance(doc.get("said"), dict) else {}
@@ -381,6 +383,31 @@ def switch(
         doc["off_since"] = stamp
     store[name] = doc
     return doc
+
+
+def cannot(
+    name: str,
+    why: str,
+    *,
+    notify: Callable[[str, str], Any],
+    store: MutableMapping[str, dict] | None = None,
+) -> None:
+    """Say once that ``name`` is not kept because of a mistake in its settings (#743): a
+    scheduler's error line is read by no one. Another mistake is said again, and so is
+    the same one after a tick that worked; a push that did not go out is tried again."""
+    if not NAME.match(name or ""):
+        return
+    store = dflt_store() if store is None else store
+    doc = dict(store.get(name) or {"v": VERSION, "name": name})
+    why = _one_line(why)
+    if doc.get("state") == "off" or doc.get("cannot") == why:
+        return
+    told = notify(
+        f"{name} is not being kept",
+        f"The keeper cannot run for {name}, so a stop of it would not be noticed: {why}",
+    )
+    if told is not False:
+        store[name] = {**doc, "cannot": why}
 
 
 def reset(

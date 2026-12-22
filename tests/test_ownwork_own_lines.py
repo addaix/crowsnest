@@ -4,6 +4,8 @@ are not among the dirt (#641)."""
 
 from __future__ import annotations
 
+import pytest
+
 from tests.test_ownwork import _found, _git, _tool, _work, git_env, repo  # noqa: F401
 
 
@@ -183,6 +185,23 @@ def test_two_files_whose_names_differ_in_case_stay_two(tmp_path):
     assert not work.wrote(str(tmp_path / "Foo.py"), root=str(tmp_path))
     (tmp_path / "Foo.py").unlink()  # deleted: which one it was cannot be told
     assert work.wrote(str(tmp_path / "Foo.py"), root=str(tmp_path))
+
+
+@pytest.mark.parametrize("shown, typed", [("Src", "src"), ("caf\u00e9", "cafe\u0301")])
+def test_a_folder_written_in_under_another_spelling_is_its_own(tmp_path, shown, typed):
+    """git reports an untracked folder whole, spelled as the disk keeps it (#743)."""
+    from crowsnest.ownwork import OwnWork
+
+    (tmp_path / shown).mkdir()
+    (tmp_path / shown / "a.py").write_text("x\n")
+    work = OwnWork(written=frozenset({str(tmp_path / typed / "a.py")}))
+    if not (tmp_path / typed).exists():  # this disk tells them apart: two folders
+        assert not work.wrote(str(tmp_path / shown), root=str(tmp_path))
+        try:  # one folder of two names, as a disk that ignores the spelling has it
+            (tmp_path / typed).symlink_to(tmp_path / shown, target_is_directory=True)
+        except OSError:
+            pytest.skip("no symbolic links here")
+    assert work.wrote(str(tmp_path / shown), root=str(tmp_path))
 
 
 def test_head_is_made_bare_once_for_every_session(repo, tmp_path, monkeypatch):

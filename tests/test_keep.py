@@ -579,3 +579,47 @@ def test_quiet_prints_only_news(monkeypatch, capsys):
     assert said("--quiet") == "" and "alive" in said()
     out |= {"action": "no_login", "news": True, "no_login": "log in"}
     assert "log in" in said("--quiet")
+
+
+def test_a_mistake_in_its_settings_is_pushed_once(tmp_path):
+    """A scheduler's error line is read by no one (#743)."""
+    cfg, store, said = tmp_path / "config.toml", keep.dflt_store(tmp_path / "keep"), []
+    went = [False, True, True, True]
+    given = {
+        "config": cfg,
+        "store": store,
+        "notify": lambda title, body: said.append(body) or went.pop(0),
+        "live": lambda n: type("S", (), {"pid": 3}),
+    }
+
+    def keep_it(text):
+        cfg.write_text(text)
+        with pytest.raises(ValueError, match="keep"):
+            tools.keep("lookout", **given)
+
+    keep_it("[keep.lookout]\nfolder = 'x'\n")  # the push fails, so it is said again
+    keep_it("[keep.lookout]\nfolder = 'x'\n")
+    keep_it("[keep.lookout]\nfolder = 'x'\n")
+    assert len(said) == 2 and "has no folder" in said[-1]
+    keep_it("[keep.lookout]\nmodel = 'sonnet'\n")  # another mistake
+    assert len(said) == 3 and "needs cwd" in said[-1]
+    cfg.write_text(f"[keep.lookout]\ncwd = '{tmp_path}'\n")
+    assert tools.keep("lookout", **given)["action"] == "alive"
+    assert "cannot" not in store["lookout"]
+    keep_it("")  # its table is gone, and it was being kept
+    assert len(said) == 4
+
+
+def test_a_name_no_one_keeps_or_that_is_off_pushes_nothing(tmp_path):
+    store = keep.dflt_store(tmp_path / "keep")
+    given = {
+        "config": tmp_path / "none.toml",
+        "store": store,
+        "notify": lambda title, body: pytest.fail(body),
+    }
+    with pytest.raises(ValueError, match="cwd"):
+        tools.keep("mistyped", **given)
+    assert "mistyped" not in store
+    tools.keep("closed", off=True, **given)
+    with pytest.raises(ValueError, match="cwd"):
+        tools.keep("closed", **given)
