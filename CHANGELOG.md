@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.406] - 2026-12-22
+
+- reaper: a session's commands are read once, and a shared checkout is scanned once ([#735](https://github.com/addaix/crowsnest/pull/735))
+
 ## [0.0.405] - 2026-12-22
 
 - lander: a gate that fails because the machine did is no verdict on the code ([#736](https://github.com/addaix/crowsnest/pull/736))
