@@ -229,7 +229,7 @@ crowsnest relations --json             # the whole document
 crowsnest relations --page map.html    # one self-contained page: an inbox, a map, a board
 ```
 
-The document is a typed graph in the plain nodes-and-links shape. **Nodes**: you, each session, its machine, its folder, the folder's repository, and the issues, pull requests and pages its words refer to. **Links** are read from what is already recorded: who waits on you (triage), who started whom (the spawn record), who messaged whom and what you asked of a session (the event log), where each session works, what it mentions. Every link says how it is known: `recorded`, `observed`, or `inferred`.
+The document is a typed graph in the plain nodes-and-links shape. **Nodes**: you, each session, its machine, its folder, the folder's repository, and the issues, pull requests and pages its words refer to. **Links** are read from what is already recorded: who waits on you (triage), who started whom (the spawn record), who messaged whom (the event log for `crowsnest tell`, the two transcripts for Claude Code's own `SendMessage`) and what you asked of a session (the event log), where each session works, what it mentions. Every link says how it is known: `recorded`, `observed`, or `inferred`.
 
 **Rules derive the relations nobody recorded**, and a rule is data: a path of link types to walk. *Works in*, then *in repository*, is *works on*; *works on*, then *works on* backwards, is *shares a repository with*; *started* walked more than once is *descends from*. A derived link lists the nodes it went through, so you can ask why it is there. A node shared by more than a dozen others is reported as a hub rather than expanded into pairs.
 
