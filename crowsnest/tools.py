@@ -4435,7 +4435,10 @@ def after_close(
     named = {k: seams[k] for k in ("ledger_of", "repo_of") if k in seams}
     store = refstate.dflt_store() if ref_store is None else ref_store
     refreshed = refstate.refresh(
-        afterclose.repos_named(listed(), **named), store=store, fetch=fetch
+        afterclose.repos_named(listed(), **named),
+        store=store,
+        fetch=fetch,
+        wait_after_failure=True,
     )
     seams.setdefault("ref_state", lambda url: refstate.state_of(url, store=store))
     lock = data_dir() / "after-close" / ".lock"

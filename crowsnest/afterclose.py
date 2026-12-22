@@ -15,8 +15,9 @@ it sits idle on work that is free. :func:`tick` closes that gap, one step per ca
 3. Tell each idle session once, in one message, about everything due to it: which reference
    closed and when, and its own ledger line. A session that is busy, waits on a prompt, or
    does not accept messages is not told now; what it is owed stays remembered and the next
-   tick tries again. A close that was told is remembered by its time, so an older listing
-   that says *open* once more does not make it news.
+   tick tries again. A close that was told is remembered by its time, for a while also once
+   its line is gone, and only a later close is news: an older listing that says *open* once
+   more, or an older close, is not.
 
 A wrong or repeated notice costs more than a missed one: a session acts on what it is sent.
 So a notice carries no words of anybody else, no title, comment, command output or list of
@@ -42,7 +43,7 @@ from collections.abc import Callable, Iterable, Mapping, MutableMapping
 from pathlib import Path
 from typing import Any
 
-from crowsnest.digest import _identity, _label, clean, lines_of, refs_of
+from crowsnest.digest import _identity, _label, clean, refs_of
 from crowsnest.hook import log_failure
 from crowsnest.recent import JsonFiles, _epoch, _ledger, _own, _repo, stamp
 from crowsnest.registry import LiveSession
@@ -79,10 +80,45 @@ _WAITING_STATE = re.compile(r"\W*(blocked|waiting|waits)\b", re.IGNORECASE)
 #: this anywhere lists work for later. The digest reads such lines more kindly
 #: (:func:`crowsnest.digest.asks_nothing`): there, hiding an ask is the expensive error.
 _NO_WAIT = re.compile(
-    r"\W*(none|nothing|no|n/a|not|nobody|closed|merged|landed|done|fixed|shipped|resolved"
-    r"|partial|skipped|noissue)\b|.*\b(follow-?ups?|filed)\b",
+    r"\W*((all\s+)?(closed|merged|landed|done|fixed|shipped|resolved|answered)"
+    r"|none|nothing|no|n/a|not|nobody|partial|skipped|noissue)\b"
+    r"|.*\b(follow-?ups?|filed)\b",
     re.IGNORECASE,
 )
+
+#: What opens a list item (its indent is group 1), and a ticked one, which is done.
+_ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
+_TICKED = re.compile(r"^\[[xX]\]\s")
+
+
+def _asking(text: str) -> list[str]:
+    """The lines of an ``open questions`` field that ask something, bullets off.
+
+    A line that asks nothing speaks for the list under it as well, when it is a paragraph
+    or ends in a colon: ``none for you. Follow-ups filed:`` and then three issues.
+
+    >>> _asking('none for you.\\nFollow-ups filed:\\n- tidy o/r#1\\n- flaky o/r#2')
+    []
+    >>> _asking('- none\\n- squash o/r#1?\\n- [x] key for o/r#2\\n\\nAlso: approve o/r#3')
+    ['squash o/r#1?', 'Also: approve o/r#3']
+    """
+    asking: list[str] = []
+    silenced: int | None = None  # list items indented deeper than this ask nothing
+    for raw in text.splitlines():
+        if not raw.strip():
+            continue
+        item = _ITEM.match(raw)
+        depth = len(item[1]) if item else -1
+        line = (raw[item.end() :] if item else raw).strip()
+        if silenced is not None and depth > silenced:
+            continue
+        silenced = None
+        if _NO_WAIT.match(line) or _TICKED.match(line):
+            if item is None or line.endswith(":"):
+                silenced = depth
+            continue
+        asking.append(line)
+    return asking
 
 
 def dflt_store(root: str | Path | None = None) -> MutableMapping[str, dict]:
@@ -104,15 +140,12 @@ def waits_of(fields: Mapping, *, repo_url: str = "") -> dict[str, str]:
     >>> list(waits_of({'state': 'blocked: #7 needs a key'}, repo_url='https://github.com/o/r'))
     ['https://github.com/o/r/issues/7']
     """
-    lines = lines_of(str(fields.get("open_questions") or ""))
+    lines = _asking(str(fields.get("open_questions") or ""))
     state = str(fields.get("state") or "").strip()
     if _WAITING_STATE.match(state):
         lines.append(state.splitlines()[0])
     found: dict[str, tuple[str, str]] = {}
     for line in lines:
-        line = re.sub(r"^[-*+]\s+", "", line)
-        if _NO_WAIT.match(line):
-            continue
         for url in refs_of({"repo_url": repo_url}, line):
             found.setdefault(_identity(url), (url, line))  # /issues/5 and /pull/5 are one
     return dict(found.values())
@@ -133,14 +166,17 @@ def repos_named(
     ledger_of: Callable[[str], Mapping] = _ledger,
     repo_of: Callable[[str], str] = _repo,
 ) -> list[str]:
-    """Every ``owner/repo`` the sessions wait on something in, to refresh before a tick."""
-    return sorted(
-        {
-            "/".join(url.split("/")[3:5])
-            for s in sessions
-            for url in _waits(s, ledger_of=ledger_of, repo_of=repo_of)
-        }
-    )
+    """Every ``owner/repo`` the sessions wait on something in, to refresh before a tick. A
+    ledger that cannot be read names none, and stops nobody else's."""
+    found: set[str] = set()
+    for session in sessions:
+        try:
+            urls = _waits(session, ledger_of=ledger_of, repo_of=repo_of)
+        except Exception as exc:  # noqa: BLE001 -- the tick says the same of it
+            log_failure(f"after-close {session.label!r}: {exc!r}")
+            continue
+        found.update("/".join(url.split("/")[3:5]) for url in urls)
+    return sorted(found)
 
 
 def not_now(session: LiveSession) -> str:
@@ -193,6 +229,17 @@ def _noted(doc: Any, field: str) -> dict[str, str]:
     return dict(held) if isinstance(held, Mapping) else {}
 
 
+def _later(closed_at: str | None, told: str | None) -> bool:
+    """Whether a close at ``closed_at`` is news to a session told of one at ``told`` (GitHub's
+    times, which sort as text)."""
+    return told is None or (closed_at or "") > told
+
+
+def _recent(at: str, now: float) -> bool:
+    when = _epoch(at)
+    return when is not None and now - when <= KEEP_DAYS * 86400
+
+
 def _prune(store: MutableMapping[str, dict], *, live: set[str], now: float) -> None:
     for key in list(store):
         if key in live:
@@ -237,18 +284,18 @@ def tick(
         doc = store.get(sid)
         before, told = _noted(doc, "seen_open"), _noted(doc, "told")
         still: dict[str, str] = {}  # seen open, and not known closed
-        said: dict[str, str] = {}  # told, and still in the ledger
+        waits = _waits(session, ledger_of=ledger_of, repo_of=repo_of)
+        # told: kept while the line stands, and as long as an older listing may contradict it
+        said = {u: t for u, t in told.items() if u in waits or _recent(t, now)}
         closed = []
-        for url, line in _waits(session, ledger_of=ledger_of, repo_of=repo_of).items():
+        for url, line in waits.items():
             state = ref_state(url) or {}
             what = state.get("state", "unknown")
-            if url in told:
-                said[url] = told[url]
             if what == "open":
                 still[url] = before.get(url) or stamp(now)
             elif what == "unknown" and url in before:
                 still[url] = before[url]
-            elif url in before and told.get(url) != state.get("closed_at", ""):
+            elif url in before and _later(state.get("closed_at"), told.get(url)):
                 closed.append({"url": url, "line": line, **state})
                 continue
             waiting.append({**who, "url": url, "state": what})

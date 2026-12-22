@@ -3617,8 +3617,8 @@ def after_close(*, tell: bool = False, json: bool = False) -> str:
     Reads what each live session's ledger names under `open questions` (or in a `state`
     that says it is blocked or waiting), and what those issues and pull requests are now.
     Alone it only lists them, and changes nothing. With `--tell`, each idle session is told
-    once, in one message, about what closed since an earlier `--tell` run saw it open, and
-    what that close freed (openloops). A busy one is told by a later run. The notice names
+    once, in one message, about what closed since an earlier `--tell` run saw it open. A
+    busy one is told by a later run. The notice names
     references and quotes the session's own line, never an issue's text. Nothing runs this
     on a schedule unless you add it to one.
     """

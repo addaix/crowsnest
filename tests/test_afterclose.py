@@ -16,7 +16,8 @@ from crowsnest.switchboard import Refused
 
 ONE = "https://github.com/o/r/issues/1"
 TWO = "https://github.com/o/r/issues/2"
-NOW = 1_800_000_000.0
+NOW = 1_800_000_000.0  # 2027-01-15T08:00:00Z
+CLOSED = "2027-01-15T07:00:00Z"
 
 
 class World:
@@ -31,7 +32,7 @@ class World:
             }
         }
         self.states = {ONE: "open", TWO: "open"}
-        self.closed_at = "2026-02-01T10:00:00Z"
+        self.closed_at = CLOSED
         self.sent, self.store, self.busy = [], {}, ""
 
     def state(self, url):
@@ -66,7 +67,7 @@ def test_a_close_is_told_once_to_the_session_that_waited():
     assert due["refs"] == [ONE] and due["result"] == "told"
     ((sid, text),) = w.sent
     assert sid == "sid-101"
-    assert "o/r#1: closed 2026-02-01T10:00:00Z" in text and ONE in text
+    assert f"o/r#1: closed {CLOSED}" in text and ONE in text
     assert "rotate the key" in text
     assert w.tick()["due"] == [] and len(w.sent) == 1
 
@@ -93,6 +94,27 @@ def test_an_older_listing_that_says_open_again_repeats_nothing():
         w.states[ONE] = state
         w.tick()
     assert len(w.sent) == 1
+
+
+def test_an_older_close_or_a_line_taken_out_and_put_back_repeats_nothing():
+    w = World()
+    for state, at in (
+        ("open", ""), ("closed", "2027-01-14T01:00:00Z"), ("open", ""), ("closed", CLOSED),
+        ("open", ""), ("closed", "2027-01-14T01:00:00Z"),
+    ):  # fmt: skip
+        w.states[ONE], w.closed_at = state, at
+        w.tick()
+    assert len(w.sent) == 2
+    line = w.fields["worker"]["open_questions"]
+    for questions, state in (("none", "closed"), (line, "open"), (line, "closed")):
+        w.fields["worker"]["open_questions"], w.closed_at = questions, CLOSED
+        w.states[ONE] = state
+        w.tick()
+    assert len(w.sent) == 2
+    w.tick(now=NOW + (afterclose.KEEP_DAYS + 1) * 86400)
+    w.fields["worker"]["open_questions"] = "none"
+    w.tick(now=NOW + (afterclose.KEEP_DAYS + 1) * 86400)
+    assert w.store["sid-101"]["told"] == {}
 
 
 def test_an_issues_own_words_never_reach_a_session():
@@ -195,9 +217,10 @@ def test_a_state_nobody_could_read_changes_nothing():
 
 def test_two_closes_make_one_message_and_an_issue_named_twice_is_one():
     w = World(questions="- o/r#1 a key\n- o/r#2 or https://github.com/o/r/pull/1")
-    w.tick()
+    either = lambda url: w.state(url.replace("/pull/", "/issues/"))
+    w.tick(ref_state=either)
     w.states = {ONE: "closed", TWO: "merged"}
-    w.tick()
+    w.tick(ref_state=either)
     ((_, text),) = w.sent
     assert text.count("Your line") == 2
 
@@ -210,14 +233,25 @@ def test_two_closes_make_one_message_and_an_issue_named_twice_is_one():
         "- closed: o/r#1 https://github.com/o/r/pull/2",
         "- two follow-ups for later: o/r#1",
         "Merged o/r#1",
+        "All landed: o/r#1",
+        "Answered: o/r#1",
+        "1. merged o/r#1",
+        "- [x] approve o/r#1",
+        "none for you.\nFollow-ups filed:\n- o/r#1 tidy the docs\n- o/r#2 flaky test",
+        "- Follow-ups:\n  - o/r#1 tidy\n  1) o/r#2 flaky",
     ],
 )
 def test_a_line_that_waits_on_nothing_names_no_wait(line):
     assert afterclose.waits_of({"open_questions": line}) == {}
 
 
+def test_a_none_among_the_items_silences_only_itself():
+    lines = "- none\n- Follow-ups:\n  - o/r#3\n- squash o/r#1?\n- [ ] key for o/r#2"
+    assert list(afterclose.waits_of({"open_questions": lines})) == [ONE, TWO]
+
+
 def test_only_the_first_line_of_a_state_is_what_it_waits_on():
-    state = "blocked on o/r#1\nlanded o/r#2, next o/r#3"
+    state = "blocked on o/r#1\nnext o/r#3"
     assert list(afterclose.waits_of({"state": state})) == [ONE]
 
 
@@ -287,15 +321,30 @@ def test_a_gone_sessions_document_is_dropped_only_once_it_is_old():
 
 
 def test_a_live_sessions_old_document_is_kept():
+    """Its look fails, so nothing rewrites it: the pruning must still leave it."""
     w = World()
     w.tick()
-    w.states[ONE] = "closed"
     w.store["sid-101"]["at"] = "2020-01-01T00:00:00Z"
-    w.busy = "it is busy"
-    w.tick()
-    w.busy = ""
+
+    def fail(url):
+        raise OSError("no such file")
+
+    w.tick(ref_state=fail)
+    w.states[ONE] = "closed"
     w.tick()
     assert len(w.sent) == 1
+
+
+def test_a_ledger_that_cannot_be_read_stops_no_other_session():
+    def ledger_of(name):
+        if name == "other":
+            raise OSError("no such file")
+        return World().fields[name]
+
+    both = [_session(202, name="other"), _session()]
+    repo_of = lambda cwd: "https://github.com/o/r"
+    named = afterclose.repos_named(both, ledger_of=ledger_of, repo_of=repo_of)
+    assert named == ["o/r"]
 
 
 @pytest.mark.parametrize("odd", [{}, {"seen_open": [1]}, {"seen_open": None}])
@@ -377,6 +426,7 @@ def test_a_session_that_starts_work_while_github_is_asked_is_not_told(one_waitin
 def test_two_runs_at_once_tell_once(one_waiting):
     from concurrent.futures import ThreadPoolExecutor
 
+    pytest.importorskip("fcntl", reason="the lock is flock's: elsewhere runs are unheld")
     refs, sent, state = {}, [], {"1": {"state": "open", "title": "", "closed_at": ""}}
 
     def tell(session, text):

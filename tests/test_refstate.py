@@ -77,9 +77,37 @@ def test_repositories_that_cannot_be_listed_never_take_the_others_turns():
             fetch=fetcher(calls, fail=set(gone)),
             now=NOW + timedelta(minutes=minutes),
             limit=3,
+            wait_after_failure=True,
         )
     assert calls == [*gone, "o/z"]
     assert refstate.state_of("https://github.com/o/0/issues/1", store=store) is None
+
+
+def test_a_repository_waiting_after_a_failure_still_reads_as_failed():
+    store, calls = {}, []
+    fetch = fetcher(calls, fail={"o/a"})
+    kw = {"store": store, "fetch": fetch, "now": NOW}
+    first = refstate.refresh(["o/a"], **kw, wait_after_failure=True)
+    again = refstate.refresh(["o/a"], **kw, wait_after_failure=True)
+    assert calls == ["o/a"]
+    assert again == {"refreshed": [], "failed": first["failed"], "fresh": 0}
+    refstate.refresh(["o/a"], **kw)  # an explicit refresh asks, whatever failed before
+    assert calls == ["o/a", "o/a"]
+
+
+def test_a_failure_leaves_the_store_alone_unless_asked_to_wait():
+    class Full(dict):
+        def __setitem__(self, key, doc):
+            raise OSError(28, "No space left on device")
+
+    fetch = fetcher([], fail={"o/a"})
+    store: dict = {}
+    refstate.refresh(["o/a"], store=store, fetch=fetch, now=NOW)
+    assert store == {}
+    got = refstate.refresh(
+        ["o/a"], store=Full(), fetch=fetch, now=NOW, wait_after_failure=True
+    )
+    assert list(got["failed"]) == ["o/a"]
 
 
 def test_a_state_is_shown_only_while_fresh_and_only_for_issues_and_prs():

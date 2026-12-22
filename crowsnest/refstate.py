@@ -192,10 +192,14 @@ def refresh(
     now: datetime | None = None,
     every: timedelta = DFLT_EVERY,
     limit: int = DFLT_LIMIT,
+    wait_after_failure: bool = False,
 ) -> dict:
     """Ask again about the repositories whose state is older than ``every``, oldest first,
-    at most ``limit`` of them. One that cannot be listed keeps what the store had, and is
-    asked again after ``every`` too (``failed_at``), so it never takes the others' turns.
+    at most ``limit`` of them. One that cannot be listed keeps what the store had.
+
+    With ``wait_after_failure`` such a one is asked again only after ``every``
+    (``failed_at`` in its document), so in a run repeated every few minutes it never takes
+    the others' turns; until then it stays in ``failed`` with the reason it gave.
 
     Returns ``{"refreshed": [...], "failed": {repo: reason}, "fresh": n}``.
     """
@@ -203,29 +207,35 @@ def refresh(
     fetch = gh_fetch if fetch is None else fetch
     now = datetime.now(timezone.utc) if now is None else now
     due: list[tuple[datetime, str]] = []
+    failed: dict[str, str] = {}
     fresh = 0
     for key in sorted(set(repos)):
         try:
             doc = store[key]
         except KeyError:
             doc = {}
-        asked = (_when(doc.get("fetched_at")), _when(doc.get("failed_at")))
-        then = max((t for t in asked if t is not None), default=None)
+        then = _when(doc.get("fetched_at"))
         if then is not None and now - then < every:
             fresh += 1
             continue
-        due.append((then or datetime.min.replace(tzinfo=timezone.utc), key))
-    refreshed, failed = [], {}
+        gone = _when(doc.get("failed_at")) if wait_after_failure else None
+        if gone is not None and now - gone < every:
+            failed[key] = str(doc.get("failure") or "it could not be listed lately")
+            continue
+        last = max((t for t in (then, gone) if t is not None), default=None)
+        due.append((last or datetime.min.replace(tzinfo=timezone.utc), key))
+    refreshed = []
     for _, key in sorted(due)[: max(0, limit)]:
         owner, _, repo = key.partition("/")
         try:
             items = fetch(owner, repo)
         except (ValueError, OSError, subprocess.SubprocessError) as exc:
             failed[key] = str(exc)
-            with contextlib.suppress(
-                KeyError
-            ):  # not a repository name: nowhere to note it
-                store[key] = {**store.get(key, {}), "failed_at": _stamp(now)}
+            if wait_after_failure:
+                noted = {"failed_at": _stamp(now), "failure": failed[key]}
+                # not a repository name, or a store that cannot be written: not noted
+                with contextlib.suppress(KeyError, OSError):
+                    store[key] = {**store.get(key, {}), **noted}
             continue
         try:
             store[key] = {"fetched_at": _stamp(now), "items": dict(items)}
