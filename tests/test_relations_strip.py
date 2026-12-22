@@ -109,8 +109,22 @@ def test_a_part_fades_the_others_on_the_overview_and_moves_nothing(opened):
     assert chosen(page) == [] and on_the_map(page) == [sorted(COUNTS)] * 2
 
 
-def test_a_part_draws_its_sessions_alone_in_the_other_views(opened):
-    page = opened("#lens=map&view=places")
+def test_a_part_leaves_the_map_where_it_was_moved_to(opened):
+    page = opened("#lens=map", width=1280, height=760)
+    page.wait_for_timeout(300)
+    page.locator("#zoom-in").click()
+    page.locator("#zoom-in").click()
+    page.wait_for_timeout(400)
+    eye = "() => [document.getElementById('cy').dataset.zoom, document.getElementById('cy').dataset.pan]"
+    before = page.evaluate(eye)
+    part(page, "working").click()
+    page.wait_for_timeout(400)
+    assert page.evaluate(eye) == before and on_the_map(page)[1] == ["working"]
+
+
+@pytest.mark.parametrize("show", ["key", "more", "all"])
+def test_a_part_draws_its_sessions_alone_in_the_other_views(opened, show):
+    page = opened(f"#lens=map&view=places&show={show}")
     assert len(on_the_map(page)[0]) > 1
     part(page, "closable").tap()
     assert on_the_map(page) == [["closable"], ["closable"]]
