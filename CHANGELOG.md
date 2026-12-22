@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.402] - 2026-12-22
+
+- keep: asks Claude Code whether it is logged in before a restart ([#732](https://github.com/addaix/crowsnest/pull/732))
+
 ## [0.0.401] - 2026-12-22
 
 - guard: a collapse is seen after a new session swept the evidence ([#733](https://github.com/addaix/crowsnest/pull/733))
