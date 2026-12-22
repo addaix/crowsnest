@@ -102,6 +102,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`EARLY_AFTER`](#crowsnest.lander.EARLY_AFTER)           | How long a gate run must take, in ticks' intervals, for a passed part of a batch to land before the search ends (#722): with a quicker gate, the next tick is the slower way.                                                                     |
 | [`SQUASH_RETRIES`](#crowsnest.lander.SQUASH_RETRIES)        | How many more times a stack's child the forge refused right after its parent's squash is tried, and how far apart (#649's review: GitHub answers 405 "Base branch was modified" for a moment after a merge moved it).                             |
 | [`MERGE_TICKS`](#crowsnest.lander.MERGE_TICKS)           | How many ticks in a row a change's merge may go without an answer from the forge before the change is sent back, so the ones behind it land.                                                                                                      |
+| [`UNREAD_DAYS`](#crowsnest.lander.UNREAD_DAYS)           | How long a merge that was never seen to finish is asked about, when every read of it fails, before it is forgotten.                                                                                                                               |
 | [`REBASES`](#crowsnest.lander.REBASES)               | How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592). |
 | [`CONFLICTS_NOW`](#crowsnest.lander.CONFLICTS_NOW)         | The reason [`rebased_tree()`](#crowsnest.lander.rebased_tree) gives when the batch conflicts with the moved base: the one case where the next tick will likely send a change back.                                                   |
 | [`DEFERRED_KEEP_DAYS`](#crowsnest.lander.DEFERRED_KEEP_DAYS)    | How long a deferral already said on a PR is remembered, so the same head is not told again on every tick the machine stays loaded.                                                                                                                |
@@ -544,6 +545,11 @@ deadline then (#645). Any other state is published as the tick ends.
 
 * **Type:**
   The states a tick publishes while it is still running
+
+### crowsnest.lander.UNREAD_DAYS *= 7*
+
+How long a merge that was never seen to finish is asked about, when every read of it
+fails, before it is forgotten.
 
 ### *exception* crowsnest.lander.Unanswered
 
