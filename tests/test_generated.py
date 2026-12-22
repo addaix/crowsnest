@@ -77,7 +77,33 @@ def test_a_recorded_failure_is_asked_about_again_only_when_due():
     assert store["a"]["tries"] == 2
 
 
-def test_an_answer_of_another_shape_is_an_empty_one():
+def test_a_run_stopped_half_way_keeps_what_was_answered():
     store = {}
-    assert _run(_jobs("a"), lambda brief: ["no", "mapping"], store)["made"] == 1
-    assert store["a"]["line"] is None and store["a"]["model"] == ""
+
+    def ask(brief):
+        if brief["n"] == 2:
+            raise KeyboardInterrupt  # the scheduler's time is up
+        return {"line": str(brief["n"])}
+
+    with pytest.raises(KeyboardInterrupt):
+        refresh(
+            [Job(str(n), "r", lambda n=n: {"n": n}) for n in range(4)],
+            store=store,
+            synthesiser=ask,
+            kept=lambda job, answer: {"line": answer["line"]},
+            limit=4,
+        )
+    assert sorted(store) == ["0", "1"]
+
+
+@pytest.mark.parametrize("answer", [None, ["a"], "text"])
+def test_an_answer_that_is_no_mapping_is_a_failure(answer):
+    store = {}
+    done = refresh(
+        [Job("k", "r", dict)],
+        store=store,
+        synthesiser=lambda brief: answer,
+        kept=lambda job, answer: {},
+        limit=1,
+    )
+    assert (done["made"], done["failed"], store) == (0, 1, {})

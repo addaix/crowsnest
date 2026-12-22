@@ -37,6 +37,8 @@ class Job:
     rev: str
     #: What the model is shown, built only when the job is asked about.
     brief: Callable[[], Mapping]
+    #: Whatever ``kept`` needs to judge the answer by.
+    about: object = None
 
 
 def refresh(
@@ -83,29 +85,29 @@ def refresh(
             return skipped
         except Exception:  # noqa: BLE001 -- a model or CLI failing must not fail the page
             return failure
-        return answer if isinstance(answer, Mapping) else {}
+        return answer if isinstance(answer, Mapping) else failure
 
     batch = todo[: max(0, limit)]
-    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        answers = list(pool.map(ask, batch))
     stamp = now.astimezone(timezone.utc).isoformat(timespec="seconds")
     made = failed = 0
-    for job, answer in zip(batch, answers, strict=True):
-        if answer is skipped:
-            continue
-        if answer is failure:
-            failed += 1
-            if failed_doc is not None:
-                before = store.get(job.key) or {}
-                store[job.key] = {**failed_doc(before, now), "rev": job.rev}
-            continue
-        store[job.key] = {
-            **kept(job, answer),
-            "rev": job.rev,
-            "made_at": stamp,
-            "model": str(answer.get("model") or ""),
-        }
-        made += 1
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        # stored as each answer comes: a run stopped half way keeps what it paid for
+        for job, answer in zip(batch, pool.map(ask, batch), strict=True):
+            if answer is skipped:
+                continue
+            if answer is failure:
+                failed += 1
+                if failed_doc is not None:
+                    before = store.get(job.key) or {}
+                    store[job.key] = {**failed_doc(before, now), "rev": job.rev}
+                continue
+            store[job.key] = {
+                **kept(job, answer),
+                "rev": job.rev,
+                "made_at": stamp,
+                "model": str(answer.get("model") or ""),
+            }
+            made += 1
     return {
         "made": made,
         "failed": failed,

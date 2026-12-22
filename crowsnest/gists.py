@@ -304,22 +304,23 @@ def refresh_pairs(
         from crowsnest.actions import claude_synthesiser
 
         synthesiser = claude_synthesiser(prompt=PAIR_PROMPT, timeout=DFLT_TIMEOUT)
-    jobs, count = [], {}
+    jobs = []
     for item, question, found in wanted:
         if not found:
             continue
-        job = generated.Job(
-            pair_key(item),
-            pair_revision(question, found),
-            partial(pair_brief, question, found),
+        jobs.append(
+            generated.Job(
+                pair_key(item),
+                pair_revision(question, found),
+                partial(pair_brief, question, found),
+                about=len(found),
+            )
         )
-        jobs.append(job)
-        count[job.key] = len(found)
     return generated.refresh(
         jobs,
         store=dflt_store() if store is None else store,
         synthesiser=synthesiser,
-        kept=lambda job, answer: kept_pair(answer, count[job.key]),
+        kept=lambda job, answer: kept_pair(answer, job.about),
         limit=limit,
         workers=workers,
         now=now,
