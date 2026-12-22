@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.431] - 2026-12-22
+
+- Lander: a version bump does not get the base gated again; a revived watcher keeps its place ([#762](https://github.com/addaix/crowsnest/pull/762))
+
 ## [0.0.430] - 2026-12-22
 
 - Memory limits: a limited session outlasts what it started, its use shows, and a schedule can set one ([#761](https://github.com/addaix/crowsnest/pull/761))
