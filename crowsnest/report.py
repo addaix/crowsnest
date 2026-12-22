@@ -122,7 +122,9 @@ class ConsoleStore:
     ``url`` is the base of a small same-origin JSON protocol (:data:`HTTP_STORE_SCRIPT`):
     ``GET <url>/docs/<collection>`` lists ``{"docs": [{"id", "data"}]}``,
     ``GET <url>/docs/<collection>/<id>`` is one ``{"id", "data"}`` or a 404,
-    ``PUT`` there sets it whole, and ``POST <url>/docs/<collection>`` adds one and answers
+    ``PUT`` there sets it whole (with ``If-Match: "<version>"``, the ``x-doc-version`` header
+    of a ``GET`` of the document, or ``If-None-Match: *``, only while that still holds: else a
+    412; a store that sends no version is written without a condition), and ``POST <url>/docs/<collection>`` adds one and answers
     ``{"id"}``. The collections are ``attention``, ``intents``, ``live`` and ``console``.
     Whatever serves it must sit behind its owner's own login: the page never
     authenticates. ``poll_seconds`` is how often the page reads while it is visible
@@ -774,6 +776,7 @@ const cnAttention = (() => {
 HTTP_STORE_SCRIPT = r"""
 const cnHttpStore = (() => {
   "use strict";
+  const CHANGE_TRIES = 5;
   function make(base, options) {
     const o = options || {};
     const pollSeconds = o.pollSeconds > 0 ? o.pollSeconds : 20;
@@ -784,8 +787,8 @@ const cnHttpStore = (() => {
     const root = String(base).replace(/\/+$/, "");
     const url = (c, id) => root + "/docs/" + encodeURIComponent(c) + (id === undefined ? "" : "/" + encodeURIComponent(id));
 
-    async function call(method, c, id, body) {
-      const init = { method, credentials: "same-origin", cache: "no-store", headers: {} };
+    async function call(method, c, id, body, only, seen) {
+      const init = { method, credentials: "same-origin", cache: "no-store", headers: Object.assign({}, only) };
       if (body !== undefined) { init.headers["content-type"] = "application/json"; init.body = JSON.stringify(body); }
       // A request that never answers would hold its path's poll for good, with the last
       // answer still on screen: give up after one poll's length and say so.
@@ -805,7 +808,9 @@ const cnHttpStore = (() => {
         e.code = r.status === 401 || r.status === 403 ? "signed-out" : "http-" + r.status;
         throw e;
       }
-      return r.status === 204 ? null : r.json();
+      const value = r.status === 204 ? null : await r.json();
+      if (seen) seen.version = (r.headers && r.headers.get("x-doc-version")) || "";
+      return value;
     }
     const snapDoc = (id, data) => ({ id, exists: data !== null && data !== undefined, data: () => data });
 
@@ -888,6 +893,23 @@ const cnHttpStore = (() => {
         doc: (id) => ({
           get: async () => { const b = await call("GET", name, id); return snapDoc(id, b ? b.data : null); },
           set: async (data) => { await call("PUT", name, id, data); list().now(); },
+          // Read the document, and write what `make(snapshot)` answers only if nobody wrote
+          // it in between (HTTP 412): then read again and ask `make` again. Nothing answered,
+          // nothing written. An error from the read has `unread` set.
+          change: async (make) => {
+            for (let left = CHANGE_TRIES; ; left -= 1) {
+              const seen = {};
+              let b;
+              try { b = await call("GET", name, id, undefined, undefined, seen); } catch (e) { e.unread = true; throw e; }
+              const body = make(snapDoc(id, b ? b.data : null));
+              if (!body) return false;
+              const only = !b ? { "if-none-match": "*" } : seen.version ? { "if-match": '"' + seen.version + '"' } : {};
+              try { await call("PUT", name, id, body, only); }
+              catch (e) { if (e.code === "http-412" && left > 1) continue; throw e; }
+              list().now();
+              return true;
+            }
+          },
           onSnapshot: (next, error) => docFeed(name, id, next, error),
         }),
       });
@@ -1441,7 +1463,11 @@ CONSOLE_SCRIPT = r"""
       const ref = collection.doc(item);
       const next = writing.catch(() => undefined).then(async () => {
         let kept = ext;
-        if (typeof ref.get === "function") {
+        if (typeof ref.change === "function") {
+          try {
+            return await ref.change((snap) => A.asDoc(item, record, A.keepStamped(ext, snap.exists ? A.extOf(snap.data()) : null)));
+          } catch (e) { if (!e || !e.unread) throw e; /* unread: the write still goes, below */ }
+        } else if (typeof ref.get === "function") {
           try {
             const snap = await ref.get();
             const has = snap && (typeof snap.exists === "function" ? snap.exists() : snap.exists);

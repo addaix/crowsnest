@@ -858,7 +858,7 @@
       notice.textContent = '';
       notice.hidden = !(n && failed);
       if (notice.hidden) return;
-      notice.appendChild(document.createTextNode((n === 1 ? '1 label is' : n + ' labels are') + ' kept on this device only: ' + (failed === 'signed-out' ? 'you are signed out. ' : 'the record could not be reached. ')));
+      notice.appendChild(document.createTextNode((n === 1 ? '1 label is' : n + ' labels are') + ' kept on this device only: ' + (failed === 'signed-out' ? 'you are signed out. ' : failed === 'full' ? 'the record is full. ' : 'the record could not be reached. ')));
       notice.appendChild(failed === 'signed-out'
         ? el('button', { type: 'button', class: 'linkish', text: 'Sign in', on: { click: function () { signIn(); } } })
         : el('button', { type: 'button', class: 'linkish', text: 'Retry', on: { click: function () { this.textContent = 'Sending…'; flush(); } } }));
@@ -866,8 +866,9 @@
     function send(item, entry) {
       var next = sending.catch(function () {}).then(function () {
         if (mine[item] !== entry || entry.sent) return null; /* a later change to the item took its place */
-        var doc = db.doc(item);
-        return doc.get().then(function (snap) {
+        var won = 'ours';
+        return db.doc(item).change(function (snap) { /* asked again when another page wrote the document meanwhile */
+          won = 'ours';
           var found = snap.exists ? snap.data() : null;
           /* No record of the item yet: the document made here says nothing of the owner's attention,
              so it is stamped older than any record and the first real one wins, labels and all. */
@@ -875,15 +876,15 @@
           var ext = found.ext && typeof found.ext === 'object' ? found.ext : {}, theirs = ext.labels ? at(ext.labels.at) : 0;
           if (theirs >= at(entry.at)) {
             var same = theirs === at(entry.at) && Array.isArray(ext.labels.ids) && ext.labels.ids.join('\n') === entry.ids.join('\n');
-            if (same) return 'ours'; /* it was written, and the answer was lost */
+            if (same) return null; /* it was written, and the answer was lost */
             var just = fresh[item] && fresh[item].entry === entry && Date.now() - fresh[item].made < FRESH_MS;
-            if (!just) return { ids: ext.labels.ids, rev: ext.labels.rev, at: ext.labels.at };
+            if (!just) { won = { ids: ext.labels.ids, rev: ext.labels.rev, at: ext.labels.at }; return null; }
             entry.at = new Date(Math.max(Date.now(), theirs + 1)).toISOString();
           }
           var body = Object.assign({}, found, { id: item, ext: Object.assign({}, ext, { labels: { ids: entry.ids, rev: entry.rev, at: entry.at } }) });
           if (!body.updated_at) body.updated_at = LCFG.no_record_at || '1970-01-01T00:00:00.000Z';
-          return doc.set(body).then(function () { return 'ours'; });
-        });
+          return body;
+        }).then(function () { return won; });
       });
       sending = next;
       return next.then(function (won) {
@@ -895,7 +896,7 @@
           if (info[item]) { rows.setLabels(item, held(item)); redraw(); }
         }
         tell();
-      }, function (err) { failed = err && err.code === 'signed-out' ? 'signed-out' : 'offline'; tell(); });
+      }, function (err) { failed = err && err.code === 'signed-out' ? 'signed-out' : err && err.code === 'http-507' ? 'full' : 'offline'; tell(); });
     }
     function flush() { unsent().forEach(function (item) { send(item, mine[item]); }); }
     function keep(item, ids) { /* this browser first, so the label holds at once and with no network; then the record */

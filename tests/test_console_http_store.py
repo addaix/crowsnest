@@ -27,18 +27,26 @@ needs_node = pytest.mark.skipif(NODE is None, reason="no node on PATH to run the
 HARNESS = r"""
 const docs = new Map();  // collection -> Map(id -> data)
 const log = [];
-let next = 0, status = 200;
+let next = 0, status = 200, versions = true;
+const meanwhile = [];  // what another writer does just before each PUT lands
+const ver = (c, id) => "v" + JSON.stringify(coll(c).get(id)).length + JSON.stringify(coll(c).get(id));
 const coll = (c) => { if (!docs.has(c)) docs.set(c, new Map()); return docs.get(c); };
 async function fetch(url, init) {
   const path = url.replace(/^\/api\/cn/, ""), method = init.method;
   log.push(method + " " + path);
-  const answer = (code, body) => ({ status: code, ok: code >= 200 && code < 300, json: async () => body });
+  const answer = (code, body, version) => ({ headers: { get: (k) => (k === "x-doc-version" && version) || null }, status: code, ok: code >= 200 && code < 300, json: async () => body });
   if (status !== 200) return answer(status, {});
   const m = path.match(/^\/docs\/([^/]+)(?:\/([^/]+))?$/);
   if (!m) return answer(404, {});
   const c = decodeURIComponent(m[1]), id = m[2] && decodeURIComponent(m[2]);
   if (method === "GET" && !id) return answer(200, { docs: [...coll(c)].map(([i, d]) => ({ id: i, data: d })) });
-  if (method === "GET") return coll(c).has(id) ? answer(200, { id, data: coll(c).get(id) }) : answer(404, {});
+  if (method === "GET") return coll(c).has(id) ? answer(200, { id, data: coll(c).get(id) }, versions ? ver(c, id) : "") : answer(404, {});
+  if (method === "PUT" && meanwhile.length) meanwhile.shift()(coll(c));
+  if (method === "PUT" && versions) {
+    const h = init.headers;
+    if (h["if-match"] && h["if-match"] !== '"' + ver(c, id) + '"') return answer(412, {});
+    if (h["if-none-match"] && coll(c).has(id)) return answer(412, {});
+  }
   if (method === "PUT") { coll(c).set(id, JSON.parse(init.body)); return answer(200, { id }); }
   if (method === "POST") { const i = "n" + (next++); coll(c).set(i, JSON.parse(init.body)); return answer(200, { id: i }); }
   return answer(405, {});
@@ -92,6 +100,35 @@ def test_an_added_intent_reads_back_newest_first_and_limited(tmp_path):
         """,
     )
     assert got["seen"] == [["ask", "recap"]]
+
+
+@needs_node
+def test_a_change_is_made_again_on_what_another_page_wrote_meanwhile(tmp_path):
+    """#625: read, change and write is one step, whoever else writes."""
+    got = run(
+        tmp_path,
+        """
+        const doc = db.collection("attention").doc("a");
+        const label = (l) => (snap) => { const d = snap.exists ? snap.data() : {}; return { ...d, labels: [...(d.labels || []), l] }; };
+        meanwhile.push((c) => c.set("a", { state: "done" }));  // made while we thought there was none
+        out.first = await doc.change(label("saved"));
+        meanwhile.push((c) => c.set("a", { ...c.get("a"), state: "later" }));
+        await doc.change(label("pinned"));
+        out.doc = docs.get("attention").get("a");
+        out.nothing = await doc.change(() => null);
+        for (let i = 0; i < 9; i++) meanwhile.push((c) => c.set("a", { n: i }));
+        try { await doc.change(label("x")); } catch (e) { out.code = e.code; }
+        out.left = meanwhile.length; meanwhile.length = 0;
+        versions = false;  // an older server: no version, no condition
+        await doc.change(label("y")); out.old = docs.get("attention").get("a").labels;
+        status = 500;
+        try { await doc.change(label("z")); } catch (e) { out.unread = [e.unread, e.code]; }
+        """,
+    )
+    assert got["first"] is True and got["nothing"] is False
+    assert got["doc"] == {"state": "later", "labels": ["saved", "pinned"]}
+    assert got["code"] == "http-412" and got["left"] == 4  # five tries, then it says so
+    assert got["old"] == ["y"] and got["unread"] == [True, "http-500"]
 
 
 @needs_node
