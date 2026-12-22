@@ -5854,6 +5854,7 @@ def schedule_add(
     permission_mode: str | None = None,
     confirmed_by: str = "",
     max_live: int = 0,
+    close_finished: bool = False,
     for_app: str = "",
     owner_asked: str = "",
     replace: bool = False,
@@ -5925,6 +5926,7 @@ def schedule_add(
         add_dirs=dirs,
         confirmed_by=confirmed_by,
         max_live=max_live,
+        close_finished=close_finished,
         for_app=for_app,
         owner_asked=owner_asked,
         replace=replace,
@@ -5937,11 +5939,15 @@ def schedule_add(
 def schedule_ls(
     *, scheduler: Callable[..., Any] | None = None, config: str | Path | None = None
 ) -> list[dict]:
-    """Every scheduled session on this machine, with the open runs in the home it runs in."""
+    """Every scheduled session on this machine, with the session its last run started and
+    the open runs in the home it runs in."""
     from crowsnest import schedule
+    from crowsnest.lineage import spawn_records
 
     return schedule.schedules(
-        scheduler=scheduler, sessions_of=lambda home: sessions(home=home)
+        scheduler=scheduler,
+        sessions_of=lambda home: sessions(home=home),
+        spawned=spawn_records(),
     )
 
 
