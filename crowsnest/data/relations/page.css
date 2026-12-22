@@ -350,6 +350,7 @@ body .undo-toast-region{--undo-toast-bg:var(--ink);--undo-toast-fg:var(--ground)
 .pickbar .pick-word{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
 .pickbar #pick-off{margin-left:auto}
 }
+@media (max-width:30rem){.pickbar.asks{flex-wrap:wrap;overflow:visible}.pickbar.asks .pick-count{flex-basis:100%}} /* "Tick items first", on a line of its own */
 #pick-on{border-color:transparent;background:none;font-weight:600}
 dialog.zodal-sheet .zodal-sheet-hint{opacity:1}
 @media (min-width:60rem){.pickbar{padding-inline:max(.75rem,calc(50% - 25.25rem))}} /* over the list it acts on */

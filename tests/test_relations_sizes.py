@@ -53,11 +53,11 @@ MEASURE = """({target, text, field}) => {
     const x = (Math.max(r.left, 0) + Math.min(r.right, innerWidth)) / 2;
     const y = (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2;
     const at = document.elementFromPoint(x, y);
-    if (at && (box.contains(at) || at.contains(box))) {
+    if (at && box.contains(at)) {
       reached += 1;
       for (const side of [Math.max(r.left, 0) + 3, Math.min(r.right, innerWidth) - 3]) {
         const lies = document.elementFromPoint(side, y);  // "More", half under "Cancel"
-        if (lies && !box.contains(lies) && lies.matches('button,a,input')) return what(lies);
+        if (lies && !box.contains(lies) && !lies.contains(box)) return what(lies);
       }
       return '';
     }
@@ -104,8 +104,20 @@ MEASURE = """({target, text, field}) => {
     const size = parseFloat(getComputedStyle(el).fontSize);
     if (size < text) found.push(`${what(el)} has text of ${size}`);
   }
+  const still = (box) => {  // what cuts it off and no finger scrolls, and where that stands
+    const all = [];
+    for (let el = box.parentElement; el && el !== document.body; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (style.overflowX === 'hidden') all.push([el, 'scrollLeft', el.scrollLeft]);
+      if (style.overflowY === 'hidden') all.push([el, 'scrollTop', el.scrollTop]);
+    }
+    return all;
+  };
   for (const [el, box] of later) {
+    const fixed = still(box);
     box.scrollIntoView({block: 'center', inline: 'center', behavior: 'instant'});
+    const moved = fixed.find(([over, side, was]) => Math.abs(over[side] - was) > 1);
+    if (moved) { found.push(`${what(el)} is cut off by ${what(moved[0])}`); continue; }
     const {width, height} = cut(box);
     if (Math.min(width, height) < target - 0.5)
       found.push(`${what(el)} shows ${width.toFixed(1)} by ${height.toFixed(1)}`);
@@ -201,7 +213,8 @@ def _store(route):
 
 def _open(page, *asked):
     for selector in asked:
-        page.locator(selector).first.tap()
+        where = page.locator(selector).first
+        where.tap(force=where.get_attribute("aria-disabled") == "true")
         page.wait_for_timeout(350)
 
 
@@ -215,6 +228,7 @@ PLACES = {
     "selecting": ("#lens=inbox&box=asks", ["text=Select"], "#pickbar button"),
     "one selected": ("#lens=inbox&box=asks", ["text=Select", ".pick-row"], "#pick-more"),
     "one archived selected": ("#lens=inbox&box=archive", ["text=Select", ".pick-row"], "#pick-more"),
+    "nothing ticked": ("#lens=inbox&box=archive", ["text=Select", "#pickbar [aria-disabled=true]"], "#pickbar.asks"),
     "a label's list": ("#lens=inbox&box=archive", [], "#inbox .row"),
     "approvals": ("#lens=approvals", [], ".ap-acts .btn"),
     "map": ("#lens=map&view=places", [], "#explore"),
