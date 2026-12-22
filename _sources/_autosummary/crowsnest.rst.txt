@@ -87,6 +87,7 @@
    mdlite
    memlimit
    memory
+   messages
    modelscreen
    offload
    open

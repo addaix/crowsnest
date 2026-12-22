@@ -1,0 +1,21 @@
+crowsnest.messages
+==================
+
+.. automodule:: crowsnest.messages
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      CACHE_VERSION
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      dflt_cache_dir
+      ends_of
+      ids_in
+      native_messages
+   

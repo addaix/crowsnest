@@ -55,6 +55,7 @@
 - [crowsnest.mdlite](crowsnest.mdlite.html.md): A small, safe markdown to HTML renderer for a session’s reply (#234).
 - [crowsnest.memlimit](crowsnest.memlimit.html.md): A hard memory limit for a whole session, held by the kernel (#723).
 - [crowsnest.memory](crowsnest.memory.html.md): What each live session holds in memory: its process tree’s resident size (#516).
+- [crowsnest.messages](crowsnest.messages.html.md): Messages one session sent another with Claude Code’s own SendMessage (#218).
 - [crowsnest.modelscreen](crowsnest.modelscreen.html.md): A model screen for the courier’s owner-source messages: it can only tighten (#434).
 - [crowsnest.offload](crowsnest.offload.html.md): Moving work off an overloaded box (#635).
 - [crowsnest.open](crowsnest.open.html.md): Bring a live session’s terminal to the front, or say where it runs.
