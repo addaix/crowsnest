@@ -394,7 +394,9 @@ Returns `(derived, skipped)`. Every derived link is `inferred`, names its rule i
 `TRAIL_LIMIT`). `skipped` lists each hub a rule did not walk through:
 `{"rule", "node", "fanout"}`. A closure rule (`spawned`, `messaged` walked
 again and again) stops at a hub on every hop, the first included: a dispatcher that
-messaged a hundred sessions is one hub, not ten thousand chains.
+messaged a hundred sessions is one hub, not ten thousand chains. A closure that was
+still going after `MAX_CLOSURE_DEPTH` walks is listed too, once per rule:
+`{"rule", "node", "depth", "nodes"}`, one node it stopped short from and how many.
 
 ```pycon
 >>> base = [link('spawned', 's:a', 's:b'), link('spawned', 's:b', 's:c')]

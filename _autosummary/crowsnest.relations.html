@@ -717,7 +717,9 @@ graph. A verdict read from the session’s own ledger or from the registry is
 <code class="xref py py-data docutils literal notranslate"><span class="pre">TRAIL_LIMIT</span></code>). <code class="docutils literal notranslate"><span class="pre">skipped</span></code> lists each hub a rule did not walk through:
 <code class="docutils literal notranslate"><span class="pre">{&quot;rule&quot;,</span> <span class="pre">&quot;node&quot;,</span> <span class="pre">&quot;fanout&quot;}</span></code>. A closure rule (<code class="docutils literal notranslate"><span class="pre">spawned</span></code>, <code class="docutils literal notranslate"><span class="pre">messaged</span></code> walked
 again and again) stops at a hub on every hop, the first included: a dispatcher that
-messaged a hundred sessions is one hub, not ten thousand chains.</p>
+messaged a hundred sessions is one hub, not ten thousand chains. A closure that was
+still going after <code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_CLOSURE_DEPTH</span></code> walks is listed too, once per rule:
+<code class="docutils literal notranslate"><span class="pre">{&quot;rule&quot;,</span> <span class="pre">&quot;node&quot;,</span> <span class="pre">&quot;depth&quot;,</span> <span class="pre">&quot;nodes&quot;}</span></code>, one node it stopped short from and how many.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">base</span> <span class="o">=</span> <span class="p">[</span><span class="n">link</span><span class="p">(</span><span class="s1">'spawned'</span><span class="p">,</span> <span class="s1">'s:a'</span><span class="p">,</span> <span class="s1">'s:b'</span><span class="p">),</span> <span class="n">link</span><span class="p">(</span><span class="s1">'spawned'</span><span class="p">,</span> <span class="s1">'s:b'</span><span class="p">,</span> <span class="s1">'s:c'</span><span class="p">)]</span>
 </span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">derived</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">infer</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">rules</span><span class="o">=</span><span class="p">[</span><span class="n">Rule</span><span class="p">(</span><span class="s1">'descends_from'</span><span class="p">,</span> <span class="p">(</span><span class="s1">'~spawned'</span><span class="p">,),</span> <span class="n">closure</span><span class="o">=</span><span class="kc">True</span><span class="p">)])</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="p">[(</span><span class="n">d</span><span class="p">[</span><span class="s1">'source'</span><span class="p">],</span> <span class="n">d</span><span class="p">[</span><span class="s1">'target'</span><span class="p">],</span> <span class="n">d</span><span class="p">[</span><span class="s1">'data'</span><span class="p">][</span><span class="s1">'via'</span><span class="p">])</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">derived</span><span class="p">]</span>
@@ -847,7 +849,7 @@ the document claims to be from, and defaults to now.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f832623a"></script>
+      <script src="../_static/documentation_options.js?v=5c4ae623"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

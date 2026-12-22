@@ -296,6 +296,12 @@ every clipped line.</p>
 </span><span data-line="6"><span class="go">'Read: notes.md'</span>
 </span></pre></div>
 </div>
+<p>Half of a character’s pair cannot be written as UTF-8 and would cost the whole page: it
+becomes the mark for a character that could not be read.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">drop_cut_words</span><span class="p">(</span><span class="s1">'a'</span> <span class="o">+</span> <span class="nb">chr</span><span class="p">(</span><span class="mh">0xD800</span><span class="p">)</span> <span class="o">+</span> <span class="s1">'b'</span><span class="p">)</span> <span class="o">==</span> <span class="s1">'a'</span> <span class="o">+</span> <span class="nb">chr</span><span class="p">(</span><span class="mh">0xFFFD</span><span class="p">)</span> <span class="o">+</span> <span class="s1">'b'</span>
+</span><span data-line="2"><span class="go">True</span>
+</span></pre></div>
+</div>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -345,7 +351,7 @@ every clipped line.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f832623a"></script>
+      <script src="../_static/documentation_options.js?v=5c4ae623"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

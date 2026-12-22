@@ -64,5 +64,13 @@ One field, safe to place in the document.
 'Read: notes.md'
 ```
 
+Half of a character’s pair cannot be written as UTF-8 and would cost the whole page: it
+becomes the mark for a character that could not be read.
+
+```pycon
+>>> drop_cut_words('a' + chr(0xD800) + 'b') == 'a' + chr(0xFFFD) + 'b'
+True
+```
+
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

@@ -235,44 +235,55 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="27">
 </span><span data-line="28"><span class="kn">from</span><span class="w"> </span><span class="nn">openloops.dashboard</span><span class="w"> </span><span class="kn">import</span> <span class="n">Sanitizer</span> <span class="k">as</span> <span class="n">_Sanitizer</span>
 </span><span data-line="29">
-</span><span data-line="30"><span class="c1">#: A word and the ellipsis a clip left on it. ``\S`` takes a whole credential or path, so</span>
-</span><span data-line="31"><span class="c1">#: the secret goes with its cut end; ``…`` is the one character every clip appends.</span>
-</span><span data-line="32"><span class="n">_CUT_WORD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\S*…"</span><span class="p">)</span>
-</span><span data-line="33">
-</span><span data-line="34">
+</span><span data-line="30"><span class="c1">#: Half of a character that UTF-16 writes in two.</span>
+</span><span data-line="31"><span class="n">_HALF_PAIR</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">"[</span><span class="se">\ud800</span><span class="s2">-</span><span class="se">\udfff</span><span class="s2">]"</span><span class="p">)</span>
+</span><span data-line="32">
+</span><span data-line="33"><span class="c1">#: A word and the ellipsis a clip left on it. ``\S`` takes a whole credential or path, so</span>
+</span><span data-line="34"><span class="c1">#: the secret goes with its cut end; ``…`` is the one character every clip appends.</span>
+</span><span data-line="35"><span class="n">_CUT_WORD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\S*…"</span><span class="p">)</span>
+</span><span data-line="36">
+</span><span data-line="37">
 <div class="viewcode-block" id="drop_cut_words">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.egress.html#crowsnest.egress.drop_cut_words">[docs]</a>
-</span><span data-line="35"><span class="k">def</span><span class="w"> </span><span class="nf">drop_cut_words</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="36"><span class="w">    </span><span class="sd">"""``text`` without any word that an ellipsis ends; each ellipsis stays.</span>
-</span><span data-line="37">
-</span><span data-line="38"><span class="sd">    &gt;&gt;&gt; drop_cut_words('Bash: use ghp_AAAAAAAA…')</span>
-</span><span data-line="39"><span class="sd">    'Bash: use …'</span>
-</span><span data-line="40"><span class="sd">    &gt;&gt;&gt; drop_cut_words('Bash: use ghp_AAAAAAAA…; Read: /Users/an…')</span>
-</span><span data-line="41"><span class="sd">    'Bash: use …; Read: …'</span>
-</span><span data-line="42"><span class="sd">    &gt;&gt;&gt; drop_cut_words('Read: notes.md')</span>
-</span><span data-line="43"><span class="sd">    'Read: notes.md'</span>
-</span><span data-line="44"><span class="sd">    """</span>
-</span><span data-line="45">    <span class="n">text</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="46">    <span class="k">return</span> <span class="n">_CUT_WORD</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"…"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="s2">"…"</span> <span class="ow">in</span> <span class="n">text</span> <span class="k">else</span> <span class="n">text</span></div>
-
+</span><span data-line="38"><span class="k">def</span><span class="w"> </span><span class="nf">drop_cut_words</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="39"><span class="w">    </span><span class="sd">"""``text`` without any word that an ellipsis ends; each ellipsis stays.</span>
+</span><span data-line="40">
+</span><span data-line="41"><span class="sd">    &gt;&gt;&gt; drop_cut_words('Bash: use ghp_AAAAAAAA…')</span>
+</span><span data-line="42"><span class="sd">    'Bash: use …'</span>
+</span><span data-line="43"><span class="sd">    &gt;&gt;&gt; drop_cut_words('Bash: use ghp_AAAAAAAA…; Read: /Users/an…')</span>
+</span><span data-line="44"><span class="sd">    'Bash: use …; Read: …'</span>
+</span><span data-line="45"><span class="sd">    &gt;&gt;&gt; drop_cut_words('Read: notes.md')</span>
+</span><span data-line="46"><span class="sd">    'Read: notes.md'</span>
 </span><span data-line="47">
-</span><span data-line="48">
+</span><span data-line="48"><span class="sd">    Half of a character's pair cannot be written as UTF-8 and would cost the whole page: it</span>
+</span><span data-line="49"><span class="sd">    becomes the mark for a character that could not be read.</span>
+</span><span data-line="50">
+</span><span data-line="51"><span class="sd">    &gt;&gt;&gt; drop_cut_words('a' + chr(0xD800) + 'b') == 'a' + chr(0xFFFD) + 'b'</span>
+</span><span data-line="52"><span class="sd">    True</span>
+</span><span data-line="53"><span class="sd">    """</span>
+</span><span data-line="54">    <span class="n">text</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">text</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="55">    <span class="k">if</span> <span class="n">_HALF_PAIR</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+</span><span data-line="56">        <span class="n">text</span> <span class="o">=</span> <span class="n">_HALF_PAIR</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"</span><span class="se">\ufffd</span><span class="s2">"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+</span><span data-line="57">    <span class="k">return</span> <span class="n">_CUT_WORD</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"…"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="s2">"…"</span> <span class="ow">in</span> <span class="n">text</span> <span class="k">else</span> <span class="n">text</span></div>
+
+</span><span data-line="58">
+</span><span data-line="59">
 <div class="viewcode-block" id="Sanitizer">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.egress.html#crowsnest.egress.Sanitizer">[docs]</a>
-</span><span data-line="49"><span class="k">class</span><span class="w"> </span><span class="nc">Sanitizer</span><span class="p">(</span><span class="n">_Sanitizer</span><span class="p">):</span>
-</span><span data-line="50"><span class="w">    </span><span class="sd">""":class:`openloops.dashboard.Sanitizer` that first drops the word an ellipsis ends.</span>
-</span><span data-line="51">
-</span><span data-line="52"><span class="sd">    &gt;&gt;&gt; Sanitizer().text('see ghp_' + 'A' * 20 + '…')</span>
-</span><span data-line="53"><span class="sd">    'see …'</span>
-</span><span data-line="54"><span class="sd">    &gt;&gt;&gt; Sanitizer().text('a &lt; b')</span>
-</span><span data-line="55"><span class="sd">    'a &amp;lt; b'</span>
-</span><span data-line="56"><span class="sd">    """</span>
-</span><span data-line="57">
+</span><span data-line="60"><span class="k">class</span><span class="w"> </span><span class="nc">Sanitizer</span><span class="p">(</span><span class="n">_Sanitizer</span><span class="p">):</span>
+</span><span data-line="61"><span class="w">    </span><span class="sd">""":class:`openloops.dashboard.Sanitizer` that first drops the word an ellipsis ends.</span>
+</span><span data-line="62">
+</span><span data-line="63"><span class="sd">    &gt;&gt;&gt; Sanitizer().text('see ghp_' + 'A' * 20 + '…')</span>
+</span><span data-line="64"><span class="sd">    'see …'</span>
+</span><span data-line="65"><span class="sd">    &gt;&gt;&gt; Sanitizer().text('a &lt; b')</span>
+</span><span data-line="66"><span class="sd">    'a &amp;lt; b'</span>
+</span><span data-line="67"><span class="sd">    """</span>
+</span><span data-line="68">
 <div class="viewcode-block" id="Sanitizer.text">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.egress.html#crowsnest.egress.Sanitizer.text">[docs]</a>
-</span><span data-line="58">    <span class="k">def</span><span class="w"> </span><span class="nf">text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="59"><span class="w">        </span><span class="sd">"""One field, safe to place in the document."""</span>
-</span><span data-line="60">        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">drop_cut_words</span><span class="p">(</span><span class="n">value</span><span class="p">))</span></div>
+</span><span data-line="69">    <span class="k">def</span><span class="w"> </span><span class="nf">text</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="70"><span class="w">        </span><span class="sd">"""One field, safe to place in the document."""</span>
+</span><span data-line="71">        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">drop_cut_words</span><span class="p">(</span><span class="n">value</span><span class="p">))</span></div>
 </div>
 
 </span></pre></div>
@@ -302,7 +313,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=f832623a"></script>
+      <script src="../../_static/documentation_options.js?v=5c4ae623"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
