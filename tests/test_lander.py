@@ -3424,3 +3424,242 @@ def test_the_file_that_failed_is_matched_by_whole_parts(named, edited, found):
     change = SimpleNamespace(id="#1")
     got = lander.edits_failing_test(outcome, [change], files_of=lambda c: [edited])
     assert (got == (change, [edited])) if found else got is None
+
+
+# --------------------------------------------------------------------------- found by an audit
+
+
+def _push_to_main(world, name, text):
+    """Somebody's own push to the default branch."""
+    sh(world.work, "fetch", "-q", "origin")
+    sh(world.work, "checkout", "-q", "-B", "someone", "origin/main")
+    (world.work / name).write_text(text)
+    sh(world.work, "add", "-A")
+    sh(world.work, "commit", "-q", "-m", "someone")
+    sh(world.work, "push", "-q", "origin", "someone:main")
+
+
+@pytest.mark.parametrize("ends", ["during the tick", "after it"])
+def test_a_merge_with_no_answer_is_settled_though_the_branch_moved_meanwhile(
+    world, tmp_path, monkeypatch, ends
+):
+    """The batch is not rebased over a merge that may have landed: it was forgotten then,
+    or sent back while it was still being merged."""
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge, asked = FakeForge(world), []
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    real, ok = forge.squash, files_ok()
+
+    def squash(number, **kw):
+        asked.append(kw)
+        if len(asked) > 1:
+            raise lander.LanderError("gh: Merge already in progress (HTTP 405)")
+        _push_to_main(world, "c.txt", "hotfix\n")
+        raise lander.Unanswered("gh: The read operation timed out")
+
+    def merge():
+        if asked and forge.prs[1]["state"] == "OPEN":
+            real(1, **asked[0])
+
+    def gate(worktree):
+        moved = (Path(worktree) / "c.txt").read_text() == "hotfix\n"
+        if moved and ends == "during the tick":
+            merge()
+        return ok(worktree)
+
+    gate.validator_fingerprint = "g"
+    monkeypatch.setattr(forge, "squash", squash)
+    run_tick(world, forge, tmp_path, validate=gate)
+    merge()
+    for _ in range(2):
+        run_tick(world, forge, tmp_path, validate=gate)
+    assert forge.said(1).count("**Landed**") == 1 and "Sent back" not in forge.said(1)
+    assert forge.labels[1] == set()
+
+
+def test_a_tick_in_which_the_branch_moved_is_no_failed_try_of_a_merge(
+    world, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge, pushes = FakeForge(world), []
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+
+    def squash(number, **kw):
+        pushes.append(1)
+        _push_to_main(world, "c.txt", f"{len(pushes)}\n")
+        raise lander.Unanswered("gh: The read operation timed out")
+
+    monkeypatch.setattr(forge, "squash", squash)
+    for _ in range(lander.MERGE_TICKS + 1):
+        run_tick(world, forge, tmp_path)
+    assert pushes and "Sent back" not in forge.said(1) and forge.labels[1] == {"lander"}
+
+
+def test_a_child_waits_while_its_parents_unseen_merge_cannot_be_read(
+    world, tmp_path, monkeypatch
+):
+    forge = FakeForge(world)
+    _stack(world, forge)
+    back = lose_the_merge(forge, monkeypatch)
+    run_tick(world, forge, tmp_path)
+    assert forge.squashed == [1]
+    out, _ = run_tick(world, forge, tmp_path)  # the queue can be listed, #1 cannot be read
+    assert not out["sent_back"]
+    assert [h["id"] for h in out["held"]] == ["#2"] and "#1" in out["held"][0]["why"]
+    back()
+    monkeypatch.undo()
+    for _ in range(2):
+        run_tick(world, forge, tmp_path)
+    assert "Sent back" not in forge.said(2)
+    assert "**Landed**" in forge.said(1) and "**Landed**" in forge.said(2)
+
+
+def test_a_rider_pushed_to_since_the_unseen_squash_is_not_closed(
+    world, tmp_path, monkeypatch
+):
+    """Its new commits are not in the squash: closing it would lose them."""
+    forge = FakeForge(world)
+    parent = world.branch("p", {"a.txt": "parent\n"})
+    child = world.branch("c", {"a.txt": "child\n"}, base="p")
+    forge.add_pr(10, "p", parent, handed="2026-12-03T10:01:00+00:00")
+    forge.add_pr(9, "c", child, base="p", handed="2026-12-03T10:02:00+00:00")
+    back = lose_the_merge(forge, monkeypatch, number=9)
+    run_tick(world, forge, tmp_path)
+    back()
+    forge.prs[10]["headRefOid"] = world.branch("p", {"n.txt": "new\n"}, base="p")
+    out, _ = run_tick(world, forge, tmp_path)
+    assert "**Landed**" in forge.said(9) and 10 not in forge.closed
+    assert "#10" not in [x["id"] for x in out["landed"]]
+
+
+@pytest.mark.parametrize("own", [True, False])
+def test_a_gate_that_fills_the_landers_own_disk_wedges_nothing(
+    world, tmp_path, monkeypatch, own
+):
+    """The state cannot be written while what the gate left fills the disk: the lander's
+    own temporary folder is emptied first, and in one it may not empty (``tmpdir``) the
+    failure is still the machine's."""
+    from crowsnest import gatehost
+
+    disk = tmp_path / "disk"
+    disk.mkdir()
+    monkeypatch.setattr(gatehost, "ON_DISK", str(disk))
+    monkeypatch.setattr(gatehost, "held_in_memory", lambda f: str(f) != str(disk))
+    write = lander._update_state
+
+    def full(folder, **fields):
+        if any(disk.rglob("big")):
+            raise OSError(28, "No space left on device")
+        write(folder, **fields)
+
+    monkeypatch.setattr(lander, "_update_state", full)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+
+    def gate(worktree):
+        (Path(os.environ["TMPDIR"]) / "big").write_text("x")
+        return _outcome("OSError: [Errno 28] No space left on device")
+
+    gate.validator_fingerprint = "fills"
+    given = settings(world) if own else settings(world, tmpdir=str(disk))
+    out, _ = run_tick(world, forge, tmp_path, validate=gate, settings=given)
+    assert out["state"] == "waiting", out
+    assert "Sent back" not in forge.said(1)
+    count = lander._machine_failures(
+        tmp_path / "lander" / "o--app", now=datetime.now(timezone.utc)
+    )
+    assert count == (1 if own else 0)
+
+
+def test_the_tries_on_a_red_base_tell_the_machine_from_the_code(world, tmp_path):
+    """A candidate fix that failed for a full disk was not tried: the base stays open."""
+    forge, tried = FakeForge(world), []
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+
+    def gate(worktree):
+        fixed = (Path(worktree) / "a.txt").read_text() == "one\n"
+        tried.append("fix" if fixed else "base")
+        return _outcome(VITEST_FULL_DISK if fixed else "assert 1 == 2")
+
+    gate.validator_fingerprint = "red"
+    out, _ = run_tick(world, forge, tmp_path, validate=gate)
+    assert tried == ["base", "fix"]
+    assert out["state"] == "waiting" and "disk" in out["waiting_on"], out
+    assert not lander._read_state(tmp_path / "lander" / "o--app").get("red")
+
+
+def test_room_on_the_disk_is_asked_for_before_each_gate_run(
+    world, tmp_path, monkeypatch
+):
+    from crowsnest import gatehost
+
+    answers = iter(["", "the disk has 0.1 GB free (under 1)"])
+    monkeypatch.setattr(gatehost, "room_problem", lambda *a, **kw: next(answers))
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    gate = _failing_gate("never run")
+    out, _ = run_tick(world, forge, tmp_path, validate=gate)
+    assert out["state"] == "waiting" and gate.runs == 0 and "0.1 GB" in out["note"]
+
+
+@pytest.mark.parametrize("why", ["load", "disk"])
+def test_a_batch_put_off_as_the_tick_starts_is_told_once(world, tmp_path, why):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    limit = {"max_load": 10} if why == "load" else {"min_free_gb": 1e9}
+    for _ in range(3):
+        out, _ = run_tick(
+            world, forge, tmp_path, settings=settings(world, **limit), load=lambda: 99
+        )
+        assert out["state"] == "waiting"
+    assert forge.said(1).count("**Still queued**") == 1
+
+
+def test_a_recheck_while_landing_does_not_read_as_a_stopped_lander(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    seen, ok = [], files_ok()
+
+    def gate(worktree):
+        late = datetime.now(timezone.utc) + timedelta(hours=3)
+        (doc,) = read_all(queues_dir=tmp_path / "queues", now=late)
+        seen.append((doc["state"], doc["stopped"]))
+        return ok(worktree)
+
+    gate.validator_fingerprint = "g"
+    moving = _moving_main(world, {"c.txt": "hotfix\n"})
+    run_tick(world, forge, tmp_path, validate=gate, analyze=moving)
+    assert seen[-1] == ("landing", False)
+
+
+def test_a_change_that_stepped_aside_and_landed_is_not_held(world, tmp_path):
+    forge, runs = FakeForge(world), []
+    _numbered(world, forge, 6)
+    folder = tmp_path / "lander" / "o--app"
+    folder.mkdir(parents=True)
+    due = {"id": "#6", "head": forge.prs[6]["headRefOid"], "tests": ["t.py"]}
+    (folder / "state.json").write_text(json.dumps({"fix_first": {"next": due}}))
+    out, _ = run_tick(
+        world,
+        forge,
+        tmp_path,
+        settings=settings(world, batch=2, decompose=False),
+        validate=_named_gate(lambda ids, k: 1 in ids, runs),
+    )
+    (doc,) = read_all(queues_dir=tmp_path / "queues")
+    landed = {x["id"] for x in out["landed"]}
+    assert landed == {"#1", "#2"}
+    assert not landed & {h["id"] for h in [*out["held"], *doc["held"]]}
+
+
+def test_a_part_that_leaves_out_another_that_passed_does_not_end_the_search():
+    search = lander._Search(slow_s=0)
+
+    def ran(verdict, *ids):
+        search("evaluated", {"subset": ids, "verdict": verdict})
+
+    ran("pass", "#1")
+    ran("fail", "#1", "#2", "#3")
+    ran("pass", "#2")  # landing it alone would have #1 run again
+    with pytest.raises(lander._Proven):
+        ran("pass", "#1", "#2")
