@@ -29,7 +29,7 @@ import re
 from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta, timezone
 
-__all__ = ["find", "parse_query"]
+__all__ = ["asks", "find", "parse_query"]
 
 #: How short a word may be and still be read as the start of an id.
 ID_START = 4
@@ -70,6 +70,23 @@ def parse_query(
     return words, since, until
 
 
+def asks(row: Mapping) -> str:
+    """What an ask says, on one line, without its session's name and project around it;
+    ``""`` for a record of another kind. The page titles an ask by these words, so they rank as one.
+
+    >>> asks({"kind": "ask", "title": "parser", "text": "parser\\nkeep the old grammar?"})
+    'keep the old grammar?'
+    """
+    if row.get("kind") != "ask":
+        return ""
+    lines = str(row.get("text") or "").split("\n")
+    if lines[0] == row.get("title"):
+        lines = lines[1:]
+    if lines and lines[-1] == row.get("project"):
+        lines = lines[:-1]
+    return " ".join(" ".join(lines).split())
+
+
 def _tier(row: Mapping, word: str) -> int:
     """How well ``word`` matches: 0 (an id) to 5 (in the text), :data:`_NO_MATCH` if not."""
     whole = str(row.get("id") or "").lower()
@@ -79,8 +96,9 @@ def _tier(row: Mapping, word: str) -> int:
     if len(word) >= ID_START and any(i.startswith(word) for i in ids):
         return 1
     best = _NO_MATCH
-    for field in ("title", "session", "project"):
-        said = str(row.get(field) or "").lower()
+    named = [str(row.get(field) or "") for field in ("title", "session", "project")]
+    for said in (*named, asks(row)):
+        said = said.lower()
         at = said.find(word)
         if at >= 0:
             starts = at == 0 or not said[at - 1].isalnum()

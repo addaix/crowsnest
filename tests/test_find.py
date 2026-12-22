@@ -111,6 +111,52 @@ def test_the_command_says_what_where_and_what_else(monkeypatch):
         cli.find("csv", kind="note")
 
 
+def test_answers_are_read_only_when_named_and_the_output_says_so(monkeypatch):
+    from crowsnest import __main__ as cli
+
+    asked = []
+
+    def records(*, kinds, config=None):
+        asked.append(tuple(kinds))
+        return iter([row("aaaaaaaa-1", "csv")] if "session" in kinds else [])
+
+    monkeypatch.setattr("crowsnest.records.records", records)
+    assert "--kind answer" in cli.find("csv") and "answer" not in asked[-1]
+    assert "--kind answer" in cli.find("zebra")
+    assert "--kind answer" not in cli.find("csv", kind="session,answer")
+    assert asked[-1] == ("session", "answer")
+    # any iterable of kinds is looked through, one that is used up by a look too
+    assert tools.find("csv", kinds=(k for k in ["session"]))["count"] == 1
+
+
+def test_an_ask_is_shown_and_ranked_by_what_it_asks(monkeypatch):
+    from crowsnest import __main__ as cli
+
+    ask = row("bbbbbbbb-1", "worker-1", kind="ask", project="tables")
+    ask["text"] = "worker-1\nWhich csv dialect do we keep?\x1b[2J\ntables"
+    said = row("cccccccc-1", "worker-2")
+    said["text"] = "worker-2\nread the csv dialect notes"
+    rows = [said, ask]
+    monkeypatch.setattr("crowsnest.records.records", lambda **kw: iter(rows))
+    shown = cli.find("dialect").splitlines()
+    assert shown[0].startswith("ask  bbbbbbbb  Which csv dialect do we keep?")
+    assert "worker-1" in shown[1] and "\x1b" not in "".join(shown)
+
+
+def test_no_name_in_a_record_skips_the_sanitiser():
+    from crowsnest import records as R
+
+    secret = "ghp_" + "A" * 36
+    held = {"id": "i1", "session": f"tok {secret}", "source": secret, "text": "go"}
+    answer = {**ASKED, "label": f"tok {secret}"}
+    for made in (
+        R._approval(held, ""),
+        R._approval({**held, "kind": "limit"}, ""),
+        R._answer(answer, ""),
+    ):
+        assert secret not in json.dumps(made)
+
+
 ASKED = {
     "question": "Which csv dialect?",
     "answer": "Semicolons. token ghp_" + "A" * 36,

@@ -168,23 +168,26 @@ def _session(node: Mapping, page: str) -> dict:
 
 
 def _approval(row: Mapping, page: str) -> dict:
-    kind = row.get("kind")
-    if kind == "limit":
-        title = f"Limit raise for {row.get('source') or 'a source'}"
-    elif kind == "action":
-        title = f"Held action: {row.get('action') or 'an action'}"
-    else:
-        title = f"Message to {row.get('session') or 'a session'}"
     from crowsnest.live import publishable
 
-    words = publishable(str(row.get("text") or ""))
+    def said(key: str, other: str = "") -> str:
+        return publishable(str(row.get(key) or "")) or other
+
+    kind = row.get("kind")
+    if kind == "limit":
+        title = f"Limit raise for {said('source', 'a source')}"
+    elif kind == "action":
+        title = f"Held action: {said('action', 'an action')}"
+    else:
+        title = f"Message to {said('session', 'a session')}"
+    words = said("text")
     return {
         "id": str(row["id"]),
         "text": "\n".join(part for part in (title, words) if part),
         "kind": "approval",
         "short_id": str(row.get("short") or ""),
         "title": title,
-        "session": str(row.get("session") or ""),
+        "session": said("session"),
         "project": "",
         "time": str(row.get("asked_at") or row.get("at") or ""),
         "state": str(row.get("state") or ""),
@@ -206,7 +209,7 @@ def _answer(row: Mapping, page: str) -> dict:
         "kind": "answer",
         "short_id": item[:SHORT],
         "title": " ".join(asked.split())[:TITLE],
-        "session": str(row.get("label") or ""),
+        "session": publishable(str(row.get("label") or "")),
         "project": "",
         "time": str(row.get("answered_at") or row.get("asked_at") or ""),
         "state": state,

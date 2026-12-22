@@ -3173,27 +3173,32 @@ ITEM_COMMAND = "crowsnest item"
 #: What :func:`find` looks through, in the order a surface names them.
 FIND_KINDS = ("approval", "ask", "answer", "session")
 
+#: What it looks through when not told: all but the answers, which means reading what the
+#: owner asked and was told in every session, and takes seconds.
+DFLT_FIND_KINDS = ("approval", "ask", "session")
+
 
 def find(
     query: str,
     *,
-    kinds: Sequence[str] = FIND_KINDS,
+    kinds: Iterable[str] = DFLT_FIND_KINDS,
     limit: int | None = None,
     config: str | Path | None = None,
     records: Iterable[Mapping] | None = None,
 ) -> dict:
-    """The sessions, asks, answers and approvals that match ``query``, best first
-    (:mod:`crowsnest.find`, #332): what the page's search box does, without a page.
+    """The sessions, asks and approvals (and, when ``kinds`` names them, the answers) that
+    match ``query``, best first (:mod:`crowsnest.find`, #332): what the page's search box does, without a page.
 
     ``{"query", "count", "found": [record, ...]}``, each a record of
-    :mod:`crowsnest.records` (``link`` opens it on the page). ``kinds`` narrows it, and is
-    quicker without ``answer``. ``records`` are looked through instead of this machine's.
+    :mod:`crowsnest.records` (``link`` opens it on the page). ``kinds`` is any of
+    :data:`FIND_KINDS`. ``records`` are looked through instead of this machine's.
     Raises ``ValueError`` for a kind there is not, or a query with nothing to match.
     """
     from crowsnest.find import find as _find
     from crowsnest.find import parse_query
     from crowsnest.records import records as _records
 
+    kinds = tuple(kinds)
     unknown = sorted(set(kinds) - set(FIND_KINDS))
     if unknown:
         raise ValueError(f"no kind {', '.join(unknown)}: one of {', '.join(FIND_KINDS)}")

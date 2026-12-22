@@ -3480,21 +3480,26 @@ def reaped(*, hours: float = 24.0, json: bool = False) -> str:
 
 
 def find(*query: str, kind: str = "", limit: int = 20, json: bool = False) -> str:
-    """Find a session, an ask, an answer or an approval by what you remember of it (#332).
+    """Find a session, an ask, an approval or an answer by what you remember of it (#332).
 
     QUERY is words that must all match: a name, a word that was said, the start of an id
     (four characters or more), and `2h`, `3d`, `1w`, `today` or `yesterday` for when. Best
     first, as the page's search box ranks them: an id, then a name, then the words; what
     waits on you before the rest. Each line ends with the link that opens it on the page.
-    `--kind approval|ask|answer|session` (or several, `ask,answer`) narrows it and is
-    quicker without `answer`; `--limit 0` shows every match.
+    `--kind approval|ask|answer|session` (or several, `ask,answer`) says what to look
+    through; the answers to your own questions only when it names them, since reading
+    them takes longer. `--limit 0` shows every match.
 
     What it prints is your own sessions' text: keep it out of public issues and commits.
     Sessions already closed are in `crowsnest recent`.
     """
     if int(limit) < 0:
         raise SystemExit("crowsnest find: --limit is a number of at least 0")
+    from crowsnest.courier import printable
+    from crowsnest.find import asks as _asks
+
     kinds = [k.strip() for k in kind.split(",") if k.strip()]
+    rest = "" if kinds else "Answers were not looked through: --kind answer."
     try:
         result = tools.find(
             " ".join(query),
@@ -3508,15 +3513,16 @@ def find(*query: str, kind: str = "", limit: int = 20, json: bool = False) -> st
     if not result["found"]:
         return (
             f"nothing matches {result['query']!r}. A session already closed: "
-            f"crowsnest recent {result['query']}"
+            f"crowsnest recent {result['query']}" + (f"\n{rest}" if rest else "")
         )
     lines = []
     for row in result["found"]:
         lines.append(
-            f"{row['kind']}  {row['short_id']}  {row['title'] or '(no name)'}  "
+            f"{row['kind']}  {row['short_id']}  "
+            f"{_one_line(_asks(row), 100) or row['title'] or '(no name)'}  "
             f"{_when(row['time'])}"
         )
-        name = row["session"] if row["session"] != row["title"] else ""
+        name = row["session"] if _asks(row) or row["session"] != row["title"] else ""
         about = [p for p in (name, row["project"], row["state"].replace("_", " ")) if p]
         if about:
             lines.append(f"    {' · '.join(about)}")
@@ -3525,7 +3531,9 @@ def find(*query: str, kind: str = "", limit: int = 20, json: bool = False) -> st
     more = result["count"] - len(result["found"])
     if more:
         lines.append(f"{more} more: another word narrows them, --limit 0 shows them all.")
-    return "\n".join(lines)
+    if rest:
+        lines.append(rest)
+    return "\n".join(printable(line) for line in lines)
 
 
 def recent(*query: str, days: float = 0, limit: int = 0, json: bool = False) -> str:
