@@ -19,6 +19,7 @@ Tick
   changes are not in yet, and takes up to `batch` of the rest, oldest first, stacks
   whole. One `mergeset.analyze()` validates them merged together onto the default
   branch: the base is checked first (unless its tree is the one the last batch gated,
+  version bumps marked `[skip ci]` since then aside,
   with the same validator, less than [`BASE_TRUST_HOURS`](#crowsnest.lander.BASE_TRUST_HOURS) ago; i2mint/mergeset#68),
   and only a failure is searched, narrowed to the failing tests where the validator
   can (i2mint/mergeset#72).
@@ -80,6 +81,8 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS)     | A lander whose last tick is older than this is treated as absent.                                                                                                                                                                                 |
 | [`BEAT_EVERY_S`](#crowsnest.lander.BEAT_EVERY_S)          | a gate can outrun [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS), and a lander that looks absent mid-run lets sessions merge under it and halt the run.                                                                       |
 | [`BASE_TRUST_HOURS`](#crowsnest.lander.BASE_TRUST_HOURS)      | How long a base tree gated by the last batch is trusted without checking it again.                                                                                                                                                                |
+| [`NO_CHECK`](#crowsnest.lander.NO_CHECK)              | How a commit says that no check needs to run on it, as a release's version bump does.                                                                                                                                                             |
+| [`MOST_UNCHECKED`](#crowsnest.lander.MOST_UNCHECKED)        | How many such commits may follow the gated one.                                                                                                                                                                                                   |
 | [`RED_RECHECK_HOURS`](#crowsnest.lander.RED_RECHECK_HOURS)     | How long a red default branch, with no new change handed off, is left before it is checked again.                                                                                                                                                 |
 | [`MACHINE_TRIES`](#crowsnest.lander.MACHINE_TRIES)         | How many ticks in a row a gate's failure may be put down to the machine (a full disk, #717) before it is read as any other failure: a test that itself prints `ENOSPC`, or a change that eats the memory, must not hold the queue for good.       |
 | [`MACHINE_FAILURE_HOURS`](#crowsnest.lander.MACHINE_FAILURE_HOURS) | How long after the last one such a failure still counts towards [`MACHINE_TRIES`](#crowsnest.lander.MACHINE_TRIES).                                                                                                                   |
@@ -447,6 +450,14 @@ change that eats the memory, must not hold the queue for good.
 
 How many ticks in a row a change’s merge may go without an answer from the forge
 before the change is sent back, so the ones behind it land.
+
+### crowsnest.lander.MOST_UNCHECKED *= 10*
+
+How many such commits may follow the gated one.
+
+### crowsnest.lander.NO_CHECK *= re.compile('\\\\[(?:skip ci|ci skip|no ci|skip actions|actions skip)\\\\]', re.IGNORECASE)*
+
+How a commit says that no check needs to run on it, as a release’s version bump does.
 
 ### crowsnest.lander.OVERRUN_GRACE_S *= 10.0*
 

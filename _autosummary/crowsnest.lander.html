@@ -225,6 +225,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.lander.MACHINE_FAILURE_HOURS"><code class="docutils literal notranslate"><span class="pre">MACHINE_FAILURE_HOURS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.MACHINE_TRIES"><code class="docutils literal notranslate"><span class="pre">MACHINE_TRIES</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.MERGE_TICKS"><code class="docutils literal notranslate"><span class="pre">MERGE_TICKS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.MOST_UNCHECKED"><code class="docutils literal notranslate"><span class="pre">MOST_UNCHECKED</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.NO_CHECK"><code class="docutils literal notranslate"><span class="pre">NO_CHECK</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.OVERRUN_GRACE_S"><code class="docutils literal notranslate"><span class="pre">OVERRUN_GRACE_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.PR_FIELDS"><code class="docutils literal notranslate"><span class="pre">PR_FIELDS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.Queued"><code class="docutils literal notranslate"><span class="pre">Queued</span></code></a><ul>
@@ -350,6 +352,7 @@ open PRs carrying the label, sets aside drafts and changes whose <code class="do
 changes are not in yet, and takes up to <code class="docutils literal notranslate"><span class="pre">batch</span></code> of the rest, oldest first, stacks
 whole. One <code class="xref py py-func docutils literal notranslate"><span class="pre">mergeset.analyze()</span></code> validates them merged together onto the default
 branch: the base is checked first (unless its tree is the one the last batch gated,
+version bumps marked <code class="docutils literal notranslate"><span class="pre">[skip</span> <span class="pre">ci]</span></code> since then aside,
 with the same validator, less than <a class="reference internal" href="#crowsnest.lander.BASE_TRUST_HOURS" title="crowsnest.lander.BASE_TRUST_HOURS"><code class="xref py py-data docutils literal notranslate"><span class="pre">BASE_TRUST_HOURS</span></code></a> ago; i2mint/mergeset#68),
 and only a failure is searched, narrowed to the failing tests where the validator
 can (i2mint/mergeset#72).</p>
@@ -419,6 +422,12 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.BASE_TRUST_HOURS" title="crowsnest.lander.BASE_TRUST_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BASE_TRUST_HOURS</span></code></a></p></td>
 <td><p>How long a base tree gated by the last batch is trusted without checking it again.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.NO_CHECK" title="crowsnest.lander.NO_CHECK"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NO_CHECK</span></code></a></p></td>
+<td><p>How a commit says that no check needs to run on it, as a release's version bump does.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.MOST_UNCHECKED" title="crowsnest.lander.MOST_UNCHECKED"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MOST_UNCHECKED</span></code></a></p></td>
+<td><p>How many such commits may follow the gated one.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.RED_RECHECK_HOURS" title="crowsnest.lander.RED_RECHECK_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RED_RECHECK_HOURS</span></code></a></p></td>
 <td><p>How long a red default branch, with no new change handed off, is left before it is checked again.</p></td>
@@ -1086,6 +1095,18 @@ change that eats the memory, must not hold the queue for good.</p>
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">MERGE_TICKS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a class="headerlink" href="#crowsnest.lander.MERGE_TICKS" title="Link to this definition">#</a></dt>
 <dd><p>How many ticks in a row a change’s merge may go without an answer from the forge
 before the change is sent back, so the ones behind it land.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.lander.MOST_UNCHECKED">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">MOST_UNCHECKED</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">10</span></span><a class="headerlink" href="#crowsnest.lander.MOST_UNCHECKED" title="Link to this definition">#</a></dt>
+<dd><p>How many such commits may follow the gated one.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.lander.NO_CHECK">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">NO_CHECK</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">re.compile('\\[(?:skip</span> <span class="pre">ci|ci</span> <span class="pre">skip|no</span> <span class="pre">ci|skip</span> <span class="pre">actions|actions</span> <span class="pre">skip)\\]',</span> <span class="pre">re.IGNORECASE)</span></span><a class="headerlink" href="#crowsnest.lander.NO_CHECK" title="Link to this definition">#</a></dt>
+<dd><p>How a commit says that no check needs to run on it, as a release’s version bump does.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -2032,7 +2053,7 @@ child can fail alone and be sent back for it.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=83a8cf8b"></script>
+      <script src="../_static/documentation_options.js?v=608ca8d9"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
