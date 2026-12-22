@@ -135,6 +135,7 @@ def test_marks_a_terminal_leaves_hide_no_cut_token():
         (f"\u2502 {A} \u2502", f"\u2502 {B} \u2502"),
         (red + A + off, red + B + off),
         (f"\u201c{A}", f"{B}\u201d"),
+        (f"\u201c{A}\u201d", f"\u201c{B}\u201d"),
     ]:
         shown = withhold_lines(f"see\n{one}\n{two}")
         assert A not in shown and B not in shown

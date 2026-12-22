@@ -391,10 +391,10 @@ class _LineJudge:
 #: What a line may open with before a part of a secret: a comment's or a diff's mark, a
 #: quote; and the marks one may close with.
 _OPENS = re.compile(r"^(?:(?://+|--?|[+#>])\s*(?=\S))?[\"'`]*")
-_CLOSING_MARKS = "\"'`,;\\ \u201d\u2502"
+_CLOSING_MARKS = "\"'`,;\\ "
 
 #: What a word may open with when lines were squeezed into one.
-_OPENING_MARKS = "\"'`*|>#+-\u201c\u2502"
+_OPENING_MARKS = "\"'`*|>#+-"
 
 #: How many kinds of mark in a row may close a line.
 _MOST_CLOSINGS = 4
