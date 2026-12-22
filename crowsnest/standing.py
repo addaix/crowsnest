@@ -31,6 +31,7 @@ import os
 import re
 import shlex
 import shutil
+import sys
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timedelta, timezone
@@ -103,6 +104,14 @@ def crowsnest_args(argv: Sequence[str]) -> list[str] | None:
     return None
 
 
+def _temporary_folders() -> set[str]:
+    """The folders a machine empties by itself, as written and as they resolve."""
+    named = {tempfile.gettempdir()}
+    if os.name != "nt":  # with TMPDIR set, a job made elsewhere may still sit in these
+        named |= {"/tmp", "/var/tmp"}
+    return named | {os.path.realpath(folder) for folder in named}
+
+
 def why_it_may_move(program: str) -> str:
     """Why the file ``program`` may be gone one day (``""``: no reason seen): it is in the
     temporary folder, a git worktree or a virtual environment, each removed as a whole
@@ -113,11 +122,15 @@ def why_it_may_move(program: str) -> str:
     >>> why_it_may_move("/usr/local/bin/crowsnest")
     ''
     """
-    path = Path(program)
-    if path.is_relative_to(tempfile.gettempdir()):
+    if not os.path.dirname(program):
+        return ""  # a bare name: where it is, is whenthen's to find
+    path = Path(os.path.abspath(program))  # a relative PATH entry hides where it is
+    ends = (path, Path(os.path.realpath(path)))  # a link lasts as long as what it names
+    if any(end.is_relative_to(t) for end in ends for t in _temporary_folders()):
         return "the temporary folder"
-    if {"worktrees", ".worktrees"} & set(path.parts):
+    if any({"worktrees", ".worktrees"} & set(end.parts) for end in ends):
         return "a git worktree"
+    # not of what a link names: uv and pipx keep a tool's own environment behind one
     if (path.parent.parent / "pyvenv.cfg").is_file():
         return "a virtual environment"
     return ""
@@ -143,22 +156,49 @@ def lasting_program(name: str = "crowsnest", *, path: str | None = None) -> str:
     return next(steady, found[0] if found else name)
 
 
-def job_notes(program: str, scheduler) -> list[str]:
-    """What the person adding a job should know of its failures: that ``program`` may
-    move, and that nothing would report it. whenthen reports a job that fails several
-    runs in a row (a refused tick and its retries are one run), to the one command set
-    with ``whenthen on-failure``; with none set, only a look finds out."""
+def running_program() -> str:
+    """The ``crowsnest`` command this process runs, or ``""`` (a library, ``python -m``)."""
+    argv0 = sys.argv[0] if sys.argv else ""
+    named = PurePath(argv0).name.lower().removesuffix(".exe") == "crowsnest"
+    return os.path.abspath(argv0) if named and os.path.isfile(argv0) else ""
+
+
+def _reports_failures(scheduler) -> bool | None:
+    """Whether ``scheduler`` tells anyone of a job that keeps failing; ``None`` when it
+    cannot say. whenthen keeps ``on_failure`` in its ``tools``, not at its top."""
+    for holder in (scheduler, getattr(scheduler, "tools", None)):
+        if callable(ask := getattr(holder, "on_failure", None)):
+            try:
+                return bool(ask().get("set"))
+            except Exception:  # noqa: BLE001 -- a note is never worth a failed add
+                return None
+    return None
+
+
+def job_notes(program: str, scheduler, *, running: str | None = None) -> list[str]:
+    """What the person adding a job should know of its runs: that ``program`` may move,
+    that it is not the crowsnest they are running (``running``, default
+    :func:`running_program`), and that nothing would report its failures. whenthen
+    reports a job that fails several runs in a row (a refused tick and its retries are
+    one run), to the one command set with ``whenthen on-failure``; with none set, only a
+    look finds out."""
+    running = running_program() if running is None else running
     notes = []
     if why := why_it_may_move(program):
         notes.append(
             f"each run starts {program}, which is in {why}: once that is removed, "
             "every run fails"
         )
-    try:
-        silent = not scheduler.on_failure().get("set")
-    except Exception:  # noqa: BLE001 -- a scheduler that cannot say: no note
-        silent = False
-    if silent:
+    if (
+        running
+        and os.path.isabs(program)
+        and os.path.realpath(program) != os.path.realpath(running)
+    ):
+        notes.append(
+            f"each run starts {program}, not the crowsnest you are running ({running}): "
+            "check that it works and is as new"
+        )
+    if _reports_failures(scheduler) is False:
         notes.append(
             "nothing reports it if its runs keep failing: `whenthen on-failure "
             "--command ...` sets who is told, once for every job"
