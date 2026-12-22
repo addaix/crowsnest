@@ -5,15 +5,17 @@ unseen. Claude Code says so through its ``Notification`` hook, about six seconds
 nobody answered, and ``crowsnest hook notification`` already runs there. With
 ``[wait_push] enabled = true`` (off by default) that hook also pushes, to ``[wait_push]
 notify`` or else ``[guard] notify``: which session, what kind of answer it waits for, and
-a link to it when it runs with Remote Control. Never the request itself: a push goes
-through a relay.
+a link to it when it runs with Remote Control. Never the request itself, nor a title Claude
+Code made from the conversation (:attr:`crowsnest.registry.LiveSession.public_label`): a
+push goes through a relay.
 
 **One push per wait.** A wait is the session's id and the time its registry record began
 to say ``waiting``, so a second notification about the same prompt is quiet and the next
 prompt is not. A session whose record does not say ``waiting`` has no such time; it is
 pushed at most once per :data:`UNDATED_S`. The mark is an empty file dated by its push and
-made before it, which only one of two hooks at once can make; a push that fails takes it
-back.
+made before it, which only one of two hooks at once can make (of an undated wait, whose old
+mark both may clear away, very rarely both). A push that fails takes it back and is not
+retried: the hook's log says so, and a further notification of the same wait pushes.
 
 Where the ``beacon`` extra is installed, each push is a notice of beaconry's source
 :data:`SOURCE`: ``beaconry list crowsnest-waits`` shows them, and ``beaconry silence crowsnest-waits
@@ -142,7 +144,7 @@ def push_wait(
     now: float | None = None,
 ) -> str:
     """Push once that ``session`` waits for its person; say what came of it: ``pushed``,
-    ``failed`` (the next notification tries again), ``told`` (this wait was already
+    ``failed`` (a further notification would try again), ``told`` (this wait was already
     pushed), ``silenced``, or ``""`` for a type that is no wait.
 
     ``push(title, body, link)`` sends; ``folder`` keeps the marks (default
@@ -158,14 +160,15 @@ def push_wait(
     )
     if mark is None:
         return "told"
-    title, body = f"{session.label} waits for you", f"It needs {what}."
+    label = session.public_label
+    title, body = f"{label} waits for you", f"It needs {what}."
 
     def send() -> bool:
         return bool(push(title, body, session.session_url))
 
     done = "failed"
     try:
-        done = _noticed(check_key(session.label), title, body, send)
+        done = _noticed(check_key(label), title, body, send)
     finally:
         if done == "failed":
             mark.unlink(missing_ok=True)

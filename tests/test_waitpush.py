@@ -28,7 +28,7 @@ def either(request, monkeypatch):
 
 
 def waiting(since=NOW - 10, **changes):
-    s = LiveSession(1, "s-1", "my fixer", "/w/demo", "", "waiting", "", since, 0, False, "", "")
+    s = LiveSession(1, "s-1", "my fixer", "/w/demo", "", "waiting", "", since, 0, False, "", "", name_source="user")
     return dataclasses.replace(s, **changes)
 
 
@@ -89,6 +89,30 @@ def test_a_mark_left_by_a_session_long_gone_goes(tmp_path):
     assert [m.name.split(".")[0] for m in (tmp_path / "waits").iterdir()] == ["s-1"]
 
 
+def test_two_hooks_at_once_make_one_mark(tmp_path, monkeypatch):
+    """The second one listed the folder before the first one's mark was there."""
+    folder = tmp_path / "waits"
+    monkeypatch.setattr(type(folder), "iterdir", lambda self: iter(()))
+    assert waitpush._mark(folder, "s-1", NOW - 10, NOW) is not None
+    assert waitpush._mark(folder, "s-1", NOW - 10, NOW) is None
+
+
+@pytest.mark.parametrize("kind", sorted(waitpush.WAITS))
+def test_every_kind_of_wait_the_hooks_reference_names_is_pushed(tmp_path, kind):
+    named = {"permission_prompt", "elicitation_dialog", "elicitation_url_dialog", "agent_needs_input"}
+    assert set(waitpush.WAITS) == named
+    assert push(Phone(), tmp_path, waiting(), kind) == "pushed"
+
+
+@pytest.mark.parametrize(
+    ("source", "said"), [("user", "my fixer"), ("derived", "my fixer"), ("ai", "demo s-1"), ("", "demo s-1")]
+)
+def test_a_title_made_from_the_conversation_never_leaves(tmp_path, source, said):
+    phone = Phone()
+    push(phone, tmp_path, waiting(name_source=source))
+    assert phone.got[0][0] == f"{said} waits for you"
+
+
 @pytest.mark.parametrize("kind", ["idle_prompt", "auth_success", "agent_completed", ""])
 def test_a_notification_that_is_no_wait_pushes_nothing(tmp_path, kind):
     phone = Phone()
@@ -115,6 +139,18 @@ def test_a_beaconry_that_fails_does_not_stop_the_push(tmp_path, monkeypatch):
     assert push(phone, tmp_path, waiting()) == "pushed" and len(phone.got) == 1
 
 
+def test_a_beaconry_that_fails_after_the_push_does_not_push_twice(tmp_path, monkeypatch):
+    beaconry = pytest.importorskip("beaconry")
+
+    def notify(notice, *, send):
+        send(notice)
+        raise OSError("the history cannot be written")
+
+    monkeypatch.setattr(beaconry, "notify", notify)
+    phone = Phone()
+    assert push(phone, tmp_path, waiting()) == "pushed" and len(phone.got) == 1
+
+
 # The hook
 
 
@@ -126,9 +162,12 @@ def asked(tmp_path, monkeypatch):
         hook, "live_sessions", lambda **kw: registry.live_sessions(is_alive=alive, **kw)
     )
     sent = []
-    monkeypatch.setattr(
-        guard, "notify", lambda url, title, body, **kw: sent.append((url, title, body, kw)) or True
-    )
+
+    def notify(url, title, body, **kw):
+        sent.append((url, title, body, kw))
+        return run.relay()
+
+    monkeypatch.setattr(guard, "notify", notify)
     home = demo_home(tmp_path)
 
     def run(config, session="s3", kind="permission_prompt"):
@@ -139,7 +178,7 @@ def asked(tmp_path, monkeypatch):
         )
         return hook.handle("notification", payload, home=home, config=file), sent
 
-    run.home = home
+    run.home, run.relay = home, lambda: True
     return run
 
 
@@ -179,3 +218,40 @@ def test_the_hook_records_its_event_whatever_becomes_of_the_push(asked, tmp_path
     done, sent = asked(config, session=session)
     assert done["ok"] and done["wait_push"] == "failed" and not sent
     assert "wait push" in (tmp_path / "data" / "hook.log").read_text(encoding="utf-8")
+
+
+def test_a_push_that_fails_is_in_the_hooks_log_and_nothing_is_printed(asked, tmp_path, capsys):
+    def down():
+        print("beaconry: could not record it", file=sys.stderr)
+        return False
+
+    asked.relay = down
+    assert asked(GUARD + ON)[0]["wait_push"] == "failed"
+    log = (tmp_path / "data" / "hook.log").read_text(encoding="utf-8")
+    assert "the push failed" in log and "could not record it" in log
+    assert capsys.readouterr() == ("", "")
+
+
+def test_the_push_opens_the_session_that_waits(asked):
+    record = registry_record(103, "s3", name="shipper", status="waiting")
+    write_registry(asked.home, {**record, "bridgeSessionId": "session_01X"})
+    [(_, title, _, more)] = asked(GUARD + ON)[1]
+    assert more["click"].endswith("/session_01X") and title == "shipper waits for you"
+
+
+def test_a_name_outside_ascii_still_makes_a_header(monkeypatch):
+    """The plain post (a notify URL with a query) carries the title in a header."""
+    import urllib.request
+    from email.header import decode_header, make_header
+
+    sent = []
+    monkeypatch.setattr(
+        urllib.request, "urlopen", lambda req, **kw: sent.append(req) or contextlib.nullcontext()
+    )
+    given = {"timeout": 1, "click": "", "priority": "", "actions": ""}
+    for title in ("déploy → 🚀 waits for you", "fixer waits for you"):
+        guard._post_ntfy("https://ntfy.example/t?auth=x", title, "It needs.", **given)
+        header = sent[-1].get_header("Title")
+        assert header.isascii() and "\n" not in header
+        assert str(make_header(decode_header(header))) == title
+    assert header == "fixer waits for you"

@@ -70,6 +70,8 @@ that is missing one must still produce an event:
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import time
@@ -270,13 +272,20 @@ def _push_wait(
                 f"wait push: {'the session is not registered' if url else 'no notify URL'}"
             )
             return "failed"
-        return push_wait(
-            session,
-            record["notification_type"],
-            push=lambda title, body, link: guard.notify(
-                url, title, body, click=link, priority="high"
-            ),
-        )
+        said = io.StringIO()  # a hook prints nothing: what beaconry says goes to the log
+        with contextlib.redirect_stderr(said):
+            done = push_wait(
+                session,
+                record["notification_type"],
+                push=lambda title, body, link: guard.notify(
+                    url, title, body, click=link, priority="high"
+                ),
+            )
+        if said.getvalue().strip():
+            _log(f"wait push: {_one_line(said.getvalue())}")
+        if done == "failed":
+            _log("wait push: the push failed")
+        return done
     except Exception as exc:  # noqa: BLE001 -- the event line already landed
         _log(f"wait push: {exc!r}")
         return "failed"
