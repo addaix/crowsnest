@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.441] - 2026-12-22
+
+- guard: why another session's message withdraws an archivable claim ([#775](https://github.com/addaix/crowsnest/pull/775))
+
 ## [0.0.440] - 2026-12-22
 
 - Skill: what the Claude app's notifications cover, beside the watch stream ([#774](https://github.com/addaix/crowsnest/pull/774))
