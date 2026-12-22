@@ -573,7 +573,7 @@ def relations(
     you, a map, and a board of places. `--entry inbox|map|hybrid|board` chooses what
     that page opens on, and `--since 3d` how far back messages are read; both default to
     the config file's `[relations]` table, which can also have `crowsnest publish` send
-    the page beside the report (`to = "..."`) and name links to your other pages
+    the page beside the report (`to = "..."`, or a `command`) and name links to your other pages
     (`[relations.nav]`).
     """
     read = {"since": since} if since else {}
@@ -1161,6 +1161,9 @@ def publish(
     destination serves behind your login: the page then carries the console's buttons,
     and `crowsnest courier` carries what they write. `--console-url ""` publishes the
     static page whatever the config file says.
+
+    The relations page (`crowsnest relations --help`) goes out on the same run when the
+    config file's `[relations]` table says where: `to = "..."`, or a `command`.
 
     `--refs` (or `refs = true` in `[publish]`) first asks GitHub, through the `gh` CLI, what
     the referenced issues and pull requests are now, a few repositories per run: each row

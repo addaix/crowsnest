@@ -289,7 +289,10 @@ def attempt(
 
 def _run(argv: list[str], *, what: str) -> None:
     """Run ``argv``; a failure is a ``ValueError`` naming the command and its last words."""
-    done = attempt(argv)
+    try:
+        done = attempt(argv)
+    except OSError as e:  # no such program, or it may not be run
+        raise ValueError(f"publishing failed: {what} did not start: {e}") from e
     if done.returncode:
         said = (done.stderr or done.stdout).strip().splitlines()
         tail = said[-1] if said else "no output"
