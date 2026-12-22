@@ -3324,9 +3324,12 @@ def reap(
 def _manager_lines(result: dict) -> list[str]:
     """Who else is acting on the sessions of the homes a closing verb covers (#613).
 
-    >>> _manager_lines({"managers": [{"name": "lead", "session_id": "s1", "home": "iq",
-    ...     "started": 12, "closed": 0, "since": "2026-01-01T10:04:00Z"}]})
+    >>> lead = {"name": "lead", "session_id": "s1", "home": "iq", "of": "iq",
+    ...     "started": 12, "closed": 0, "since": "2026-01-01T10:04:00Z"}
+    >>> _manager_lines({"managers": [lead]})
     ['home iq has a session acting on its sessions: lead (s1) started 12 since 10:04 UTC; ask it before closing any there']
+    >>> _manager_lines({"managers": [{**lead, "home": "main"}]})[0][:75]
+    'home iq has a session acting on its sessions: lead (s1, of home main) start'
     >>> _manager_lines({})
     []
     """
@@ -3335,10 +3338,11 @@ def _manager_lines(result: dict) -> list[str]:
         did = " and ".join(
             f"{what} {m[what]}" for what in ("started", "closed") if m.get(what)
         )
+        whose = "" if m["home"] == m["of"] else f", of home {m['home'] or '?'}"
         out.append(
-            f"home {m['home'] or '?'} has a session acting on its sessions: "
-            f"{m['name']} ({m['session_id']}) {did} since {m['since'][11:16]} UTC; "
-            "ask it before closing any there"
+            f"home {m['of'] or '?'} has a session acting on its sessions: "
+            f"{m['name']} ({m['session_id']}{whose}) {did} since {m['since'][11:16]} "
+            "UTC; ask it before closing any there"
         )
     return out
 
