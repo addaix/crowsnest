@@ -3592,7 +3592,7 @@ def relations_page(
     me = settings.machine or _machine_name()
     if inboxes is None:
         inboxes = _inboxes.read(settings.inboxes, me=me) if settings.inboxes else []
-    far: set[str] = set()
+    machine_of: dict[str, str] = {}
     copied: list[Mapping] = []
     if inboxes:
         as_of = as_of or datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -3606,8 +3606,9 @@ def relations_page(
             rows, inboxes, far=far, as_of=as_of, questions=questions or (), items=items
         )
         rows, inboxes, copied = said.rows, said.found, said.copied
+        machine_of = said.machine_of
         questions = said.questions if questions is not None else None
-        theirs = _inboxes.elements(inboxes, me=me, far=far)
+        theirs = _inboxes.elements(inboxes, me=me, machine_of=machine_of)
         read["extra_sources"] = (*read.get("extra_sources", ()), theirs)
     lines = _relations_action_lines(
         row_context=row_context, config=config, store=action_store
@@ -3628,11 +3629,7 @@ def relations_page(
                 answers,
                 inboxes,
                 me=me,
-                machine_of={
-                    _session_id_of(q): str(q["home"])
-                    for q in (*questions, *copied)
-                    if str(q.get("home") or "") in far
-                },
+                machine_of=machine_of,
                 copied=inbox_answers(copied, labels=held, shown=0)["rows"],
                 store=store,
             )

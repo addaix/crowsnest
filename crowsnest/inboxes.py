@@ -51,6 +51,7 @@ import stat
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from itertools import islice
 from pathlib import Path
 
 from crowsnest.live import publishable_lines
@@ -116,6 +117,10 @@ _NODE_LIMIT = 120
 
 #: How much of a field that comes in is sanitised, in multiples of what is kept of it.
 _RAW_FACTOR = 8
+
+#: How many of an item's label ids, and of an ask's own asks, are looked at.
+_MAX_IDS = 200
+_MAX_PARTS = 20
 
 
 def needs_owner(row: Mapping) -> bool:
@@ -234,7 +239,8 @@ def _ask(found: Mapping) -> dict:
     """One ask of a snapshot, every string sanitised and bounded: used on the way out and
     again on the way in."""
     verdict = _mapping(found.get("verdict"))
-    asks = [_words(a.get("text"), WHOLE_ASK_LIMIT) for a in _entries(verdict.get("asks"))]
+    parts = islice(_entries(verdict.get("asks")), _MAX_PARTS)
+    asks = [_words(a.get("text"), WHOLE_ASK_LIMIT) for a in parts]
     return {
         "session_id": _field(found.get("session_id"), _NAME_LIMIT),
         "label": _field(found.get("label"), _NAME_LIMIT),
@@ -251,7 +257,7 @@ def _ask(found: Mapping) -> dict:
             "group": _field(verdict.get("group"), 40),
             "why": _field(verdict.get("why"), 40),
             "reason": _words(verdict.get("reason"), WHOLE_ASK_LIMIT),
-            "asks": [{"text": text} for text in asks[:20] if text],
+            "asks": [{"text": text} for text in asks if text],
             "source": _field(verdict.get("source"), _NAME_LIMIT),
             "said_at": _field(verdict.get("said_at"), 40),
         },
@@ -281,7 +287,7 @@ def _label_ids(found) -> list[str]:
     """The label ids among ``found``, by the rule a page's own labels are read with."""
     from crowsnest.labels import LABELS_KEY, read_entry
 
-    ids = list(found) if isinstance(found, (list, tuple)) else []
+    ids = list(found[:_MAX_IDS]) if isinstance(found, (list, tuple)) else []
     return (read_entry({"ext": {LABELS_KEY: {"ids": ids}}}) or {}).get("ids") or []
 
 
@@ -291,8 +297,8 @@ def write(made: Mapping, path: str | Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as out:
-        json.dump(made, out, ensure_ascii=True, sort_keys=True)
+    with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as out:
+        json.dump(made, out, ensure_ascii=False, sort_keys=True)
     os.replace(tmp, path)
     return path
 
@@ -384,16 +390,23 @@ def checked(found, *, machine: str) -> dict:
         return _failed(machine, "its file does not say when it was made")
     every = found.get("every")
     known = isinstance(every, (int, float)) and not isinstance(every, bool)
-    asks = found.get("asks")
-    asks = [_ask(a) for a in _entries(asks if isinstance(asks, list) else ())]
     return {
         "machine": _text(machine, limit=_NAME_LIMIT),
         "made_at": moment.isoformat(timespec="seconds"),
         "every": float(min(every, 7 * 86400)) if known and 0 < every else None,
-        "asks": [a for a in asks if a["session_id"] and needs_owner(a)][:MAX_ASKS],
+        "asks": _asks(found.get("asks")),
         "answers": _answers(found.get("answers")),
         "error": "",
     }
+
+
+def _asks(found) -> list[dict]:
+    """A snapshot's asks, checked. The cap comes first: checking one takes far longer than
+    reading it, and a file has room for a great many."""
+    given = _entries(found if isinstance(found, list) else ())
+    waiting = (a for a in given if a.get("session_id") and needs_owner(a))
+    asks = [_ask(a) for a in islice(waiting, MAX_ASKS)]
+    return [a for a in asks if a["session_id"] and needs_owner(a)]
 
 
 def _answers(found) -> dict | None:
@@ -524,6 +537,9 @@ class Voices:
     #: A synced copy's questions of the sessions their own machine speaks for: listed
     #: where the owner labelled them here, never counted.
     copied: list[Mapping]
+    #: The machine of each session this one has only as a synced copy, by node id: the
+    #: name of the copy's home.
+    machine_of: dict[str, str]
 
 
 def spoken_for(
@@ -542,9 +558,11 @@ def spoken_for(
     - A machine whose Claude home is synced here (``far`` names those homes) has its
       sessions on this roster already, judged without their ledgers, which are not synced.
       Its own snapshot knows better while it is not late; when it is late, the copy
-      stands: it may be newer.
+      stands: it may be newer. What the copy asks stands too when that snapshot lists no
+      ask of the session: an ask too many is seen, one too few is not.
     - Of several snapshots with one session (a machine that was renamed) the newest that
-      is not late speaks, else the newest; one whose clock is ahead comes last.
+      is not late speaks, else the newest; one whose clock is ahead comes last. One that
+      counts a session's answers and lists no ask of it says that it does not ask.
 
     ``items`` says which session each item of this machine's record is of, by item id: a
     snapshot that names one for another session, or one that another snapshot named
@@ -555,6 +573,7 @@ def spoken_for(
     for each in (*rows, *questions):
         homes_of.setdefault(_session_id_of(each), set()).add(str(each.get("home") or ""))
     copies = {key for key, homes in homes_of.items() if homes <= set(far)}
+    machine_of = {key: _text(min(homes_of[key])) for key in copies}
     owner = dict(items or {})
 
     def mine_to_name(item: str, key: str) -> bool:
@@ -573,11 +592,13 @@ def spoken_for(
         asks = []
         for ask in machine["asks"]:
             key = _session_id_of(ask)
-            if key in asking or not speaks(key):
+            if key in asking or key in answering or not speaks(key):
                 continue
             mark = ask["mark"]
             if mark and not mine_to_name(mark["item"], key):
                 mark = None
+            if mark and mark.get("at"):
+                mark = {**mark, "at": _by(mark["at"], latest)}
             asking[key] = ask = {**ask, "mark": mark}
             asks.append(ask)
         answers = machine["answers"]
@@ -595,8 +616,9 @@ def spoken_for(
                     continue
                 if row["id"] and not mine_to_name(row["id"], row["node"]):
                     row = {**row, "id": ""}
+                times = ("asked", "answered", "labelled")
                 listed.append(
-                    {**row, **{k: _by(row[k], latest) for k in ("asked", "answered")}}
+                    {**row, **{k: _by(row[k], latest) for k in times if row.get(k)}}
                 )
             answers = {"rows": listed, "sessions": counts}
         kept[id(machine)] = {**machine, "asks": asks, "answers": answers}
@@ -613,6 +635,7 @@ def spoken_for(
         found=[kept[id(m)] for m in found],
         questions=[q for q, by_it in zip(questions, told) if not by_it],
         copied=[q for q, by_it in zip(questions, told) if by_it],
+        machine_of=machine_of,
     )
 
 
@@ -635,7 +658,7 @@ def _by(at: str, latest: datetime) -> str:
 
 
 def elements(
-    found: Sequence[Mapping], *, me: str = "", far: Collection[str] = ()
+    found: Sequence[Mapping], *, me: str = "", machine_of: Mapping[str, str] | None = None
 ) -> Callable[[Sequence[Mapping]], Iterable[dict]]:
     """A reader (:mod:`crowsnest.relations`'s ``sources`` seam) of the other machines'
     asks: each waiting session with its machine, folder and repository, and ``machine``
@@ -644,7 +667,8 @@ def elements(
     A folder and a machine are keyed by the machine's name, so ``/w/x`` on two machines is
     two folders, while one repository checked out on both is one repository. A session
     this roster already has keeps its place here and gains its machine's name. ``found``
-    is what :func:`spoken_for` left: whoever may not speak for a session is out of it.
+    and ``machine_of`` are what :func:`spoken_for` left: whoever may not speak for a
+    session is out of it, and a session that is only a synced copy has its own machine.
 
     >>> theirs = [{"machine": "laptop", "asks": [_ask({"session_id": "a1", "label": "p",
     ...     "cwd": "/w/x", "verdict": {"group": "needs_you", "reason": "Go?"}})]}]
@@ -656,10 +680,10 @@ def elements(
     def reader(rows: Sequence[Mapping]) -> Iterable[dict]:
         here = set()
         for row in rows:
-            key = _session_id_of(row).split(":", 1)[1]
+            full = _session_id_of(row)
+            key = full.split(":", 1)[1]
             here.add(key)
-            home = str(row.get("home") or "")
-            yield node("session", key, machine=_text(home if home in far else me))
+            yield node("session", key, machine=(machine_of or {}).get(full) or _text(me))
         for machine in found:
             name = machine["machine"]
             for ask in machine["asks"]:

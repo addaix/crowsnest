@@ -793,6 +793,79 @@ def browser():
         found.close()
 
 
+def test_a_file_full_of_labels_or_asks_costs_no_more_than_what_is_kept(
+    tmp_path, monkeypatch
+):
+    """Under the size cap there is room for hundreds of thousands of either."""
+    made = snap(questions=[question(1, AS_OF)], labels={ITEM[1]: {"ids": ["saved"], "rev": "r1", "at": AS_OF}})  # fmt: skip
+    made["v"] = inboxes.VERSION
+    made["answers"]["rows"][0]["labels"] = [f"l{i}" for i in range(300_000)]
+    waiting = {"session_id": "a1", "status": "waiting", "verdict": {"asks": [{"text": "x"}] * 5000}}  # fmt: skip
+    made["asks"] = [{}] * 300_000 + [waiting] * 1000
+    looked = []
+    real = inboxes._ask
+    monkeypatch.setattr(inboxes, "_ask", lambda a: looked.append(1) or real(a))
+    began = time.monotonic()
+    found = inboxes.checked(made, machine="laptop")
+    assert time.monotonic() - began < 20  # it was minutes, and a page waits for it
+    assert len(found["asks"]) == len(looked) == inboxes.MAX_ASKS
+    assert len(found["answers"]["rows"][0]["labels"]) <= 12
+    assert len(found["asks"][0]["verdict"]["asks"]) == 20
+
+
+def test_a_renamed_machine_that_no_longer_asks_silences_its_old_file(
+    monkeypatch, tmp_path
+):
+    asked = question(1, "2026-01-01T01:00:00Z", session_id="s1")
+    old = snap("a-old", rows=[row("s1", "Old ask?")], questions=[asked], made=NOW - timedelta(days=3))  # fmt: skip
+    new = snap("laptop", rows=[row("s1", group="working")], questions=[{**asked, "probably_unread": False}])  # fmt: skip
+    cfg = "[relations]\nmachine = 'server'\n"
+    for files in ([old, new], [new, old]):
+        data = drawn(monkeypatch, tmp_path, [], files, questions=[], cfg=cfg)
+        assert "Old ask?" not in json.dumps(data)
+    data = drawn(monkeypatch, tmp_path, [], [old], questions=[], cfg=cfg)
+    assert "Old ask?" in json.dumps(data)  # alone, it is all there is
+
+
+def test_a_session_that_is_here_and_in_a_synced_copy_is_of_this_machine(
+    monkeypatch, tmp_path
+):
+    mine = [question(1, AS_OF, session_id="a1"), question(2, AS_OF, session_id="a1", home="mac")]  # fmt: skip
+    rows = [row("a1"), {**row("a1"), "home": "mac"}]
+    for ordered in (rows, rows[::-1]):
+        data = drawn(monkeypatch, tmp_path, ordered, [snap("tower")], questions=mine, cfg=FAR)  # fmt: skip
+        nodes = {n["id"]: n["data"] for n in data["data"]["nodes"]}
+        assert nodes["session:a1"]["machine"] == "server"
+        answers = data["config"]["answers"]["rows"]
+        assert {a["machine"] for a in answers} == {"server"}
+
+
+def test_a_label_time_that_has_not_come_yet_does_not_beat_one_set_here(
+    monkeypatch, tmp_path
+):
+    later = "2099-01-01T00:00:00Z"
+    here = {"ids": ["archive"], "at": AS_OF}
+    theirs = snap(
+        questions=[question(1, "2026-01-01T01:00:00Z", session_id="s1")],
+        labels={ITEM[1]: {"ids": ["saved"], "rev": "r1", "at": later}},
+    )
+    store = {ITEM[1]: {"id": ITEM[1], "updated_at": AS_OF, "ext": {"labels": {**here, "rev": "r1"}}}}  # fmt: skip
+    got = answers_of(monkeypatch, tmp_path, [theirs], store=store)
+    assert got["rows"][0]["labels"] == ["archive"] and got["unread"] == 0
+
+    mark = {"item": ITEM[2], "rev": "r", "said": "", "ids": ["saved"], "at": later}
+    asks = snap(rows=[row("s1")], marks={"session:s1": mark})
+    said = inboxes.spoken_for([], [asks], far=(), as_of=AS_OF)
+    assert said.found[0]["asks"][0]["mark"]["at"] == AS_OF
+
+
+def test_a_snapshot_in_any_script_is_about_as_large_as_its_text(tmp_path):
+    made = inboxes.snapshot([row("a1", "\u6f22" * 1000 + "\ud800")], machine="laptop", made_at=AS_OF)  # fmt: skip
+    path = inboxes.write(made, tmp_path / "laptop.json")
+    assert path.stat().st_size < 10_000  # the ask is in it twice, three bytes a letter
+    assert "\u6f22" * 900 in inboxes.read(tmp_path)[0]["asks"][0]["verdict"]["reason"]
+
+
 def _open(browser, tmp_path, machines, *, me="server"):
     now = datetime.now(timezone.utc)
     theirs = snap(rows=[row("t1", "Ship it?")], questions=[question(2, now.isoformat())])
