@@ -1121,6 +1121,7 @@ class _Deadline:
         self._clock = clock
         self._began = clock()
         self._run_began: float | None = None
+        self._runs = 0  # gate calls started
         self._lock = threading.Lock()
         self._closed = threading.Event()
         self._thread = threading.Thread(target=self._watch, daemon=True)
@@ -1144,6 +1145,10 @@ class _Deadline:
         self.check()
         with self._lock:
             self._run_began = self._clock()
+            self._runs += 1
+        self._show()
+
+    def _show(self) -> None:
         if self.on_run is not None:
             with contextlib.suppress(Exception):  # a status not written stops nothing
                 self.on_run()
@@ -1152,7 +1157,14 @@ class _Deadline:
         """A gate call returned: its limit ends, then :meth:`check`."""
         with self._lock:
             self._run_began = None
+        self._show()
         self.check()
+
+    def running_s(self) -> tuple[int, float] | None:
+        """Which gate call of the tick is running, and for how many seconds; ``None``
+        between two."""
+        began = self._run_began
+        return None if began is None else (self._runs, self._clock() - began)
 
     def left_s(self) -> float:
         """Seconds until the nearer limit: the tick's, or the running gate call's."""
@@ -2474,7 +2486,9 @@ def tick(
     run is never refused for that: it is how a lander is tried on the box it moves to.
 
     A tick has a deadline (#645, ``deadline_s``, default :func:`tick_deadline_s`), which
-    the queue status carries as ``deadline`` while the tick runs, with its ``stage``:
+    the queue status carries as ``deadline`` while the tick runs, with its ``stage``,
+    when it ``began`` and the ``gate_run`` under way (which one, since when), so that a
+    tick that is long but moving can be told from one that is hung:
     past it the status reads as stopped, and a tick still validating has its processes
     stopped (``stop``, default :func:`stop_descendants`) and ends ``waiting``, landing
     and sending back nothing (:class:`_Deadline`).
@@ -2498,10 +2512,14 @@ def tick(
             return
         if watch and state in TICK_RUNNING:
             ends = clock() + timedelta(seconds=watch[0].left_s())
-            status.update(deadline=_iso(ends), stage=state)
+            status.update(deadline=_iso(ends), stage=state, began=_iso(now))
+            status.pop("gate_run", None)
+            if running := watch[0].running_s():
+                since = clock() - timedelta(seconds=running[1])
+                status["gate_run"] = {"n": running[0], "since": _iso(since)}
         else:
-            status.pop("deadline", None)
-            status.pop("stage", None)
+            for key in ("deadline", "stage", "began", "gate_run"):
+                status.pop(key, None)
         today = now.date().isoformat()
         landed_today = _read_state(folder).get("landed_today", {}).get(today, 0)
         minutes = settings.interval_minutes if settings else 15.0
@@ -3091,7 +3109,8 @@ def _tick_locked(
     if deadline is not None:
         deadline.land_ready()  # the last moment a late tick may stop without harm
         # the status says so: a recheck of a rebased tree is not a hung gate call
-        publish("landing", f"landing {len(plan['changes'])} changes")
+        if count := len(plan["changes"]):
+            publish("landing", f"landing {count} change{'s' if count > 1 else ''}")
     if plan["changes"]:
         landed_ids, halted = _land(
             repo,

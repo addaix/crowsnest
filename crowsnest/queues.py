@@ -145,8 +145,38 @@ def read_all(
     return docs
 
 
-def line(doc: Mapping) -> str:
-    """One line for a person: name, state, what it waits on, counts.
+def _busy(doc: Mapping, now: datetime | None) -> str:
+    """What a tick still running is at, from its ``gate_run`` and ``began`` (#645).
+
+    >>> at = datetime(2026, 12, 3, 12, 30, tzinfo=timezone.utc)
+    >>> _busy({'began': '2026-12-03T10:00:00+00:00',
+    ...        'gate_run': {'n': 3, 'since': '2026-12-03T11:43:00+00:00'}}, at)
+    ', gate run 3 for 47 min, the tick for 2 h 30 min'
+    >>> _busy({}, at)
+    ''
+    """
+
+    def since(text) -> str:
+        moment = _parse_time(text)
+        if moment is None:
+            return ""
+        hours, minutes = divmod(
+            max(0, int(((now or _now()) - moment).total_seconds() // 60)), 60
+        )
+        return f" for {hours} h {minutes} min" if hours else f" for {minutes} min"
+
+    run = doc.get("gate_run")
+    out = ""
+    if isinstance(run, Mapping) and since(run.get("since")):
+        out += f", gate run {run.get('n')}{since(run['since'])}"
+    if since(doc.get("began")):
+        out += f", the tick{since(doc['began'])}"
+    return out
+
+
+def line(doc: Mapping, *, now: datetime | None = None) -> str:
+    """One line for a person: name, state, what it waits on, how long a tick still
+    running has run, counts.
 
     >>> line({'name': 'lander-o-app', 'state': 'validating', 'stopped': False,
     ...       'waiting_on': 'the gate', 'counts': {'ready': 2, 'held': 1},
@@ -177,7 +207,7 @@ def line(doc: Mapping) -> str:
         state = "STOPPED" if doc.get("stopped") else str(doc.get("state") or "running")
     out = f"{doc.get('name')}: {state}"
     if doc.get("waiting_on") and not doc.get("stopped"):
-        out += f" (waiting on {doc['waiting_on']})"
+        out += f" (waiting on {doc['waiting_on']}{_busy(doc, now)})"
     if doc.get("stopped") and doc.get("deadline") and doc.get("running", True):
         out += (
             f" ({doc.get('stage') or 'running'} when last written, past its deadline "

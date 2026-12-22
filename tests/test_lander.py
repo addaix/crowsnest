@@ -18,7 +18,7 @@ pytest.importorskip("mergeset")
 
 from mergeset import callable_validation
 
-from crowsnest import lander
+from crowsnest import lander, queues
 from crowsnest.config import LanderSettings
 from crowsnest.queues import read_all
 
@@ -2157,8 +2157,41 @@ def test_the_status_carries_the_deadline_while_validating_and_drops_it_after(
     deadline = datetime.fromisoformat(during[0]["deadline"])
     tick = lander.tick_deadline_s(LanderSettings(checkout=str(world.checkout)))
     assert deadline - datetime.now(timezone.utc) < timedelta(seconds=tick + 60)
+    assert during[0]["gate_run"]["n"] == 1 and during[-1]["gate_run"]["n"] == len(during)
+    for doc in during:
+        began, since = doc["began"], doc["gate_run"]["since"]
+        assert datetime.fromisoformat(began) <= datetime.fromisoformat(since)
     (after,) = read_all(queues_dir=tmp_path / "queues")
-    assert "deadline" not in after and "stage" not in after
+    assert not {"deadline", "stage", "began", "gate_run"} & set(after)
+
+
+def test_the_status_says_landing_only_while_something_lands(world, tmp_path, monkeypatch):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "fine\n"}))
+    seen, real = [], forge.squash
+
+    def squash(number, **kwargs):
+        seen.extend(read_all(queues_dir=tmp_path / "queues"))
+        return real(number, **kwargs)
+
+    monkeypatch.setattr(forge, "squash", squash)
+    run_tick(world, forge, tmp_path)
+    (during,) = seen
+    assert during["state"] == "landing" and during["waiting_on"] == "landing 1 change"
+    assert not {"deadline", "gate_run"} & set(during)
+
+    # a plan with nothing in it lands nothing, and never says it does
+    said = []
+    real_write = queues.write_status
+    monkeypatch.setattr(
+        queues,
+        "write_status",
+        lambda n, s, **k: said.append(s["state"]) or real_write(n, s, **k),
+    )
+    forge.add_pr(2, "f2", world.branch("f2", {"b.txt": "bad\n"}))
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [h["id"] for h in out["held"]] == ["#2"] and out["landed"] == []
+    assert said and "landing" not in said
 
 
 # --------------------------------------------------------------------------- #649's review
