@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.401] - 2026-12-22
+
+- guard: a collapse is seen after a new session swept the evidence ([#733](https://github.com/addaix/crowsnest/pull/733))
+
 ## [0.0.400] - 2026-12-22
 
 - reaper: tee and git's writing verbs count as writes; a compaction summary is no input ([#726](https://github.com/addaix/crowsnest/pull/726))
