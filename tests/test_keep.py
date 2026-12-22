@@ -432,6 +432,17 @@ def test_no_is_believed_only_where_the_environment_is_known(tmp_path, monkeypatc
     assert login_status(env_of=lambda *, home: (env, False))["ok"] is None
 
 
+@posix
+def test_a_no_on_macos_is_unknown(tmp_path, monkeypatch):
+    """The keychain a scheduler cannot reach is not a session that is not logged in."""
+    from crowsnest import login
+
+    _claude(tmp_path, monkeypatch, _status("false", "none"))
+    monkeypatch.setattr(login, "sys", SimpleNamespace(platform="darwin"))
+    env = {"PATH": "/usr/bin:/bin"}
+    assert login.login_status(env_of=lambda *, home: (env, True))["ok"] is None
+
+
 def test_the_token_is_the_tmux_servers_not_this_process(monkeypatch):
     """A scheduler loads no shell rc; the running tmux server's sessions have the token."""
     import sys
@@ -446,6 +457,14 @@ def test_the_token_is_the_tmux_servers_not_this_process(monkeypatch):
     def server(stdout, code=0):
         return lambda argv, **kw: SimpleNamespace(returncode=code, stdout=stdout)
 
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "/h/kept")
+    env, _ = session_env(
+        run=server(
+            "CLAUDE_CODE_USE_BEDROCK=1\nCLAUDE_CONFIG_DIR=/h/other\nCLAUDECODE=1\n"
+        )
+    )
+    assert env["CLAUDE_CODE_USE_BEDROCK"] == "1"  # any setting of the server's counts
+    assert env["CLAUDE_CONFIG_DIR"] == "/h/kept" and "CLAUDECODE" not in env
     name = "CLAUDE_CODE_OAUTH_TOKEN"
     monkeypatch.delenv(name, raising=False)
     env, known = session_env(run=server(f"PATH=/bin\n{name}=t=1\n-GONE\n"))
@@ -479,7 +498,7 @@ def test_a_keeper_takes_what_it_starts_from_the_config_file(tmp_path, monkeypatc
         "login": _login(True),
     }
     assert tools.keep("lookout", **given)["action"] == "restarted"
-    assert (seen["cwd"], seen["prompt"], seen["model"]) == (
+    assert (seen["cwd"], seen["prompt"](), seen["model"]) == (
         str(tmp_path),
         "THE BRIEF",
         "sonnet",
@@ -508,6 +527,42 @@ def test_a_mistake_in_the_file_never_stops_a_keeper_told_enough(tmp_path, monkey
     assert tools.keep("lookout", cwd=str(tmp_path), **given)["action"] == "restarted"
     with pytest.raises(ValueError, match="has no folder"):
         tools.keep("lookout", **given)
+
+
+def test_a_missing_brief_stops_no_resume_and_fails_a_fresh_start(tmp_path, monkeypatch):
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(
+        f"[keep.lookout]\ncwd = '{tmp_path.as_posix()}'\nprompt_file = '/nonexistent/b.md'\n"
+    )
+    pushes = []
+    given = {
+        "config": cfg,
+        "store": keep.dflt_store(tmp_path / "keep"),
+        "live": lambda n: None,
+        "notify": lambda t, b: pushes.append(t) or True,
+        "set_aside": lambda n: "",
+        "login": _login(True),
+    }
+    monkeypatch.setattr(
+        tools, "revive", lambda name, **kw: {"action": "resumed", "pid": 3}
+    )
+    assert tools.keep("lookout", **given)["action"] == "restarted"
+
+    def fresh(name, *, prompt, **kw):
+        return {"action": "fresh", "pid": 3, "read": prompt()}
+
+    monkeypatch.setattr(tools, "revive", fresh)
+    actions = [
+        tools.keep("lookout", now=T0 + timedelta(days=400, hours=h), **given)["action"]
+        for h in range(4)
+    ]
+    assert actions == ["failed"] * 4 and len(pushes) == 1
+
+
+def test_a_clock_set_back_silences_nothing():
+    f, out = Fake(), _login(False, "log in")
+    f.tick(T0 + timedelta(days=30), login=out)
+    assert f.tick(T0, login=out)["news"] is True
 
 
 def test_quiet_prints_only_news(monkeypatch, capsys):

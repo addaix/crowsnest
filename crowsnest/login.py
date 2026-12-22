@@ -7,8 +7,10 @@ account is a long-lived token in the environment: the file goes stale and the an
 with the binary and in the environment a spawned session gets.
 
 That environment is the spawner's, not this process's: a running tmux server gives a new
-session *its* variables, so the token is read from the server (:func:`session_env`); a
-terminal tab starts from the person's shell, which cannot be read from here.
+session *its* variables, so they are read from the server (:func:`session_env`); a
+terminal tab starts from the person's shell, which cannot be read from here. On macOS the
+login is in the keychain, which a scheduler's process may not reach though the session
+would, so a *no* there is taken as unknown.
 
 :func:`login_status` never raises, and answers *no* only when Claude Code says so where
 the environment is known: an answer it cannot read is ``ok: None``, and the caller goes on
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -41,14 +44,18 @@ def session_env(
 ) -> tuple[dict[str, str], bool]:
     """The environment a session spawned now under account ``home`` would get, and whether
     that is known (``False``: a terminal tab, whose shell sets its own)."""
+    from crowsnest.account import DROPPED_VARS
     from crowsnest.spawn import (
-        TOKEN_VARS,
+        ACCOUNT_VARS,
+        SANDBOX_VAR,
+        SESSION_VARS,
         _iterm_spawner,
         _tmux_spawner,
         child_env,
         default_spawner,
     )
 
+    controlled = {*SESSION_VARS, *ACCOUNT_VARS, *DROPPED_VARS, SANDBOX_VAR}
     env = child_env(home=home)
     spawner, _how = default_spawner()
     if spawner is _tmux_spawner:
@@ -66,10 +73,12 @@ def session_env(
             held = dict(
                 line.split("=", 1) for line in shown.stdout.splitlines() if "=" in line
             )
-            for name in TOKEN_VARS:
-                env.pop(name, None)
-                if held.get(name):
-                    env[name] = held[name]
+            # The session gets the server's whole environment (a token, a cloud
+            # provider's switch, a proxy), less what `env_prefix` sets or unsets.
+            env = {
+                **{k: v for k, v in held.items() if k not in controlled},
+                **{k: v for k, v in env.items() if k in controlled},
+            }
     return env, spawner is not _iterm_spawner
 
 
@@ -111,7 +120,7 @@ def login_status(
     if logged_in is True or elsewhere:  # a cloud provider's own login is not asked about
         why = TOKEN_ONLY if method == "oauth_token" else ""
         return {"ok": True, "method": method, "why": why}
-    if logged_in is not False or not known:
+    if logged_in is not False or not known or sys.platform == "darwin":
         return {"ok": None, "method": method, "why": ""}
     return {
         "ok": False,

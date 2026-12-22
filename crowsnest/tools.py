@@ -4635,7 +4635,7 @@ def revive(
     name: str,
     *,
     cwd: str,
-    prompt: str = "",
+    prompt: str | Callable[[], str] = "",
     model: str | None = None,
     effort: str = "",
     resume_within_hours: float = 168.0,
@@ -4771,7 +4771,8 @@ def revive(
             if fresh["model"] is None:
                 fresh["model"] = was["model"]
             fresh["effort"] = fresh["effort"] or was["effort"]
-    started = _spawn_session(name, cwd=cwd, prompt=prompt, **fresh)
+    brief = prompt() if callable(prompt) else prompt
+    started = _spawn_session(name, cwd=cwd, prompt=brief, **fresh)
     if inherited:
         if started.get("model") and common["model"] is None:
             started["model_source"] = inherited
@@ -4866,8 +4867,14 @@ def keep(
     cwd = os.path.expanduser(cwd or said.cwd)
     model, home = model or said.model or None, home or said.home or None
     rewatch_too = rewatch_too or said.rewatch
-    if not prompt and said.prompt_file and restart is None:
-        prompt = Path(said.prompt_file).expanduser().read_text(encoding="utf-8")
+    if not prompt and said.prompt_file:
+        # Read only by a fresh start: a missing brief never stops a resume, and is a
+        # failed try, which is pushed.
+        brief = Path(said.prompt_file).expanduser()
+
+        def prompt() -> str:
+            return brief.read_text(encoding="utf-8")
+
     if restart is None and not cwd:
         # A fresh start (nothing to resume) in the home folder, with no brief, would be a
         # blank session under the kept name, which the keeper then reports as running.

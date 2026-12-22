@@ -208,6 +208,7 @@ def tick(
         news = action not in QUIET and (
             said.get("action") != action
             or before is None
+            or before > now  # the clock was set back: never silent until it catches up
             or (now - before).total_seconds() >= SAY_EVERY_S
         )
         if news:
