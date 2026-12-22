@@ -2788,7 +2788,7 @@ def test_with_a_slow_gate_what_passed_lands_before_the_search_ends(
     assert all("the search for what fails goes on" in h["why"] for h in out["held"])
     lines = (tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()
     row = json.loads(lines[-1])
-    assert row["early"] is True and row["carried"] >= 1
+    assert row["early"] is True
     assert row["evaluations"] == len(runs) - 1  # the base's own run is not one
 
     back = []
@@ -2802,9 +2802,6 @@ def test_with_a_slow_gate_what_passed_lands_before_the_search_ends(
         "OPEN",
         "MERGED",
     ]
-    # nothing is run again after a landing, but what mergeset confirms on purpose
-    trees = [tuple(r) for r in runs]
-    assert max(trees.count(t) for t in set(trees)) <= 2
 
 
 def test_with_a_quick_gate_the_search_ends_first(world, tmp_path):
@@ -2849,38 +2846,103 @@ def test_a_pass_the_log_does_not_hold_lands_nothing_early(world, tmp_path, monke
     assert [x["id"] for x in out["sent_back"]] == ["#3"]
 
 
-def test_only_failures_of_these_heads_on_this_base_are_carried():
-    from mergeset import EvaluationLog, MemoryLines
-    from mergeset.base import Evaluation, MergeOutcome, ValidationOutcome, Verdict
+def _named_gate(verdict, runs):
+    """A gate over files ``id<N>.txt``: ``verdict(the numbers there, which run)``."""
+    from mergeset.base import ValidationOutcome
 
-    log = EvaluationLog(MemoryLines())
-    heads = {"a": "A", "b": "B", "c": "C"}
+    def gate(worktree):
+        ids = {int(p.stem[2:]) for p in Path(worktree).glob("id*.txt")}
+        runs.append(sorted(ids))
+        got = verdict(ids, len(runs))
+        ok, files = got if isinstance(got, tuple) else (got, ())
+        return ValidationOutcome(ok=ok, failing_files=tuple(files))
 
-    def row(ids, *, ok=False, base="old", heads=heads, merge=None):
-        log.record(
-            Evaluation(
-                frozenset(ids),
-                Verdict.PASS if ok else Verdict.FAIL,
-                merge=merge,
-                validation=None if merge else ValidationOutcome(ok=ok),
-                base_sha=base,
-                heads={i: heads[i] for i in ids},
-                validator="v",
-                resolver="none",
-            )
+    gate.fingerprint = "named"
+    return gate
+
+
+def _numbered(world, forge, count, *, on=None, files=None):
+    for n in range(1, count + 1):
+        base = f"f{(on or {})[n]}" if n in (on or {}) else "main"
+        held = {f"id{n}.txt": str(n), **(files or {}).get(n, {})}
+        forge.add_pr(
+            n,
+            f"f{n}",
+            world.branch(f"f{n}", held, base=base),
+            base=base,
+            handed=f"2026-12-03T10:{n:02}:00+00:00",
         )
 
-    row("abc")
-    row("a", ok=True)
-    row("c", base="older")
-    row("b", heads={"b": "B0"})
-    row("bc", merge=MergeOutcome(False, "conflict"))
-    given = {"base": "old", "onto": "new", "heads": heads, "landed": ["a"]}
-    assert lander.carry_failures(log, **given) == 1
-    assert lander.carry_failures(log, **given) == 0  # said once
-    onto = log.pinned(base="new", heads={"b": "B", "c": "C"}, validator="v")
-    assert onto.known(frozenset("bc")).verdict is Verdict.FAIL
-    assert onto.known(frozenset("c")).verdict is None
+
+def _until_done(world, forge, tmp_path, ticks=12, **given):
+    back = []
+    for _ in range(ticks):
+        out, _ = run_tick(world, forge, tmp_path, **given)
+        back += [x["id"] for x in out["sent_back"]]
+    return back
+
+
+@pytest.mark.parametrize("flaked", [2, 3, 4])
+def test_a_flake_before_an_early_landing_sends_no_good_change_back(
+    world, tmp_path, monkeypatch, flaked
+):
+    """What failed on the last base is a hint for the next batch, never a verdict."""
+    monkeypatch.setattr(lander, "EARLY_AFTER", 0)
+    forge, runs = FakeForge(world), []
+    _numbered(world, forge, 3)
+    given = {
+        "settings": settings(world, decompose=False),
+        "validate": _named_gate(lambda ids, k: k != flaked, runs),
+    }
+    assert _until_done(world, forge, tmp_path, ticks=5, **given) == []
+    assert all(forge.prs[n]["state"] == "MERGED" for n in (1, 2, 3))
+
+
+def test_a_change_that_needs_another_waits_for_it(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(lander, "EARLY_AFTER", 0)
+    forge, runs = FakeForge(world), []
+    _numbered(world, forge, 4)
+
+    def verdict(ids, _run):
+        return 4 not in ids and not (2 in ids and 3 not in ids)
+
+    given = {
+        "settings": settings(world, decompose=False),
+        "validate": _named_gate(verdict, runs),
+    }
+    back = _until_done(world, forge, tmp_path, ticks=8, **given)
+    assert "#1" not in back and "#3" not in back and "#4" in back
+
+
+def test_a_parent_does_not_land_early_without_its_child(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(lander, "EARLY_AFTER", 0)
+    forge, runs = FakeForge(world), []
+    _numbered(world, forge, 4, on={3: 1})
+    given = {
+        "settings": settings(world, decompose=False),
+        "validate": _named_gate(lambda ids, k: 2 not in ids, runs),
+    }
+    back = _until_done(world, forge, tmp_path, ticks=6, **given)
+    assert back == ["#2"]
+    assert all(forge.prs[n]["state"] == "MERGED" for n in (1, 3, 4))
+
+
+def test_the_next_batch_leaves_out_half_of_what_failed_together():
+    def change(n, base="main"):
+        pr = {"number": n, "baseRefName": base, "headRefName": f"b{n}"}
+        return lander.Queued({**pr, "headRefOid": f"h{n}"}, {"at": f"2026-01-0{n}"})
+
+    batch = [change(1), change(2), change(3), change(4, "b3")]
+
+    def left(*hints):
+        kept = lander.without_known_failures(batch, hints, default="main")
+        return [c.number for c in kept]
+
+    assert left() == [1, 2, 3, 4]
+    assert left({"#1": "h1", "#3": "h3"}) == [1, 2]  # 4 is stacked on 3
+    assert left({"#1": "h1", "#3": "moved"}) == [1, 2, 3, 4]
+    assert left({"#1": "h1", "#9": "h9"}) == [1, 2, 3, 4]
+    assert left({"#1": "h1"}) == [1, 2, 3, 4]
 
 
 # ------------------------------------------------------------ the likely fix goes first (#720)
@@ -2947,6 +3009,38 @@ def test_a_change_that_did_not_mend_it_has_one_turn(world, tmp_path):
     assert runs.count(["b.txt"]) == alone  # the search went on with the batch
     lines = (tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()
     assert ["fix_first" in json.loads(x) for x in lines] == [True, False]
+
+
+def test_a_popular_test_file_does_not_starve_the_batch(world, tmp_path):
+    """Five changes outside the batch edit the file that fails: one goes first."""
+    forge, runs = FakeForge(world), []
+    files = {n: {f"popular{n}.txt": "x"} for n in range(3, 8)}
+    _numbered(world, forge, 7, files=files)
+
+    def verdict(ids, _run):
+        return 1 not in ids, [f"popular{n}.txt" for n in range(3, 8)]
+
+    given = {
+        "settings": settings(world, batch=2, decompose=False),
+        "validate": _named_gate(verdict, runs),
+    }
+    # one goes first, the batch is searched, then the base is checked before the blame
+    assert _until_done(world, forge, tmp_path, ticks=3, **given) == ["#1"]
+    assert forge.prs[2]["state"] == "MERGED"
+
+
+def test_a_tick_cut_short_does_not_use_up_the_fix_s_turn(world, tmp_path):
+    forge, runs, loads = FakeForge(world), [], iter([0, 0, 0, 99])
+    _two_and_a_fix(world, forge)
+    given = {
+        "settings": settings(world, batch=2, decompose=False, max_load=10),
+        "validate": _flaky(runs),
+    }
+    out, _ = run_tick(world, forge, tmp_path, load=lambda: next(loads, 99), **given)
+    assert out["state"] == "waiting" and not out["landed"]
+    before = len(runs)
+    out, _ = run_tick(world, forge, tmp_path, load=lambda: 0, **given)
+    assert runs[before] == ["b.txt"] and [x["id"] for x in out["landed"]] == ["#3"]
 
 
 @pytest.mark.parametrize(
