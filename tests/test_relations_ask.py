@@ -339,7 +339,9 @@ def test_ordinary_lines_that_end_and_begin_with_words_are_kept():
     assert publishable_lines(text, 5000) == text
 
 
-@pytest.mark.parametrize("unseen", ["\u200b", "\u2060", "\u00ad", "\ufeff"])
+@pytest.mark.parametrize(
+    "unseen", ["\u200b", "\u2060", "\u00ad", "\ufeff", "\ufe0f", "\u034f"]
+)
 def test_a_character_nobody_sees_does_not_hide_a_secret(unseen):
     for text in (
         _TOKEN[:9] + unseen + _TOKEN[9:],
@@ -349,3 +351,71 @@ def test_a_character_nobody_sees_does_not_hide_a_secret(unseen):
         assert "withheld" in publishable(text)
     family = "a \U0001f468\u200d\U0001f469 b"  # joined by one, and shown as it is
     assert publishable(family) == family
+
+
+@pytest.mark.parametrize("cut", [12, 24])
+def test_a_first_part_at_the_clip_is_not_the_last_thing_shown(cut):
+    text = f"see\n{_TOKEN[:cut]}\n{_TOKEN[cut:]}\ndone"
+    for limit in range(3, len(text) + 5):
+        shown = publishable_lines(text, limit)
+        assert _TOKEN[:9] not in shown and _TOKEN[cut:][:9] not in shown, limit
+    three = f"see\n{_TOKEN[:12]}\n{_TOKEN[12:26]}\n{_TOKEN[26:]}\ndone"
+    for limit in range(3, len(three) + 5):
+        assert _TOKEN[:9] not in publishable_lines(three, limit), limit
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "https://deploy:\n{pass}{host}",
+        "https:\n//deploy:{pass}{host}",
+        "{a}\n{b} and " + LABEL + " " + SECRET,
+        LABEL + " " + SECRET + " {a}\n{b} is the token",
+        "+{a}\n+{b}",
+        "// {a}\n// {b}",
+        '"{a}"\n"{b}"',
+        '"{a}" +\n  "{b}"',
+        "{a}-\n{b}",
+        "| the token | {a}<br>{b} |",
+    ],
+)
+def test_the_marks_around_a_cut_secret_hide_neither_half(text):
+    a, b = _TOKEN[:20], _TOKEN[20:]
+    text = text.replace("{a}", a).replace("{b}", b).replace("{pass}", _PASS)
+    text = text.replace("{host}", "@example.com/x")
+    shown = publishable_lines(text, 5000)
+    assert not any(part in shown for part in (a, b, _PASS)), shown
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "use the tok" + "en: see\ndocs/2026-12-01-notes.md for it",
+        "open http://localhost:8080\n" + "me@example.com signs in",
+        "Pass" + "word: reset\nissue-1234-follow-up is open",
+        "set tok" + "en=None\ntest_lander_2_reads_it",
+        "auth_tok" + "en: required\nv0.0.412-release-notes",
+    ],
+)
+def test_a_label_with_a_word_for_its_value_takes_nothing_from_the_next_line(text):
+    assert publishable_lines(text, 5000) == text
+
+
+def test_the_one_line_form_of_an_ask_shows_no_half_either():
+    from crowsnest.live import publishable_line
+
+    for a, b in ((_TOKEN[:20], _TOKEN[20:]), ("https://deploy:" + _PASS[:9], _PASS[9:])):
+        end = "@example.com/x" if a.startswith("https") else ""
+        shown = publishable_line(f"Use this: {a} {b}{end} then go")
+        assert a not in shown and b not in shown
+    kept = (
+        "merge #12 into main at 5403e9013 then open http://localhost:8080 me@example.com"
+    )
+    assert publishable_line(kept) == kept
+
+
+def test_a_private_keys_block_is_told_through_an_unseen_character():
+    head = "-----BEGIN PRIV\u200bATE KEY-----"
+    text = f"a\n{head}\nMIIEabcdefgh\nabcdefgh\n-----END PRIV\u200bATE KEY-----\nb"
+    shown = publishable_lines(text, 5000)
+    assert "MIIE" not in shown and "abcdefgh" not in shown and shown.endswith("\nb")
