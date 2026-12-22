@@ -372,11 +372,14 @@ Under pytest, the default channel never sends, unless the test sets
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.guard.oom_pass(`*`, home=None, config=None, settings=None, sessions=None, proc=None)
+### crowsnest.guard.oom_pass(`*`, home=None, config=None, settings=None, sessions=None, proc=None, cgroups='/sys/fs/cgroup')
 
 Write each registered session’s tier into its process and every descendant.
 
-A descendant that is itself a registered session keeps its own tier. Only registered
+A descendant that is itself a registered session keeps its own tier. What a session
+under a memory limit started goes before the session itself (`_child_tier()`,
+#731), since the limit’s own victim is chosen among them; one started between two
+ticks holds its parent’s value until the next. Only registered
 sessions are touched: an unregistered `claude -p` is left to whatever else manages
 it. The one exception is a session’s `tmux` server holding a *negative* value –
 inherited when the lookout’s tree started it, and passed to every pane opened after

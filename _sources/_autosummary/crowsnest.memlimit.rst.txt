@@ -18,4 +18,5 @@ crowsnest.memlimit
       own_limit
       parse_size
       scope_argv
+      usage
    

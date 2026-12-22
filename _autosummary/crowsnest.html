@@ -711,7 +711,9 @@ roster’s, this list is not cut short: a person asking about one session wants 
 them.</p>
 <p><code class="docutils literal notranslate"><span class="pre">session</span></code> carries <code class="docutils literal notranslate"><span class="pre">session_url</span></code> (claude.ai, when the session runs with Remote
 Control) and <code class="docutils literal notranslate"><span class="pre">open_command</span></code> (the terminal command that reaches it either way), as
-every <a class="reference internal" href="#crowsnest.roster" title="crowsnest.roster"><code class="xref py py-func docutils literal notranslate"><span class="pre">roster()</span></code></a> row does – the two things a page naming the session links it by.</p>
+every <a class="reference internal" href="#crowsnest.roster" title="crowsnest.roster"><code class="xref py py-func docutils literal notranslate"><span class="pre">roster()</span></code></a> row does – the two things a page naming the session links it by.
+<code class="docutils literal notranslate"><span class="pre">memory</span></code> is there only for a session on this machine that runs under a memory limit
+(<a class="reference internal" href="crowsnest.memlimit.html#crowsnest.memlimit.usage" title="crowsnest.memlimit.usage"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.memlimit.usage()</span></code></a>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -1170,7 +1172,7 @@ silently wrote nothing would be worse than a stack trace.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=27d04b92"></script>
+      <script src="../_static/documentation_options.js?v=83a8cf8b"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

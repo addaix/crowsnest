@@ -576,6 +576,8 @@ them.
 `session` carries `session_url` (claude.ai, when the session runs with Remote
 Control) and `open_command` (the terminal command that reaches it either way), as
 every [`roster()`](#crowsnest.tools.roster) row does – the two things a page naming the session links it by.
+`memory` is there only for a session on this machine that runs under a memory limit
+([`crowsnest.memlimit.usage()`](crowsnest.memlimit.html.md#crowsnest.memlimit.usage)).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

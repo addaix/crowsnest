@@ -213,186 +213,219 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="5"><span class="sd">A limit on the session's own cgroup acts at once and only inside it. :func:`scope_argv` is</span>
 </span><span data-line="6"><span class="sd">the ``systemd-run --scope`` line a spawner puts before ``claude``: the session and</span>
 </span><span data-line="7"><span class="sd">everything it starts, subagents' shells included, share the limit. At the limit the kernel</span>
-</span><span data-line="8"><span class="sd">stops the largest process inside: the runaway one, and the session carries on; where many</span>
-</span><span data-line="9"><span class="sd">small processes fill it together, that can be ``claude`` itself, and the session ends.</span>
-</span><span data-line="10">
-</span><span data-line="11"><span class="sd">* :func:`parse_size` reads a size (``8G``, ``1500M``);</span>
-</span><span data-line="12"><span class="sd">* :func:`checked_scope` is the line, after proving on this machine that it holds;</span>
-</span><span data-line="13"><span class="sd">* :func:`own_limit` is the limit this process runs under, which a spawn hands on.</span>
-</span><span data-line="14">
-</span><span data-line="15"><span class="sd">A process that systemd or a tmux server starts for the session is that server's child,</span>
-</span><span data-line="16"><span class="sd">not the session's, and is outside the limit.</span>
-</span><span data-line="17"><span class="sd">"""</span>
-</span><span data-line="18">
-</span><span data-line="19"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
-</span><span data-line="20">
-</span><span data-line="21"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-</span><span data-line="22"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-</span><span data-line="23"><span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
-</span><span data-line="24"><span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
-</span><span data-line="25"><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
-</span><span data-line="26"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span>
-</span><span data-line="27"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-</span><span data-line="28">
-</span><span data-line="29"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"SLICE"</span><span class="p">,</span> <span class="s2">"checked_scope"</span><span class="p">,</span> <span class="s2">"own_limit"</span><span class="p">,</span> <span class="s2">"parse_size"</span><span class="p">,</span> <span class="s2">"scope_argv"</span><span class="p">]</span>
-</span><span data-line="30">
-</span><span data-line="31"><span class="c1">#: The slice every limited session runs in, so that one limit can be set on all of them</span>
-</span><span data-line="32"><span class="c1">#: together (``systemctl set-property crowsnest.slice MemoryMax=...``).</span>
-</span><span data-line="33"><span class="n">SLICE</span> <span class="o">=</span> <span class="s2">"crowsnest.slice"</span>
-</span><span data-line="34">
-</span><span data-line="35"><span class="c1">#: The swap a limited session may use on top. Without a limit of its own a runaway</span>
-</span><span data-line="36"><span class="c1">#: process moves to swap and slows the machine instead of being stopped.</span>
-</span><span data-line="37"><span class="n">DFLT_SWAP_MAX</span> <span class="o">=</span> <span class="mi">128</span> <span class="o">*</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">2</span>
-</span><span data-line="38">
-</span><span data-line="39"><span class="c1">#: The least a limit may be: Claude Code alone takes about this much, so a smaller one</span>
-</span><span data-line="40"><span class="c1">#: would stop the session itself.</span>
-</span><span data-line="41"><span class="n">MIN_LIMIT</span> <span class="o">=</span> <span class="mi">512</span> <span class="o">*</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">2</span>
-</span><span data-line="42">
-</span><span data-line="43"><span class="c1">#: How long the proof that a limit holds may take.</span>
-</span><span data-line="44"><span class="n">PROBE_TIMEOUT_S</span> <span class="o">=</span> <span class="mf">15.0</span>
-</span><span data-line="45">
-</span><span data-line="46"><span class="n">_UNITS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">""</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"K"</span><span class="p">:</span> <span class="mi">1024</span><span class="p">,</span> <span class="s2">"M"</span><span class="p">:</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="s2">"G"</span><span class="p">:</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">3</span><span class="p">,</span> <span class="s2">"T"</span><span class="p">:</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">4</span><span class="p">}</span>
-</span><span data-line="47"><span class="n">_SIZE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(\d+(?:\.\d+)?)\s*([KMGT]?)(?:i?B)?"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+</span><span data-line="8"><span class="sd">stops the largest process inside: the runaway one, and the session carries on. Where many</span>
+</span><span data-line="9"><span class="sd">small processes fill it together, that could be ``claude`` itself, which ends the session,</span>
+</span><span data-line="10"><span class="sd">so the guard's tick (:func:`crowsnest.guard.oom_pass`) puts what a limited session started</span>
+</span><span data-line="11"><span class="sd">before ``claude`` in the kernel's order (#731).</span>
+</span><span data-line="12">
+</span><span data-line="13"><span class="sd">* :func:`parse_size` reads a size (``8G``, ``1500M``);</span>
+</span><span data-line="14"><span class="sd">* :func:`checked_scope` is the line, after proving on this machine that it holds;</span>
+</span><span data-line="15"><span class="sd">* :func:`own_limit` is the limit this process runs under, which a spawn hands on;</span>
+</span><span data-line="16"><span class="sd">* :func:`usage` is a session's limit and how much of it is used.</span>
+</span><span data-line="17">
+</span><span data-line="18"><span class="sd">A process that systemd or a tmux server starts for the session is that server's child,</span>
+</span><span data-line="19"><span class="sd">not the session's, and is outside the limit.</span>
+</span><span data-line="20"><span class="sd">"""</span>
+</span><span data-line="21">
+</span><span data-line="22"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="23">
+</span><span data-line="24"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+</span><span data-line="25"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+</span><span data-line="26"><span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
+</span><span data-line="27"><span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+</span><span data-line="28"><span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+</span><span data-line="29"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
+</span><span data-line="30"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+</span><span data-line="31">
+</span><span data-line="32"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"SLICE"</span><span class="p">,</span> <span class="s2">"checked_scope"</span><span class="p">,</span> <span class="s2">"own_limit"</span><span class="p">,</span> <span class="s2">"parse_size"</span><span class="p">,</span> <span class="s2">"scope_argv"</span><span class="p">,</span> <span class="s2">"usage"</span><span class="p">]</span>
+</span><span data-line="33">
+</span><span data-line="34"><span class="c1">#: The slice every limited session runs in, so that one limit can be set on all of them</span>
+</span><span data-line="35"><span class="c1">#: together (``systemctl set-property crowsnest.slice MemoryMax=...``).</span>
+</span><span data-line="36"><span class="n">SLICE</span> <span class="o">=</span> <span class="s2">"crowsnest.slice"</span>
+</span><span data-line="37">
+</span><span data-line="38"><span class="c1">#: Where systemd makes each person's runtime folder.</span>
+</span><span data-line="39"><span class="n">RUNTIME_DIRS</span> <span class="o">=</span> <span class="s2">"/run/user"</span>
+</span><span data-line="40">
+</span><span data-line="41"><span class="c1">#: The swap a limited session may use on top. Without a limit of its own a runaway</span>
+</span><span data-line="42"><span class="c1">#: process moves to swap and slows the machine instead of being stopped.</span>
+</span><span data-line="43"><span class="n">DFLT_SWAP_MAX</span> <span class="o">=</span> <span class="mi">128</span> <span class="o">*</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">2</span>
+</span><span data-line="44">
+</span><span data-line="45"><span class="c1">#: The least a limit may be: Claude Code alone takes about this much, so a smaller one</span>
+</span><span data-line="46"><span class="c1">#: would stop the session itself.</span>
+</span><span data-line="47"><span class="n">MIN_LIMIT</span> <span class="o">=</span> <span class="mi">512</span> <span class="o">*</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">2</span>
 </span><span data-line="48">
-</span><span data-line="49"><span class="c1">#: Prints the limit of the cgroup it runs in, then its argument.</span>
-</span><span data-line="50"><span class="n">_PROBE</span> <span class="o">=</span> <span class="s1">'cat "/sys/fs/cgroup$(sed -n s/^0:://p /proc/self/cgroup)/memory.max"; echo "$1"'</span>
-</span><span data-line="51"><span class="c1">#: What the probe is given: ``systemd-run`` must hand it on as it is, or it would fill</span>
-</span><span data-line="52"><span class="c1">#: the variables a session's prompt names with this machine's values.</span>
-</span><span data-line="53"><span class="n">_LITERAL</span> <span class="o">=</span> <span class="s2">"$HOME $</span><span class="si">{HOME}</span><span class="s2"> $$"</span>
+</span><span data-line="49"><span class="c1">#: How long the proof that a limit holds may take.</span>
+</span><span data-line="50"><span class="n">PROBE_TIMEOUT_S</span> <span class="o">=</span> <span class="mf">15.0</span>
+</span><span data-line="51">
+</span><span data-line="52"><span class="n">_UNITS</span> <span class="o">=</span> <span class="p">{</span><span class="s2">""</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span> <span class="s2">"K"</span><span class="p">:</span> <span class="mi">1024</span><span class="p">,</span> <span class="s2">"M"</span><span class="p">:</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">2</span><span class="p">,</span> <span class="s2">"G"</span><span class="p">:</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">3</span><span class="p">,</span> <span class="s2">"T"</span><span class="p">:</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">4</span><span class="p">}</span>
+</span><span data-line="53"><span class="n">_SIZE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(\d+(?:\.\d+)?)\s*([KMGT]?)(?:i?B)?"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
 </span><span data-line="54">
-</span><span data-line="55">
+</span><span data-line="55"><span class="c1">#: Prints the limit of the cgroup it runs in, then its argument.</span>
+</span><span data-line="56"><span class="n">_PROBE</span> <span class="o">=</span> <span class="s1">'cat "/sys/fs/cgroup$(sed -n s/^0:://p /proc/self/cgroup)/memory.max"; echo "$1"'</span>
+</span><span data-line="57"><span class="c1">#: What the probe is given: ``systemd-run`` must hand it on as it is, or it would fill</span>
+</span><span data-line="58"><span class="c1">#: the variables a session's prompt names with this machine's values.</span>
+</span><span data-line="59"><span class="n">_LITERAL</span> <span class="o">=</span> <span class="s2">"$HOME $</span><span class="si">{HOME}</span><span class="s2"> $$"</span>
+</span><span data-line="60">
+</span><span data-line="61">
 <div class="viewcode-block" id="parse_size">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.memlimit.html#crowsnest.memlimit.parse_size">[docs]</a>
-</span><span data-line="56"><span class="k">def</span><span class="w"> </span><span class="nf">parse_size</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="57"><span class="w">    </span><span class="sd">"""``text`` in bytes, units of 1024 as systemd reads them; ``0`` for none.</span>
-</span><span data-line="58">
-</span><span data-line="59"><span class="sd">    &gt;&gt;&gt; parse_size('1500M'), parse_size('8G') == 8 * 1024**3, parse_size('')</span>
-</span><span data-line="60"><span class="sd">    (1572864000, True, 0)</span>
-</span><span data-line="61"><span class="sd">    &gt;&gt;&gt; parse_size('10M')</span>
-</span><span data-line="62"><span class="sd">    Traceback (most recent call last):</span>
-</span><span data-line="63"><span class="sd">        ...</span>
-</span><span data-line="64"><span class="sd">    ValueError: a memory limit of '10M' would stop Claude Code itself: give at least 512M</span>
-</span><span data-line="65"><span class="sd">    """</span>
-</span><span data-line="66">    <span class="n">said</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="67">    <span class="k">if</span> <span class="ow">not</span> <span class="n">said</span><span class="p">:</span>
-</span><span data-line="68">        <span class="k">return</span> <span class="mi">0</span>
-</span><span data-line="69">    <span class="n">found</span> <span class="o">=</span> <span class="n">_SIZE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">said</span><span class="p">)</span>
-</span><span data-line="70">    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
-</span><span data-line="71">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">said</span><span class="si">!r}</span><span class="s2"> is not a memory size: write it as 8G or 1500M"</span><span class="p">)</span>
-</span><span data-line="72">    <span class="n">amount</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
-</span><span data-line="73">    <span class="n">size</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">amount</span> <span class="o">*</span> <span class="n">_UNITS</span><span class="p">[</span><span class="n">found</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">upper</span><span class="p">()])</span>
-</span><span data-line="74">    <span class="k">if</span> <span class="n">amount</span> <span class="ow">and</span> <span class="n">size</span> <span class="o">&lt;</span> <span class="n">MIN_LIMIT</span><span class="p">:</span>
-</span><span data-line="75">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="76">            <span class="sa">f</span><span class="s2">"a memory limit of </span><span class="si">{</span><span class="n">said</span><span class="si">!r}</span><span class="s2"> would stop Claude Code itself: give at least "</span>
-</span><span data-line="77">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">MIN_LIMIT</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="mi">1024</span><span class="o">**</span><span class="mi">2</span><span class="si">}</span><span class="s2">M"</span>
-</span><span data-line="78">        <span class="p">)</span>
-</span><span data-line="79">    <span class="k">return</span> <span class="n">size</span></div>
+</span><span data-line="62"><span class="k">def</span><span class="w"> </span><span class="nf">parse_size</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="63"><span class="w">    </span><span class="sd">"""``text`` in bytes, units of 1024 as systemd reads them; ``0`` for none.</span>
+</span><span data-line="64">
+</span><span data-line="65"><span class="sd">    &gt;&gt;&gt; parse_size('1500M'), parse_size('8G') == 8 * 1024**3, parse_size('')</span>
+</span><span data-line="66"><span class="sd">    (1572864000, True, 0)</span>
+</span><span data-line="67"><span class="sd">    &gt;&gt;&gt; parse_size('10M')</span>
+</span><span data-line="68"><span class="sd">    Traceback (most recent call last):</span>
+</span><span data-line="69"><span class="sd">        ...</span>
+</span><span data-line="70"><span class="sd">    ValueError: a memory limit of '10M' would stop Claude Code itself: give at least 512M</span>
+</span><span data-line="71"><span class="sd">    """</span>
+</span><span data-line="72">    <span class="n">said</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="73">    <span class="k">if</span> <span class="ow">not</span> <span class="n">said</span><span class="p">:</span>
+</span><span data-line="74">        <span class="k">return</span> <span class="mi">0</span>
+</span><span data-line="75">    <span class="n">found</span> <span class="o">=</span> <span class="n">_SIZE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">said</span><span class="p">)</span>
+</span><span data-line="76">    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+</span><span data-line="77">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">said</span><span class="si">!r}</span><span class="s2"> is not a memory size: write it as 8G or 1500M"</span><span class="p">)</span>
+</span><span data-line="78">    <span class="n">amount</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+</span><span data-line="79">    <span class="n">size</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">amount</span> <span class="o">*</span> <span class="n">_UNITS</span><span class="p">[</span><span class="n">found</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">upper</span><span class="p">()])</span>
+</span><span data-line="80">    <span class="k">if</span> <span class="n">amount</span> <span class="ow">and</span> <span class="n">size</span> <span class="o">&lt;</span> <span class="n">MIN_LIMIT</span><span class="p">:</span>
+</span><span data-line="81">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="82">            <span class="sa">f</span><span class="s2">"a memory limit of </span><span class="si">{</span><span class="n">said</span><span class="si">!r}</span><span class="s2"> would stop Claude Code itself: give at least "</span>
+</span><span data-line="83">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">MIN_LIMIT</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="mi">1024</span><span class="o">**</span><span class="mi">2</span><span class="si">}</span><span class="s2">M"</span>
+</span><span data-line="84">        <span class="p">)</span>
+</span><span data-line="85">    <span class="k">return</span> <span class="n">size</span></div>
 
-</span><span data-line="80">
-</span><span data-line="81">
+</span><span data-line="86">
+</span><span data-line="87">
 <div class="viewcode-block" id="scope_argv">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.memlimit.html#crowsnest.memlimit.scope_argv">[docs]</a>
-</span><span data-line="82"><span class="k">def</span><span class="w"> </span><span class="nf">scope_argv</span><span class="p">(</span><span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">swap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_SWAP_MAX</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="83"><span class="w">    </span><span class="sd">"""What to put before a command to run it, and all it starts, within ``limit`` bytes.</span>
-</span><span data-line="84">
-</span><span data-line="85"><span class="sd">    ``OOMPolicy=continue``: the process that goes over is stopped, not the whole scope.</span>
-</span><span data-line="86"><span class="sd">    ``--expand-environment=no`` (systemd 254): the command's own ``$`` stays as written.</span>
-</span><span data-line="87"><span class="sd">    ``user`` asks the person's own service manager, for one who is not root.</span>
-</span><span data-line="88">
-</span><span data-line="89"><span class="sd">    &gt;&gt;&gt; scope_argv(2**30)[:3], scope_argv(2**30, user=True)[-7]</span>
-</span><span data-line="90"><span class="sd">    (['systemd-run', '--scope', '--quiet'], '-p')</span>
-</span><span data-line="91"><span class="sd">    """</span>
-</span><span data-line="92">    <span class="k">return</span> <span class="p">[</span>
-</span><span data-line="93">        <span class="s2">"systemd-run"</span><span class="p">,</span>
-</span><span data-line="94">        <span class="o">*</span><span class="p">([</span><span class="s2">"--user"</span><span class="p">]</span> <span class="k">if</span> <span class="n">user</span> <span class="k">else</span> <span class="p">[]),</span>
-</span><span data-line="95">        <span class="s2">"--scope"</span><span class="p">,</span>
-</span><span data-line="96">        <span class="s2">"--quiet"</span><span class="p">,</span>
-</span><span data-line="97">        <span class="s2">"--collect"</span><span class="p">,</span>
-</span><span data-line="98">        <span class="s2">"--expand-environment=no"</span><span class="p">,</span>
-</span><span data-line="99">        <span class="sa">f</span><span class="s2">"--slice=</span><span class="si">{</span><span class="n">SLICE</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="100">        <span class="o">*</span><span class="p">(</span><span class="s2">"-p"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"MemoryMax=</span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
-</span><span data-line="101">        <span class="o">*</span><span class="p">(</span><span class="s2">"-p"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"MemorySwapMax=</span><span class="si">{</span><span class="n">swap</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
-</span><span data-line="102">        <span class="o">*</span><span class="p">(</span><span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"OOMPolicy=continue"</span><span class="p">),</span>
-</span><span data-line="103">        <span class="s2">"--"</span><span class="p">,</span>
-</span><span data-line="104">    <span class="p">]</span></div>
+</span><span data-line="88"><span class="k">def</span><span class="w"> </span><span class="nf">scope_argv</span><span class="p">(</span><span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">swap</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_SWAP_MAX</span><span class="p">,</span> <span class="n">user</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="89"><span class="w">    </span><span class="sd">"""What to put before a command to run it, and all it starts, within ``limit`` bytes.</span>
+</span><span data-line="90">
+</span><span data-line="91"><span class="sd">    ``OOMPolicy=continue``: the process that goes over is stopped, not the whole scope.</span>
+</span><span data-line="92"><span class="sd">    ``--expand-environment=no`` (systemd 254): the command's own ``$`` stays as written.</span>
+</span><span data-line="93"><span class="sd">    ``user`` asks the person's own service manager, for one who is not root.</span>
+</span><span data-line="94">
+</span><span data-line="95"><span class="sd">    &gt;&gt;&gt; scope_argv(2**30)[:3], scope_argv(2**30, user=True)[-7]</span>
+</span><span data-line="96"><span class="sd">    (['systemd-run', '--scope', '--quiet'], '-p')</span>
+</span><span data-line="97"><span class="sd">    """</span>
+</span><span data-line="98">    <span class="k">return</span> <span class="p">[</span>
+</span><span data-line="99">        <span class="s2">"systemd-run"</span><span class="p">,</span>
+</span><span data-line="100">        <span class="o">*</span><span class="p">([</span><span class="s2">"--user"</span><span class="p">]</span> <span class="k">if</span> <span class="n">user</span> <span class="k">else</span> <span class="p">[]),</span>
+</span><span data-line="101">        <span class="s2">"--scope"</span><span class="p">,</span>
+</span><span data-line="102">        <span class="s2">"--quiet"</span><span class="p">,</span>
+</span><span data-line="103">        <span class="s2">"--collect"</span><span class="p">,</span>
+</span><span data-line="104">        <span class="s2">"--expand-environment=no"</span><span class="p">,</span>
+</span><span data-line="105">        <span class="sa">f</span><span class="s2">"--slice=</span><span class="si">{</span><span class="n">SLICE</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="106">        <span class="o">*</span><span class="p">(</span><span class="s2">"-p"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"MemoryMax=</span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
+</span><span data-line="107">        <span class="o">*</span><span class="p">(</span><span class="s2">"-p"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"MemorySwapMax=</span><span class="si">{</span><span class="n">swap</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
+</span><span data-line="108">        <span class="o">*</span><span class="p">(</span><span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"OOMPolicy=continue"</span><span class="p">),</span>
+</span><span data-line="109">        <span class="s2">"--"</span><span class="p">,</span>
+</span><span data-line="110">    <span class="p">]</span></div>
 
-</span><span data-line="105">
-</span><span data-line="106">
+</span><span data-line="111">
+</span><span data-line="112">
 <div class="viewcode-block" id="checked_scope">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.memlimit.html#crowsnest.memlimit.checked_scope">[docs]</a>
-</span><span data-line="107"><span class="k">def</span><span class="w"> </span><span class="nf">checked_scope</span><span class="p">(</span>
-</span><span data-line="108">    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-</span><span data-line="109">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="110">    <span class="n">platform</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="111">    <span class="n">user</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="112">    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
-</span><span data-line="113"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="114"><span class="w">    </span><span class="sd">""":func:`scope_argv` for this machine, proven: a scope is started with it, reads</span>
-</span><span data-line="115"><span class="sd">    its own limit back and returns an argument unchanged. ``ValueError`` with the reason where the limit would not hold (no</span>
-</span><span data-line="116"><span class="sd">    systemd, no cgroup v2, a service manager that may not limit memory), since a session</span>
-</span><span data-line="117"><span class="sd">    started without the limit it was asked for is what the limit is there to prevent."""</span>
-</span><span data-line="118">    <span class="n">platform</span> <span class="o">=</span> <span class="n">platform</span> <span class="ow">or</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span>
-</span><span data-line="119">    <span class="k">if</span> <span class="n">platform</span> <span class="o">!=</span> <span class="s2">"linux"</span><span class="p">:</span>
-</span><span data-line="120">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="121">            <span class="s2">"a memory limit needs Linux's systemd, and this machine has none: leave "</span>
-</span><span data-line="122">            <span class="s2">"--memory-max (spawn_memory_max in the config file) out here"</span>
-</span><span data-line="123">        <span class="p">)</span>
-</span><span data-line="124">    <span class="k">if</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"systemd-run"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="125">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="126">            <span class="s2">"a memory limit needs systemd-run, which is not on PATH: leave --memory-max "</span>
-</span><span data-line="127">            <span class="s2">"(spawn_memory_max in the config file) out here"</span>
-</span><span data-line="128">        <span class="p">)</span>
-</span><span data-line="129">    <span class="n">user</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">geteuid</span><span class="p">()</span> <span class="o">!=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">user</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">user</span>
-</span><span data-line="130">    <span class="n">argv</span> <span class="o">=</span> <span class="n">scope_argv</span><span class="p">(</span><span class="n">limit</span><span class="p">,</span> <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">)</span>
-</span><span data-line="131">    <span class="c1"># where the person's manager listens; a tmux server may not have it</span>
-</span><span data-line="132">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"XDG_RUNTIME_DIR"</span><span class="p">,</span> <span class="s2">"DBUS_SESSION_BUS_ADDRESS"</span><span class="p">):</span>
-</span><span data-line="133">        <span class="k">if</span> <span class="n">user</span> <span class="ow">and</span> <span class="p">(</span><span class="n">value</span> <span class="o">:=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)):</span>
-</span><span data-line="134">            <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"env"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="o">*</span><span class="n">argv</span><span class="p">]</span>
-</span><span data-line="135">            <span class="k">break</span>
-</span><span data-line="136">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="137">        <span class="n">done</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
-</span><span data-line="138">            <span class="p">[</span><span class="o">*</span><span class="n">argv</span><span class="p">,</span> <span class="s2">"sh"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="n">_PROBE</span><span class="p">,</span> <span class="s2">"sh"</span><span class="p">,</span> <span class="n">_LITERAL</span><span class="p">],</span>
-</span><span data-line="139">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="140">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="141">            <span class="n">timeout</span><span class="o">=</span><span class="n">PROBE_TIMEOUT_S</span><span class="p">,</span>
-</span><span data-line="142">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="143">        <span class="p">)</span>
-</span><span data-line="144">        <span class="n">held</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">literal</span> <span class="o">=</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="145">        <span class="n">said</span> <span class="o">=</span> <span class="n">done</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="146">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="147">        <span class="n">held</span><span class="p">,</span> <span class="n">literal</span><span class="p">,</span> <span class="n">said</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
-</span><span data-line="148">    <span class="c1"># the kernel keeps a limit in whole pages</span>
-</span><span data-line="149">    <span class="k">if</span> <span class="ow">not</span> <span class="n">held</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">limit</span> <span class="o">-</span> <span class="mi">65536</span> <span class="o">&lt;=</span> <span class="nb">int</span><span class="p">(</span><span class="n">held</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">limit</span><span class="p">:</span>
-</span><span data-line="150">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="151">            <span class="s2">"a memory limit does not hold on this machine, so nothing was started: "</span>
-</span><span data-line="152">            <span class="o">+</span> <span class="p">(</span><span class="n">said</span><span class="p">[:</span><span class="mi">300</span><span class="p">]</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"asked for </span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2"> bytes, the kernel says </span><span class="si">{</span><span class="n">held</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'none'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="153">        <span class="p">)</span>
-</span><span data-line="154">    <span class="k">if</span> <span class="n">literal</span> <span class="o">!=</span> <span class="n">_LITERAL</span><span class="p">:</span>
-</span><span data-line="155">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="156">            <span class="s2">"systemd-run on this machine rewrites a command's $ signs, a prompt's "</span>
-</span><span data-line="157">            <span class="s2">"included, so nothing was started: leave --memory-max out here"</span>
-</span><span data-line="158">        <span class="p">)</span>
-</span><span data-line="159">    <span class="k">return</span> <span class="n">argv</span></div>
+</span><span data-line="113"><span class="k">def</span><span class="w"> </span><span class="nf">checked_scope</span><span class="p">(</span>
+</span><span data-line="114">    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+</span><span data-line="115">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="116">    <span class="n">platform</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="117">    <span class="n">user</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="118">    <span class="n">environ</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="119">    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
+</span><span data-line="120"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="121"><span class="w">    </span><span class="sd">""":func:`scope_argv` for this machine, proven: a scope is started with it, reads</span>
+</span><span data-line="122"><span class="sd">    its own limit back and returns an argument unchanged. ``ValueError`` with the reason where the limit would not hold (no</span>
+</span><span data-line="123"><span class="sd">    systemd, no cgroup v2, a service manager that may not limit memory), since a session</span>
+</span><span data-line="124"><span class="sd">    started without the limit it was asked for is what the limit is there to prevent.</span>
+</span><span data-line="125">
+</span><span data-line="126"><span class="sd">    ``environ`` (default: this process's) is where the person's service manager is looked</span>
+</span><span data-line="127"><span class="sd">    up; one that says nothing of it, a scheduler's, gets the place systemd puts it."""</span>
+</span><span data-line="128">    <span class="n">platform</span> <span class="o">=</span> <span class="n">platform</span> <span class="ow">or</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span>
+</span><span data-line="129">    <span class="k">if</span> <span class="n">platform</span> <span class="o">!=</span> <span class="s2">"linux"</span><span class="p">:</span>
+</span><span data-line="130">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="131">            <span class="s2">"a memory limit needs Linux's systemd, and this machine has none: leave "</span>
+</span><span data-line="132">            <span class="s2">"--memory-max (spawn_memory_max in the config file) out here"</span>
+</span><span data-line="133">        <span class="p">)</span>
+</span><span data-line="134">    <span class="k">if</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"systemd-run"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="135">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="136">            <span class="s2">"a memory limit needs systemd-run, which is not on PATH: leave --memory-max "</span>
+</span><span data-line="137">            <span class="s2">"(spawn_memory_max in the config file) out here"</span>
+</span><span data-line="138">        <span class="p">)</span>
+</span><span data-line="139">    <span class="n">user</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">geteuid</span><span class="p">()</span> <span class="o">!=</span> <span class="mi">0</span> <span class="k">if</span> <span class="n">user</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">user</span>
+</span><span data-line="140">    <span class="n">environ</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
+</span><span data-line="141">    <span class="n">argv</span> <span class="o">=</span> <span class="n">scope_argv</span><span class="p">(</span><span class="n">limit</span><span class="p">,</span> <span class="n">user</span><span class="o">=</span><span class="n">user</span><span class="p">)</span>
+</span><span data-line="142">    <span class="c1"># where the person's manager listens; a tmux server may not have it</span>
+</span><span data-line="143">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"XDG_RUNTIME_DIR"</span><span class="p">,</span> <span class="s2">"DBUS_SESSION_BUS_ADDRESS"</span><span class="p">):</span>
+</span><span data-line="144">        <span class="k">if</span> <span class="n">user</span> <span class="ow">and</span> <span class="p">(</span><span class="n">value</span> <span class="o">:=</span> <span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)):</span>
+</span><span data-line="145">            <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"env"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">=</span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="o">*</span><span class="n">argv</span><span class="p">]</span>
+</span><span data-line="146">            <span class="k">break</span>
+</span><span data-line="147">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="148">        <span class="k">if</span> <span class="n">user</span> <span class="ow">and</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isdir</span><span class="p">(</span><span class="n">place</span> <span class="o">:=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">RUNTIME_DIRS</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">geteuid</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">):</span>
+</span><span data-line="149">            <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"env"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"XDG_RUNTIME_DIR=</span><span class="si">{</span><span class="n">place</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="o">*</span><span class="n">argv</span><span class="p">]</span>
+</span><span data-line="150">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="151">        <span class="n">done</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
+</span><span data-line="152">            <span class="p">[</span><span class="o">*</span><span class="n">argv</span><span class="p">,</span> <span class="s2">"sh"</span><span class="p">,</span> <span class="s2">"-c"</span><span class="p">,</span> <span class="n">_PROBE</span><span class="p">,</span> <span class="s2">"sh"</span><span class="p">,</span> <span class="n">_LITERAL</span><span class="p">],</span>
+</span><span data-line="153">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="154">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="155">            <span class="n">timeout</span><span class="o">=</span><span class="n">PROBE_TIMEOUT_S</span><span class="p">,</span>
+</span><span data-line="156">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="157">        <span class="p">)</span>
+</span><span data-line="158">        <span class="n">held</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">literal</span> <span class="o">=</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="159">        <span class="n">said</span> <span class="o">=</span> <span class="n">done</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="160">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="161">        <span class="n">held</span><span class="p">,</span> <span class="n">literal</span><span class="p">,</span> <span class="n">said</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+</span><span data-line="162">    <span class="c1"># the kernel keeps a limit in whole pages</span>
+</span><span data-line="163">    <span class="k">if</span> <span class="ow">not</span> <span class="n">held</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">limit</span> <span class="o">-</span> <span class="mi">65536</span> <span class="o">&lt;=</span> <span class="nb">int</span><span class="p">(</span><span class="n">held</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">limit</span><span class="p">:</span>
+</span><span data-line="164">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="165">            <span class="s2">"a memory limit does not hold on this machine, so nothing was started: "</span>
+</span><span data-line="166">            <span class="o">+</span> <span class="p">(</span><span class="n">said</span><span class="p">[:</span><span class="mi">300</span><span class="p">]</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"asked for </span><span class="si">{</span><span class="n">limit</span><span class="si">}</span><span class="s2"> bytes, the kernel says </span><span class="si">{</span><span class="n">held</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'none'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="167">        <span class="p">)</span>
+</span><span data-line="168">    <span class="k">if</span> <span class="n">literal</span> <span class="o">!=</span> <span class="n">_LITERAL</span><span class="p">:</span>
+</span><span data-line="169">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="170">            <span class="s2">"systemd-run on this machine rewrites a command's $ signs, a prompt's "</span>
+</span><span data-line="171">            <span class="s2">"included, so nothing was started: leave --memory-max out here"</span>
+</span><span data-line="172">        <span class="p">)</span>
+</span><span data-line="173">    <span class="k">return</span> <span class="n">argv</span></div>
 
-</span><span data-line="160">
-</span><span data-line="161">
+</span><span data-line="174">
+</span><span data-line="175">
 <div class="viewcode-block" id="own_limit">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.memlimit.html#crowsnest.memlimit.own_limit">[docs]</a>
-</span><span data-line="162"><span class="k">def</span><span class="w"> </span><span class="nf">own_limit</span><span class="p">(</span>
-</span><span data-line="163">    <span class="o">*</span><span class="p">,</span> <span class="n">proc</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="s2">"/proc/self/cgroup"</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="s2">"/sys/fs/cgroup"</span>
-</span><span data-line="164"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
-</span><span data-line="165"><span class="w">    </span><span class="sd">"""The limit in bytes of the :data:`SLICE` scope this process runs in, ``0`` when it</span>
-</span><span data-line="166"><span class="sd">    is in none."""</span>
-</span><span data-line="167">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="168">        <span class="n">lines</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">proc</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
-</span><span data-line="169">        <span class="n">path</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">3</span><span class="p">:]</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">lines</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"0::"</span><span class="p">))</span>
-</span><span data-line="170">        <span class="n">parts</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
-</span><span data-line="171">        <span class="k">if</span> <span class="n">SLICE</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">:</span>
-</span><span data-line="172">            <span class="k">return</span> <span class="mi">0</span>
-</span><span data-line="173">        <span class="n">scope</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[:</span> <span class="n">parts</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">SLICE</span><span class="p">)</span> <span class="o">+</span> <span class="mi">2</span><span class="p">]</span>  <span class="c1"># what is under the slice: the scope</span>
-</span><span data-line="174">        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="o">*</span><span class="n">scope</span><span class="p">,</span> <span class="s2">"memory.max"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
-</span><span data-line="175">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">StopIteration</span><span class="p">):</span>
-</span><span data-line="176">        <span class="k">return</span> <span class="mi">0</span></div>
+</span><span data-line="176"><span class="k">def</span><span class="w"> </span><span class="nf">own_limit</span><span class="p">(</span>
+</span><span data-line="177">    <span class="o">*</span><span class="p">,</span> <span class="n">proc</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="s2">"/proc/self/cgroup"</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="s2">"/sys/fs/cgroup"</span>
+</span><span data-line="178"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+</span><span data-line="179"><span class="w">    </span><span class="sd">"""The limit in bytes of the :data:`SLICE` scope this process runs in, ``0`` when it</span>
+</span><span data-line="180"><span class="sd">    is in none. ``proc`` is the cgroup file of the process to ask about."""</span>
+</span><span data-line="181">    <span class="k">return</span> <span class="n">usage</span><span class="p">(</span><span class="n">proc</span><span class="o">=</span><span class="n">proc</span><span class="p">,</span> <span class="n">root</span><span class="o">=</span><span class="n">root</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"limit"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span></div>
+
+</span><span data-line="182">
+</span><span data-line="183">
+<div class="viewcode-block" id="usage">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.memlimit.html#crowsnest.memlimit.usage">[docs]</a>
+</span><span data-line="184"><span class="k">def</span><span class="w"> </span><span class="nf">usage</span><span class="p">(</span>
+</span><span data-line="185">    <span class="o">*</span><span class="p">,</span> <span class="n">proc</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="s2">"/proc/self/cgroup"</span><span class="p">,</span> <span class="n">root</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="s2">"/sys/fs/cgroup"</span>
+</span><span data-line="186"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+</span><span data-line="187"><span class="w">    </span><span class="sd">"""``{"limit", "used"}`` in bytes of the :data:`SLICE` scope a process runs in, all</span>
+</span><span data-line="188"><span class="sd">    it started included (``used`` left out where the kernel does not say); ``{}`` when it</span>
+</span><span data-line="189"><span class="sd">    is in none. ``used`` counts file cache, which the kernel gives back before the limit</span>
+</span><span data-line="190"><span class="sd">    stops anything."""</span>
+</span><span data-line="191">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="192">        <span class="n">lines</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">proc</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span>
+</span><span data-line="193">        <span class="n">path</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="mi">3</span><span class="p">:]</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">lines</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"0::"</span><span class="p">))</span>
+</span><span data-line="194">        <span class="n">parts</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+</span><span data-line="195">        <span class="k">if</span> <span class="n">SLICE</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">:</span>
+</span><span data-line="196">            <span class="k">return</span> <span class="p">{}</span>
+</span><span data-line="197">        <span class="c1"># what is right under the slice: the scope</span>
+</span><span data-line="198">        <span class="n">scope</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">root</span><span class="p">,</span> <span class="o">*</span><span class="n">parts</span><span class="p">[:</span> <span class="n">parts</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">SLICE</span><span class="p">)</span> <span class="o">+</span> <span class="mi">2</span><span class="p">])</span>
+</span><span data-line="199">        <span class="n">found</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"limit"</span><span class="p">:</span> <span class="nb">int</span><span class="p">((</span><span class="n">scope</span> <span class="o">/</span> <span class="s2">"memory.max"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))}</span>
+</span><span data-line="200">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">StopIteration</span><span class="p">):</span>
+</span><span data-line="201">        <span class="k">return</span> <span class="p">{}</span>
+</span><span data-line="202">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="203">        <span class="n">found</span><span class="p">[</span><span class="s2">"used"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="n">scope</span> <span class="o">/</span> <span class="s2">"memory.current"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span data-line="204">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="205">        <span class="k">pass</span>
+</span><span data-line="206">    <span class="k">return</span> <span class="n">found</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -421,7 +454,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=27d04b92"></script>
+      <script src="../../_static/documentation_options.js?v=83a8cf8b"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
