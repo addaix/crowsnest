@@ -2819,6 +2819,16 @@ def test_input_after_a_claim_withdraws_it(repo, tmp_path):
         _append(s, record)
         got = guard.archive_state(s, ctx)
         assert "given input after" in got["why"], shape
+    # The harness's compaction summary restates the session, and asks nothing (#721); a
+    # prompt after it still withdraws the claim.
+    s = _worker(repo, tmp_path, 8, name="compacted")
+    ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")
+    ctx.now = guard._epoch(LATER)
+    summary = "This session is being continued from a previous conversation that ran out"
+    _append(s, user(summary, at=after, isCompactSummary=True))
+    assert guard.archive_state(s, ctx)["archivable"]
+    _append(s, user("also deploy", at="2026-01-01T00:08:00Z"))
+    assert not guard.archive_state(s, ctx)["archivable"]
     # A hook's own note is not input: only the marks above make an isMeta record one.
     s = _worker(repo, tmp_path, 9, name="hooked")
     ctx = _ctx(claims=_claim(s, tmp_path), touched_cache=tmp_path / "c")

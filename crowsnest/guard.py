@@ -1084,7 +1084,7 @@ def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
 #: Bump when what a :attr:`ReapContext.derived` answer means changes (a rule of
 #: :func:`_since_claim` or of :mod:`crowsnest.ownwork`): every kept answer is then read
 #: again (#638).
-DERIVED_VERSION = 4
+DERIVED_VERSION = 5
 
 #: How long the roster's archive marks reuse a verdict that *keeps* a session, while its
 #: transcripts and its checkouts' git metadata are unchanged (#638), at least: each
@@ -2432,6 +2432,10 @@ def _brings_input(record: Mapping) -> bool:
     if kind == "attachment":
         return (record.get("attachment") or {}).get("type") == "queued_command"
     if kind != "user" or _only_tool_results(record):
+        return False
+    if record.get("isCompactSummary"):
+        # what the harness writes when it compacts: it restates what the session knew,
+        # and hands it nothing new (#721; ``last_prompt_at`` skips it too)
         return False
     if record.get("isMeta"):
         text = _record_text(record)

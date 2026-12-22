@@ -174,13 +174,16 @@ def _edit_lines(tool: str, given: Mapping) -> tuple[frozenset, frozenset] | None
     return (frozenset(added), frozenset(removed)) if added else None
 
 
-_GIT = r"\bgit\b[^\n;&|]*?\b"
+#: ``git`` and anything of its simple command up to the verb that follows. It stops at a
+#: second ``git``, which would start the same match itself: scanning past it made a long
+#: line of ``git`` words quadratic (#694).
+_GIT = r"\bgit\b(?:(?!\bgit\b)[^\n;&|])*?\b"
 
 #: A shell command line that may write files. A read (``cat``, ``rg``, ``sed -n``)
 #: attributes nothing. Broad on purpose: a write is attributed only to paths the line
 #: names, or that changed while it ran, under a folder the line names or ran in.
 WRITE_VERB = re.compile(
-    r"\bsed\b[^\n]*\s-i|\bperl\s+-[a-z]*i|(?<![<>&\d])>{1,2}\s*[^\s&>]|\btee\b"
+    r"\bsed\b[^\n]*\s-i|\bperl\s+-[a-z]*i|(?<![<>&\d])>{1,2}\s*[^\s&>]|\btee\b|"
     + _GIT
     + r"(?:add|mv|rm|apply|am|commit|checkout|restore|reset|stash|merge|rebase"
     r"|cherry-pick|pull|revert|switch)\b"
@@ -280,7 +283,9 @@ _SAYS_ALONE = re.compile(
 #: unnamed changes is not capped at :data:`LAST_WINDOW`, like a background call's.
 _DETACHED = re.compile(
     r"(?<![&|>])&(?![&>])|(?<![\w-])(?:nohup|setsid|disown)(?![\w-])"
-    r"|\btmux[ \t]+new(?:-session)?\b[^\n]*[ \t]-d|\bscreen\b[^\n]*[ \t]-d",
+    # neither scans past a second one, which would match by itself (#694)
+    r"|\btmux[ \t]+new\b(?:(?!\btmux[ \t]+new\b)[^\n])*?[ \t]-d"
+    r"|\bscreen\b(?:(?!\bscreen\b)[^\n])*?[ \t]-d",
     re.MULTILINE,
 )
 
