@@ -340,7 +340,8 @@ def test_a_long_line_of_openers_is_read_in_linear_time(unit):
             best = min(best, process_time() - start)
         return best
 
-    assert took(4000) < 40 * took(400)
+    # a clock that ticks every 16 ms (Windows) reads the short line as no time at all
+    assert took(4000) < 40 * max(took(400), 0.005)
 
 
 def test_a_file_it_only_read_keeps_nothing(repo, tmp_path):
