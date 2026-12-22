@@ -804,13 +804,40 @@ def test_a_file_full_of_labels_or_asks_costs_no_more_than_what_is_kept(
     made["asks"] = [{}] * 300_000 + [waiting] * 1000
     looked = []
     real = inboxes._ask
-    monkeypatch.setattr(inboxes, "_ask", lambda a: looked.append(1) or real(a))
+    monkeypatch.setattr(inboxes, "_ask", lambda a, **k: looked.append(1) or real(a, **k))
     began = time.monotonic()
     found = inboxes.checked(made, machine="laptop")
     assert time.monotonic() - began < 20  # it was minutes, and a page waits for it
     assert len(found["asks"]) == len(looked) == inboxes.MAX_ASKS
     assert len(found["answers"]["rows"][0]["labels"]) <= 12
     assert len(found["asks"][0]["verdict"]["asks"]) == 20
+
+
+def test_a_file_of_short_lines_costs_no_more_than_its_first_thousand(monkeypatch):
+    """Each line is sanitised by itself: 160 KB of them took a minute."""
+    read = []
+    monkeypatch.setattr(
+        inboxes,
+        "publishable_lines",
+        lambda text, limit: read.append(len(text.splitlines())) or text,
+    )
+    first = {"session_id": "a", "status": "waiting", "verdict": {"reason": "one\ntwo"}}
+    many = {**first, "verdict": {"reason": "|a|\n" * 900, "asks": [{"text": "|a|\n" * 200}] * 20}}  # fmt: skip
+    made = {"v": inboxes.VERSION, "made_at": AS_OF, "asks": [first, *[many] * 100]}
+    found = inboxes.checked(made, machine="laptop")
+    assert sum(read) <= 1000 and len(found["asks"]) == 101
+    assert found["asks"][0]["verdict"]["reason"] == "one\ntwo"
+    assert "\n" not in found["asks"][-1]["verdict"]["reason"]
+
+
+@pytest.mark.parametrize("ages", [(1, 2), (2, 1)])
+def test_a_session_that_moved_to_another_machine_still_asks(monkeypatch, tmp_path, ages):
+    """Its old machine keeps the transcript, and counts its answers, but it asks where it is."""
+    was = question(1, "2026-01-01T01:00:00Z", session_id="s1", unread=False)
+    old, new = (NOW - timedelta(minutes=m) for m in ages)
+    files = [snap("a", questions=[was], made=old), snap("b", rows=[row("s1", "Ship it?")], questions=[was], made=new)]  # fmt: skip
+    data = drawn(monkeypatch, tmp_path, [], files, questions=[], cfg="[relations]\nmachine = 'server'\n")  # fmt: skip
+    assert "Ship it?" in json.dumps(data)
 
 
 def test_a_renamed_machine_that_no_longer_asks_silences_its_old_file(
@@ -852,11 +879,17 @@ def test_a_label_time_that_has_not_come_yet_does_not_beat_one_set_here(
     store = {ITEM[1]: {"id": ITEM[1], "updated_at": AS_OF, "ext": {"labels": {**here, "rev": "r1"}}}}  # fmt: skip
     got = answers_of(monkeypatch, tmp_path, [theirs], store=store)
     assert got["rows"][0]["labels"] == ["archive"] and got["unread"] == 0
+    earlier = "2026-01-01T02:00:00Z"  # set here before their file was made
+    store[ITEM[1]]["ext"]["labels"]["at"] = earlier
+    got = answers_of(monkeypatch, tmp_path, [theirs], store=store)
+    assert got["rows"][0]["labels"] == ["archive"] and got["unread"] == 0
+    got = answers_of(monkeypatch, tmp_path, [theirs], store={})
+    assert got["rows"][0]["labels"] == ["saved"]  # nothing here says otherwise
 
     mark = {"item": ITEM[2], "rev": "r", "said": "", "ids": ["saved"], "at": later}
     asks = snap(rows=[row("s1")], marks={"session:s1": mark})
     said = inboxes.spoken_for([], [asks], far=(), as_of=AS_OF)
-    assert said.found[0]["asks"][0]["mark"]["at"] == AS_OF
+    assert said.found[0]["asks"][0]["mark"]["at"] == ""
 
 
 def test_a_snapshot_in_any_script_is_about_as_large_as_its_text(tmp_path):

@@ -122,6 +122,10 @@ _RAW_FACTOR = 8
 _MAX_IDS = 200
 _MAX_PARTS = 20
 
+#: How many lines of a file's asks are read as lines: each is sanitised by itself, which
+#: takes milliseconds. A text that comes after them is read as one line.
+_MAX_LINES = 1000
+
 
 def needs_owner(row: Mapping) -> bool:
     """Whether a triaged roster row is in the inbox's *Asks*, by the page's own rule: the
@@ -228,6 +232,23 @@ def _words(value, limit: int) -> str:
     return publishable_lines(str(value or "")[: limit * _RAW_FACTOR], limit)
 
 
+def _words_of_a_file() -> Callable[[object, int], str]:
+    """:func:`_words` for one file: past :data:`_MAX_LINES` lines in all, a text comes as
+    one line, so no arrangement of short lines costs the page more than that."""
+    left = _MAX_LINES
+
+    def words(value, limit: int) -> str:
+        nonlocal left
+        text = str(value or "")[: limit * _RAW_FACTOR]
+        lines = len(text.splitlines())
+        if lines > left:
+            return _field(text, limit)
+        left -= lines
+        return _words(text, limit)
+
+    return words
+
+
 def _label(row: Mapping) -> str:
     """A session as its own machine names it: with its home, where that machine has several."""
     from crowsnest.lineage import address
@@ -235,12 +256,12 @@ def _label(row: Mapping) -> str:
     return address(row)
 
 
-def _ask(found: Mapping) -> dict:
+def _ask(found: Mapping, *, words: Callable[[object, int], str] = _words) -> dict:
     """One ask of a snapshot, every string sanitised and bounded: used on the way out and
-    again on the way in."""
+    again on the way in, where ``words`` counts the file's lines."""
     verdict = _mapping(found.get("verdict"))
     parts = islice(_entries(verdict.get("asks")), _MAX_PARTS)
-    asks = [_words(a.get("text"), WHOLE_ASK_LIMIT) for a in parts]
+    asks = [words(a.get("text"), WHOLE_ASK_LIMIT) for a in parts]
     return {
         "session_id": _field(found.get("session_id"), _NAME_LIMIT),
         "label": _field(found.get("label"), _NAME_LIMIT),
@@ -256,7 +277,7 @@ def _ask(found: Mapping) -> dict:
         "verdict": {
             "group": _field(verdict.get("group"), 40),
             "why": _field(verdict.get("why"), 40),
-            "reason": _words(verdict.get("reason"), WHOLE_ASK_LIMIT),
+            "reason": words(verdict.get("reason"), WHOLE_ASK_LIMIT),
             "asks": [{"text": text} for text in asks if text],
             "source": _field(verdict.get("source"), _NAME_LIMIT),
             "said_at": _field(verdict.get("said_at"), 40),
@@ -405,7 +426,8 @@ def _asks(found) -> list[dict]:
     reading it, and a file has room for a great many."""
     given = _entries(found if isinstance(found, list) else ())
     waiting = (a for a in given if a.get("session_id") and needs_owner(a))
-    asks = [_ask(a) for a in islice(waiting, MAX_ASKS)]
+    words = _words_of_a_file()
+    asks = [_ask(a, words=words) for a in islice(waiting, MAX_ASKS)]
     return [a for a in asks if a["session_id"] and needs_owner(a)]
 
 
@@ -562,7 +584,8 @@ def spoken_for(
       ask of the session: an ask too many is seen, one too few is not.
     - Of several snapshots with one session (a machine that was renamed) the newest that
       is not late speaks, else the newest; one whose clock is ahead comes last. One that
-      counts a session's answers and lists no ask of it says that it does not ask.
+      counts a session's answers and lists no ask of it silences a late one's ask, not
+      that of another that is not late: the session may have moved there.
 
     ``items`` says which session each item of this machine's record is of, by item id: a
     snapshot that names one for another session, or one that another snapshot named
@@ -592,13 +615,13 @@ def spoken_for(
         asks = []
         for ask in machine["asks"]:
             key = _session_id_of(ask)
-            if key in asking or key in answering or not speaks(key):
+            if key in asking or (key in answering and not fresh) or not speaks(key):
                 continue
             mark = ask["mark"]
             if mark and not mine_to_name(mark["item"], key):
                 mark = None
             if mark and mark.get("at"):
-                mark = {**mark, "at": _by(mark["at"], latest)}
+                mark = {**mark, "at": _unless_later(mark["at"], latest)}
             asking[key] = ask = {**ask, "mark": mark}
             asks.append(ask)
         answers = machine["answers"]
@@ -616,10 +639,10 @@ def spoken_for(
                     continue
                 if row["id"] and not mine_to_name(row["id"], row["node"]):
                     row = {**row, "id": ""}
-                times = ("asked", "answered", "labelled")
-                listed.append(
-                    {**row, **{k: _by(row[k], latest) for k in times if row.get(k)}}
-                )
+                times = {k: _by(row[k], latest) for k in ("asked", "answered") if row.get(k)}
+                if row.get("labelled"):
+                    times["labelled"] = _unless_later(row["labelled"], latest)
+                listed.append({**row, **times})
             answers = {"rows": listed, "sessions": counts}
         kept[id(machine)] = {**machine, "asks": asks, "answers": answers}
     out = []
@@ -655,6 +678,12 @@ def _by(at: str, latest: datetime) -> str:
     after it was made, or has not happened yet."""
     when = _when(at)
     return latest.isoformat(timespec="seconds") if when and when > latest else at
+
+
+def _unless_later(at: str, latest: datetime) -> str:
+    """``at``, or ``""`` when it says something later than ``latest``: a label whose time
+    cannot be right gives way to one set here, whose time is known."""
+    return at if _by(at, latest) == at else ""
 
 
 def elements(
