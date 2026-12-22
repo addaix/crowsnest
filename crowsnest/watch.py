@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import re
 import time
 from collections.abc import (
@@ -902,6 +903,35 @@ def pick_cursor(
     if newest == own or (session_id and anothers()):
         return PickedCursor(own, resume=resume)
     return PickedCursor(named, resume=resume or read_cursor(named, scope=scope))
+
+
+def leave_place(
+    path: Path,
+    *,
+    session_id: str,
+    session_pid: int,
+    path_of: Callable[[str], Path],
+) -> None:
+    """Before this session goes on from the cursor at ``path``, keep the place of the
+    session it was of, under that one's id (``path_of``), as old as it is: revived, that
+    session goes on from its own place, not from where this one got to (#743)."""
+    said = _said(path)
+    before = said.get("session")
+    if (
+        not (isinstance(before, str) and before)
+        or before == session_id
+        or said.get("session_pid") == session_pid  # a /clear: the same session
+    ):
+        return
+    target = path_of(before)
+    try:
+        at = path.stat().st_mtime
+        if target != path and not (target.exists() and target.stat().st_mtime >= at):
+            write_cursor(target, said)
+            os.utime(target, (at, at))
+            _lock_path(target).touch()  # what an old one is found and removed by
+    except OSError:
+        return  # a place not kept is what it was before
 
 
 def owned(
