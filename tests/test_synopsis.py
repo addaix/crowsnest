@@ -146,3 +146,19 @@ def test_an_ask_is_quoted_on_one_line_and_clipped():
     assert "\n" not in line["text"]
     assert line["text"].startswith("a needs you: first line - second line")
     assert line["text"].endswith("…") and len(line["text"]) == len("a needs you: ") + 40
+
+
+def test_two_sessions_of_one_name_are_two_groups(monkeypatch):
+    """As on the board: a namesake that started nothing is not in the other one's fleet."""
+    rows = [
+        {"label": label, "session_id": sid, "home": "", "repo_url": "", "project": "p"}
+        for label, sid in (("lead", "l1"), ("w1", "s1"), ("lead", "l2"))
+    ]
+    monkeypatch.setattr(tools, "roster", lambda **kw: {"sessions": rows})
+    nodes = [
+        {"name": "lead", "session_id": "l1", "parent": None},
+        {"name": "w1", "session_id": "s1", "parent": "lead"},
+    ]
+    monkeypatch.setattr(tools, "lineage", lambda **kw: {"nodes": nodes})
+    found = [(g["name"], g["sessions"]) for g in tools.groups(by="session")["groups"]]
+    assert found == [("lead", ["lead", "w1"]), ("lead", ["lead"])]

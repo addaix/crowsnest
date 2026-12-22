@@ -2885,7 +2885,7 @@ def groups(
     for row in rows:
         at = place(row)
         group = found.setdefault(
-            at.full, {"name": at.full, "rules": set(), "sessions": []}
+            at.key, {"name": at.full, "rules": set(), "sessions": []}
         )
         group["rules"].add(at.rule)
         group["sessions"].append(groupings.tag_of(row))
