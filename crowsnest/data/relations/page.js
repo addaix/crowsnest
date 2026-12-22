@@ -934,6 +934,22 @@
       if (target) target.focus({ preventScroll: true });
     }
     function shown(item) { return isView(S.box) ? inView(item, S.box) : !hidden(item); }
+    var copies = {}; /* item -> what was copied of it on this visit, and when */
+    function copied(item, what) { var when = copies[item] && copies[item][what]; return when ? 'Copied ' + clock(when) : undefined; }
+    function copyOut(items, action, handle, back) { /* one block or one reference per item, in the order shown; each is marked as copied */
+      var ref = action.id === 'copy-ref';
+      copyText(items.map(ref ? reference : words).join(ref ? '\n\n' : '\n\n---\n\n')).then(function (ok) {
+        var said = !ok ? 'Could not copy' : items.length === 1 ? 'Copied' : items.length + ' copied';
+        handle.setText(said);
+        say(said);
+        if (ok) items.forEach(function (item) {
+          (copies[item] = copies[item] || {})[action.id] = new Date().toISOString();
+          if (rows.labelsOf(item).indexOf(COPIED) < 0 && rows.labelsOf(item).length < MAX) { rows.setLabels(item, rows.labelsOf(item).concat([COPIED])); keep(item, rows.labelsOf(item)); }
+        });
+        /* the menu shows the result where the finger is, then gives the list back with the rows marked */
+        setTimeout(function () { if (ok) back(); else handle.setText(action.name); }, ok ? 700 : 2000);
+      });
+    }
     var rows = ZodalLabelledRows.createLabelledRows({
       scheme: scheme,
       labels: start,
@@ -947,13 +963,13 @@
         var left = c.changes.some(function (x) { return !shown(x.id); }), del = c.changes.some(function (x) { return x.change.added.indexOf(GONE) >= 0; });
         redraw();
         /* A row that stays shows its own new chip; one that left the list, or several at once, get the way back. */
-        if (c.via !== 'undo' && (left || c.changes.length > 1) && window.UndoToast) window.UndoToast.offerUndo({ message: c.message, undo: function () { c.undo(); }, context: del ? 'remove-item' : 'move-to-trash' });
+        if (c.via !== 'undo' && (left || aloud || c.changes.length > 1) && window.UndoToast) window.UndoToast.offerUndo({ message: c.message, undo: function () { c.undo(); }, context: del ? 'remove-item' : 'move-to-trash' });
         if (c.via !== 'full-swipe') refocus(was, first);
       },
       rowActions: function (item) {
         var url = urlOf(item), ids = rows.labelsOf(item), out = [
-          { id: 'copy-text', name: 'Copy text', icon: 'copy', keepOpen: true },
-          { id: 'copy-ref', name: 'Copy reference', hint: 'Where an agent finds it', icon: 'link', keepOpen: true }];
+          { id: 'copy-text', name: 'Copy text', hint: copied(item, 'copy-text'), icon: 'copy', keepOpen: true },
+          { id: 'copy-ref', name: 'Copy reference', hint: copied(item, 'copy-ref') || 'Where an agent finds it', icon: 'link', keepOpen: true }];
         if (url) out.push({ id: 'open', name: 'Open the session', icon: 'external-link' });
         if (ids.indexOf(GONE) >= 0) out.push({ id: 'undelete', name: 'Restore', hint: 'Back to Archived', icon: 'archive-restore', placement: 'end' });
         else if (LOGIC.isHidden(scheme, ids)) out.push({ id: 'delete', name: 'Delete', hint: 'Off every list here until its session says something new. The session keeps it.', icon: 'trash', variant: 'destructive', placement: 'end' });
@@ -963,13 +979,7 @@
         if (action.id === 'open') { window.open(urlOf(item), '_blank', 'noopener,noreferrer'); return; }
         if (action.id === 'delete') { remove([item]); return; }
         if (action.id === 'undelete') { restore([item]); return; }
-        copyText(action.id === 'copy-ref' ? reference(item) : words(item)).then(function (ok) {
-          handle.setText(ok ? 'Copied' : 'Could not copy');
-          say(ok ? 'Copied' : 'Could not copy');
-          if (ok && rows.labelsOf(item).indexOf(COPIED) < 0 && rows.labelsOf(item).length < MAX) { rows.setLabels(item, rows.labelsOf(item).concat([COPIED])); keep(item, rows.labelsOf(item)); }
-          /* the menu shows the result where the finger is, then gives the list back with the row marked */
-          setTimeout(function () { if (!ok) { handle.setText(action.name); return; } var was = placeOfRow(item); handle.close(); redraw(); refocus(was, item); }, ok ? 700 : 2000);
-        });
+        copyOut([item], action, handle, function () { var was = placeOfRow(item); handle.close(); redraw(); refocus(was, item); });
       }
     });
     function urlOf(item) { var it = info[item], url = it.kind === 'ask' ? it.node.data.url : it.row.url; return /^https?:\/\//i.test(url || '') ? url : ''; }
@@ -996,10 +1006,57 @@
     function remove(items) { rows.apply(items, GONE, { via: 'menu', message: counted(items, 'Deleted') }); } /* out of the archive too; its session still holds it, and it is listed under Deleted */
     function restore(items) { rows.remove(items, GONE, { via: 'menu', message: counted(items, 'Restored') }); }
     var hider = scheme.families.filter(function (f) { return f.hides; })[0];
+    var aloud = false; /* the change being made has something to say beyond the row's own chip */
+    function change(items, label, add, said) { /* one label on or off several; answers why when none of them could change */
+      var full = 0, moved = items.filter(function (item) {
+        var c = (add ? LOGIC.applyLabel : LOGIC.removeLabel)(scheme, rows.labelsOf(item), label);
+        if (!c.added.length && !c.removed.length) return false;
+        if (add && c.after.length > MAX) { full += 1; return false; }
+        return true;
+      });
+      var not = full ? full + ' not changed: an item holds at most ' + MAX + ' labels' : '';
+      if (!moved.length) { say(not || 'Nothing to change'); return not || 'Nothing to change'; }
+      aloud = !!not;
+      rows[add ? 'apply' : 'remove'](moved, label, { via: 'menu', message: said(moved) + (not ? '. ' + not : '') });
+      aloud = false;
+      return '';
+    }
+    function several(items, anchor, run) { /* the row's own menu, for several: a label is marked when all of them hold it */
+      var shared = rows.labelsOf(items[0]).filter(function (l) { return l !== GONE && items.every(function (item) { return rows.labelsOf(item).indexOf(l) >= 0; }); });
+      var sheet = ZodalLabelledRows.openLabelSheet({
+        scheme: scheme, labels: shared, inUse: rows.inUse().filter(function (l) { return l !== GONE; }), icons: icon, anchor: anchor,
+        title: items.length === 1 ? titleOf(items[0]) : items.length + ' selected',
+        actions: [
+          { id: 'copy-text', name: 'Copy text', icon: 'copy', keepOpen: true },
+          { id: 'copy-ref', name: items.length === 1 ? 'Copy reference' : 'Copy references', hint: 'Where an agent finds ' + (items.length === 1 ? 'it' : 'them'), icon: 'link', keepOpen: true }],
+        onAction: function (action, handle) { copyOut(items, action, handle, function () { handle.close(); run(function () { redraw(); return ''; }); }); },
+        onToggle: function (label) {
+          var family = LOGIC.familyOf(scheme, label), whole = family && family.id === label, off = whole ? LOGIC.labelInFamily(shared, label) !== undefined : shared.indexOf(label) >= 0;
+          var word = off ? (whole && family.removedText) || 'Label removed' : family ? LOGIC.labelStatusText(scheme, label) : '';
+          run(function () { return change(items, label, !off, function (moved) { return word ? counted(moved, word) : (moved.length === 1 ? 'Labelled ' : moved.length + ' labelled ') + LOGIC.describeLabel(scheme, label).name; }); });
+        }
+      });
+      if (items.length > 1) Array.prototype.forEach.call(sheet.element.querySelectorAll('[data-label]'), function (entry) { /* some hold it and some do not: said, not left to look like none */
+        var label = entry.getAttribute('data-label'), family = LOGIC.familyOf(scheme, label), whole = family && family.id === label;
+        var n = items.filter(function (item) { var held = rows.labelsOf(item); return whole ? LOGIC.labelInFamily(held, label) !== undefined : held.indexOf(label) >= 0; }).length;
+        if (!n || n === items.length) return;
+        entry.setAttribute('aria-pressed', 'mixed');
+        var text = entry.querySelector('.zodal-sheet-text'), hint = text && text.querySelector('.zodal-sheet-hint');
+        if (!text) return;
+        if (!hint) { hint = el('span', { class: 'zodal-sheet-hint' }); text.appendChild(hint); }
+        hint.textContent = n + ' of ' + items.length + (n === 1 ? ' has it' : ' have it');
+      });
+    }
+    var keeper = scheme.families.filter(function (f) { return !f.hides; })[0];
+    function put(items, away) { /* what the two keys and the two swipes do, for several: out of the lists, or kept close */
+      var family = away ? hider : keeper;
+      return family ? change(items, family.id, true, function (moved) { return counted(moved, family.appliedText || family.name); }) : 'Nothing to change';
+    }
     function batch(view) { /* what a selection in this view can do: out of the view, and into or out of the archive */
       var family = LOGIC.familyOf(scheme, view), out = [];
       function off(id, name, word) { return { id: id, name: name, run: function (items) { rows.remove(items, view, { via: 'menu', message: counted(items, word) }); } }; }
-      var archive = hider && { id: 'archive', name: hider.verb || hider.name, run: function (items) { rows.apply(items, hider.id, { via: 'menu', message: counted(items, hider.appliedText || hider.name) }); } };
+      var archive = hider && { id: 'archive', name: hider.verb || hider.name, run: function (items) { return put(items, true); } };
+      if (!isView(view)) return archive ? [archive] : []; /* a lane of the inbox: the rest is under More, so that Cancel stays on a phone's bar */
       if (view === GONE) out.push({ id: 'restore', name: 'Restore', run: restore });
       else if (family && family.hides) out.push(off('restore', family.undoVerb || 'Restore', family.removedText || 'Restored'), { id: 'delete', name: 'Delete', run: remove });
       else if (family) out.push(off('remove', family.undoVerb || 'Remove', family.removedText || 'Removed'));
@@ -1028,6 +1085,11 @@
       if (chips) (content.querySelector('.row-meta') || content).appendChild(chips);
       Array.prototype.forEach.call(content.querySelectorAll('pre, .ans-line'), function (wide) { wide.setAttribute('data-no-swipe', ''); }); /* these scroll sideways themselves */
       var box = still ? content : rows.wrapRow(item, content, rowOf(item));
+      var menu = still ? null : box.querySelector('.zodal-row-more');
+      if (menu) { /* with a mouse: a tick box beside the menu while the pointer is on the card */
+        menu.title = 'Labels and actions (L)';
+        menu.parentNode.insertBefore(el('button', { type: 'button', class: 'pick-start', tabindex: '-1', title: 'Select (X)', 'aria-label': 'Select ' + titleOf(item), on: { click: function () { startPick(item); } } }), menu);
+      }
       box.classList.add('item', 'item-' + kind);
       if (hidden(item)) box.classList.add('item-away'); /* put away: it no longer says "waits on you" */
       return box;
@@ -1037,7 +1099,7 @@
     if (db) flush(); /* what an earlier visit could not send */
     return {
       rows: rows, has: function (item) { return !!info[item]; }, itemOf: function (n) { var m = (LCFG.asks || {})[n.id]; return m && info[m.item] ? m.item : ''; },
-      hidden: hidden, inView: inView, isView: isView, views: views, wrap: wrap, batch: batch, titleOf: titleOf, notice: notice, count: count, GONE: GONE,
+      hidden: hidden, inView: inView, isView: isView, views: views, wrap: wrap, batch: batch, put: put, several: several, titleOf: titleOf, notice: notice, count: count, GONE: GONE,
       holds: function (view) { var f = LOGIC.familyOf(scheme, view); return !!(f && f.hides && f.id === view); },
       pinned: function (item) { return !!info[item] && rows.labelsOf(item).indexOf(PINNED) >= 0; },
       items: function (view) { return Object.keys(info).filter(function (item) { return inView(item, view); }).map(function (item) { return info[item]; }); },
@@ -1154,16 +1216,25 @@
     b.insertAdjacentHTML('beforeend', CHEVRON);
     return b;
   }
+  function showRest(text, lane) { /* the way on while a list is ticked: the rest of the lane joins it here, and the ticks stay */
+    return el('button', { class: 'to-all', type: 'button', 'data-rest': lane, text: text, on: { click: function () {
+      var at = $(lane).querySelectorAll('input[data-pick]').length;
+      PICK.whole[lane] = true;
+      drawInbox();
+      var next = $(lane).querySelectorAll('input[data-pick]')[at];
+      if (next) next.focus({ preventScroll: true });
+    } } });
+  }
   function placeOfBox(box) { return !!(LAB && LAB.isView(box)); } /* a label's own list, as against a lane of the inbox */
   function head(title, count, word) { return el('h2', {}, [title, el('span', { class: 'count', text: count + (word ? ' ' + word : '') })]); }
-  function asksLane(list, cap) {
-    var box = el('section', { class: 'reg lane', id: 'asks' }, [head('Asks', list.length)]);
+  function asksLane(list, cap, pick) {
+    var box = el('section', { class: 'reg lane', id: 'asks' }, [list.length ? pick.head(head('Asks', list.length)) : head('Asks', 0)]);
     if (!list.length) { box.appendChild(el('p', { class: 'calm', text: 'No session waits on you.' })); return box; }
     var why = { decision: 0, action: 0, question: 0 };
     list.forEach(function (n) { why[n.data.why in why ? n.data.why : 'question'] += 1; });
     box.appendChild(el('p', { class: 'reg-note', text: [[why.decision, 'decision', 'decisions'], [why.action, 'errand', 'errands'], [why.question, 'question', 'questions']].filter(function (p) { return p[0]; }).map(function (p) { return p[0] + ' ' + (p[0] === 1 ? p[1] : p[2]); }).join(' · ') }));
-    list.slice(0, cap).forEach(function (n) { box.appendChild(askRow(n)); });
-    if (list.length > cap) box.appendChild(more((list.length - cap) + ' more ' + (list.length - cap === 1 ? 'ask' : 'asks'), 'asks'));
+    list.slice(0, cap).forEach(function (n) { box.appendChild(pick.card(askItem(n), askRow(n))); });
+    if (list.length > cap) box.appendChild((PICK ? showRest : more)((list.length - cap) + ' more ' + (list.length - cap === 1 ? 'ask' : 'asks'), 'asks'));
     return box;
   }
   function dayOf(iso) { /* which of the list's three ages an answer has: 0 today, 1 this week, 2 older */
@@ -1172,15 +1243,19 @@
     var days = Math.round((new Date(AS_OF.getFullYear(), AS_OF.getMonth(), AS_OF.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5);
     return days <= 0 ? 0 : days < 7 ? 1 : 2;
   }
-  function answersLane(list, cap, grouped) {
-    var unread = unreadCount(), box = el('section', { class: 'reg lane', id: 'answers' }, [head('Answers', unread, 'unread')]);
+  function answersLane(list, cap, grouped, pick) {
+    var unread = unreadCount(), box = el('section', { class: 'reg lane', id: 'answers' }, [list.length ? pick.head(head('Answers', unread, 'unread')) : head('Answers', unread, 'unread')]);
     if (!list.length) box.appendChild(el('p', { class: 'calm', text: 'No unread answers.' }));
     var last = -1;
     list.slice(0, cap).forEach(function (a) {
       var day = dayOf(a.answered || a.asked);
       if (grouped && day !== last) { box.appendChild(el('h3', { text: ['Today', 'This week', 'Older'][day] })); last = day; }
-      box.appendChild(answerRow(a));
+      box.appendChild(pick.card(a.id, answerRow(a)));
     });
+    if (PICK) { /* only what can be ticked, until the selection ends */
+      if (list.length > cap) box.appendChild(showRest((list.length - cap) + ' more ' + (list.length - cap === 1 ? 'answer' : 'answers'), 'answers'));
+      return box;
+    }
     /* the page carries the newest ones; the count is of all of them, and it says where the others are */
     var older = unread - list.filter(function (a) { return !a.read; }).length, oldest = list.length ? list[list.length - 1] : null, here = list.length - cap;
     if (here > 0) box.appendChild(more(here + ' more ' + (here === 1 ? 'answer' : 'answers') + (older > 0 ? ' on this page' : ''), 'answers'));
@@ -1192,65 +1267,139 @@
     }
     return box;
   }
-  function keptLane(view) { /* everything that holds one label: asks first, then answers, the newest first */
-    var found = LAB.items(view), acts = LAB.batch(view), title = head(LAB.name(view), found.length);
-    if (PICK && (PICK.view !== view || !found.length || !acts.length)) PICK = null;
-    var box = el('section', { class: 'reg lane', id: 'kept' });
-    var tell = function () {};
-    function again(focus) { drawInbox(); var to = focus && document.querySelector(focus); if (to) to.focus({ preventScroll: true }); }
-    if (!PICK) {
-      /* Several at once: the list is ticked, then one action takes them all, with one Undo. */
-      box.appendChild(el('div', { class: 'lane-head' }, [title, found.length && acts.length ? el('button', { type: 'button', class: 'tool', id: 'pick-on', text: 'Select', on: { click: function () { PICK = { view: view, ids: {} }; again('.pick-row input'); } } }) : null]));
-    } else {
-      var count = el('span', { class: 'pick-count', role: 'status' }), all = el('button', { type: 'button', class: 'tool', id: 'pick-all' }), runs = [];
-      var ticked = function () { return found.filter(function (it) { return PICK.ids[it.id]; }).map(function (it) { return it.id; }); };
-      tell = function () {
-        var n = ticked().length;
-        count.textContent = n + ' selected';
-        all.textContent = n === found.length ? 'None' : 'All';
-        runs.forEach(function (b) { b.setAttribute('aria-disabled', String(!n)); });
-      };
-      all.addEventListener('click', function () {
+  /* Several at once: what a list shows is ticked, then one action takes them all, with one
+     Undo. `found` is what can be ticked, in the order shown: the bar's All means these. */
+  var KEYS = LAB ? ZodalLabelledRows.DEFAULT_LABELLED_KEYS : {};
+  function pickList(view, found) {
+    var acts = LAB.batch(view), can = found.length > 0 && acts.length > 0, offered = false, ticks = [], runs = [], count = null, all = null;
+    if (PICK && (PICK.view !== view || !can)) PICK = null;
+    function ticked() { return found.filter(function (id) { return PICK.ids[id]; }); }
+    function tell() {
+      if (!PICK) return;
+      var n = ticked().length;
+      count.textContent = '';
+      count.appendChild(document.createTextNode(n));
+      count.appendChild(el('span', { class: 'pick-word', text: ' selected' }));
+      note('');
+      all.textContent = n === found.length ? 'None' : 'All';
+      runs.forEach(function (b) { b.setAttribute('aria-disabled', String(!n)); });
+    }
+    function note(text) { var line = $('pick-note'); line.textContent = text; line.hidden = !text; }
+    function some() { var items = ticked(); if (!items.length) count.textContent = 'Tick items first'; return items; }
+    function after() { /* the list is drawn again: stay by it */
+      var to = $('pick-on') || $('inbox').querySelector('h2');
+      if (!to) return;
+      if (to.tagName === 'H2' && !to.hasAttribute('tabindex')) to.setAttribute('tabindex', '-1');
+      to.focus({ preventScroll: true });
+    }
+    function run(change) { /* leave the selection, make the change; when nothing could change, say why and keep the ticks */
+      var was = PICK;
+      PICK = null;
+      var why = change();
+      if (why) { PICK = was; note(why); } else after();
+    }
+    if (PICK) {
+      count = el('span', { class: 'pick-count', role: 'status' });
+      all = el('button', { type: 'button', class: 'tool', id: 'pick-all', on: { click: function () {
         var on = ticked().length !== found.length;
-        found.forEach(function (it) { if (on) PICK.ids[it.id] = true; else delete PICK.ids[it.id]; });
-        Array.prototype.forEach.call(box.querySelectorAll('.pick-row input'), function (tick) { tick.checked = on; });
+        found.forEach(function (id) { if (on) PICK.ids[id] = true; else delete PICK.ids[id]; });
+        ticks.forEach(function (tick) { tick.checked = on; });
         tell();
+      } } });
+      runs = acts.map(function (act) {
+        return el('button', { type: 'button', class: 'tool', 'data-batch': act.id, on: { click: function () { var items = some(); if (!items.length) return; press(this); run(function () { return act.run(items); }); } } }, [act.name]);
       });
-      acts.forEach(function (act) {
-        var b = el('button', { type: 'button', class: 'tool', 'data-batch': act.id, on: { click: function () { var items = ticked(); if (!items.length) { count.textContent = 'Tick items first'; return; } press(this); PICK = null; act.run(items); var to = $('pick-on') || $('inbox').querySelector('h2'); if (to) { if (!to.hasAttribute('tabindex') && to.tagName === 'H2') to.setAttribute('tabindex', '-1'); to.focus({ preventScroll: true }); } } } }, [act.name]);
-        runs.push(b);
-      });
+      runs.push(el('button', { type: 'button', class: 'tool', id: 'pick-more', 'aria-haspopup': 'dialog', text: 'More', on: { click: function () { var items = some(); if (items.length) LAB.several(items, this, run); } } }));
       /* The selection takes the place of the chips under the bar, where it stays in reach on a long list. */
-      box.appendChild(el('div', { class: 'lane-head' }, [title]));
       var bar = $('pickbar');
       bar.textContent = '';
-      [count, all].concat(runs, [el('button', { type: 'button', class: 'tool', id: 'pick-off', text: 'Cancel', on: { click: function () { PICK = null; again('#pick-on'); } } })]).forEach(function (part) { bar.appendChild(part); });
+      bar.classList.toggle('tight', acts.length > 1);
+      PICK.press = function (key) { /* the row keys, on what is ticked */
+        var items = key === KEYS.menu || key === KEYS.trailing || key === KEYS.leading ? some() : [];
+        if (!items.length) return;
+        if (key === KEYS.menu) $('pick-more').click();
+        else run(function () { return LAB.put(items, key === KEYS.trailing); });
+      };
+      [count, all].concat(runs, [el('button', { type: 'button', class: 'tool', id: 'pick-off', text: 'Cancel', on: { click: function () { PICK = null; drawInbox(); after(); } } })]).forEach(function (part) { bar.appendChild(part); });
     }
+    return {
+      tell: tell,
+      head: function (title) { /* the first list on the screen offers Select, at the end of its heading line */
+        if (PICK || !can || offered) return title;
+        offered = true;
+        return el('div', { class: 'lane-head' }, [title, el('button', { type: 'button', class: 'tool', id: 'pick-on', text: 'Select', on: { click: function () { startPick(''); } } })]);
+      },
+      card: function (id, card) { /* while ticking, a card is shown, not used: a press anywhere on it ticks its box */
+        if (!PICK) return card;
+        card.setAttribute('inert', '');
+        if (found.indexOf(id) < 0) return card;
+        var tick = el('input', { type: 'checkbox', 'data-pick': id, 'aria-label': LAB.titleOf(id), on: { change: function () { if (this.checked) PICK.ids[id] = true; else delete PICK.ids[id]; tell(); } } });
+        tick.checked = !!PICK.ids[id];
+        ticks.push(tick);
+        return el('label', { class: 'pick-row' }, [tick, card]);
+      }
+    };
+  }
+  function startPick(id) { /* tick what is on the screen now, `id` first when one is given */
+    PICK = { view: S.box, ids: {}, whole: {} }; /* `whole`: the lanes shown to their end since */
+    if (id) PICK.ids[id] = true;
+    drawInbox();
+    var all = $('inbox').querySelectorAll('input[data-pick]'), to = all[0];
+    for (var i = 0; i < all.length; i++) if (all[i].getAttribute('data-pick') === id) to = all[i];
+    if (to) to.focus({ preventScroll: true });
+  }
+  (function () { /* the ways in beside Select: a finger held on a card, and the x key on a row */
+    var HOLD_MS = 450, SLOP = 10, into = $('inbox'), timer = null, from = null, deaf = 0;
+    function off() { clearTimeout(timer); timer = null; }
+    into.addEventListener('pointerdown', function (ev) {
+      off();
+      if (ev.pointerType !== 'touch' || !ev.isPrimary || PICK || !LAB) return;
+      var row = ev.target.closest('[data-labelled-id]');
+      if (!row || ev.target.closest('.zodal-row-more, .zodal-swipe-actions, .ans-full, .ans-links, a')) return; /* an answer's own text is there to be selected */
+      from = [ev.clientX, ev.clientY];
+      timer = setTimeout(function () {
+        timer = null;
+        deaf = Date.now() + 1500; /* the lift must not press what is now under the finger */
+        startPick(row.getAttribute('data-labelled-id'));
+      }, HOLD_MS);
+    });
+    into.addEventListener('pointermove', function (ev) { if (timer && Math.abs(ev.clientX - from[0]) + Math.abs(ev.clientY - from[1]) > SLOP) off(); });
+    ['pointerup', 'pointercancel'].forEach(function (type) { window.addEventListener(type, function () { off(); if (deaf > Date.now()) deaf = Date.now() + 350; }, true); });
+    document.addEventListener('click', function (ev) { if (Date.now() < deaf) { deaf = 0; ev.preventDefault(); ev.stopPropagation(); } }, true);
+    into.addEventListener('contextmenu', function (ev) { if (timer || Date.now() < deaf) ev.preventDefault(); });
+    into.addEventListener('keydown', function (ev) {
+      if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey || !LAB) return;
+      if (PICK) {
+        if (!ev.target.matches('input[data-pick]')) return;
+        if (ev.key === 'x') { ev.preventDefault(); ev.target.click(); }
+        else if ([KEYS.trailing, KEYS.leading, KEYS.menu].indexOf(ev.key) >= 0) { ev.preventDefault(); PICK.press(ev.key); }
+        return;
+      }
+      if (ev.key !== 'x' || ev.target.closest('input, textarea, select, dialog')) return;
+      var row = ev.target.closest('[data-labelled-id]');
+      if (row) { ev.preventDefault(); startPick(row.getAttribute('data-labelled-id')); }
+    });
+  })();
+  function keptLane(view) { /* everything that holds one label: asks first, then answers, the newest first */
+    var items = LAB.items(view), found = ['ask', 'answer'].reduce(function (out, kind) { return out.concat(items.filter(function (it) { return it.kind === kind; })); }, []);
+    var pick = pickList(view, found.map(function (it) { return it.id; }));
+    var box = el('section', { class: 'reg lane', id: 'kept' }, [pick.head(head(LAB.name(view), found.length))]);
     if (LAB.note(view)) box.appendChild(el('p', { class: 'reg-note', text: LAB.note(view) }));
     if (!found.length) box.appendChild(el('p', { class: 'calm', text: 'Nothing here now.' }));
-    function put(it) {
-      var card = it.kind === 'ask' ? askRow(it.node) : answerRow(it.row);
-      if (!PICK) { box.appendChild(card); return; }
-      /* The card is shown, not used: a press anywhere on it ticks its box. */
-      card.setAttribute('inert', '');
-      var tick = el('input', { type: 'checkbox', 'aria-label': LAB.titleOf(it.id), on: { change: function () { if (this.checked) PICK.ids[it.id] = true; else delete PICK.ids[it.id]; tell(); } } });
-      tick.checked = !!PICK.ids[it.id];
-      box.appendChild(el('label', { class: 'pick-row' }, [tick, card]));
-    }
-    found.filter(function (it) { return it.kind === 'ask'; }).forEach(put);
-    found.filter(function (it) { return it.kind === 'answer'; }).forEach(put);
+    found.forEach(function (it) { box.appendChild(pick.card(it.id, it.kind === 'ask' ? askRow(it.node) : answerRow(it.row))); });
     var del = !PICK && LAB.holds(view) ? LAB.count(LAB.GONE) : 0;
     if (del) box.appendChild(more(del + ' deleted', LAB.GONE)); /* nothing leaves for good: what was deleted is listed, and comes back from there */
-    tell();
+    pick.tell();
     return box;
   }
   function picking() { /* while a list is ticked, its bar stands where the chips were, held under the top bar */
     var on = !!PICK, bar = $('pickbar'), top = document.querySelector('.top');
     document.body.classList.toggle('picking', on);
     bar.hidden = !on;
-    if (!on) { bar.textContent = ''; return; }
+    if (!on) { bar.textContent = ''; $('pick-note').hidden = true; return; }
     document.body.style.setProperty('--pick-top', (top && getComputedStyle(top).position === 'sticky' ? top.offsetHeight : 0) + 'px');
   }
+  var NO_PICK = { head: function (title) { return title; }, card: function (id, card) { return card; }, tell: function () {} }; /* a page without labels */
   var CHIPS = { ids: null, box: null, left: 0 };
   function fades() { /* which ends of the chip row have more beyond them */
     var bar = $('boxes'), left = bar.scrollLeft, more = bar.scrollWidth - bar.clientWidth - left;
@@ -1294,14 +1443,18 @@
     else if (CHIPS.left) bar.scrollLeft = CHIPS.left;
     CHIPS.ids = ids; CHIPS.box = S.box;
     fades();
-    if (!(LAB && LAB.isView(S.box))) PICK = null;
     into.textContent = '';
     if (LAB) into.appendChild(LAB.notice); /* labels that could not be sent, if any */
     if (LAB && LAB.isView(S.box)) { into.appendChild(keptLane(S.box)); picking(); return; }
+    var short = S.box === 'all', whole = (PICK && PICK.whole) || {}, askCap = short && !whole.asks ? 3 : Infinity, answerCap = short && !whole.answers ? 2 : Infinity;
+    if (S.box === 'answers') mine = [];
+    theirs = !ANSWERS || S.box === 'asks' ? [] : short ? theirs.filter(function (a) { return !a.read; }) : theirs;
+    var pick = LAB ? pickList(S.box, mine.slice(0, askCap).map(askItem).concat(theirs.slice(0, answerCap).map(function (a) { return a.id; })).filter(LAB.has)) : NO_PICK;
+    if (S.box !== 'answers') into.appendChild(asksLane(mine, askCap, pick));
+    if (ANSWERS && S.box !== 'asks') into.appendChild(answersLane(theirs, answerCap, S.box === 'answers', pick));
+    pick.tell();
     picking();
-    if (S.box !== 'answers') into.appendChild(asksLane(mine, S.box === 'all' ? 3 : Infinity));
-    if (ANSWERS && S.box !== 'asks') into.appendChild(answersLane(S.box === 'all' ? theirs.filter(function (a) { return !a.read; }) : theirs, S.box === 'all' ? 2 : Infinity, S.box === 'answers'));
-    if (S.box !== 'all') return;
+    if (!short || PICK) return;
     var rest = el('section', { class: 'reg lane', id: 'not-waiting' }, [el('h2', { class: 'quiet', text: 'Not waiting on you' })]);
     [['Working', BY_CLASS.working], ['Can be closed', BY_CLASS.closable], ['Quiet', BY_CLASS.quiet]].forEach(function (g) {
       var made = listOf(g[0], g[1], false, 12);
@@ -1987,7 +2140,7 @@
     if ((ev.key === 'k' || ev.key === 'K') && (ev.metaKey || ev.ctrlKey) && !ev.altKey) { ev.preventDefault(); openFind(); }
     else if (ev.key === '/' && !typing && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { ev.preventDefault(); openFind(); }
   });
-  document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape') return; if (S.find !== null) closeFind(); else if (!$('layers').hidden) layersOpen(false); else if (!$('sheet').hidden) closeSheet(); else if (PICK && !document.querySelector('dialog[open]')) { PICK = null; drawInbox(); var on = $('pick-on'); if (on) on.focus({ preventScroll: true }); } else if (exploring()) explore(false); });
+  document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape' || ev.defaultPrevented) return; /* a menu that closed on it has used it */ if (S.find !== null) closeFind(); else if (!$('layers').hidden) layersOpen(false); else if (!$('sheet').hidden) closeSheet(); else if (PICK && !document.querySelector('dialog[open]')) $('pick-off').click(); else if (exploring()) explore(false); });
   var lastWidth = 0, lastWindow = window.innerWidth, lastLeft = null;
   function refit() {
     var box = $('cy').getBoundingClientRect(), w = $('cy').clientWidth;

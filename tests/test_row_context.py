@@ -156,6 +156,37 @@ def test_the_report_renders_the_contexts_item_and_revision(probe):
     assert _page_ids(page["html"]) == dict([expected])
 
 
+def _asks_of(html):
+    """``{item: rev}`` of the asks a relations page can label."""
+    found = re.search(r'"asks": ?(\{.*?\}\})', html)
+    return {m["item"]: m["rev"] for m in json.loads(found.group(1)).values()}
+
+
+def test_the_relations_page_names_the_contexts_item_and_revision(probe):
+    """Alone, and published beside the report (#626)."""
+    ctx, _, home, expected = probe
+    page = tools.relations_page(home=home, row_context=ctx, sources=[], store={})
+    assert _asks_of(page["html"]) == dict([expected])
+
+
+def test_the_page_published_beside_the_report_is_made_with_its_context(
+    probe, tmp_path, monkeypatch
+):
+    ctx, _, home, expected = probe
+    beside = tmp_path / "out" / "relations.html"
+    beside.parent.mkdir()
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(f'[relations]\nto = "{beside.as_posix()}"\n', encoding="utf-8")
+    tools.publish(
+        home=home,
+        config=cfg,
+        row_context=ctx,
+        to=str(beside.with_name("index.html")),
+        page_path=tmp_path / "page" / "index.html",
+    )
+    assert _asks_of(beside.read_text(encoding="utf-8")) == dict([expected])
+
+
 @pytest.mark.parametrize("verb", ["seen", "later", "done"])
 def test_a_verb_that_pins_a_revision_pins_the_contexts(probe, verb):
     ctx, _, home, (item, rev) = probe
@@ -211,6 +242,7 @@ def test_the_event_stream_hands_the_context_to_the_watcher(probe, tmp_path):
 #: Every surface that builds or re-reads an item's row, or hashes one.
 SURFACES = [
     tools.report,
+    tools.relations_page,
     tools.seen,
     tools.unseen,
     tools.later,

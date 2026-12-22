@@ -1266,3 +1266,244 @@ def test_leaving_a_selection_gives_the_chips_back(served):
     ).tap()  # another lens: the selection is over
     expect(page.locator("#pickbar")).to_be_hidden()
     assert "picking" not in (page.locator("body").get_attribute("class") or "")
+
+
+def hold(page, locator, *, ms=650):
+    """One finger down on ``locator``, kept still for ``ms``, then lifted."""
+    box = locator.bounding_box()
+    at = {"x": box["x"] + 60, "y": box["y"] + 20}
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [at]})
+    page.wait_for_timeout(ms)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    page.wait_for_timeout(100)
+
+
+def test_asks_and_answers_are_ticked_in_the_inbox_itself(served):
+    """#623: the main lanes have the same selection as a label's list."""
+    page = served("#lens=inbox")
+    expect(page.locator("#pick-on")).to_have_count(1)  # one Select for the screen
+    page.locator("#pick-on").tap()
+    bar = page.locator("#pickbar")
+    assert [b.inner_text() for b in bar.locator("button").all()] == [
+        "All",
+        "Archive",
+        "More",
+        "Cancel",
+    ]
+    for button in bar.locator("button").all():
+        size = button.bounding_box()
+        assert size["height"] >= TARGET and size["width"] >= TARGET
+    # what can be ticked is what is on the screen: three asks and the answer, no way on
+    assert page.locator(".pick-row").count() == 4
+    assert page.locator("#not-waiting").count() == 0
+    page.locator("#pick-all").tap()
+    expect(bar.locator(".pick-count")).to_have_text("4 selected")
+    bar.locator('[data-batch="archive"]').tap()
+    expect(page.locator(".undo-toast")).to_contain_text("4 archived")
+    assert bar.is_hidden()
+    wrote(page, served.store, 6, ["archive"])
+    assert chips(page) == ["All", "Asks 1", "Answers 0", "Archived 4"]
+    page.locator(".undo-toast").get_by_role("button", name="Undo").tap()
+    wrote(page, served.store, 6, [])
+    assert chips(page) == ["All", "Asks 4", "Answers 1"]
+    # a selection belongs to its list: changing lists ends it
+    page.locator("#pick-on").tap()
+    page.locator("#pick-off").tap()
+    page.locator("#boxes .pick", has_text="Asks").tap()
+    assert page.locator(".pick-row").count() == 0
+
+
+def test_a_card_held_with_a_finger_starts_a_selection_with_it_ticked(served):
+    page = served()
+    hold(page, row(page, 1))
+    expect(page.locator("#pickbar .pick-count")).to_have_text("1 selected")
+    assert page.locator(f'input[data-pick="{ITEM[1]}"]').is_checked()
+    assert page.locator("#sheet").is_hidden()  # the lift opened nothing
+    page.locator(f'input[data-pick="{ITEM[2]}"]').tap()  # and the next tap is heard
+    expect(page.locator("#pickbar .pick-count")).to_have_text("2 selected")
+    page.locator("#pick-off").tap()
+    # a short press opens the ask, as before
+    row(page, 1).locator("button.row").tap()
+    expect(page.locator("#sheet")).to_be_visible()
+
+
+def test_the_mouse_and_the_key_start_a_selection(served):
+    page = served(touch=False)
+    start = row(page, 2).locator(".pick-start")
+    assert start.evaluate("b => getComputedStyle(b).opacity") == "0"
+    row(page, 2).hover()
+    assert start.evaluate("b => getComputedStyle(b).opacity") == "1"
+    start.click()
+    assert page.locator(f'input[data-pick="{ITEM[2]}"]').is_checked()
+    page.keyboard.press("Escape")
+    row(page, 0).locator("button.row").press("x")
+    tick = page.locator(f'input[data-pick="{ITEM[0]}"]')
+    assert tick.is_checked()
+    expect(tick).to_be_focused()
+
+
+def test_every_label_and_both_copies_have_a_form_for_several(served):
+    marks = {0: entry(["saved", "mine"]), 1: entry(["saved"])}
+    page = served(marks=marks, touch=False)
+
+    def tick(*items):
+        page.locator("#pick-on").click()
+        for i in items:
+            page.locator(f'input[data-pick="{ITEM[i]}"]').check()
+        page.locator("#pick-more").click()
+        return page.locator("dialog.zodal-sheet")
+
+    sheet = tick(0, 1)
+    expect(sheet.locator(".zodal-sheet-title")).to_have_text("2 selected")
+    # off is offered only for what every one of them holds; what some hold is said
+    expect(sheet.locator('[data-label="saved"]')).to_contain_text("Unsave")
+    some = sheet.locator('[data-label="mine"]')
+    expect(some).to_have_attribute("aria-pressed", "mixed")
+    expect(some).to_contain_text("1 of 2 has it")
+    sheet.locator('[data-label="mine"]').click()  # put on the one that lacks it
+    expect(page.locator(".undo-toast")).to_have_count(0)  # one change, shown by its chip
+    wrote(page, served.store, 1, ["saved", "mine"])
+    tick(0, 1).locator('[data-label="mine"]').click()  # now on both: taken off both
+    expect(page.locator(".undo-toast")).to_contain_text("2 label removed")
+    wrote(page, served.store, 0, ["saved"])
+    tick(0, 1).locator('[data-label="archive/done"]').click()
+    expect(page.locator(".undo-toast")).to_contain_text("2 archived · done")
+    wrote(page, served.store, 1, ["archive/done"])
+    # a label of one's own, new
+    sheet = tick(2, 3)
+    sheet.locator("[data-new]").click()
+    sheet.locator('input[type="text"]').fill("Tax")
+    sheet.locator('button[type="submit"]').click()
+    expect(page.locator(".undo-toast")).to_contain_text("2 labelled Tax")
+    wrote(page, served.store, 3, ["tax"])
+    # one reference per item, one block
+    sheet = tick(2, 3)
+    sheet.locator('[data-action="copy-ref"]').click()
+    expect(sheet.locator('[data-action="copy-ref"]')).to_contain_text("2 copied")
+    expect(page.locator("#pickbar")).to_be_hidden()  # copied, and the list is back
+    text = page.evaluate("window.__copied")[-1]
+    assert text.count("Full text: crowsnest item ") == 2 and ITEM[2] in text
+    wrote(page, served.store, 2, ["tax", "copied"])
+    # the row's own menu says when
+    row(page, 2).locator(".zodal-row-more").click()
+    expect(page.locator('[data-action="copy-ref"]')).to_contain_text("Copied ")
+
+
+def test_items_that_are_full_of_labels_are_counted_apart(served):
+    full = [f"l{i}" for i in range(12)]
+    page = served(marks={0: entry(full), 1: entry(full)}, touch=False)
+
+    def save(*items):
+        page.locator("#pick-on").click()
+        for i in items:
+            page.locator(f'input[data-pick="{ITEM[i]}"]').check()
+        page.locator("#pick-more").click()
+        page.locator('dialog.zodal-sheet [data-label="saved"]').click()
+
+    save(0, 2)
+    expect(page.locator(".undo-toast")).to_contain_text(
+        "Saved. 1 not changed: an item holds at most 12 labels"
+    )
+    wrote(page, served.store, 2, ["saved"])
+    # none of them could: it is said under the bar, and the ticks stay
+    save(0, 1)
+    expect(page.locator("#pick-note")).to_contain_text("2 not changed")
+    expect(page.locator("#pickbar .pick-count")).to_have_text("2 selected")
+    assert page.locator(".pick-row input:checked").count() == 2
+    page.locator(f'input[data-pick="{ITEM[1]}"]').uncheck()
+    expect(page.locator("#pick-note")).to_be_hidden()  # it spoke of the last press
+
+
+def test_leaving_the_menu_keeps_the_ticks(served):
+    page = served(touch=False)
+    page.locator("#pick-on").click()
+    page.locator(f'input[data-pick="{ITEM[1]}"]').check()
+    page.locator("#pick-more").click()
+    expect(page.locator("dialog.zodal-sheet")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator("dialog.zodal-sheet")).to_have_count(0)
+    assert page.locator(f'input[data-pick="{ITEM[1]}"]').is_checked()
+    page.keyboard.press("Escape")  # the next one leaves the selection
+    expect(page.locator("#pickbar")).to_be_hidden()
+
+
+def test_the_way_out_stays_on_a_phones_screen_in_every_list(served):
+    marks = {0: entry(["saved"]), 1: entry(["archive"]), 2: entry(["a-long-label"])}
+    page = served(marks=marks)
+    for size in (PHONE["width"], 320):
+        page.set_viewport_size({"width": size, "height": 700})
+        for box in ("all", "asks", "answers", "saved", "archive", "a-long-label"):
+            page.locator(f'#boxes [data-box="{box}"]').tap()
+            page.locator("#pick-on").tap()
+            page.locator("#pick-all").tap()
+            way_out = page.locator("#pick-off").bounding_box()
+            assert way_out["x"] >= 0 and way_out["x"] + way_out["width"] <= size, box
+            assert way_out["height"] >= TARGET
+            page.locator("#pick-off").tap()
+            expect(page.locator("#pickbar")).to_be_hidden()
+
+
+def test_the_rest_of_a_lane_can_be_ticked_from_the_first_screen(served):
+    """The heading counts what the list does not show: the way on stays, and keeps ticks."""
+    page = served("#lens=inbox")
+    ticks = page.locator("#asks input[data-pick]")
+    rest = page.locator("#asks .to-all")
+    expect(rest).to_have_text("1 more ask")
+    page.locator("#pick-on").tap()
+    page.locator(f'input[data-pick="{ITEM[0]}"]').check()
+    expect(rest).to_have_text("1 more ask")
+    expect(ticks).to_have_count(3)
+    rest.tap()
+    expect(ticks).to_have_count(4)
+    expect(rest).to_have_count(0)
+    assert page.locator(f'input[data-pick="{ITEM[0]}"]').is_checked()
+    page.locator("#pick-off").tap()
+    expect(rest).to_have_count(1)  # the short screen is back
+
+
+def test_the_row_keys_act_on_what_is_ticked(served):
+    page = served(touch=False)
+    count = page.locator("#pickbar .pick-count")
+    row(page, 0).locator("button.row").press("x")
+    page.locator(f'input[data-pick="{ITEM[1]}"]').press("x")
+    expect(count).to_have_text("2 selected")
+    page.keyboard.press("x")
+    expect(count).to_have_text("1 selected")
+    page.keyboard.press("x")
+    page.keyboard.press("s")
+    wrote(page, served.store, 0, ["saved"])
+    wrote(page, served.store, 1, ["saved"])
+    row(page, 0).locator("button.row").press("x")
+    page.keyboard.press("e")
+    expect(row(page, 0)).to_have_count(0)
+
+
+def test_the_keys_are_shown_beside_what_they_do_on_a_wide_window(served):
+    page = served(touch=False)
+    keys = page.evaluate("ZodalLabelledRows.DEFAULT_LABELLED_KEYS")
+    more = row(page, 0).locator(".zodal-row-more")
+    assert keys["menu"].upper() in more.get_attribute("title")
+    more.click()
+    for label, side in (("archive", "trailing"), ("saved", "leading")):
+        shown = page.locator(f'dialog [data-label="{label}"]').evaluate(
+            "b => getComputedStyle(b, '::after').content"
+        )
+        assert shown.strip('"') == keys[side].upper()
+
+
+def test_the_menu_and_the_selection_hold_in_a_right_to_left_page(served):
+    page = served(touch=False)
+    page.evaluate("document.documentElement.dir = 'rtl'")
+    more = row(page, 0).locator(".zodal-row-more")
+    more.click()
+    sheet = page.locator("dialog.zodal-sheet")
+    box, button = sheet.bounding_box(), more.bounding_box()
+    assert abs(box["x"] - button["x"]) <= 2  # it opens from the button, on its own side
+    assert box["x"] >= 0 and box["x"] + box["width"] <= DESK["width"]
+    page.keyboard.press("Escape")
+    page.locator("#pick-on").click()
+    assert page.evaluate("document.documentElement.scrollWidth") <= DESK["width"]
+    tick = page.locator(".pick-row input").first.bounding_box()
+    card = page.locator(".pick-row .item").first.bounding_box()
+    assert tick["x"] > card["x"]  # the tick stands before the card, on the right

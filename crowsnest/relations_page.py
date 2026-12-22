@@ -144,6 +144,7 @@ _PAGE = """<!doctype html>
 </header>
 <div class="under"><div id="boxes" class="picks boxes" role="group" aria-label="What to list" hidden></div>
 <div id="pickbar" class="pickbar" role="toolbar" aria-label="What is selected" hidden></div>
+<p id="pick-note" class="pick-note" role="status" hidden></p>
 <p id="sentence" class="sentence" role="status"></p>
 <button id="fresh" class="fresh" type="button"></button></div>
 <main>
