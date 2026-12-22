@@ -237,12 +237,20 @@ ICONS = {
 }
 
 
+_HALF_PAIR = re.compile("[\ud800-\udfff]")
+
+
 def _embedded(value) -> str:
     """``value`` as JSON that is safe inside a ``<script>`` element: no ``<`` survives, so
-    no text can close the element or open a comment in it."""
-    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).replace(
-        "<", "\\u003c"
-    )
+    no text can close the element or open a comment in it. Half of a character's pair,
+    which cannot be written as UTF-8 and would cost the whole page, is written escaped.
+
+    >>> _embedded('</b> \\ud800 é')
+    '"\\\\u003c/b> \\\\ud800 é"'
+    """
+    text = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+    text = _HALF_PAIR.sub(lambda half: f"\\u{ord(half[0]):04x}", text)
+    return text.replace("<", "\\u003c")
 
 
 def _nav(nav: Sequence[Sequence[str]] | Mapping[str, str], current: str) -> str:
