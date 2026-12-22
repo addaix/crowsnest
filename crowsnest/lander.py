@@ -833,11 +833,12 @@ def _around(
         before()
         try:
             outcome = validate(*args, **kwargs)
-            if judge is not None:
-                judge(outcome)
-            return outcome
         finally:
             after()
+        # after the clean-up: what the run left may fill the disk `judge` writes to
+        if judge is not None:
+            judge(outcome)
+        return outcome
 
     functools.update_wrapper(run, validate)
     for name in _GATE_ATTRS:
@@ -921,10 +922,12 @@ def _on_this_machine(
             if before >= MACHINE_TRIES:
                 return
             if remember:
-                _update_state(
-                    folder, machine_failures={"count": before + 1, "at": _iso(now)}
-                )
-                counted.append(True)
+                # a disk still too full to count it on is no verdict on the code either
+                with contextlib.suppress(OSError):
+                    _update_state(
+                        folder, machine_failures={"count": before + 1, "at": _iso(now)}
+                    )
+                    counted.append(True)
         raise GateDeferred(
             f"the gate failed for the machine it runs on, not for the code: {why}",
             f"the machine ({why})",
@@ -939,8 +942,8 @@ def _watched(validate: Callable, progress: _Progress) -> Callable:
 
 
 class GateDeferred(Exception):
-    """A gate run the tick will not start: the machine is loaded, or the tick's time is
-    spent. The tick ends ``waiting`` before anything lands, and the batch is gated again
+    """A gate run the tick will not start: the machine is loaded or its disk full, or the
+    tick's time is spent. The tick ends ``waiting`` before anything lands, and the batch is gated again
     on a later tick."""
 
     def __init__(self, why: str, waiting_on: str):
@@ -2781,14 +2784,19 @@ def tick(
 
     def finish(state: str, waiting_on: str = "", **extra) -> dict:
         result.update(state=state, **extra)
+        # one that stepped aside for another may have landed after all
+        done = {x["id"] for x in result["landed"]}
+        result["held"] = [h for h in result["held"] if h["id"] not in done]
         if waiting_on:
             result["waiting_on"] = waiting_on
         if result["landed"] and not dry_run:
             today = now.date().isoformat()
             counts = _read_state(folder).get("landed_today", {})
-            _update_state(
-                folder, landed_today={today: counts.get(today, 0) + len(result["landed"])}
-            )
+            counts = {today: counts.get(today, 0) + len(result["landed"])}
+            with contextlib.suppress(
+                OSError
+            ):  # a full disk costs a count, not the status
+                _update_state(folder, landed_today=counts)
         publish(state, waiting_on)
         if dry_run:
             result["dry_run"] = True
@@ -2897,17 +2905,16 @@ def tick(
                     raise
     except GateDeferred as deferred:
         # Raised before anything landed; leaving the `with` released the tick lock.
-        _append_run(
-            folder,
-            {
-                "at": _iso(now),
-                "repo": repo,
-                "members": [c["id"] for c in result.get("batch", [])],
-                "outcome": "deferred",
-                "why": deferred.why,
-                "dry_run": dry_run,
-            },
-        )
+        row = {
+            "at": _iso(now),
+            "repo": repo,
+            "members": [c["id"] for c in result.get("batch", [])],
+            "outcome": "deferred",
+            "why": deferred.why,
+            "dry_run": dry_run,
+        }
+        with contextlib.suppress(OSError):  # a full disk may be why it was put off
+            _append_run(folder, row)
         return finish("waiting", deferred.waiting_on, note=deferred.why)
     except Exception as exc:  # noqa: BLE001 -- a timer must survive one bad tick; the status says why
         if (
@@ -2953,6 +2960,9 @@ def _say_deferred(
         for i, e in told.items()
         if isinstance(e, dict) and (_parse(str(e.get("at") or "")) or now) > since
     }
+    if not dry_run:
+        # first: where it cannot be kept, a comment would be said again on every tick
+        _update_state(folder, deferred=told)
     replies = []
     for member in result.get("batch") or []:
         change_id, head = str(member.get("id") or ""), str(member.get("head") or "")
@@ -3058,9 +3068,20 @@ def _ancestors(
     return found
 
 
-def _collect(repo, forge, *, default, tell, depends, result) -> list[Queued]:
+def _collect(
+    repo,
+    forge,
+    *,
+    default,
+    tell,
+    depends,
+    result,
+    unseen: Mapping[str, str] | None = None,
+) -> list[Queued]:
     """The queue, read: drafts, forks and unmeetable ``Depends-On`` sent back, waiting
-    ones held, the rest returned ready (each with its hand-off marker)."""
+    ones held, the rest returned ready (each with its hand-off marker). ``unseen`` maps the
+    branch of a change whose merge nobody saw finish to its id: one stacked on it waits."""
+    unseen = unseen or {}
     queued = [Queued(pr) for pr in forge.queued(LABEL)]
     ready: list[Queued] = []
     for change in queued:
@@ -3095,6 +3116,11 @@ def _collect(repo, forge, *, default, tell, depends, result) -> list[Queued]:
     branches = {q.branch for q in queued}
     for change in ready:
         if change.base != default and change.base not in branches:
+            if change.base in unseen:
+                why = f"{unseen[change.base]}, which it is stacked on, may have landed: "
+                why += "its merge could not be read yet"
+                result["held"].append({"id": change.id, "why": why})
+                continue
             why = (
                 f"it is based on `{change.base}`, which is neither `{default}` nor a "
                 "queued change: retarget it and hand it off again."
@@ -3140,7 +3166,13 @@ def _tick_locked(
             result=result,
         )
     ready = _collect(
-        repo, forge, default=default, tell=tell, depends=depends, result=result
+        repo,
+        forge,
+        default=default,
+        tell=tell,
+        depends=depends,
+        result=result,
+        unseen=_unseen_branches(folder),
     )
     ready = _without_carried(forge, folder, ready, result=result)
     result["ready"] = len(ready)
@@ -3158,9 +3190,10 @@ def _tick_locked(
     hints = _hints(_read_state(folder).get("failed_together"))
     batch = without_known_failures(batch, hints, default=default)
     result["batch"] = [{"id": c.id, "title": c.title, "head": c.head} for c in batch]
-    if settings.max_load and load() > settings.max_load:
-        return finish(
-            "waiting", f"the machine's load to fall under {settings.max_load:.0f}"
+    if settings.max_load and (busy := load()) > settings.max_load:
+        raise GateDeferred(
+            f"the load is {busy:.0f} (above {settings.max_load:.0f})",
+            f"the machine's load to fall under {settings.max_load:.0f}",
         )
     worktree = os.path.expanduser(settings.worktree) or str(folder / "worktree")
 
@@ -3176,9 +3209,14 @@ def _tick_locked(
         from crowsnest.gatehost import clear_leftovers, dflt_tmpdir
 
         clear_leftovers(dflt_tmpdir(repo))  # before room is asked for: it may be why not
+    if os.path.exists(os.path.join(worktree, ".git")):
+        # and what the last gate run left in the checkout, which mergeset clears only as
+        # the next one starts
+        with contextlib.suppress(LanderError):
+            git(worktree, "clean", "-fdq")
     full = room()
     if full:
-        return finish("waiting", "room on the disk", note=full)
+        raise GateDeferred(full, "room on the disk")
 
     git(checkout, "fetch", "--quiet", "origin")
     base_sha = git(checkout, "rev-parse", f"origin/{default}")
@@ -3534,10 +3572,25 @@ def _tick_locked(
     landed_ids: list[str] = []
     halted = ""
     if deadline is not None:
+        from crowsnest.queues import STOPPED_AFTER
+
         deadline.land_ready()  # the last moment a late tick may stop without harm
         # the status says so: a recheck of a rebased tree is not a hung gate call
         if count := len(plan["changes"]):
-            publish("landing", f"landing {count} change{'s' if count > 1 else ''}")
+            landing = f"landing {count} change{'s' if count > 1 else ''}"
+            publish("landing", landing)
+            # it may run the gate again on a base that moved, for as long as a run may
+            usual_s = int(settings.interval_minutes * 60)
+            longest_s = int(run_deadline_s(settings) // STOPPED_AFTER) + 1
+            unpaced = _around(
+                unpaced,
+                before=lambda: publish(
+                    "landing",
+                    landing,
+                    interval_s=max(usual_s, longest_s),
+                ),
+                after=lambda: publish("landing", landing),
+            )
     if plan["changes"]:
         landed_ids, halted = _land(
             repo,
@@ -3670,6 +3723,16 @@ def _moment(said) -> datetime | None:
     except ValueError:
         return None
     return at if at.tzinfo else None
+
+
+def _unseen_branches(folder) -> dict[str, str]:
+    """``{branch: change id}`` of the changes whose merge nobody saw finish."""
+    known = _read_state(folder).get("unmerged")
+    return {
+        entry["branch"]: change_id
+        for change_id, entry in (known if isinstance(known, dict) else {}).items()
+        if isinstance(entry, dict) and isinstance(entry.get("branch"), str)
+    }
 
 
 def _without_carried(forge, folder, ready, *, result) -> list[Queued]:
@@ -3886,6 +3949,8 @@ def _land(
         moved_to = outcome.get("moved_to")
         if not moved_to or outcome["landed"] or outcome["refused"]:
             break
+        if outcome.get("held"):
+            break  # a merge nobody saw finish may have landed: it is settled first
         details: list[str] = []
         # Nothing has landed in this loop, so a failure here may stop it but never
         # raise: the run is logged and every change keeps its place.
@@ -3999,7 +4064,11 @@ def _land(
                 "Look at the pull request, then hand it off again."
             )
             continue
-        tries[change_id] = {"head": head, "count": count}
+        tries[change_id] = {
+            "head": head,
+            "count": count,
+            "branch": by_id[change_id].branch,
+        }
         carried = [
             {"id": a, "head": by_id[a].head}
             for a in _ancestors(change_id, members, by_id)

@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.433] - 2026-12-22
+
+- wait_push: push once when a session waits for its person ([#764](https://github.com/addaix/crowsnest/pull/764))
+
 ## [0.0.432] - 2026-12-22
 
 - after-close: tell the sessions that waited on an issue that it has closed ([#763](https://github.com/addaix/crowsnest/pull/763))
