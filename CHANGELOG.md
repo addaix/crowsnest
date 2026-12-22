@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.448] - 2026-12-22
+
+- The reaper: a quoted separator is no command of its own ([#785](https://github.com/addaix/crowsnest/pull/785))
+
 ## [0.0.447] - 2026-12-22
 
 - The Inbox says which asks are new since you looked ([#220](https://github.com/addaix/crowsnest/issues/220), part) ([#784](https://github.com/addaix/crowsnest/pull/784))
