@@ -4258,8 +4258,9 @@ def reap(
     from crowsnest import guard
 
     home, scope = guard.sweep_home(home, all_homes=all_homes)
+    acting = guard.managers_elsewhere(home, config=config)
     out = guard.reap(apply=apply, home=home, config=config, why=why, peek=peek)
-    return {**out, "scope": scope}
+    return {**out, "scope": scope, **({"managers": acting} if acting else {})}
 
 
 def reaped(*, hours: float = 24.0) -> dict:
@@ -4335,6 +4336,7 @@ def close(
     from crowsnest import guard
 
     home, scope = guard.sweep_home(home, all_homes=all_homes)
+    acting = guard.managers_elsewhere(home, config=config)
     out = guard.close(
         list(names),
         apply=apply,
@@ -4351,7 +4353,7 @@ def close(
             name: f"{why} in your own home (--all-homes looks in every home)"
             for name, why in out["unknown"].items()
         }
-    return {**out, "scope": scope}
+    return {**out, "scope": scope, **({"managers": acting} if acting else {})}
 
 
 def archivable(
@@ -4447,7 +4449,9 @@ def finished(
         progress=progress,
         peek=peek,
     )
-    return {**out, "scope": scope}  # its close lines carry the same scope (#181)
+    acting = guard.managers_elsewhere(home, config=config)
+    # its close lines carry the same scope (#181)
+    return {**out, "scope": scope, **({"managers": acting} if acting else {})}
 
 
 def _url_of(

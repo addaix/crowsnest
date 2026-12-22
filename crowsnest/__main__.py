@@ -3318,7 +3318,33 @@ def reap(
         + ("" if apply else " (dry run; --apply closes them)")
         + f"; {result['scope']}"
     )
-    return "\n".join([head, *lines])
+    return "\n".join([head, *_manager_lines(result), *lines])
+
+
+def _manager_lines(result: dict) -> list[str]:
+    """Who else is acting on the sessions of the homes a closing verb covers (#613).
+
+    >>> lead = {"name": "lead", "session_id": "s1", "home": "iq", "of": "iq",
+    ...     "started": 12, "closed": 0, "since": "2026-01-01T10:04:00Z"}
+    >>> _manager_lines({"managers": [lead]})
+    ['home iq has a session acting on its sessions: lead (s1) started 12 since 10:04 UTC; ask it before closing any there']
+    >>> _manager_lines({"managers": [{**lead, "home": "main"}]})[0][:75]
+    'home iq has a session acting on its sessions: lead (s1, of home main) start'
+    >>> _manager_lines({})
+    []
+    """
+    out = []
+    for m in result.get("managers") or []:
+        did = " and ".join(
+            f"{what} {m[what]}" for what in ("started", "closed") if m.get(what)
+        )
+        whose = "" if m["home"] == m["of"] else f", of home {m['home'] or '?'}"
+        out.append(
+            f"home {m['of'] or '?'} has a session acting on its sessions: "
+            f"{m['name']} ({m['session_id']}{whose}) {did} since {m['since'][11:16]} "
+            "UTC; ask it before closing any there"
+        )
+    return out
 
 
 def reaped_line(result: dict, *, hours: float) -> str:
@@ -3710,7 +3736,7 @@ def close(
     if extra:
         head += f", and {len(extra)} of their children"
     head += f"; {result['scope']}"
-    return "\n".join([head, *lines])
+    return "\n".join([head, *_manager_lines(result), *lines])
 
 
 def _finished_page(result: dict) -> str:
@@ -3733,7 +3759,7 @@ def _finished_page(result: dict) -> str:
         f"{len(result['review'])} to review, of {len(result['plan'])} live sessions "
         f"in {result.get('scope') or 'every local home'}; nothing was closed."
     )
-    out = [head]
+    out = [head, *_manager_lines(result)]
     if result.get("not_checked"):
         out.append(
             f"{len(result['not_checked'])} sessions were not checked (their checks timed "

@@ -2151,8 +2151,9 @@ def _close_each(
 
     The one loop that ends sessions, for :func:`reap` and :func:`close` alike: every close
     goes through ``closer`` (:func:`sigterm_closer`, which re-reads the record first) and
-    appends ``{at, name, session_id, cwd, resume, result, by}`` to
-    ``data_dir()/guard/reaped.jsonl``, plus ``why`` when given (what started the run:
+    appends ``{at, name, session_id, cwd, home, resume, result, by}`` to
+    ``data_dir()/guard/reaped.jsonl``, plus ``by_session`` when a session ran it
+    (``{name, session_id, pid}``, read by :func:`managers`) and ``why`` when given (what started the run:
     ``nightly``, ``memory``; or ``verified: <reason>``, the person's word for a
     :func:`close` that skipped a check) and the ``extra`` fields (``verified_by``).
 
@@ -2166,6 +2167,7 @@ def _close_each(
         closer = functools.partial(sigterm_closer, peek=peek or peek_tmux())
     log = Path(log_path) if log_path else data_dir() / "guard" / "reaped.jsonl"
     closed: list[dict] = []
+    who = _acting_session()
     for s in sessions:
         try:
             result = closer(s)
@@ -2176,9 +2178,11 @@ def _close_each(
             "name": s.label,
             "session_id": s.session_id,
             "cwd": s.cwd,
+            "home": _root_of(s),
             "resume": resume_line(s),
             "result": result,
             "by": by,
+            **({"by_session": who} if who else {}),
             **({"why": why} if why else {}),
             **dict(extra or {}),
         }
@@ -2196,6 +2200,155 @@ def _close_each(
     if done and settings.recent_days:
         _record_recent(sessions, closed, days=settings.recent_days, store=recent_store)
     return closed
+
+
+def _acting_session() -> dict[str, Any]:
+    """The session running this, ``{name, session_id, pid}``; ``{}`` from a shell or a
+    timer."""
+    from crowsnest.lineage import current_session
+
+    try:
+        me = current_session()
+    except Exception:  # noqa: BLE001 -- who closed is a note: it never stops a close
+        return {}
+    sid = str(me.get("session_id") or "")
+    if not sid:
+        return {}
+    return {"name": str(me.get("name") or ""), "session_id": sid, "pid": me.get("pid")}
+
+
+#: What makes a live session another home's manager (:func:`managers`): how recent its
+#: starts and closes are, and how many there are. One start is any session's work.
+MANAGER_HOURS = 2.0
+MANAGER_ACTS = 3
+
+
+def managers(
+    homes: Mapping[str, Sequence[LiveSession]],
+    *,
+    me: str = "",
+    covers: Collection[str] | None = None,
+    starts: Iterable[Any] | None = None,
+    closes: Iterable[Mapping[str, Any]] | None = None,
+    now: float | None = None,
+    hours: float = MANAGER_HOURS,
+    acts: int = MANAGER_ACTS,
+) -> list[dict]:
+    """The live sessions that have just been acting on a home's sessions (#613): each
+    started, revived or closed at least ``acts`` different sessions of that home in the
+    last ``hours``. One account's sweep once closed the sessions another account's
+    session had restored minutes before (#181), and nothing said it was there.
+
+    ``homes`` is each home's folder and its live sessions, ``covers`` the folders the
+    caller is about to act on (default: all of them), and ``me`` the calling session's
+    id: what a session of its own home does there is no news to it. ``starts`` are lineage
+    edges (default: the recorded ones), told by the home the started session is in;
+    ``closes`` the reaper's log entries (default: :func:`reaped`), told by their
+    ``home``. A session that ran ``/clear`` since has another id and the same process,
+    so an id no longer live is looked up by its pid. Each row is ``{name, session_id, home, of, started, closed, since}``: the
+    session, the home it lives in, the home ``of`` whose sessions it acts on, how many;
+    the busiest first. It reports; it stops nothing.
+    """
+    from crowsnest.lineage import from_records
+
+    now = time.time() if now is None else now
+    since = now - hours * 3600
+    starts = from_records() if starts is None else starts
+    closes = reaped(hours=hours, now=now)["closed"] if closes is None else closes
+    at_home = {
+        s.session_id: (root, s)
+        for root, found in homes.items()
+        for s in found
+        if s.session_id
+    }
+    names = {root: found[0].home for root, found in homes.items() if found}
+    mine = at_home[me][0] if me in at_home else None
+    by_pid = {s.pid: s.session_id for _, s in at_home.values()}
+    did: dict[tuple[str, str], dict[str, dict[str, float]]] = {}
+
+    def note(who, pid, what: str, target: str, root: str | None, at: Any) -> None:
+        when = _epoch(str(at or ""))
+        who = str(who or "")
+        if who and who not in at_home:
+            who = by_pid.get(pid, who)
+        if (
+            who in at_home
+            and who != me
+            and root is not None
+            and not (at_home[who][0] == root == mine)
+            and (covers is None or root in covers)
+            and since <= when <= now
+        ):
+            of = did.setdefault((who, root), {"started": {}, "closed": {}})
+            of[what][target] = min(when, of[what].get(target, when))
+
+    for edge in starts:
+        child = str(edge.child_session_id or "")
+        root = at_home[child][0] if child in at_home else None
+        who, pid = edge.parent_session_id, edge.parent_pid
+        note(who, pid, "started", child, root, edge.at)
+    for entry in closes:
+        who = entry.get("by_session")
+        if isinstance(who, Mapping) and entry.get("session_id") and entry.get("home"):
+            sid, root = str(entry["session_id"]), str(entry["home"])
+            by, pid = who.get("session_id"), who.get("pid")
+            note(by, pid, "closed", sid, root, entry.get("at"))
+    rows = [
+        {
+            "name": at_home[who][1].label,
+            "session_id": who,
+            "home": at_home[who][1].home,
+            "of": names.get(root) or root,
+            "started": len(done["started"]),
+            "closed": len(done["closed"]),
+            "since": time.strftime(
+                "%Y-%m-%dT%H:%M:%SZ",
+                time.gmtime(min([*done["started"].values(), *done["closed"].values()])),
+            ),
+        }
+        for (who, root), done in did.items()
+        if len({*done["started"], *done["closed"]}) >= acts
+    ]
+    return sorted(rows, key=lambda r: -(r["started"] + r["closed"]))
+
+
+def managers_elsewhere(
+    home: str | Path | None, *, config: str | Path | None = None
+) -> list[dict]:
+    """:func:`managers` for a verb covering ``home`` (``None``: every local home), as
+    :func:`sweep_home` gave it; ``[]`` when it cannot be read (a note never stops the
+    verb)."""
+    try:
+        names = _home_names(config)
+        covers = _local_roots(home=home, config=config, only_home=True)
+        roots = [*covers, *_local_roots(home=None, config=config)]
+        homes = {
+            str(root): live_sessions(
+                home=root,
+                is_alive=claude_alive,
+                home_name=names.get(root) or str(root),
+            )
+            for root in dict.fromkeys(roots)
+        }
+        return managers(
+            homes,
+            me=_acting_session().get("session_id", ""),
+            covers={str(root) for root in covers},
+        )
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _root_of(session: LiveSession) -> str:
+    """The folder of the home a session lives in, from its transcript's path; ``""``
+    when that cannot be told (a note never costs a close its log line)."""
+    from crowsnest.vanished import home_of
+
+    try:
+        root = home_of({"transcript": session.transcript})
+        return str(Path(root).resolve()) if root else ""
+    except (OSError, ValueError, TypeError, RuntimeError):
+        return ""
 
 
 def _record_recent(
