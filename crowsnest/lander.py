@@ -393,22 +393,32 @@ def end_groups(pgids: Sequence[int], *, grace: float = GROUP_GRACE_S) -> None:
 
 
 def _end_own_group(child: subprocess.Popen, *, grace: float = GROUP_GRACE_S) -> None:
-    """End ``child``'s process group: SIGTERM, then SIGKILL once the leader has not
-    exited within ``grace`` (reaping it as it waits, so a leader that dies at once costs
-    no grace: :func:`end_groups` cannot tell a zombie leader from a live one), and to
-    the helpers it leaves behind either way."""
+    """End ``child``'s process group: SIGTERM, then SIGKILL to what is still there after
+    ``grace``, the leader or the helpers it left behind (a helper cleaning up after its
+    leader has the rest of the grace, #686). The leader is reaped as this waits, so a
+    group that dies at once costs no grace (:func:`end_groups` cannot tell a zombie
+    leader from a live one), and a group seen gone is sent nothing: its number may be
+    another's by then."""
     import signal
+
+    from crowsnest.courier import group_alive
 
     if not hasattr(os, "killpg"):  # pragma: no cover -- Windows has no process groups
         child.kill()
         child.wait()
         return
+    end = time.monotonic() + grace
     with contextlib.suppress(OSError):
         os.killpg(child.pid, signal.SIGTERM)
     with contextlib.suppress(subprocess.TimeoutExpired):
         child.wait(timeout=grace)
-    with contextlib.suppress(OSError):
-        os.killpg(child.pid, signal.SIGKILL)
+    while there := group_alive(child.pid):
+        if time.monotonic() >= end:
+            break
+        time.sleep(0.02)
+    if there:
+        with contextlib.suppress(OSError):
+            os.killpg(child.pid, signal.SIGKILL)
     child.wait()
 
 
