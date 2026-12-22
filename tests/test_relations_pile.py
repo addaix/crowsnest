@@ -17,7 +17,7 @@ import json
 import re
 
 import pytest
-from browsers import expect
+from browsers import expect, missing
 
 from crowsnest import relations as R
 from crowsnest.config import relations_settings
@@ -301,7 +301,7 @@ def test_every_place_fits_a_390_bar_with_approvals_on(served):
         " return c.measureText('Inbox Sessions Approvals Pile').width; }"
     )
     if wide > PHONE_LINE:
-        pytest.skip(f"no phone-like font here: the bar's words take {wide:.0f} px")
+        missing(f"no font is like a phone's: the bar's words take {wide:.0f} px")
     seg = page.locator("#lenses").bounding_box()
     for box in picks:
         assert box["x"] >= seg["x"] - 1

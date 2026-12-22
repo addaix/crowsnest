@@ -7,8 +7,10 @@ through Playwright, the ``browser`` extra:
     pytest -m browser
 
 Without them those tests are skipped, one by one: the other tests of the same file still
-run. Where :data:`REQUIRED` is set, as in the CI job that is there for them, a missing
-browser is a failure instead, so that job can never pass by running nothing.
+run. Where :data:`REQUIRED` is set (to anything but ``0``), as in the CI job that is there
+for them, a missing browser is a failure instead, so that job can never pass by running
+nothing. So is whatever else a test needs of the machine (:func:`missing`): a finger that
+scrolls, a phone-like font.
 """
 
 from __future__ import annotations
@@ -32,25 +34,25 @@ except ImportError:
     expect.set_options = lambda **options: None
 
 
-def _missing(why: str):
+def missing(why: str):
     """Skip the test, or fail it where a browser is required."""
-    if os.environ.get(REQUIRED):
-        pytest.fail(f"{REQUIRED} is set and there is no browser: {why}", pytrace=False)
+    if os.environ.get(REQUIRED, "0") not in ("", "0"):
+        pytest.fail(f"{REQUIRED} is set, and here {why}", pytrace=False)
     pytest.skip(why)
 
 
 @contextmanager
 def chromium():
-    """A headless Chromium, or the reason there is none (:func:`_missing`)."""
+    """A headless Chromium, or the reason there is none (:func:`missing`)."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
-        _missing("Playwright is not installed")
+        missing("Playwright is not installed")
     with sync_playwright() as play:
         try:
             found = play.chromium.launch(args=["--mute-audio"])
         except Exception as exc:  # noqa: BLE001 -- not installed, or it cannot start here
-            _missing(f"no Chromium for Playwright here: {exc}")
+            missing(f"Playwright has no Chromium: {exc}")
         try:
             yield found
         finally:

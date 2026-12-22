@@ -10,8 +10,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: browser-tests-${{ github.ref }}
-  cancel-in-progress: true
+  group: browser-tests-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  # on main each merge keeps its own answer
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   browser:
     runs-on: ubuntu-latest
