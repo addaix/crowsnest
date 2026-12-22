@@ -202,19 +202,20 @@ def test_a_field_of_the_wrong_shape_costs_that_field_and_no_more(
 
 
 @pytest.mark.parametrize(
-    "part",
+    ("part", "says"),
     [
-        {"made_at": "0001-01-01T00:00:00+14:00"},
-        {"made_at": "9999-12-31T23:59:59-14:00"},
-        {"every": 10**400},
-        {"answers": {"rows": [], "sessions": [None, 3, "x" * 500, ["a"]]}},
+        ({"made_at": "0001-01-01T00:00:00+14:00"}, "does not say when"),
+        ({"made_at": "9999-12-31T23:59:59-14:00"}, "does not say when"),
+        ({"every": 10**400}, ""),
+        ({"answers": {"rows": [], "sessions": [None, 3, "x" * 500, ["a"], ""]}}, ""),
     ],
 )
-def test_no_value_in_a_file_costs_the_page_or_the_other_machines(tmp_path, part):
+def test_no_value_in_a_file_costs_the_page_or_the_other_machines(tmp_path, part, says):
     (tmp_path / "bad.json").write_text(json.dumps({"v": 1, "made_at": AS_OF, **part}))
     (tmp_path / "good.json").write_text(json.dumps({"v": 1, "made_at": AS_OF}))
     got = inboxes.read(tmp_path)
     assert [m["machine"] for m in got] == ["bad", "good"] and not got[1]["error"]
+    assert says in got[0]["error"] and bool(says) is bool(got[0]["error"])
     inboxes.notices(got)
     if "answers" in part:
         assert got[0]["answers"]["sessions"] == []
@@ -246,7 +247,8 @@ def test_every_word_of_a_file_is_sanitised_and_bounded():
     """Whatever field it is in: the file is input, and this page may be sent elsewhere."""
     long = f"{TOKEN} " + "word " * 1000
     ask = dict.fromkeys(
-        ("label", "status_since", "waiting_for", "model", "project", "cwd", "action"), long
+        ("label", "status_since", "waiting_for", "model", "project", "cwd", "action"),
+        long,
     )
     verdict = {"group": "needs_you", **dict.fromkeys(("why", "reason", "source", "said_at"), long)}  # fmt: skip
     verdict["asks"] = [{"text": long}] * 30
@@ -415,7 +417,9 @@ def test_of_two_files_with_one_session_the_newest_speaks(monkeypatch, tmp_path):
     def named(n):
         return {"marks": {"session:t1": {"item": ITEM[n], "rev": "r", "said": ""}}}
 
-    old = snap("a-old", rows=[row("t1", "Old?")], made=NOW - timedelta(days=3), **named(1))
+    old = snap(
+        "a-old", rows=[row("t1", "Old?")], made=NOW - timedelta(days=3), **named(1)
+    )
     new = snap("laptop", rows=[row("t1", "New?")], **named(2))
     data = drawn(monkeypatch, tmp_path, [], [old, new])
     (one,) = [n["data"] for n in data["data"]["nodes"] if n["type"] == "session"]
@@ -553,6 +557,10 @@ def test_a_question_in_a_synced_copy_is_counted_once(monkeypatch, tmp_path):
     answers = data["config"]["answers"]
     assert (answers["unread"], answers["asked"]) == (81, 81)
     assert (answers["rows"][0]["q"], answers["rows"][0]["machine"]) == ("question 95?", "mac")  # fmt: skip
+    # nor can a file take this machine's own questions off its page
+    claims = snap(questions=asked, answered_in=["q1", "q8"])
+    data = drawn(monkeypatch, tmp_path, [], [claims], questions=mine, cfg=FAR)
+    assert data["config"]["answers"]["unread"] == 80
     # one that sent no answers speaks for none: what is read of its copy stays
     data = drawn(monkeypatch, tmp_path, [], [snap()], questions=mine, cfg=FAR)
     assert data["config"]["answers"]["unread"] == 80
