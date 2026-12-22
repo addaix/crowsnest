@@ -198,7 +198,8 @@ def append_event(
 
     ``record`` is flat, whatever is written: ``cloudevents`` (default ``[event_log]
     cloudevents``, off) writes it in that envelope, which every reader here opens
-    (:mod:`crowsnest.cloudevent`, #180).
+    (:mod:`crowsnest.cloudevent`, #180). ``id`` and ``origin`` are the envelope's names
+    when it is read: a record has no such keys of its own.
     """
     from dol.atomic import LockedAppender
 

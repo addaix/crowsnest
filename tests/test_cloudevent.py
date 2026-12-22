@@ -39,7 +39,9 @@ def test_a_line_stays_flat_unless_the_config_says_otherwise(log, config):
     hook.append_event(FLAT, events_path=log)
     config.write_text("[event_log]\ncloudevents = false\n")
     hook.append_event(FLAT, events_path=log)
-    config.write_text("[event_log]\ncloudevents = 'yes'\n")  # unreadable: never costs the line
+    config.write_text(
+        "[event_log]\ncloudevents = 'yes'\n"
+    )  # unreadable: never costs the line
     hook.append_event(FLAT, events_path=log)
     assert lines(log) == [FLAT] * 3
     config.write_text("[event_log]\ncloudevents = true\n")
@@ -58,16 +60,24 @@ def test_every_reader_reads_both_forms_alike(log):
     second = {**FLAT, "session_id": "sid-2", "name": "parser"}
     hook.append_event(FLAT, events_path=log)
     hook.append_event(second, events_path=log, cloudevents=True)
-    flat, opened = eventlog.read(events_path=log, since="2026-01-01T00:00:00Z", events=["stop"])
-    assert set(opened) - set(flat) == {"origin"} and opened["origin"].startswith("/crowsnest/")
+    flat, opened = eventlog.read(
+        events_path=log, since="2026-01-01T00:00:00Z", events=["stop"]
+    )
+    assert set(opened) - set(flat) == {"origin"} and opened["origin"].startswith(
+        "/crowsnest/"
+    )
     assert {k: opened[k] for k in second} == second
     assert eventlog.line(opened) == eventlog.line(flat).replace("fixer", "parser")
-    assert [r["name"] for r in eventlog.read(events_path=log, sessions=["parser"])] == ["parser"]
+    assert [r["name"] for r in eventlog.read(events_path=log, sessions=["parser"])] == [
+        "parser"
+    ]
 
     tailed, _ = watch.tail_events(log, (0, 0))
     assert [watch.hook_event(r)["name"] for r in tailed] == ["fixer", "parser"]
 
-    names = lineage.names_by_session_id(events_path=log, lineage_path=log.with_name("none"))
+    names = lineage.names_by_session_id(
+        events_path=log, lineage_path=log.with_name("none")
+    )
     assert names == {"sid-1": "fixer", "sid-2": "parser"}
 
 
@@ -92,6 +102,31 @@ def test_a_line_that_is_no_envelope_or_an_odd_one_is_read_without_failing(log, l
     log.write_text(json.dumps(line) + "\n")
     (record,) = eventlog.read(events_path=log)
     assert eventlog.line(record) and record["id"]
+
+
+def test_a_flat_line_with_data_of_its_own_is_no_envelope():
+    line = {"event": "stop", "at": "x", "data": {"a": 1}}
+    assert unwrap(line) == line
+
+
+def test_the_envelopes_own_fields():
+    """A name with characters a URI may not hold is escaped: ``source`` is half of the key
+    logs are deduplicated on."""
+    from urllib.parse import urlsplit
+
+    event = wrap(
+        {"event": "stop", "at": "x", "name": "fixer"}, machine="Zo\u00e9's box #1"
+    )
+    assert event["source"] == "/crowsnest/Zo%C3%A9%27s%20box%20%231"
+    assert urlsplit(event["source"]).fragment == ""
+    assert event["subject"] == "fixer"
+    assert event["datacontenttype"] == "application/json"
+
+
+def test_the_table_can_be_asked_for(config):
+    from crowsnest.configget import SECTIONS
+
+    assert "event_log" in SECTIONS
 
 
 def test_a_record_with_no_session_has_no_subject():

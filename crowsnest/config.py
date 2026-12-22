@@ -1655,7 +1655,7 @@ def event_log_settings(*, path: str | Path | None = None) -> EventLogSettings:
     .. code-block:: toml
 
         [event_log]
-        cloudevents = true   # restart every running `crowsnest watch` before turning it on
+        cloudevents = true   # first restart every running `crowsnest watch`, and any program importing it
     """
     return _typed_table(path, EVENT_LOG_KEY, EventLogSettings)
 

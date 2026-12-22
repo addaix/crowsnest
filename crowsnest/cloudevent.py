@@ -10,7 +10,8 @@ so logs gathered from several machines are deduplicated on ``(source, id)``.
 **Readers take both.** :func:`unwrap` turns an envelope into the flat record everything here
 reads, and passes any other line through, so one file may hold both and every older line
 stays readable. The switch is off by default because a *running* reader of an older version
-(a ``crowsnest watch``) does not know the envelope: restart those first.
+(a ``crowsnest watch``, or a program that imports :mod:`crowsnest.watch`) does not know the
+envelope: restart those first.
 
 >>> flat = {'event': 'stop', 'at': '2026-02-01T10:00:00+00:00', 'session_id': 's1', 'detail': 'done'}
 >>> event = wrap(flat, id='e1', machine='m1')
@@ -29,6 +30,7 @@ import socket
 import uuid
 from collections.abc import Mapping
 from typing import Any
+from urllib.parse import quote
 
 __all__ = ["SPECVERSION", "unwrap", "wrap"]
 
@@ -50,7 +52,7 @@ def wrap(record: Mapping, *, id: str = "", machine: str = "") -> dict[str, Any]:
     event = {
         "specversion": SPECVERSION,
         "id": id or uuid.uuid4().hex,
-        "source": f"/crowsnest/{machine or _machine()}",
+        "source": f"/crowsnest/{quote(machine or _machine(), safe='')}",
         "type": f"{TYPE_PREFIX}{record.get('event') or 'unknown'}",
         "time": record.get("at"),
         "datacontenttype": "application/json",
