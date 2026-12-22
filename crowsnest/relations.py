@@ -44,6 +44,7 @@ reader                     what it reads, and what it yields
 :func:`from_events`        the event log: ``messaged`` and ``told`` (owner to session)
 :func:`from_spawns`        the ``spawn`` lines of live sessions: ``reports_to`` and
                            ``added_dir`` (#219)
+:func:`from_edits`         where a session edited and committed: ``changes`` (#387)
 =========================  =============================================================
 
 ``sources=`` is the seam: an ordered sequence of callables ``(rows) -> elements``, an
@@ -160,6 +161,10 @@ LINK_TYPES: dict[str, tuple[str, str]] = {
     "runs_on": ("the session runs on that machine", "read"),
     "works_in": ("the session's working directory is that folder", "read"),
     "added_dir": ("the session was given that folder too (--add-dir)", "read"),
+    "changes": (
+        "the session edited files or committed in that repository, not its folder's own",
+        "read",
+    ),
     "in_repo": ("the folder is a checkout of that repository", "read"),
     "mentions": ("the session's own words refer to it", "read"),
     "of_repo": ("the issue or pull request belongs to that repository", "read"),
@@ -837,16 +842,48 @@ def from_spawns(records: Iterable[Mapping]) -> Reader:
     return read
 
 
+def from_edits(changed: Mapping[str, Mapping[str, str]]) -> Reader:
+    """A reader over ``{session id: {repository url: last time}}``
+    (:func:`crowsnest.edits.changed_elsewhere`): the repositories a session changes besides
+    its folder's, as ``changes`` links.
+
+    A type of its own, not ``works_on``: a session that fixed one line elsewhere does not
+    "share a repository" with everyone there.
+
+    >>> read = from_edits({'a1': {'https://github.com/o/lib': '2026-01-01T10:00:00+00:00'}})
+    >>> [e['type'] for e in read([{'session_id': 'a1'}, {'session_id': 'b2'}])]
+    ['repo', 'changes']
+    """
+
+    def read(rows: Sequence[Mapping]) -> Iterator[Element]:
+        for row in rows:
+            for url, at in (changed.get(str(row.get("session_id") or "")) or {}).items():
+                kind, org, name, _ = github_ref(url)
+                if kind != "repo":
+                    continue
+                org, name = _text(org), _text(name)
+                repo = node("repo", f"{org}/{name}".lower(), name, url=_web(url), org=org)
+                yield repo
+                yield link(
+                    "changes", _session_id_of(row), repo["id"],
+                    confidence="recorded", by="transcripts", at=_text(at),
+                )  # fmt: skip
+
+    return read
+
+
 def dflt_sources(
     *,
     lineage: Mapping | None = None,
     events: Iterable[Mapping] | None = None,
     spawns: Iterable[Mapping] | None = None,
+    changed: Mapping[str, Mapping[str, str]] | None = None,
     owner: str = "you",
 ) -> list[Reader]:
     """The readers :func:`relations` runs when given none: the rows themselves, their
-    verdicts and references, and (when given) the spawn forest, the event log and the
-    ``spawn`` lines' records of where a session works and whom it reports to."""
+    verdicts and references, and (when given) the spawn forest, the event log, the
+    ``spawn`` lines' records of where a session works and whom it reports to, and the
+    repositories it ``changed`` besides its own."""
     readers: list[Reader] = [
         lambda rows: from_sessions(rows, owner=owner),
         from_verdicts,
@@ -858,6 +895,8 @@ def dflt_sources(
         readers.append(from_events(events))
     if spawns is not None:
         readers.append(from_spawns(spawns))
+    if changed:
+        readers.append(from_edits(changed))
     return readers
 
 
