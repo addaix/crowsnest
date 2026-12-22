@@ -68,10 +68,10 @@ body.hybrid[data-lens="map"] #brief,body.hybrid[data-lens="board"] #brief{displa
 body.exploring .formsbox{display:none}
 .picks{display:flex;gap:.35rem;overflow-x:auto;scrollbar-width:none;flex:1 1 auto;min-width:0}
 .picks::-webkit-scrollbar{display:none}
-.picks .pick{flex:none;border:1px solid var(--rule);background:var(--surface);border-radius:999px;padding:0 .85rem;min-height:2.75rem;
+.picks .pick{flex:none;border:1px solid var(--rule);background:var(--surface);border-radius:999px;padding:0 .85rem;min-height:2.75rem;min-width:2.75rem;
   font-size:.875rem;color:var(--ink-soft);white-space:nowrap;cursor:pointer}
 .picks .pick[aria-pressed="true"]{color:var(--ink);font-weight:600;border:1.5px solid var(--ink)}
-.tool{flex:none;display:inline-flex;align-items:center;gap:.35rem;border:1px solid var(--rule);background:var(--surface);border-radius:.5rem;
+.tool{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:2.75rem;gap:.35rem;border:1px solid var(--rule);background:var(--surface);border-radius:.5rem;
   padding:0 .8rem;min-height:2.75rem;font-size:.875rem;cursor:pointer}
 #view-note{margin:0;padding:0 .75rem .35rem;font-size:.875rem;color:var(--ink-soft)}
 .mapbox{position:relative;height:22.5rem;height:clamp(17.5rem,calc(100svh - 18.75rem),22.5rem);background:var(--sunk);
@@ -208,7 +208,7 @@ body[data-lens="inbox"] .boxes:not([hidden])~.sentence{display:none}
 .said time{font-family:var(--mono);font-size:.75rem;color:var(--ink-soft)}
 .facts{margin:.3rem 0;font-family:var(--mono);font-size:.75rem;color:var(--ink-soft);overflow-wrap:anywhere}
 .acts{display:flex;gap:.5rem;flex-wrap:wrap;margin:.6rem 0}
-.btn{display:inline-flex;align-items:center;min-height:2.75rem;padding:0 .9rem;border:1px solid var(--ink);border-radius:.5rem;background:var(--surface);
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:2.75rem;min-width:2.75rem;padding:0 .9rem;border:1px solid var(--ink);border-radius:.5rem;background:var(--surface);
   color:var(--ink);text-decoration:none;font-size:.875rem;cursor:pointer}
 .rel-sec h4,#layers-body h4{margin:.9rem 0 .2rem;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);font-weight:600}
 .rel-row{display:flex;align-items:center;gap:.5rem;width:100%;text-align:left;border:0;border-bottom:1px solid var(--rule-soft);background:none;min-height:2.75rem;padding:.2rem 0;cursor:pointer}
@@ -340,10 +340,17 @@ body .undo-toast-region{--undo-toast-bg:var(--ink);--undo-toast-fg:var(--ground)
 .pickbar{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:.35rem;padding:.4rem .75rem;overflow-x:auto;scrollbar-width:none}
 .pickbar::-webkit-scrollbar{display:none}
 .pick-count{flex:1 1 auto;font-size:.875rem;font-weight:600;white-space:nowrap}
-.pickbar .tool{min-width:2.75rem;justify-content:center;padding:0 .6rem}
+.pickbar .tool{padding:0 .6rem}
 .pickbar #pick-off{position:sticky;right:0;box-shadow:-.35rem 0 0 var(--surface)} /* the way out never leaves the screen, however long the bar */
 .pick-note{flex-basis:100%;margin:0;padding:0 .75rem .5rem;font-size:.875rem}
 @media (max-width:30rem){.pickbar.tight .pick-word{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}}
+@media (max-width:30rem){.pickbar.tight .tool{padding:0 .4rem}}
+@media (max-width:24rem){ /* no room to scroll in: Cancel would lie over More */
+.pickbar{flex-wrap:wrap;overflow:visible}
+.pickbar .pick-word{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+.pickbar #pick-off{margin-left:auto}
+}
+@media (max-width:32rem){.pickbar.asks{flex-wrap:wrap;overflow:visible}.pickbar.asks .pick-count{flex-basis:100%}.pickbar.asks #pick-off{margin-left:auto}} /* "Tick items first", on a line of its own */
 #pick-on{border-color:transparent;background:none;font-weight:600}
 dialog.zodal-sheet .zodal-sheet-hint{opacity:1}
 @media (min-width:60rem){.pickbar{padding-inline:max(.75rem,calc(50% - 25.25rem))}} /* over the list it acts on */
@@ -352,7 +359,7 @@ body.picking .under{flex-wrap:wrap;position:sticky;top:var(--pick-top,0px);z-ind
 .pickbar .tool[aria-disabled="true"]{opacity:.45;cursor:default}
 .unsent{margin:0 0 .6rem;padding:.5rem .7rem;border:1px solid var(--rule);border-radius:.5rem;color:var(--ink)}
 .unsent[hidden]{display:none}
-.linkish{border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;text-decoration:underline;cursor:pointer;min-height:1.5rem}
+.linkish{border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;text-decoration:underline;cursor:pointer;min-width:2.75rem;min-height:2.75rem;margin-block:-.75rem} /* the height of a thumb, in a line of text */
 .pick-row{display:flex;align-items:flex-start;gap:.5rem;cursor:pointer}
 .pick-row>input{flex:none;width:1.25rem;height:1.25rem;margin:1.25rem .25rem 0;accent-color:var(--ink)}
 .pick-row>.item{flex:1 1 auto;min-width:0;pointer-events:none}

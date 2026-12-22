@@ -1308,12 +1308,12 @@
       count.textContent = '';
       count.appendChild(document.createTextNode(n));
       count.appendChild(el('span', { class: 'pick-word', text: ' selected' }));
-      note('');
+      note(''); bar.classList.remove('asks');
       all.textContent = n === found.length ? 'None' : 'All';
       runs.forEach(function (b) { b.setAttribute('aria-disabled', String(!n)); });
     }
     function note(text) { var line = $('pick-note'); line.textContent = text; line.hidden = !text; }
-    function some() { var items = ticked(); if (!items.length) count.textContent = 'Tick items first'; return items; }
+    function some() { var items = ticked(); if (!items.length) count.textContent = 'Tick items first'; bar.classList.toggle('asks', !items.length); return items; }
     function after() { /* the list is drawn again: stay by it */
       var to = $('pick-on') || $('inbox').querySelector('h2');
       if (!to) return;
