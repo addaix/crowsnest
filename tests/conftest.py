@@ -72,6 +72,15 @@ def _no_reading_the_developers_memory(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_gate_folder_outside_the_tests(monkeypatch, tmp_path_factory):
+    """Where ``/tmp`` is held in memory a lander's gate gets a folder on disk (#717), and
+    empties it: in a test, never the machine's own."""
+    from crowsnest import gatehost
+
+    monkeypatch.setattr(gatehost, "ON_DISK", str(tmp_path_factory.getbasetemp()))
+
+
+@pytest.fixture(autouse=True)
 def _no_real_action_keys(monkeypatch, tmp_path):
     """Held actions' keys are secrets kept in the courier's own folder: every test keeps
     them in a folder of its own, never the machine's."""

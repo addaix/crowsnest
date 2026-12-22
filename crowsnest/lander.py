@@ -73,6 +73,7 @@ import os
 import re
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -112,6 +113,14 @@ BASE_TRUST_HOURS = 12.0
 #: (the base, the batch, each change alone, each run twice), so repeating it every tick
 #: while nothing changed spends a night of machine time to learn nothing.
 RED_RECHECK_HOURS = 2.0
+
+#: How many ticks in a row a gate's failure may be put down to the machine (a full disk,
+#: #717) before it is read as any other failure: a test that itself prints ``ENOSPC``, or a
+#: change that eats the memory, must not hold the queue for good.
+MACHINE_TRIES = 3
+
+#: How long after the last one such a failure still counts towards :data:`MACHINE_TRIES`.
+MACHINE_FAILURE_HOURS = 24
 
 #: The label that hands a change to the lander. A protocol between machines, so it is
 #: not configurable per machine.
@@ -785,10 +794,15 @@ _GATE_ATTRS = ("validator_fingerprint", "component_local", "made_for")
 
 
 def _around(
-    validate: Callable, *, before: Callable[[], None], after: Callable[[], None]
+    validate: Callable,
+    *,
+    before: Callable[[], None],
+    after: Callable[[], None],
+    judge: Callable[[object], None] | None = None,
 ) -> Callable:
     """``validate`` with ``before()`` called as each run starts and ``after()`` as it
-    ends (also when it raises), keeping the attributes mergeset reads (its fingerprint,
+    ends (also when it raises), and ``judge(outcome)`` on what it returns (it may raise,
+    and the outcome is then never seen by mergeset), keeping the attributes mergeset reads (its fingerprint,
     so cached results are still reused). Its ``narrow`` is kept too, and every narrowed
     check it returns is wrapped in turn: a shrink runs several of them back to back
     (#569 review 3)."""
@@ -797,7 +811,10 @@ def _around(
     def run(*args, **kwargs):
         before()
         try:
-            return validate(*args, **kwargs)
+            outcome = validate(*args, **kwargs)
+            if judge is not None:
+                judge(outcome)
+            return outcome
         finally:
             after()
 
@@ -806,11 +823,15 @@ def _around(
         if hasattr(validate, name):
             setattr(run, name, getattr(validate, name))
     narrow = getattr(validate, "narrow", None)
+
+    def around(check):
+        return _around(check, before=before, after=after, judge=judge)
+
     if callable(narrow):
 
         def narrowed(*args, **kwargs):
             check = narrow(*args, **kwargs)
-            return check if check is None else _around(check, before=before, after=after)
+            return check if check is None else around(check)
 
         functools.update_wrapper(narrowed, narrow)
         run.narrow = narrowed  # type: ignore[attr-defined]
@@ -820,11 +841,75 @@ def _around(
 
         def rerunning(*args, **kwargs):
             check = rerun(*args, **kwargs)
-            return check if check is None else _around(check, before=before, after=after)
+            return check if check is None else around(check)
 
         functools.update_wrapper(rerunning, rerun)
         run.rerun = rerunning  # type: ignore[attr-defined]
     return run
+
+
+def _machine_failures(folder: Path, *, now: datetime) -> int:
+    """How many ticks in a row the machine has failed the gate, ``0`` once the last is
+    older than :data:`MACHINE_FAILURE_HOURS`: it is then another matter."""
+    kept = _read_state(folder).get("machine_failures")
+    kept = kept if isinstance(kept, dict) else {}
+    at = _parse(kept.get("at"))
+    if at is None or now - at > timedelta(hours=MACHINE_FAILURE_HOURS):
+        return 0
+    return int(kept.get("count") or 0)
+
+
+def _on_this_machine(
+    validate: Callable,
+    *,
+    repo: str,
+    settings: LanderSettings,
+    folder: Path,
+    now: datetime,
+    remember: bool = True,
+    stopped: Callable[[], bool] = bool,
+) -> Callable:
+    """``validate`` told apart from the machine it runs on (#717): each run gets a
+    temporary folder on disk (:func:`crowsnest.gatehost.dflt_tmpdir`, or ``tmpdir``), and
+    a failure that is the machine's is no verdict: it raises :class:`GateDeferred`, so
+    neither the default branch nor a change is blamed, up to :data:`MACHINE_TRIES` ticks in
+    a row (state ``machine_failures``, not written when ``remember`` is false; each tick
+    counts once). A run the tick itself ``stopped()`` says nothing of either."""
+    from crowsnest.gatehost import dflt_tmpdir, gate_tmpdir, machine_failure
+
+    own = not settings.tmpdir
+    tmpdir = dflt_tmpdir(repo) if own else os.path.expanduser(settings.tmpdir)
+    counted: list[bool] = []  # this tick's failure is in the state
+    running: list = []
+
+    def begin() -> None:
+        room = gate_tmpdir(tmpdir, empty=own)
+        room.__enter__()
+        running.append(room)
+
+    def end() -> None:
+        running.pop().__exit__(None, None, None)
+
+    def judge(outcome) -> None:
+        why = "" if stopped() else machine_failure(outcome)
+        if not why:
+            return
+        if not counted:
+            # read here, not once a tick: a verdict in between has cleared it
+            before = _machine_failures(folder, now=now)
+            if before >= MACHINE_TRIES:
+                return
+            if remember:
+                _update_state(
+                    folder, machine_failures={"count": before + 1, "at": _iso(now)}
+                )
+                counted.append(True)
+        raise GateDeferred(
+            f"the gate failed for the machine it runs on, not for the code: {why}",
+            f"the machine ({why})",
+        )
+
+    return _around(validate, before=begin, after=end, judge=judge)
 
 
 def _watched(validate: Callable, progress: _Progress) -> Callable:
@@ -1141,10 +1226,11 @@ def _paced(
     load: Callable[[], float],
     started: float,
     clock: Callable[[], float] = time.monotonic,
+    room: Callable[[], str] = str,
 ) -> Callable:
     """``validate``, refusing to start a run (:class:`GateDeferred`) once the tick has
-    spent :func:`tick_budget_s` since ``started``, or while the load is above
-    ``max_load`` (0: off). Checked before *every* run, not only when the tick starts: a
+    spent :func:`tick_budget_s` since ``started``, while the load is above
+    ``max_load`` (0: off), or while ``room()`` says the disk is too full (#717). Checked before *every* run, not only when the tick starts: a
     tick gates up to ``max_evaluations`` sets, each up to ``timeout_minutes``, and on a
     loaded machine one ran for hours while the load rose past 100. A run already
     started is never stopped here (its own timeout bounds it), so a tick ends within
@@ -1168,6 +1254,11 @@ def _paced(
                     f"{settings.max_load:.0f}); the batch is gated again next tick",
                     f"the machine's load to fall under {settings.max_load:.0f}",
                 )
+        full = room()
+        if full:
+            raise GateDeferred(
+                f"{full}; the batch is gated again next tick", "room on the disk"
+            )
 
     return _around(validate, before=before, after=lambda: None)
 
@@ -1716,6 +1807,19 @@ def _names(files: Sequence[str], limit: int = 4) -> str:
     return shown + (f" and {len(files) - limit} more" if len(files) > limit else "")
 
 
+def _machine_note(outcome) -> str:
+    """What to add to a failure that reads as the machine's and was believed after
+    :data:`MACHINE_TRIES` ticks: this head's result is kept, so only a new one is run."""
+    from crowsnest.gatehost import machine_failure
+
+    why = machine_failure(outcome)
+    return why and (
+        f" (the log reads as a failure of the machine it ran on, {why}, but gate runs "
+        f"here have ended that way {MACHINE_TRIES + 1} times in a row; if the code is not "
+        "the cause, a new commit has it run again)"
+    )
+
+
 def _failure_of(analysis, conflict) -> str:
     """``: <failing tests>`` from the log row that failed ``conflict``, or ``''``."""
     log = getattr(analysis, "log", None)
@@ -1727,11 +1831,51 @@ def _failure_of(analysis, conflict) -> str:
             and not outcome.ok
         ):
             tests = list(outcome.failing_tests or outcome.failing_files or ())[:5]
-            if tests:
-                return ": " + ", ".join(f"`{t}`" for t in tests)
-            line = failure_line(outcome.stdout_tail or "")
-            return f": `{line}`" if line else ""
+            line = without_folders(failure_line(outcome.stdout_tail or ""))
+            said = ", ".join(f"`{without_folders(t)}`" for t in tests) or (
+                f"`{line}`" if line else ""
+            )
+            return (f": {said}" if said else "") + _machine_note(outcome)
     return ""
+
+
+#: What :func:`without_folders` looks at: the URLs, ``git@`` addresses, web routes and
+#: closing tags it leaves alone, then a quoted absolute path (spaces and all) and any
+#: other of two parts or more, a compiler's ``-I/...`` and one reached by ``../`` among
+#: them. Another relative path is neither.
+_LOCAL_PATH = re.compile(
+    r"(?P<kept>(?<![\w+.-])(?!file:)[A-Za-z][\w+.-]*://[^\s'\"`<>]*|\bgit@[\w.-]+:[^\s'\"`]*"
+    r"|\b(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS) /\S*|</\w+>)"
+    r"|(?<=['\"`])(?:file://)?(?:…|~|[A-Za-z]:|\\)?[/\\][^'\"`\n]*[/\\][^'\"`\n]*(?=['\"`])"
+    r"|(?:(?:file://|(?<![\w/\\.~-])|(?<=\s-[ILF]))(?:…|~|[A-Za-z]:|\\)?/"
+    r"|(?<![\w/.])(?:\.\./)+|(?<!\w)(?:[A-Za-z]:|\\)\\)"
+    r"[^\s/\\'\"`:(),]+(?:[/\\][^\s/\\'\"`:(),]+)+[/\\]?"
+)
+
+
+def without_folders(text: str, *, home: str | Path | None = None) -> str:
+    """``text`` with each absolute path cut to its last part: a gate's own words are
+    quoted on the pull request, and must not name this machine's folders there. ``home``
+    (default: this user's) is known, so a path under it is told whatever it holds.
+
+    >>> without_folders("Error: Cannot find module '/srv/me/worktree/src/a.js'")
+    "Error: Cannot find module '…/a.js'"
+    >>> without_folders("src/a.ts(3,1): see https://example.com/a/b and tests/x/y.py")
+    'src/a.ts(3,1): see https://example.com/a/b and tests/x/y.py'
+    """
+    home = str(home if home is not None else Path.home())
+    text = str(text)
+    if len(home) > 1:
+        text = re.sub(re.escape(home) + r"(?=[/\\])", "…", text)
+
+    def cut(found: re.Match) -> str:
+        if found["kept"]:
+            # a dev server's address for a file outside its project holds the whole path
+            route, served, path = found[0].partition("/@fs/")
+            return route + served + "…/" + path.split("/")[-1] if served else found[0]
+        return "…/" + re.split(r"[/\\]", found[0].rstrip("/\\"))[-1]
+
+    return _LOCAL_PATH.sub(cut, text)
 
 
 def failure_line(tail: str) -> str:
@@ -2727,6 +2871,23 @@ def _tick_locked(
         return finish(
             "waiting", f"the machine's load to fall under {settings.max_load:.0f}"
         )
+    worktree = os.path.expanduser(settings.worktree) or str(folder / "worktree")
+
+    def room() -> str:
+        from crowsnest.gatehost import dflt_tmpdir, room_problem
+
+        tmp = os.path.expanduser(settings.tmpdir) or dflt_tmpdir(repo)
+        return room_problem(
+            [worktree, tmp or tempfile.gettempdir()], min_free_gb=settings.min_free_gb
+        )
+
+    if not settings.tmpdir:
+        from crowsnest.gatehost import clear_leftovers, dflt_tmpdir
+
+        clear_leftovers(dflt_tmpdir(repo))  # before room is asked for: it may be why not
+    full = room()
+    if full:
+        return finish("waiting", "room on the disk", note=full)
 
     git(checkout, "fetch", "--quiet", "origin")
     base_sha = git(checkout, "rev-parse", f"origin/{default}")
@@ -2760,14 +2921,13 @@ def _tick_locked(
             id=c.id, head=c.head, base=f"origin/{c.base}", source="pr", meta=meta
         )
 
-    worktree = os.path.expanduser(settings.worktree) or str(folder / "worktree")
     if not os.path.exists(worktree):
         persistent_worktree(checkout, base_sha, worktree)
     if analyze is None:
         from mergeset import analyze
 
     def paced(gate: Callable) -> Callable:
-        gate = _paced(gate, settings=settings, load=load, started=started)
+        gate = _paced(gate, settings=settings, load=load, started=started, room=room)
         if deadline is None:
             return gate
         # no run starts past the deadline, each has its own limit, and a run the
@@ -2775,7 +2935,21 @@ def _tick_locked(
 
         return _around(gate, before=deadline.run_began, after=deadline.run_ended)
 
-    gate = validate or _default_validate(settings)
+    def here(gate: Callable) -> Callable:
+        return _on_this_machine(
+            gate,
+            repo=repo,
+            settings=settings,
+            folder=folder,
+            now=now,
+            remember=not dry_run,
+            stopped=lambda: deadline is not None and deadline.overran.is_set(),
+        )
+
+    # What the state forgets once the gate gives a verdict (a dry run changes no count).
+    verdict = {} if dry_run else {"machine_failures": None}
+
+    gate = here(validate or _default_validate(settings))
     # The landing step's recheck of a rebased tree is not paced: by then the analysis
     # has usually spent the budget, and a refused recheck would land nothing.
     unpaced = _watched(gate, progress) if progress else gate
@@ -2828,7 +3002,7 @@ def _tick_locked(
         ]
         # A failing candidate proves nothing here, so a flake costs only a missed fix:
         # no reruns, which would double the cost of every candidate that fails.
-        once = paced(validate or _default_validate(replace(settings, retries=0)))
+        once = paced(here(validate or _default_validate(replace(settings, retries=0))))
         if progress:
             once = _watched(once, progress)
         mend = None
@@ -2860,7 +3034,7 @@ def _tick_locked(
                 "at": _iso(now),
                 "why": str(analysis.pre_existing)[:300],
             }
-            _update_state(folder, base_red_for=base_sha, gated={}, red=red)
+            _update_state(folder, base_red_for=base_sha, gated={}, red=red, **verdict)
             run.update(outcome="base-red")
             _append_run(folder, run)
             return finish(
@@ -2875,6 +3049,7 @@ def _tick_locked(
     else:
         plans = [p for p in analysis.merge_plan() if p.get("verified")]
         if not plans:
+            _update_state(folder, **verdict)
             if not check_base:
                 _update_state(folder, gated={})  # the next tick checks the base first
             result["held"] += [
@@ -2889,6 +3064,8 @@ def _tick_locked(
             )
         plan = plans[0]
 
+    if state.get("machine_failures"):
+        _update_state(folder, **verdict)
     if dry_run:
         run.update(
             outcome="dry-run",
@@ -3179,7 +3356,7 @@ def _land(
             send_back(forge, by_id[odd], why, tell=tell, repo=repo)
         )
     refused = {
-        i: f"the forge refused to merge it: {_forge_words(message)}"
+        i: f"the forge refused to merge it: {without_folders(_forge_words(message))}"
         for i, message in outcome["refused"].items()
     }
     # a merge the forge keeps not answering must not hold the queue behind it for good
@@ -3193,7 +3370,7 @@ def _land(
         count = (so_far if isinstance(so_far, int) else 0) + counted_now
         if count >= MERGE_TICKS and not _reads_merged(forge, change_id):
             words, status = _forge_said(message)
-            said = f"; it said: {words}" if status else ""
+            said = f"; it said: {without_folders(words)}" if status else ""
             refused[change_id] = (
                 f"the forge did not merge it in {count} ticks of the lander{said}. "
                 "Look at the pull request, then hand it off again."
