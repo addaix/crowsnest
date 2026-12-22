@@ -507,3 +507,95 @@ def test_replace_refuses_the_same_name_in_another_home():
     standing.add("lookout", "d", every="2h", replace=True, scheduler=sched)  # unpinned
     (job,) = sched.jobs.values()
     assert job["task"]["argv"][-1] == "--text=d"
+
+
+def _program(folder, name="crowsnest"):
+    folder.mkdir(parents=True)
+    import os
+
+    path = folder / (f"{name}.exe" if os.name == "nt" else name)
+    path.write_text("#!/bin/sh\n", encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def test_a_job_runs_a_program_that_stays(tmp_path, monkeypatch):
+    """#373: a watch added from a worktree's environment died with the worktree."""
+    import os
+    from pathlib import Path
+
+    monkeypatch.setattr(standing, "_temporary_folders", lambda: {str(tmp_path / "tmp")})
+    in_tmp = _program(tmp_path / "tmp" / "bin")
+    in_tree = _program(tmp_path / "worktrees" / "a" / "bin")
+    in_venv = _program(tmp_path / "repo" / ".venv" / "bin")
+    (tmp_path / "repo" / ".venv" / "pyvenv.cfg").write_text("", encoding="utf-8")
+    steady = _program(tmp_path / "local" / "bin")
+
+    def pick(*programs):
+        path = os.pathsep.join(str(p.parent) for p in programs)
+        return standing.lasting_program(path=path)
+
+    assert Path(pick(in_tmp, in_tree, in_venv, steady)) == steady
+    assert Path(pick(in_tree, in_venv)) == in_tree  # nothing better: said, not refused
+    assert standing.lasting_program(path=str(tmp_path)) == "crowsnest"
+    for program, why in (
+        (in_tmp, "temporary"),
+        (in_tree, "worktree"),
+        (in_venv, "virtual environment"),
+    ):
+        (note,) = standing.job_notes(str(program), FakeScheduler())
+        assert why in note and str(program) in note
+    assert standing.job_notes(str(steady), FakeScheduler()) == []
+    monkeypatch.chdir(in_tree.parent.parent)
+    assert (
+        Path(pick(Path("bin/crowsnest"), steady)) == steady
+    )  # relative: still a worktree
+
+
+@pytest.mark.skipif("os.name == 'nt'", reason="links need a right there")
+def test_a_link_lasts_as_long_as_what_it_names(tmp_path, monkeypatch):
+    monkeypatch.setattr(standing, "_temporary_folders", lambda: {str(tmp_path / "tmp")})
+    links = tmp_path / "local" / "bin"
+    links.mkdir(parents=True)
+    tool = _program(tmp_path / "tools" / "crowsnest" / "bin")  # as uv installs a tool
+    (tool.parent.parent / "pyvenv.cfg").write_text("", encoding="utf-8")
+    (links / "crowsnest").symlink_to(tool)
+    assert standing.why_it_may_move(str(links / "crowsnest")) == ""
+    (links / "other").symlink_to(_program(tmp_path / "worktrees" / "a" / "bin"))
+    assert standing.why_it_may_move(str(links / "other")) == "a git worktree"
+
+
+def test_a_job_that_runs_another_crowsnest_than_this_one_says_so(tmp_path, monkeypatch):
+    monkeypatch.setattr(standing, "_temporary_folders", lambda: {str(tmp_path / "tmp")})
+    old, mine = _program(tmp_path / "old"), _program(tmp_path / "mine")
+    (note,) = standing.job_notes(str(old), FakeScheduler(), running=str(mine))
+    assert str(old) in note and f"running ({mine})" in note
+    assert standing.job_notes(str(mine), FakeScheduler(), running=str(mine)) == []
+    monkeypatch.setattr(standing.sys, "argv", [str(mine), "standing"])
+    assert standing.running_program() == str(mine)
+    monkeypatch.setattr(standing.sys, "argv", ["pytest"])
+    assert standing.running_program() == ""
+
+
+def test_the_real_whenthen_says_when_nobody_would_hear(tmp_path, monkeypatch):
+    whenthen = pytest.importorskip("whenthen")
+    if not hasattr(whenthen.tools, "on_failure"):
+        pytest.skip("this whenthen cannot report failures")
+    monkeypatch.setenv("WHENTHEN_DATA_DIR", str(tmp_path))
+    (note,) = standing.job_notes("crowsnest", whenthen)
+    assert "on-failure" in note
+
+
+def test_adding_a_watch_says_when_nobody_would_hear_of_its_failures():
+    class Telling(FakeScheduler):
+        told = False
+
+        def on_failure(self):
+            return {"set": self.told}
+
+    sched = Telling()
+    out = standing.add("cn", "scan", every="2h", scheduler=sched)
+    assert ["on-failure" in w for w in out["warnings"]] == [True]
+    sched.told = True
+    out = standing.add("cn", "scan", every="2h", replace=True, scheduler=sched)
+    assert out["warnings"] == []

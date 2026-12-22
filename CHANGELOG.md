@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.416] - 2026-12-22
+
+- lander: a timed-out call's helpers get the rest of the grace ([#744](https://github.com/addaix/crowsnest/pull/744))
+
 ## [0.0.415] - 2026-12-22
 
 - Small review leftovers: which node is Claude Code, links for odd names, the changelog's gap ([#746](https://github.com/addaix/crowsnest/pull/746))
