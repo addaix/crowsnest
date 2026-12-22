@@ -756,9 +756,26 @@ def is_app_data(path: str | Path, *, home: str | Path | None = None) -> bool:
     return False
 
 
-#: What git says of a folder that is in no checkout: outside any repository, or inside a
-#: git dir or a bare repository.
-_NO_CHECKOUT = ("not a git repository", "must be run in a work tree")
+#: What git says of a folder that is in no checkout: outside any repository, inside a git
+#: dir or a bare repository, or beside a ``.git`` file that is none.
+_NO_CHECKOUT = (
+    "not a git repository",
+    "must be run in a work tree",
+    "invalid gitfile format",
+)
+
+
+#: What git says of a checkout another user owns, which it then reads nothing of.
+_ANOTHERS = "dubious ownership"
+
+
+class _Checkouts(dict):
+    """:func:`_checkouts`' answer, and beside it the checkouts git refused to read because
+    another user owns them: ``{root: what git said}``."""
+
+    def __init__(self):
+        super().__init__()
+        self.refused: dict[str, RuntimeError] = {}
 
 
 def _checkouts(dirs: Iterable[str]) -> dict[str, set[str]]:
@@ -769,8 +786,10 @@ def _checkouts(dirs: Iterable[str]) -> dict[str, set[str]]:
     A path in another app's data (:func:`is_app_data`) is skipped untouched, and so is a
     folder that is gone or cannot be entered. Any other failure (a timeout on a busy
     machine) raises, which keeps the session: a checkout left out is work nobody looked at.
+    One git refuses because another user owns it is in ``refused`` instead, for the caller
+    to say whether the session worked there.
     """
-    found: dict[str, set[str]] = {}
+    found = _Checkouts()
     seen: set[Path] = set()
     for d in dirs:
         if is_app_data(d):
@@ -787,6 +806,12 @@ def _checkouts(dirs: Iterable[str]) -> dict[str, set[str]]:
             ).splitlines()[:2]
         except RuntimeError as exc:
             if any(said in str(exc) for said in _NO_CHECKOUT):
+                continue
+            if _ANOTHERS in str(exc):
+                root = next(
+                    (p for p in (here, *here.parents) if (p / ".git").exists()), here
+                )
+                found.refused[str(root)] = exc
                 continue
             raise
         except (FileNotFoundError, NotADirectoryError, PermissionError):
@@ -914,7 +939,10 @@ def unlanded(
             return on_default_branch(repo, rev, targets=listed[repo])
 
     reasons: list[str] = []
-    for common, touched in sorted(_checkouts(dirs).items()):
+    checkouts = _checkouts(dirs)
+    for root, said in checkouts.refused.items():
+        raise RuntimeError(f"{root} cannot be read") from said
+    for common, touched in sorted(checkouts.items()):
         repo = Path(common)
         name = repo.parent.name if repo.name == ".git" else repo.name
         others = [w for w in _worktrees(repo) if w not in touched and Path(w).is_dir()]
@@ -1176,7 +1204,9 @@ def _not_its_ledger(session: LiveSession, ctx: ReapContext) -> str | None:
     A ledger is one file per name, and two homes may each hold a session of that name:
     one's "done" then read as the other's. Kept when another live session of the name
     is about (:attr:`ReapContext.live`), or when the ledger's own ``sessions`` list ends
-    with another session. A ledger that lists none is taken as this session's."""
+    with another session, unless that one is gone and this one was started (resumed)
+    after it was first seen: the list names each session once, where it first came. A
+    ledger that lists none is taken as this session's."""
     from crowsnest.ledger import ledger_path, read_ledger, session_entries
 
     path = ledger_path(session.label, ledger_dir=ctx.ledger_dir)
@@ -1185,8 +1215,12 @@ def _not_its_ledger(session: LiveSession, ctx: ReapContext) -> str | None:
         entries = session_entries(page["fields"]["sessions"])
     except (OSError, ValueError, KeyError):
         return None  # triage read it a moment ago: the verdict stands on what it read
-    if entries and entries[-1]["id"] != session.session_id:
-        return "its ledger's last session is another one of its name"
+    last = entries[-1] if entries else None
+    if last and not session.session_id.startswith(last["id"]):
+        gone = not any(live.startswith(last["id"]) for _, live in ctx.live)
+        first_seen = _epoch(last["first_seen"])
+        if not (gone and first_seen and session.started_at > first_seen):
+            return "its ledger's last session is another one of its name"
     if not any(page["fields"].values()):
         return None  # no ledger here: the verdict came from elsewhere
     for label, session_id in sorted(ctx.live):
@@ -1440,6 +1474,9 @@ def _nothing_unlanded(
         return "it touched no git checkout, so whether its work landed cannot be told"
     at_stage(f"reading its transcript ({len(checkouts)} checkouts)")
     work = ownwork.own_work(_transcripts(transcript))
+    for root, said in getattr(checkouts, "refused", {}).items():
+        if work.worked_in(root):
+            raise said  # nobody can say what is in it: kept
     since = min(filter(None, (_first_stamp(transcript), session.started_at)), default=0.0)
     asks_landed = ctx.is_landed
 
@@ -2819,8 +2856,10 @@ def _since_claim(
             reported += 1
     if not made:
         return "its claim was not made by its own turn (`crowsnest archivable`)"
-    if launched > reported or armed_tasks(transcript, since=began):
+    if launched > reported:
         return "a background job it started may still be running"
+    if armed_tasks(transcript, since=began):
+        return "a background job or watch it started is still on (stop it, or let it end)"
     return None
 
 

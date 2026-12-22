@@ -65,6 +65,10 @@ class Told:
         self.tmp_path, self.cwd, self.records, self.now = tmp_path, cwd, [], time.time()
         self._add(0, type="user", message={"role": "user", "content": "do it"})
 
+    @staticmethod
+    def prs(slug, branch):
+        return []
+
     def _add(self, at, **record):
         stamp = datetime.fromtimestamp(self.now + at, timezone.utc).isoformat()
         self.records.append({"timestamp": stamp, "cwd": str(self.cwd), **record})
@@ -103,7 +107,7 @@ class Told:
         """Why its unlanded work keeps it; ``None`` when the reaper may close it."""
         ctx = guard.ReapContext(
             settings=GuardSettings(),
-            prs=lambda slug, branch: [],
+            prs=self.prs,
             touched_cache=self.tmp_path / "touched",
         )
         return guard.check_nothing_unlanded(self.session(), ctx)
@@ -167,6 +171,24 @@ def test_a_checkout_reached_by_a_relative_path_is_looked_at(tmp_path, repo, told
         "for f in *.py; do ./fix.sh $f; done",
         "./gen &> a.py",
         "sleep 1; terraform fmt",
+        # a `>` just before a closing quote opens no redirect
+        'echo "a >" && python3 gen.py && echo " b"',
+        "echo 'Old >' ; npm run fmt ; echo ' New'",
+        "env X=1 ./gen.sh",
+        "env -u KEY terraform fmt",
+        "case $1 in fmt) ./gen.sh;; esac",
+        "awk -i inplace '{print 2}' a.py",
+        "sed 'w a.py' b.txt",
+        "sed -n 's/1/2/w a.py' b.txt",
+        "xxd -r -p dump.hex a.py",
+        "curl -#O localhost/a.py",
+        "gh gist clone 12",
+        "gh issue develop 3 --checkout",
+        "timeout 60 ./gen.sh",
+        "s=$(./gen.sh)",
+        "(./gen.sh)",
+        'gh pr comment 3 --body "first\nsecond" && ./gen.sh',
+        "bash <<'EOF'\n./gen.sh\nEOF",
     ],
 )
 def test_a_file_changed_while_an_unknown_command_ran_is_its_own(repo, told, command):
@@ -186,6 +208,16 @@ def test_a_file_changed_while_an_unknown_command_ran_is_its_own(repo, told, comm
         "curl -s localhost:8000/health",
         "echo waiting",
         "# only a comment",
+        'for i in 1 2; do s=$(gh pr view 3 -q .state); [ "$s" = MERGED ] && break; sleep 30; done',
+        "i=0; while [ $i -lt 9 ]; do i=$((i+1)); sleep 30; done",
+        "x=1",
+        "timeout 600 gh pr checks 3 --watch",
+        "ssh host uptime",
+        "docker ps",
+        "tmux capture-pane -p -t x",
+        "gh issue create -t x --body-file - <<'EOF'\nWhat it says today:\n./gen writes it\nEOF",
+        'gh pr comment 3 --body "first line\nsecond line"',
+        "rg -n 'a => b' docs",
     ],
 )
 def test_a_file_someone_else_changed_while_it_looked_or_waited_is_not(
@@ -213,6 +245,46 @@ def test_a_script_after_its_landed_edit_is_not_an_edit_tool(repo, told):
     told.sh("./fmt.sh", at=60, took=10)
     _written_at(repo / "a.py", "a = 2\nb = 7\n", told.now + 65)
     assert "a.py" in told.why()
+
+
+def test_a_chmod_of_a_file_someone_edited_is_no_write(repo, told):
+    _written_at(repo / "a.py", "a = 2\n", told.now - 5 * HOUR)
+    (repo / "a.py").chmod(0o600)
+    told.sh("python3 report.py")
+    assert told.why() is None
+
+
+@pytest.mark.parametrize("wrap", ["{}", "cat > /tmp/README.md <<'EOF'\n{}\nEOF"])
+def test_many_folders_on_many_lines_cost_no_more_than_a_moment(repo, told, wrap):
+    """Each ``cd x && ...`` may have failed, which doubled the folders line by line."""
+    lines = "\n".join(f"cd pkg{i} && make" for i in range(200))
+    told.sh(wrap.format(lines))
+    began = time.process_time()
+    assert told.why() is None
+    assert time.process_time() - began < 10
+
+
+def test_folders_past_all_counting_keep_the_session(tmp_path, monkeypatch):
+    monkeypatch.setattr(ownwork, "MAX_FOLDERS", 10)
+    for i in range(12):
+        (tmp_path / f"p{i}").mkdir()
+    line = "\n".join(f"cd {tmp_path}/p{i} && ls" for i in range(12))
+    with pytest.raises(RuntimeError, match="folders"):
+        ownwork.Command(line, str(tmp_path), 1.0).part_cwds()
+
+
+def test_a_cd_in_a_heredoc_s_text_moves_no_later_line(repo, told):
+    (repo / "r.txt").write_text("hi\n")
+    told.sh("cat > /tmp/x.md <<'EOF'\ncd docs\nEOF\necho hi > r.txt")
+    assert "r.txt" in told.why()
+
+
+def test_a_line_of_verbs_is_read_in_a_moment():
+    began = time.process_time()
+    for line in ("dd " * 16_000, "dd if=a " * 16_000, "if " * 16_000, "$(" * 16_000):
+        ownwork.writes(line), ownwork.may_write(line)
+    assert time.process_time() - began < 5
+    assert ownwork.writes("dd if=/dev/zero of=a.py count=1")
 
 
 # When -----------------------------------------------------------------------------------
@@ -255,6 +327,34 @@ def test_commits_another_session_left_on_main_do_not(repo, told):
     assert told.why() is None
 
 
+@pytest.mark.parametrize("deleted", [False, True])
+def test_commits_on_main_landed_from_a_branch_do_not(repo, told, monkeypatch, deleted):
+    """Committed on main by mistake, moved to a branch, squash-merged from there."""
+    (repo / "b.py").write_text("b\n")
+    _git("add", "b.py", cwd=repo)
+    _git("commit", "-qm", "b", cwd=repo)
+    tip = _git("rev-parse", "HEAD", cwd=repo).strip()
+    _git("switch", "-qc", "feat", cwd=repo)
+    if deleted:
+        _git("switch", "-qc", "next", "origin/main", cwd=repo)
+        _git("branch", "-qD", "feat", cwd=repo)
+    told.sh("git add b.py && git commit -qm b").sh("git switch -c feat", at=30)
+    merged = {"state": "MERGED", "headRefOid": tip, "baseRefName": "main"}
+    told.prs = lambda slug, branch: [merged] if branch == "feat" else []
+    assert told.why() is None
+    told.prs = lambda slug, branch: []
+    assert "main" in told.why() or "feat" in told.why()
+
+
+def test_a_commit_just_after_its_own_command_returned_is_another_s(repo, told):
+    (repo / "b.py").write_text("b\n")
+    _git("add", "b.py", cwd=repo)
+    _git("commit", "-qm", "b", cwd=repo)
+    _git("switch", "-qc", "other", "origin/main", cwd=repo)
+    told.sh("git commit --dry-run", at=-30)
+    assert told.why() is None
+
+
 # What cannot be told --------------------------------------------------------------------
 
 
@@ -271,6 +371,52 @@ def test_a_checkout_git_could_not_be_asked_about_is_not_left_out(
     monkeypatch.setattr(guard, "_git", fails)
     with pytest.raises(type(failed)):
         guard._checkouts([str(repo)])
+
+
+@pytest.mark.parametrize("command, kept", [("ls {}", False), ("cd {} && make", True)])
+def test_a_checkout_git_refuses_as_another_user_s_counts_where_it_worked(
+    tmp_path, repo, told, monkeypatch, command, kept
+):
+    other, real = _checkout(tmp_path, "other"), guard._git
+
+    def refuses(args, *, cwd):
+        if str(cwd).startswith(str(other)):
+            raise RuntimeError(f"git in {cwd}: fatal: detected dubious ownership")
+        return real(args, cwd=cwd)
+
+    monkeypatch.setattr(guard, "_git", refuses)
+    told.sh(command.format(other))
+    if kept:
+        with pytest.raises(RuntimeError, match="dubious"):
+            told.why()
+    else:
+        assert told.why() is None
+
+
+def test_a_git_file_that_is_none_is_no_checkout(tmp_path, git_env):
+    (tmp_path / "x").mkdir()
+    (tmp_path / "x" / ".git").write_text("")
+    assert guard._checkouts([str(tmp_path / "x")]) == {}
+
+
+def test_another_app_s_data_is_never_looked_at(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    data = tmp_path / "Library" / "Containers" / "com.x"
+    data.mkdir(parents=True)
+    seen = []
+    for name in ("lstat", "stat"):
+        real = getattr(os, name)
+        monkeypatch.setattr(
+            os, name, lambda p, *a, _r=real, **k: (seen.append(str(p)), _r(p, *a, **k))[1]
+        )
+    ownwork._is_dir.cache_clear()
+    told = ownwork.OwnWork(
+        commands=(ownwork.Command(f"cd {data} && ls {data}/Data", str(tmp_path), 1.0),)
+    )
+    guard._reached_dirs(told)
+    assert not [p for p in seen if "Containers" in p]
 
 
 def test_a_folder_in_no_checkout_is_left_out(repo):
@@ -338,8 +484,14 @@ def test_an_all_clear_whose_ledger_ends_with_another_session_is_not_its(told, tm
     entry = "sid-2@main as w · first seen 2026-01-01T00:00Z"
     update_ledger("w", ledger_dir=folder, state="done, merged", sessions=[entry])
     ctx = guard.ReapContext(settings=GuardSettings(), ledger_dir=folder)
-    assert "another one of its name" in guard._not_its_ledger(told.session(), ctx)
     assert guard._not_its_ledger(told.session(session_id="sid-2"), ctx) is None
+    # the other came first and is gone, and this one was resumed since: its own words
+    assert guard._not_its_ledger(told.session(), ctx) is None
+    # it was here all along while the other came, said it was done, and went
+    was_here = told.session(started_at=1.0)
+    assert "another one of its name" in guard._not_its_ledger(was_here, ctx)
+    ctx.live = frozenset({("other", "sid-2")})
+    assert "another one of its name" in guard._not_its_ledger(told.session(), ctx)
 
 
 def test_harmless_and_unknown_commands():
