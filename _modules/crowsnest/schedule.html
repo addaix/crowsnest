@@ -238,370 +238,372 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="34"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.standing</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
 </span><span data-line="35">    <span class="n">crowsnest_args</span><span class="p">,</span>
 </span><span data-line="36">    <span class="n">dflt_scheduler</span><span class="p">,</span>
-</span><span data-line="37">    <span class="n">job_rows</span><span class="p">,</span>
-</span><span data-line="38">    <span class="n">last_ok</span><span class="p">,</span>
-</span><span data-line="39">    <span class="n">period_of</span><span class="p">,</span>
-</span><span data-line="40">    <span class="n">slug</span><span class="p">,</span>
-</span><span data-line="41"><span class="p">)</span>
-</span><span data-line="42">
-</span><span data-line="43"><span class="c1">#: The prefix of the whenthen jobs :func:`add` names.</span>
-</span><span data-line="44"><span class="n">PREFIX</span> <span class="o">=</span> <span class="s2">"schedule-"</span>
-</span><span data-line="45">
-</span><span data-line="46"><span class="c1">#: How long a run's command may take: spawn waits for the session to register.</span>
-</span><span data-line="47"><span class="n">TIMEOUT</span> <span class="o">=</span> <span class="s2">"15m"</span>
-</span><span data-line="48">
-</span><span data-line="49"><span class="c1">#: How long a scheduled spawn waits for its session to register: a cold start from</span>
-</span><span data-line="50"><span class="c1">#: launchd (a new tmux server, MCP servers) takes longer than an interactive one.</span>
-</span><span data-line="51"><span class="n">SCHEDULED_WAIT</span> <span class="o">=</span> <span class="mf">180.0</span>
-</span><span data-line="52">
-</span><span data-line="53"><span class="c1">#: Open runs of one schedule past which no new run starts, idle ones included.</span>
-</span><span data-line="54"><span class="n">MAX_LIVE</span> <span class="o">=</span> <span class="mi">2</span>
-</span><span data-line="55">
-</span><span data-line="56"><span class="c1">#: The exit of a run that started nothing: non-zero, so whenthen records it as failed.</span>
-</span><span data-line="57"><span class="n">EX_SKIPPED</span> <span class="o">=</span> <span class="mi">79</span>
-</span><span data-line="58">
-</span><span data-line="59"><span class="c1">#: Session statuses that are not "finished and waiting for its next instruction".</span>
-</span><span data-line="60"><span class="n">_AT_WORK</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"busy"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">,</span> <span class="s2">"waiting"</span><span class="p">})</span>
-</span><span data-line="61">
-</span><span data-line="62"><span class="n">_STAMP</span> <span class="o">=</span> <span class="s2">"%Y%m</span><span class="si">%d</span><span class="s2">-%H%M"</span>
-</span><span data-line="63"><span class="n">_RUN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-\d</span><span class="si">{8}</span><span class="s2">-\d</span><span class="si">{4}</span><span class="s2">$"</span><span class="p">)</span>
-</span><span data-line="64">
-</span><span data-line="65"><span class="n">_SCHEDULERS</span> <span class="o">=</span> <span class="s2">"scheduled sessions"</span>
-</span><span data-line="66">
+</span><span data-line="37">    <span class="n">job_notes</span><span class="p">,</span>
+</span><span data-line="38">    <span class="n">job_rows</span><span class="p">,</span>
+</span><span data-line="39">    <span class="n">last_ok</span><span class="p">,</span>
+</span><span data-line="40">    <span class="n">period_of</span><span class="p">,</span>
+</span><span data-line="41">    <span class="n">slug</span><span class="p">,</span>
+</span><span data-line="42"><span class="p">)</span>
+</span><span data-line="43">
+</span><span data-line="44"><span class="c1">#: The prefix of the whenthen jobs :func:`add` names.</span>
+</span><span data-line="45"><span class="n">PREFIX</span> <span class="o">=</span> <span class="s2">"schedule-"</span>
+</span><span data-line="46">
+</span><span data-line="47"><span class="c1">#: How long a run's command may take: spawn waits for the session to register.</span>
+</span><span data-line="48"><span class="n">TIMEOUT</span> <span class="o">=</span> <span class="s2">"15m"</span>
+</span><span data-line="49">
+</span><span data-line="50"><span class="c1">#: How long a scheduled spawn waits for its session to register: a cold start from</span>
+</span><span data-line="51"><span class="c1">#: launchd (a new tmux server, MCP servers) takes longer than an interactive one.</span>
+</span><span data-line="52"><span class="n">SCHEDULED_WAIT</span> <span class="o">=</span> <span class="mf">180.0</span>
+</span><span data-line="53">
+</span><span data-line="54"><span class="c1">#: Open runs of one schedule past which no new run starts, idle ones included.</span>
+</span><span data-line="55"><span class="n">MAX_LIVE</span> <span class="o">=</span> <span class="mi">2</span>
+</span><span data-line="56">
+</span><span data-line="57"><span class="c1">#: The exit of a run that started nothing: non-zero, so whenthen records it as failed.</span>
+</span><span data-line="58"><span class="n">EX_SKIPPED</span> <span class="o">=</span> <span class="mi">79</span>
+</span><span data-line="59">
+</span><span data-line="60"><span class="c1">#: Session statuses that are not "finished and waiting for its next instruction".</span>
+</span><span data-line="61"><span class="n">_AT_WORK</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"busy"</span><span class="p">,</span> <span class="s2">"shell"</span><span class="p">,</span> <span class="s2">"waiting"</span><span class="p">})</span>
+</span><span data-line="62">
+</span><span data-line="63"><span class="n">_STAMP</span> <span class="o">=</span> <span class="s2">"%Y%m</span><span class="si">%d</span><span class="s2">-%H%M"</span>
+</span><span data-line="64"><span class="n">_RUN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-\d</span><span class="si">{8}</span><span class="s2">-\d</span><span class="si">{4}</span><span class="s2">$"</span><span class="p">)</span>
+</span><span data-line="65">
+</span><span data-line="66"><span class="n">_SCHEDULERS</span> <span class="o">=</span> <span class="s2">"scheduled sessions"</span>
 </span><span data-line="67">
+</span><span data-line="68">
 <div class="viewcode-block" id="run_name">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.schedule.html#crowsnest.schedule.run_name">[docs]</a>
-</span><span data-line="68"><span class="k">def</span><span class="w"> </span><span class="nf">run_name</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="69"><span class="w">    </span><span class="sd">"""The name of one run of schedule ``name``, stamped with the local time.</span>
-</span><span data-line="70">
-</span><span data-line="71"><span class="sd">    &gt;&gt;&gt; run_name('weekly-review', now=datetime(2026, 12, 7, 9, 0))</span>
-</span><span data-line="72"><span class="sd">    'weekly-review-20261207-0900'</span>
-</span><span data-line="73"><span class="sd">    """</span>
-</span><span data-line="74">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="p">(</span><span class="n">now</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">astimezone</span><span class="p">())</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="n">_STAMP</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span></div>
+</span><span data-line="69"><span class="k">def</span><span class="w"> </span><span class="nf">run_name</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="70"><span class="w">    </span><span class="sd">"""The name of one run of schedule ``name``, stamped with the local time.</span>
+</span><span data-line="71">
+</span><span data-line="72"><span class="sd">    &gt;&gt;&gt; run_name('weekly-review', now=datetime(2026, 12, 7, 9, 0))</span>
+</span><span data-line="73"><span class="sd">    'weekly-review-20261207-0900'</span>
+</span><span data-line="74"><span class="sd">    """</span>
+</span><span data-line="75">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="p">(</span><span class="n">now</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">astimezone</span><span class="p">())</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="n">_STAMP</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span></div>
 
-</span><span data-line="75">
 </span><span data-line="76">
+</span><span data-line="77">
 <div class="viewcode-block" id="is_run_of">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.schedule.html#crowsnest.schedule.is_run_of">[docs]</a>
-</span><span data-line="77"><span class="k">def</span><span class="w"> </span><span class="nf">is_run_of</span><span class="p">(</span><span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="78"><span class="w">    </span><span class="sd">"""Whether a session label is a run of schedule ``name`` (or the bare name itself).</span>
-</span><span data-line="79">
-</span><span data-line="80"><span class="sd">    &gt;&gt;&gt; is_run_of('weekly-review-20261207-0900', 'weekly-review')</span>
-</span><span data-line="81"><span class="sd">    True</span>
-</span><span data-line="82"><span class="sd">    &gt;&gt;&gt; is_run_of('weekly-review', 'weekly-review')</span>
-</span><span data-line="83"><span class="sd">    True</span>
-</span><span data-line="84"><span class="sd">    &gt;&gt;&gt; is_run_of('weekly-review-notes', 'weekly-review')</span>
-</span><span data-line="85"><span class="sd">    False</span>
-</span><span data-line="86"><span class="sd">    &gt;&gt;&gt; is_run_of('weekly-20261207-0900', 'weekly-review')</span>
-</span><span data-line="87"><span class="sd">    False</span>
-</span><span data-line="88"><span class="sd">    """</span>
-</span><span data-line="89">    <span class="k">if</span> <span class="n">label</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
-</span><span data-line="90">        <span class="k">return</span> <span class="kc">True</span>
-</span><span data-line="91">    <span class="k">return</span> <span class="n">label</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_RUN</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">label</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="p">:]))</span></div>
+</span><span data-line="78"><span class="k">def</span><span class="w"> </span><span class="nf">is_run_of</span><span class="p">(</span><span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="79"><span class="w">    </span><span class="sd">"""Whether a session label is a run of schedule ``name`` (or the bare name itself).</span>
+</span><span data-line="80">
+</span><span data-line="81"><span class="sd">    &gt;&gt;&gt; is_run_of('weekly-review-20261207-0900', 'weekly-review')</span>
+</span><span data-line="82"><span class="sd">    True</span>
+</span><span data-line="83"><span class="sd">    &gt;&gt;&gt; is_run_of('weekly-review', 'weekly-review')</span>
+</span><span data-line="84"><span class="sd">    True</span>
+</span><span data-line="85"><span class="sd">    &gt;&gt;&gt; is_run_of('weekly-review-notes', 'weekly-review')</span>
+</span><span data-line="86"><span class="sd">    False</span>
+</span><span data-line="87"><span class="sd">    &gt;&gt;&gt; is_run_of('weekly-20261207-0900', 'weekly-review')</span>
+</span><span data-line="88"><span class="sd">    False</span>
+</span><span data-line="89"><span class="sd">    """</span>
+</span><span data-line="90">    <span class="k">if</span> <span class="n">label</span> <span class="o">==</span> <span class="n">name</span><span class="p">:</span>
+</span><span data-line="91">        <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="92">    <span class="k">return</span> <span class="n">label</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_RUN</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">label</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="p">:]))</span></div>
 
-</span><span data-line="92">
 </span><span data-line="93">
-</span><span data-line="94"><span class="k">def</span><span class="w"> </span><span class="nf">_field</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="95">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-</span><span data-line="96">        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="97">    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="98">
+</span><span data-line="94">
+</span><span data-line="95"><span class="k">def</span><span class="w"> </span><span class="nf">_field</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="96">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+</span><span data-line="97">        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="98">    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">session</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
 </span><span data-line="99">
+</span><span data-line="100">
 <div class="viewcode-block" id="open_runs">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.schedule.html#crowsnest.schedule.open_runs">[docs]</a>
-</span><span data-line="100"><span class="k">def</span><span class="w"> </span><span class="nf">open_runs</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sessions</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="101"><span class="w">    </span><span class="sd">"""The live sessions that are runs of ``name``: ``[{label, status}]``."""</span>
-</span><span data-line="102">    <span class="k">return</span> <span class="p">[</span>
-</span><span data-line="103">        <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="n">_field</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">),</span> <span class="s2">"status"</span><span class="p">:</span> <span class="n">_field</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">)}</span>
-</span><span data-line="104">        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sessions</span>
-</span><span data-line="105">        <span class="k">if</span> <span class="n">is_run_of</span><span class="p">(</span><span class="n">_field</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">),</span> <span class="n">name</span><span class="p">)</span>
-</span><span data-line="106">    <span class="p">]</span></div>
+</span><span data-line="101"><span class="k">def</span><span class="w"> </span><span class="nf">open_runs</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sessions</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="102"><span class="w">    </span><span class="sd">"""The live sessions that are runs of ``name``: ``[{label, status}]``."""</span>
+</span><span data-line="103">    <span class="k">return</span> <span class="p">[</span>
+</span><span data-line="104">        <span class="p">{</span><span class="s2">"label"</span><span class="p">:</span> <span class="n">_field</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">),</span> <span class="s2">"status"</span><span class="p">:</span> <span class="n">_field</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">)}</span>
+</span><span data-line="105">        <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sessions</span>
+</span><span data-line="106">        <span class="k">if</span> <span class="n">is_run_of</span><span class="p">(</span><span class="n">_field</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">),</span> <span class="n">name</span><span class="p">)</span>
+</span><span data-line="107">    <span class="p">]</span></div>
 
-</span><span data-line="107">
 </span><span data-line="108">
+</span><span data-line="109">
 <div class="viewcode-block" id="blocked">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.schedule.html#crowsnest.schedule.blocked">[docs]</a>
-</span><span data-line="109"><span class="k">def</span><span class="w"> </span><span class="nf">blocked</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sessions</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">max_live</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">MAX_LIVE</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="110"><span class="w">    </span><span class="sd">"""Why no new run of ``name`` should start now, or ``None``.</span>
-</span><span data-line="111">
-</span><span data-line="112"><span class="sd">    &gt;&gt;&gt; s = lambda label, status: {'label': label, 'status': status}</span>
-</span><span data-line="113"><span class="sd">    &gt;&gt;&gt; blocked('w', [s('w-20261130-0900', 'idle')]) is None</span>
-</span><span data-line="114"><span class="sd">    True</span>
-</span><span data-line="115"><span class="sd">    &gt;&gt;&gt; blocked('w', [s('w-20261130-0900', 'waiting')])</span>
-</span><span data-line="116"><span class="sd">    'w-20261130-0900, an earlier run of w, is still waiting'</span>
-</span><span data-line="117"><span class="sd">    &gt;&gt;&gt; blocked('w', [s('w-20261123-0900', 'idle'), s('w-20261130-0900', 'idle')])</span>
-</span><span data-line="118"><span class="sd">    '2 runs of w are still open (w-20261123-0900, w-20261130-0900); close the finished ones'</span>
-</span><span data-line="119"><span class="sd">    """</span>
-</span><span data-line="120">    <span class="n">runs</span> <span class="o">=</span> <span class="n">open_runs</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">sessions</span><span class="p">)</span>
-</span><span data-line="121">    <span class="k">for</span> <span class="n">run</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">:</span>
-</span><span data-line="122">        <span class="k">if</span> <span class="n">run</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_AT_WORK</span><span class="p">:</span>
-</span><span data-line="123">            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">run</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="si">}</span><span class="s2">, an earlier run of </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">, is still </span><span class="si">{</span><span class="n">run</span><span class="p">[</span><span class="s1">'status'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="124">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">runs</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">max_live</span><span class="p">:</span>
-</span><span data-line="125">        <span class="n">labels</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">)</span>
-</span><span data-line="126">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">runs</span><span class="p">)</span><span class="si">}</span><span class="s2"> runs of </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> are still open (</span><span class="si">{</span><span class="n">labels</span><span class="si">}</span><span class="s2">); close the finished ones"</span>
-</span><span data-line="127">    <span class="k">return</span> <span class="kc">None</span></div>
+</span><span data-line="110"><span class="k">def</span><span class="w"> </span><span class="nf">blocked</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sessions</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">max_live</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">MAX_LIVE</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="111"><span class="w">    </span><span class="sd">"""Why no new run of ``name`` should start now, or ``None``.</span>
+</span><span data-line="112">
+</span><span data-line="113"><span class="sd">    &gt;&gt;&gt; s = lambda label, status: {'label': label, 'status': status}</span>
+</span><span data-line="114"><span class="sd">    &gt;&gt;&gt; blocked('w', [s('w-20261130-0900', 'idle')]) is None</span>
+</span><span data-line="115"><span class="sd">    True</span>
+</span><span data-line="116"><span class="sd">    &gt;&gt;&gt; blocked('w', [s('w-20261130-0900', 'waiting')])</span>
+</span><span data-line="117"><span class="sd">    'w-20261130-0900, an earlier run of w, is still waiting'</span>
+</span><span data-line="118"><span class="sd">    &gt;&gt;&gt; blocked('w', [s('w-20261123-0900', 'idle'), s('w-20261130-0900', 'idle')])</span>
+</span><span data-line="119"><span class="sd">    '2 runs of w are still open (w-20261123-0900, w-20261130-0900); close the finished ones'</span>
+</span><span data-line="120"><span class="sd">    """</span>
+</span><span data-line="121">    <span class="n">runs</span> <span class="o">=</span> <span class="n">open_runs</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">sessions</span><span class="p">)</span>
+</span><span data-line="122">    <span class="k">for</span> <span class="n">run</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">:</span>
+</span><span data-line="123">        <span class="k">if</span> <span class="n">run</span><span class="p">[</span><span class="s2">"status"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">_AT_WORK</span><span class="p">:</span>
+</span><span data-line="124">            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">run</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="si">}</span><span class="s2">, an earlier run of </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">, is still </span><span class="si">{</span><span class="n">run</span><span class="p">[</span><span class="s1">'status'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="125">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">runs</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">max_live</span><span class="p">:</span>
+</span><span data-line="126">        <span class="n">labels</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"label"</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">runs</span><span class="p">)</span>
+</span><span data-line="127">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">runs</span><span class="p">)</span><span class="si">}</span><span class="s2"> runs of </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> are still open (</span><span class="si">{</span><span class="n">labels</span><span class="si">}</span><span class="s2">); close the finished ones"</span>
+</span><span data-line="128">    <span class="k">return</span> <span class="kc">None</span></div>
 
-</span><span data-line="128">
 </span><span data-line="129">
+</span><span data-line="130">
 <div class="viewcode-block" id="job_name">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.schedule.html#crowsnest.schedule.job_name">[docs]</a>
-</span><span data-line="130"><span class="k">def</span><span class="w"> </span><span class="nf">job_name</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="131"><span class="w">    </span><span class="sd">"""The whenthen job of schedule ``name``; an existing job name is kept as it is.</span>
-</span><span data-line="132">
-</span><span data-line="133"><span class="sd">    &gt;&gt;&gt; job_name('Weekly Review')</span>
-</span><span data-line="134"><span class="sd">    'schedule-weekly-review'</span>
-</span><span data-line="135"><span class="sd">    &gt;&gt;&gt; job_name('schedule-weekly-review')</span>
-</span><span data-line="136"><span class="sd">    'schedule-weekly-review'</span>
-</span><span data-line="137"><span class="sd">    """</span>
-</span><span data-line="138">    <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">PREFIX</span><span class="p">):</span>
-</span><span data-line="139">        <span class="k">return</span> <span class="n">name</span>
-</span><span data-line="140">    <span class="n">key</span> <span class="o">=</span> <span class="n">slug</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="141">    <span class="k">if</span> <span class="ow">not</span> <span class="n">key</span><span class="p">:</span>
-</span><span data-line="142">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cannot make a job name from </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="143">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">PREFIX</span> <span class="o">+</span> <span class="n">key</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">80</span><span class="p">:</span>
-</span><span data-line="144">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is too long to name a schedule"</span><span class="p">)</span>
-</span><span data-line="145">    <span class="k">return</span> <span class="n">PREFIX</span> <span class="o">+</span> <span class="n">key</span></div>
+</span><span data-line="131"><span class="k">def</span><span class="w"> </span><span class="nf">job_name</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="132"><span class="w">    </span><span class="sd">"""The whenthen job of schedule ``name``; an existing job name is kept as it is.</span>
+</span><span data-line="133">
+</span><span data-line="134"><span class="sd">    &gt;&gt;&gt; job_name('Weekly Review')</span>
+</span><span data-line="135"><span class="sd">    'schedule-weekly-review'</span>
+</span><span data-line="136"><span class="sd">    &gt;&gt;&gt; job_name('schedule-weekly-review')</span>
+</span><span data-line="137"><span class="sd">    'schedule-weekly-review'</span>
+</span><span data-line="138"><span class="sd">    """</span>
+</span><span data-line="139">    <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">PREFIX</span><span class="p">):</span>
+</span><span data-line="140">        <span class="k">return</span> <span class="n">name</span>
+</span><span data-line="141">    <span class="n">key</span> <span class="o">=</span> <span class="n">slug</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="142">    <span class="k">if</span> <span class="ow">not</span> <span class="n">key</span><span class="p">:</span>
+</span><span data-line="143">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cannot make a job name from </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="144">    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">PREFIX</span> <span class="o">+</span> <span class="n">key</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">80</span><span class="p">:</span>
+</span><span data-line="145">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is too long to name a schedule"</span><span class="p">)</span>
+</span><span data-line="146">    <span class="k">return</span> <span class="n">PREFIX</span> <span class="o">+</span> <span class="n">key</span></div>
 
-</span><span data-line="146">
 </span><span data-line="147">
+</span><span data-line="148">
 <div class="viewcode-block" id="check_name">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.schedule.html#crowsnest.schedule.check_name">[docs]</a>
-</span><span data-line="148"><span class="k">def</span><span class="w"> </span><span class="nf">check_name</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="149"><span class="w">    </span><span class="sd">"""``name`` if a run name built from it can be a session name and read back.</span>
-</span><span data-line="150">
-</span><span data-line="151"><span class="sd">    &gt;&gt;&gt; check_name('weekly-review')</span>
-</span><span data-line="152"><span class="sd">    'weekly-review'</span>
-</span><span data-line="153"><span class="sd">    """</span>
-</span><span data-line="154">    <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="n">name</span> <span class="o">!=</span> <span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
-</span><span data-line="155">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> cannot name a schedule"</span><span class="p">)</span>
-</span><span data-line="156">    <span class="k">if</span> <span class="n">_RUN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
-</span><span data-line="157">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> already ends like a run's stamp; pick another name"</span><span class="p">)</span>
-</span><span data-line="158">    <span class="k">return</span> <span class="n">name</span></div>
+</span><span data-line="149"><span class="k">def</span><span class="w"> </span><span class="nf">check_name</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="150"><span class="w">    </span><span class="sd">"""``name`` if a run name built from it can be a session name and read back.</span>
+</span><span data-line="151">
+</span><span data-line="152"><span class="sd">    &gt;&gt;&gt; check_name('weekly-review')</span>
+</span><span data-line="153"><span class="sd">    'weekly-review'</span>
+</span><span data-line="154"><span class="sd">    """</span>
+</span><span data-line="155">    <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="n">name</span> <span class="o">!=</span> <span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">):</span>
+</span><span data-line="156">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> cannot name a schedule"</span><span class="p">)</span>
+</span><span data-line="157">    <span class="k">if</span> <span class="n">_RUN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+</span><span data-line="158">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> already ends like a run's stamp; pick another name"</span><span class="p">)</span>
+</span><span data-line="159">    <span class="k">return</span> <span class="n">name</span></div>
 
-</span><span data-line="159">
 </span><span data-line="160">
+</span><span data-line="161">
 <div class="viewcode-block" id="spawn_argv">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.schedule.html#crowsnest.schedule.spawn_argv">[docs]</a>
-</span><span data-line="161"><span class="k">def</span><span class="w"> </span><span class="nf">spawn_argv</span><span class="p">(</span>
-</span><span data-line="162">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="163">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="164">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="165">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="166">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="167">    <span class="n">permission_mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="168">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="169">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="170">    <span class="n">add_dirs</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="171">    <span class="n">max_live</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
-</span><span data-line="172">    <span class="n">for_app</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="173">    <span class="n">owner_asked</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="174">    <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"crowsnest"</span><span class="p">,</span>
-</span><span data-line="175"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="176"><span class="w">    </span><span class="sd">"""The command one run executes. Values are joined to their flags. ``max_live`` (0:</span>
-</span><span data-line="177"><span class="sd">    :data:`MAX_LIVE`) is how many runs may be open at once (#375).</span>
-</span><span data-line="178">
-</span><span data-line="179"><span class="sd">    &gt;&gt;&gt; spawn_argv('weekly-review', cwd='/w', prompt='-review', home='/h',</span>
-</span><span data-line="180"><span class="sd">    ...            permission_mode='')  # doctest: +NORMALIZE_WHITESPACE</span>
-</span><span data-line="181"><span class="sd">    ['crowsnest', 'spawn', 'weekly-review', '--scheduled', '--cwd=/w', '--home=/h',</span>
-</span><span data-line="182"><span class="sd">     '--permission-mode=', '--prompt=-review']</span>
-</span><span data-line="183"><span class="sd">    """</span>
-</span><span data-line="184">    <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="n">binary</span><span class="p">,</span> <span class="s2">"spawn"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"--scheduled"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"--cwd=</span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
-</span><span data-line="185">    <span class="k">if</span> <span class="n">home</span><span class="p">:</span>
-</span><span data-line="186">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--home=</span><span class="si">{</span><span class="n">home</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="187">    <span class="k">if</span> <span class="n">permission_mode</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="188">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--permission-mode=</span><span class="si">{</span><span class="n">permission_mode</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="189">    <span class="k">if</span> <span class="n">model</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="190">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--model=</span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="191">    <span class="k">if</span> <span class="n">effort</span><span class="p">:</span>
-</span><span data-line="192">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--effort=</span><span class="si">{</span><span class="n">effort</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="193">    <span class="k">if</span> <span class="n">add_dirs</span><span class="p">:</span>
-</span><span data-line="194">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--add-dirs=</span><span class="si">{</span><span class="n">add_dirs</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="195">    <span class="k">if</span> <span class="n">max_live</span><span class="p">:</span>
-</span><span data-line="196">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--max-live=</span><span class="si">{</span><span class="n">max_live</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="197">    <span class="k">if</span> <span class="n">for_app</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span data-line="198">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--for-app=</span><span class="si">{</span><span class="n">for_app</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="199">    <span class="k">if</span> <span class="n">owner_asked</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span data-line="200">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--owner-asked=</span><span class="si">{</span><span class="n">owner_asked</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="201">    <span class="k">return</span> <span class="p">[</span><span class="o">*</span><span class="n">argv</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"--prompt=</span><span class="si">{</span><span class="n">prompt</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span></div>
+</span><span data-line="162"><span class="k">def</span><span class="w"> </span><span class="nf">spawn_argv</span><span class="p">(</span>
+</span><span data-line="163">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="164">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="165">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="166">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="167">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="168">    <span class="n">permission_mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="169">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="170">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="171">    <span class="n">add_dirs</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="172">    <span class="n">max_live</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+</span><span data-line="173">    <span class="n">for_app</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="174">    <span class="n">owner_asked</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="175">    <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"crowsnest"</span><span class="p">,</span>
+</span><span data-line="176"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="177"><span class="w">    </span><span class="sd">"""The command one run executes. Values are joined to their flags. ``max_live`` (0:</span>
+</span><span data-line="178"><span class="sd">    :data:`MAX_LIVE`) is how many runs may be open at once (#375).</span>
+</span><span data-line="179">
+</span><span data-line="180"><span class="sd">    &gt;&gt;&gt; spawn_argv('weekly-review', cwd='/w', prompt='-review', home='/h',</span>
+</span><span data-line="181"><span class="sd">    ...            permission_mode='')  # doctest: +NORMALIZE_WHITESPACE</span>
+</span><span data-line="182"><span class="sd">    ['crowsnest', 'spawn', 'weekly-review', '--scheduled', '--cwd=/w', '--home=/h',</span>
+</span><span data-line="183"><span class="sd">     '--permission-mode=', '--prompt=-review']</span>
+</span><span data-line="184"><span class="sd">    """</span>
+</span><span data-line="185">    <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="n">binary</span><span class="p">,</span> <span class="s2">"spawn"</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"--scheduled"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"--cwd=</span><span class="si">{</span><span class="n">cwd</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
+</span><span data-line="186">    <span class="k">if</span> <span class="n">home</span><span class="p">:</span>
+</span><span data-line="187">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--home=</span><span class="si">{</span><span class="n">home</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="188">    <span class="k">if</span> <span class="n">permission_mode</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="189">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--permission-mode=</span><span class="si">{</span><span class="n">permission_mode</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="190">    <span class="k">if</span> <span class="n">model</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="191">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--model=</span><span class="si">{</span><span class="n">model</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="192">    <span class="k">if</span> <span class="n">effort</span><span class="p">:</span>
+</span><span data-line="193">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--effort=</span><span class="si">{</span><span class="n">effort</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="194">    <span class="k">if</span> <span class="n">add_dirs</span><span class="p">:</span>
+</span><span data-line="195">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--add-dirs=</span><span class="si">{</span><span class="n">add_dirs</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="196">    <span class="k">if</span> <span class="n">max_live</span><span class="p">:</span>
+</span><span data-line="197">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--max-live=</span><span class="si">{</span><span class="n">max_live</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="198">    <span class="k">if</span> <span class="n">for_app</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="199">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--for-app=</span><span class="si">{</span><span class="n">for_app</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="200">    <span class="k">if</span> <span class="n">owner_asked</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="201">        <span class="n">argv</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--owner-asked=</span><span class="si">{</span><span class="n">owner_asked</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="202">    <span class="k">return</span> <span class="p">[</span><span class="o">*</span><span class="n">argv</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"--prompt=</span><span class="si">{</span><span class="n">prompt</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span></div>
 
-</span><span data-line="202">
 </span><span data-line="203">
-</span><span data-line="204"><span class="k">def</span><span class="w"> </span><span class="nf">_value</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">flag</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="205"><span class="w">    </span><span class="sd">"""The value of ``--flag=value`` (or ``--flag value``) in ``args``, else ``None``."""</span>
-</span><span data-line="206">    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">arg</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
-</span><span data-line="207">        <span class="k">if</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">flag</span> <span class="o">+</span> <span class="s2">"="</span><span class="p">):</span>
-</span><span data-line="208">            <span class="k">return</span> <span class="n">arg</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">flag</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
-</span><span data-line="209">        <span class="k">if</span> <span class="n">arg</span> <span class="o">==</span> <span class="n">flag</span> <span class="ow">and</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
-</span><span data-line="210">            <span class="k">return</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
-</span><span data-line="211">    <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="212">
+</span><span data-line="204">
+</span><span data-line="205"><span class="k">def</span><span class="w"> </span><span class="nf">_value</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">flag</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="206"><span class="w">    </span><span class="sd">"""The value of ``--flag=value`` (or ``--flag value``) in ``args``, else ``None``."""</span>
+</span><span data-line="207">    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">arg</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
+</span><span data-line="208">        <span class="k">if</span> <span class="n">arg</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">flag</span> <span class="o">+</span> <span class="s2">"="</span><span class="p">):</span>
+</span><span data-line="209">            <span class="k">return</span> <span class="n">arg</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">flag</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
+</span><span data-line="210">        <span class="k">if</span> <span class="n">arg</span> <span class="o">==</span> <span class="n">flag</span> <span class="ow">and</span> <span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">):</span>
+</span><span data-line="211">            <span class="k">return</span> <span class="n">args</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span>
+</span><span data-line="212">    <span class="k">return</span> <span class="kc">None</span>
 </span><span data-line="213">
+</span><span data-line="214">
 <div class="viewcode-block" id="target_of">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.schedule.html#crowsnest.schedule.target_of">[docs]</a>
-</span><span data-line="214"><span class="k">def</span><span class="w"> </span><span class="nf">target_of</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="215"><span class="w">    </span><span class="sd">"""The schedule a ``crowsnest spawn NAME --scheduled`` command line runs, else ``None``.</span>
-</span><span data-line="216">
-</span><span data-line="217"><span class="sd">    &gt;&gt;&gt; target_of(['/bin/crowsnest', 'spawn', 'w', '--scheduled', '--cwd=/x'])</span>
-</span><span data-line="218"><span class="sd">    'w'</span>
-</span><span data-line="219"><span class="sd">    &gt;&gt;&gt; target_of(['/bin/crowsnest', 'spawn', 'w', '--cwd=/x']) is None</span>
-</span><span data-line="220"><span class="sd">    True</span>
-</span><span data-line="221"><span class="sd">    """</span>
-</span><span data-line="222">    <span class="n">args</span> <span class="o">=</span> <span class="n">crowsnest_args</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
-</span><span data-line="223">    <span class="k">if</span> <span class="ow">not</span> <span class="n">args</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"spawn"</span> <span class="ow">or</span> <span class="s2">"--scheduled"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
-</span><span data-line="224">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="225">    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="k">else</span> <span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span></div>
+</span><span data-line="215"><span class="k">def</span><span class="w"> </span><span class="nf">target_of</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="216"><span class="w">    </span><span class="sd">"""The schedule a ``crowsnest spawn NAME --scheduled`` command line runs, else ``None``.</span>
+</span><span data-line="217">
+</span><span data-line="218"><span class="sd">    &gt;&gt;&gt; target_of(['/bin/crowsnest', 'spawn', 'w', '--scheduled', '--cwd=/x'])</span>
+</span><span data-line="219"><span class="sd">    'w'</span>
+</span><span data-line="220"><span class="sd">    &gt;&gt;&gt; target_of(['/bin/crowsnest', 'spawn', 'w', '--cwd=/x']) is None</span>
+</span><span data-line="221"><span class="sd">    True</span>
+</span><span data-line="222"><span class="sd">    """</span>
+</span><span data-line="223">    <span class="n">args</span> <span class="o">=</span> <span class="n">crowsnest_args</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+</span><span data-line="224">    <span class="k">if</span> <span class="ow">not</span> <span class="n">args</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"spawn"</span> <span class="ow">or</span> <span class="s2">"--scheduled"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">args</span><span class="p">:</span>
+</span><span data-line="225">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="226">    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"-"</span><span class="p">)</span> <span class="k">else</span> <span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span></div>
 
-</span><span data-line="226">
 </span><span data-line="227">
+</span><span data-line="228">
 <div class="viewcode-block" id="add">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.schedule.html#crowsnest.schedule.add">[docs]</a>
-</span><span data-line="228"><span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span>
-</span><span data-line="229">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="230">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="231">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="232">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="233">    <span class="n">every</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="234">    <span class="n">cron</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="235">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="236">    <span class="n">permission_mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="237">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="238">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="239">    <span class="n">add_dirs</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="240">    <span class="n">confirmed_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="241">    <span class="n">max_live</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
-</span><span data-line="242">    <span class="n">for_app</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="243">    <span class="n">owner_asked</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="244">    <span class="n">replace</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="245">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="246">    <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="247">    <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"crowsnest"</span><span class="p">,</span>
-</span><span data-line="248"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="249"><span class="w">    </span><span class="sd">"""Start session ``name`` in ``cwd`` with ``prompt`` every ``every`` (or on ``cron``).</span>
-</span><span data-line="250"><span class="sd">    ``max_live`` (0: :data:`MAX_LIVE`) caps the runs open at once.</span>
-</span><span data-line="251">
-</span><span data-line="252"><span class="sd">    A schedule starts an agent unattended, so a real one (not ``dry_run``) needs</span>
-</span><span data-line="253"><span class="sd">    ``confirmed_by``: who asked for it. Returns whenthen's answer (``echo``,</span>
-</span><span data-line="254"><span class="sd">    ``warnings``) plus ``name`` and ``job``.</span>
-</span><span data-line="255"><span class="sd">    """</span>
-</span><span data-line="256">    <span class="n">check_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="257">    <span class="k">if</span> <span class="nb">bool</span><span class="p">(</span><span class="n">every</span><span class="p">)</span> <span class="o">==</span> <span class="nb">bool</span><span class="p">(</span><span class="n">cron</span><span class="p">):</span>
-</span><span data-line="258">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"say when: exactly one of --every (1w, 1d) or --cron"</span><span class="p">)</span>
-</span><span data-line="259">    <span class="k">if</span> <span class="ow">not</span> <span class="n">prompt</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span data-line="260">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a scheduled session needs its prompt"</span><span class="p">)</span>
-</span><span data-line="261">    <span class="k">if</span> <span class="n">max_live</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
-</span><span data-line="262">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--max-live is a count of open runs, not </span><span class="si">{</span><span class="n">max_live</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="263">    <span class="k">if</span> <span class="ow">not</span> <span class="n">dry_run</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">confirmed_by</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span data-line="264">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="265">            <span class="s2">"a schedule starts an agent unattended: say who asked for it with "</span>
-</span><span data-line="266">            <span class="s2">"--confirmed-by &lt;who&gt; (try --dry-run first)"</span>
-</span><span data-line="267">        <span class="p">)</span>
-</span><span data-line="268">    <span class="n">argv</span> <span class="o">=</span> <span class="n">spawn_argv</span><span class="p">(</span>
-</span><span data-line="269">        <span class="n">name</span><span class="p">,</span>
-</span><span data-line="270">        <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
-</span><span data-line="271">        <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
-</span><span data-line="272">        <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span>
-</span><span data-line="273">        <span class="n">permission_mode</span><span class="o">=</span><span class="n">permission_mode</span><span class="p">,</span>
-</span><span data-line="274">        <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
-</span><span data-line="275">        <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">,</span>
-</span><span data-line="276">        <span class="n">add_dirs</span><span class="o">=</span><span class="n">add_dirs</span><span class="p">,</span>
-</span><span data-line="277">        <span class="n">max_live</span><span class="o">=</span><span class="n">max_live</span><span class="p">,</span>
-</span><span data-line="278">        <span class="n">for_app</span><span class="o">=</span><span class="n">for_app</span><span class="p">,</span>
-</span><span data-line="279">        <span class="n">owner_asked</span><span class="o">=</span><span class="n">owner_asked</span><span class="p">,</span>
-</span><span data-line="280">        <span class="n">binary</span><span class="o">=</span><span class="n">binary</span><span class="p">,</span>
-</span><span data-line="281">    <span class="p">)</span>
-</span><span data-line="282">    <span class="n">job</span> <span class="o">=</span> <span class="n">job_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="283">    <span class="n">when</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"every"</span><span class="p">:</span> <span class="n">every</span><span class="p">}</span> <span class="k">if</span> <span class="n">every</span> <span class="k">else</span> <span class="p">{</span><span class="s2">"cron"</span><span class="p">:</span> <span class="n">cron</span><span class="p">}</span>
-</span><span data-line="284">    <span class="n">sched</span> <span class="o">=</span> <span class="n">scheduler</span> <span class="ow">or</span> <span class="n">dflt_scheduler</span><span class="p">(</span><span class="n">_SCHEDULERS</span><span class="p">)</span>
-</span><span data-line="285">    <span class="n">out</span> <span class="o">=</span> <span class="n">sched</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
-</span><span data-line="286">        <span class="n">job</span><span class="p">,</span>
-</span><span data-line="287">        <span class="n">command</span><span class="o">=</span><span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">argv</span><span class="p">),</span>
-</span><span data-line="288">        <span class="o">**</span><span class="n">when</span><span class="p">,</span>
-</span><span data-line="289">        <span class="n">overlap</span><span class="o">=</span><span class="s2">"skip"</span><span class="p">,</span>
-</span><span data-line="290">        <span class="n">timeout</span><span class="o">=</span><span class="n">TIMEOUT</span><span class="p">,</span>
-</span><span data-line="291">        <span class="n">confirmed_by</span><span class="o">=</span><span class="n">confirmed_by</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="292">        <span class="n">source</span><span class="o">=</span><span class="s2">"crowsnest schedule add"</span><span class="p">,</span>
-</span><span data-line="293">        <span class="n">replace</span><span class="o">=</span><span class="n">replace</span><span class="p">,</span>
-</span><span data-line="294">        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
-</span><span data-line="295">    <span class="p">)</span>
-</span><span data-line="296">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"job"</span><span class="p">:</span> <span class="n">job</span><span class="p">}</span></div>
+</span><span data-line="229"><span class="k">def</span><span class="w"> </span><span class="nf">add</span><span class="p">(</span>
+</span><span data-line="230">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="231">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="232">    <span class="n">cwd</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="233">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="234">    <span class="n">every</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="235">    <span class="n">cron</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="236">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="237">    <span class="n">permission_mode</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="238">    <span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="239">    <span class="n">effort</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="240">    <span class="n">add_dirs</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="241">    <span class="n">confirmed_by</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="242">    <span class="n">max_live</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+</span><span data-line="243">    <span class="n">for_app</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="244">    <span class="n">owner_asked</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="245">    <span class="n">replace</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="246">    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="247">    <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="248">    <span class="n">binary</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"crowsnest"</span><span class="p">,</span>
+</span><span data-line="249"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="250"><span class="w">    </span><span class="sd">"""Start session ``name`` in ``cwd`` with ``prompt`` every ``every`` (or on ``cron``).</span>
+</span><span data-line="251"><span class="sd">    ``max_live`` (0: :data:`MAX_LIVE`) caps the runs open at once.</span>
+</span><span data-line="252">
+</span><span data-line="253"><span class="sd">    A schedule starts an agent unattended, so a real one (not ``dry_run``) needs</span>
+</span><span data-line="254"><span class="sd">    ``confirmed_by``: who asked for it. Returns whenthen's answer (``echo``,</span>
+</span><span data-line="255"><span class="sd">    ``warnings``, with :func:`crowsnest.standing.job_notes`) plus ``name`` and ``job``.</span>
+</span><span data-line="256"><span class="sd">    """</span>
+</span><span data-line="257">    <span class="n">check_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="258">    <span class="k">if</span> <span class="nb">bool</span><span class="p">(</span><span class="n">every</span><span class="p">)</span> <span class="o">==</span> <span class="nb">bool</span><span class="p">(</span><span class="n">cron</span><span class="p">):</span>
+</span><span data-line="259">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"say when: exactly one of --every (1w, 1d) or --cron"</span><span class="p">)</span>
+</span><span data-line="260">    <span class="k">if</span> <span class="ow">not</span> <span class="n">prompt</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="261">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a scheduled session needs its prompt"</span><span class="p">)</span>
+</span><span data-line="262">    <span class="k">if</span> <span class="n">max_live</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="263">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"--max-live is a count of open runs, not </span><span class="si">{</span><span class="n">max_live</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="264">    <span class="k">if</span> <span class="ow">not</span> <span class="n">dry_run</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">confirmed_by</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="265">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="266">            <span class="s2">"a schedule starts an agent unattended: say who asked for it with "</span>
+</span><span data-line="267">            <span class="s2">"--confirmed-by &lt;who&gt; (try --dry-run first)"</span>
+</span><span data-line="268">        <span class="p">)</span>
+</span><span data-line="269">    <span class="n">argv</span> <span class="o">=</span> <span class="n">spawn_argv</span><span class="p">(</span>
+</span><span data-line="270">        <span class="n">name</span><span class="p">,</span>
+</span><span data-line="271">        <span class="n">cwd</span><span class="o">=</span><span class="n">cwd</span><span class="p">,</span>
+</span><span data-line="272">        <span class="n">prompt</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span>
+</span><span data-line="273">        <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span>
+</span><span data-line="274">        <span class="n">permission_mode</span><span class="o">=</span><span class="n">permission_mode</span><span class="p">,</span>
+</span><span data-line="275">        <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+</span><span data-line="276">        <span class="n">effort</span><span class="o">=</span><span class="n">effort</span><span class="p">,</span>
+</span><span data-line="277">        <span class="n">add_dirs</span><span class="o">=</span><span class="n">add_dirs</span><span class="p">,</span>
+</span><span data-line="278">        <span class="n">max_live</span><span class="o">=</span><span class="n">max_live</span><span class="p">,</span>
+</span><span data-line="279">        <span class="n">for_app</span><span class="o">=</span><span class="n">for_app</span><span class="p">,</span>
+</span><span data-line="280">        <span class="n">owner_asked</span><span class="o">=</span><span class="n">owner_asked</span><span class="p">,</span>
+</span><span data-line="281">        <span class="n">binary</span><span class="o">=</span><span class="n">binary</span><span class="p">,</span>
+</span><span data-line="282">    <span class="p">)</span>
+</span><span data-line="283">    <span class="n">job</span> <span class="o">=</span> <span class="n">job_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="284">    <span class="n">when</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"every"</span><span class="p">:</span> <span class="n">every</span><span class="p">}</span> <span class="k">if</span> <span class="n">every</span> <span class="k">else</span> <span class="p">{</span><span class="s2">"cron"</span><span class="p">:</span> <span class="n">cron</span><span class="p">}</span>
+</span><span data-line="285">    <span class="n">sched</span> <span class="o">=</span> <span class="n">scheduler</span> <span class="ow">or</span> <span class="n">dflt_scheduler</span><span class="p">(</span><span class="n">_SCHEDULERS</span><span class="p">)</span>
+</span><span data-line="286">    <span class="n">out</span> <span class="o">=</span> <span class="n">sched</span><span class="o">.</span><span class="n">add</span><span class="p">(</span>
+</span><span data-line="287">        <span class="n">job</span><span class="p">,</span>
+</span><span data-line="288">        <span class="n">command</span><span class="o">=</span><span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">argv</span><span class="p">),</span>
+</span><span data-line="289">        <span class="o">**</span><span class="n">when</span><span class="p">,</span>
+</span><span data-line="290">        <span class="n">overlap</span><span class="o">=</span><span class="s2">"skip"</span><span class="p">,</span>
+</span><span data-line="291">        <span class="n">timeout</span><span class="o">=</span><span class="n">TIMEOUT</span><span class="p">,</span>
+</span><span data-line="292">        <span class="n">confirmed_by</span><span class="o">=</span><span class="n">confirmed_by</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="293">        <span class="n">source</span><span class="o">=</span><span class="s2">"crowsnest schedule add"</span><span class="p">,</span>
+</span><span data-line="294">        <span class="n">replace</span><span class="o">=</span><span class="n">replace</span><span class="p">,</span>
+</span><span data-line="295">        <span class="n">dry_run</span><span class="o">=</span><span class="n">dry_run</span><span class="p">,</span>
+</span><span data-line="296">    <span class="p">)</span>
+</span><span data-line="297">    <span class="n">warnings</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"warnings"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]),</span> <span class="o">*</span><span class="n">job_notes</span><span class="p">(</span><span class="n">binary</span><span class="p">,</span> <span class="n">sched</span><span class="p">)]</span>
+</span><span data-line="298">    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"job"</span><span class="p">:</span> <span class="n">job</span><span class="p">,</span> <span class="s2">"warnings"</span><span class="p">:</span> <span class="n">warnings</span><span class="p">}</span></div>
 
-</span><span data-line="297">
-</span><span data-line="298">
+</span><span data-line="299">
+</span><span data-line="300">
 <div class="viewcode-block" id="schedule_of">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.schedule.html#crowsnest.schedule.schedule_of">[docs]</a>
-</span><span data-line="299"><span class="k">def</span><span class="w"> </span><span class="nf">schedule_of</span><span class="p">(</span>
-</span><span data-line="300">    <span class="n">shown</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span data-line="301">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="302">    <span class="n">runs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="303">    <span class="n">sessions_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">]</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">home</span><span class="p">:</span> <span class="p">(),</span>
-</span><span data-line="304"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="305"><span class="w">    </span><span class="sd">"""A schedule's row from whenthen's ``show`` of one job, or ``None`` if not one.</span>
-</span><span data-line="306">
-</span><span data-line="307"><span class="sd">    ``sessions_of(home)`` gives the live sessions of the home the schedule runs in</span>
-</span><span data-line="308"><span class="sd">    (``None``: the default one), for the row's ``open_runs``.</span>
-</span><span data-line="309"><span class="sd">    """</span>
-</span><span data-line="310">    <span class="n">job</span> <span class="o">=</span> <span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"job"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span data-line="311">    <span class="n">task</span> <span class="o">=</span> <span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"task"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
-</span><span data-line="312">    <span class="n">argv</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"argv"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"command"</span> <span class="k">else</span> <span class="p">[]</span>
-</span><span data-line="313">    <span class="n">name</span> <span class="o">=</span> <span class="n">target_of</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
-</span><span data-line="314">    <span class="k">if</span> <span class="n">name</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="315">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="316">    <span class="n">args</span> <span class="o">=</span> <span class="n">crowsnest_args</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
-</span><span data-line="317">    <span class="n">home</span> <span class="o">=</span> <span class="n">_value</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="s2">"--home"</span><span class="p">)</span>
-</span><span data-line="318">    <span class="n">cap</span> <span class="o">=</span> <span class="n">_value</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="s2">"--max-live"</span><span class="p">)</span>
-</span><span data-line="319">    <span class="n">runs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"runs"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span> <span class="k">if</span> <span class="n">runs</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">runs</span><span class="p">)</span>
-</span><span data-line="320">    <span class="n">newest</span> <span class="o">=</span> <span class="n">runs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">runs</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span data-line="321">    <span class="n">ok_at</span> <span class="o">=</span> <span class="n">last_ok</span><span class="p">(</span><span class="n">runs</span><span class="p">)</span>
-</span><span data-line="322">    <span class="n">period</span> <span class="o">=</span> <span class="n">period_of</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"trigger"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
-</span><span data-line="323">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="324">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="325">        <span class="s2">"job"</span><span class="p">:</span> <span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">),</span>
-</span><span data-line="326">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">home</span><span class="p">,</span>
-</span><span data-line="327">        <span class="s2">"when"</span><span class="p">:</span> <span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"when"</span><span class="p">),</span>
-</span><span data-line="328">        <span class="s2">"period_s"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">period</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">())</span> <span class="k">if</span> <span class="n">period</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="329">        <span class="s2">"state"</span><span class="p">:</span> <span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">),</span>
-</span><span data-line="330">        <span class="s2">"next"</span><span class="p">:</span> <span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"next"</span><span class="p">),</span>
-</span><span data-line="331">        <span class="s2">"last_status"</span><span class="p">:</span> <span class="n">newest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">),</span>
-</span><span data-line="332">        <span class="s2">"last_at"</span><span class="p">:</span> <span class="n">newest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"started_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">newest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"scheduled_for"</span><span class="p">),</span>
-</span><span data-line="333">        <span class="s2">"last_ok_at"</span><span class="p">:</span> <span class="n">ok_at</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span> <span class="k">if</span> <span class="n">ok_at</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="334">        <span class="s2">"open_runs"</span><span class="p">:</span> <span class="n">open_runs</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">sessions_of</span><span class="p">(</span><span class="n">home</span><span class="p">)),</span>
-</span><span data-line="335">        <span class="s2">"max_live"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">cap</span><span class="p">)</span> <span class="k">if</span> <span class="n">cap</span> <span class="ow">and</span> <span class="n">cap</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">and</span> <span class="nb">int</span><span class="p">(</span><span class="n">cap</span><span class="p">)</span> <span class="k">else</span> <span class="n">MAX_LIVE</span><span class="p">,</span>
-</span><span data-line="336">    <span class="p">}</span></div>
+</span><span data-line="301"><span class="k">def</span><span class="w"> </span><span class="nf">schedule_of</span><span class="p">(</span>
+</span><span data-line="302">    <span class="n">shown</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="303">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="304">    <span class="n">runs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="305">    <span class="n">sessions_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">]</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">home</span><span class="p">:</span> <span class="p">(),</span>
+</span><span data-line="306"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="307"><span class="w">    </span><span class="sd">"""A schedule's row from whenthen's ``show`` of one job, or ``None`` if not one.</span>
+</span><span data-line="308">
+</span><span data-line="309"><span class="sd">    ``sessions_of(home)`` gives the live sessions of the home the schedule runs in</span>
+</span><span data-line="310"><span class="sd">    (``None``: the default one), for the row's ``open_runs``.</span>
+</span><span data-line="311"><span class="sd">    """</span>
+</span><span data-line="312">    <span class="n">job</span> <span class="o">=</span> <span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"job"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span data-line="313">    <span class="n">task</span> <span class="o">=</span> <span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"task"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+</span><span data-line="314">    <span class="n">argv</span> <span class="o">=</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"argv"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">task</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"kind"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"command"</span> <span class="k">else</span> <span class="p">[]</span>
+</span><span data-line="315">    <span class="n">name</span> <span class="o">=</span> <span class="n">target_of</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
+</span><span data-line="316">    <span class="k">if</span> <span class="n">name</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="317">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="318">    <span class="n">args</span> <span class="o">=</span> <span class="n">crowsnest_args</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[]</span>
+</span><span data-line="319">    <span class="n">home</span> <span class="o">=</span> <span class="n">_value</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="s2">"--home"</span><span class="p">)</span>
+</span><span data-line="320">    <span class="n">cap</span> <span class="o">=</span> <span class="n">_value</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="s2">"--max-live"</span><span class="p">)</span>
+</span><span data-line="321">    <span class="n">runs</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"runs"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">[])</span> <span class="k">if</span> <span class="n">runs</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">runs</span><span class="p">)</span>
+</span><span data-line="322">    <span class="n">newest</span> <span class="o">=</span> <span class="n">runs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">runs</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="323">    <span class="n">ok_at</span> <span class="o">=</span> <span class="n">last_ok</span><span class="p">(</span><span class="n">runs</span><span class="p">)</span>
+</span><span data-line="324">    <span class="n">period</span> <span class="o">=</span> <span class="n">period_of</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"trigger"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
+</span><span data-line="325">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="326">        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="327">        <span class="s2">"job"</span><span class="p">:</span> <span class="n">job</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">),</span>
+</span><span data-line="328">        <span class="s2">"home"</span><span class="p">:</span> <span class="n">home</span><span class="p">,</span>
+</span><span data-line="329">        <span class="s2">"when"</span><span class="p">:</span> <span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"when"</span><span class="p">),</span>
+</span><span data-line="330">        <span class="s2">"period_s"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">period</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">())</span> <span class="k">if</span> <span class="n">period</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="331">        <span class="s2">"state"</span><span class="p">:</span> <span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">),</span>
+</span><span data-line="332">        <span class="s2">"next"</span><span class="p">:</span> <span class="n">shown</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"next"</span><span class="p">),</span>
+</span><span data-line="333">        <span class="s2">"last_status"</span><span class="p">:</span> <span class="n">newest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">),</span>
+</span><span data-line="334">        <span class="s2">"last_at"</span><span class="p">:</span> <span class="n">newest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"started_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">newest</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"scheduled_for"</span><span class="p">),</span>
+</span><span data-line="335">        <span class="s2">"last_ok_at"</span><span class="p">:</span> <span class="n">ok_at</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(</span><span class="n">timespec</span><span class="o">=</span><span class="s2">"seconds"</span><span class="p">)</span> <span class="k">if</span> <span class="n">ok_at</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="336">        <span class="s2">"open_runs"</span><span class="p">:</span> <span class="n">open_runs</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">sessions_of</span><span class="p">(</span><span class="n">home</span><span class="p">)),</span>
+</span><span data-line="337">        <span class="s2">"max_live"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">cap</span><span class="p">)</span> <span class="k">if</span> <span class="n">cap</span> <span class="ow">and</span> <span class="n">cap</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="ow">and</span> <span class="nb">int</span><span class="p">(</span><span class="n">cap</span><span class="p">)</span> <span class="k">else</span> <span class="n">MAX_LIVE</span><span class="p">,</span>
+</span><span data-line="338">    <span class="p">}</span></div>
 
-</span><span data-line="337">
-</span><span data-line="338">
+</span><span data-line="339">
+</span><span data-line="340">
 <div class="viewcode-block" id="schedules">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.schedule.html#crowsnest.schedule.schedules">[docs]</a>
-</span><span data-line="339"><span class="k">def</span><span class="w"> </span><span class="nf">schedules</span><span class="p">(</span>
-</span><span data-line="340">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="341">    <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="342">    <span class="n">sessions_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">]</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">home</span><span class="p">:</span> <span class="p">(),</span>
-</span><span data-line="343"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="344"><span class="w">    </span><span class="sd">"""Every scheduled session whenthen keeps on this machine, by name."""</span>
-</span><span data-line="345">    <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="346">
-</span><span data-line="347">    <span class="k">def</span><span class="w"> </span><span class="nf">cached</span><span class="p">(</span><span class="n">home</span><span class="p">):</span>
-</span><span data-line="348">        <span class="k">if</span> <span class="n">home</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
-</span><span data-line="349">            <span class="n">seen</span><span class="p">[</span><span class="n">home</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">sessions_of</span><span class="p">(</span><span class="n">home</span><span class="p">))</span>
-</span><span data-line="350">        <span class="k">return</span> <span class="n">seen</span><span class="p">[</span><span class="n">home</span><span class="p">]</span>
-</span><span data-line="351">
-</span><span data-line="352">    <span class="n">rows</span> <span class="o">=</span> <span class="n">job_rows</span><span class="p">(</span>
-</span><span data-line="353">        <span class="n">scheduler</span> <span class="ow">or</span> <span class="n">dflt_scheduler</span><span class="p">(</span><span class="n">_SCHEDULERS</span><span class="p">),</span>
-</span><span data-line="354">        <span class="k">lambda</span> <span class="n">shown</span><span class="p">,</span> <span class="n">runs</span><span class="p">:</span> <span class="n">schedule_of</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="n">runs</span><span class="o">=</span><span class="n">runs</span><span class="p">,</span> <span class="n">sessions_of</span><span class="o">=</span><span class="n">cached</span><span class="p">),</span>
-</span><span data-line="355">    <span class="p">)</span>
-</span><span data-line="356">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"name"</span><span class="p">])</span></div>
+</span><span data-line="341"><span class="k">def</span><span class="w"> </span><span class="nf">schedules</span><span class="p">(</span>
+</span><span data-line="342">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="343">    <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="344">    <span class="n">sessions_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="n">Iterable</span><span class="p">]</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">home</span><span class="p">:</span> <span class="p">(),</span>
+</span><span data-line="345"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="346"><span class="w">    </span><span class="sd">"""Every scheduled session whenthen keeps on this machine, by name."""</span>
+</span><span data-line="347">    <span class="n">seen</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="348">
+</span><span data-line="349">    <span class="k">def</span><span class="w"> </span><span class="nf">cached</span><span class="p">(</span><span class="n">home</span><span class="p">):</span>
+</span><span data-line="350">        <span class="k">if</span> <span class="n">home</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+</span><span data-line="351">            <span class="n">seen</span><span class="p">[</span><span class="n">home</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">sessions_of</span><span class="p">(</span><span class="n">home</span><span class="p">))</span>
+</span><span data-line="352">        <span class="k">return</span> <span class="n">seen</span><span class="p">[</span><span class="n">home</span><span class="p">]</span>
+</span><span data-line="353">
+</span><span data-line="354">    <span class="n">rows</span> <span class="o">=</span> <span class="n">job_rows</span><span class="p">(</span>
+</span><span data-line="355">        <span class="n">scheduler</span> <span class="ow">or</span> <span class="n">dflt_scheduler</span><span class="p">(</span><span class="n">_SCHEDULERS</span><span class="p">),</span>
+</span><span data-line="356">        <span class="k">lambda</span> <span class="n">shown</span><span class="p">,</span> <span class="n">runs</span><span class="p">:</span> <span class="n">schedule_of</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="n">runs</span><span class="o">=</span><span class="n">runs</span><span class="p">,</span> <span class="n">sessions_of</span><span class="o">=</span><span class="n">cached</span><span class="p">),</span>
+</span><span data-line="357">    <span class="p">)</span>
+</span><span data-line="358">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="n">r</span><span class="p">[</span><span class="s2">"name"</span><span class="p">])</span></div>
 
-</span><span data-line="357">
-</span><span data-line="358">
+</span><span data-line="359">
+</span><span data-line="360">
 <div class="viewcode-block" id="remove">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.schedule.html#crowsnest.schedule.remove">[docs]</a>
-</span><span data-line="359"><span class="k">def</span><span class="w"> </span><span class="nf">remove</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="360"><span class="w">    </span><span class="sd">"""Stop schedule ``name`` (or its job, ``schedule-NAME``); whenthen keeps it aside."""</span>
-</span><span data-line="361">    <span class="n">sched</span> <span class="o">=</span> <span class="n">scheduler</span> <span class="ow">or</span> <span class="n">dflt_scheduler</span><span class="p">(</span><span class="n">_SCHEDULERS</span><span class="p">)</span>
-</span><span data-line="362">    <span class="n">job</span> <span class="o">=</span> <span class="n">job_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="363">    <span class="k">if</span> <span class="n">schedule_of</span><span class="p">(</span><span class="n">sched</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">job</span><span class="p">))</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="364">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">job</span><span class="si">!r}</span><span class="s2"> is a whenthen job but not a scheduled session"</span><span class="p">)</span>
-</span><span data-line="365">    <span class="k">return</span> <span class="n">sched</span><span class="o">.</span><span class="n">rm</span><span class="p">(</span><span class="n">job</span><span class="p">)</span></div>
+</span><span data-line="361"><span class="k">def</span><span class="w"> </span><span class="nf">remove</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">scheduler</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="362"><span class="w">    </span><span class="sd">"""Stop schedule ``name`` (or its job, ``schedule-NAME``); whenthen keeps it aside."""</span>
+</span><span data-line="363">    <span class="n">sched</span> <span class="o">=</span> <span class="n">scheduler</span> <span class="ow">or</span> <span class="n">dflt_scheduler</span><span class="p">(</span><span class="n">_SCHEDULERS</span><span class="p">)</span>
+</span><span data-line="364">    <span class="n">job</span> <span class="o">=</span> <span class="n">job_name</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="365">    <span class="k">if</span> <span class="n">schedule_of</span><span class="p">(</span><span class="n">sched</span><span class="o">.</span><span class="n">show</span><span class="p">(</span><span class="n">job</span><span class="p">))</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="366">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">job</span><span class="si">!r}</span><span class="s2"> is a whenthen job but not a scheduled session"</span><span class="p">)</span>
+</span><span data-line="367">    <span class="k">return</span> <span class="n">sched</span><span class="o">.</span><span class="n">rm</span><span class="p">(</span><span class="n">job</span><span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -630,7 +632,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=f11a96ef"></script>
+      <script src="../../_static/documentation_options.js?v=c6e21c85"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

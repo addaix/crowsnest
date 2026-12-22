@@ -87,7 +87,7 @@ Start session `name` in `cwd` with `prompt` every `every` (or on `cron`).
 
 A schedule starts an agent unattended, so a real one (not `dry_run`) needs
 `confirmed_by`: who asked for it. Returns whenthen’s answer (`echo`,
-`warnings`) plus `name` and `job`.
+`warnings`, with [`crowsnest.standing.job_notes()`](crowsnest.standing.html.md#crowsnest.standing.job_notes)) plus `name` and `job`.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

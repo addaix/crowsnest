@@ -29,17 +29,21 @@ crowsnest.standing
       grace_of
       home_of
       job_name
+      job_notes
       job_rows
       last_ok
+      lasting_program
       listed_watches
       overdue
       overdue_by_session
       period_of
       remove
       retry_after
+      running_program
       slug
       target_of
       tell_argv
       watch_of
       watches
+      why_it_may_move
    
