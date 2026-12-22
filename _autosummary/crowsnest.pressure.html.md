@@ -50,9 +50,15 @@ Seams: `read=` (`() -> mapping` or a dataclass like `ps.memory.SystemMemory`),
 |-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`close_line`](#crowsnest.pressure.close_line)(found)                                    | `finished()`'s finished, not archivable sessions as one close line, oldest idle first.                                                                                                                                                                        |
 | [`dflt_read`](#crowsnest.pressure.dflt_read)(\*[, sysctl])                              | This machine's reading: `ps.memory` when it imports and reads, else `/proc/meminfo`, else on a Mac `sysctl` (`kern.memorystatus_level`, which needs no extra, so the spawn gate works out of the box there); `unavailable` says why when none gives a figure. |
-| [`number`](#crowsnest.pressure.number)(value)                                        | `value` as a finite float, or `None` (a bool, a string, NaN are no figure).                                                                                                                                                                                   |
+| [`number`](#crowsnest.pressure.number)(value)                                        | `value` as a finite float, or `None` (a bool, a string, NaN, an integer too large for one are no figure).                                                                                                                                                     |
 | [`reading`](#crowsnest.pressure.reading)(\*[, read])                                  | One reading, never an exception: `{"error": ...}` when it cannot be read.                                                                                                                                                                                     |
 | [`strained`](#crowsnest.pressure.strained)(got, \*, below_percent)                     | Why the machine is short of memory, or `None`.                                                                                                                                                                                                                |
+| [`write_state`](#crowsnest.pressure.write_state)(path, state, \*\*dumps)                  | Write `state` atomically (a temporary file, then `os.replace`); never raises: why it could not be written, else `""`.                                                                                                                                         |
+
+### Classes
+
+| [`Unsaved`](#crowsnest.pressure.Unsaved)(path, \*[, elsewhere])   | What was said while the state at `path` could not be written, so that it is not said again at every tick: one empty file per `what`, whose date is when.   |
+|-----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
 
 ### crowsnest.pressure.FIELDS *= ('available_percent', 'pressure', 'swap_used', 'total')*
 
@@ -69,6 +75,45 @@ macOS pressure levels (`kern.memorystatus_vm_pressure_level`) that count as stra
 ### crowsnest.pressure.SYSCTL_TIMEOUT_S *= 5.0*
 
 Seconds before a `sysctl` read is given up on.
+
+### *class* crowsnest.pressure.Unsaved(path, `*`, elsewhere=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What was said while the state at `path` could not be written, so that it is not
+said again at every tick: one empty file per `what`, whose date is when. It stands
+beside the state, else in the system’s temporary folder: a full disk often still
+takes an empty file, and not always. Where neither does, nothing is remembered and
+the alarm comes again, since an alarm too many costs less than none.
+
+#### forget()
+
+Once the state could be written: it remembers from here on.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### note(what, `*`, now)
+
+Remember that `what` was said at `now`; whether that could be kept.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### recently(what, `*`, now, hours)
+
+Whether `what` was said within `hours` before `now`.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### said_at(what)
+
+When [`note()`](#crowsnest.pressure.Unsaved.note) last kept `what`; `None` when it did not. Another user’s
+file, or a link, says nothing.
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.pressure.check(`*`, below_percent, every_hours, read=None, finished, notify=None, state_path, now=None)
 
@@ -112,7 +157,8 @@ none gives a figure.
 
 ### crowsnest.pressure.number(value)
 
-`value` as a finite float, or `None` (a bool, a string, NaN are no figure).
+`value` as a finite float, or `None` (a bool, a string, NaN, an integer too
+large for one are no figure).
 
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -152,3 +198,11 @@ True
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.pressure.write_state(path, state, \*\*dumps)
+
+Write `state` atomically (a temporary file, then `os.replace`); never raises:
+why it could not be written, else `""`. `dumps` goes to [`json.dumps()`](https://docs.python.org/3/library/json.html#json.dumps).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

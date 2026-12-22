@@ -496,6 +496,9 @@ A second runner (systemd’s timer *and* whenthen’s job, #552) is noted as
 `double_runner_of`, which answers `(runner, why)`; a bare string names no runner,
 so it is noted but never recorded or pushed, #594).
 
+A part that raises does not stop the others: the OOM pass’s and the resource check’s
+failure is that part’s `error`, and `failed()` names it.
+
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 

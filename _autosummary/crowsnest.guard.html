@@ -865,6 +865,8 @@ skips the reaper. The last result is kept at <code class="docutils literal notra
 <code class="docutils literal notranslate"><span class="pre">double_runner</span></code> and pushed once per spell (<code class="xref py py-func docutils literal notranslate"><span class="pre">double_runner()</span></code>, the seam
 <code class="docutils literal notranslate"><span class="pre">double_runner_of</span></code>, which answers <code class="docutils literal notranslate"><span class="pre">(runner,</span> <span class="pre">why)</span></code>; a bare string names no runner,
 so it is noted but never recorded or pushed, #594).</p>
+<p>A part that raises does not stop the others: the OOM pass’s and the resource check’s
+failure is that part’s <code class="docutils literal notranslate"><span class="pre">error</span></code>, and <code class="xref py py-func docutils literal notranslate"><span class="pre">failed()</span></code> names it.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -965,7 +967,7 @@ session.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=21ea1b5d"></script>
+      <script src="../_static/documentation_options.js?v=16129137"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

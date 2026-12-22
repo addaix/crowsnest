@@ -23,4 +23,11 @@ crowsnest.pressure
       number
       reading
       strained
+      write_state
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Unsaved
    

@@ -22,6 +22,7 @@ crowsnest.vanished
    .. autosummary::
    
       check
+      closed_at
       closed_since
       collapse
       home_of

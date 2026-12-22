@@ -61,6 +61,7 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 | [`TOP`](#crowsnest.resources.TOP)                    | How many sessions, processes and folders a reading, a push and the page name.                                                                               |
 | [`DFLT_SCRATCH_ROOTS`](#crowsnest.resources.DFLT_SCRATCH_ROOTS)     | Folders whose largest children a disk alert names when `[guard] scratch_roots` is empty: the caches every Mac and Linux user has.                           |
 | [`PROPOSE_RETRY_HOURS`](#crowsnest.resources.PROPOSE_RETRY_HOURS)    | How long after a figure crossed the close pass may run again for it (a new crossing right after a pass does not start another).                             |
+| [`BIAS_UNKNOWN_HOURS`](#crowsnest.resources.BIAS_UNKNOWN_HOURS)     | How long a bias stays while the figure memory was short by cannot be read.                                                                                  |
 | [`FIGURES`](#crowsnest.resources.FIGURES)                | The figures, in the order a push and the page give them.                                                                                                    |
 | [`BIAS_ON`](#crowsnest.resources.BIAS_ON)                | The crossed figures under which an outside memory hog is biased (#646).                                                                                     |
 | [`CLOSED_KEPT`](#crowsnest.resources.CLOSED_KEPT)            | How many closes the page lists.                                                                                                                             |
@@ -113,6 +114,10 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 ### crowsnest.resources.BIAS_ON *= ('memory', 'swap')*
 
 The crossed figures under which an outside memory hog is biased (#646).
+
+### crowsnest.resources.BIAS_UNKNOWN_HOURS *= 1.0*
+
+How long a bias stays while the figure memory was short by cannot be read.
 
 ### crowsnest.resources.CLOSED_KEPT *= 20*
 
@@ -282,7 +287,13 @@ Its result is `handover` in the result and the state; `None` hands nothing on.
 memory hog ahead of the sessions in the OOM order then, and puts it back after (#646,
 `[guard] bias_outside_gb`, `crowsnest.guard.bias_outside()`, which keeps its
 own journal). Its result is `biased` when it did or found anything; a failure is
-`biased: {"error": ...}`, never the tick’s; `None` biases nothing.
+`biased: {"error": ...}`, never the tick’s; `None` biases nothing. It runs before
+everything slow, and not at all when the figure memory was short by cannot be read.
+
+A state that cannot be written (a full disk) is `state_error`: no close pass and no
+handover run, and the pushes say so. What was pushed is then remembered by
+[`crowsnest.pressure.Unsaved`](crowsnest.pressure.html.md#crowsnest.pressure.Unsaved), or, where that cannot be, pushed again. One whose values stop
+the check is kept beside it as `.damaged` and begun again (`state_reset` says why).
 
 The pass runs every `propose_every_hours` (`0`: never), waits while the load is
 over its threshold until it is twice overdue, and runs early when a memory, swap, disk

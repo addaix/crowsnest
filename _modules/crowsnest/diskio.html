@@ -291,7 +291,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="77">    <span class="k">for</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">pids</span><span class="p">:</span>
 </span><span data-line="78">        <span class="k">try</span><span class="p">:</span>
 </span><span data-line="79">            <span class="n">io</span> <span class="o">=</span> <span class="p">(</span><span class="n">proc</span> <span class="o">/</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"io"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span>
-</span><span data-line="80">            <span class="n">stat</span> <span class="o">=</span> <span class="p">(</span><span class="n">proc</span> <span class="o">/</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"stat"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">()</span>
+</span><span data-line="80">            <span class="n">stat</span> <span class="o">=</span> <span class="p">(</span><span class="n">proc</span> <span class="o">/</span> <span class="nb">str</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"stat"</span><span class="p">)</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">errors</span><span class="o">=</span><span class="s2">"replace"</span><span class="p">)</span>
 </span><span data-line="81">        <span class="k">except</span> <span class="ne">OSError</span><span class="p">:</span>
 </span><span data-line="82">            <span class="k">continue</span>
 </span><span data-line="83">        <span class="n">fields</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">":"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">io</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">line</span><span class="p">)</span>
@@ -397,7 +397,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=21ea1b5d"></script>
+      <script src="../../_static/documentation_options.js?v=16129137"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

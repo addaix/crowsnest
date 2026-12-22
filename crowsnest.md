@@ -1,4 +1,4 @@
-> built 2026-12-22 11:37 UTC from ffc4a07 (main) · crowsnest 0.0.441. Details: build_info.json
+> built 2026-12-22 12:23 UTC from 7e7e96f (main) · crowsnest 0.0.442. Details: build_info.json
 
 # index.html.md
 
@@ -479,7 +479,7 @@ reap = "report"              # "apply" once you have read a few reports
 notify = "https://ntfy.sh/<topic>"   # closes, and a lookout's new link, are pushed here
 ```
 
-**The resource guard (#381).** With `resources = true` in `[guard]`, each tick also reads the machine’s load, memory and disk, with the Claude sessions’ share of each, and the agents’ recycle bin. It takes about a second: one `ps`, the disk, the bin. The disk is given two ways: **free** (what `df` shows, and what a program can count on) and **free with purgeable space** (what Finder shows, which adds the local snapshots and caches macOS frees on demand). On a full Mac they can differ by more than 100 GB, and only the first is certain. When a figure crosses its threshold, you get one push naming every crossed figure. It names the busiest processes for a load alert and, for a disk alert, the bin, the snapshots, what is purgeable and the largest folders under `scratch_roots`. A figure is pushed again only after it has cleared and crossed anew, and at most every `alert_every_hours`. The guard also watches this machine’s landers and cadences (`crowsnest queue`): one that stops ticking without being switched off (no tick for three of its intervals, as when its gate crawls under a high load) is a crossing too, pushed once and shown on the page. `watch_queues = false` turns that off. The page also names the **biggest writers**: the bytes each process wrote since the last tick and over the last `writers_window_hours` (3), with how much free space and swap changed in that time. These counts come from the system itself (`proc_pid_rusage` on macOS, `/proc/<pid>/io` on Linux), so the guard walks no folders to get them. A disk push carries the same line. A process rewriting one file is named without growing anything; the free-space change says what grew.
+**The resource guard (#381).** With `resources = true` in `[guard]`, each tick also reads the machine’s load, memory and disk, with the Claude sessions’ share of each, and the agents’ recycle bin. It takes about a second: one `ps`, the disk, the bin. The disk is given two ways: **free** (what `df` shows, and what a program can count on) and **free with purgeable space** (what Finder shows, which adds the local snapshots and caches macOS frees on demand). On a full Mac they can differ by more than 100 GB, and only the first is certain. When a figure crosses its threshold, you get one push naming every crossed figure. It names the busiest processes for a load alert and, for a disk alert, the bin, the snapshots, what is purgeable and the largest folders under `scratch_roots`. A figure is pushed again only after it has cleared and crossed anew, and at most every `alert_every_hours`. On a disk so full that the guard cannot keep its own state, it says so in one push per `alert_every_hours`, and closes nothing until it can. The guard also watches this machine’s landers and cadences (`crowsnest queue`): one that stops ticking without being switched off (no tick for three of its intervals, as when its gate crawls under a high load) is a crossing too, pushed once and shown on the page. `watch_queues = false` turns that off. The page also names the **biggest writers**: the bytes each process wrote since the last tick and over the last `writers_window_hours` (3), with how much free space and swap changed in that time. These counts come from the system itself (`proc_pid_rusage` on macOS, `/proc/<pid>/io` on Linux), so the guard walks no folders to get them. A disk push carries the same line. A process rewriting one file is named without growing anything; the free-space change says what grew.
 
 The tick closes only what the reaper itself calls safe (`reap = "apply"`, at most `max_closes`). That pass reads git for every idle session, which took minutes of CPU for 85 sessions, so with the resource guard on it runs at most once every `propose_every_hours`, never every tick. It is put off while the load is over its threshold, unless it is twice overdue. It runs early when a memory, disk or bin alert is pushed, at most every quarter of that interval. `propose_every_hours = 0`, or `reap = "off"`, runs no pass. Everything else becomes **one proposal**, a single command line for you, in the push and on the page. It closes the finished sessions the reaper left (over `max_closes`), the ones that said they can be archived, and the ones idle `propose_idle_days` or more whose ledger says nothing. Between passes, a session that has done anything since the pass (its status changed) or is gone drops out of the line, so the line never names a session that went back to work. `crowsnest close` checks each again when you run it, and a closed session can be resumed. When the bin or the disk crossed, it also empties what has been in the bin `bin_keep_days`. Emptying the bin is always yours. `crowsnest guard report` writes the page: the figures, the sessions and processes by memory and CPU, the `claude` processes no live session owns (orphans flagged), what the guard closed and what it proposes. `--to PATH` or `--to HOST:PATH` also sends it there.
 
@@ -5946,7 +5946,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_425fdb08-e511-4bfa-b298-6c47907619dc', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2190', 'RUNNER_NAME': 'GitHub Actions 1000030496', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_425fdb08-e511-4bfa-b298-6c47907619dc', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1852', 'GITHUB_SHA': 'ffc4a07ca0dd8563d89d0f412b03e5cb61799481', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_9d1449a1-c55f-4a0e-9570-e8c02a0a2e7d', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_425fdb08-e511-4bfa-b298-6c47907619dc', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_425fdb08-e511-4bfa-b298-6c47907619dc', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '78dfde96f4e14ae79acae57fdcf78ac1', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '51046694976', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_425fdb08-e511-4bfa-b298-6c47907619dc', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'a30a1a12-2054-8c29-954e-9eeb79807ba7.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_425fdb08-e511-4bfa-b298-6c47907619dc', 'GITHUB_WORKFLOW_SHA': 'ffc4a07ca0dd8563d89d0f412b03e5cb61799481', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:13931', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_425fdb08-e511-4bfa-b298-6c47907619dc', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T11:37:24Z", "package": {"name": "crowsnest", "version": "0.0.441", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "ffc4a07ca0dd8563d89d0f412b03e5cb61799481", "short_commit": "ffc4a07", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/ffc4a07ca0dd8563d89d0f412b03e5cb61799481", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "ffc4a07ca0dd8563d89d0f412b03e5cb61799481", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "51046694976", "run_url": "https://github.com/addaix/crowsnest/actions/runs/51046694976", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.441", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout ffc4a07ca0dd8563d89d0f412b03e5cb61799481\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_9fe850a4-d313-46c0-9b29-92ccc32b5790', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2203', 'RUNNER_NAME': 'GitHub Actions 1000030612', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_9fe850a4-d313-46c0-9b29-92ccc32b5790', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2555', 'GITHUB_SHA': '7e7e96fa53452a76c991a8c60d6d2ec7d0426ce0', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_1aa6f112-f111-4a6b-8086-18decfa02c59', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_9fe850a4-d313-46c0-9b29-92ccc32b5790', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_9fe850a4-d313-46c0-9b29-92ccc32b5790', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '2bf77e38bb0440e09ccaa16e775d297a', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '51055445024', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_9fe850a4-d313-46c0-9b29-92ccc32b5790', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '26db5022-8917-8d9e-bfbb-639aec457bec.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_9fe850a4-d313-46c0-9b29-92ccc32b5790', 'GITHUB_WORKFLOW_SHA': '7e7e96fa53452a76c991a8c60d6d2ec7d0426ce0', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:15926', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_9fe850a4-d313-46c0-9b29-92ccc32b5790', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-22T12:23:19Z", "package": {"name": "crowsnest", "version": "0.0.442", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "7e7e96fa53452a76c991a8c60d6d2ec7d0426ce0", "short_commit": "7e7e96f", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/7e7e96fa53452a76c991a8c60d6d2ec7d0426ce0", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "7e7e96fa53452a76c991a8c60d6d2ec7d0426ce0", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "51055445024", "run_url": "https://github.com/addaix/crowsnest/actions/runs/51055445024", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.26", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.442", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 7e7e96fa53452a76c991a8c60d6d2ec7d0426ce0\\\\npip install \\\\"epythet==0.2.26\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -8095,6 +8095,9 @@ A second runner (systemd’s timer *and* whenthen’s job, #552) is noted as
 `double_runner` and pushed once per spell (`double_runner()`, the seam
 `double_runner_of`, which answers `(runner, why)`; a bare string names no runner,
 so it is noted but never recorded or pushed, #594).
+
+A part that raises does not stop the others: the OOM pass’s and the resource check’s
+failure is that part’s `error`, and `failed()` names it.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -15356,9 +15359,15 @@ Seams: `read=` (`() -> mapping` or a dataclass like `ps.memory.SystemMemory`),
 |-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`close_line`](_autosummary/crowsnest.pressure.html.md#crowsnest.pressure.close_line)(found)                                    | `finished()`'s finished, not archivable sessions as one close line, oldest idle first.                                                                                                                                                                        |
 | [`dflt_read`](_autosummary/crowsnest.pressure.html.md#crowsnest.pressure.dflt_read)(\*[, sysctl])                              | This machine's reading: `ps.memory` when it imports and reads, else `/proc/meminfo`, else on a Mac `sysctl` (`kern.memorystatus_level`, which needs no extra, so the spawn gate works out of the box there); `unavailable` says why when none gives a figure. |
-| [`number`](_autosummary/crowsnest.pressure.html.md#crowsnest.pressure.number)(value)                                        | `value` as a finite float, or `None` (a bool, a string, NaN are no figure).                                                                                                                                                                                   |
+| [`number`](_autosummary/crowsnest.pressure.html.md#crowsnest.pressure.number)(value)                                        | `value` as a finite float, or `None` (a bool, a string, NaN, an integer too large for one are no figure).                                                                                                                                                     |
 | [`reading`](_autosummary/crowsnest.pressure.html.md#crowsnest.pressure.reading)(\*[, read])                                  | One reading, never an exception: `{"error": ...}` when it cannot be read.                                                                                                                                                                                     |
 | [`strained`](_autosummary/crowsnest.pressure.html.md#crowsnest.pressure.strained)(got, \*, below_percent)                     | Why the machine is short of memory, or `None`.                                                                                                                                                                                                                |
+| [`write_state`](_autosummary/crowsnest.pressure.html.md#crowsnest.pressure.write_state)(path, state, \*\*dumps)                  | Write `state` atomically (a temporary file, then `os.replace`); never raises: why it could not be written, else `""`.                                                                                                                                         |
+
+### Classes
+
+| [`Unsaved`](_autosummary/crowsnest.pressure.html.md#crowsnest.pressure.Unsaved)(path, \*[, elsewhere])   | What was said while the state at `path` could not be written, so that it is not said again at every tick: one empty file per `what`, whose date is when.   |
+|-----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
 
 ### crowsnest.pressure.FIELDS *= ('available_percent', 'pressure', 'swap_used', 'total')*
 
@@ -15375,6 +15384,45 @@ macOS pressure levels (`kern.memorystatus_vm_pressure_level`) that count as stra
 ### crowsnest.pressure.SYSCTL_TIMEOUT_S *= 5.0*
 
 Seconds before a `sysctl` read is given up on.
+
+### *class* crowsnest.pressure.Unsaved(path, `*`, elsewhere=None)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What was said while the state at `path` could not be written, so that it is not
+said again at every tick: one empty file per `what`, whose date is when. It stands
+beside the state, else in the system’s temporary folder: a full disk often still
+takes an empty file, and not always. Where neither does, nothing is remembered and
+the alarm comes again, since an alarm too many costs less than none.
+
+#### forget()
+
+Once the state could be written: it remembers from here on.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+#### note(what, `*`, now)
+
+Remember that `what` was said at `now`; whether that could be kept.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### recently(what, `*`, now, hours)
+
+Whether `what` was said within `hours` before `now`.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### said_at(what)
+
+When [`note()`](_autosummary/crowsnest.pressure.html.md#crowsnest.pressure.Unsaved.note) last kept `what`; `None` when it did not. Another user’s
+file, or a link, says nothing.
+
+* **Return type:**
+  [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.pressure.check(`*`, below_percent, every_hours, read=None, finished, notify=None, state_path, now=None)
 
@@ -15418,7 +15466,8 @@ none gives a figure.
 
 ### crowsnest.pressure.number(value)
 
-`value` as a finite float, or `None` (a bool, a string, NaN are no figure).
+`value` as a finite float, or `None` (a bool, a string, NaN, an integer too
+large for one are no figure).
 
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -15458,6 +15507,14 @@ True
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.pressure.write_state(path, state, \*\*dumps)
+
+Write `state` atomically (a temporary file, then `os.replace`); never raises:
+why it could not be written, else `""`. `dumps` goes to [`json.dumps()`](https://docs.python.org/3/library/json.html#json.dumps).
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
 
 # _autosummary/crowsnest.prompt.html.md
@@ -18140,6 +18197,7 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 | [`TOP`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.TOP)                    | How many sessions, processes and folders a reading, a push and the page name.                                                                               |
 | [`DFLT_SCRATCH_ROOTS`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.DFLT_SCRATCH_ROOTS)     | Folders whose largest children a disk alert names when `[guard] scratch_roots` is empty: the caches every Mac and Linux user has.                           |
 | [`PROPOSE_RETRY_HOURS`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.PROPOSE_RETRY_HOURS)    | How long after a figure crossed the close pass may run again for it (a new crossing right after a pass does not start another).                             |
+| [`BIAS_UNKNOWN_HOURS`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.BIAS_UNKNOWN_HOURS)     | How long a bias stays while the figure memory was short by cannot be read.                                                                                  |
 | [`FIGURES`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.FIGURES)                | The figures, in the order a push and the page give them.                                                                                                    |
 | [`BIAS_ON`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.BIAS_ON)                | The crossed figures under which an outside memory hog is biased (#646).                                                                                     |
 | [`CLOSED_KEPT`](_autosummary/crowsnest.resources.html.md#crowsnest.resources.CLOSED_KEPT)            | How many closes the page lists.                                                                                                                             |
@@ -18192,6 +18250,10 @@ State is `data_dir()/guard/resources.json`; `crowsnest guard report` renders it
 ### crowsnest.resources.BIAS_ON *= ('memory', 'swap')*
 
 The crossed figures under which an outside memory hog is biased (#646).
+
+### crowsnest.resources.BIAS_UNKNOWN_HOURS *= 1.0*
+
+How long a bias stays while the figure memory was short by cannot be read.
 
 ### crowsnest.resources.CLOSED_KEPT *= 20*
 
@@ -18361,7 +18423,13 @@ Its result is `handover` in the result and the state; `None` hands nothing on.
 memory hog ahead of the sessions in the OOM order then, and puts it back after (#646,
 `[guard] bias_outside_gb`, `crowsnest.guard.bias_outside()`, which keeps its
 own journal). Its result is `biased` when it did or found anything; a failure is
-`biased: {"error": ...}`, never the tick’s; `None` biases nothing.
+`biased: {"error": ...}`, never the tick’s; `None` biases nothing. It runs before
+everything slow, and not at all when the figure memory was short by cannot be read.
+
+A state that cannot be written (a full disk) is `state_error`: no close pass and no
+handover run, and the pushes say so. What was pushed is then remembered by
+[`crowsnest.pressure.Unsaved`](_autosummary/crowsnest.pressure.html.md#crowsnest.pressure.Unsaved), or, where that cannot be, pushed again. One whose values stop
+the check is kept beside it as `.damaged` and begun again (`state_reset` says why).
 
 The pass runs every `propose_every_hours` (`0`: never), waits while the load is
 over its threshold until it is twice overdue, and runs early when a memory, swap, disk
@@ -21977,6 +22045,7 @@ and `now`.
 
 | [`check`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.check)(sessions, \*[, homes, state_path, ...])   | Fold this tick's live `sessions` into the window, and say what vanished: `{"seen", "now", "gone"}` and, on a collapse, `lost` (name, id and resume line of each not told before), `since` (when the first of the window was last seen), `restarted` (when the machine started again, if that is what ended them) and `pushed`.   |
 |--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`closed_at`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.closed_at)(since, \*[, log_path])                | [`closed_since()`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.closed_since) with when: `{session id: its last close}` (epoch seconds).                                                                                                                                                                                                       |
 | [`closed_since`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.closed_since)(since, \*[, log_path])             | The ids of the sessions crowsnest closed (`reaped.jsonl`, `result: closed`) at or after `since` (epoch seconds); an unreadable log is none.                                                                                                                                                                                      |
 | [`collapse`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.collapse)(window, \*[, share, least])            | The ids to tell about: the window's `gone` sessions not yet `told`, when the gone are more than `share` of the window and the window holds at least `least`; else `[]`.                                                                                                                                                          |
 | [`home_of`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.home_of)(row)                                    | The account home a session's record belongs to, from its transcript's path (`<home>/projects/<project>/<id>.jsonl`); `''` when it has none.                                                                                                                                                                                      |
@@ -22031,7 +22100,7 @@ crash days ago is not today’s collapse.
 How long a session seen is remembered, in seconds; a state older than this, from a
 guard that did not tick, is a fresh start rather than a comparison.
 
-### crowsnest.vanished.check(sessions, \*, homes=None, state_path=None, left=None, closed=<function closed_since>, resume_of=<function \_resume>, notify=None, now=None, reused=<function pid_reused>, killed=None, booted=None)
+### crowsnest.vanished.check(sessions, \*, homes=None, state_path=None, left=None, closed=<function closed_at>, resume_of=<function \_resume>, notify=None, now=None, reused=<function pid_reused>, killed=None, booted=None)
 
 Fold this tick’s live `sessions` into the window, and say what vanished:
 `{"seen", "now", "gone"}` and, on a collapse, `lost` (name, id and resume line of
@@ -22042,10 +22111,18 @@ remembered session of another home is carried, never counted as gone (`None`:
 every home was read). A state it cannot write is `error`, and then nothing is
 pushed; it never raises past that. `reused(pid, proc_start)` says whether a live
 session’s pid is proven to be another process now (default [`pid_reused()`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.pid_reused));
-one that is, is not counted live.
+one that is, is not counted live. `closed(since)` are the ids crowsnest closed;
+given with when (a mapping, the default), a session resumed since is not one.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.vanished.closed_at(since, `*`, log_path=None)
+
+[`closed_since()`](_autosummary/crowsnest.vanished.html.md#crowsnest.vanished.closed_since) with when: `{session id: its last close}` (epoch seconds).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
 ### crowsnest.vanished.closed_since(since, `*`, log_path=None)
 
@@ -22729,7 +22806,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-22 11:37 UTC** from commit ffc4a07 on branch main, for **crowsnest 0.0.441** (from pyproject.toml).
+This documentation was built on **2026-12-22 12:23 UTC** from commit 7e7e96f on branch main, for **crowsnest 0.0.442** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -22738,7 +22815,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | ffc4a07ca0dd8563d89d0f412b03e5cb61799481 |
+| Commit              | 7e7e96fa53452a76c991a8c60d6d2ec7d0426ce0 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22749,9 +22826,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/crowsnest                                                              |
-| Run          | 51046694976                                                                   |
+| Run          | 51055445024                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | ffc4a07ca0dd8563d89d0f412b03e5cb61799481 (in the history of the built commit) |
+| Event commit | 7e7e96fa53452a76c991a8c60d6d2ec7d0426ce0 (in the history of the built commit) |
 
 ## Tools
 
@@ -22776,13 +22853,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.441, the same as the documented version.
+Latest release: 0.0.442, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout ffc4a07ca0dd8563d89d0f412b03e5cb61799481
+git checkout 7e7e96fa53452a76c991a8c60d6d2ec7d0426ce0
 pip install "epythet==0.2.26"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

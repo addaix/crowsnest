@@ -183,6 +183,7 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#crowsnest.resources.BIAS_ON"><code class="docutils literal notranslate"><span class="pre">BIAS_ON</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.resources.BIAS_UNKNOWN_HOURS"><code class="docutils literal notranslate"><span class="pre">BIAS_UNKNOWN_HOURS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.CLOSED_KEPT"><code class="docutils literal notranslate"><span class="pre">CLOSED_KEPT</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.DFLT_SCRATCH_ROOTS"><code class="docutils literal notranslate"><span class="pre">DFLT_SCRATCH_ROOTS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.resources.DU_BUDGET_S"><code class="docutils literal notranslate"><span class="pre">DU_BUDGET_S</span></code></a></li>
@@ -344,22 +345,25 @@ has been in the bin for <code class="docutils literal notranslate"><span class="
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.PROPOSE_RETRY_HOURS" title="crowsnest.resources.PROPOSE_RETRY_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROPOSE_RETRY_HOURS</span></code></a></p></td>
 <td><p>How long after a figure crossed the close pass may run again for it (a new crossing right after a pass does not start another).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.FIGURES" title="crowsnest.resources.FIGURES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FIGURES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.BIAS_UNKNOWN_HOURS" title="crowsnest.resources.BIAS_UNKNOWN_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BIAS_UNKNOWN_HOURS</span></code></a></p></td>
+<td><p>How long a bias stays while the figure memory was short by cannot be read.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.FIGURES" title="crowsnest.resources.FIGURES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FIGURES</span></code></a></p></td>
 <td><p>The figures, in the order a push and the page give them.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.BIAS_ON" title="crowsnest.resources.BIAS_ON"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BIAS_ON</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.BIAS_ON" title="crowsnest.resources.BIAS_ON"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BIAS_ON</span></code></a></p></td>
 <td><p>The crossed figures under which an outside memory hog is biased (#646).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.CLOSED_KEPT" title="crowsnest.resources.CLOSED_KEPT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CLOSED_KEPT</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.CLOSED_KEPT" title="crowsnest.resources.CLOSED_KEPT"><code class="xref py py-obj docutils literal notranslate"><span class="pre">CLOSED_KEPT</span></code></a></p></td>
 <td><p>How many closes the page lists.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.HANDOVER_RETRY_MINUTES" title="crowsnest.resources.HANDOVER_RETRY_MINUTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HANDOVER_RETRY_MINUTES</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.HANDOVER_RETRY_MINUTES" title="crowsnest.resources.HANDOVER_RETRY_MINUTES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HANDOVER_RETRY_MINUTES</span></code></a></p></td>
 <td><p>Minutes between two tries of a load handover that did not reach its handler (#635): each try reads every box over ssh, on a box that is already overloaded.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.EARLY_PASS" title="crowsnest.resources.EARLY_PASS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EARLY_PASS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.EARLY_PASS" title="crowsnest.resources.EARLY_PASS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EARLY_PASS</span></code></a></p></td>
 <td><p>closing sessions frees memory (and, slowly, swap) and the bin's and the disk's space.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.resources.INTERPRETERS" title="crowsnest.resources.INTERPRETERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">INTERPRETERS</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.resources.INTERPRETERS" title="crowsnest.resources.INTERPRETERS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">INTERPRETERS</span></code></a></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">python</span></code> alone says nothing about the load.</p></td>
 </tr>
 </tbody>
@@ -485,6 +489,12 @@ has been in the bin for <code class="docutils literal notranslate"><span class="
 <dt class="sig sig-object py" id="crowsnest.resources.BIAS_ON">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">BIAS_ON</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">('memory',</span> <span class="pre">'swap')</span></span><a class="headerlink" href="#crowsnest.resources.BIAS_ON" title="Link to this definition">#</a></dt>
 <dd><p>The crossed figures under which an outside memory hog is biased (#646).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.resources.BIAS_UNKNOWN_HOURS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.resources.</span></span><span class="sig-name descname"><span class="pre">BIAS_UNKNOWN_HOURS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1.0</span></span><a class="headerlink" href="#crowsnest.resources.BIAS_UNKNOWN_HOURS" title="Link to this definition">#</a></dt>
+<dd><p>How long a bias stays while the figure memory was short by cannot be read.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -701,7 +711,12 @@ Its result is <code class="docutils literal notranslate"><span class="pre">hando
 memory hog ahead of the sessions in the OOM order then, and puts it back after (#646,
 <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">bias_outside_gb</span></code>, <code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.guard.bias_outside()</span></code>, which keeps its
 own journal). Its result is <code class="docutils literal notranslate"><span class="pre">biased</span></code> when it did or found anything; a failure is
-<code class="docutils literal notranslate"><span class="pre">biased:</span> <span class="pre">{&quot;error&quot;:</span> <span class="pre">...}</span></code>, never the tick’s; <code class="docutils literal notranslate"><span class="pre">None</span></code> biases nothing.</p>
+<code class="docutils literal notranslate"><span class="pre">biased:</span> <span class="pre">{&quot;error&quot;:</span> <span class="pre">...}</span></code>, never the tick’s; <code class="docutils literal notranslate"><span class="pre">None</span></code> biases nothing. It runs before
+everything slow, and not at all when the figure memory was short by cannot be read.</p>
+<p>A state that cannot be written (a full disk) is <code class="docutils literal notranslate"><span class="pre">state_error</span></code>: no close pass and no
+handover run, and the pushes say so. What was pushed is then remembered by
+<a class="reference internal" href="crowsnest.pressure.html#crowsnest.pressure.Unsaved" title="crowsnest.pressure.Unsaved"><code class="xref py py-class docutils literal notranslate"><span class="pre">crowsnest.pressure.Unsaved</span></code></a>, or, where that cannot be, pushed again. One whose values stop
+the check is kept beside it as <code class="docutils literal notranslate"><span class="pre">.damaged</span></code> and begun again (<code class="docutils literal notranslate"><span class="pre">state_reset</span></code> says why).</p>
 <p>The pass runs every <code class="docutils literal notranslate"><span class="pre">propose_every_hours</span></code> (<code class="docutils literal notranslate"><span class="pre">0</span></code>: never), waits while the load is
 over its threshold until it is twice overdue, and runs early when a memory, swap, disk
 or bin crossing is pushed (<a class="reference internal" href="#crowsnest.resources.EARLY_PASS" title="crowsnest.resources.EARLY_PASS"><code class="xref py py-data docutils literal notranslate"><span class="pre">EARLY_PASS</span></code></a>), at most every quarter of that interval (and never within
@@ -1230,7 +1245,7 @@ space and swap changed over those hours; it moves the reading’s raw counters i
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=21ea1b5d"></script>
+      <script src="../_static/documentation_options.js?v=16129137"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

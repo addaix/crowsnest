@@ -14,6 +14,7 @@ crowsnest.resources
       TOP
       DFLT_SCRATCH_ROOTS
       PROPOSE_RETRY_HOURS
+      BIAS_UNKNOWN_HOURS
       FIGURES
       BIAS_ON
       CLOSED_KEPT

@@ -64,6 +64,7 @@ and `now`.
 
 | [`check`](#crowsnest.vanished.check)(sessions, \*[, homes, state_path, ...])   | Fold this tick's live `sessions` into the window, and say what vanished: `{"seen", "now", "gone"}` and, on a collapse, `lost` (name, id and resume line of each not told before), `since` (when the first of the window was last seen), `restarted` (when the machine started again, if that is what ended them) and `pushed`.   |
 |--------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`closed_at`](#crowsnest.vanished.closed_at)(since, \*[, log_path])                | [`closed_since()`](#crowsnest.vanished.closed_since) with when: `{session id: its last close}` (epoch seconds).                                                                                                                                                                                                       |
 | [`closed_since`](#crowsnest.vanished.closed_since)(since, \*[, log_path])             | The ids of the sessions crowsnest closed (`reaped.jsonl`, `result: closed`) at or after `since` (epoch seconds); an unreadable log is none.                                                                                                                                                                                      |
 | [`collapse`](#crowsnest.vanished.collapse)(window, \*[, share, least])            | The ids to tell about: the window's `gone` sessions not yet `told`, when the gone are more than `share` of the window and the window holds at least `least`; else `[]`.                                                                                                                                                          |
 | [`home_of`](#crowsnest.vanished.home_of)(row)                                    | The account home a session's record belongs to, from its transcript's path (`<home>/projects/<project>/<id>.jsonl`); `''` when it has none.                                                                                                                                                                                      |
@@ -118,7 +119,7 @@ crash days ago is not today’s collapse.
 How long a session seen is remembered, in seconds; a state older than this, from a
 guard that did not tick, is a fresh start rather than a comparison.
 
-### crowsnest.vanished.check(sessions, \*, homes=None, state_path=None, left=None, closed=<function closed_since>, resume_of=<function \_resume>, notify=None, now=None, reused=<function pid_reused>, killed=None, booted=None)
+### crowsnest.vanished.check(sessions, \*, homes=None, state_path=None, left=None, closed=<function closed_at>, resume_of=<function \_resume>, notify=None, now=None, reused=<function pid_reused>, killed=None, booted=None)
 
 Fold this tick’s live `sessions` into the window, and say what vanished:
 `{"seen", "now", "gone"}` and, on a collapse, `lost` (name, id and resume line of
@@ -129,10 +130,18 @@ remembered session of another home is carried, never counted as gone (`None`:
 every home was read). A state it cannot write is `error`, and then nothing is
 pushed; it never raises past that. `reused(pid, proc_start)` says whether a live
 session’s pid is proven to be another process now (default [`pid_reused()`](#crowsnest.vanished.pid_reused));
-one that is, is not counted live.
+one that is, is not counted live. `closed(since)` are the ids crowsnest closed;
+given with when (a mapping, the default), a session resumed since is not one.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.vanished.closed_at(since, `*`, log_path=None)
+
+[`closed_since()`](#crowsnest.vanished.closed_since) with when: `{session id: its last close}` (epoch seconds).
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`float`](https://docs.python.org/3/builtins/functions.html#float)]
 
 ### crowsnest.vanished.closed_since(since, `*`, log_path=None)
 
