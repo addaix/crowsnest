@@ -1002,13 +1002,18 @@
       return lines.join('\n');
     }
     /* Several at once go through the same door as one: one change, one message, one Undo (the key too). */
-    function counted(items, word) { return items.length === 1 ? word : items.length + ' ' + word.toLowerCase(); }
+    function counted(items, word) { return items.length === 1 ? word : /^Label /.test(word) ? word + ' from ' + items.length : items.length + ' ' + word.toLowerCase(); }
     function remove(items) { rows.apply(items, GONE, { via: 'menu', message: counted(items, 'Deleted') }); } /* out of the archive too; its session still holds it, and it is listed under Deleted */
     function restore(items) { rows.remove(items, GONE, { via: 'menu', message: counted(items, 'Restored') }); }
     var hider = scheme.families.filter(function (f) { return f.hides; })[0];
     var aloud = false; /* the change being made has something to say beyond the row's own chip */
+    function holds(item, label) { /* a family stands for each of its labels: what is Pinned is saved */
+      var held = rows.labelsOf(item), family = LOGIC.familyOf(scheme, label);
+      return family && family.id === label ? LOGIC.labelInFamily(held, label) !== undefined : held.indexOf(label) >= 0;
+    }
     function change(items, label, add, said) { /* one label on or off several; answers why when none of them could change */
       var full = 0, moved = items.filter(function (item) {
+        if (add && holds(item, label)) return false; /* "Save" on what is Pinned must not make it less */
         var c = (add ? LOGIC.applyLabel : LOGIC.removeLabel)(scheme, rows.labelsOf(item), label);
         if (!c.added.length && !c.removed.length) return false;
         if (add && c.after.length > MAX) { full += 1; return false; }
@@ -1021,24 +1026,31 @@
       aloud = false;
       return '';
     }
+    var menu = null; /* the open menu for several: it speaks of the items ticked when it opened, so it goes when the list is drawn again */
+    function closeMenu() { if (menu) menu.close(); }
     function several(items, anchor, run) { /* the row's own menu, for several: a label is marked when all of them hold it */
-      var shared = rows.labelsOf(items[0]).filter(function (l) { return l !== GONE && items.every(function (item) { return rows.labelsOf(item).indexOf(l) >= 0; }); });
+      function all(label) { return items.every(function (item) { return holds(item, label); }); }
+      var mine = PICK, families = scheme.families.map(function (f) { return f.id; });
+      var shared = rows.labelsOf(items[0]).filter(function (l) { return l !== GONE && all(l); });
+      families.forEach(function (id) { if (all(id) && LOGIC.labelInFamily(shared, id) === undefined) shared.push(id); }); /* one is Pinned, one is to follow up: both are saved */
+      closeMenu();
       var sheet = ZodalLabelledRows.openLabelSheet({
         scheme: scheme, labels: shared, inUse: rows.inUse().filter(function (l) { return l !== GONE; }), icons: icon, anchor: anchor,
         title: items.length === 1 ? titleOf(items[0]) : items.length + ' selected',
         actions: [
           { id: 'copy-text', name: 'Copy text', icon: 'copy', keepOpen: true },
           { id: 'copy-ref', name: items.length === 1 ? 'Copy reference' : 'Copy references', hint: 'Where an agent finds ' + (items.length === 1 ? 'it' : 'them'), icon: 'link', keepOpen: true }],
-        onAction: function (action, handle) { copyOut(items, action, handle, function () { handle.close(); run(function () { redraw(); return ''; }); }); },
+        onClose: function () { menu = null; },
+        onAction: function (action, handle) { copyOut(items, action, handle, function () { if (menu !== sheet || PICK !== mine) return; /* closed meanwhile: the selection goes on */ handle.close(); run(function () { redraw(); return ''; }); }); },
         onToggle: function (label) {
-          var family = LOGIC.familyOf(scheme, label), whole = family && family.id === label, off = whole ? LOGIC.labelInFamily(shared, label) !== undefined : shared.indexOf(label) >= 0;
+          var family = LOGIC.familyOf(scheme, label), whole = family && family.id === label, off = all(label);
           var word = off ? (whole && family.removedText) || 'Label removed' : family ? LOGIC.labelStatusText(scheme, label) : '';
           run(function () { return change(items, label, !off, function (moved) { return word ? counted(moved, word) : (moved.length === 1 ? 'Labelled ' : moved.length + ' labelled ') + LOGIC.describeLabel(scheme, label).name; }); });
         }
       });
+      menu = sheet;
       if (items.length > 1) Array.prototype.forEach.call(sheet.element.querySelectorAll('[data-label]'), function (entry) { /* some hold it and some do not: said, not left to look like none */
-        var label = entry.getAttribute('data-label'), family = LOGIC.familyOf(scheme, label), whole = family && family.id === label;
-        var n = items.filter(function (item) { var held = rows.labelsOf(item); return whole ? LOGIC.labelInFamily(held, label) !== undefined : held.indexOf(label) >= 0; }).length;
+        var label = entry.getAttribute('data-label'), n = items.filter(function (item) { return holds(item, label); }).length;
         if (!n || n === items.length) return;
         entry.setAttribute('aria-pressed', 'mixed');
         var text = entry.querySelector('.zodal-sheet-text'), hint = text && text.querySelector('.zodal-sheet-hint');
@@ -1048,8 +1060,9 @@
       });
     }
     var keeper = scheme.families.filter(function (f) { return !f.hides; })[0];
-    function put(items, away) { /* what the two keys and the two swipes do, for several: out of the lists, or kept close */
+    function put(items, away) { /* what the two keys and the two swipes do, for several: out of the lists, or kept close, and back when all of them are, as on one row */
       var family = away ? hider : keeper;
+      if (family && items.every(function (item) { return holds(item, family.id); })) return change(items, family.id, false, function (moved) { return counted(moved, family.removedText || 'Label removed'); });
       return family ? change(items, family.id, true, function (moved) { return counted(moved, family.appliedText || family.name); }) : 'Nothing to change';
     }
     function batch(view) { /* what a selection in this view can do: out of the view, and into or out of the archive */
@@ -1099,7 +1112,7 @@
     if (db) flush(); /* what an earlier visit could not send */
     return {
       rows: rows, has: function (item) { return !!info[item]; }, itemOf: function (n) { var m = (LCFG.asks || {})[n.id]; return m && info[m.item] ? m.item : ''; },
-      hidden: hidden, inView: inView, isView: isView, views: views, wrap: wrap, batch: batch, put: put, several: several, titleOf: titleOf, notice: notice, count: count, GONE: GONE,
+      hidden: hidden, inView: inView, isView: isView, views: views, wrap: wrap, batch: batch, put: put, several: several, closeMenu: closeMenu, titleOf: titleOf, notice: notice, count: count, GONE: GONE,
       holds: function (view) { var f = LOGIC.familyOf(scheme, view); return !!(f && f.hides && f.id === view); },
       pinned: function (item) { return !!info[item] && rows.labelsOf(item).indexOf(PINNED) >= 0; },
       items: function (view) { return Object.keys(info).filter(function (item) { return inView(item, view); }).map(function (item) { return info[item]; }); },
@@ -1341,6 +1354,7 @@
     };
   }
   function startPick(id) { /* tick what is on the screen now, `id` first when one is given */
+    closeSheet(); /* the panel would lie over the bar */
     PICK = { view: S.box, ids: {}, whole: {} }; /* `whole`: the lanes shown to their end since */
     if (id) PICK.ids[id] = true;
     drawInbox();
@@ -1349,7 +1363,7 @@
     if (to) to.focus({ preventScroll: true });
   }
   (function () { /* the ways in beside Select: a finger held on a card, and the x key on a row */
-    var HOLD_MS = 450, SLOP = 10, into = $('inbox'), timer = null, from = null, deaf = 0;
+    var HOLD_MS = 450, SLOP = 10, into = $('inbox'), timer = null, from = null, held = false, deaf = 0; /* `held`: the finger that began a selection is still down */
     function off() { clearTimeout(timer); timer = null; }
     into.addEventListener('pointerdown', function (ev) {
       off();
@@ -1359,24 +1373,25 @@
       from = [ev.clientX, ev.clientY];
       timer = setTimeout(function () {
         timer = null;
-        deaf = Date.now() + 1500; /* the lift must not press what is now under the finger */
+        held = true; /* its lift must not press what is now under it, however late it comes */
         startPick(row.getAttribute('data-labelled-id'));
       }, HOLD_MS);
     });
     into.addEventListener('pointermove', function (ev) { if (timer && Math.abs(ev.clientX - from[0]) + Math.abs(ev.clientY - from[1]) > SLOP) off(); });
-    ['pointerup', 'pointercancel'].forEach(function (type) { window.addEventListener(type, function () { off(); if (deaf > Date.now()) deaf = Date.now() + 350; }, true); });
-    document.addEventListener('click', function (ev) { if (Date.now() < deaf) { deaf = 0; ev.preventDefault(); ev.stopPropagation(); } }, true);
-    into.addEventListener('contextmenu', function (ev) { if (timer || Date.now() < deaf) ev.preventDefault(); });
-    into.addEventListener('keydown', function (ev) {
-      if (ev.defaultPrevented || ev.ctrlKey || ev.metaKey || ev.altKey || !LAB) return;
-      if (PICK) {
-        if (!ev.target.matches('input[data-pick]')) return;
-        if (ev.key === 'x') { ev.preventDefault(); ev.target.click(); }
-        else if ([KEYS.trailing, KEYS.leading, KEYS.menu].indexOf(ev.key) >= 0) { ev.preventDefault(); PICK.press(ev.key); }
+    window.addEventListener('pointerdown', function (ev) { if (ev.isPrimary) { held = false; deaf = 0; } }, true); /* a new press is meant */
+    ['pointerup', 'pointercancel'].forEach(function (type) { window.addEventListener(type, function (ev) { off(); if (held && ev.isPrimary) { held = false; deaf = Date.now() + 350; } }, true); });
+    document.addEventListener('click', function (ev) { if (held || Date.now() < deaf) { deaf = 0; ev.preventDefault(); ev.stopPropagation(); } }, true);
+    into.addEventListener('contextmenu', function (ev) { if (timer || held || Date.now() < deaf) ev.preventDefault(); });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.defaultPrevented || ev.repeat || ev.ctrlKey || ev.metaKey || ev.altKey || !LAB || S.lens !== 'inbox') return;
+      var at = ev.target, key = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key, box = at.matches && at.matches('input[data-pick]');
+      if (!at.closest || (!box && at.closest('input, textarea, select, dialog, [contenteditable]')) || document.querySelector('dialog[open]')) return;
+      if (PICK) { /* from the list, its bar, or nowhere in particular */
+        if (key === 'x') { if (box) { ev.preventDefault(); at.click(); } }
+        else if ([KEYS.trailing, KEYS.leading, KEYS.menu].indexOf(key) >= 0) { ev.preventDefault(); PICK.press(key); }
         return;
       }
-      if (ev.key !== 'x' || ev.target.closest('input, textarea, select, dialog')) return;
-      var row = ev.target.closest('[data-labelled-id]');
+      var row = key === 'x' && into.contains(at) && at.closest('[data-labelled-id]');
       if (row) { ev.preventDefault(); startPick(row.getAttribute('data-labelled-id')); }
     });
   })();
@@ -1392,12 +1407,14 @@
     pick.tell();
     return box;
   }
-  function picking() { /* while a list is ticked, its bar stands where the chips were, held under the top bar */
+  function picking(at) { /* while a list is ticked, its bar stands where the chips were, held under the top bar */
     var on = !!PICK, bar = $('pickbar'), top = document.querySelector('.top');
     document.body.classList.toggle('picking', on);
     bar.hidden = !on;
-    if (!on) { bar.textContent = ''; $('pick-note').hidden = true; return; }
+    if (!on) { bar.textContent = ''; $('pick-note').hidden = true; if (LAB) LAB.closeMenu(); return; }
     document.body.style.setProperty('--pick-top', (top && getComputedStyle(top).position === 'sticky' ? top.offsetHeight : 0) + 'px');
+    var back = at && !document.querySelector('dialog[open]') && document.querySelector(at);
+    if (back) back.focus({ preventScroll: true });
   }
   var NO_PICK = { head: function (title) { return title; }, card: function (id, card) { return card; }, tell: function () {} }; /* a page without labels */
   var CHIPS = { ids: null, box: null, left: 0 };
@@ -1423,6 +1440,8 @@
   window.addEventListener('resize', fades);
   function drawInbox() {
     var into = $('inbox'), mine = asks(), theirs = unreadAnswers(), bar = $('boxes');
+    if (LAB) LAB.closeMenu();
+    var here = PICK && document.activeElement, box = here && here.getAttribute('data-pick'), at = box ? 'input[data-pick="' + box + '"]' : here && here.id && $('pickbar').contains(here) ? '#' + here.id : ''; /* where the keyboard is, to be found again */
     if (LAB) LAB.rows.closeAll(); /* the rows are drawn again: an open one, or its menu, would be left behind */
     /* All carries no number: asks are things to do and unread answers are things to read, and their sum is neither.
        With one lane and nothing labelled there is nothing to filter, so no row of chips. */
@@ -1445,7 +1464,7 @@
     fades();
     into.textContent = '';
     if (LAB) into.appendChild(LAB.notice); /* labels that could not be sent, if any */
-    if (LAB && LAB.isView(S.box)) { into.appendChild(keptLane(S.box)); picking(); return; }
+    if (LAB && LAB.isView(S.box)) { into.appendChild(keptLane(S.box)); picking(at); return; }
     var short = S.box === 'all', whole = (PICK && PICK.whole) || {}, askCap = short && !whole.asks ? 3 : Infinity, answerCap = short && !whole.answers ? 2 : Infinity;
     if (S.box === 'answers') mine = [];
     theirs = !ANSWERS || S.box === 'asks' ? [] : short ? theirs.filter(function (a) { return !a.read; }) : theirs;
@@ -1453,7 +1472,7 @@
     if (S.box !== 'answers') into.appendChild(asksLane(mine, askCap, pick));
     if (ANSWERS && S.box !== 'asks') into.appendChild(answersLane(theirs, answerCap, S.box === 'answers', pick));
     pick.tell();
-    picking();
+    picking(at);
     if (!short || PICK) return;
     var rest = el('section', { class: 'reg lane', id: 'not-waiting' }, [el('h2', { class: 'quiet', text: 'Not waiting on you' })]);
     [['Working', BY_CLASS.working], ['Can be closed', BY_CLASS.closable], ['Quiet', BY_CLASS.quiet]].forEach(function (g) {

@@ -1365,7 +1365,7 @@ def test_every_label_and_both_copies_have_a_form_for_several(served):
     expect(page.locator(".undo-toast")).to_have_count(0)  # one change, shown by its chip
     wrote(page, served.store, 1, ["saved", "mine"])
     tick(0, 1).locator('[data-label="mine"]').click()  # now on both: taken off both
-    expect(page.locator(".undo-toast")).to_contain_text("2 label removed")
+    expect(page.locator(".undo-toast")).to_contain_text("Label removed from 2")
     wrote(page, served.store, 0, ["saved"])
     tick(0, 1).locator('[data-label="archive/done"]').click()
     expect(page.locator(".undo-toast")).to_contain_text("2 archived · done")
@@ -1507,3 +1507,124 @@ def test_the_menu_and_the_selection_hold_in_a_right_to_left_page(served):
     tick = page.locator(".pick-row input").first.bounding_box()
     card = page.locator(".pick-row .item").first.bounding_box()
     assert tick["x"] > card["x"]  # the tick stands before the card, on the right
+
+
+def held(served, page, *items, until):
+    """Wait for the store to hold these labels of ``items`` (``None``: never written)."""
+    for _ in range(40):
+        docs = [served.store.docs.get(ITEM[i]) or {} for i in items]
+        found = [((d.get("ext") or {}).get("labels") or {}).get("ids") for d in docs]
+        if found == until:
+            return
+        page.wait_for_timeout(50)
+    raise AssertionError(f"{found} is not {until}")
+
+
+def tick(page, *items):
+    page.locator("#pick-on").click()
+    for i in items:
+        page.locator(f'input[data-pick="{ITEM[i]}"]').check()
+
+
+SAVED_TWO_WAYS = {0: entry(["saved/pinned"]), 1: entry(["saved/follow-up"])}
+
+
+def test_saving_several_never_makes_a_kept_label_less(served):
+    """Pinned and to follow up are both saved: "Save" passes them over, or takes both off."""
+    page = served(marks=SAVED_TWO_WAYS, touch=False)
+    tick(page, 0, 1, 2)
+    page.keyboard.press("s")
+    expect(page.locator("#pickbar")).to_be_hidden()
+    held(served, page, 0, 1, 2, until=[None, None, ["saved"]])  # the two: not touched
+
+
+def test_a_family_every_ticked_item_holds_is_offered_as_off(served):
+    page = served("#lens=inbox&box=saved", marks=SAVED_TWO_WAYS, touch=False)
+    tick(page, 0, 1)
+    page.locator("#pick-more").click()
+    sheet = page.locator("dialog.zodal-sheet[open]")
+    pinned = sheet.locator('[data-label="saved/pinned"]')
+    expect(pinned).to_contain_text("1 of 2 has it")
+    page.keyboard.press("Escape")
+    page.locator("#pick-more").click()
+    assert sheet.locator('[data-label="saved"]').inner_text().startswith("Unsave")
+    sheet.locator('[data-label="saved"]').click()
+    expect(sheet).to_have_count(0)
+    held(served, page, 0, 1, until=[[], []])
+    page.locator(".undo-toast button").first.click()
+    expect(page.locator("#kept [data-labelled-id]")).to_have_count(2)
+    held(served, page, 0, 1, until=[["saved/pinned"], ["saved/follow-up"]])
+
+
+def test_the_menu_for_several_closes_when_the_list_changes_under_it(served):
+    one, two = served(touch=False), served(touch=False)
+    tick(one, 0, 1)
+    one.locator("#pick-more").click()
+    expect(one.locator("dialog.zodal-sheet[open]")).to_have_count(1)
+    row(two, 0).locator("button.row").focus()
+    two.keyboard.press("e")
+    expect(one.locator("dialog.zodal-sheet[open]")).to_have_count(0)
+    expect(one.locator(".pick-count")).to_have_text("1 selected")
+
+
+def test_the_menu_for_several_closes_on_back(served):
+    page = served("#lens=inbox", marks={0: entry(["saved"]), 1: entry(["saved"])})
+    page.locator('#boxes [data-box="saved"]').tap()
+    page.locator("#pick-on").tap()
+    page.locator("#pick-all").tap()
+    page.locator("#pick-more").tap()
+    page.go_back()
+    expect(page.locator("dialog.zodal-sheet[open]")).to_have_count(0)
+    expect(page.locator("#pickbar")).to_be_hidden()
+
+
+def test_a_copy_whose_menu_was_closed_leaves_the_selection_alone(served):
+    page = served(touch=False)
+    tick(page, 0, 1)
+    page.locator("#pick-more").click()
+    page.locator('dialog.zodal-sheet [data-action="copy-text"]').click()
+    page.keyboard.press("Escape")
+    page.locator(f'input[data-pick="{ITEM[2]}"]').check()
+    page.wait_for_timeout(900)  # past the moment a copy gives the list back
+    expect(page.locator(".pick-count")).to_have_text("3 selected")
+
+
+@pytest.mark.parametrize("ms", [650, 2500])
+def test_the_lift_after_a_hold_never_unticks_and_the_next_tap_counts(served, ms):
+    page = served()
+    hold(page, row(page, 1), ms=ms)
+    expect(page.locator(".pick-count")).to_have_text("1 selected")
+    page.locator(f'input[data-pick="{ITEM[2]}"]').tap()
+    expect(page.locator(".pick-count")).to_have_text("2 selected")
+
+
+def test_the_keys_work_wherever_the_focus_is_while_ticking(served):
+    one, two = served(touch=False), served(touch=False)
+    tick(one, 1, 2)
+    row(two, 0).locator("button.row").focus()
+    two.keyboard.press("e")  # the list is drawn again: the keyboard stays on its box
+    expect(one.locator(f'input[data-pick="{ITEM[0]}"]')).to_have_count(0)
+    expect(one.locator(f'input[data-pick="{ITEM[2]}"]')).to_be_focused()
+    one.locator("#pick-all").focus()
+    one.keyboard.press("E")
+    expect(one.locator("#pickbar")).to_be_hidden()
+    held(served, one, 1, 2, until=[["archive"], ["archive"]])
+
+
+def test_a_key_held_down_ticks_once(served):
+    page = served(touch=False)
+    row(page, 0).locator("button.row").focus()
+    for _ in range(3):
+        page.keyboard.down("x")
+    page.keyboard.up("x")
+    expect(page.locator(".pick-count")).to_have_text("1 selected")
+
+
+def test_selecting_closes_the_panel_that_would_cover_the_bar(served):
+    page = served(touch=False)
+    row(page, 0).locator("button.row").click()
+    expect(page.locator("#sheet")).to_be_visible()
+    page.locator("#pick-on").click()
+    expect(page.locator("#sheet")).to_be_hidden()
+    page.locator("#pick-off").click()
+    expect(page.locator("#pickbar")).to_be_hidden()
