@@ -3640,6 +3640,31 @@ def recent(*query: str, days: float = 0, limit: int = 0, json: bool = False) -> 
     return "\n".join(lines)
 
 
+def after_close(*, tell: bool = False, json: bool = False) -> str:
+    """Tell the sessions that waited on an issue that it has closed (#215).
+
+    Reads what each live session's ledger names under `open questions` (or in a `state`
+    that says it is blocked or waiting), and what those issues and pull requests are now.
+    Alone it only lists them, and changes nothing. With `--tell`, each idle session is told
+    once, in one message, about what closed since an earlier `--tell` run saw it open. A
+    busy one is told by a later run. The notice names
+    references and quotes the session's own line, never an issue's text. Nothing runs this
+    on a schedule unless you add it to one.
+    """
+    result = tools.after_close(tell_them=tell)
+    if json:
+        return _json.dumps(result, indent=2)
+    lines = []
+    for row in result["due"]:
+        refs = ", ".join(row["refs"])
+        lines.append(f"closed   {row['session']:<20} {refs}  ({row['result']})")
+    for row in result["waiting"]:
+        lines.append(f"{row['state']:<8} {row['session']:<20} {row['url']}")
+    for repo, why in result["refresh"]["failed"].items():
+        lines.append(f"could not list {repo}: {why}")
+    return "\n".join(lines) or "no live session's ledger names an issue it waits on."
+
+
 def archivable(*evidence: str, json: bool = False):
     """Say that this session can be archived: run it from inside the session (#303).
 
@@ -4949,6 +4974,7 @@ _commands = [
     reaped,
     find,
     recent,
+    after_close,
     trust,
     close,
     archivable,
