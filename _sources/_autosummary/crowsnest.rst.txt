@@ -62,6 +62,7 @@
    egress
    envelope_cache
    eventlog
+   gatehost
    ghclaims
    gists
    guard

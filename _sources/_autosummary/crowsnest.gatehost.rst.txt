@@ -1,0 +1,24 @@
+crowsnest.gatehost
+==================
+
+.. automodule:: crowsnest.gatehost
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      ON_DISK
+      MACHINE_MARKS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      clear_leftovers
+      dflt_tmpdir
+      gate_tmpdir
+      held_in_memory
+      machine_failure
+      room_problem
+   

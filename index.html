@@ -91,6 +91,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.egress.html">crowsnest.egress</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.gatehost.html">crowsnest.gatehost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.gists.html">crowsnest.gists</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.guard.html">crowsnest.guard</a></li>
@@ -574,6 +575,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="5"><span class="n">batch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="w">                              </span><span class="c1"># about 1/sqrt(p): 4 at a 6-10% failure rate</span>
 </span></pre></div>
 </div>
+<p>A gate that fails because the machine did (a full disk, no memory, a lost test worker, and no other error in the log) is no verdict on the code: the tick reports what it waits on, and neither the default branch nor a change is blamed, for up to three ticks in a row. Where the system’s temporary folder is held in memory, a gate run gets one on disk instead, under <code class="docutils literal notranslate"><span class="pre">/var/tmp</span></code>, emptied before and after each run (<code class="docutils literal notranslate"><span class="pre">tmpdir</span></code> names another, used as it is), and no run starts with less than <code class="docutils literal notranslate"><span class="pre">min_free_gb</span></code> (1) free on the disk.</p>
 <p>Whether a repository lands through the lander is a variable on the repository itself, so every machine reads the same answer: <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">lander</span> <span class="pre">on</span> <span class="pre">me/busy-app</span></code>, and <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">lander</span> <span class="pre">off</span> <span class="pre">me/busy-app</span></code> (which sends every queued change back to land on its own). Every tick also stamps the repository, and a lander silent for three hours counts as absent: sessions are told to land themselves rather than wait for nothing. It pays where changes wait for each other; a repository whose changes land minutes after they open, alone, has nothing to batch.</p>
 <p>A <strong>cadence</strong> is the same idea for a command that many sessions owe: a deploy. With <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">cadence</span> <span class="pre">on</span> <span class="pre">deploy</span></code>, a session requests (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">cadence</span> <span class="pre">request</span> <span class="pre">deploy</span> <span class="pre">&lt;app&gt;</span></code>) instead of deploying, and <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">cadence</span> <span class="pre">tick</span> <span class="pre">deploy</span></code> runs the configured command once per window for everything requested: <code class="docutils literal notranslate"><span class="pre">command</span></code> for one item, <code class="docutils literal notranslate"><span class="pre">command_all</span></code> for several. It runs the same command a session would, so the deploy’s own lock, lockfile and rollback are unchanged. A failed run is retried once a window a few times, then held, with one push notice, until a newer request or <code class="docutils literal notranslate"><span class="pre">tick</span> <span class="pre">--now</span></code>; a run past its timeout is ended with its whole process group.</p>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[cadence.deploy]</span>
@@ -965,7 +967,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 02:50 UTC from <a href="https://github.com/addaix/crowsnest/commit/4c41cd400998e14984583a29e2e15dd07f3d987b">4c41cd4</a> (main) · crowsnest 0.0.403 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 02:58 UTC from <a href="https://github.com/addaix/crowsnest/commit/293951e9183ba7d4359cf641207eb0176da00f58">293951e</a> (main) · crowsnest 0.0.405 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -1000,7 +1002,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=fa24527f"></script>
+      <script src="_static/documentation_options.js?v=95d546ab"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

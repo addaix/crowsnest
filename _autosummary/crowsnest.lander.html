@@ -91,6 +91,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.egress.html">crowsnest.egress</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.gatehost.html">crowsnest.gatehost</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.gists.html">crowsnest.gists</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.guard.html">crowsnest.guard</a></li>
@@ -214,6 +215,8 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.lander.LANDINGS"><code class="docutils literal notranslate"><span class="pre">LANDINGS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.LIST_TIMEOUT_S"><code class="docutils literal notranslate"><span class="pre">LIST_TIMEOUT_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.LanderError"><code class="docutils literal notranslate"><span class="pre">LanderError</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.MACHINE_FAILURE_HOURS"><code class="docutils literal notranslate"><span class="pre">MACHINE_FAILURE_HOURS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.MACHINE_TRIES"><code class="docutils literal notranslate"><span class="pre">MACHINE_TRIES</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.MERGE_TICKS"><code class="docutils literal notranslate"><span class="pre">MERGE_TICKS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.OVERRUN_GRACE_S"><code class="docutils literal notranslate"><span class="pre">OVERRUN_GRACE_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.PR_FIELDS"><code class="docutils literal notranslate"><span class="pre">PR_FIELDS</span></code></a></li>
@@ -279,6 +282,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.lander.tree_of"><code class="docutils literal notranslate"><span class="pre">tree_of()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.unreadable_depends"><code class="docutils literal notranslate"><span class="pre">unreadable_depends()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.lander.why_dropped"><code class="docutils literal notranslate"><span class="pre">why_dropped()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.lander.without_folders"><code class="docutils literal notranslate"><span class="pre">without_folders()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -407,6 +411,12 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.RED_RECHECK_HOURS" title="crowsnest.lander.RED_RECHECK_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RED_RECHECK_HOURS</span></code></a></p></td>
 <td><p>How long a red default branch, with no new change handed off, is left before it is checked again.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.MACHINE_TRIES" title="crowsnest.lander.MACHINE_TRIES"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MACHINE_TRIES</span></code></a></p></td>
+<td><p>How many ticks in a row a gate's failure may be put down to the machine (a full disk, #717) before it is read as any other failure: a test that itself prints <code class="docutils literal notranslate"><span class="pre">ENOSPC</span></code>, or a change that eats the memory, must not hold the queue for good.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.MACHINE_FAILURE_HOURS" title="crowsnest.lander.MACHINE_FAILURE_HOURS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MACHINE_FAILURE_HOURS</span></code></a></p></td>
+<td><p>How long after the last one such a failure still counts towards <a class="reference internal" href="#crowsnest.lander.MACHINE_TRIES" title="crowsnest.lander.MACHINE_TRIES"><code class="xref py py-data docutils literal notranslate"><span class="pre">MACHINE_TRIES</span></code></a>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.LABEL" title="crowsnest.lander.LABEL"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LABEL</span></code></a></p></td>
 <td><p>The label that hands a change to the lander.</p></td>
@@ -597,6 +607,9 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.why_dropped" title="crowsnest.lander.why_dropped"><code class="xref py py-obj docutils literal notranslate"><span class="pre">why_dropped</span></code></a>(change_id, analysis, *[, ...])</p></td>
 <td><p>Why mergeset kept <code class="docutils literal notranslate"><span class="pre">change_id</span></code> out, in one sentence, or <code class="docutils literal notranslate"><span class="pre">''</span></code> when it was not proven bad against what landed: then the change stays queued.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.without_folders" title="crowsnest.lander.without_folders"><code class="xref py py-obj docutils literal notranslate"><span class="pre">without_folders</span></code></a>(text, *[, home])</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">text</span></code> with each absolute path cut to its last part: a gate's own words are quoted on the pull request, and must not name this machine's folders there.</p></td>
 </tr>
 </tbody>
 </table>
@@ -1019,6 +1032,20 @@ through a stop, and a stop must end before the tick does.</p>
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">LanderError</span></span><a class="reference internal" href="../_modules/crowsnest/lander.html#LanderError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.LanderError" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">RuntimeError</span></code></a></p>
 <p>A forge or git call failed in a way the tick must not paper over.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.lander.MACHINE_FAILURE_HOURS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">MACHINE_FAILURE_HOURS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">24</span></span><a class="headerlink" href="#crowsnest.lander.MACHINE_FAILURE_HOURS" title="Link to this definition">#</a></dt>
+<dd><p>How long after the last one such a failure still counts towards <a class="reference internal" href="#crowsnest.lander.MACHINE_TRIES" title="crowsnest.lander.MACHINE_TRIES"><code class="xref py py-data docutils literal notranslate"><span class="pre">MACHINE_TRIES</span></code></a>.</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.lander.MACHINE_TRIES">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">MACHINE_TRIES</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a class="headerlink" href="#crowsnest.lander.MACHINE_TRIES" title="Link to this definition">#</a></dt>
+<dd><p>How many ticks in a row a gate’s failure may be put down to the machine (a full disk,
+#717) before it is read as any other failure: a test that itself prints <code class="docutils literal notranslate"><span class="pre">ENOSPC</span></code>, or a
+change that eats the memory, must not hold the queue for good.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -1848,6 +1875,25 @@ textual conflict) with other changes only when every one of them landed.</p>
 </dl>
 </dd></dl>
 
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.lander.without_folders">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">without_folders</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#without_folders"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.without_folders" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">text</span></code> with each absolute path cut to its last part: a gate’s own words are
+quoted on the pull request, and must not name this machine’s folders there. <code class="docutils literal notranslate"><span class="pre">home</span></code>
+(default: this user’s) is known, so a path under it is told whatever it holds.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">without_folders</span><span class="p">(</span><span class="s2">"Error: Cannot find module '/srv/me/worktree/src/a.js'"</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">"Error: Cannot find module '…/a.js'"</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">without_folders</span><span class="p">(</span><span class="s2">"src/a.ts(3,1): see https://example.com/a/b and tests/x/y.py"</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">'src/a.ts(3,1): see https://example.com/a/b and tests/x/y.py'</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 </section>
 
         </article><button class="back-to-top" type="button">
@@ -1890,7 +1936,7 @@ textual conflict) with other changes only when every one of them landed.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=fa24527f"></script>
+      <script src="../_static/documentation_options.js?v=95d546ab"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

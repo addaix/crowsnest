@@ -30,6 +30,7 @@
 - [crowsnest.egress](crowsnest.egress.html.md): The page’s sanitiser, made safe against text that an earlier clip has already cut (#83).
 - [crowsnest.envelope_cache](crowsnest.envelope_cache.html.md): A cached openloops envelope: asked for at most once per every, read by the page.
 - [crowsnest.eventlog](crowsnest.eventlog.html.md): The event log: one append-only plain file that says what happened across the fleet.
+- [crowsnest.gatehost](crowsnest.gatehost.html.md): What a gate run needs of the machine, and whether the machine is what failed it (#717).
 - [crowsnest.ghclaims](crowsnest.ghclaims.html.md): A session says on GitHub which issue or PR it is working on (ADR 0002).
 - [crowsnest.gists](crowsnest.gists.html.md): Gists for Your questions (#129): each question in a few words, and the answer it got.
 - [crowsnest.guard](crowsnest.guard.html.md): Keep a machine’s sessions inside its memory: a spawn gate, a reaper, and OOM tiers (#171).

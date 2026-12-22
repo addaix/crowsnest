@@ -73,35 +73,37 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 
 ### Module Attributes
 
-| [`SWITCH_VARIABLE`](#crowsnest.lander.SWITCH_VARIABLE)    | `on` lands through the lander.                                                                                                                                                                                                                    |
-|---------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`HEARTBEAT_VARIABLE`](#crowsnest.lander.HEARTBEAT_VARIABLE) | The repository variable every tick stamps with the time it started.                                                                                                                                                                               |
-| [`HOST_VARIABLE`](#crowsnest.lander.HOST_VARIABLE)      | one box carries a repository's lander at a time, and a tick refuses while another box's heartbeat is recent ([`elsewhere()`](#crowsnest.lander.elsewhere)).                                                                       |
-| [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS)  | A lander whose last tick is older than this is treated as absent.                                                                                                                                                                                 |
-| [`BEAT_EVERY_S`](#crowsnest.lander.BEAT_EVERY_S)       | a gate can outrun [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS), and a lander that looks absent mid-run lets sessions merge under it and halt the run.                                                                       |
-| [`BASE_TRUST_HOURS`](#crowsnest.lander.BASE_TRUST_HOURS)   | How long a base tree gated by the last batch is trusted without checking it again.                                                                                                                                                                |
-| [`RED_RECHECK_HOURS`](#crowsnest.lander.RED_RECHECK_HOURS)  | How long a red default branch, with no new change handed off, is left before it is checked again.                                                                                                                                                 |
-| [`LABEL`](#crowsnest.lander.LABEL)              | The label that hands a change to the lander.                                                                                                                                                                                                      |
-| [`SENDER`](#crowsnest.lander.SENDER)             | The sender a told session sees, and the prefix of every comment the lander writes.                                                                                                                                                                |
-| [`HANDOFF_MARK`](#crowsnest.lander.HANDOFF_MARK)       | The hidden line a hand-off comment carries, read back by [`parse_handoff()`](#crowsnest.lander.parse_handoff).                                                                                                                        |
-| [`CALL_TIMEOUT`](#crowsnest.lander.CALL_TIMEOUT)       | Seconds one `gh` or `git` call may take.                                                                                                                                                                                                          |
-| [`LANDINGS`](#crowsnest.lander.LANDINGS)           | The landing strategies [`land_in_order()`](#crowsnest.lander.land_in_order) knows.                                                                                                                                                    |
-| [`RISKS`](#crowsnest.lander.RISKS)              | no change is singled out).                                                                                                                                                                                                                        |
-| [`KEEP_BRANCHES`](#crowsnest.lander.KEEP_BRANCHES)      | Branch names never deleted after a landing, whatever a PR's head is called.                                                                                                                                                                       |
-| [`HANDED_KEEP_DAYS`](#crowsnest.lander.HANDED_KEEP_DAYS)   | How long a repository this box handed a change to stays in `crowsnest queue` (#674).                                                                                                                                                              |
-| [`GROUP_GRACE_S`](#crowsnest.lander.GROUP_GRACE_S)      | How long a timed-out group has between SIGTERM and SIGKILL.                                                                                                                                                                                       |
-| [`PR_FIELDS`](#crowsnest.lander.PR_FIELDS)          | The PR fields the lander reads.                                                                                                                                                                                                                   |
-| [`TICK_RUNNING`](#crowsnest.lander.TICK_RUNNING)       | its status carries its deadline then (#645).                                                                                                                                                                                                      |
-| [`OVERRUN_GRACE_S`](#crowsnest.lander.OVERRUN_GRACE_S)    | How long a tick's processes have between SIGTERM and SIGKILL when its deadline stops them (#645): a test runner may want a moment to end its own workers.                                                                                         |
-| [`RUN_GRACE_S`](#crowsnest.lander.RUN_GRACE_S)        | Past its own timeout, every attempt counted, how long a gate call may still run before the deadline watcher stops it (#645): its worktree set-up and tear-down.                                                                                   |
-| [`WATCH_EVERY_S`](#crowsnest.lander.WATCH_EVERY_S)      | How often the deadline watcher looks (#645).                                                                                                                                                                                                      |
-| [`LIST_TIMEOUT_S`](#crowsnest.lander.LIST_TIMEOUT_S)     | the watcher holds its lock through a stop, and a stop must end before the tick does.                                                                                                                                                              |
-| [`CLAIM_SETTLE_S`](#crowsnest.lander.CLAIM_SETTLE_S)     | two boxes that read "nobody" in the same minute both claim, and the later write wins.                                                                                                                                                             |
-| [`SQUASH_RETRIES`](#crowsnest.lander.SQUASH_RETRIES)     | How many more times a stack's child the forge refused right after its parent's squash is tried, and how far apart (#649's review: GitHub answers 405 "Base branch was modified" for a moment after a merge moved it).                             |
-| [`MERGE_TICKS`](#crowsnest.lander.MERGE_TICKS)        | How many ticks in a row a change's merge may go without an answer from the forge before the change is sent back, so the ones behind it land.                                                                                                      |
-| [`REBASES`](#crowsnest.lander.REBASES)            | How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592). |
-| [`CONFLICTS_NOW`](#crowsnest.lander.CONFLICTS_NOW)      | The reason [`rebased_tree()`](#crowsnest.lander.rebased_tree) gives when the batch conflicts with the moved base: the one case where the next tick will likely send a change back.                                                   |
-| [`DEFERRED_KEEP_DAYS`](#crowsnest.lander.DEFERRED_KEEP_DAYS) | How long a deferral already said on a PR is remembered, so the same head is not told again on every tick the machine stays loaded.                                                                                                                |
+| [`SWITCH_VARIABLE`](#crowsnest.lander.SWITCH_VARIABLE)       | `on` lands through the lander.                                                                                                                                                                                                                    |
+|------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`HEARTBEAT_VARIABLE`](#crowsnest.lander.HEARTBEAT_VARIABLE)    | The repository variable every tick stamps with the time it started.                                                                                                                                                                               |
+| [`HOST_VARIABLE`](#crowsnest.lander.HOST_VARIABLE)         | one box carries a repository's lander at a time, and a tick refuses while another box's heartbeat is recent ([`elsewhere()`](#crowsnest.lander.elsewhere)).                                                                       |
+| [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS)     | A lander whose last tick is older than this is treated as absent.                                                                                                                                                                                 |
+| [`BEAT_EVERY_S`](#crowsnest.lander.BEAT_EVERY_S)          | a gate can outrun [`STALE_AFTER_HOURS`](#crowsnest.lander.STALE_AFTER_HOURS), and a lander that looks absent mid-run lets sessions merge under it and halt the run.                                                                       |
+| [`BASE_TRUST_HOURS`](#crowsnest.lander.BASE_TRUST_HOURS)      | How long a base tree gated by the last batch is trusted without checking it again.                                                                                                                                                                |
+| [`RED_RECHECK_HOURS`](#crowsnest.lander.RED_RECHECK_HOURS)     | How long a red default branch, with no new change handed off, is left before it is checked again.                                                                                                                                                 |
+| [`MACHINE_TRIES`](#crowsnest.lander.MACHINE_TRIES)         | How many ticks in a row a gate's failure may be put down to the machine (a full disk, #717) before it is read as any other failure: a test that itself prints `ENOSPC`, or a change that eats the memory, must not hold the queue for good.       |
+| [`MACHINE_FAILURE_HOURS`](#crowsnest.lander.MACHINE_FAILURE_HOURS) | How long after the last one such a failure still counts towards [`MACHINE_TRIES`](#crowsnest.lander.MACHINE_TRIES).                                                                                                                   |
+| [`LABEL`](#crowsnest.lander.LABEL)                 | The label that hands a change to the lander.                                                                                                                                                                                                      |
+| [`SENDER`](#crowsnest.lander.SENDER)                | The sender a told session sees, and the prefix of every comment the lander writes.                                                                                                                                                                |
+| [`HANDOFF_MARK`](#crowsnest.lander.HANDOFF_MARK)          | The hidden line a hand-off comment carries, read back by [`parse_handoff()`](#crowsnest.lander.parse_handoff).                                                                                                                        |
+| [`CALL_TIMEOUT`](#crowsnest.lander.CALL_TIMEOUT)          | Seconds one `gh` or `git` call may take.                                                                                                                                                                                                          |
+| [`LANDINGS`](#crowsnest.lander.LANDINGS)              | The landing strategies [`land_in_order()`](#crowsnest.lander.land_in_order) knows.                                                                                                                                                    |
+| [`RISKS`](#crowsnest.lander.RISKS)                 | no change is singled out).                                                                                                                                                                                                                        |
+| [`KEEP_BRANCHES`](#crowsnest.lander.KEEP_BRANCHES)         | Branch names never deleted after a landing, whatever a PR's head is called.                                                                                                                                                                       |
+| [`HANDED_KEEP_DAYS`](#crowsnest.lander.HANDED_KEEP_DAYS)      | How long a repository this box handed a change to stays in `crowsnest queue` (#674).                                                                                                                                                              |
+| [`GROUP_GRACE_S`](#crowsnest.lander.GROUP_GRACE_S)         | How long a timed-out group has between SIGTERM and SIGKILL.                                                                                                                                                                                       |
+| [`PR_FIELDS`](#crowsnest.lander.PR_FIELDS)             | The PR fields the lander reads.                                                                                                                                                                                                                   |
+| [`TICK_RUNNING`](#crowsnest.lander.TICK_RUNNING)          | its status carries its deadline then (#645).                                                                                                                                                                                                      |
+| [`OVERRUN_GRACE_S`](#crowsnest.lander.OVERRUN_GRACE_S)       | How long a tick's processes have between SIGTERM and SIGKILL when its deadline stops them (#645): a test runner may want a moment to end its own workers.                                                                                         |
+| [`RUN_GRACE_S`](#crowsnest.lander.RUN_GRACE_S)           | Past its own timeout, every attempt counted, how long a gate call may still run before the deadline watcher stops it (#645): its worktree set-up and tear-down.                                                                                   |
+| [`WATCH_EVERY_S`](#crowsnest.lander.WATCH_EVERY_S)         | How often the deadline watcher looks (#645).                                                                                                                                                                                                      |
+| [`LIST_TIMEOUT_S`](#crowsnest.lander.LIST_TIMEOUT_S)        | the watcher holds its lock through a stop, and a stop must end before the tick does.                                                                                                                                                              |
+| [`CLAIM_SETTLE_S`](#crowsnest.lander.CLAIM_SETTLE_S)        | two boxes that read "nobody" in the same minute both claim, and the later write wins.                                                                                                                                                             |
+| [`SQUASH_RETRIES`](#crowsnest.lander.SQUASH_RETRIES)        | How many more times a stack's child the forge refused right after its parent's squash is tried, and how far apart (#649's review: GitHub answers 405 "Base branch was modified" for a moment after a merge moved it).                             |
+| [`MERGE_TICKS`](#crowsnest.lander.MERGE_TICKS)           | How many ticks in a row a change's merge may go without an answer from the forge before the change is sent back, so the ones behind it land.                                                                                                      |
+| [`REBASES`](#crowsnest.lander.REBASES)               | How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592). |
+| [`CONFLICTS_NOW`](#crowsnest.lander.CONFLICTS_NOW)         | The reason [`rebased_tree()`](#crowsnest.lander.rebased_tree) gives when the batch conflicts with the moved base: the one case where the next tick will likely send a change back.                                                   |
+| [`DEFERRED_KEEP_DAYS`](#crowsnest.lander.DEFERRED_KEEP_DAYS)    | How long a deferral already said on a PR is remembered, so the same head is not told again on every tick the machine stays loaded.                                                                                                                |
 
 ### Functions
 
@@ -146,6 +148,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`tree_of`](#crowsnest.lander.tree_of)(checkout, ref)                             | The tree object id of `ref` in `checkout`.                                                                                                                                                                                                                                                                                            |
 | [`unreadable_depends`](#crowsnest.lander.unreadable_depends)(body, \*, repo)                 | Why a `Depends-On` line of `body` cannot be read, or `''`.                                                                                                                                                                                                                                                                            |
 | [`why_dropped`](#crowsnest.lander.why_dropped)(change_id, analysis, \*[, ...])        | Why mergeset kept `change_id` out, in one sentence, or `''` when it was not proven bad against what landed: then the change stays queued.                                                                                                                                                                                             |
+| [`without_folders`](#crowsnest.lander.without_folders)(text, \*[, home])                  | `text` with each absolute path cut to its last part: a gate's own words are quoted on the pull request, and must not name this machine's folders there.                                                                                                                                                                               |
 
 ### Classes
 
@@ -419,6 +422,16 @@ through a stop, and a stop must end before the tick does.
 Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
 
 A forge or git call failed in a way the tick must not paper over.
+
+### crowsnest.lander.MACHINE_FAILURE_HOURS *= 24*
+
+How long after the last one such a failure still counts towards [`MACHINE_TRIES`](#crowsnest.lander.MACHINE_TRIES).
+
+### crowsnest.lander.MACHINE_TRIES *= 3*
+
+How many ticks in a row a gate’s failure may be put down to the machine (a full disk,
+#717) before it is read as any other failure: a test that itself prints `ENOSPC`, or a
+change that eats the memory, must not hold the queue for good.
 
 ### crowsnest.lander.MERGE_TICKS *= 3*
 
@@ -1060,6 +1073,22 @@ proven bad against what landed: then the change stays queued.
 
 A failure alone counts only when the base was checked this tick; a failure (or a
 textual conflict) with other changes only when every one of them landed.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.lander.without_folders(text, `*`, home=None)
+
+`text` with each absolute path cut to its last part: a gate’s own words are
+quoted on the pull request, and must not name this machine’s folders there. `home`
+(default: this user’s) is known, so a path under it is told whatever it holds.
+
+```pycon
+>>> without_folders("Error: Cannot find module '/srv/me/worktree/src/a.js'")
+"Error: Cannot find module '…/a.js'"
+>>> without_folders("src/a.ts(3,1): see https://example.com/a/b and tests/x/y.py")
+'src/a.ts(3,1): see https://example.com/a/b and tests/x/y.py'
+```
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
