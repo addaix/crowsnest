@@ -91,6 +91,11 @@ give them that link rather than paraphrasing it. Why: `docs/adr/0002-claims-on-g
 questions` first, not `show` or `turns`; it reads the user's prompts and the replies
 to them across every account.
 
+**Something the user half remembers** ("the thing about the csv dialect", "that message I
+had to approve", an id's first letters): `crowsnest find <words>` (`2h`, `3d`, `yesterday`
+narrow it in time; `--kind ask,approval` is quicker than reading the answers too). Give the
+link it prints: it opens that item on the page.
+
 **A session that is no longer open** ("the session that did X", "where did we work on
 Y", "which session fixed that"): `crowsnest recent <words>` first (#514). Each closed
 session is recorded with its name, folder, repository, what its ledger says it did and left
