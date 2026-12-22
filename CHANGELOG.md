@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.437] - 2026-12-22
+
+- crowsnest day: what every session did since a time, on every machine ([#766](https://github.com/addaix/crowsnest/pull/766))
+
 ## [0.0.436] - 2026-12-22
 
 - watch: a rotation in the middle of a read loses no line ([#769](https://github.com/addaix/crowsnest/pull/769))
