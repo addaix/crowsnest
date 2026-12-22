@@ -584,6 +584,25 @@ def _resolve(token: str, cwd: str) -> str | None:
 _SPLITS: tuple[Callable[[str], list[str]], ...] = (split_parts, _PARTS.split)
 
 
+def without_heredocs(text: str) -> str:
+    """A command without the bodies of its heredocs: what is written there is a file's
+    text or another program's script, not lines this shell runs.
+
+    >>> without_heredocs("cat > n.md <<'E'\\ngit commit -m x\\nE\\nls")
+    "cat > n.md <<'E'\\nls"
+    """
+    kept, end = [], ""
+    for line in text.splitlines():
+        if end:
+            end = "" if line.strip() == end else end
+            continue
+        kept.append(line)
+        opener = _HEREDOC.search(line)
+        if opener and not _quoted_at(line, opener.start()):
+            end = opener.group(2)
+    return "\n".join(kept)
+
+
 @dataclass(frozen=True)
 class Command:
     """One shell command of the session: where it ran, when (epoch seconds, 0 unknown)."""

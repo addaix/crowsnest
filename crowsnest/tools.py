@@ -105,10 +105,15 @@ def _normalise_remote(raw: str) -> str:
     'https://github.com/o/r'
     >>> _normalise_remote('/local/bare/repo.git')
     ''
+
+    A name or a token written into the address is no part of the link:
+
+    >>> _normalise_remote('https://' + 'me:made-up' + '@github.com/o/r.git')
+    'https://github.com/o/r'
     """
     raw = raw.strip()
     if raw.startswith(("http://", "https://")):
-        return raw.removesuffix(".git")
+        return re.sub(r"(?<=://)[^/]*@", "", raw).removesuffix(".git")
     if raw.startswith("/") or not raw:
         return ""
     m = _SSH_REMOTE.match(raw)
@@ -3073,18 +3078,25 @@ def relations(
         events = eventlog.read(
             since=since or None, events=("message", "intent"), events_path=events_path
         )
+        from crowsnest.edits import changed_elsewhere
         from crowsnest.lineage import spawn_records
         from crowsnest.messages import native_messages
 
-        native = native_messages(
+        locate = _transcript_locator(home=home, all_homes=all_homes, config=config)
+        start = eventlog.since_of(since).isoformat() if since else ""
+        native = native_messages(rows, locate=locate, since=start)
+        # another machine's folders cannot be told to be a repository's from here
+        far = {h.name for h in homes(path=config) if h.remote} if all_homes else set()
+        changed = changed_elsewhere(
             rows,
-            locate=_transcript_locator(home=home, all_homes=all_homes, config=config),
-            since=eventlog.since_of(since).isoformat() if since else "",
+            locate=lambda row: None if (row.get("home") or "") in far else locate(row),
+            since=start,
         )
         sources = _relations.dflt_sources(
             lineage=forest,
             events=[*events, *native],
             spawns=spawn_records(lineage_path=lineage_path),
+            changed=changed,
         )
     sources = [*sources, *extra_sources]
     return _relations.relations(
