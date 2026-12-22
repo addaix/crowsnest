@@ -10,6 +10,7 @@
 - [crowsnest.account](_autosummary/crowsnest.account.html.md): Which account a new session runs under, and which claude binary starts it.
 - [crowsnest.actions](_autosummary/crowsnest.actions.html.md): One generated line per Needs-you item: what the person must do, in at most eight words.
 - [crowsnest.activity](_autosummary/crowsnest.activity.html.md): What a session is doing right now, read from the tail of its transcript.
+- [crowsnest.afterclose](_autosummary/crowsnest.afterclose.html.md): After a waited-on issue closes, tell the sessions that were waiting on it (#215).
 - [crowsnest.agents](_autosummary/crowsnest.agents.html.md): Background sessions that wait on the person but hold no process (#187).
 - [crowsnest.assistant](_autosummary/crowsnest.assistant.html.md): Embedded assistants: sessions that are the model behind an application, not work.
 - [crowsnest.attention](_autosummary/crowsnest.attention.html.md): What the person did about each item the report shows: seen, put off, done, a note.
@@ -101,7 +102,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 07:33 UTC from commit 1eae0ae on branch main, for crowsne...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-22 09:16 UTC from commit d6353b9 on branch main, for crowsne...
 
 ## Optional
 

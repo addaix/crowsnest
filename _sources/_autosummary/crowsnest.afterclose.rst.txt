@@ -1,0 +1,18 @@
+crowsnest.afterclose
+====================
+
+.. automodule:: crowsnest.afterclose
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      dflt_store
+      dflt_tell
+      not_now
+      notice
+      repos_named
+      tick
+      waits_of
+   

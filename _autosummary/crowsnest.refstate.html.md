@@ -60,10 +60,14 @@ A repository’s issues and pull requests by number, from the `gh` CLI.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.refstate.refresh(repos, `*`, store=None, fetch=None, now=None, every=datetime.timedelta(seconds=1800), limit=6)
+### crowsnest.refstate.refresh(repos, `*`, store=None, fetch=None, now=None, every=datetime.timedelta(seconds=1800), limit=6, wait_after_failure=False)
 
 Ask again about the repositories whose state is older than `every`, oldest first,
 at most `limit` of them. One that cannot be listed keeps what the store had.
+
+With `wait_after_failure` such a one is asked again only after `every`
+(`failed_at` in its document), so in a run repeated every few minutes it never takes
+the others’ turns; until then it stays in `failed` with the reason it gave.
 
 Returns `{"refreshed": [...], "failed": {repo: reason}, "fresh": n}`.
 

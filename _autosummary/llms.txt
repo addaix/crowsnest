@@ -8,6 +8,7 @@
 - [crowsnest.account](crowsnest.account.html.md): Which account a new session runs under, and which claude binary starts it.
 - [crowsnest.actions](crowsnest.actions.html.md): One generated line per Needs-you item: what the person must do, in at most eight words.
 - [crowsnest.activity](crowsnest.activity.html.md): What a session is doing right now, read from the tail of its transcript.
+- [crowsnest.afterclose](crowsnest.afterclose.html.md): After a waited-on issue closes, tell the sessions that were waiting on it (#215).
 - [crowsnest.agents](crowsnest.agents.html.md): Background sessions that wait on the person but hold no process (#187).
 - [crowsnest.assistant](crowsnest.assistant.html.md): Embedded assistants: sessions that are the model behind an application, not work.
 - [crowsnest.attention](crowsnest.attention.html.md): What the person did about each item the report shows: seen, put off, done, a note.
