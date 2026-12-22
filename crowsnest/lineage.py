@@ -163,6 +163,7 @@ SPAWN_VALUE_FLAGS = frozenset(
         "-p",
         "--prompt",
         "--model",
+        "--memory-max",
         "--effort",
         "--home",
         "--profile",
