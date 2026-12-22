@@ -4196,6 +4196,8 @@ def guard_tick(*, home: str | None = None) -> str:
                 "  outside processes given their OOM bias back: "
                 + ", ".join(str(pid) for pid in biased["restored"])
             )
+        if biased.get("unsupported"):
+            lines.append(f"  bias: {biased['unsupported']}")
         if biased.get("error") or biased.get("errors"):
             lines.append(f"  bias: {biased.get('error') or '; '.join(biased['errors'])}")
         command = (checked.get("proposal") or {}).get("command")

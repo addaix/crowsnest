@@ -499,3 +499,236 @@ def test_a_raised_tier_not_journalled_is_undone(proc, monkeypatch):
     monkeypatch.setattr(guard, "_keep", full)
     got = proc.bias([20], value=950)
     assert got["errors"] and proc.adj(20) == 900
+
+
+# ---------------------------------------------------------- rare leftovers (#691)
+
+
+def _boot(proc, value):
+    folder = proc.root / "sys/kernel/random"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "boot_id").write_text(value + "\n")
+
+
+def test_a_child_s_unreadable_entry_is_written_again(tmp_path):
+    """Its hog killed after the tier changed, the child is still put back."""
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.bias([50])
+    proc.add(51, ppid=50, gb=0.1, adj=900)
+    proc.bias([50])
+    [entry] = proc.journal.glob("51-*")
+    entry.write_text("{damaged")
+    proc.bias([50])
+    assert json.loads(entry.read_text())["was"] == 100
+    import shutil
+
+    shutil.rmtree(proc.root / "50")
+    proc.stat(51, ppid=1, start=1051)
+    proc.bias([], short=False, value=950)  # the tier was changed since
+    assert proc.adj(51) == 100
+
+
+def test_a_journal_that_is_gone_is_an_error_not_an_exit(tmp_path, monkeypatch):
+    proc = Proc(tmp_path)
+    proc.add(50)
+
+    def gone(*a, **k):
+        raise FileNotFoundError(2, "No such file", "biased/50-1050")
+
+    monkeypatch.setattr(guard, "_keep_entry", gone)
+    out = proc.bias([50])
+    assert out["errors"] and "journal" in out["errors"][0] and proc.adj(50) == 0
+
+
+def test_an_entry_of_an_earlier_boot_is_dropped_and_touches_nothing(tmp_path):
+    proc = Proc(tmp_path)
+    _boot(proc, "one")
+    proc.add(50, adj=100)
+    proc.bias([50])
+    assert json.loads((proc.journal / "50-1050").read_text())["boot"] == "one"
+    _boot(proc, "two")  # the same pid and start time, another process
+    out = proc.bias([], short=False)
+    assert proc.entries() == [] and out["restored"] == {} and proc.adj(50) == 900
+
+
+def test_an_entry_without_a_boot_is_still_put_back(tmp_path):
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.bias([50])  # written where no boot id could be read
+    _boot(proc, "two")
+    assert proc.bias([], short=False)["restored"] == {50: 100}
+
+
+def test_only_old_temporary_files_are_swept(tmp_path):
+    import os
+    import time
+
+    proc = Proc(tmp_path)
+    proc.journal.mkdir()
+    old, new = proc.journal / ".50-1.9.9.tmp", proc.journal / ".51-1.9.9.tmp"
+    for file in (old, new):
+        file.write_text("{}")
+    os.utime(old, (time.time() - 2 * 86400,) * 2)
+    proc.bias([])
+    assert not old.exists() and new.exists()
+
+
+def test_a_box_without_proc_says_the_setting_does_nothing(tmp_path, monkeypatch):
+    settings = GuardSettings(bias_outside_gb=8, resources=True, swap_above_gb=1)
+    given = {"journal": tmp_path / "j"}
+    monkeypatch.setattr(guard, "PROC", tmp_path / "none")
+    done = guard._bias(settings, **given)({}, short=True)
+    assert "does nothing here" in done["unsupported"]
+    (tmp_path / "there").mkdir()
+    monkeypatch.setattr(guard, "PROC", tmp_path / "there")
+    assert "unsupported" not in guard._bias(settings, **given)({}, short=True)
+
+
+@pytest.mark.parametrize("through_a_child", [False, True])
+def test_a_process_someone_else_put_at_the_value_is_not_a_leftover(
+    tmp_path, through_a_child
+):
+    import shutil
+
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.add(60, gb=0.1, adj=900)  # the same session, biased by another tool
+    proc.bias([50])
+    if through_a_child:
+        proc.add(61, ppid=50, gb=0.1, adj=900)
+        proc.bias([50])
+        shutil.rmtree(proc.root / "61")
+    shutil.rmtree(proc.root / "50")
+    proc.add(62, gb=0.1, adj=900)  # forked by the hog after the last tick
+    restored = proc.bias([], short=False)["restored"]
+    assert restored == {62: 100} and proc.adj(60) == 900
+
+
+def test_a_damaged_entry_is_never_lost_while_it_is_written_again(tmp_path, monkeypatch):
+    """The disk is full just then: the damaged entry stays, so a later restore still
+    finds the process, which left the hog's session."""
+    import shutil
+
+    proc = Proc(tmp_path)
+    proc.add(50)
+    proc.bias([50])
+    proc.add(51, ppid=50, gb=0.1, adj=900, sid=8)
+    proc.bias([50])
+    entry = proc.journal / "51-1051"
+    entry.write_text("{damaged")
+    real = guard.os.replace
+
+    def full(src, dst):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(guard.os, "replace", full)
+    assert proc.bias([50])["errors"] and entry.exists()
+    monkeypatch.setattr(guard.os, "replace", real)
+    shutil.rmtree(proc.root / "50")
+    proc.bias([], short=False)
+    assert proc.adj(51) == 0
+
+
+def test_an_entry_that_cannot_be_read_just_now_is_left_alone(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.bias([50])
+    entry = proc.journal / "50-1050"
+    before, real = entry.read_text(), Path.read_text
+
+    def busy(self, *a, **k):
+        if self == entry:
+            raise OSError(5, "Input/output error")
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Path, "read_text", busy)
+    assert proc.bias([50])["errors"]
+    monkeypatch.setattr(Path, "read_text", real)
+    assert entry.read_text() == before
+
+
+@pytest.mark.parametrize("killed", [False, True])
+def test_a_hog_s_own_child_someone_else_biased_keeps_its_value(tmp_path, killed):
+    import shutil
+
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.add(55, ppid=50, gb=0.1, adj=900)  # before the hog was biased
+    proc.bias([50])
+    proc.bias([50])
+    if killed:
+        shutil.rmtree(proc.root / "50")
+        proc.stat(55, ppid=1, start=1055)
+    proc.bias([], short=False)
+    assert proc.adj(55) == 900
+
+
+def test_a_hog_s_own_damaged_entry_survives_a_change_of_tier(tmp_path):
+    proc = Proc(tmp_path)
+    proc.add(50)
+    proc.bias([50])
+    (proc.journal / "50-1050").write_text("")
+    proc.bias([50])
+    assert json.loads((proc.journal / "50-1050").read_text())["value"] == 900
+    proc.bias([], short=False, value=950)
+    assert proc.adj(50) == 0
+
+
+@pytest.mark.parametrize("again", ["another hog", "the same hog"])
+def test_a_hog_s_leftover_is_never_taken_for_someone_else_s(tmp_path, again):
+    """A process the first hog forked, whose parent is gone, holds the bias when a hog
+    of that session is biased next: it is ours to put back."""
+    import shutil
+
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.bias([50])
+    proc.add(80, gb=0.1, adj=900)  # forked by 50, its shell gone: init's child now
+    if again == "another hog":
+        proc.add(70, adj=100)
+        proc.bias([50, 70])
+        shutil.rmtree(proc.root / "70")
+    else:
+        (proc.root / "50" / "oom_score_adj").write_text("200")  # lowered by someone
+        proc.bias([50])
+        shutil.rmtree(proc.root / "50")
+    proc.bias([], short=False)
+    assert proc.adj(80) == 100 and proc.entries() == []
+
+
+@pytest.mark.parametrize("why", ["memory came back", "it hosts a session"])
+def test_what_a_live_hog_left_is_put_back_with_it(tmp_path, why):
+    """Once its entry is dropped nobody knows a daemon it forked holds our bias, and the
+    next shortage would take that daemon for someone else's."""
+    import shutil
+
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.add(90, gb=0.1, adj=900)  # someone else's, before any bias of ours
+    proc.bias([50])
+    proc.add(80, ppid=1, gb=0.1, adj=900)  # forked by 50, then a daemon
+    if why == "memory came back":
+        proc.bias([], short=False)
+    else:
+        proc.add(51, ppid=50, gb=0.1, adj=900, argv=("claude",))
+        proc.bias([])
+    assert (proc.adj(50), proc.adj(80), proc.adj(90)) == (100, 100, 900)
+    if why != "memory came back":
+        shutil.rmtree(proc.root / "51")
+    proc.bias([50])
+    shutil.rmtree(proc.root / "50")
+    proc.bias([], short=False)
+    assert (proc.adj(80), proc.adj(90)) == (100, 900) and proc.entries() == []
+
+
+def test_another_hog_s_child_is_not_a_leftover_of_this_one(tmp_path):
+    proc = Proc(tmp_path)
+    proc.add(50, adj=100)
+    proc.add(70, adj=300)
+    proc.bias([50, 70])
+    proc.add(71, ppid=70, gb=0.1, adj=900)  # forked by 70 since the last tick
+    proc.bias([], short=False)
+    assert (proc.adj(50), proc.adj(70), proc.adj(71)) == (100, 300, 300)

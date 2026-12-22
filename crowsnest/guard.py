@@ -3495,8 +3495,10 @@ def bias_outside(
             out["errors"].append("journal: another tick holds it")
             return out
         if not short or gb <= 0:
+            _sweep_journal(journal, proc=proc)
             _restore_biases(journal, value=value, proc=proc, out=out)
             return out
+        _sweep_journal(journal, proc=proc)
         hosts = _hosts_of_claude(proc)
         _restore_biases(journal, value=value, proc=proc, out=out, only=hosts)
         _journal_inherited(journal, value=value, proc=proc, out=out)
@@ -3523,7 +3525,11 @@ def bias_outside(
                 name = f"{pid}-{start}"
                 entry = {"was": now, "value": value, "sid": _session_of(proc, pid)}
                 entry["uid"] = uid
+                entry["boot"] = _boot_of(proc)
                 known = (journal / name).exists()
+                entry["others"] = _others_for(
+                    journal, proc, sid=entry["sid"], uid=uid, value=value
+                )
                 if not known:  # journalled before the write: a crash loses nothing
                     _keep(journal, name, entry)
                 if _start_of(proc, pid) != start:
@@ -3547,7 +3553,68 @@ def _adj(proc: Path, pid: int) -> int:
     return int((proc / str(pid) / "oom_score_adj").read_text().strip() or 0)
 
 
-def _keep(journal: Path, name: str, entry: Mapping) -> None:
+def _boot_of(proc: Path) -> str:
+    """This boot's id, ``""`` where it cannot be read."""
+    try:
+        return (proc / "sys/kernel/random/boot_id").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+#: How old a temporary journal file is before it is a crash's leftover, not a write.
+JOURNAL_TMP_S = 24 * 3600
+
+
+def _sweep_journal(journal: Path, *, proc: Path) -> None:
+    """Drop what no process of this boot can own (#691): entries of an earlier boot (the
+    process they name ended with it, and its pid and start time may be another's now),
+    and temporary files a crash left more than :data:`JOURNAL_TMP_S` ago. An entry that
+    does not say its boot, or cannot be read, stays."""
+    boot = _boot_of(proc)
+    for file in list(journal.iterdir()) if journal.is_dir() else ():
+        with contextlib.suppress(OSError, ValueError, AttributeError):
+            if file.name.startswith(".") and file.name.endswith(".tmp"):
+                if time.time() - file.stat().st_mtime > JOURNAL_TMP_S:
+                    file.unlink()
+            elif file.name[:1].isdigit():
+                was = json.loads(file.read_text(encoding="utf-8")).get("boot")
+                if boot and was and was != boot:
+                    file.unlink()
+
+
+def _unwritten(file: Path) -> bool:
+    """Is a journal entry missing, or damaged so that a restore cannot use it? One that
+    cannot be read just now raises: it may be sound, and is never written over."""
+    try:
+        entry = json.loads(file.read_text(encoding="utf-8"))
+        int(entry["was"]), int(entry["value"])
+    except FileNotFoundError:
+        return True
+    except (ValueError, KeyError, TypeError):
+        return True
+    return False
+
+
+def _others_of(file: Path) -> frozenset[str]:
+    """The ``<pid>-<start>`` of an entry's ``others``; none when it does not say."""
+    try:
+        return frozenset(json.loads(file.read_text(encoding="utf-8")).get("others") or ())
+    except (OSError, ValueError, TypeError, AttributeError):
+        return frozenset()
+
+
+def _keep(journal: Path, name: str, entry: Mapping, *, damaged_was: int = 0) -> None:
+    """:func:`_keep_entry`, whose "no such file" is the journal's, never the process's:
+    callers read ``FileNotFoundError`` as "it exited" and would say nothing (#691)."""
+    try:
+        _keep_entry(journal, name, entry, damaged_was=damaged_was)
+    except FileNotFoundError as exc:
+        raise OSError(f"journal: {exc.strerror}: {exc.filename}") from exc
+
+
+def _keep_entry(
+    journal: Path, name: str, entry: Mapping, *, damaged_was: int = 0
+) -> None:
     """Put ``entry`` in the journal as ``name``, whole. One there already keeps the old
     value it found first (``was``) and takes the rest of ``entry``: a tier raised since
     is the value to look for when putting it back."""
@@ -3563,10 +3630,8 @@ def _keep(journal: Path, name: str, entry: Mapping) -> None:
             kept = json.loads((journal / name).read_text(encoding="utf-8"))
             was = int(kept["was"])
         except (OSError, ValueError, KeyError, TypeError):
-            kept, was = (
-                None,
-                0,
-            )  # unreadable: put back to an unbiased 0, as a restore would
+            # unreadable: what the caller knows, else an unbiased 0, as a restore would
+            kept, was = None, damaged_was
         merged = {**(kept or {}), **entry, "was": was}  # fields it had stay
         if kept == merged:
             return
@@ -3601,6 +3666,34 @@ def _session_of(proc: Path, pid: int) -> int:
     return int(stat.rsplit(")", 1)[-1].split()[3])
 
 
+def _at_value(proc: Path, *, sid: int, value: int) -> list[str]:
+    """The processes of session ``sid`` that hold ``value`` now, as ``<pid>-<start>``:
+    read before a hog is biased, so none of them got it from the hog (#691)."""
+    found = []
+    for item in proc.iterdir():
+        if not item.name.isdigit():
+            continue
+        pid = int(item.name)
+        with contextlib.suppress(OSError, ValueError, IndexError):
+            if _adj(proc, pid) == value and _session_of(proc, pid) == sid:
+                found.append(f"{pid}-{_start_of(proc, pid)}")
+    return sorted(found)
+
+
+def _others_for(
+    journal: Path, proc: Path, *, sid: int, uid: int, value: int
+) -> list[str]:
+    """Who held ``value`` in session ``sid`` before this guard gave it to anyone there
+    (#691): looked up for the first hog of a session, and copied from its entry for the
+    next, since by then a process at the value may have it from that hog."""
+    for file, *_, at in _entries(journal, value):
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+            entry = json.loads(file.read_text(encoding="utf-8"))
+            if (int(entry["sid"]), int(entry["uid"]), at) == (sid, uid, value):
+                return sorted(entry.get("others") or ())
+    return _at_value(proc, sid=sid, value=value)
+
+
 def _orphans_of(
     file: Path,
     *,
@@ -3612,10 +3705,12 @@ def _orphans_of(
     """The processes a gone hog may have left at its bias (#646's third review): forked
     after the last tick, they were never journalled, and init took them when the kernel
     killed the hog. Those of its session and uid, started after it, still at ``at``,
-    and not journalled themselves (``own``: another hog keeps its own old value)."""
+    not journalled themselves (``own``: another hog keeps its own old value), and not at
+    that value before the hog was biased (its entry's ``others``, #691)."""
     try:
         entry = json.loads(file.read_text(encoding="utf-8"))
         sid, uid = int(entry["sid"]), int(entry["uid"])
+        others = set(entry.get("others") or ())
     except (OSError, ValueError, KeyError, TypeError):
         return []
     found = []
@@ -3625,7 +3720,7 @@ def _orphans_of(
         pid = int(item.name)
         try:
             fields_ = (item / "stat").read_text().rsplit(")", 1)[-1].split()
-            if (pid, fields_[19]) in own:
+            if (pid, fields_[19]) in own or f"{pid}-{fields_[19]}" in others:
                 continue
             if int(fields_[3]) != sid or int(fields_[19]) <= int(start):
                 continue
@@ -3652,19 +3747,40 @@ def _journal_inherited(journal: Path, *, value: int, proc: Path, out: dict) -> N
             try:  # the hog's session and uid, so its children's leftovers are found too
                 parent = json.loads(file.read_text(encoding="utf-8"))
                 family_of = {k: int(parent[k]) for k in ("sid", "uid") if k in parent}
-            except (OSError, ValueError, TypeError):
+                family_of |= {k: parent[k] for k in ("boot", "others") if parent.get(k)}
+            except (OSError, ValueError, TypeError, AttributeError):
                 family_of = {}
             kids = _children(proc) if kids is None else kids
             todo = list(kids.get(pid, ()))
+            others = _others_of(file)
             while todo:
                 step = todo.pop()
-                todo += kids.get(step, ())
                 with contextlib.suppress(FileNotFoundError, IndexError):
-                    if _adj(proc, step) == at:
-                        name = f"{step}-{_start_of(proc, step)}"
-                        if not (journal / name).exists():  # its own entry knows it best
-                            entry = {**family_of, "was": was, "value": at}
-                            _keep(journal, name, entry)
+                    name = f"{step}-{_start_of(proc, step)}"
+                    if name in others:
+                        continue  # someone else put it there, and what it forked since
+                    todo += kids.get(step, ())
+                    # its own entry knows it best, unless that is damaged: then nobody
+                    # would know the value it holds once the tier changes
+                    if _adj(proc, step) == at and _unwritten(journal / name):
+                        entry = {**family_of, "was": was, "value": at}
+                        _keep(journal, name, entry, damaged_was=was)
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, IndexError) as exc:
+            out["errors"].append(f"{pid}: {exc}")
+    # a damaged entry no hog above it could repair (a hog's own): the tier may change
+    # before memory comes back, and then only the entry says what the process holds
+    for file, pid, start, *_ in list(_entries(journal, value)):
+        try:
+            if (
+                _unwritten(file)
+                and _start_of(proc, pid) == start
+                and _adj(proc, pid) == value
+            ):
+                entry = {"was": 0, "value": value, "sid": _session_of(proc, pid)}
+                uid = (proc / str(pid)).stat().st_uid
+                _keep(journal, file.name, {**entry, "uid": uid, "boot": _boot_of(proc)})
         except FileNotFoundError:
             pass
         except (OSError, ValueError, IndexError) as exc:
@@ -3721,6 +3837,27 @@ def _hosts_of_claude(proc: Path) -> set[int]:
     return hosts
 
 
+def _journalled_families(
+    journal: Path, *, value: int, proc: Path, kids: Mapping[int, Sequence[int]]
+) -> set[tuple[int, str]]:
+    """``(pid, start)`` of each journalled process and of every process below a live
+    one: each is put back with its own entry's old value, not as another's leftover."""
+    own, todo = set(), []
+    for _, pid, start, *_ in _entries(journal, value):
+        own.add((pid, start))
+        with contextlib.suppress(OSError, IndexError):
+            if _start_of(proc, pid) == start:
+                todo += kids.get(pid, ())
+    while todo:
+        step = todo.pop()
+        with contextlib.suppress(OSError, IndexError):
+            entry = (step, _start_of(proc, step))
+            if entry not in own:
+                own.add(entry)
+                todo += kids.get(step, ())
+    return own
+
+
 def _restore_biases(
     journal: Path,
     *,
@@ -3730,7 +3867,9 @@ def _restore_biases(
     only: Collection[int] | None = None,
 ) -> None:
     """Give each journalled process (of ``only``, when given) its old bias back, with
-    its descendants at the value journalled (:func:`bias_outside`)."""
+    its descendants at the value journalled (:func:`bias_outside`) and what it left at
+    that value (:func:`_orphans_of`), whether it is alive or gone: once its entry is
+    dropped, nobody knows that such a process is ours to put back (#691)."""
     kids = None
     for file, pid, start, was, at in list(_entries(journal, value)):
         if only is not None and pid not in only:
@@ -3742,16 +3881,21 @@ def _restore_biases(
                 here = False
             if here:
                 kids = _children(proc) if kids is None else kids
-                family, todo = [], [pid]
+                family, todo, others = [], [pid], _others_of(file)
                 while todo:
                     step = todo.pop()
+                    with contextlib.suppress(OSError, IndexError):
+                        if step != pid and f"{step}-{_start_of(proc, step)}" in others:
+                            continue  # not the hog's to put back (#691)
                     family.append(step)
                     todo += kids.get(step, ())
             elif only is not None:
                 continue  # a gone hog's leftovers wait for memory to come back
-            else:  # gone (killed, as meant): what it left at its bias
-                own = {(p, s) for _, p, s, *_ in _entries(journal, value)}
-                family = _orphans_of(file, start=start, at=at, proc=proc, own=own)
+            else:  # gone (killed, as meant)
+                kids = _children(proc) if kids is None else kids
+                family = []
+            own = _journalled_families(journal, value=value, proc=proc, kids=kids)
+            family += _orphans_of(file, start=start, at=at, proc=proc, own=own)
             for step in family:
                 with contextlib.suppress(FileNotFoundError):
                     if _adj(proc, step) == at:
@@ -3786,13 +3930,19 @@ def _bias(
 
     def bias(reading: Mapping, *, short: bool) -> Mapping:
         outside = reading.get("outside")
-        return bias_outside(
+        done = bias_outside(
             outside if isinstance(outside, list) else (),
             gb=settings.bias_outside_gb,
             value=settings.oom["outside"],
             short=short,
             journal=journal,
         )
+        if settings.bias_outside_gb and not PROC.is_dir():
+            # set where it can do nothing: said, not silent (#691)
+            done["unsupported"] = (
+                "[guard] bias_outside_gb needs /proc: it does nothing here"
+            )
+        return done
 
     return bias
 
