@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.445] - 2026-12-22
+
+- The relations page's sizes are checked by a browser test ([#220](https://github.com/addaix/crowsnest/issues/220), part) ([#779](https://github.com/addaix/crowsnest/pull/779))
+
 ## [0.0.444] - 2026-12-22
 
 - The relations page has a publisher of its own ([#220](https://github.com/addaix/crowsnest/issues/220), part) ([#778](https://github.com/addaix/crowsnest/pull/778))
