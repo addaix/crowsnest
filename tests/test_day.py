@@ -394,3 +394,103 @@ def test_the_verb_asks_github_only_when_told_and_reads_the_configured_ledgers(
     got = tools.day("1h", config=config)["found"]
     assert [s["name"] for s in got["sessions"]] == ["fixer"] and got["merged"] == []
     assert tools.day("1h", config=config, github=True)["found"]["merged"] == [pr]
+
+
+# -- what a second reading found -----------------------------------------------------------
+
+
+def _session(tmp_path, text, *, at=INSIDE, window=WINDOW):
+    ledger(tmp_path, text=text, at=at)
+    got = day.collect(window, sources={"l": day.from_ledgers(tmp_path, machine="m1")})
+    return (got["sessions"] or [None])[0], got
+
+
+def test_questions_without_bullets_are_each_one(tmp_path):
+    asks = "\n".join(f"{n}. question {n}, {'long ' * 20}?" for n in range(1, 7))
+    one, got = _session(tmp_path, f"open questions:\n{asks}\n")
+    assert len(one["open_questions"]) == 6
+    page = day.render(got)
+    assert "| m1 | 1 | 0 | 6 |" in page and "question 6" in page
+    plain, _ = _session(tmp_path, "open questions:\nsquash?\nwhich key?\n* rebase\n  it?\n")
+    assert plain["open_questions"] == ["squash?", "which key?", "rebase it?"]
+
+
+def test_fences_that_never_close_cost_no_time(tmp_path):
+    text = "closed: o/r#4\n" + ("`" * 60 + "x\n") * 2000 + "closed: o/r#5\n"
+    began = time.monotonic()
+    one, _ = _session(tmp_path, text.replace("{", "").replace("}", ""))
+    assert one["shipped"] == ["closed: o/r#4", "closed: o/r#5"]
+    assert time.monotonic() - began < 5
+
+
+def test_a_line_that_starts_with_no_can_still_have_shipped(tmp_path):
+    text = (
+        "~~~\nclosed: o/r#1\n~~~\nnoissue: No more flicker, https://e.org/pull/9\n"
+        "closed: No-op release fixed o/r#3\nclosed: No, o/r#4 is open\n"
+    )
+    one, _ = _session(tmp_path, text)
+    assert one["shipped"] == [
+        "noissue: No more flicker, https://e.org/pull/9",
+        "closed: No-op release fixed o/r#3",
+    ]
+
+
+def test_a_window_without_an_end_holds_what_is_written_while_it_is_read(tmp_path):
+    ahead = NOW.timestamp() + 30
+    window = Window.of("12h", now=NOW)
+    one, got = _session(tmp_path, "state: done\n", at=ahead, window=window)
+    assert one["written_since"] is False and not got.get("unsure")
+
+
+@pytest.mark.parametrize(
+    ("line", "listed"),
+    [
+        ("last asked: 2026-02-01T09:00:00+00:00 · go on\n", True),
+        ("sessions: 5ef2882a@main as x · first seen 2026-02-01T09:00Z\n", True),
+        ("last asked: 2026-01-20T09:00:00+00:00 · go on\n", False),
+    ],
+)
+def test_what_places_a_ledger_written_since(tmp_path, line, listed):
+    one, got = _session(tmp_path, line, at=AFTER)
+    assert (one is not None) is listed and bool(got.get("unsure")) is not listed
+
+
+def _begun(*entries):
+    listed = "\n".join(f"- 5ef2882{n}@main as x · {e}" for n, e in enumerate(entries))
+    return f"state: done\nsessions:\n{listed}\n"
+
+
+@pytest.mark.parametrize(
+    ("entries", "before"),
+    [
+        (["first seen 2026-02-01T09:00Z", "first seen 2026-01-02T09:00Z"], True),
+        (["first seen 2026-02-01T08:00Z", "first seen 2026-02-01T09:00Z"], False),
+        (["first seen some day", "first seen 2026-02-01T09:00Z"], None),
+        (["first seen some day", "first seen 2026-01-02T09:00Z"], True),
+    ],
+)
+def test_the_earliest_session_says_when_it_began(tmp_path, entries, before):
+    one, _ = _session(tmp_path, _begun(*entries))
+    assert one["started_before"] is before
+
+
+def test_a_long_line_is_cut_on_the_page_only(tmp_path):
+    one, got = _session(tmp_path, f"closed: o/r#4 {'word ' * 200}end\n")
+    assert one["shipped"][0].endswith("end")
+    assert "word" in day.render(got) and "end" not in day.render(got).split("## ")[1]
+
+
+def test_a_mirror_folder_is_read_for_what_it_is(tmp_path):
+    ledger(tmp_path / ".tmp")
+    ledger(tmp_path / "listed")
+    (tmp_path / "listed" / "_mirror.json").write_text("[1]")
+    elsewhere = tmp_path / "elsewhere.json"
+    elsewhere.write_text('{"machine": "other", "pushed_at": "2026-02-01T11:55:00Z"}')
+    ledger(tmp_path / "linked")
+    try:
+        (tmp_path / "linked" / "_mirror.json").symlink_to(elsewhere)
+    except OSError:
+        pytest.skip("no symlinks here")
+    got = day.collect(WINDOW, sources={"m": day.from_mirrors(tmp_path)})
+    assert {s["machine"] for s in got["sessions"]} == {"listed", "linked"}
+    assert {r["machine"] for r in got["late"]} == {"listed", "linked"}

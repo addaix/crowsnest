@@ -160,6 +160,14 @@ stale:
 Machine-read with `crowsnest.ledger.files_touched`. Line 5 of the reply: "fields in
 <ledger path> (<link>)".
 
+**These two fields are quoted verbatim onto a page that gets published**, so the rule
+above applies here most of all: no tokens, no credentials, no internal hostnames, no
+absolute home paths. *"Needs the staging credentials rotated"* is the right amount of
+detail. Where the credential is, and what it is, is not.
+
+**A thing you cannot do yourself is not a note, it is a handoff.** If it needs a human and
+it is not written down anywhere but your ledger, it exists only as long as you do.
+
 ### What landed, one line each (in the notes, below the first `##`)
 
 `crowsnest day` reads these from every ledger, so write one as each thing lands, at the
@@ -172,11 +180,3 @@ partial: owner/repo#6 https://github.com/owner/repo/pull/11 (left: the Windows h
 needs-check: watch the first scheduled run
 needs-deploy: owner/app 1.4.0
 ```
-
-**These two fields are quoted verbatim onto a page that gets published**, so the rule
-above applies here most of all: no tokens, no credentials, no internal hostnames, no
-absolute home paths. *"Needs the staging credentials rotated"* is the right amount of
-detail. Where the credential is, and what it is, is not.
-
-**A thing you cannot do yourself is not a note, it is a handoff.** If it needs a human and
-it is not written down anywhere but your ledger, it exists only as long as you do.

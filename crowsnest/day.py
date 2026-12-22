@@ -74,10 +74,12 @@ def _says_nothing(line: str) -> bool:
 
 @dataclass(frozen=True)
 class Window:
-    """The time a digest covers, ``since`` up to ``until``, both aware."""
+    """The time a digest covers, ``since`` up to ``until``, both aware. ``to_now``: it was
+    given no end, so what is written while it is read is in it too."""
 
     since: datetime
     until: datetime
+    to_now: bool = False
 
     @classmethod
     def of(cls, since: str = "today", *, until: str = "", now: datetime | None = None):
@@ -93,10 +95,11 @@ class Window:
         start = _moment(since, now=now)
         if start is None:
             raise ValueError("a digest needs a start: today, 24h, 3d or an ISO time")
-        end = _moment(until, now=now) or now.astimezone()
+        given = _moment(until, now=now)
+        end = given or now.astimezone()
         if end <= start:
             raise ValueError(f"the window ends ({end}) before it starts ({start})")
-        return cls(start, end)
+        return cls(start, end, to_now=given is None)
 
     def holds(self, moment: float) -> bool:
         return self.since.timestamp() <= moment <= self.until.timestamp()
@@ -134,30 +137,48 @@ Source = Callable[[Window], Iterable[dict]]
 
 
 def _items(value: str) -> list[str]:
-    """A field's entries, bullets off, the ones that say nothing left out. A line without a
-    bullet goes on with the entry above it; an empty line ends one.
+    """A field's entries, bullets and numbers off, the ones that say nothing left out. An
+    indented line goes on with the entry above it; any other line is an entry of its own.
 
     >>> _items('- squash\\n  or rebase?\\n- none')
     ['squash or rebase?']
+    >>> _items('1. squash?\\n2) rebase?\\nwhich key?')
+    ['squash?', 'rebase?', 'which key?']
     """
     found = [""]
     for line in (value or "").splitlines():
-        bullet = re.match(r"\s*[-*]\s+", line)
-        if bullet or not line.strip():
+        bullet = re.match(r"\s*(?:[-*]|\d+[.)])\s+", line)
+        if bullet or not line[:1].isspace():
             found.append("")
         found[-1] += " " + line[bullet.end() if bullet else 0 :].strip()
     return [x.strip() for x in found if not _says_nothing(x.strip())]
 
 
-#: A fenced block: an example of a line, not a line the session wrote about its work.
-_FENCED = re.compile(
-    r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[`~]*[ \t]*$", re.MULTILINE | re.DOTALL
-)
+def _outside_fences(text: str) -> str:
+    """``text`` without its fenced blocks: an example of a line is not a line about work. A
+    fence that never closes hides nothing.
+
+    >>> _outside_fences('a\\n~~~\\nb\\n~~~\\nc\\n```\\nd')
+    'a\\nc\\n```\\nd'
+    """
+    kept: list[str] = []
+    fence, opened = "", 0
+    for line in text.splitlines():
+        mark = line.strip()[:3]
+        if fence and mark == fence and not line.strip().strip(fence[0]):
+            del kept[opened:]
+            fence = ""
+            continue
+        if not fence and mark in ("```", "~~~"):
+            fence, opened = mark, len(kept)
+        kept.append(line)
+    return "\n".join(kept)
+
 
 #: What a shipped line must name: ``owner/repo#4``, ``#4`` or a URL. "closed: not yet" ships
 #: nothing.
 _NAMES_WORK = re.compile(r"#\d+\b|https?://\S")
-_NOT_DONE = re.compile(r"(?:not|no|nothing|never)\b", re.IGNORECASE)
+_NOT_DONE = re.compile(r"(?:not|nothing|never)\b|no\s*[,.;:]", re.IGNORECASE)
 
 
 def _labelled(text: str, labels: Iterable[str]) -> list[str]:
@@ -193,17 +214,21 @@ def _session(page: Mapping, *, machine: str, window: Window) -> dict | None:
     ``unsure`` one when only what it did since is dated; ``None`` when it began since."""
     from crowsnest.ledger import session_entries, split_stamp, state_stamp
 
-    fields, text = page["fields"], _FENCED.sub("", page["text"])
+    fields, text = page["fields"], _outside_fences(page["text"])
     said_at, last_said = split_stamp(fields["last_said"])
+    asked_at, _ = split_stamp(fields["last_asked"])
     begun = [_time_in(e["first_seen"]) for e in session_entries(fields["sessions"])]
     begun = sorted(t for t in begun if t is not None)
-    since = page["updated_at"] > window.until.timestamp()
+    listed = [x for x in fields["sessions"].splitlines() if x.strip()]
+    all_dated = 0 < len(listed) == len(begun)
+    since = not window.to_now and page["updated_at"] > window.until.timestamp()
     if since:
-        if begun and begun[0] > window.until:
+        if all_dated and begun[0] > window.until:
             return None
-        told = [*begun, _time_in(state_stamp(fields)), _time_in(said_at)]
+        told = [*begun, *map(_time_in, (state_stamp(fields), said_at, asked_at))]
         if not any(t is not None and window.holds(t.timestamp()) for t in told):
             return {"kind": "unsure", "machine": machine, "name": page["name"]}
+    before = bool(begun) and begun[0] < window.since
     return {
         "kind": "session",
         "name": page["name"],
@@ -218,7 +243,8 @@ def _session(page: Mapping, *, machine: str, window: Window) -> dict | None:
         "open_questions": _items(fields["open_questions"]),
         "decisions": _items(fields["decisions"]),
         "needs": _labelled(text, NEEDS),
-        "started_before": begun[0] < window.since if begun else None,
+        # unknown when an entry has no time that can be read: it may be the first one
+        "started_before": before if before or all_dated else None,
         "written_since": since,
         "ledger": page["path"],
     }
@@ -238,15 +264,13 @@ def _ledgers_in(
         try:
             if not links and path.is_symlink():
                 raise ValueError("it is a link to another file")
-            if path.lstat().st_mtime < window.since.timestamp() and not path.is_symlink():
+            if path.stat().st_mtime < window.since.timestamp():
                 continue
             if not path.is_file():
                 raise ValueError("it is not a file")
             page = read_ledger_file(path)
             if not page["exists"]:
                 raise ValueError("it could not be opened")
-            if page["updated_at"] < window.since.timestamp():
-                continue
             record = _session(page, machine=machine, window=window)
         except Exception as exc:  # noqa: BLE001 -- one ledger never costs the others
             why = str(exc) or type(exc).__name__
@@ -289,7 +313,8 @@ def from_mirrors(folder: str | Path, *, skip: Iterable[str] | None = None) -> So
 
         left_out = {machine_name()} if skip is None else set(skip)
         root = Path(folder).expanduser()
-        for where in sorted(p for p in root.iterdir() if p.is_dir()):
+        folders = (p for p in root.iterdir() if p.is_dir() and p.name[0] != ".")
+        for where in sorted(folders):
             if where.is_symlink():
                 yield {
                     "kind": "unread",
@@ -299,7 +324,8 @@ def from_mirrors(folder: str | Path, *, skip: Iterable[str] | None = None) -> So
                 }
                 continue
             try:
-                stamp = json.loads((where / MIRROR_STAMP).read_text(encoding="utf-8"))
+                told = where / MIRROR_STAMP
+                stamp = {} if told.is_symlink() else json.loads(told.read_text("utf-8"))
             except (OSError, ValueError, RecursionError):
                 stamp = {}
             stamp = stamp if isinstance(stamp, dict) else {}
@@ -460,7 +486,7 @@ def render(found: Mapping) -> str:
     if any(map(_wider, sessions)):
         out += ["", WIDER_SAYS]
     out += [
-        f"\n`{_code(r['folder'])}` was left out: it has this machine's name"
+        f"\n`{_code(r['folder'])}` was left out: {_line(r['machine'])} is read another way"
         for r in found.get("skipped") or ()
     ]
     notes = [
