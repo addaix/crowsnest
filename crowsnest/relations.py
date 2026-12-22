@@ -297,14 +297,15 @@ def _from_its_start(text: str) -> str:
     ('1) merge it', 'attach the GIF')
     >>> _from_its_start("attach the GIF (the small one)"), _from_its_start("... )")
     ('attach the GIF (the small one)', '... )')
+    >>> _from_its_start("/ do not run 1) the drop, 2) the purge")
+    'do not run 1) the drop, 2) the purge'
     """
     line = _JOINED.sub("", text)
-    if line == text and not re.match(r"[a-z]", text):
-        return text  # a list number, a quote, a sentence: it starts where it starts
+    if line == text:
+        return text  # nothing joins it to an earlier text: it starts where it starts
     cut = _CUT_BRACKET.match(line)
-    if cut and re.match(r"\w{1,3}[)\]]", line):
-        cut = None  # "a) merge it" is a list's mark
-    line = line[cut.end() :] if cut else line
+    if cut and not re.search(r"(?:^|[^\w])\w{0,3}[)\]]", cut.group(0)):
+        line = line[cut.end() :]  # never at "a)" or "2)": those are a list's marks
     return line if re.search(r"\w", line) else text
 
 
@@ -457,7 +458,9 @@ def from_verdicts(rows: Sequence[Mapping]) -> Iterator[Element]:
         group, why = _text(group), _text(verdict.get("why"))
         needs = group == "needs_you"
         reason = str(verdict.get("reason") or "")
-        ask = _text(_from_its_start(reason) if needs else reason, limit=ASK_LIMIT)
+        if needs:  # cleaned before it is cut: a cut can hide what makes a secret one
+            reason = _from_its_start(_text(reason))
+        ask = _text(reason, limit=ASK_LIMIT)
         yield node(
             "session",
             sid.split(":", 1)[1],

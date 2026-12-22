@@ -20,7 +20,8 @@ Two layouts, one per generation:
 The store is plain JSON files at ``<store>/<collection>/<id>.json`` (the Mac's courier
 rsyncs the same tree both ways). The page may only write what the reader does:
 ``attention`` by id (PUT, rewritten in place, and only over the ``version`` it read when
-it says so with ``If-Match``) and ``intents`` by append (POST); ``live``
+it says so with ``If-Match``: a check that holds between the requests of one server
+process, so run one) and ``intents`` by append (POST); ``live``
 and ``console`` are written only by the courier. The protocol is
 :class:`crowsnest.report.ConsoleStore`.
 
@@ -73,9 +74,9 @@ WEB_POST = frozenset({"intents"})  # the reader's requests, appended and never r
 ID_RE = re.compile(r"^(?!\.\.?$)[A-Za-z0-9_.:@+-]{1,200}$")
 MAX_BODY_BYTES = 64 * 1024
 MAX_DOCS_PER_COLLECTION = 5000
-#: How long a document that only says "no label any more" is kept when the store is full:
-#: long enough for every machine to have taken that in.
-SPENT_AFTER = timedelta(days=7)
+#: How long a document that only says "no label any more" is kept when the store is full. A
+#: machine that has not read the store for longer keeps the label it knew, so: a season.
+SPENT_AFTER = timedelta(days=90)
 #: Where a read says the document's version. Not ``ETag``: a proxy that compresses the
 #: answer rewrites that one, and the next ``If-Match`` would never hold.
 VERSION_HEADER = "x-doc-version"
@@ -444,11 +445,9 @@ def mk_app(
                 raise HTTPException(412, "the document changed since it was read")
         elif wanted is not None and not now:
             raise HTTPException(412, "there is no such document")
-        # an unreadable file reads as none (404), so a new document may replace it
-        found = request.headers.get("if-none-match", "").strip() == "*" and _read_doc(
-            path
-        )
-        if found is not None and found is not False:
+        if request.headers.get("if-none-match", "").strip() != "*":
+            return
+        if _read_doc(path) is not None:  # an unreadable file reads as none (404)
             raise HTTPException(412, "the document is there already")
 
     def _write_doc(path: Path, data: dict, *, new: bool) -> None:

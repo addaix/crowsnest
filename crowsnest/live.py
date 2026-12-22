@@ -134,21 +134,34 @@ def withhold_blocks(text: str) -> str:
     return _KEY_BLOCK.sub("[withheld: private key]", str(text or ""))
 
 
+#: How the sanitiser's note begins where it withheld a text.
+_WITHHELD = "[withheld"
+
+
 def publishable_lines(value, limit: int) -> str:
     """``value`` sanitised line by line (:func:`publishable`), its line breaks kept,
-    clipped at about ``limit`` characters.
+    clipped at about ``limit`` characters. A line that is a secret only when read after the
+    one before it ("the password:", then the password) is withheld too.
 
     >>> publishable_lines("Two things:\\n\\n- one\\n- two", 200)
     'Two things:\\n\\n- one\\n- two'
     >>> publishable_lines("first\\nsecond\\nthird", 8)
     'first\\ns…\\n…'
     """
-    out, left = [], limit
+    out, left, before = [], limit, ""
     for line in withhold_blocks(value).splitlines():
         if left <= 0:
             out.append("\u2026")
             break
-        out.append(publishable(line, limit=left) if line.strip() else "")
+        shown = publishable(line, limit=left) if line.strip() else ""
+        if shown and before and not shown.startswith(_WITHHELD):
+            together = publishable(f"{before} {line.strip()}")
+            if together.startswith(_WITHHELD) and not publishable(before).startswith(
+                _WITHHELD
+            ):
+                shown = together
+        out.append(shown)
+        before = line.strip() or before
         left -= len(line) + 1
     return "\n".join(out)
 
