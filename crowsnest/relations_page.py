@@ -154,6 +154,7 @@ _PAGE = """<!doctype html>
 <div class="stage">
 <div id="strip" class="strip" role="group" aria-label="Show only the sessions that" hidden></div>
 <div class="maphead"><button id="explore-close" class="iconbtn" type="button" aria-label="Close the map" hidden>{icon_x}</button>
+<button id="only-chip" class="tool only-chip" type="button" hidden></button>
 <div id="forms" class="formsbox"></div>
 <div id="views" class="picks" role="group" aria-label="View"></div>
 <button id="zoom-out" class="iconbtn" type="button" aria-label="Zoom out" hidden>{icon_minus}</button>

@@ -667,7 +667,9 @@ def spoken_for(
         if ask is not None:
             row = {**row, "status": ask["status"], "verdict": ask["verdict"]}
             row["waiting_for"] = ask["waiting_for"]
-            if _when(ask["status_since"]):  # since when it has the status its machine says
+            if _when(
+                ask["status_since"]
+            ):  # since when it has the status its machine says
                 row["status_since"] = _seconds(ask["status_since"])
         out.append(row)
     told = [_session_id_of(q) in answering for q in questions]

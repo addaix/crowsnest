@@ -17,8 +17,8 @@ def opened(browser, tmp_path):
     """The page at an address: ``opened("#lens=map", rows=…, width=…)``."""
     contexts, errors = [], []
 
-    def open_(address, *, rows=None, width=390, height=844):
-        doc = R.relations(rows or _rows(), as_of="2026-01-01T12:00:00+00:00")
+    def open_(address, *, rows=None, width=390, height=844, **more):
+        doc = R.relations(rows or _rows(), as_of="2026-01-01T12:00:00+00:00", **more)
         target = tmp_path / "relations.html"
         target.write_text(render_relations_page(doc, entry="hybrid"), encoding="utf-8")
         phone = width < 600
@@ -188,20 +188,134 @@ def test_the_key_pressed_keeps_the_keyboard(opened):
     assert page.evaluate("document.activeElement.dataset.only") == "quiet"
 
 
-def test_the_opened_map_shows_the_strip_only_while_it_filters(opened):
+@pytest.mark.parametrize("width", [390, 360, 320])
+def test_the_opened_map_shows_a_filter_as_one_chip(opened, width):
+    """It has no room for the strip; and Close stays where it is, so a second tap where the
+    filter was cleared never closes the map."""
+    page = opened("#lens=map", width=width)
+    chip, shut = page.locator("#only-chip"), page.locator("#explore-close")
+    page.locator("#explore").tap()
+    expect(shut).to_be_visible()
+    expect(page.locator("#strip")).to_be_hidden()
+    expect(chip).to_be_hidden()
+    place = shut.bounding_box()
+    shut.tap()
+    part(page, "needs").tap()
+    expect(chip).to_be_hidden()  # the strip says it here
+    page.locator("#explore").tap()
+    expect(
+        page.get_by_role("button", name="Only the 14 that need you: show all")
+    ).to_be_visible()
+    expect(page.locator("#strip")).to_be_hidden()
+    assert shut.bounding_box() == place
+    views, own = page.locator("#views").bounding_box(), chip.bounding_box()
+    assert (
+        views["y"] == own["y"] and views["width"] > 150
+    )  # one row, still a row of views
+    chip.tap()
+    expect(chip).to_be_hidden()
+    assert shut.bounding_box() == place and on_the_map(page)[1] == sorted(COUNTS)
+    shut.tap()
+    expect(page.locator("#strip")).to_be_visible()
+    assert chosen(page) == []
+
+
+def test_the_chosen_part_carries_the_way_out(opened):
     page = opened("#lens=map")
-    page.locator("#explore").tap()
-    expect(page.locator("#explore-close")).to_be_visible()
-    expect(page.locator("#strip")).to_be_hidden()
-    page.locator("#explore-close").tap()
-    part(page, "working").tap()
-    page.locator("#explore").tap()
-    expect(page.locator("#strip")).to_be_visible()
-    part(page, "working").tap()
-    expect(page.locator("#strip")).to_be_hidden()
-    page.locator("#explore-close").tap()
-    expect(page.locator("#strip")).to_be_visible()
-    assert chosen(page) == [] and on_the_map(page)[1] == sorted(COUNTS)
+    crosses = page.locator("#strip .strip-part svg:visible")
+    assert crosses.count() == 0
+    part(page, "quiet").tap()
+    assert crosses.count() == 1 and part(page, "quiet").locator("svg").is_visible()
+
+
+def test_a_filtered_board_ends_with_the_way_out(opened):
+    page = opened("#lens=board")
+    assert page.get_by_role("button", name="Show all").count() == 0
+    part(page, "closable").tap()
+    end = page.locator("#board .only-end")
+    assert end.inner_text().startswith("Only the 6 that can be closed.")
+    end.get_by_role("button", name="Show all").tap()
+    assert chosen(page) == [] and board(page)[1] == sum(COUNTS.values())
+    assert page.evaluate("[scrollY, document.activeElement.dataset.only]") == [
+        0,
+        "closable",
+    ]
+
+
+def test_the_group_names_count_the_chosen_state(opened):
+    page = opened("#lens=map")
+    names = "() => document.getElementById('cy')._cyreg.cy.nodes('[type=\"box\"]').map(n => n.data('label')).sort()"
+    before = page.evaluate(names)
+    assert before[0] == "place0 \u00b7 3"
+    part(page, "closable").tap()
+    assert sum(int(name.split(" \u00b7 ")[1]) for name in page.evaluate(names)) == 6
+    part(page, "closable").tap()
+    assert page.evaluate(names) == before
+
+
+def _linked(rows):
+    """Four of the sessions started by each of the first ones, and a few that talk."""
+    for i in range(1, 29):
+        yield R.link(
+            "spawned", f"session:s{(i - 1) // 4}", f"session:s{i}", confidence="recorded"
+        )
+        if i % 2:
+            yield R.link("messaged", f"session:s{i}", f"session:s{(i * 7) % 30}")
+
+
+@pytest.mark.parametrize(
+    "view, state, said",
+    [
+        ("family", "quiet", "1 of the 6 quiet has no family."),
+        ("talk", "closable", "3 of the 6 that can be closed have no message."),
+    ],
+)
+def test_family_and_talk_light_the_chosen_and_count_the_rest(opened, view, state, said):
+    sources = (R.from_sessions, R.from_verdicts, _linked)
+    page = opened(f"#lens=map&view={view}", sources=sources)
+    part(page, state).tap()
+    assert page.locator("#view-note").inner_text() == said
+    lit = page.evaluate(
+        "() => document.getElementById('cy')._cyreg.cy.nodes('[type=\"session\"]').filter(n => !n.hasClass('off')).length"
+    )
+    assert lit == COUNTS[state] - int(said.split()[0])  # none left inside a bundle
+    assert on_the_map(page)[1] == [state] and len(on_the_map(page)[0]) > 1
+    part(page, state).tap()
+    expect(page.locator("#view-note")).to_be_hidden()
+
+
+def test_a_layer_ticked_on_the_overview_draws_the_free_view(opened):
+    """It threw since the view it was built on went away (#612), and drew nothing."""
+    page = opened("#lens=map")
+    page.locator("#layers-open").tap()
+    page.locator("#layers input[type=checkbox]").first.check()
+    page.locator("#layers-close").tap()
+    assert "view=free" in page.evaluate("location.hash")
+    assert "needs" in on_the_map(page)[0]
+    part(page, "quiet").tap()
+    assert on_the_map(page) == [["quiet"], ["quiet"]]
+
+
+@pytest.mark.parametrize("beside", ["", "&sel=session:s0"])  # the details pane open
+@pytest.mark.parametrize("width", [960, 1024, 1100, 1201, 1280])
+def test_a_wide_window_holds_the_strip_in_one_row(opened, width, beside):
+    page = opened(f"#lens=map{beside}", width=width, height=760)
+    assert page.locator("#sheet").is_visible() == bool(beside)
+    part(page, "closable").click()
+    row = page.locator("#strip > *").evaluate_all(
+        "all => all.map(e => { const b = e.getBoundingClientRect(); return [b.top + b.height / 2, b.right, b.width]; })"
+    )
+    middles = [middle for middle, _, _ in row]
+    assert len(row) == 5 and max(middles) - min(middles) < 2
+    assert all(right <= width and wide > 30 for _, right, wide in row)
+
+
+def test_where_all_are_in_one_state_there_is_nothing_to_choose(opened):
+    rows = [row for row in _rows() if row["status"] == "busy"]
+    page = opened("#lens=map&only=working", rows=rows)
+    assert page.locator("#strip").inner_text().split() == ["4", "working"]
+    assert page.locator("#strip button, #strip .strip-bar").count() == 0
+    assert "only=" not in page.evaluate("location.hash")
 
 
 def test_there_is_no_strip_where_no_session_lives(opened):
