@@ -289,6 +289,28 @@ def test_a_file_someone_else_changed_while_it_looked_or_waited_is_not(
         'while read -r l; do l=${l%% #*}; ./gen "$l"; done < list',
         "tag=${line## # }; terraform fmt",
         "echo ${x/ #/-} && ./gen",
+        # quotes inside a substitution or `${...}`: nothing says what is quoted
+        """out="$(cut -d')' -f1 docs/i.md | ./gen)\"""",
+        """out="$(echo '1) fmt'; terraform fmt)"; echo "$out\"""",
+        "n=$(cut -f1 a.py | tr -d ')'); ./gen; m=$(cut -f2 a.py | tr -d ')')",
+        """y="${x#'"'}"; ./gen; z="${w%'"'}\"""",
+        """y="${x//"'"/}"; ./gen "$y"; z="${w//"'"/}\"""",
+        "grep -n '$(echo' a.py; ./gen; grep -n ')' a.py",
+        """x="$(ls 1>a.py)\"""",
+        """[ -n "$(ls 2> a.py)" ] && echo 'a;b'""",
+        # a substitution, or a quote read wrongly, that runs over the line's end
+        """echo "$(sort -u docs\ncommand ./gen)\"""",
+        """x="$(true\n./gen)\"""",
+        """x="$(y="$(echo "2) y")"\n./gen)\"""",
+        """echo "$(echo $((1<<2))\n./gen)\"""",
+        """echo "${x:-"it's"}"\n./gen""",
+        # what is quoted, but run further on
+        """P='{ system("./gen"); }'; awk "$P" docs/i.md""",
+        "echo 'cd repo; ./gen' | ssh localhost bash",
+        "echo 's|a|b|w b.py' | sed -f - a.py",
+        "grep() { ./gen; }; grep 'a|b' x",
+        "awk -d 'BEGIN{x=1}'",
+        "awk --pretty=a.py 'BEGIN{x=1}'",
         # an option, however it is written
         "cat docs | uniq - a.py",
         'find . "-delete"',
@@ -317,6 +339,7 @@ def test_a_comment_or_an_open_quote_hides_no_later_command():
     assert ownwork.may_write("sleep 1 # done\n./gen.sh")
     assert not ownwork.may_write("sleep 1 # ./gen.sh; ./gen.sh\nsleep 1")
     assert ownwork.may_write("echo it's; ./gen.sh")
+    assert not ownwork.may_write("echo ${x%% *}; sleep 1 # it's; ./gen.sh")
 
 
 def test_an_unknown_command_answers_only_for_the_time_it_ran(repo, told):
@@ -393,6 +416,10 @@ def test_a_line_of_verbs_is_read_in_a_moment():
         "sed -n '" + "1,2p;" * 8_000 + "'",
         "sed 's|" + "a" * 40_000,
         "sed " + "`" * 40_000,
+        "${" * 20_000,
+        "$(" * 20_000 + "'",
+        "'" + "$" * 40_000,
+        "x" * 40_000 + "()",
     ],
 )
 def test_an_odd_line_is_read_in_a_moment(tmp_path, line):

@@ -395,6 +395,15 @@ _SUBSTITUTES = re.compile(r"\$\(|`|[<>]\(")
 _SUM = re.compile(r"\$\(\([^()]*\)\)")
 _SUBSTITUTED = re.compile(r"[$<>]\(([^()]*)\)|`([^`]*)`")
 
+#: Where what stands in quotes is not told apart, or is run by something further on: quotes
+#: inside ``${...}``, a ``$(`` in single quotes, text piped into ``ssh`` or ``sed -f``, a
+#: program held in a variable (``awk "$P"``), a function that may be named ``grep``.
+_IN_DOUBT = re.compile(
+    r"\$\{[^{}\n]{0,400}['\"][^{}\n]{0,400}\}|'[^'\n$`]{0,400}(?:\$\(|`)[^'\n]{0,400}'"
+    r"|\|\s*(?:ssh\s|sed\s[^\n|;]{0,400}-\w*f)|\b(?:awk|sed)\s[^\n|;'$]{0,400}\$"
+    r"|\w\s*\(\)\s*[{(]"
+)
+
 #: Without the marks that quote.
 _NO_MARKS = str.maketrans("", "", "'\"\\")
 
@@ -517,20 +526,27 @@ def may_write(line: str) -> bool:
     (False, True)
     """
     line = _NO_OUTPUT.sub("", _QUIET.sub("", line))
-    if ">" in line and "awk" not in line and (plain := _unquoted(line)) is not None:
-        line = _said_as_text(line, plain)  # `rg 'a => b'`; awk writes to a quoted one
+    doubt = bool(_IN_DOUBT.search(line))
+    if doubt and _any_part_may_write(line):  # as it stands: a `$(` in quotes takes a
+        return True  # command after it away below
     for _ in range(_MAX_NESTED):
         if not _SUBSTITUTES.search(line):
             break
         line = _SUM.sub("0", line)
-        if any(may_write(m[1] or m[2] or "") for m in _SUBSTITUTED.finditer(line)):
-            return True
+        for m in _SUBSTITUTED.finditer(line):
+            held = m[1] or m[2] or ""
+            if may_write(held):
+                return True
+            # `$(tr -d ')'; ./gen)`: it was cut at a bracket in quotes
+            doubt = doubt or _unquoted(held) is None
         line = _SUBSTITUTED.sub("0", line)
+    if ">" in line and "awk" not in line and (plain := _unquoted(line)) is not None:
+        line = _said_as_text(line, plain)  # `rg 'a => b'`; awk writes to a quoted one
     # a quote that runs on, or a substitution left standing (it may hold quotes of its
     # own): nothing says what is quoted, so a part of either way counts
-    plain = None if _SUBSTITUTES.search(line) else _unquoted(line)
+    plain = None if doubt or _SUBSTITUTES.search(line) else _unquoted(line)
     if plain is None:
-        return any(_part_may_write(part) for split in _SPLITS for part in split(line))
+        return _any_part_may_write(line)
     line = _without_comments(line, plain)
     return any(_judged_split(part) for part in _split_at(line, plain))
 
@@ -541,9 +557,12 @@ def _judged_split(part: str) -> bool:
     part = _after_openers(part)
     if _part_may_write(part):
         return True
-    return not _TEXT_ARGUMENTS.match(part) and any(
-        _part_may_write(piece) for split in _SPLITS for piece in split(part)
-    )
+    return not _TEXT_ARGUMENTS.match(part) and _any_part_may_write(part)
+
+
+def _any_part_may_write(text: str) -> bool:
+    """:func:`_part_may_write` of each part of ``text``, split either way."""
+    return any(_part_may_write(part) for split in _SPLITS for part in split(text))
 
 
 def _after_openers(part: str) -> str:
@@ -957,11 +976,27 @@ def _heredoc_ends(line: str) -> Iterable[tuple[str, bool]]:
         yield opener.group(2), opener[0].startswith("<<-")
 
 
+def _leaves_a_command_open(line: str) -> bool:
+    """Does ``line`` end inside a substitution, so that the next lines run
+    (``x="$(cd docs``)?"""
+    for _ in range(_MAX_NESTED):
+        line = _SUM.sub("0", line)
+        held = [m[1] or m[2] or "" for m in _SUBSTITUTED.finditer(line)]
+        if any(_unquoted(text) is None for text in held):
+            return True  # cut at a bracket in quotes: it may go on
+        if not held:
+            break
+        line = _SUBSTITUTED.sub("0", line)
+    return bool(_SUBSTITUTES.search(line))
+
+
 def _only_says(line: str) -> bool:
     """Is what ``line`` opens (a heredoc, a quote) text to its command, which runs
     nothing: ``cat > f <<EOF``, ``gh pr create --body "...``?
 
     >>> _only_says("cat > do.sh <<EOF"), _only_says("bash <<EOF")
+    (True, False)
+    >>> _only_says('gh pr create --body "Two'), _only_says('echo "$(ls')
     (True, False)
     """
     opener = _HEREDOC.search(line)
@@ -969,6 +1004,10 @@ def _only_says(line: str) -> bool:
         head = re.split(r"&&|[|;]", line[: opener.start()])[-1]
         if _TEXT_HEREDOC.match(head):
             return True
+    if _IN_DOUBT.search(line) or (
+        not any(_heredoc_ends(line)) and _leaves_a_command_open(line)
+    ):
+        return False
     return not may_write(line)
 
 
