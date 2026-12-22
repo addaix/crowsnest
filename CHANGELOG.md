@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.447] - 2026-12-22
+
+- The Inbox says which asks are new since you looked ([#220](https://github.com/addaix/crowsnest/issues/220), part) ([#784](https://github.com/addaix/crowsnest/pull/784))
+
 ## [0.0.446] - 2026-12-22
 
 - The reaper keeps ten kinds of unlanded work it used to close on ([#782](https://github.com/addaix/crowsnest/pull/782))
