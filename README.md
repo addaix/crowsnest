@@ -395,6 +395,8 @@ narrow = "npx vitest run {files}"      # optional: rerun only what failed
 batch = 4                              # about 1/sqrt(p): 4 at a 6-10% failure rate
 ```
 
+When a batch fails, mergeset searches for the change that breaks it. If a ready change outside the batch edits the test that failed, that change is gated and landed first: it is probably the fix. And where one gate run takes longer than the tick's interval, a part of the batch that passed lands at once, and the search goes on at the next tick on top of it, starting with half of what failed. A change is sent back only for a failure on the default branch as it is then.
+
 A gate that fails because the machine did (a full disk, no memory, a lost test worker, and no other error in the log) is no verdict on the code: the tick reports what it waits on, and neither the default branch nor a change is blamed, for up to three ticks in a row. Where the system's temporary folder is held in memory, a gate run gets one on disk instead, under `/var/tmp`, emptied before and after each run (`tmpdir` names another, used as it is), and no run starts with less than `min_free_gb` (1) free on the disk.
 
 Whether a repository lands through the lander is a variable on the repository itself, so every machine reads the same answer: `crowsnest lander on me/busy-app`, and `crowsnest lander off me/busy-app` (which sends every queued change back to land on its own). Every tick also stamps the repository, and a lander silent for three hours counts as absent: sessions are told to land themselves rather than wait for nothing. It pays where changes wait for each other; a repository whose changes land minutes after they open, alone, has nothing to batch.

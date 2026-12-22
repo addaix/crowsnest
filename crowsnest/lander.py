@@ -80,7 +80,7 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PurePath
 from urllib.parse import quote
 
 from crowsnest.config import LanderSettings
@@ -793,6 +793,10 @@ def quiet_limit_s(settings: LanderSettings) -> float:
 _GATE_ATTRS = ("validator_fingerprint", "component_local", "made_for")
 
 
+def _nothing() -> None:
+    """What :func:`_around` does before or after a run when only its outcome matters."""
+
+
 def _around(
     validate: Callable,
     *,
@@ -1121,6 +1125,7 @@ class _Deadline:
         self._clock = clock
         self._began = clock()
         self._run_began: float | None = None
+        self._runs = 0  # gate calls started
         self._lock = threading.Lock()
         self._closed = threading.Event()
         self._thread = threading.Thread(target=self._watch, daemon=True)
@@ -1144,6 +1149,10 @@ class _Deadline:
         self.check()
         with self._lock:
             self._run_began = self._clock()
+            self._runs += 1
+        self._show()
+
+    def _show(self) -> None:
         if self.on_run is not None:
             with contextlib.suppress(Exception):  # a status not written stops nothing
                 self.on_run()
@@ -1152,7 +1161,14 @@ class _Deadline:
         """A gate call returned: its limit ends, then :meth:`check`."""
         with self._lock:
             self._run_began = None
+        self._show()
         self.check()
+
+    def running_s(self) -> tuple[int, float] | None:
+        """Which gate call of the tick is running, and for how many seconds; ``None``
+        between two."""
+        began = self._run_began
+        return None if began is None else (self._runs, self._clock() - began)
 
     def left_s(self) -> float:
         """Seconds until the nearer limit: the tick's, or the running gate call's."""
@@ -1763,6 +1779,185 @@ def pick_batch(ready: Sequence[Queued], size: int, *, default: str) -> list[Queu
     return chosen
 
 
+class _Proven(Exception):
+    """A part of the batch passed the gate while the search for what fails goes on."""
+
+    def __init__(self, ids: frozenset[str]):
+        super().__init__(f"{', '.join(sorted(ids))} passed")
+        self.ids = ids
+
+
+class _FixFirst(Exception):
+    """The batch failed in a test that a ready change outside it edits."""
+
+    def __init__(self, change: Queued, tests: Sequence[str]):
+        super().__init__(f"{change.id} edits {', '.join(tests)}")
+        self.change = change
+        self.tests = list(tests)
+
+
+def edits_failing_test(
+    outcome, others: Iterable[Queued], *, files_of: Callable[[Queued], Iterable[str]]
+) -> tuple[Queued, list[str]] | None:
+    """The first of ``others`` (ready changes outside the batch) that edits a file whose
+    tests failed in ``outcome``, and those files (#720): it may well be the fix, a flaky
+    test's above all, and until it lands every batch pays for the failure."""
+    named = [
+        *(getattr(outcome, "failing_files", None) or ()),
+        *(
+            str(t).split("::", 1)[0]
+            for t in getattr(outcome, "failing_tests", None) or ()
+        ),
+    ]
+    failing = {PurePath(str(f)).as_posix().removeprefix("./") for f in named if f}
+    if not failing:
+        return None
+    for change in others:
+        # a runner may name a file by its full path, or from its package's folder
+        same = [
+            path
+            for path in files_of(change)
+            if any(path == f or f"/{path}".endswith(f"/{f}") for f in failing)
+            or any(f.endswith(f"/{path}") for f in failing)
+        ]
+        if same:
+            return change, sorted(same)
+    return None
+
+
+class _NotInLog(Exception):
+    """A question the evaluation log does not answer: a gate run would have to."""
+
+
+#: How long a gate run must take, in ticks' intervals, for a passed part of a batch to
+#: land before the search ends (#722): with a quicker gate, the next tick is the slower way.
+EARLY_AFTER = 1.0
+
+
+class _Search:
+    """What the culprit search is doing, from mergeset's events (``on_event``): it ends
+    the search with :class:`_Proven` once a part of a set that failed has passed, when a
+    gate run takes at least ``slow_s`` (#722). The rest of the search is then done by the
+    next ticks, on top of what landed, instead of what passed waiting for it. With a
+    quicker gate, finishing the search is quicker than another tick. A set that leaves
+    out another that passed does not end it: that one would have to be run again (the
+    batch's unrelated parts, which mergeset runs one by one before all together)."""
+
+    def __init__(
+        self,
+        *,
+        slow_s: float,
+        last_s: float = 0.0,
+        worth: Callable[..., bool] = lambda ids, failed: True,
+        on_failure: Callable[[object], None] | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.slow_s = slow_s
+        self.last_s = last_s  # the last tick's longest run, until this one makes its own
+        self.worth = worth  # may this part land without the rest?
+        self.on_failure = on_failure  # given the first failure's outcome; may raise
+        self.outcome: object = None  # of the last gate run
+        self.runs = 0
+        self.declined: set[frozenset[str]] = set()  # passed, but not by the full gate
+        self._clock = clock
+        self._began = clock()
+        self.longest = 0.0
+        self.failed: list[frozenset[str]] = []
+        self._passed: list[frozenset[str]] = []
+
+    def saw(self, outcome) -> None:
+        """Keep a gate run's ``outcome`` (``judge`` in :func:`_around`): the events name
+        no test."""
+        self.outcome = outcome
+
+    def __call__(self, name: str, payload: Mapping) -> None:
+        if name == "validating":
+            self._began = self._clock()
+        if name != "evaluated":
+            return
+        ids = frozenset(payload.get("subset") or ())
+        if not payload.get("cached"):
+            self.runs += 1
+            self.longest = max(self.longest, self._clock() - self._began)
+        if payload.get("verdict") == "fail":
+            self.failed.append(ids)
+            if (
+                self.on_failure is not None
+                and len(self.failed) == 1
+                and not self._passed
+                and not payload.get("cached")
+            ):
+                self.on_failure(self.outcome)
+        if payload.get("verdict") != "pass" or not ids:
+            return
+        self._passed.append(ids)
+        if (
+            any(ids < failed for failed in self.failed)
+            and all(passed <= ids for passed in self._passed)
+            and ids not in self.declined
+            and (self.longest if self.runs else self.last_s) >= self.slow_s
+            and self.worth(ids, self.failed)
+        ):
+            raise _Proven(ids)
+
+
+def failed_together(
+    sets: Iterable[Mapping[str, str]], *, landed: Iterable[str], gone: Iterable[str] = ()
+) -> list[dict[str, str]]:
+    """What a search that ended early knows of the changes it left (#722): the smallest
+    of ``sets`` (each ``{change id: head}`` that failed the gate) without what landed,
+    and none that held a change sent back, which explains it.
+
+    Only a hint for the next batch (:func:`without_known_failures`), never a verdict:
+    the default branch has moved, and a flake or a change that mends another looks the
+    same here.
+
+    >>> failed_together([{"a": "1", "b": "2", "c": "3"}, {"b": "2", "c": "3"}], landed=["a"])
+    [{'b': '2', 'c': '3'}]
+    >>> failed_together([{"a": "1", "b": "2"}], landed=["a"])
+    []
+    """
+    landed, gone = set(landed), set(gone)
+    left = [
+        {i: head for i, head in failed.items() if i not in landed}
+        for failed in sets
+        if not gone & set(failed)
+    ]
+    out: list[dict[str, str]] = []
+    for failed in sorted(left, key=len):
+        if len(failed) > 1 and not any(set(k) <= set(failed) for k in out):
+            out.append(failed)
+    return out
+
+
+def without_known_failures(
+    batch: Sequence[Queued], failed: Iterable[Mapping[str, str]], *, default: str
+) -> list[Queued]:
+    """``batch`` without the second half of each set in ``failed`` it holds whole, at the
+    same heads: that set would fail again, and its first half goes on with the search
+    where the last tick left it. A stack is left out whole: a parent gated without its
+    child can fail alone and be sent back for it."""
+    kept = list(batch)
+    for hint in failed:
+        inside = [c for c in kept if hint.get(c.id) == c.head]
+        if len(hint) < 2 or len(inside) != len(hint):
+            continue
+        out = {c.id for c in inside[(len(inside) + 1) // 2 :]}
+        while True:
+            branches = {c.branch for c in batch if c.id in out}
+            bases = {c.base for c in batch if c.id in out} - {default}
+            more = {
+                c.id
+                for c in kept
+                if (c.base != default and c.base in branches) or c.branch in bases
+            }
+            if more <= out:
+                break
+            out |= more
+        kept = [c for c in kept if c.id not in out] or kept
+    return kept
+
+
 def why_dropped(
     change_id: str, analysis, *, landed: Iterable[str] = (), base_checked: bool = True
 ) -> str:
@@ -2228,6 +2423,18 @@ def _read_state(folder: Path) -> dict:
     return doc if isinstance(doc, dict) else {}
 
 
+def _hints(kept) -> list[dict[str, str]]:
+    """The state's ``failed_together``, or nothing when it is damaged."""
+    return [h for h in kept if isinstance(h, dict)] if isinstance(kept, list) else []
+
+
+def _remember(folder: Path, **hints) -> None:
+    """:func:`_update_state` for what only shapes the next batch: a state file it cannot
+    write costs a longer search, never this tick."""
+    with contextlib.suppress(Exception):
+        _update_state(folder, **hints)
+
+
 def _update_state(folder: Path, **changes) -> dict:
     state = _read_state(folder)
     state.update(changes)
@@ -2474,7 +2681,9 @@ def tick(
     run is never refused for that: it is how a lander is tried on the box it moves to.
 
     A tick has a deadline (#645, ``deadline_s``, default :func:`tick_deadline_s`), which
-    the queue status carries as ``deadline`` while the tick runs, with its ``stage``:
+    the queue status carries as ``deadline`` while the tick runs, with its ``stage``,
+    when it ``began`` and the ``gate_run`` under way (which one, since when), so that a
+    tick that is long but moving can be told from one that is hung:
     past it the status reads as stopped, and a tick still validating has its processes
     stopped (``stop``, default :func:`stop_descendants`) and ends ``waiting``, landing
     and sending back nothing (:class:`_Deadline`).
@@ -2498,10 +2707,14 @@ def tick(
             return
         if watch and state in TICK_RUNNING:
             ends = clock() + timedelta(seconds=watch[0].left_s())
-            status.update(deadline=_iso(ends), stage=state)
+            status.update(deadline=_iso(ends), stage=state, began=_iso(now))
+            status.pop("gate_run", None)
+            if running := watch[0].running_s():
+                since = clock() - timedelta(seconds=running[1])
+                status["gate_run"] = {"n": running[0], "since": _iso(since)}
         else:
-            status.pop("deadline", None)
-            status.pop("stage", None)
+            for key in ("deadline", "stage", "began", "gate_run"):
+                status.pop(key, None)
         today = now.date().isoformat()
         landed_today = _read_state(folder).get("landed_today", {}).get(today, 0)
         minutes = settings.interval_minutes if settings else 15.0
@@ -2867,6 +3080,9 @@ def _tick_locked(
             f"more ready changes (oldest waited {oldest:.0f} of "
             f"{settings.wait_minutes:.0f} min)",
         )
+    hints = _hints(_read_state(folder).get("failed_together"))
+    batch = without_known_failures(batch, hints, default=default)
+    result["batch"] = [{"id": c.id, "title": c.title, "head": c.head} for c in batch]
     if settings.max_load and load() > settings.max_load:
         return finish(
             "waiting", f"the machine's load to fall under {settings.max_load:.0f}"
@@ -2971,25 +3187,172 @@ def _tick_locked(
         f"the gate on {len(batch)} changes",
         interval_s=int((longest + settings.interval_minutes) * 60),
     )
-    analysis = analyze(
-        checkout,
-        [change_of(c) for c in batch],
-        check_base=check_base,
-        max_evaluations=settings.max_evaluations,
-        **common,
+
+    def not_in_log() -> None:
+        raise _NotInLog
+
+    def from_log(ids: frozenset[str]):
+        """The verified plan for exactly ``ids`` as the log has it, with no gate run."""
+        known = {k: v for k, v in common.items() if k not in ("fail_first", "risk")}
+        try:
+            found = analyze(
+                checkout,
+                [change_of(c) for c in batch if c.id in ids],
+                check_base=False,
+                max_evaluations=1,
+                **{
+                    **known,
+                    "validate": _around(gate, before=not_in_log, after=not_in_log),
+                },
+            )
+        except _NotInLog:
+            return None
+        for p in found.merge_plan():
+            if p.get("verified") and set(p["changes"]) == ids:
+                return found, p
+        return None
+
+    def files_of(change: Queued) -> list[str]:
+        said = git(checkout, "diff", "--name-only", f"{base_sha}...{change.head}")
+        return said.splitlines()
+
+    fixes = _read_state(folder).get("fix_first")
+    fixes = fixes if isinstance(fixes, dict) else {}
+    now_at = {c.id: c.head for c in ready}
+
+    def still(kept) -> dict[str, str]:
+        kept = kept if isinstance(kept, dict) else {}
+        return {i: h for i, h in kept.items() if now_at.get(i) == h}
+
+    tried, waited = still(fixes.get("tried")), still(fixes.get("aside"))
+    inside = {c.id for c in batch}
+    # a stack is never gated in part (its parent may need the child), one tried first already had its turn, and a
+    # batch steps aside once: however many changes edit a popular test file, it is next
+    outside = [
+        c
+        for c in sorted(ready, key=_sort_key)
+        if c.id not in inside
+        and c.base == default
+        and c.id not in tried
+        and not any(q.base == c.branch for q in ready)
+    ]
+    if inside & set(waited):
+        outside = []
+
+    def fix_first(outcome) -> None:
+        with contextlib.suppress(LanderError):  # its files unread: the search goes on
+            if edits_failing_test(outcome, batch, files_of=files_of):
+                return  # one of the batch may be what broke it, or what mends it
+            found = edits_failing_test(outcome, outside, files_of=files_of)
+            if found:
+                raise _FixFirst(*found)
+
+    def worth(ids: frozenset[str], failed: Iterable[frozenset[str]] = ()) -> bool:
+        """May ``ids`` land before the rest? Half of the batch at least, never a parent
+        without the change stacked on it, and not when one change at most is left to
+        search: naming it takes a run or two here, and more from the start on the next
+        base. A change that a set in ``failed`` already names (it failed alone, or with
+        what passed) is not left to search."""
+        landing = {c.branch for c in batch if c.id in ids}
+        failed = list(failed)
+        left = [
+            c
+            for c in batch
+            if c.id not in ids and not any(f <= ids | {c.id} for f in failed)
+        ]
+        return (
+            2 * len(ids) >= len(batch)
+            and len(left) > 1
+            and not any(c.id not in ids and c.base in landing for c in batch)
+        )
+
+    last_s = _read_state(folder).get("gate_run_s")
+    search = _Search(
+        slow_s=EARLY_AFTER * settings.interval_minutes * 60,
+        last_s=last_s if isinstance(last_s, (int, float)) else 0.0,
+        worth=worth,
+        on_failure=fix_first,
     )
+    common["validate"] = _around(
+        common["validate"], before=_nothing, after=_nothing, judge=search.saw
+    )
+    aside: list[Queued] = []  # the batch, while a change that may mend it goes first
+    first: _FixFirst | None = None
+    early = None  # what passed while the search went on, and its plan (#722)
+
+    def go_first(fix: _FixFirst) -> None:
+        nonlocal first, aside, batch
+        first, aside, batch = fix, batch, [fix.change]
+        search.on_failure = None
+        result["batch"] = [{"id": c.id, "title": c.title, "head": c.head} for c in batch]
+        publish(
+            "validating",
+            f"the gate on {fix.change.id}, which edits a test that failed",
+            interval_s=int((longest + settings.interval_minutes) * 60),
+        )
+
+    # a tick that ended before the likely fix had its verdict: it is still its turn
+    due = fixes.get("next") if isinstance(fixes.get("next"), dict) else {}
+    for change in outside:
+        if (change.id, change.head) == (due.get("id"), due.get("head")):
+            tests = due.get("tests")
+            tests = [str(t) for t in tests] if isinstance(tests, list) else []
+            go_first(_FixFirst(change, tests))
+            break
+    while True:
+        try:
+            analysis = analyze(
+                checkout,
+                [change_of(c) for c in batch],
+                check_base=check_base,
+                max_evaluations=max(1, settings.max_evaluations - search.runs),
+                on_event=search,
+                **common,
+            )
+            break
+        except _Proven as proven:
+            early = from_log(proven.ids)
+            if early:
+                analysis = early[0]
+                break
+            search.declined.add(proven.ids)
+        except _FixFirst as fix:
+            go_first(fix)
+            if not dry_run:  # kept until it has its verdict: this tick may be cut short
+                due = {"id": fix.change.id, "head": fix.change.head, "tests": fix.tests}
+                kept = {"tried": tried, "aside": waited, "next": due}
+                _remember(folder, fix_first=kept)
     if deadline is not None:
         deadline.check()
+    if not dry_run:
+        if first:
+            tried[first.change.id] = first.change.head
+        _remember(
+            folder,
+            # those that stepped aside stay so until they land or are sent back
+            fix_first={
+                "tried": tried,
+                "aside": {**waited, **{c.id: c.head for c in aside}},
+            },
+            **({"gate_run_s": round(search.longest, 1)} if search.runs else {}),
+        )
     run = {
         "at": _iso(now),
         "repo": repo,
         "base": base_sha,
         "members": [c.id for c in batch],
         "checked_base": check_base,
-        "evaluations": analysis.evaluations_this_run,
+        "evaluations": search.runs if early or first else analysis.evaluations_this_run,
         "narrowed": getattr(analysis, "narrowed_evaluations", 0),
         "dry_run": dry_run,
     }
+    if first:
+        run["fix_first"] = {"id": first.change.id, "tests": first.tests}
+        why = (
+            f"a batch with it failed in {_names(first.tests)}, which {first.change.id} "
+            "edits: that one goes first"
+        )
+        result["held"] += [{"id": c.id, "why": why} for c in aside]
     by_id = {c.id: c for c in ready}
 
     if analysis.pre_existing:
@@ -3006,7 +3369,10 @@ def _tick_locked(
         if progress:
             once = _watched(once, progress)
         mend = None
-        for group in [batch] + [g for g in alone if g != batch][: settings.batch]:
+        # with a likely fix going first, the batch that stepped aside is tried whole too
+        whole_ones = [batch] + ([aside] if aside else [])
+        others = [g for g in alone if g not in whole_ones][: settings.batch]
+        for group in whole_ones + others:
             fixed = analyze(
                 checkout,
                 [change_of(c) for c in group],
@@ -3046,6 +3412,10 @@ def _tick_locked(
         analysis, plan, batch = mend
         run.update(fixed_base=True, members=[c.id for c in batch])
         check_base = True  # the base was checked: it is red
+    elif early:
+        kept_out = [c.id for c in batch if c.id not in early[1]["changes"]]
+        plan = {**early[1], "dropped": kept_out}
+        run["early"] = True
     else:
         plans = [p for p in analysis.merge_plan() if p.get("verified")]
         if not plans:
@@ -3091,7 +3461,8 @@ def _tick_locked(
     if deadline is not None:
         deadline.land_ready()  # the last moment a late tick may stop without harm
         # the status says so: a recheck of a rebased tree is not a hung gate call
-        publish("landing", f"landing {len(plan['changes'])} changes")
+        if count := len(plan["changes"]):
+            publish("landing", f"landing {count} change{'s' if count > 1 else ''}")
     if plan["changes"]:
         landed_ids, halted = _land(
             repo,
@@ -3116,6 +3487,10 @@ def _tick_locked(
     # moved base it proves nothing, so every dropped change waits for the next tick
     rebased = bool(run.get("rebased"))
     for change_id in plan["dropped"]:
+        if early and landed_ids and not halted:
+            why = "the search for what fails goes on, on top of what landed"
+            result["held"].append({"id": change_id, "why": why})
+            continue
         why = why_dropped(change_id, analysis, landed=landed_ids, base_checked=check_base)
         if why and not halted and not rebased:
             result["sent_back"].append(
@@ -3127,6 +3502,15 @@ def _tick_locked(
         result["held"].append(
             {"id": change_id, "why": "undecided this tick; stays queued"}
         )
+    heads = {c.id: c.head for c in batch}
+    failed = [{i: heads[i] for i in ids if i in heads} for ids in search.failed]
+    # used up unless this tick moved: a hint that led nowhere is not followed again
+    known = [*hints, *(failed if early else ())] if landed_ids and not first else []
+    known = failed_together(
+        known, landed=landed_ids, gone=[x["id"] for x in result["sent_back"]]
+    )
+    if known or hints:
+        _remember(folder, failed_together=known)
     if unproven_alone:
         _update_state(folder, gated={})  # check the base before blaming anything alone
     run.update(

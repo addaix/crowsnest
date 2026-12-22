@@ -18,7 +18,7 @@ pytest.importorskip("mergeset")
 
 from mergeset import callable_validation
 
-from crowsnest import lander
+from crowsnest import lander, queues
 from crowsnest.config import LanderSettings
 from crowsnest.queues import read_all
 
@@ -2157,8 +2157,41 @@ def test_the_status_carries_the_deadline_while_validating_and_drops_it_after(
     deadline = datetime.fromisoformat(during[0]["deadline"])
     tick = lander.tick_deadline_s(LanderSettings(checkout=str(world.checkout)))
     assert deadline - datetime.now(timezone.utc) < timedelta(seconds=tick + 60)
+    assert during[0]["gate_run"]["n"] == 1 and during[-1]["gate_run"]["n"] == len(during)
+    for doc in during:
+        began, since = doc["began"], doc["gate_run"]["since"]
+        assert datetime.fromisoformat(began) <= datetime.fromisoformat(since)
     (after,) = read_all(queues_dir=tmp_path / "queues")
-    assert "deadline" not in after and "stage" not in after
+    assert not {"deadline", "stage", "began", "gate_run"} & set(after)
+
+
+def test_the_status_says_landing_only_while_something_lands(world, tmp_path, monkeypatch):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "fine\n"}))
+    seen, real = [], forge.squash
+
+    def squash(number, **kwargs):
+        seen.extend(read_all(queues_dir=tmp_path / "queues"))
+        return real(number, **kwargs)
+
+    monkeypatch.setattr(forge, "squash", squash)
+    run_tick(world, forge, tmp_path)
+    (during,) = seen
+    assert during["state"] == "landing" and during["waiting_on"] == "landing 1 change"
+    assert not {"deadline", "gate_run"} & set(during)
+
+    # a plan with nothing in it lands nothing, and never says it does
+    said = []
+    real_write = queues.write_status
+    monkeypatch.setattr(
+        queues,
+        "write_status",
+        lambda n, s, **k: said.append(s["state"]) or real_write(n, s, **k),
+    )
+    forge.add_pr(2, "f2", world.branch("f2", {"b.txt": "bad\n"}))
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [h["id"] for h in out["held"]] == ["#2"] and out["landed"] == []
+    assert said and "landing" not in said
 
 
 # --------------------------------------------------------------------------- #649's review
@@ -2710,3 +2743,371 @@ def test_a_nearly_full_disk_holds_the_batch_before_any_gate_run(world, tmp_path)
     )
     assert out["state"] == "waiting" and out["waiting_on"] == "room on the disk"
     assert gate.runs == 0 and "GB free" in out["note"]
+
+
+# --------------------------------------------------------------------------- what passed lands first (#722)
+
+
+def _counting(runs):
+    """:func:`files_ok`, writing down the files each gate run saw changed."""
+    inner = files_ok()
+
+    def check(worktree):
+        held = {p.name: p.read_text() for p in Path(worktree).glob("*.txt")}
+        runs.append(sorted(n for n, text in held.items() if text.strip() != n))
+        return inner(worktree).ok
+
+    check.fingerprint = "counting"
+    return callable_validation(check)
+
+
+def _four_with_one_bad(world, forge):
+    for n, (name, text) in enumerate(
+        {"a": "fine", "b": "fine", "c": "bad", "d": "fine"}.items(), start=1
+    ):
+        forge.add_pr(
+            n,
+            f"f{n}",
+            world.branch(f"f{n}", {f"{name}.txt": text}),
+            handed=f"2026-12-03T10:0{n}:00+00:00",
+        )
+
+
+def test_with_a_slow_gate_what_passed_lands_before_the_search_ends(
+    world, tmp_path, monkeypatch
+):
+    forge, runs = FakeForge(world), []
+    _four_with_one_bad(world, forge)
+    monkeypatch.setattr(lander, "EARLY_AFTER", 0)  # every gate run is a slow one
+    whole = settings(world, decompose=False)  # the batch at once, then its parts
+    given = {"validate": _counting(runs), "settings": whole}
+    out, _ = run_tick(world, forge, tmp_path, **given)
+    first = {x["id"] for x in out["landed"]}
+    assert first and first < {"#1", "#2", "#4"} and out["sent_back"] == []
+    assert {h["id"] for h in out["held"]} == {"#1", "#2", "#3", "#4"} - first
+    assert all("the search for what fails goes on" in h["why"] for h in out["held"])
+    lines = (tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()
+    row = json.loads(lines[-1])
+    assert row["early"] is True
+    assert row["evaluations"] == len(runs) - 1  # the base's own run is not one
+
+    back = []
+    for _ in range(6):
+        out, _ = run_tick(world, forge, tmp_path, **given)
+        back += [x["id"] for x in out["sent_back"]]
+    assert back == ["#3"] and "fails validation alone" in forge.said(3)
+    assert [forge.prs[n]["state"] for n in (1, 2, 3, 4)] == [
+        "MERGED",
+        "MERGED",
+        "OPEN",
+        "MERGED",
+    ]
+
+
+def test_with_a_quick_gate_the_search_ends_first(world, tmp_path):
+    forge = FakeForge(world)
+    _four_with_one_bad(world, forge)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert sorted(x["id"] for x in out["landed"]) == ["#1", "#2", "#4"]
+    assert [x["id"] for x in out["sent_back"]] == ["#3"]
+
+
+def test_parts_run_one_by_one_first_are_not_landed_one_by_one(
+    world, tmp_path, monkeypatch
+):
+    """mergeset runs changes that share no file apart, then together: landing one of
+    them would have the others run again."""
+    monkeypatch.setattr(lander, "EARLY_AFTER", 0)
+    forge = FakeForge(world)
+    _four_with_one_bad(world, forge)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert sorted(x["id"] for x in out["landed"]) == ["#1", "#2", "#4"]
+    assert [x["id"] for x in out["sent_back"]] == ["#3"]
+
+
+def test_a_pass_the_log_does_not_hold_lands_nothing_early(world, tmp_path, monkeypatch):
+    """A narrowed run, or a log that could not be written: the search just goes on."""
+    forge, asked = FakeForge(world), []
+    _four_with_one_bad(world, forge)
+    from mergeset import analyze
+
+    def forgetful(repo, changes, **kw):
+        if "on_event" not in kw:  # the question put to the log alone
+            asked.append(len(changes))
+            from mergeset import EvaluationLog, MemoryLines
+
+            kw["log"] = EvaluationLog(MemoryLines())
+        return analyze(repo, changes, **kw)
+
+    monkeypatch.setattr(lander, "EARLY_AFTER", 0)
+    whole = settings(world, decompose=False)
+    out, _ = run_tick(world, forge, tmp_path, analyze=forgetful, settings=whole)
+    assert asked and sorted(x["id"] for x in out["landed"]) == ["#1", "#2", "#4"]
+    assert [x["id"] for x in out["sent_back"]] == ["#3"]
+
+
+def _named_gate(verdict, runs):
+    """A gate over files ``id<N>.txt``: ``verdict(the numbers there, which run)``."""
+    from mergeset.base import ValidationOutcome
+
+    def gate(worktree):
+        ids = {int(p.stem[2:]) for p in Path(worktree).glob("id*.txt")}
+        runs.append(sorted(ids))
+        got = verdict(ids, len(runs))
+        ok, files = got if isinstance(got, tuple) else (got, ())
+        return ValidationOutcome(ok=ok, failing_files=tuple(files))
+
+    gate.fingerprint = "named"
+    return gate
+
+
+def _numbered(world, forge, count, *, on=None, files=None):
+    for n in range(1, count + 1):
+        base = f"f{(on or {})[n]}" if n in (on or {}) else "main"
+        held = {f"id{n}.txt": str(n), **(files or {}).get(n, {})}
+        forge.add_pr(
+            n,
+            f"f{n}",
+            world.branch(f"f{n}", held, base=base),
+            base=base,
+            handed=f"2026-12-03T10:{n:02}:00+00:00",
+        )
+
+
+def _until_done(world, forge, tmp_path, ticks=12, **given):
+    back = []
+    for _ in range(ticks):
+        out, _ = run_tick(world, forge, tmp_path, **given)
+        back += [x["id"] for x in out["sent_back"]]
+    return back
+
+
+@pytest.mark.parametrize("flaked", [2, 3, 4])
+def test_a_flake_before_an_early_landing_sends_no_good_change_back(
+    world, tmp_path, monkeypatch, flaked
+):
+    """What failed on the last base is a hint for the next batch, never a verdict."""
+    monkeypatch.setattr(lander, "EARLY_AFTER", 0)
+    forge, runs = FakeForge(world), []
+    _numbered(world, forge, 3)
+    given = {
+        "settings": settings(world, decompose=False),
+        "validate": _named_gate(lambda ids, k: k != flaked, runs),
+    }
+    assert _until_done(world, forge, tmp_path, ticks=5, **given) == []
+    assert all(forge.prs[n]["state"] == "MERGED" for n in (1, 2, 3))
+
+
+def test_a_change_that_needs_another_waits_for_it(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(lander, "EARLY_AFTER", 0)
+    forge, runs = FakeForge(world), []
+    _numbered(world, forge, 4)
+
+    def verdict(ids, _run):
+        return 4 not in ids and not (2 in ids and 3 not in ids)
+
+    given = {
+        "settings": settings(world, decompose=False),
+        "validate": _named_gate(verdict, runs),
+    }
+    back = _until_done(world, forge, tmp_path, ticks=8, **given)
+    assert "#1" not in back and "#3" not in back and "#4" in back
+
+
+def test_a_parent_does_not_land_early_without_its_child(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(lander, "EARLY_AFTER", 0)
+    forge, runs = FakeForge(world), []
+    _numbered(world, forge, 4, on={3: 1})
+    given = {
+        "settings": settings(world, decompose=False),
+        "validate": _named_gate(lambda ids, k: 2 not in ids, runs),
+    }
+    back = _until_done(world, forge, tmp_path, ticks=6, **given)
+    assert back == ["#2"]
+    assert all(forge.prs[n]["state"] == "MERGED" for n in (1, 3, 4))
+
+
+def test_the_next_batch_leaves_out_half_of_what_failed_together():
+    def change(n, base="main"):
+        pr = {"number": n, "baseRefName": base, "headRefName": f"b{n}"}
+        return lander.Queued({**pr, "headRefOid": f"h{n}"}, {"at": f"2026-01-0{n}"})
+
+    batch = [change(1), change(2), change(3), change(4, "b3")]
+
+    def left(*hints):
+        kept = lander.without_known_failures(batch, hints, default="main")
+        return [c.number for c in kept]
+
+    assert left() == [1, 2, 3, 4]
+    assert left({"#1": "h1", "#3": "h3"}) == [1, 2]  # 4 is stacked on 3
+    assert left({"#2": "h2", "#4": "h4"}) == [1, 2]  # and 3 never goes without 4
+    assert left({"#1": "h1", "#3": "moved"}) == [1, 2, 3, 4]
+    assert left({"#1": "h1", "#9": "h9"}) == [1, 2, 3, 4]
+    assert left({"#1": "h1"}) == [1, 2, 3, 4]
+
+
+# ------------------------------------------------------------ the likely fix goes first (#720)
+
+
+def _flaky(runs):
+    """A gate whose test in ``b.txt`` fails until that file says ``mended``, and which
+    names the file that failed; any ``bad`` file fails too."""
+    from mergeset.base import ValidationOutcome
+
+    def gate(worktree):
+        held = {p.name: p.read_text().strip() for p in Path(worktree).glob("*.txt")}
+        runs.append(sorted(n for n, text in held.items() if text != n))
+        failing = [n for n, text in held.items() if text == "bad"]
+        if held["b.txt"] != "mended" and len(runs) > 1:  # the base got lucky
+            failing.append("b.txt")
+        return ValidationOutcome(ok=not failing, failing_files=tuple(failing))
+
+    gate.fingerprint = "flaky"
+    return gate
+
+
+def _two_and_a_fix(world, forge, *, fix="mended"):
+    for n, (name, text) in enumerate(
+        {"a": "one", "c": "three", "b": fix}.items(), start=1
+    ):
+        forge.add_pr(
+            n,
+            f"f{n}",
+            world.branch(f"f{n}", {f"{name}.txt": text}),
+            handed=f"2026-12-03T10:0{n}:00+00:00",
+        )
+
+
+def test_a_ready_change_that_edits_the_failing_test_goes_first(world, tmp_path):
+    forge, runs = FakeForge(world), []
+    _two_and_a_fix(world, forge)
+    given = {
+        "settings": settings(world, batch=2, decompose=False),
+        "validate": _flaky(runs),
+    }
+    out, _ = run_tick(world, forge, tmp_path, **given)
+    assert [x["id"] for x in out["landed"]] == ["#3"] and out["sent_back"] == []
+    assert runs == [[], ["a.txt", "c.txt"], ["b.txt"]]  # no bisecting in between
+    assert [h["id"] for h in out["held"]] == ["#1", "#2"]
+    assert all("#3 edits" in h["why"] for h in out["held"])
+    out, _ = run_tick(world, forge, tmp_path, **given)
+    assert sorted(x["id"] for x in out["landed"]) == ["#1", "#2"]
+    assert len(runs) == 4
+
+
+def test_a_change_that_did_not_mend_it_has_one_turn(world, tmp_path):
+    forge, runs = FakeForge(world), []
+    _two_and_a_fix(world, forge, fix="still wrong")
+    given = {
+        "settings": settings(world, batch=2, decompose=False),
+        "validate": _flaky(runs),
+    }
+    run_tick(world, forge, tmp_path, **given)
+    alone = runs.count(["b.txt"])
+    if "lander" not in forge.labels[3]:
+        forge.labels[3].add("lander")  # handed off again as it was
+    out, _ = run_tick(world, forge, tmp_path, **given)
+    assert runs.count(["b.txt"]) == alone  # the search went on with the batch
+    lines = (tmp_path / "lander" / "o--app" / "runs.jsonl").read_text().splitlines()
+    assert ["fix_first" in json.loads(x) for x in lines] == [True, False]
+
+
+def test_a_popular_test_file_does_not_starve_the_batch(world, tmp_path):
+    """Five changes outside the batch edit the file that fails: one goes first."""
+    forge, runs = FakeForge(world), []
+    files = {n: {f"popular{n}.txt": "x"} for n in range(3, 8)}
+    _numbered(world, forge, 7, files=files)
+
+    def verdict(ids, _run):
+        return 1 not in ids, [f"popular{n}.txt" for n in range(3, 8)]
+
+    given = {
+        "settings": settings(world, batch=2, decompose=False),
+        "validate": _named_gate(verdict, runs),
+    }
+    # one goes first, the batch is searched, then the base is checked before the blame
+    assert _until_done(world, forge, tmp_path, ticks=3, **given) == ["#1"]
+    assert forge.prs[2]["state"] == "MERGED"
+
+
+def test_a_tick_cut_short_does_not_use_up_the_fix_s_turn(world, tmp_path):
+    forge, runs, loads = FakeForge(world), [], iter([0, 0, 0, 99])
+    _two_and_a_fix(world, forge)
+    given = {
+        "settings": settings(world, batch=2, decompose=False, max_load=10),
+        "validate": _flaky(runs),
+    }
+    out, _ = run_tick(world, forge, tmp_path, load=lambda: next(loads, 99), **given)
+    assert out["state"] == "waiting" and not out["landed"]
+    before = len(runs)
+    out, _ = run_tick(world, forge, tmp_path, load=lambda: 0, **given)
+    assert runs[before] == ["b.txt"] and [x["id"] for x in out["landed"]] == ["#3"]
+
+
+def test_a_stack_s_parent_is_not_gated_alone_as_the_likely_fix(world, tmp_path):
+    """3 edits the file that fails and needs 4, stacked on it: alone it would fail and
+    be sent back, though the two pass together."""
+    forge, runs = FakeForge(world), []
+    _numbered(world, forge, 4, on={4: 3}, files={3: {"flaky.txt": "x"}})
+
+    def verdict(ids, _run):
+        return (3 in ids) == (4 in ids) and (1 not in ids or 3 in ids), ["flaky.txt"]
+
+    given = {
+        "settings": settings(world, batch=2, decompose=False),
+        "validate": _named_gate(verdict, runs),
+    }
+    run_tick(world, forge, tmp_path, **given)
+    assert [3] not in runs and "Sent back" not in forge.said(3)
+
+
+@pytest.mark.parametrize("tests", [7, True, None, "x", {"a": 1}])
+def test_a_damaged_list_of_tests_never_stops_the_lander(world, tmp_path, tests):
+    forge, runs = FakeForge(world), []
+    _two_and_a_fix(world, forge)
+    given = {
+        "settings": settings(world, batch=2, decompose=False),
+        "validate": _flaky(runs),
+    }
+    folder = tmp_path / "lander" / "o--app"
+    folder.mkdir(parents=True)
+    due = {"id": "#3", "head": forge.prs[3]["headRefOid"], "tests": tests}
+    (folder / "state.json").write_text(json.dumps({"fix_first": {"next": due}}))
+    out, _ = run_tick(world, forge, tmp_path, **given)
+    assert [x["id"] for x in out["landed"]] == ["#3"]
+
+
+def test_on_a_red_base_the_batch_that_stepped_aside_is_tried_too(world, tmp_path):
+    """The likely fix is still due when the default branch turns red, and it is the
+    oldest change that mends it."""
+    forge, runs = FakeForge(world), []
+    _numbered(world, forge, 6)
+    folder = tmp_path / "lander" / "o--app"
+    folder.mkdir(parents=True)
+    due = {"id": "#6", "head": forge.prs[6]["headRefOid"], "tests": []}
+    (folder / "state.json").write_text(json.dumps({"fix_first": {"next": due}}))
+    given = {
+        "settings": settings(world, batch=2, decompose=False),
+        "validate": _named_gate(lambda ids, k: 1 in ids, runs),
+    }
+    out, _ = run_tick(world, forge, tmp_path, **given)
+    assert [x["id"] for x in out["landed"]] == ["#1", "#2"]
+
+
+@pytest.mark.parametrize(
+    "named, edited, found",
+    [
+        ("tests/test_a.py", "tests/test_a.py", True),
+        ("/srv/w/tests/test_a.py", "tests/test_a.py", True),
+        ("src/a.test.ts", "packages/x/src/a.test.ts", True),
+        ("test_a.py", "tests/other_test_a.py", False),
+        ("", "tests/test_a.py", False),
+    ],
+)
+def test_the_file_that_failed_is_matched_by_whole_parts(named, edited, found):
+    from types import SimpleNamespace
+
+    outcome = SimpleNamespace(failing_files=(), failing_tests=(f"{named}::test_x",))
+    change = SimpleNamespace(id="#1")
+    got = lander.edits_failing_test(outcome, [change], files_of=lambda c: [edited])
+    assert (got == (change, [edited])) if found else got is None
