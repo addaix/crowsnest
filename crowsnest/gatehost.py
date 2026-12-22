@@ -19,11 +19,16 @@ import hashlib
 import os
 import re
 import shutil
+import stat
 import tempfile
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 GB = 1024**3
+
+#: Where a gate's own temporary folder goes when the system's is held in memory: the
+#: place for temporary files that is kept on disk.
+ON_DISK = "/var/tmp"
 
 #: What a gate's log says when the machine failed it, with the words for it, first match
 #: wins. Only what no change to the code is likely to cause: a heap limit
@@ -51,18 +56,35 @@ MACHINE_MARKS: tuple[tuple[str, re.Pattern], ...] = (
 )
 
 #: A line that states an error: ``Error: ENOSPC: ...``, ``E   OSError: [Errno 28] ...``,
-#: pytest's ``FAILED t.py::x - AssertionError: ...``, a compiler's ``error TS2322: ...``.
+#: pytest's ``FAILED t.py::x - AssertionError: ...`` and ``t.py:3: OSError: ...``, a
+#: compiler's ``error TS2322: ...``, and how jest, go, cargo, eslint, mypy and playwright
+#: say a check failed.
 _STATES_ERROR = re.compile(
     r"^\s*(?:E\s+)?(?:Caused by: |Serialized Error: |Uncaught |Unhandled )?"
     r"(?:[\w.$]*(?:Error|Exception|Failure)\b(?: \[[^\]\n]*\])?:)"
-    r"|^FAILED \S.* - |\berror(?: TS\d+|\[\w+\])?: |^E\s+assert\b",
+    r"|^\S+:\d+: [\w.]*(?:Error|Exception): |\berror(?: TS\d+|\[\w+\])?: |^E\s+assert\b"
+    r"|^\s*--- FAIL|\bpanicked at |^\s+● |✖ \d+ problem|\bexpect\(|^Found \d+ error"
+    r"|^\s+\d+\) \[|JavaScript heap out of memory",
 )
+
+#: An error that only says another one happened: it decides nothing.
+_FOLLOWS = re.compile(
+    r"error: could not compile |ld returned \d+ exit status|\]: Worker \S+ emitted error"
+)
+
+#: pytest's summary line, whose error it cuts to the terminal's width (``FAILED
+#: t.py::x - OSE...``) or leaves out.
+_SUMMED_UP = re.compile(r"^(?:FAILED|ERROR) \S+(?: - (?P<said>.*))?$")
+_IN_FULL = re.compile(r"^(?:E\s+|\S+:\d+: )(?=\S)")
 
 #: What mergeset appends to the log of a run it stopped at its time limit: a verdict.
 _TIMED_OUT = "[mergeset] timed out"
 
 #: The exit codes of a process the kernel (or a person) killed outright.
 _KILLED = (-9, 137)
+
+#: The name mergeset gives a stage that failed without naming a test.
+_WHOLE_STAGE = re.compile(r"<[^<>]* failed>$")
 
 
 def machine_failure(outcome) -> str:
@@ -89,18 +111,40 @@ def machine_failure(outcome) -> str:
     log = str(getattr(outcome, "stdout_tail", "") or "")
     if _TIMED_OUT in log:
         return ""
-    stated = [line for line in log.splitlines() if _STATES_ERROR.search(line)]
-    if any(not _mark(line) for line in stated):
+    lines = [line for line in log.splitlines() if not _FOLLOWS.search(line)]
+    stated = [line for line in lines if _STATES_ERROR.search(line)]
+    if not all(_mark(line) for line in stated):
         return ""
-    found = _mark(log)
+    in_full = [_IN_FULL.sub("", line) for line in stated if _IN_FULL.match(line)]
+    if not all(_explained(line, in_full) for line in lines):
+        return ""
+    failing = [
+        name
+        for name in (
+            *(getattr(outcome, "failing_tests", None) or ()),
+            *(getattr(outcome, "failing_files", None) or ()),
+        )
+        if not _WHOLE_STAGE.search(str(name))
+    ]
+    # a test that failed must itself say so: a mark in passing explains nothing
+    found = _mark("\n".join(stated) if failing else log)
     if found:
         return found
-    failing = getattr(outcome, "failing_tests", None) or getattr(
-        outcome, "failing_files", None
-    )
-    if getattr(outcome, "returncode", None) in _KILLED and not failing and not stated:
+    stages = getattr(outcome, "stages", None) or ()
+    code = stages[-1].returncode if stages else getattr(outcome, "returncode", None)
+    if code in _KILLED and not failing and not stated:
         return "it is out of memory"
     return ""
+
+
+def _explained(line: str, in_full: list[str]) -> bool:
+    """Whether ``line`` is no test's summary, or one whose error is the machine's: said
+    on the line, or cut there and in ``in_full``, the marked errors the log spells out."""
+    summed = _SUMMED_UP.match(line)
+    if summed is None or _mark(line):
+        return True
+    said = summed["said"] or "..."
+    return said.endswith("...") and any(e.startswith(said[:-3]) for e in in_full)
 
 
 def _mark(text: str) -> str:
@@ -162,33 +206,54 @@ def held_in_memory(folder: str | Path, *, mounts: str | Path = "/proc/mounts") -
 
 def dflt_tmpdir(name: str, *, root: str | Path | None = None) -> Path | None:
     """The folder a gate run of ``name`` (a repository) gets as its ``TMPDIR``: one of its
-    own on disk when the system's is held in memory, else ``None`` (the system's).
+    own on disk (:data:`ON_DISK`) when the system's is held in memory, else ``None`` (the
+    system's).
 
     Its path is short, since a Unix socket's may hold about 100 characters and browsers
-    and test servers open theirs under ``TMPDIR``."""
+    and test servers open theirs under ``TMPDIR``, and like any temporary folder's it goes
+    through no hidden folder and no application's data, which some code treats apart."""
     if not held_in_memory(tempfile.gettempdir()):
         return None
     if root is None:
-        from crowsnest.paths import data_dir
-
-        root = data_dir() / "gate-tmp"
+        if not os.path.isdir(ON_DISK) or held_in_memory(ON_DISK):
+            return None
+        root = Path(ON_DISK) / f"crowsnest-{os.getuid()}"
     return Path(root) / hashlib.sha256(name.lower().encode()).hexdigest()[:8]
+
+
+def _made(folder: Path, *, private: bool) -> bool:
+    """Make ``folder``; whether it can be used. ``private``: it and its parent are this
+    user's alone, and one that someone else made (its place is open to all) is refused."""
+    try:
+        if not private:
+            folder.mkdir(parents=True, exist_ok=True)
+            return True
+        for path in (folder.parent, folder):
+            path.mkdir(mode=0o700, parents=True, exist_ok=True)
+            found = path.lstat()
+            if not stat.S_ISDIR(found.st_mode) or (
+                hasattr(os, "getuid")
+                and (found.st_uid != os.getuid() or found.st_mode & 0o022)
+            ):
+                return False
+        return True
+    except OSError:
+        return False
 
 
 @contextlib.contextmanager
 def gate_tmpdir(folder: str | Path | None, *, empty: bool) -> Iterator[None]:
     """Run a gate with ``TMPDIR`` set to ``folder`` (``None``: left as it is).
 
-    ``empty`` clears it first, and is only for a folder that is the caller's own: what a
-    run left there is what fills the disk for the next one. A folder that cannot be made
+    ``empty`` clears it first, and is only for a folder that is the caller's own (it is
+    made private): what a run left there is what fills the disk for the next one. A
+    process an earlier run left behind loses its files too. A folder that cannot be made
     leaves ``TMPDIR`` as it is: the gate still runs."""
     if folder is None:
         yield
         return
-    path = Path(folder)
-    try:
-        path.mkdir(parents=True, exist_ok=True)
-    except OSError:
+    path = Path(os.path.abspath(folder))  # the gate runs in a folder of its own
+    if not _made(path, private=empty):
         yield
         return
     if empty:
@@ -207,9 +272,10 @@ def gate_tmpdir(folder: str | Path | None, *, empty: bool) -> Iterator[None]:
 def _empty(folder: Path) -> None:
     """Remove what is in ``folder``; what cannot be removed stays, and a link is removed,
     never followed."""
-    if folder.is_symlink():
-        return
-    for entry in folder.iterdir():
+    entries: list[Path] = []
+    with contextlib.suppress(OSError):
+        entries = [] if folder.is_symlink() else list(folder.iterdir())
+    for entry in entries:
         with contextlib.suppress(OSError):
             if entry.is_symlink() or not entry.is_dir():
                 entry.unlink()

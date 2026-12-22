@@ -50,6 +50,73 @@ def test_a_log_that_says_something_of_the_code(log):
     assert _said(log) == ""
 
 
+#: What pytest prints for a full disk at 80 columns, ``-q``: the summary's error is cut.
+PYTEST_FULL_DISK = """
+    def test_writes():
+>       raise OSError(28, "No space left on device", "/tmp/x")
+E       OSError: [Errno 28] No space left on device: '/tmp/x'
+
+tests/test_the_real_suite.py:4: OSError
+=========================== short test summary info ============================
+FAILED tests/test_the_real_suite.py::test_writes_a_file_in_the_real_suite - OSE...
+1 failed in 0.02s
+"""
+
+
+def test_pytests_cut_summary_is_read_with_the_error_in_full():
+    names = {"failing_tests": ["tests/test_the_real_suite.py::test_writes"]}
+    assert "disk" in _said(PYTEST_FULL_DISK, **names)
+    assert "disk" in _said(PYTEST_FULL_DISK.replace(" - OSE...", ""), **names)
+    other = "FAILED tests/test_b.py::test_b - Ass...\n"
+    assert _said(PYTEST_FULL_DISK + other, **names) == ""
+
+
+@pytest.mark.parametrize(
+    "log",
+    [
+        "  ● sum › adds\n\n    expect(received).toBe(expected)\n\n    Expected: 3",
+        "--- FAIL: TestSum (0.00s)\n    sum_test.go:9: got 4 want 3\nFAIL",
+        "/w/a.js\n  3:1  error  'x' is not defined\n\n✖ 1 problem (1 error, 0 warnings)",
+        "thread 'a' panicked at src/lib.rs:5:5:\nassertion `left == right` failed",
+        "a.py:3:1: F821 Undefined name `x`\nFound 1 error.",
+        "  1) [chromium] › a.spec.ts:3:1 › home\n    Test timeout of 30000ms exceeded.",
+        "FAILED tests/t.py::test_a\n1 failed",
+    ],
+)
+def test_a_mark_in_passing_does_not_excuse_a_failed_check(log):
+    assert _said("stderr: cache write skipped: ENOSPC\n" + log) == ""
+
+
+def test_a_named_failing_test_needs_the_mark_on_an_error():
+    log = "stderr: cache write skipped: ENOSPC\n1 failed"
+    assert _said(log) and _said(log, failing_tests=["t.py::a"]) == ""
+
+
+@pytest.mark.parametrize(
+    "log",
+    [
+        "error: failed to write `/w/x`: No space left on device\n"
+        "error: could not compile `foo` (lib) due to 1 previous error",
+        "ld: final link failed: No space left on device\ncollect2: error: ld returned 1 exit status",
+        "Error: [vitest-pool]: Worker forks emitted error.\n"
+        "Caused by: Error: Worker exited unexpectedly",
+    ],
+)
+def test_an_error_that_only_follows_another_decides_nothing(log):
+    assert _said(log)
+
+
+def test_a_worker_lost_to_a_heap_limit_is_the_codes():
+    heap = "FATAL ERROR: Reached heap limit - JavaScript heap out of memory\n"
+    assert _said(heap + "Error: Worker exited unexpectedly") == ""
+
+
+def test_a_killed_stage_is_read_by_its_own_exit_code():
+    stages = [SimpleNamespace(returncode=0), SimpleNamespace(returncode=-9)]
+    names = {"failing_tests": ["gate: <gate failed>"], "stages": stages}
+    assert "memory" in _said("[gate]\n", **names)
+
+
 def test_a_killed_run_is_the_machines_only_when_no_test_failed():
     assert "memory" in _said("Killed", returncode=137)
     assert "memory" in _said("", returncode=-9)
@@ -92,6 +159,20 @@ def test_the_own_folder_is_short_and_one_per_repository(tmp_path, monkeypatch):
     assert a.parent == tmp_path and len(a.name) == 8
     monkeypatch.setattr(gatehost, "held_in_memory", lambda folder: False)
     assert gatehost.dflt_tmpdir("me/app", root=tmp_path) is None
+
+
+@pytest.mark.skipif(not hasattr(os, "getuid"), reason="POSIX owners and modes")
+def test_the_own_folder_is_private_and_someone_elses_is_not_used(tmp_path):
+    own = tmp_path / "crowsnest-1" / "abcd"
+    with gatehost.gate_tmpdir(own, empty=True):
+        assert os.environ["TMPDIR"] == str(own)
+    assert own.stat().st_mode & 0o777 == own.parent.stat().st_mode & 0o777 == 0o700
+    own.parent.chmod(0o777)
+    (own / "kept").write_text("x")
+    before = os.environ.get("TMPDIR")
+    with gatehost.gate_tmpdir(own, empty=True):
+        assert os.environ.get("TMPDIR") == before
+    assert (own / "kept").exists()
 
 
 def test_emptying_removes_links_and_never_what_they_point_to(tmp_path):

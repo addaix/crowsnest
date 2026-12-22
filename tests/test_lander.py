@@ -2471,7 +2471,7 @@ def test_a_gate_that_fails_only_for_a_full_disk_leaves_the_default_branch_alone(
     assert out["state"] == "waiting" and gate.runs == 1, out
     assert "disk or temporary folder is full" in out["waiting_on"]
     state = json.loads(next((tmp_path / "lander").rglob("state.json")).read_text())
-    assert not state.get("red") and state["machine_failures"] == 1
+    assert not state.get("red") and state["machine_failures"]["count"] == 1
     assert forge.labels[1] == {"lander"} and "Sent back" not in forge.said(1)
     assert "/tmp" not in forge.said(1)
 
@@ -2485,10 +2485,20 @@ def test_a_gate_that_fails_only_for_a_full_disk_leaves_the_default_branch_alone(
         ("GET /health answered 500", "GET /health answered 500"),
         ("git@github.com:o/app.git and o/app#3", "git@github.com:o/app.git and o/app#3"),
         ("gh: https://api.github.com/repos/o/app: 502", None),
+        ("at file:///srv/me/app/src/a.js:3:1", "at …/a.js:3:1"),
+        ("ENOENT:/srv/me/x cwd:/srv/you/py", "ENOENT:…/x cwd:…/py"),
+        ("PATH=/a/b:/srv/me/bin:/c/d", "PATH=…/b:…/bin:…/d"),
+        ("open '/Users/My Name/dev/app/x.js'", "open '…/x.js'"),
+        ("open /home/my name/dev/x.js:3", "open …/x.js:3"),
+        (r"\\server\share\me\x.py", "…/x.py"),
+        ("in /srv/x/", "in …/x"),
+        ("GET /api/v1/users answered 500", None),
+        (r"</b></p> is not \d+\w+ at tests/a/b.py", None),
     ],
 )
 def test_a_quoted_log_line_names_no_folder(text, said):
-    assert lander.without_folders(text) == (text if said is None else said)
+    found = lander.without_folders(text, home="/home/my name")
+    assert found == (text if said is None else said)
 
 
 def test_a_failure_put_down_to_the_machine_is_believed_after_a_few_ticks(world, tmp_path):
@@ -2501,7 +2511,88 @@ def test_a_failure_put_down_to_the_machine_is_believed_after_a_few_ticks(world, 
     ]
     assert states == ["waiting"] * lander.MACHINE_TRIES + ["base-red"]
     state = json.loads(next((tmp_path / "lander").rglob("state.json")).read_text())
-    assert state["red"] and state["machine_failures"] == 0
+    assert state["red"] and not state["machine_failures"]
+
+
+def _count(tmp_path):
+    state = json.loads(next((tmp_path / "lander").rglob("state.json")).read_text())
+    return (state.get("machine_failures") or {}).get("count", 0)
+
+
+def test_machine_failures_long_apart_are_not_a_row(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    gate, now = _failing_gate(VITEST_FULL_DISK), datetime.now(timezone.utc)
+    for _ in range(lander.MACHINE_TRIES):
+        run_tick(world, forge, tmp_path, validate=gate, now=now)
+    later = now + timedelta(days=30)
+    out, _ = run_tick(world, forge, tmp_path, validate=gate, now=later)
+    assert out["state"] == "waiting" and _count(tmp_path) == 1
+
+
+def test_a_verdict_in_the_same_tick_clears_the_count_first(world, tmp_path):
+    """The recheck after main moved fails for the machine: one in a row, not three."""
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    folder = lander._state_dir("o/app", tmp_path / "lander")
+    now = datetime.now(timezone.utc)
+    lander._update_state(folder, machine_failures={"count": 2, "at": lander._iso(now)})
+
+    def gate(worktree):
+        moved = (Path(worktree) / "c.txt").read_text() == "hotfix\n"
+        return _outcome(VITEST_FULL_DISK) if moved else _outcome("ok", 0)
+
+    gate.validator_fingerprint = "fails-once-moved"
+    moving = _moving_main(world, {"c.txt": "hotfix\n"})
+    run_tick(world, forge, tmp_path, validate=gate, analyze=moving, now=now)
+    assert _count(tmp_path) == 1
+
+
+def test_a_dry_run_leaves_the_count_alone(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    folder = lander._state_dir("o/app", tmp_path / "lander")
+    now = datetime.now(timezone.utc)
+    lander._update_state(folder, machine_failures={"count": 2, "at": lander._iso(now)})
+
+    def gate(worktree):
+        return _outcome("ok", 0)
+
+    gate.validator_fingerprint = "passes"
+    run_tick(world, forge, tmp_path, validate=gate, dry_run=True, now=now)
+    assert _count(tmp_path) == 2
+
+
+def test_a_run_the_tick_stopped_counts_for_nothing(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+
+    def gate(worktree):
+        time.sleep(1)
+        return _outcome("", -9)
+
+    gate.validator_fingerprint = "stopped"
+    out, _ = run_tick(
+        world, forge, tmp_path, validate=gate, deadline_s=0.3, stop=lambda: [1],
+        watch_every=0.05,
+    )  # fmt: skip
+    assert out["state"] == "waiting" and _count(tmp_path) == 0
+
+
+def test_a_change_sent_back_for_a_believed_machine_failure_is_told_so(world, tmp_path):
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+
+    def gate(worktree):
+        full = (Path(worktree) / "a.txt").read_text() == "one\n"
+        return _outcome(VITEST_FULL_DISK) if full else _outcome("ok", 0)
+
+    gate.validator_fingerprint = "full-with-the-change"
+    for _ in range(lander.MACHINE_TRIES + 1):
+        run_tick(world, forge, tmp_path, validate=gate)
+    assert "Sent back" in forge.said(1)
+    assert "a new commit has it run again" in forge.said(1)
+    assert "/tmp" not in forge.said(1)
 
 
 def test_a_gate_runs_with_a_temporary_folder_on_disk_emptied_each_run(
@@ -2509,7 +2600,13 @@ def test_a_gate_runs_with_a_temporary_folder_on_disk_emptied_each_run(
 ):
     from crowsnest import gatehost
 
-    monkeypatch.setattr(gatehost, "held_in_memory", lambda folder: True)
+    on_disk = tmp_path / "disk"
+    on_disk.mkdir()
+    monkeypatch.setattr(gatehost, "ON_DISK", str(on_disk))
+    monkeypatch.setattr(
+        gatehost, "held_in_memory", lambda folder: str(folder) != str(on_disk)
+    )
+    monkeypatch.setattr(os, "getuid", lambda: 7, raising=False) if os.name == "nt" else 0
     before, seen = os.environ.get("TMPDIR"), []
 
     def check(worktree):
@@ -2524,7 +2621,7 @@ def test_a_gate_runs_with_a_temporary_folder_on_disk_emptied_each_run(
     out, _ = run_tick(world, forge, tmp_path, validate=callable_validation(check))
     assert out["state"] == "landed" and len(seen) > 1
     assert {names == [] for _, names in seen} == {True}
-    assert {f.parent.name for f, _ in seen} == {"gate-tmp"}
+    assert {f.parent.parent for f, _ in seen} == {on_disk}
     assert os.environ.get("TMPDIR") == before
 
 
