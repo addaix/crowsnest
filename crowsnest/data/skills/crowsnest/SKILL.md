@@ -228,6 +228,12 @@ and the session names, bold only the one thing that changed or that the user mus
 a fact, a number that decides something — not every proper noun; bolding everything
 carries nothing.
 
+The Claude app is not this stream. It notifies of, and answers, the permission prompts of
+one account's own sessions, and only those with Remote Control on (or in the cloud). This
+stream covers every account and machine you read, so a session missing from the app is not
+a session that waits on nothing: `crowsnest show <name>` says whether its Remote Control is
+on.
+
 Do not re-run the roster in a loop. The stream is the loop.
 
 **Routine loop turns are silent; report changes, never heartbeats.** Starting the next
