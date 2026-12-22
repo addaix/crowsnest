@@ -76,6 +76,7 @@ import re
 import shutil
 import subprocess
 import threading
+import unicodedata
 from collections.abc import Callable, Iterable, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -777,26 +778,24 @@ class OwnWork:
         return dict(self.lines)
 
     def other_spellings(self, path: str) -> bool:
-        """Did its edit tools write this very file under a path that differs only in
-        letter case (#698)? macOS keeps the case of a name and ignores it, so ``Foo.py``
-        and ``foo.py`` are two paths in a transcript and one file on the disk."""
-        others = [w for w in self._by_fold.get(path.casefold(), ()) if w != path]
-        if others and not os.path.lexists(path):
-            return True  # deleted: nothing left to compare, so keep on doubt
-        for other in others:
-            try:
-                if os.path.samefile(other, path):
-                    return True
-            except OSError:  # it is not there: the disk tells the two names apart
-                continue
-        return False
+        """Did its edit tools write this very file, or a file in this very folder, under
+        a path that differs only in letter case (#698) or in how an accent is composed
+        (#743)? macOS keeps the spelling of a name and ignores it, so
+        ``Foo.py`` and ``foo.py`` are two paths in a transcript and one file on the disk,
+        and git may report as ``Src/`` a folder the session wrote as ``src/``."""
+        return _spells(path, self._by_fold.get(_folded(path), ()))
 
     @functools.cached_property
     def _by_fold(self) -> dict[str, list[str]]:
-        found: dict[str, list[str]] = {}
+        """What its edit tools wrote, and every folder above, by folded spelling."""
+        found: dict[str, set[str]] = {}
         for path in self.written:
-            found.setdefault(path.casefold(), []).append(path)
-        return found
+            for one in (path, *map(str, Path(path).parents)):
+                known = found.setdefault(_folded(one), set())
+                if one in known:
+                    break  # and so are the folders above it
+                known.add(one)
+        return {key: sorted(paths) for key, paths in found.items()}
 
     def by_tools_only(self, path: str, *, root: str) -> bool:
         """Its edit tools wrote ``path`` and no writing shell command could have
@@ -943,11 +942,11 @@ class OwnWork:
                 if targets is not None:
                     # its one write is a redirect: the files it reads are not written
                     # (`grep x a.py > out`, #663)
-                    if path in targets:
+                    if _holds_one_of(path, targets):
                         return True
                     continue
                 named = cmd.paths(line, here)
-                if path in named or any(_under(p, path) for p in named):
+                if _holds_one_of(path, named):
                     return True
                 scope = {p for p in named if _under(p, root)}
                 if _under(here, root):
@@ -1525,6 +1524,46 @@ def _porcelain_codes(status: str, root: str) -> Iterable[tuple[str, str]]:
         if entry[0] in "RC":
             i += 1  # the next entry is the path it came from
         yield os.path.realpath(os.path.join(root, entry[3:])), entry[:2]
+
+
+def _spells(path: str, others: Iterable[str]) -> bool:
+    """Is one of ``others``, paths that fold as ``path`` does, this very place on the
+    disk under another spelling? With nothing left at ``path`` to compare: yes, so that
+    doubt keeps."""
+    others = [w for w in others if w != path]
+    if others and not os.path.lexists(path):
+        return True
+    for other in others:
+        try:
+            if os.path.samefile(other, path):
+                return True
+        except OSError:  # it is not there: the disk tells the two names apart
+            continue
+    return False
+
+
+def _holds_one_of(path: str, named: Iterable[str]) -> bool:
+    """Is one of ``named`` the file ``path``, or in the folder ``path``, under any
+    spelling the disk takes for it (#743)?"""
+    named = list(named)
+    if any(_under(p, path) for p in named):
+        return True
+    folded, depth = _folded(path), path.count(os.sep) + 1
+    alike = {
+        os.sep.join(p.split(os.sep)[:depth]) for p in named if _under(_folded(p), folded)
+    }
+    return bool(alike) and _spells(path, alike)
+
+
+@functools.lru_cache(maxsize=65536)
+def _folded(path: str) -> str:
+    """``path`` as a disk that ignores letter case and how an accent is composed (macOS)
+    tells it.
+
+    >>> _folded("/w/Caf\\u00e9.py") == _folded("/w/cafe\\u0301.PY")
+    True
+    """
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFC", path).casefold())
 
 
 def _its_dirt(run, work: OwnWork, path: str, code: str, wt: str) -> bool:

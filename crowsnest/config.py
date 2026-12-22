@@ -1883,6 +1883,16 @@ class KeepSettings:
     rewatch: bool = False
 
 
+def names_kept(*, path: str | Path | None = None) -> set[str]:
+    """The names that have a ``[keep.<name>]`` table, its contents good or not; none when
+    the file cannot be read."""
+    try:
+        tables = _loaded(path).get(KEEP_KEY)
+    except ValueError:
+        return set()
+    return set(tables) if isinstance(tables, dict) else set()
+
+
 def keep_settings(name: str, *, path: str | Path | None = None) -> KeepSettings:
     """``[keep.<name>]``, or the defaults (nothing) when the file has none (#718).
 

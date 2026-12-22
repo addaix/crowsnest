@@ -579,3 +579,68 @@ def test_quiet_prints_only_news(monkeypatch, capsys):
     assert said("--quiet") == "" and "alive" in said()
     out |= {"action": "no_login", "news": True, "no_login": "log in"}
     assert "log in" in said("--quiet")
+
+
+def test_a_mistake_in_its_settings_is_pushed_once(tmp_path):
+    """A scheduler's error line is read by no one (#743)."""
+    cfg, store, said = tmp_path / "config.toml", keep.dflt_store(tmp_path / "keep"), []
+    went = [False, True, True, True]
+    given = {
+        "config": cfg,
+        "store": store,
+        "notify": lambda title, body: said.append(body) or went.pop(0),
+        "live": lambda n: type("S", (), {"pid": 3}),
+    }
+    start = datetime(2026, 1, 5, 10, tzinfo=timezone.utc)
+
+    def keep_it(text, hours=0):
+        cfg.write_text(text)
+        with pytest.raises(ValueError, match="keep"):
+            tools.keep("lookout", now=start + timedelta(hours=hours), **given)
+
+    keep_it("[keep.lookout]\nfolder = 'x'\n")  # the push fails, so it is said again
+    keep_it("[keep.lookout]\nfolder = 'x'\n")
+    keep_it("[keep.lookout]\nfolder = 'x'\n")
+    assert len(said) == 2 and "has no folder" in said[-1]
+    keep_it("[keep.lookout]\n")  # another mistake
+    assert len(said) == 3 and "needs cwd" in said[-1]
+    cfg.write_text(f"[keep.lookout]\ncwd = '{tmp_path}'\n")
+    assert tools.keep("lookout", now=start, **given)["action"] == "alive"
+    assert "cannot" not in store["lookout"]
+    # its table is gone: a bare `keep` typed beside a scheduler that says enough is no
+    # news, and one that no tick works beside any more is
+    keep_it("", hours=0.5)
+    assert len(said) == 3
+    keep_it("", hours=2)
+    assert len(said) == 4
+
+
+def test_a_name_no_one_keeps_or_that_is_off_pushes_nothing(tmp_path):
+    store, cfg = keep.dflt_store(tmp_path / "keep"), tmp_path / "config.toml"
+    given = {
+        "config": cfg,
+        "store": store,
+        "notify": lambda title, body: pytest.fail(body),
+    }
+    for text in ("", "keep = 3\n"):
+        cfg.write_text(text)
+        with pytest.raises(ValueError, match="cwd|table"):
+            tools.keep("mistyped", **given)
+        assert "mistyped" not in store
+    cfg.write_text("")
+    tools.keep("closed", off=True, now=datetime(2026, 1, 5, tzinfo=timezone.utc), **given)
+    with pytest.raises(ValueError, match="cwd"):
+        tools.keep("closed", **given)
+
+
+def test_a_store_that_cannot_be_written_means_no_push_and_the_same_error(tmp_path):
+    class Full(dict):
+        def __setitem__(self, key, value):
+            raise OSError("No space left on device")
+
+    cfg = tmp_path / "config.toml"
+    cfg.write_text("[keep.lookout]\nfolder = 'x'\n")
+    with pytest.raises(ValueError, match="has no folder"):
+        tools.keep(
+            "lookout", config=cfg, store=Full(), notify=lambda t, b: pytest.fail(b)
+        )

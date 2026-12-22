@@ -182,14 +182,18 @@ def test_a_stop_on_a_real_sized_transcript_is_well_under_a_tenth_of_a_second(dat
     assert transcript.stat().st_size > 1_000_000, "not a real-sized transcript"
     payload = hook_payload(session="s1", transcript=str(transcript))
     hook.handle("stop", payload, home=home)  # warm the import and the page cache
-    best = min(_timed_stop(payload, home=home) for _ in range(5))
-    assert best < 0.1, f"the hook took {best * 1000:.0f} ms (best of 5)"
+    # Its own CPU time, which a neighbour on the runner does not add to (#743); the wall
+    # time is held too, loosely, so that a hook that waits on something still fails.
+    taken = [_timed_stop(payload, home=home) for _ in range(5)]
+    best, wall = min(cpu for cpu, _ in taken), min(wall for _, wall in taken)
+    assert best < 0.1, f"the hook took {best * 1000:.0f} ms of CPU (best of 5)"
+    assert wall < 1, f"the hook took {wall:.1f} s (best of 5)"
 
 
 def _timed_stop(payload, **kwargs):
-    started = time.perf_counter()
+    cpu, wall = time.process_time(), time.perf_counter()
     hook.handle("stop", payload, **kwargs)
-    return time.perf_counter() - started
+    return time.process_time() - cpu, time.perf_counter() - wall
 
 
 def test_the_explicit_keywords_win_over_the_data_directory(tmp_path, home):
