@@ -113,6 +113,8 @@ OUTAGE = (
     "no_login",
     "told_login",
     "told_gave_up",
+    "unsent",
+    "next_push",
 )
 
 
@@ -260,17 +262,31 @@ def tick(
             now + timedelta(seconds=wait_after(tries, first=first_wait, most=max_wait))
         )
 
+    def push(title: str, body: str) -> bool:
+        """Whether the person is told now. One that failed is tried again, less and less
+        often: it may have reached them all the same."""
+        due = _at(doc.get("next_push"))
+        if due is not None and now < due <= now + timedelta(seconds=max_wait):
+            return False
+        if notify(title, body) is not False:
+            doc.pop("unsent", None)
+            doc.pop("next_push", None)
+            return True
+        doc["unsent"] = int(doc.get("unsent") or 0) + 1
+        doc["next_push"] = wait(doc["unsent"])
+        return False
+
     def give_up(error: str) -> dict:
         doc["state"] = "gave_up"
         doc.pop("next_try", None)
-        told = notify(
+        told = push(
             f"{name} is down: stopped trying",
             f"{name} has not stayed up here since {_hhmm(doc['down_since'])}; "
             f"{doc.get('tries', 0)} restarts (last: {error}). {HELD_WORDS} "
             f"To try again: crowsnest keep {name} --reset",
         )
         doc["alerted"] = True
-        doc["told_gave_up"] = told is not False  # a push that failed is tried again
+        doc["told_gave_up"] = told  # a push that failed is tried again
         return done("gave_up")
 
     if doc.get("state") == "gave_up":
@@ -291,13 +307,13 @@ def tick(
     if account.get("ok") is False:
         doc.update(state="restarting", no_login=_one_line(account.get("why") or ""))
         if not doc.get("told_login"):
-            told = notify(
+            told = push(
                 f"{name} is down: not logged in",
                 f"{name} is not running here since {_hhmm(doc['down_since'])}, and is not "
                 f"restarted: {doc['no_login']}. It comes back by itself after that. "
                 f"{HELD_WORDS}",
             )
-            doc["told_login"] = told is not False  # a push that failed is tried again
+            doc["told_login"] = told  # a push that failed is tried again
         return done("no_login")
     doc.pop("no_login", None)
     doc["warning"] = _one_line(account.get("why") or "")
@@ -351,12 +367,12 @@ def tick(
         doc["next_try"] = wait(tries)
     if tries >= alert_after and not doc.get("alerted"):
         last = f" (last: {error})" if error else ""
-        told = notify(
+        told = push(
             f"{name} is down",
             f"{name} has not stayed up since {_hhmm(doc['down_since'])}; {tries} "
             f"restarts so far{last}. Next try {_hhmm(doc.get('next_try'))}. {HELD_WORDS}",
         )
-        doc["alerted"] = told is not False
+        doc["alerted"] = told
     return done(action)
 
 

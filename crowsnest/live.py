@@ -467,6 +467,19 @@ def _cut_secret(tail: str, first: str) -> str:
     return found
 
 
+def _is_a_cut_value(found: str, words: list[str]) -> bool:
+    """Whether ``words``, withheld as ``found`` once glued, may be one cut secret: after a
+    label ("the token: expires on 2026-12-30") each must look like a part of one.
+
+    >>> _is_a_cut_value("(secret_assignment)", ["token:", "expires", "2026-12-30"])
+    False
+    """
+    if "(secret_assignment)" not in found:
+        return True
+    label = next((k for k, w in enumerate(words) if re.search("[:=]", w)), 0)
+    return all(_SECRET_PART.search(w) for w in words[label + 1 :])
+
+
 def _glued_words(text: str) -> str:
     """The note of a secret that spaces cut in ``text``, else ``""``: what line breaks
     leave of one when the lines are squeezed into one, each with its own marks or none."""
@@ -482,6 +495,7 @@ def _glued_words(text: str) -> str:
                     and re.search(r"\d", glued)
                     and not any(ports[i : i + n])
                     and (found := _note(glued))
+                    and _is_a_cut_value(found, words[i : i + n])
                 ):
                     return found
     return next(iter(_wrapped_runs(bare).values()), "")
@@ -490,6 +504,8 @@ def _glued_words(text: str) -> str:
 #: The least a full line of a wrapped secret holds, and the most lines of one read together.
 _WRAPPED_LINE = 20
 _LONGEST_WRAP = 80
+#: How many characters of the parts after one are read with it: each start reads them again.
+_MOST_GLUED = 2000
 
 
 def _wrapped_runs(parts: list[str]) -> dict[int, str]:
@@ -518,8 +534,10 @@ def _wrapped_runs(parts: list[str]) -> dict[int, str]:
                 : _LONGEST_WRAP if end - start <= _LONGEST_WRAP else 2
             ]
             for at in begins:
-                rest = "".join(parts[at + 1 : at + _LONGEST_WRAP])
-                if note := _note((head if at == start else parts[at]) + rest):
+                rest = "".join(parts[at + 1 : min(end, at + _LONGEST_WRAP)])[:_MOST_GLUED]
+                if note := _note(
+                    (head if at == start else parts[at])[-_MOST_GLUED:] + rest
+                ):
                     # a label may be shown: only its value is withheld
                     at += at == start and head[-1] in ":="
                     notes.update(dict.fromkeys(range(at, end), note))
@@ -534,15 +552,17 @@ def _note(text: str) -> str:
     return shown if withheld else ""
 
 
-def _notes(lines: list[str]) -> list[str]:
+def _notes(lines: list[str], *, ahead: int = 0) -> list[str]:
     """For each of ``lines`` the note that stands in its place, or ``""`` for one that may
-    be shown: judged by itself, without its markdown, and with the lines around it."""
+    be shown: judged by itself, without its markdown, and with the lines around it. The
+    last ``ahead`` are only read for a wrapped secret that began above them."""
     notes, judge = [], _LineJudge()
-    for line in lines:
+    for line in lines[: len(lines) - ahead]:
         note = judge.note(line)
         if note and judge.with_above:
             notes[-judge.with_above :] = [note] * judge.with_above
         notes.append(note)
+    notes += [""] * ahead
     bare = [
         min(_ways_to_read(x, b), key=len) if (b := _unmarked(x)) else "" for x in lines
     ]
@@ -584,7 +604,8 @@ def publishable_lines(value, limit: int) -> str:
         room -= len(lines[shown]) + 1
         shown += 1
     # read past what is shown too: a secret whose first parts are the last thing shown
-    notes = _notes(lines[: shown + _LONGEST_WRAP])
+    read = lines[: shown + _LONGEST_WRAP]
+    notes = _notes(read, ahead=max(0, len(read) - shown - _LOOK_BACK))
     out, left = [], limit
     for line, note in zip(lines[:shown], notes):
         out.append(note or publishable(line, limit=left))
@@ -614,7 +635,8 @@ def squeezed_note(text: str) -> str:
     >>> squeezed_note("merge `a_b` - then **ship**")
     ''
     """
-    return _note(text) or _note(_squeezed(text)) or _glued_words(text)
+    bare = _squeezed(text)
+    return _note(text) or _note(bare) or _glued_words(text) or _glued_words(bare)
 
 
 #: A sentence's end inside a clip window: where a clip would rather stop.

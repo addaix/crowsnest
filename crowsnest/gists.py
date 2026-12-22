@@ -257,14 +257,15 @@ def pair_revision(question: str, found: Iterable[Mapping]) -> str:
 
 def pair_brief(question: str, found: Iterable[Mapping]) -> dict:
     """What the model is shown: the question and each candidate reply, sanitised first."""
-    from crowsnest.live import publishable, withhold_lines
+    from crowsnest.live import publishable, squeezed_note, withhold_lines
+
+    def shown(reply) -> str:  # one that shows a secret anywhere is not needed: none of it
+        whole = squeezed_note(str(reply or ""))
+        return whole or publishable(withhold_lines(reply), limit=REPLY_LIMIT // 2)
 
     return {
         "question": publishable(question),
-        "replies": [
-            publishable(withhold_lines(c.get("reply")), limit=REPLY_LIMIT // 2)
-            for c in found
-        ],
+        "replies": [shown(c.get("reply")) for c in found],
     }
 
 

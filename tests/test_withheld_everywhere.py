@@ -27,7 +27,7 @@ PASSWORD = "hunter2" + "madeup" + "value9"
 LABEL = "pass" + "word:"
 
 #: A text, and what of it no page may show.
-CUT = (f"Use this token:\n{A}\n{B}\nfor the upload.", (A, B))
+CUT = (f"Use this one:\n{A}\n{B}\nfor the upload.", (A, B))
 FENCED = (f"The {LABEL}\n\n```\n{PASSWORD}\n```\nis it right?", (PASSWORD,))
 BOTH = pytest.mark.parametrize("text, secret", [CUT, FENCED], ids=["cut", "fenced"])
 
@@ -144,3 +144,81 @@ def test_a_boxed_token_squeezed_onto_one_line():
     for bar in ("\u2502 ", "\u2502"):  # a space inside it or none
         shown = publishable_line(f"see {bar}{A} \u2502 {bar}{B} \u2502 there")
         assert A not in shown and B not in shown
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Rotate the npm token: expires 2026-12-30 at noon. Shall I do it, or do you?",
+        "Which token: fix/issue-1234 or fix/issue-1235?",
+        "Decide on token: keep 30-day expiry or 90-day expiry",
+        "api_key: see docs/ops/runbook-2026.md section 4",
+    ],
+)
+def test_an_ask_about_a_token_is_shown(text):
+    assert squeezed_note(text) == "" and withhold_lines(text) == text
+
+
+def test_a_secret_further_down_withholds_no_list_above_it():
+    shas = "\n".join(f"{n:040x}" for n in range(10**40, 10**40 + 5))
+    text = f"These changed:\n{shas}\nAll good.\n{LABEL} {PASSWORD}"
+    assert withhold_lines(text).splitlines()[:-1] == text.splitlines()[:-1]
+    assert PASSWORD not in withhold_lines(text)
+
+
+@pytest.mark.parametrize(
+    "form", ["\x1b[31m{}\x1b[0m \x1b[31m{}\x1b[0m", "**{}** **{}**", "{}<br>{}"]
+)
+def test_a_cut_token_squeezed_with_its_marks(form):
+    shown = publishable_line(f"see {form.format(A, B)} there")
+    assert A not in shown and B not in shown
+
+
+def test_long_lines_are_not_read_again_from_each_line_on(monkeypatch):
+    """80 lines of 5,000 characters took 21 s: each start read all that follows it."""
+    from crowsnest import live
+
+    read, real = [], live._judged
+    monkeypatch.setattr(live, "_judged", lambda t, *a: read.append(len(t)) or real(t, *a))
+    text = "\n".join(["ab1" * 1700] * 80)
+    live._wrapped_runs(text.splitlines())
+    assert 0 < sum(read) < len(text)
+
+
+@pytest.mark.parametrize(
+    "end", ["the pass" + "word:\n  " + PASSWORD, f"{A}\n  {B} for it?"]
+)
+def test_an_asks_lines_are_judged_before_they_part(end):
+    row = _row("a", f"o/r#3 needs {end}")
+    page = digest.render(_found(row))
+    assert "withheld" in page and not any(s in page for s in (PASSWORD, A, B))
+
+
+def test_a_blocked_sessions_question_in_the_digest():
+    assert "withheld" in digest._quote(f"use {A} {B}?")[0]
+
+
+@BOTH
+def test_a_cards_issue_and_the_days_page(text, secret):
+    from crowsnest import cards, day
+
+    line = " ".join(text.replace("```", "").split())
+    for shown in (cards._lines_clipped(text, 900), day._line(line)):
+        assert "withheld" in shown and not any(s in shown for s in secret)
+
+
+def test_the_short_last_line_of_a_wrapped_token():
+    token = web_token(random.Random(5), 30, 400, 43)
+    lines = [token[n : n + 67] for n in range(0, len(token), 67)]
+    assert len(lines[-1]) < 20
+    shown = withhold_lines("Here:\n" + "\n".join(lines) + "\nthen this")
+    assert lines[-1] not in shown and shown.endswith("then this")
+
+
+def test_a_reason_and_a_title_shown_to_the_model():
+    row = {
+        "verdict": {"reason": f"use {A} {B}"},
+        "links": [{"url": "https://github.com/o/r/issues/3"}],
+    }
+    brief = actions.brief_of(row, ref_state=lambda u: {"title": f"use {A} {B}"})
+    assert A not in str(brief) and B not in str(brief)

@@ -322,6 +322,8 @@ def collect(
     row is in section 1 only.
     """
     groups = triage.get("groups") or {}
+    from crowsnest.live import withhold_lines  # judged whole: its lines part ways here
+
     every = [r for rows in groups.values() for r in rows]
     blocked = [r for r in every if r.get("status") == "waiting"]
     by_ref: dict[str, dict] = {}
@@ -335,7 +337,7 @@ def collect(
 
     for row in groups.get("needs_you") or []:
         leftovers, on_cards, closed = [], False, False
-        for line in (x for ask in asks_of(row) for x in lines_of(ask)):
+        for line in (x for ask in asks_of(row) for x in lines_of(withhold_lines(ask))):
             refs = refs_of(row, line, resolve=resolve)
             open_refs = [u for u in refs if _is_open(state(u))]
             if open_refs:
@@ -433,10 +435,10 @@ def _who(row: Mapping) -> str:
 
 
 def _quote(text: str) -> list[str]:
-    from crowsnest.live import withhold_lines
+    from crowsnest.live import squeezed_note, withhold_lines
 
     lines = withhold_lines(text.strip()).splitlines()
-    return [f"> {clean(line)}" for line in lines if line.strip()]
+    return [f"> {squeezed_note(x) or clean(x)}" for x in lines if x.strip()]
 
 
 def _open_hint(row: Mapping) -> str:

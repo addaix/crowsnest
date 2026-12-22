@@ -586,6 +586,20 @@ def test_a_push_that_failed_is_tried_again_and_then_not_repeated(fails):
     assert "told_gave_up" not in f.store["cn-mac"]
 
 
+def test_a_push_that_keeps_failing_is_tried_less_and_less_often():
+    f, sent = Fake(works=False), []
+    for n in range(24 * 60):
+        keep.tick(
+            "cn-mac",
+            live=f.live,
+            restart=f.restart,
+            notify=lambda title, body: sent.append(title) or False,
+            store=f.store,
+            now=T0 + timedelta(minutes=n),
+        )
+    assert 40 < len(sent) < 60
+
+
 def test_a_clock_set_back_does_not_hold_the_next_try():
     f = Fake(works=False)
     f.tick(T0)

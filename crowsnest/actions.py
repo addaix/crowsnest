@@ -172,7 +172,9 @@ def brief_of(row: Mapping, *, ref_state: Callable | None = None) -> dict:
         ref = {"ref": label_for(url, link.get("text", ""))}
         known = ref_state(url) if ref_state else None
         if known:
-            ref.update(title=known.get("title", ""), state=known.get("state", ""))
+            ref.update(
+                title=publishable_line(known.get("title")), state=known.get("state", "")
+            )
         refs.append(ref)
     return {"kind": str(verdict.get("why") or ""), "asks": asks, "refs": refs[:12]}
 
