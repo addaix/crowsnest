@@ -1165,72 +1165,98 @@
     return pinnedFirst(list, askItem);
   }
   /* What is new since the owner last looked. This browser keeps which asks the Inbox has
-     shown (ids and revisions, never a word of one): an ask counts as seen once its row was
-     drawn on a page in sight, not because the page was opened. A visit lasts half an hour
-     from its start, so a reload does not make "new" go away before it was read. */
+     shown (ids, revisions and machines, never a word of one): an ask counts as seen once its
+     row was drawn on a page in sight, not because the page was opened. A visit lasts half an
+     hour from its start, so a reload does not make "new" go away before it was read. */
   var LOOKED = (function () {
     var KEY = 'crowsnest.looked.v1:' + location.pathname, VISIT = 30 * 6e4, mine = AS_OF.getTime() || 0;
-    var unsure = MACHINES.some(function (m) { return m.error; }); /* what is missing may be on a machine that could not be read */
-    var box = null, visit = null, shown = null, marks = {}; /* marks: every ask of this page, put away or not -> what it says, and since when it waits (the same words again are a new ask) */
+    var box = null, visit = null, shown = null, marks = {}; /* marks: every ask of this page, put away or not -> what it says (rev; for a prompt also since when: the same words again are a new ask) and on which machine */
     BY_CLASS.needs.forEach(function (n) {
       var m = ((LCFG && LCFG.asks) || {})[n.id] || {}, d = n.data;
-      marks[n.id] = String(m.rev || d.said_at || '') + (d.status === 'waiting' && d.since ? '@' + d.since : '');
+      marks[n.id] = {
+        rev: String(m.rev || d.said_at || '') + (d.status === 'waiting' && d.since ? '@' + d.since : ''),
+        on: d.machine && d.machine !== CFG.machine ? d.machine : (CFG.copied_asks || []).indexOf(n.id) >= 0 ? '?' : ''
+      };
     });
     try { box = window.localStorage; } catch (e) { box = null; }
-    function plain(v) { return v && typeof v === 'object' && !Array.isArray(v); }
+    function plain(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
     function has(all, id) { return Object.prototype.hasOwnProperty.call(all, id); }
     function past(v) { return typeof v === 'number' && v > 0 && v <= Date.now(); }
-    function bare(mark) { return String(mark).replace(/^~/, ''); } /* "~": put away when it was last here */
+    function kept(all) { /* the entries of a stored list that are entries */
+      var out = {};
+      Object.keys(plain(all) ? all : {}).forEach(function (id) { if (plain(all[id])) out[id] = all[id]; });
+      return out;
+    }
     function read() {
       var v = null;
       try { v = JSON.parse(box.getItem(KEY) || 'null'); } catch (e) { v = null; }
       return plain(v) && plain(v.seen) && past(v.at) && past(v.began) ? v : null;
     }
+    function heard(on) { /* whether what is missing from that machine is gone: not while its file is late or cannot be read, nor for a synced copy, which leaves when its push is old */
+      return !on || MACHINES.some(function (m) { return m.name === on && !m.error && Math.abs(AS_OF - new Date(m.as_of)) < m.late_after * 6e4; });
+    }
+    function away(id) { return has(marks, id) && !!(LAB && LAB.hidden(askItem(N.get(id)))); }
     function older(was) { return !!was && past(was.of) && was.of > mine; } /* a newer copy of the page was looked at, in another tab: this one has nothing to say */
-    function begin() { /* which visit this is, by what was kept; true when it is another than before */
-      var was = read(), before = visit && visit.began;
+    function over(was) { return Date.now() - was.began >= VISIT; }
+    function begin() { /* which visit this is, by what was kept */
+      var was = read();
       if (older(was)) visit = { began: 0, since: 0, base: null, seen: {} };
       else if (!was) visit = { began: Date.now(), since: 0, base: null, seen: Object.assign({}, marks) }; /* the first: all that is here is where it starts from */
-      else if (Date.now() - was.began >= VISIT) visit = { began: Date.now(), since: was.at, base: was.seen, seen: Object.assign({}, was.seen) };
-      else visit = { began: was.began, since: past(was.since) ? was.since : 0, base: past(was.since) && plain(was.base) ? was.base : null, seen: Object.assign({}, was.seen) };
-      return before !== visit.began;
+      else if (over(was)) visit = { began: Date.now(), since: was.at, base: kept(was.seen), seen: kept(was.seen) };
+      else visit = { began: was.began, since: past(was.since) ? was.since : 0, base: past(was.since) && plain(was.base) ? kept(was.base) : null, seen: kept(was.seen) };
+      /* put away when it was last here, and back: its session said something, so it is new */
+      Object.keys(visit.base || {}).forEach(function (id) { if (visit.base[id].away && has(marks, id) && !away(id)) delete visit.base[id]; });
     }
     function keep() { /* what was drawn is seen, once the page is in sight */
-      if (!shown || document.hidden) return;
+      if (!visit || document.hidden) return;
       var was = read(), seen = visit.seen;
       if (older(was)) return;
-      if (was && was.began === visit.began) Object.keys(was.seen).forEach(function (id) { if (!has(seen, id)) seen[id] = was.seen[id]; }); /* seen in another tab */
-      shown.forEach(function (id) { seen[id] = marks[id]; });
-      Object.keys(seen).forEach(function (id) {
-        if (!has(marks, id)) { if (!unsure) delete seen[id]; }
-        else if (hiddenAsk(N.get(id))) seen[id] = '~' + bare(seen[id]);
+      var later = was && was.began > visit.began; /* another tab began a visit since: that one stands */
+      if (was) Object.keys(kept(was.seen)).forEach(function (id) { if (!has(seen, id)) seen[id] = was.seen[id]; }); /* seen in another tab */
+      (shown || []).forEach(function (id) { seen[id] = marks[id]; });
+      Object.keys(seen).forEach(function (id) { if (!has(marks, id) && heard(seen[id].on)) delete seen[id]; });
+      [seen, visit.base || {}].forEach(function (all) {
+        Object.keys(all).forEach(function (id) { if (has(marks, id)) all[id] = Object.assign({}, all[id], { away: away(id) }); });
       });
-      try { if (box) box.setItem(KEY, JSON.stringify({ at: Date.now(), began: visit.began, of: mine, seen: seen, base: visit.base, since: visit.since })); } catch (e) { /* a private window: nothing is kept, so nothing reads as new */ }
+      var to = later ? was : visit;
+      try { if (box) box.setItem(KEY, JSON.stringify({ at: shown || !was ? Date.now() : was.at, began: to.began, of: mine, seen: seen, base: to.base, since: to.since })); } catch (e) { /* a private window: nothing is kept, so nothing reads as new */ }
     }
-    function hiddenAsk(n) { return !!(LAB && LAB.hidden(askItem(n))); }
-    function isNew(n) { return !!visit && !!visit.base && has(marks, n.id) && (!has(visit.base, n.id) || bare(visit.base[n.id]) !== marks[n.id]); }
-    document.addEventListener('visibilitychange', function () {
-      if (!shown || document.hidden) return;
-      if (S.lens === 'inbox' && begin()) drawInbox(); /* back after a while: another visit */
-      else keep();
+    function isNew(n) { return !!visit && !!visit.base && has(marks, n.id) && (!has(visit.base, n.id) || visit.base[n.id].rev !== marks[n.id].rev); }
+    function line() { /* "2 new, 1 cleared since 09:12"; '' on a first visit or when nothing moved */
+      if (!visit || !visit.base) return '';
+      var made = asks().filter(isNew).length;
+      var gone = Object.keys(visit.base).filter(function (id) { return !has(marks, id) && !visit.base[id].away && heard(visit.base[id].on); }).length;
+      var said = [made ? made + ' new' : '', gone ? gone + ' cleared' : ''].filter(Boolean).join(', ');
+      return said ? said + ' since ' + clock(new Date(visit.since).toISOString()) : '';
+    }
+    function tell(node) { /* a mark or a line of the list, by what is so now: written in place, so nothing that is open closes */
+      var id = node.getAttribute('data-new'), said = id ? '' : line();
+      node.hidden = id ? !isNew(N.get(id)) : !said;
+      if (!id) node.textContent = node.getAttribute('data-moved') + said;
+      return node;
+    }
+    document.addEventListener('visibilitychange', function () { /* back in sight; after a while it is another visit */
+      if (!visit || document.hidden) return;
+      var was = read(), next = !was || over(was) || was.began !== visit.began;
+      if (S.lens !== 'inbox' || !$('asks')) { if (next) visit = null; return; } /* it begins when the asks are next drawn */
+      if (next) begin();
+      keep();
+      document.querySelectorAll('[data-new],[data-moved]').forEach(tell);
     });
     return {
-      begin: function () { if (!visit) begin(); },
-      isNew: isNew,
-      line: function (list) { /* "2 new, 1 cleared since 09:12"; '' on a first visit or when nothing moved */
-        if (!visit || !visit.base) return '';
-        var made = list.filter(isNew).length;
-        var gone = unsure ? 0 : Object.keys(visit.base).filter(function (id) { return !has(marks, id) && String(visit.base[id]).charAt(0) !== '~'; }).length;
-        var said = [made ? made + ' new' : '', gone ? gone + ' cleared' : ''].filter(Boolean).join(', ');
-        return said ? said + ' since ' + clock(new Date(visit.since).toISOString()) : '';
+      drew: function (list) { /* the asks about to be drawn; null for another list */
+        if (!visit) begin();
+        shown = list && list.map(function (n) { return n.id; });
+        keep();
       },
-      drew: function (list) { shown = list.map(function (n) { return n.id; }); keep(); }
+      mark: function (n) { return tell(el('span', { class: 'row-new', 'data-new': n.id, text: 'New' })); },
+      moved: function (before) { return tell(el('span', { class: 'moved', 'data-moved': before })); }
     };
   })();
   function askRow(n) {
     var d = n.data, where = placeOf(n.id);
     return item(askItem(n), el('button', { class: 'row ask', type: 'button', on: { click: function () { select(n.id); } } }, [
-      el('span', { class: 'row-kind' }, [el('b', { text: cls(n) === 'needs' ? (KIND[d.why] || KIND.question) : says(n) }), LOOKED.isNew(n) ? el('span', { class: 'row-new', text: 'New' }) : null, el('time', { text: clock(d.said_at || d.since) })]),
+      el('span', { class: 'row-kind' }, [el('b', { text: cls(n) === 'needs' ? (KIND[d.why] || KIND.question) : says(n) }), LOOKED.mark(n), el('time', { text: clock(d.said_at || d.since) })]),
       el('span', { class: 'row-say', text: rowAsk(n) || CLASS_WORDS.needs }),
       el('span', { class: 'row-meta' }, [el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null, onMachine(d.machine)])]), cls(n) === 'needs' ? 'ask' : 'session');
   }
@@ -1319,15 +1345,13 @@
     return el('div', { class: 'late', id: 'late', role: 'note' }, said.map(function (text) { return el('p', { text: text }); }));
   }
   function asksLane(list, cap, pick) {
-    LOOKED.begin();
     LOOKED.drew(list.slice(0, cap));
     var box = el('section', { class: 'reg lane', id: 'asks' }, [list.length ? pick.head(head('Asks', list.length)) : head('Asks', 0)]);
-    if (!list.length) { box.appendChild(el('p', { class: 'calm', text: 'No session waits on you' + (LOOKED.line(list) ? ': ' + LOOKED.line(list) : '') + '.' })); return box; }
+    if (!list.length) { box.appendChild(el('p', { class: 'calm', text: 'No session waits on you' })); box.lastChild.appendChild(LOOKED.moved(': ')); box.lastChild.appendChild(document.createTextNode('.')); return box; }
     var why = { decision: 0, action: 0, question: 0 };
     list.forEach(function (n) { why[n.data.why in why ? n.data.why : 'question'] += 1; });
     box.appendChild(el('p', { class: 'reg-note', text: [[why.decision, 'decision', 'decisions'], [why.action, 'errand', 'errands'], [why.question, 'question', 'questions']].filter(function (p) { return p[0]; }).map(function (p) { return p[0] + ' ' + (p[0] === 1 ? p[1] : p[2]); }).join(' · ') }));
-    var moved = LOOKED.line(list);
-    if (moved) box.lastChild.appendChild(el('span', { class: 'moved', text: ' · ' + moved }));
+    box.lastChild.appendChild(LOOKED.moved(' · '));
     list.slice(0, cap).forEach(function (n) { box.appendChild(pick.card(askItem(n), askRow(n))); });
     if (list.length > cap) box.appendChild((PICK ? showRest : more)((list.length - cap) + ' more ' + (list.length - cap === 1 ? 'ask' : 'asks'), 'asks'));
     return box;
@@ -1548,6 +1572,7 @@
     if (LAB) into.appendChild(LAB.notice); /* labels that could not be sent, if any */
     var late = quietMachines();
     if (late) into.appendChild(late);
+    if (S.box !== 'all' && S.box !== 'asks') LOOKED.drew(null); /* what was put away or brought back here is noted, and no ask is seen */
     if (LAB && LAB.isView(S.box)) { into.appendChild(keptLane(S.box)); picking(at); return; }
     var short = S.box === 'all', whole = (PICK && PICK.whole) || {}, askCap = short && !whole.asks ? 3 : Infinity, answerCap = short && !whole.answers ? 2 : Infinity;
     if (S.box === 'answers') mine = [];
