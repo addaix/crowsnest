@@ -1,6 +1,5 @@
 """``crowsnest find`` and the ``?<kind>=<id>`` links of the page (#332)."""
 
-# ruff: noqa: F811  (the fixtures imported below are used by name)
 from __future__ import annotations
 
 import json
@@ -8,14 +7,13 @@ import re
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from test_relations_approvals import (  # noqa: F401  (the fixtures are used by name)
+from browsers import expect
+from test_relations_approvals import (
     ORIGIN,
     PHONE,
     STORE,
     FakeStore,
     _doc,
-    browser,
-    expect,
     held,
     lens_is,
 )
