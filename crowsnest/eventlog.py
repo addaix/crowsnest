@@ -135,7 +135,10 @@ def since_of(
     span = _SPAN.match(str(spec))
     if span:
         now = datetime.now(timezone.utc) if now is None else now
-        return now - timedelta(**{_UNITS[span[2]]: float(span[1])})
+        try:
+            return now - timedelta(**{_UNITS[span[2]]: float(span[1])})
+        except OverflowError:
+            raise ValueError(f"longer ago than time goes back: {spec!r}") from None
     try:
         moment = datetime.fromisoformat(str(spec).strip().replace("Z", "+00:00"))
     except ValueError:

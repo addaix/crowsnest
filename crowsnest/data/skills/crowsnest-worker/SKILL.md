@@ -160,6 +160,19 @@ stale:
 Machine-read with `crowsnest.ledger.files_touched`. Line 5 of the reply: "fields in
 <ledger path> (<link>)".
 
+### What landed, one line each (in the notes, below the first `##`)
+
+`crowsnest day` reads these from every ledger, so write one as each thing lands, at the
+start of a line, naming the issue, the pull request or its URL:
+
+```
+closed: owner/repo#4 https://github.com/owner/repo/pull/9
+noissue: https://github.com/owner/repo/pull/10
+partial: owner/repo#6 https://github.com/owner/repo/pull/11 (left: the Windows half)
+needs-check: watch the first scheduled run
+needs-deploy: owner/app 1.4.0
+```
+
 **These two fields are quoted verbatim onto a page that gets published**, so the rule
 above applies here most of all: no tokens, no credentials, no internal hostnames, no
 absolute home paths. *"Needs the staging credentials rotated"* is the right amount of

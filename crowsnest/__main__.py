@@ -743,9 +743,10 @@ def day(
     `crowsnest day`, `crowsnest day --since 24h`, `--since 2026-11-13 --until 2026-11-14`.
     Read from the ledgers written in the window: this machine's, and every machine's that
     pushes its ledgers here (`--mirrors DIR`, else `[ledgers] mirrors` in the config
-    file). `--github` adds the pull requests you merged and the issues you opened, private
-    repositories' too (two `gh` searches). `--json` prints the records, `--out PATH`
-    writes the page, replacing it. `today` starts at this machine's midnight.
+    file). `--github` adds your pull requests that were merged and the issues you opened,
+    private repositories' too (two `gh` searches). `--json` prints the records, `--out PATH`
+    writes the page, replacing it. `today`, and a time without a zone, are on this
+    machine's clock.
     """
     import json as _json
 

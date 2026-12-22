@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from datetime import datetime, timezone
 
 import pytest
@@ -68,7 +69,7 @@ def test_a_ledger_begun_before_the_window_says_so(tmp_path):
     ledger(tmp_path, first="2026-01-20T08:00Z")
     got = day.collect(WINDOW, sources={"l": day.from_ledgers(tmp_path, machine="m1")})
     assert got["sessions"][0]["started_before"] is True
-    assert "some may be older" in day.render(got)
+    assert day.WIDER_SAYS in day.render(got)
 
 
 def test_mirrors_are_read_by_machine_and_a_silent_one_is_named(tmp_path):
@@ -149,3 +150,247 @@ def test_the_verb_reads_the_mirrors_the_config_names(tmp_path):
     assert [s["machine"] for s in got["found"]["sessions"]] == ["m2"]
     assert "**fixer** (m2)" in got["markdown"]
     assert tools.day("1h", ledger_dir=tmp_path / "none")["found"]["sessions"] == []
+
+
+# -- a time zone, and the ends of a day --------------------------------------------------
+
+
+@pytest.fixture
+def on_the_clock_of(monkeypatch):
+    if not hasattr(time, "tzset"):
+        pytest.skip("this system cannot change its time zone in a process")
+
+    def there(zone):
+        monkeypatch.setenv("TZ", zone)
+        time.tzset()
+
+    yield there
+    monkeypatch.undo()
+    time.tzset()
+
+
+def utc(moment):
+    return moment.astimezone(timezone.utc).strftime("%m-%dT%H:%M")
+
+
+@pytest.mark.parametrize(
+    ("zone", "now", "midnight"),
+    [
+        ("America/Los_Angeles", (2026, 2, 2, 5), "02-01T08:00"),
+        ("Asia/Kolkata", (2026, 2, 1, 20), "02-01T18:30"),
+        ("America/New_York", (2026, 11, 1, 20), "11-01T04:00"),  # the clocks went back
+        ("America/New_York", (2026, 3, 8, 20), "03-08T05:00"),  # the clocks went forward
+    ],
+)
+def test_today_begins_at_midnight_on_the_wall_clock(on_the_clock_of, zone, now, midnight):
+    on_the_clock_of(zone)
+    window = Window.of("today", now=datetime(*now, tzinfo=timezone.utc))
+    assert utc(window.since) == midnight
+    page = day.render(day.collect(window, sources={}))
+    first, last = page.splitlines()[2].split(" to ")
+    assert first.split()[1] == "00:00" and first.split()[0] <= last.split()[0]
+
+
+def test_a_time_without_a_zone_is_on_this_machines_clock(on_the_clock_of):
+    on_the_clock_of("America/Los_Angeles")
+    window = Window.of("2026-02-01", until="2026-02-02", now=NOW)
+    assert (utc(window.since), utc(window.until)) == ("02-01T08:00", "02-02T08:00")
+    page = day.render(day.collect(window, sources={}))
+    assert "2026-02-01 00:00 to 2026-02-02 00:00 UTC-08:00" in page
+    assert Window.of("2026-01-31", until="today", now=NOW).until.hour == 0
+
+
+def test_a_window_over_a_clock_change_says_the_zone_at_both_ends(on_the_clock_of):
+    on_the_clock_of("America/New_York")
+    window = Window.of("2026-10-31", until="2026-11-02")
+    page = day.render(day.collect(window, sources={}))
+    assert "2026-10-31 00:00 UTC-04:00 to 2026-11-02 00:00 UTC-05:00" in page
+
+
+def test_a_span_longer_than_time_is_refused():
+    with pytest.raises(ValueError, match="longer ago"):
+        Window.of("99999999999d")
+
+
+# -- what a ledger can and cannot say about a window -------------------------------------
+
+AFTER = datetime(2026, 2, 3, tzinfo=timezone.utc).timestamp()
+SILENT = "state: working\nsessions: a1@main as x · first seen {first}\n"
+
+
+def read(folder, **kwargs):
+    source = day.from_ledgers(folder, machine="m1", **kwargs)
+    return day.collect(WINDOW, sources={"l": source})
+
+
+def test_a_session_that_wrote_again_since_is_not_dropped_in_silence(tmp_path):
+    ledger(tmp_path, at=AFTER)  # first seen inside the window
+    ledger(tmp_path, "maybe", at=AFTER, first="2026-01-01T08:00Z", text=SILENT)
+    ledger(tmp_path, "undated", at=AFTER, first="t", text=SILENT)
+    ledger(tmp_path, "later", at=AFTER, first="2026-02-02T08:00Z", text=SILENT)
+    got = read(tmp_path)
+    assert [(s["name"], s["written_since"]) for s in got["sessions"]] == [("fixer", True)]
+    assert [r["name"] for r in got["unsure"]] == ["maybe", "undated"]
+    page = day.render(got)
+    assert "2 sessions wrote again since" in page and "maybe (m1), undated (m1)" in page
+    assert "later (m1)" not in page and "**later**" not in page
+
+
+@pytest.mark.parametrize(
+    "line", ["last said: 2026-02-01T09:00:00+00:00 · x", "state at: 2026-02-01T09:00:00Z"]
+)
+def test_a_time_inside_the_ledger_places_it_in_the_window(tmp_path, line):
+    text = SILENT + line + "\n"
+    ledger(tmp_path, at=AFTER, first="2026-01-01T08:00Z", text=text)
+    assert [s["name"] for s in read(tmp_path)["sessions"]] == ["fixer"]
+
+
+@pytest.mark.parametrize(
+    ("first", "at", "started_before", "marked"),
+    [
+        ("2026-02-01T08:00Z", INSIDE, False, False),
+        ("2026-01-20T08:00Z", INSIDE, True, True),
+        ("once", INSIDE, None, True),
+        ("2026-02-01T08:00Z", AFTER, False, True),
+    ],
+)
+def test_a_ledger_that_covers_more_is_marked_everywhere_it_shows(
+    tmp_path, first, at, started_before, marked
+):
+    ledger(tmp_path, first=first, at=at)
+    got = read(tmp_path)
+    assert got["sessions"][0]["started_before"] is started_before
+    page = day.render(got)
+    assert (day.WIDER_SAYS in page) is marked
+    shown = [x for x in page.splitlines() if "**fixer**" in x]
+    assert len(shown) >= 5 and all((day.WIDER in x) is marked for x in shown)
+
+
+def test_only_a_line_that_names_what_landed_is_shipped(tmp_path):
+    text = """state: done
+open questions:
+- squash,
+  or rebase
+  the lot?
+- none
+
+## Notes
+
+closed: o/r#4
+closed: not yet
+closed: no, o/r#5 is still open
+noissue: https://github.com/o/r/pull/9
+partial: o/r#6, the parser half
+partial: nothing landed yet
+```
+closed: o/r#7
+```
+"""
+    ledger(tmp_path, text=text)
+    got = read(tmp_path)
+    (one,) = got["sessions"]
+    assert one["shipped"] == ["closed: o/r#4", "noissue: https://github.com/o/r/pull/9"]
+    assert one["partial"] == ["partial: o/r#6, the parser half"]
+    assert one["open_questions"] == ["squash, or rebase the lot?"]
+    page = day.render(got)
+    assert "| m1 | 1 | 2 | 1 |" in page and "## Landed in part" in page
+
+
+# -- files that are not what they seem ---------------------------------------------------
+
+
+def test_the_listed_file_is_the_one_read_and_what_is_no_ledger_is_named(tmp_path):
+    ledger(tmp_path, "my notes")
+    ledger(tmp_path, "._fixer")
+    (tmp_path / "folder.md").mkdir()
+    os.utime(tmp_path / "folder.md", (INSIDE, INSIDE))
+    got = read(tmp_path)
+    assert [(s["name"], s["state"]) for s in got["sessions"]] == [("my notes", "done")]
+    assert [r["name"] for r in got["unread"]] == ["folder.md"]
+    assert "folder.md (m1) was not read: it is not a file" in day.render(got)
+
+
+def test_one_bad_ledger_or_stamp_costs_no_other(tmp_path, monkeypatch):
+    from crowsnest import ledger as ledgers
+
+    ledger(tmp_path / "a", "a-far", first="9999999999d")
+    ledger(tmp_path / "a", "b-bad")
+    ledger(tmp_path / "a", "c-good")
+    stamp(tmp_path / "a", "a", "99999999999d")
+    ledger(tmp_path / "b", "good")
+    real = ledgers.read_ledger_file
+
+    def reading(path, **kwargs):
+        if path.stem == "b-bad":
+            raise OverflowError("too large")
+        return real(path, **kwargs)
+
+    monkeypatch.setattr(ledgers, "read_ledger_file", reading)
+    got = day.collect(WINDOW, sources={"m": day.from_mirrors(tmp_path, skip=())})
+    assert sorted(s["name"] for s in got["sessions"]) == ["a-far", "c-good", "good"]
+    assert [r["why"] for r in got["unread"]] == ["too large"] and not got["failed"]
+
+
+@pytest.mark.skipif(os.name == "nt", reason="making a link needs a privilege there")
+def test_a_mirror_cannot_point_outside_its_own_folder(tmp_path):
+    secret = ledger(tmp_path / "elsewhere", "secret")
+    mirrors = tmp_path / "hosts"
+    ledger(mirrors / "box")
+    (mirrors / "box" / "link.md").symlink_to(secret)
+    (mirrors / "other").symlink_to(tmp_path / "elsewhere")
+    got = day.collect(WINDOW, sources={"m": day.from_mirrors(mirrors)})
+    assert [s["name"] for s in got["sessions"]] == ["fixer"]
+    assert [r["name"] for r in got["unread"]] == ["link.md", "its folder"]
+    # this machine's own ledger folder is the person's to arrange
+    (tmp_path / "own").mkdir()
+    (tmp_path / "own" / "link.md").symlink_to(secret)
+    assert [s["name"] for s in read(tmp_path / "own")["sessions"]] == ["link"]
+
+
+def test_a_mirror_with_this_machines_name_is_left_out_and_said(tmp_path):
+    from crowsnest.ledger_mirror import machine_name
+
+    ledger(tmp_path / "twin")
+    stamp(tmp_path / "twin", machine_name(), "2026-02-01T11:55:00+00:00")
+    got = day.collect(WINDOW, sources={"m": day.from_mirrors(tmp_path)})
+    assert got["sessions"] == [] and got["skipped"][0]["folder"] == "twin"
+    assert "`twin` was left out" in day.render(got)
+
+
+# -- the page ----------------------------------------------------------------------------
+
+
+def test_the_page_holds_no_control_or_direction_characters(tmp_path):
+    text = "state: \x1b[31mred\x1b]0;title\x07 \u202egnp.exe\n"
+    ledger(tmp_path / "x", text=text)
+    stamp(tmp_path / "x", "m|x\x1b[2J", "2026-02-01T11:55:00+00:00")
+    got = day.collect(WINDOW, sources={"m": day.from_mirrors(tmp_path)})
+    page = day.render(got)
+    assert not {"\x1b", "\x07", "\u202e"} & set(page)
+    assert "| m\\|x[2J | 1 | 0 | 0 |" in page
+
+
+def test_the_newest_is_first_and_a_title_cannot_end_its_link(tmp_path):
+    ledger(tmp_path, "early", at=INSIDE - 60)
+    ledger(tmp_path, "late", at=INSIDE)
+    assert [s["name"] for s in read(tmp_path)["sessions"]] == ["late", "early"]
+    pr = {"kind": "merged", "url": "https://e.org/1", "title": "a](https://evil.org) b"}
+    page = day.render(day.collect(WINDOW, sources={"gh": lambda w: [pr]}))
+    assert "[a\\](https://evil.org) b](https://e.org/1)" in page
+
+
+def test_the_end_of_the_window_counts():
+    assert WINDOW.holds(INSIDE) and not WINDOW.holds(AFTER) and not WINDOW.holds(BEFORE)
+
+
+def test_the_verb_asks_github_only_when_told_and_reads_the_configured_ledgers(
+    tmp_path, monkeypatch
+):
+    ledger(tmp_path / "mine", at=datetime.now(timezone.utc).timestamp())
+    config = tmp_path / "config.toml"
+    config.write_text(f"[report]\nledger_dir = '{(tmp_path / 'mine').as_posix()}'\n")
+    pr = {"kind": "merged", "url": "https://e.org/1", "title": "T"}
+    monkeypatch.setattr(day, "from_github", lambda: lambda window: [pr])
+    got = tools.day("1h", config=config)["found"]
+    assert [s["name"] for s in got["sessions"]] == ["fixer"] and got["merged"] == []
+    assert tools.day("1h", config=config, github=True)["found"]["merged"] == [pr]

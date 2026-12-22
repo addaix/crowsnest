@@ -11,7 +11,10 @@ issue). The defaults read this machine's ledgers and the mirrors other machines 
 (:mod:`crowsnest.ledger_mirror`); :func:`from_github` asks ``gh``, and only when named.
 
 **A ledger's lines carry no date**, so what a session shipped is everything its ledger lists.
-A ledger begun before the window says so (``started_before``), in the data and on the page.
+A ledger that covers more than the window says so, in the data (``started_before``,
+``written_since``) and on the page. And only the last writing of a ledger is dated: for a
+window that is over, a session that wrote again since is listed when a time inside its
+ledger falls in the window, and is otherwise named as one that may have worked then.
 
 >>> window = Window.of('2026-02-01T00:00:00Z', until='2026-02-02T00:00:00Z')
 >>> one = lambda w: [{'kind': 'session', 'name': 'fixer', 'machine': 'm1', 'shipped': ['o/r#1']}]
@@ -29,11 +32,12 @@ import shutil
 import subprocess
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, time, timezone
 from pathlib import Path
 
 __all__ = [
     "NEEDS",
+    "PARTIAL",
     "SHIPPED",
     "Window",
     "collect",
@@ -43,9 +47,11 @@ __all__ = [
     "render",
 ]
 
-#: The ledger lines that say what a session shipped, and the ones that say what is left for
-#: somebody else, by their label (``closed: owner/repo#4 <url>``).
-SHIPPED = ("closed", "partial", "noissue")
+#: The ledger lines that say what a session shipped, by their label, each naming what
+#: (``closed: owner/repo#4 <url>``); the ones that say what it landed in part; and the ones
+#: that say what is left for somebody else.
+SHIPPED = ("closed", "noissue")
+PARTIAL = ("partial",)
 NEEDS = ("needs-deploy", "needs-check")
 
 #: How long before the window's end a mirror's last push may be before the page says so.
@@ -76,22 +82,18 @@ class Window:
     @classmethod
     def of(cls, since: str = "today", *, until: str = "", now: datetime | None = None):
         """From what a person types: ``today`` (this machine's midnight), a span back
-        (``90m``, ``24h``, ``3d``) or an ISO time.
+        (``90m``, ``24h``, ``3d``) or an ISO time, on this machine's clock when it names no
+        zone. Both ends are kept on this machine's clock.
 
         >>> now = datetime(2026, 2, 1, 12, tzinfo=timezone.utc)
-        >>> Window.of('2h', now=now).since.isoformat()
-        '2026-02-01T10:00:00+00:00'
+        >>> Window.of('2h', now=now).since == datetime(2026, 2, 1, 10, tzinfo=timezone.utc)
+        True
         """
-        from crowsnest.eventlog import since_of
-
         now = now or datetime.now(timezone.utc)
-        if since == "today":
-            start = now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
-        else:
-            start = since_of(since, now=now)
+        start = _moment(since, now=now)
         if start is None:
             raise ValueError("a digest needs a start: today, 24h, 3d or an ISO time")
-        end = since_of(until, now=now) or now
+        end = _moment(until, now=now) or now.astimezone()
         if end <= start:
             raise ValueError(f"the window ends ({end}) before it starts ({start})")
         return cls(start, end)
@@ -100,17 +102,62 @@ class Window:
         return self.since.timestamp() <= moment <= self.until.timestamp()
 
 
+def _moment(typed: str, *, now: datetime) -> datetime | None:
+    """A time a person typed, on this machine's clock; ``None`` for none."""
+    from crowsnest.eventlog import since_of
+
+    typed = str(typed or "").strip()
+    if typed == "today":
+        # midnight by the clock on the wall: not now's offset, which may be another one
+        # on the day the clocks change
+        return datetime.combine(now.astimezone().date(), time()).astimezone()
+    try:
+        local = datetime.fromisoformat(typed)
+        if local.tzinfo is None:
+            return local.astimezone()
+    except ValueError:
+        pass  # a span, a time with a zone, or nothing: since_of's to judge
+    moment = since_of(typed, now=now)
+    return moment and moment.astimezone()
+
+
+def _time_in(stamp: str) -> datetime | None:
+    """The time a file states, or ``None`` when it states none that can be read."""
+    try:
+        moment = datetime.fromisoformat(str(stamp).strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
 Source = Callable[[Window], Iterable[dict]]
 
 
 def _items(value: str) -> list[str]:
-    """A field's lines, bullets off, the ones that say nothing left out.
+    """A field's entries, bullets off, the ones that say nothing left out. A line without a
+    bullet goes on with the entry above it; an empty line ends one.
 
-    >>> _items('- squash or rebase?\\n- none')
+    >>> _items('- squash\\n  or rebase?\\n- none')
     ['squash or rebase?']
     """
-    lines = (re.sub(r"^\s*[-*]\s+", "", x).strip() for x in (value or "").splitlines())
-    return [x for x in lines if not _says_nothing(x)]
+    found = [""]
+    for line in (value or "").splitlines():
+        bullet = re.match(r"\s*[-*]\s+", line)
+        if bullet or not line.strip():
+            found.append("")
+        found[-1] += " " + line[bullet.end() if bullet else 0 :].strip()
+    return [x.strip() for x in found if not _says_nothing(x.strip())]
+
+
+#: A fenced block: an example of a line, not a line the session wrote about its work.
+_FENCED = re.compile(
+    r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[`~]*[ \t]*$", re.MULTILINE | re.DOTALL
+)
+
+#: What a shipped line must name: ``owner/repo#4``, ``#4`` or a URL. "closed: not yet" ships
+#: nothing.
+_NAMES_WORK = re.compile(r"#\d+\b|https?://\S")
+_NOT_DONE = re.compile(r"(?:not|no|nothing|never)\b", re.IGNORECASE)
 
 
 def _labelled(text: str, labels: Iterable[str]) -> list[str]:
@@ -129,13 +176,34 @@ def _labelled(text: str, labels: Iterable[str]) -> list[str]:
     return list(dict.fromkeys(found))
 
 
-def _session(page: Mapping, *, machine: str, window: Window) -> dict:
-    """One ledger as a ``session`` record."""
-    from crowsnest.ledger import session_entries, split_stamp
+def _landed(text: str, labels: Iterable[str]) -> list[str]:
+    """:func:`_labelled`, only the lines that name what landed.
 
-    fields, text = page["fields"], page["text"]
-    entries = session_entries(fields["sessions"])
-    first = min((e["first_seen"] for e in entries if e["first_seen"]), default="")
+    >>> _landed('closed: not yet\\nclosed: o/r#4\\nclosed: no, o/r#5 is open', ['closed'])
+    ['closed: o/r#4']
+    """
+    lines = ((x, x.partition(": ")[2]) for x in _labelled(text, labels))
+    return [
+        x for x, says in lines if _NAMES_WORK.search(says) and not _NOT_DONE.match(says)
+    ]
+
+
+def _session(page: Mapping, *, machine: str, window: Window) -> dict | None:
+    """One ledger last written in ``window`` or since, as a ``session`` record; as an
+    ``unsure`` one when only what it did since is dated; ``None`` when it began since."""
+    from crowsnest.ledger import session_entries, split_stamp, state_stamp
+
+    fields, text = page["fields"], _FENCED.sub("", page["text"])
+    said_at, last_said = split_stamp(fields["last_said"])
+    begun = [_time_in(e["first_seen"]) for e in session_entries(fields["sessions"])]
+    begun = sorted(t for t in begun if t is not None)
+    since = page["updated_at"] > window.until.timestamp()
+    if since:
+        if begun and begun[0] > window.until:
+            return None
+        told = [*begun, _time_in(state_stamp(fields)), _time_in(said_at)]
+        if not any(t is not None and window.holds(t.timestamp()) for t in told):
+            return {"kind": "unsure", "machine": machine, "name": page["name"]}
     return {
         "kind": "session",
         "name": page["name"],
@@ -144,49 +212,64 @@ def _session(page: Mapping, *, machine: str, window: Window) -> dict:
             timespec="seconds"
         ),
         "state": fields["state"],
-        "last_said": split_stamp(fields["last_said"])[1],
-        "shipped": _labelled(text, SHIPPED),
+        "last_said": last_said,
+        "shipped": _landed(text, SHIPPED),
+        "partial": _landed(text, PARTIAL),
         "open_questions": _items(fields["open_questions"]),
         "decisions": _items(fields["decisions"]),
         "needs": _labelled(text, NEEDS),
-        "started_before": _before(first, window.since),
+        "started_before": begun[0] < window.since if begun else None,
+        "written_since": since,
         "ledger": page["path"],
     }
 
 
-def _before(first: str, since: datetime) -> bool:
-    """Whether a ledger was begun before ``since``; one with no readable date was not said
-    to be."""
-    from crowsnest.eventlog import since_of
-
-    try:
-        moment = since_of(first)
-    except ValueError:
-        return False
-    return moment is not None and moment < since
-
-
-def _ledgers_in(folder: Path, window: Window) -> Iterator[dict]:
-    from crowsnest.ledger import read_ledger
+def _ledgers_in(
+    folder: Path, window: Window, *, machine: str, links: bool = True
+) -> Iterator[dict]:
+    """A record per ledger of ``folder`` that may have something from ``window``. One that
+    cannot be read is an ``unread`` record and costs no other; so is a symlink where
+    ``links`` is false: another machine's folder may only say what is in it."""
+    from crowsnest.ledger import read_ledger_file
 
     for path in sorted(folder.glob("*.md")):
+        if path.name.startswith("."):
+            continue
         try:
-            if not window.holds(path.stat().st_mtime):
+            if not links and path.is_symlink():
+                raise ValueError("it is a link to another file")
+            if path.lstat().st_mtime < window.since.timestamp() and not path.is_symlink():
                 continue
-        except OSError:
-            continue  # moved away since the listing
-        yield read_ledger(path.stem, ledger_dir=folder)
+            if not path.is_file():
+                raise ValueError("it is not a file")
+            page = read_ledger_file(path)
+            if not page["exists"]:
+                raise ValueError("it could not be opened")
+            if page["updated_at"] < window.since.timestamp():
+                continue
+            record = _session(page, machine=machine, window=window)
+        except Exception as exc:  # noqa: BLE001 -- one ledger never costs the others
+            why = str(exc) or type(exc).__name__
+            record = {
+                "kind": "unread",
+                "machine": machine,
+                "name": path.name,
+                "why": why,
+            }
+        if record is not None:
+            yield record
 
 
 def from_ledgers(ledger_dir: str | Path | None = None, *, machine: str = "") -> Source:
-    """This machine's ledgers written in the window."""
+    """This machine's ledgers written in the window, or since."""
 
     def read(window: Window) -> Iterator[dict]:
         from crowsnest.ledger import ledger_dir as folder_of
         from crowsnest.ledger_mirror import machine_name
 
-        for page in _ledgers_in(folder_of(ledger_dir), window):
-            yield _session(page, machine=machine or machine_name(), window=window)
+        yield from _ledgers_in(
+            folder_of(ledger_dir), window, machine=machine or machine_name()
+        )
 
     return read
 
@@ -195,8 +278,10 @@ def from_mirrors(folder: str | Path, *, skip: Iterable[str] | None = None) -> So
     """The ledgers other machines push here: one folder per machine under ``folder``, each
     named by its stamp (:data:`crowsnest.ledger_mirror.MIRROR_STAMP`), else by its folder.
 
-    ``skip`` (default: this machine) are machines read some other way. A mirror last pushed
-    well before the window's end yields a ``late`` record: its silence is not news.
+    ``skip`` (default: this machine) are machines read some other way; each folder left out
+    for it yields a ``skipped`` record, since two machines may share a name. A mirror last
+    pushed well before the window's end yields a ``late`` record: its silence is not news.
+    Links are not followed: a machine may only say what is in its own folder.
     """
 
     def read(window: Window) -> Iterator[dict]:
@@ -205,30 +290,33 @@ def from_mirrors(folder: str | Path, *, skip: Iterable[str] | None = None) -> So
         left_out = {machine_name()} if skip is None else set(skip)
         root = Path(folder).expanduser()
         for where in sorted(p for p in root.iterdir() if p.is_dir()):
+            if where.is_symlink():
+                yield {
+                    "kind": "unread",
+                    "machine": where.name,
+                    "name": "its folder",
+                    "why": "it is a link to another folder",
+                }
+                continue
             try:
                 stamp = json.loads((where / MIRROR_STAMP).read_text(encoding="utf-8"))
-            except (OSError, ValueError):
+            except (OSError, ValueError, RecursionError):
                 stamp = {}
             stamp = stamp if isinstance(stamp, dict) else {}
             machine = str(stamp.get("machine") or where.name)
             if machine in left_out:
+                yield {"kind": "skipped", "machine": machine, "folder": where.name}
                 continue
             pushed = str(stamp.get("pushed_at") or "")
             if _late(pushed, window.until):
                 yield {"kind": "late", "machine": machine, "pushed_at": pushed}
-            for page in _ledgers_in(where, window):
-                yield _session(page, machine=machine, window=window)
+            yield from _ledgers_in(where, window, machine=machine, links=False)
 
     return read
 
 
 def _late(pushed: str, until: datetime) -> bool:
-    from crowsnest.eventlog import since_of
-
-    try:
-        moment = since_of(pushed)
-    except ValueError:
-        moment = None
+    moment = _time_in(pushed)
     return moment is None or (until - moment).total_seconds() > MIRROR_LATE_S
 
 
@@ -282,10 +370,11 @@ def from_github(
 
 def collect(window: Window, *, sources: Mapping[str, Source]) -> dict:
     """Every source's records for ``window``, by kind: ``{since, until, sessions, merged,
-    opened, late, cut, failed}``, newest first. ``failed`` maps a source to why it gave
+    opened, unsure, unread, late, skipped, cut, failed}``, newest first. ``failed`` maps a source to why it gave
     nothing more; what it gave before failing is kept."""
     kinds: dict[str, list[dict]] = {
-        "session": [], "merged": [], "opened": [], "late": [], "cut": [],
+        "session": [], "merged": [], "opened": [], "unsure": [], "unread": [],
+        "late": [], "skipped": [], "cut": [],
     }  # fmt: skip
     failed = {}
     for name, source in sources.items():
@@ -310,9 +399,12 @@ def collect(window: Window, *, sources: Mapping[str, Source]) -> dict:
 
 
 def _line(text: str) -> str:
+    """One line of the page: no control or direction characters, bounded, and through the
+    digest's own cleaning."""
+    from crowsnest.courier import printable
     from crowsnest.digest import clean
 
-    text = " ".join(str(text).split())
+    text = " ".join(printable(str(text)).split())
     return clean(text if len(text) <= LINE_SHOWN else text[: LINE_SHOWN - 1] + "…")
 
 
@@ -320,8 +412,28 @@ def _plural(n: int, one: str) -> str:
     return f"{n} {one}" if n == 1 else f"{n} {one}s"
 
 
+#: Beside a session whose ledger covers more than the window.
+WIDER = "\u2020"
+WIDER_SAYS = (
+    f"{WIDER} its ledger covers more than this time (begun earlier, written again since, or "
+    "with no date for when it began): some of its lines may be older or newer"
+)
+
+
+def _wider(session: Mapping) -> bool:
+    return session.get("started_before") is not False or bool(
+        session.get("written_since")
+    )
+
+
 def _who(session: Mapping) -> str:
-    return f"**{_line(session['name'])}** ({_line(session.get('machine') or '?')})"
+    mark = f" {WIDER}" if _wider(session) else ""
+    return f"**{_line(session['name'])}** ({_line(session.get('machine') or '?')}){mark}"
+
+
+def _clock(stamp: str, *, zone: bool = True) -> str:
+    moment = datetime.fromisoformat(stamp)
+    return moment.strftime("%Y-%m-%d %H:%M" + (" %Z" if zone else ""))
 
 
 def render(found: Mapping) -> str:
@@ -329,15 +441,12 @@ def render(found: Mapping) -> str:
     what shipped, then each session's last words."""
     sessions = found["sessions"]
     machines = list(dict.fromkeys(s.get("machine") or "?" for s in sessions))
-    start, end = (
-        datetime.fromisoformat(found[k]).strftime("%Y-%m-%d %H:%M")
-        for k in ("since", "until")
-    )
-    zone = datetime.fromisoformat(found["until"]).strftime("%Z")
+    since, until = found["since"], found["until"]
+    same = datetime.fromisoformat(since).tzinfo == datetime.fromisoformat(until).tzinfo
     out = [
         f"# What {_plural(len(sessions), 'session')} did",
         "",
-        f"{start} to {end} {zone}",
+        f"{_clock(since, zone=not same)} to {_clock(until)}",
         "",
         "| machine | sessions | lines shipped | open questions |",
         "|---|---|---|---|",
@@ -346,11 +455,28 @@ def render(found: Mapping) -> str:
         own = [s for s in sessions if (s.get("machine") or "?") == machine]
         shipped = sum(len(s.get("shipped") or ()) for s in own)
         asks = sum(len(s.get("open_questions") or ()) for s in own)
-        out.append(f"| {_line(machine)} | {len(own)} | {shipped} | {asks} |")
+        cell = _line(machine).replace("|", "\\|")
+        out.append(f"| {cell} | {len(own)} | {shipped} | {asks} |")
+    if any(map(_wider, sessions)):
+        out += ["", WIDER_SAYS]
+    out += [
+        f"\n`{_code(r['folder'])}` was left out: it has this machine's name"
+        for r in found.get("skipped") or ()
+    ]
     notes = [
         f"{_line(r['machine'])} last sent its ledgers {_line(r['pushed_at'] or 'at an unknown time')}: "
         "it may have done more"
         for r in found.get("late") or ()
+    ]
+    if unsure := found.get("unsure"):
+        names = ", ".join(f"{_line(r['name'])} ({_line(r['machine'])})" for r in unsure)
+        notes.append(
+            f"{_plural(len(unsure), 'session')} wrote again since, and may have worked in "
+            f"this time: {names}"
+        )
+    notes += [
+        f"{_line(r['name'])} ({_line(r['machine'])}) was not read: {_line(r['why'])}"
+        for r in found.get("unread") or ()
     ]
     notes += [
         f"only the first {r['limit']} {_line(r['what'])} are listed"
@@ -377,13 +503,16 @@ def render(found: Mapping) -> str:
     section(
         "Open questions, and what is left to do", per_session("open_questions", "needs")
     )
-    shipped = []
-    for s in sessions:
-        if s.get("shipped"):
-            older = " (this ledger began earlier: some may be older)"
-            shipped.append(f"- {_who(s)}{older if s.get('started_before') else ''}")
-            shipped += [f"    - {_line(text)}" for text in s["shipped"]]
-    section("Shipped, in the sessions' words", shipped)
+    for title, key in (
+        ("Shipped, in the sessions' words", "shipped"),
+        ("Landed in part", "partial"),
+    ):
+        lines = []
+        for s in sessions:
+            if s.get(key):
+                lines.append(f"- {_who(s)}")
+                lines += [f"    - {_line(text)}" for text in s[key]]
+        section(title, lines)
     for title, kind in (("Pull requests merged", "merged"), ("Issues opened", "opened")):
         rows = found.get(kind) or []
         section(
@@ -399,6 +528,10 @@ def render(found: Mapping) -> str:
         ],
     )
     return "\n".join(out) + "\n"
+
+
+def _code(text: str) -> str:
+    return _line(text).replace("`", "'")
 
 
 def _link_text(title: str) -> str:
