@@ -394,6 +394,20 @@ def test_folders_past_all_counting_keep_the_session(tmp_path, monkeypatch):
         ownwork.Command(line, str(tmp_path), 1.0).part_cwds()
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        """gh pr create --body "$(cat a.md\necho b)" && ./gen && gh pr comment 3 --body "1\n2\"""",
+        """echo "$(git log -1\ngit diff --stat)"; ./gen; echo "one\ntwo\"""",
+    ],
+)
+def test_after_a_cd_a_line_that_ends_a_quote_ran_there_too(tmp_path, line):
+    there = tmp_path / "wt"
+    there.mkdir()
+    ran = ownwork.Command(f"cd {there}\n{line}", str(tmp_path), 1.0).line_heres
+    assert str(there) in {here for _, here, _, runs in ran if ownwork.may_write(runs)}
+
+
 def test_a_cd_in_a_heredoc_s_text_moves_no_later_line(repo, told):
     (repo / "r.txt").write_text("hi\n")
     told.sh("cat > /tmp/x.md <<'EOF'\ncd docs\nEOF\necho hi > r.txt")

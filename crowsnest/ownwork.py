@@ -1147,9 +1147,11 @@ class Command:
         for k, (line, here, joined) in enumerate(self.line_cwds):
             runs = held[1] if (held := self._held[k]) else line
             out.append((line, here, joined, runs))
+            others = [h for h in moved.get(k, ()) if h != here]
+            out += [(line, h, h, runs) for h in others]
             if after := self._after_quote[k]:  # as if it began in the quote, too
                 out.append((line, here, joined, after))
-            out += [(line, h, h, runs) for h in moved.get(k, ()) if h != here]
+                out += [(line, h, h, after) for h in others]
         return out
 
     def _part_cwds(self, split: Callable[[str], list[str]]):
