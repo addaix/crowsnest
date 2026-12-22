@@ -180,10 +180,35 @@ def _outside_fences(text: str) -> str:
 _NAMES_WORK = re.compile(r"#\d+\b|https?://\S")
 _NOT_DONE = re.compile(
     r"(?:not|nothing|never)\b"
-    # "no, ...", "no - ...", "no (...)" and nothing after it; not "No --flag" or "No (more) x"
-    r"|no(?:\s*[,.;:]|\s*[\u2013\u2014]|\s*-+\s|\s+\([^)]*\)[\s.]*$)",
+    # "no, ...", "no - ...", "no -> ..."; not "No --flag" ("no (...)": _no_in_brackets)
+    r"|no(?:\s*[,.;:!]|\s*[\u2013\u2014\u2192]|\s*-+>?\s)",
     re.IGNORECASE,
 )
+_NO_BRACKET = re.compile(r"no\s*(?=\()", re.IGNORECASE)
+
+
+def _no_in_brackets(says: str) -> bool:
+    """Whether ``says`` is a no with its reason in brackets: the brackets name work, or no
+    words follow them.
+
+    >>> _no_in_brackets('no ([o/r#6](https://e.org/6) is open), waits on CI')
+    True
+    >>> _no_in_brackets('no (not yet); see o/r#6')
+    True
+    >>> _no_in_brackets('No (more) hangs, o/r#10')
+    False
+    """
+    opens = _NO_BRACKET.match(says)
+    if not opens:
+        return False
+    depth, end = 0, len(says)
+    for at in range(opens.end(), len(says)):
+        depth += (says[at] == "(") - (says[at] == ")")
+        if not depth:
+            end = at
+            break
+    after = says[end + 1 :].strip()
+    return bool(_NAMES_WORK.search(says[:end])) or not after[:1].isalnum()
 
 
 def _labelled(text: str, labels: Iterable[str]) -> list[str]:
@@ -210,7 +235,11 @@ def _landed(text: str, labels: Iterable[str]) -> list[str]:
     """
     lines = ((x, x.partition(": ")[2]) for x in _labelled(text, labels))
     return [
-        x for x, says in lines if _NAMES_WORK.search(says) and not _NOT_DONE.match(says)
+        x
+        for x, says in lines
+        if _NAMES_WORK.search(says)
+        and not _NOT_DONE.match(says)
+        and not _no_in_brackets(says)
     ]
 
 

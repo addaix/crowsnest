@@ -509,3 +509,29 @@ def test_a_mirror_folder_is_read_for_what_it_is(tmp_path):
     got = day.collect(WINDOW, sources={"m": day.from_mirrors(tmp_path)})
     assert {s["machine"] for s in got["sessions"]} == {"listed", "linked"}
     assert {r["machine"] for r in got["late"]} == {"listed", "linked"}
+
+
+@pytest.mark.parametrize(
+    "says",
+    [
+        "no ([o/r#6](https://e.org/6) is open)",
+        "no (o/r#6 is open), waits on CI",
+        "no (o/r#6 is open) yet",
+        "no (see o/r#6 (draft))",
+        "no (o/r#6 is open): blocked",
+        "no (o/r#6 is open)!",
+        "no (o/r#6 is open",
+        "no (still open), o/r#6",
+        "no -> o/r#6 is open",
+        "no! o/r#6 is open",
+    ],
+)
+def test_a_no_with_its_reason_ships_nothing(says):
+    assert day._landed(f"closed: {says}", ["closed"]) == []
+
+
+@pytest.mark.parametrize(
+    "says", ["No (more) hangs, o/r#10", "No --flag, o/r#1", "No -v flag any more, o/r#2"]
+)
+def test_a_change_named_for_what_it_takes_away_is_shipped(says):
+    assert day._landed(f"closed: {says}", ["closed"]) == [f"closed: {says}"]
