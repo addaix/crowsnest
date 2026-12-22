@@ -1115,6 +1115,80 @@ def test_a_merge_the_forge_never_answered_is_no_refusal(world, tmp_path, monkeyp
     assert len(tries) == lander.SQUASH_RETRIES + 1 and "10.0.0.7" not in forge.said(1)
 
 
+def test_a_lost_answer_that_merged_is_landed_whatever_the_next_try_says(
+    world, tmp_path, monkeypatch
+):
+    """The merge shows only after the lander looked; the second try then gets a 405."""
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    real, tries = forge.squash, []
+
+    def squash(number, **kwargs):
+        tries.append(number)
+        if len(tries) == 1:
+            raise lander.Unanswered("gh: The read operation timed out")
+        real(number, **kwargs)  # what the first request did, showing only now
+        raise lander.LanderError("gh api failed: gh: Not mergeable (HTTP 405)")
+
+    monkeypatch.setattr(forge, "squash", squash)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["landed"]] == ["#1"] and not out["sent_back"]
+    assert "**Landed**" in forge.said(1) and "Sent back" not in forge.said(1)
+
+
+def test_a_refusal_after_a_lost_answer_is_still_a_refusal(world, tmp_path, monkeypatch):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    said = [
+        lander.Unanswered("gh: The read operation timed out"),
+        lander.LanderError("gh api failed: gh: Not mergeable (HTTP 405)"),
+    ]
+
+    def squash(number, **kwargs):
+        raise said.pop(0)
+
+    monkeypatch.setattr(forge, "squash", squash)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["sent_back"]] == ["#1"] and not said
+
+
+@pytest.mark.parametrize(
+    "words, quoted",
+    [
+        ("gh: `ci.yml` needs the `workflow` scope (HTTP 403)", "`workflow` scope"),
+        ("error connecting to 10.0.0.7", ""),
+    ],
+)
+def test_a_merge_never_answered_stops_the_queue_for_a_few_ticks_only(
+    world, tmp_path, monkeypatch, words, quoted
+):
+    monkeypatch.setattr(lander, "SQUASH_RETRY_S", 0)
+    forge = FakeForge(world)
+    for n, name in ((1, "one"), (2, "two")):
+        head = world.branch(f"f{n}", {f"{name}.txt": f"{name}\n"})
+        forge.add_pr(n, f"f{n}", head, handed=f"2026-12-0{n}T00:00:00+00:00")
+    real = forge.squash
+
+    def squash(number, **kwargs):
+        if number == 1:
+            raise lander.Unanswered(f"gh api -X PUT failed: {words}")
+        return real(number, **kwargs)
+
+    monkeypatch.setattr(forge, "squash", squash)
+    for _ in range(lander.MERGE_TICKS - 1):
+        out, _ = run_tick(world, forge, tmp_path)
+        assert not out["sent_back"] and forge.squashed == []
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["sent_back"]] == ["#1"] and forge.labels[1] == set()
+    assert "did not merge it in 3 ticks" in forge.said(1) and quoted in forge.said(1)
+    assert "10.0.0.7" not in forge.said(1)
+    out, _ = run_tick(world, forge, tmp_path)
+    assert [x["id"] for x in out["landed"]] == ["#2"]
+    assert not lander._read_state(tmp_path / "lander" / "o--app").get("unmerged")
+
+
 def test_a_refusal_is_quoted_in_the_forges_words_alone(world, tmp_path):
     forge = FakeForge(world)
     forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))

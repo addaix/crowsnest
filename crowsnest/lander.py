@@ -258,8 +258,23 @@ class Unanswered(LanderError):
     nothing about a change, and its words are this machine's, never a comment's."""
 
 
-#: What ``gh`` prints for an error the forge answered: its words and the status.
-_FORGE_SAID = re.compile(r"(?:^|\bgh: )([^\n]*\(HTTP (\d{3})\))", re.MULTILINE)
+def _forge_said(text: str) -> tuple[str, str]:
+    """The forge's words and its status in what a failed ``gh`` printed, on one line;
+    the status is ``""`` when the forge answered nothing.
+
+    >>> _forge_said("gh api failed: gh: Not mergeable (HTTP 405)")
+    ('Not mergeable (HTTP 405)', '405')
+    >>> _forge_said("gh: Rules broken\\n\\nCheck ci is expected.\\n\\n (HTTP 405)")
+    ('Rules broken Check ci is expected. (HTTP 405)', '405')
+    >>> _forge_said("error connecting to api.github.com")
+    ('error connecting to api.github.com', '')
+    """
+    _, after, words = text.rpartition("gh: ")
+    lines = [words] if after else text.splitlines()  # its words may take several lines
+    for said in lines:
+        if found := re.search(r"^.*?\(HTTP (\d{3})\)", said, re.DOTALL):
+            return " ".join(found[0].split()), found[1]
+    return " ".join(words.split()), ""
 
 
 def _unanswered(argv: Sequence[str], said: str) -> bool:
@@ -272,8 +287,8 @@ def _unanswered(argv: Sequence[str], said: str) -> bool:
     """
     if argv[0] != "gh":
         return False
-    found = _FORGE_SAID.search(said)
-    return found is None or found[2][0] == "5" or found[2] in ("401", "403", "429")
+    status = _forge_said(said)[1]
+    return not status or status[0] == "5" or status in ("401", "403", "429")
 
 
 def _forge_words(message: str) -> str:
@@ -282,8 +297,7 @@ def _forge_words(message: str) -> str:
     >>> _forge_words("gh api -X PUT failed: gh: Not mergeable (HTTP 405)")
     'Not mergeable (HTTP 405)'
     """
-    found = _FORGE_SAID.search(message)
-    return found[1].rpartition("gh: ")[2] if found else message
+    return _forge_said(message)[0]
 
 
 def _run(argv: Sequence[str], *, cwd: str | None = None, input: str | None = None) -> str:
@@ -1743,6 +1757,9 @@ def failure_line(tail: str) -> str:
 #: was modified" for a moment after a merge moved it).
 SQUASH_RETRIES = 2
 SQUASH_RETRY_S = 5.0
+#: How many ticks in a row a change's merge may go without an answer from the forge
+#: before the change is sent back, so the ones behind it land.
+MERGE_TICKS = 3
 
 
 def land_in_order(
@@ -1775,9 +1792,10 @@ def land_in_order(
     landed, and a base that moved otherwise, or cannot be read, holds it at once.
 
     Returns ``{"landed": [(id, sha)], "halted": str, "refused": {id: message},
-    "unreproducible": id, "moved_to": sha}`` (``unreproducible`` only when nothing was
-    merged because the squash sequence would not give the validated tree, ``moved_to``
-    only when it stopped because the default branch had moved there); it never raises
+    "unreproducible": id, "moved_to": sha, "unread": True}`` (``unreproducible`` only
+    when nothing was merged because the squash sequence would not give the validated
+    tree, ``moved_to`` only when it stopped because the default branch had moved there,
+    ``unread`` only when it or the change could not be read); it never raises
     once a merge may have happened, so the caller always replies for what landed.
     """
     if landing not in LANDINGS:
@@ -1851,6 +1869,7 @@ def land_in_order(
         # a stack's child, right after its parent's squash moved the base: GitHub
         # often answers "Base branch was modified" for a moment (#649's review)
         after_parent = member.base in landed_branches
+        lost = False  # a try whose answer never came may still merge it
         for attempt in range(SQUASH_RETRIES + 1):
             try:
                 forge.squash(
@@ -1861,14 +1880,19 @@ def land_in_order(
                 )
                 break
             except LanderError as exc:
-                if not after_parent and not isinstance(exc, Unanswered):
+                answered = not isinstance(exc, Unanswered)
+                lost = lost or not answered
+                if after_parent or lost:
+                    sleep(SQUASH_RETRY_S)
+                    again = _after_refusal(member, tree)
+                else:
+                    again = ""
+                if again == "merged":
+                    break  # a try did merge it: checked below as landed
+                if answered and not after_parent and not again:
                     result["refused"][member.id] = str(exc)
                     result["halted"] = f"the forge refused to merge {member.id}"
                     return result
-                sleep(SQUASH_RETRY_S)
-                again = _after_refusal(member, tree)
-                if again == "merged":
-                    break  # a try did merge it: checked below as landed
                 if not again and attempt < SQUASH_RETRIES:
                     continue
                 # its parent is in, or the forge never answered: it waits for the next
@@ -1876,6 +1900,7 @@ def land_in_order(
                 # that says nothing of it, and never squashed onto a base nobody validated
                 result["held"] = {member.id: str(exc)}
                 if again == "unreadable":
+                    result["unread"] = True
                     result["halted"] = (
                         f"{member.id} or the default branch could not be read again "
                         "after the forge refused it: stopped landing"
@@ -3140,7 +3165,26 @@ def _land(
         result["sent_back"].append(
             send_back(forge, by_id[odd], why, tell=tell, repo=repo)
         )
+    refused = {
+        i: f"the forge refused to merge it: {_forge_words(message)}"
+        for i, message in outcome["refused"].items()
+    }
+    # a merge the forge keeps not answering must not hold the queue behind it for good
+    tries = dict(_read_state(folder).get("unmerged") or {})
+    counted_now = not (outcome.get("moved_to") or outcome.get("unread"))
     for change_id, message in (outcome.get("held") or {}).items():
+        head, last = by_id[change_id].head, tries.get(change_id)
+        so_far = last.get("count", 0) if (last or {}).get("head") == head else 0
+        count = so_far + counted_now
+        if count >= MERGE_TICKS:
+            words, status = _forge_said(message)
+            said = f"; it said: {words}" if status else ""
+            refused[change_id] = (
+                f"the forge did not merge it in {count} ticks of the lander{said}. "
+                "Look at the pull request, then hand it off again."
+            )
+            continue
+        tries[change_id] = {"head": head, "count": count}
         result["held"].append(
             {
                 "id": change_id,
@@ -3148,15 +3192,19 @@ def _land(
                 "it stays queued for the next tick",
             }
         )
-    for change_id, message in outcome["refused"].items():
+    kept = {
+        i: t
+        for i, t in tries.items()
+        if i in by_id and i not in refused and i not in landed_ids
+    }
+    if kept != (_read_state(folder).get("unmerged") or {}):
+        try:
+            _update_state(folder, unmerged=kept)
+        except OSError as exc:  # a landing may have happened above
+            result["unmerged_error"] = str(exc)
+    for change_id, why in refused.items():
         result["sent_back"].append(
-            send_back(
-                forge,
-                by_id[change_id],
-                f"the forge refused to merge it: {_forge_words(message)}",
-                tell=tell,
-                repo=repo,
-            )
+            send_back(forge, by_id[change_id], why, tell=tell, repo=repo)
         )
     # after every Landed reply: a failure here must never cost one (#592 round 3)
     try:
@@ -3174,7 +3222,7 @@ def _land(
             # is said again
             said = "{head}!" if why == CONFLICTS_NOW else "{head}"
             for member in members:
-                if member.id in landed_ids or member.id in outcome["refused"]:
+                if member.id in landed_ids or member.id in refused:
                     continue
                 if told.get(member.id) == said.format(head=member.head):
                     continue  # said once for this head: a busy branch must not pile them up
