@@ -596,6 +596,17 @@ It listens on `127.0.0.1` only, and answers only a request that names a loopback
 
 With those two lines, a turn ending becomes a `stopped` line in `crowsnest watch` carrying the session's last words, and a permission prompt or a question becomes a `needs-you` line carrying the message — both a poll sooner than the registry could notice, and both with the reason rather than a guess at it. A turn that ends by asking you for something ("For the user: ...", read the way a ledger's requests are) also becomes an `ask` line, which `--kinds loud` keeps, and a wait is announced once, by whichever of `waiting` and `needs-you` comes first. `crowsnest hook` prints nothing and exits 0 whatever happens; `async` means Claude Code does not wait for it either, so watching costs the watched sessions no wall-clock. Without the hooks installed, `crowsnest watch` is exactly the registry diff it always was. `crowsnest init --hooks` writes all of this for you.
 
+The same hook can push to your phone when a session waits for you (off by default):
+
+```toml
+# ~/.config/crowsnest/config.toml
+[wait_push]
+enabled = true
+notify = "https://ntfy.sh/<topic>"   # default: the [guard] notify one
+```
+
+One push per wait, naming the session and whether it needs a permission or an answer, with a link when it runs with Remote Control; never the request itself, nor a title Claude Code made from the conversation, except one you asked for with a bare `/rename` (an unnamed session is its folder and the head of its id). A push that fails is not retried; `hook.log` in the data folder says so. Claude Code sends the event after about six seconds without an answer, so a prompt you answer at the keyboard pushes nothing. With the `beacon` extra, `beaconry list crowsnest-waits` shows them, and `beaconry silence crowsnest-waits <session> --for 4h --reason "at my desk" --by me` quiets one.
+
 ## The event log, and messaging from anywhere
 
 Everything crowsnest learns lands in one append-only plain file, `~/.local/share/crowsnest/events.jsonl`: one JSON object per line, never rewritten, rotated to `events-<time>.jsonl` beside it past 4 MiB and never pruned. It is the source of truth the other views are built from. `crowsnest watch` streams it, the page is a view of it, and you can always open it in an editor. Every line has `event` and `at`, and usually `name`, `session_id`, `project` and a one-line `detail`:
