@@ -1,6 +1,7 @@
 """The repositories a session changes besides its folder's own (#387)."""
 
 import json
+import os
 import subprocess
 import time
 
@@ -51,7 +52,7 @@ def write(path, records):
     ],
 )
 def test_where_a_command_commits(command, folders, tmp_path):
-    real = {str(tmp_path) + f for f in folders}
+    real = {os.path.realpath(f"{tmp_path}{f}") for f in folders}
     said = command.replace("/w/", f"{tmp_path}/w/")
     found = edits.folders_in(ran(said, cwd=tmp_path))
     assert real <= found and (found if real else not found)
