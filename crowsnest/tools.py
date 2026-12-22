@@ -986,7 +986,9 @@ def link(
         "remote_control": bool(found.bridge_session_id),
         "url": found.session_url,
         "link": (shown := session_link(found.session_url, home=where, config=config)),
-        "markdown": markdown_link(found.label, shown) if shown else "",
+        "markdown": markdown_link(found.label, shown, fallback=found.session_id[:8])
+        if shown
+        else "",
         "note": (
             ""
             if found.session_url

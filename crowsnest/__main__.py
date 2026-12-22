@@ -233,7 +233,8 @@ def roster(
         if links and row.get("session_url"):
             shown = row.get("session_link") or row["session_url"]
             if md:
-                shown = markdown_link(row["label"], shown)
+                named = str(row.get("session_id") or "")[:8] or "session"
+                shown = markdown_link(row["label"], shown, fallback=named)
             lines.append(f"{'':<8}{shown}")
     if result.get("archive_error"):
         lines.append(

@@ -320,6 +320,10 @@ def test_only_a_person_at_a_terminal_with_no_agent_in_sight_is_asked():
     )
 
 
+#: Added to every made-up pid, above any real one: the runner's parent is never among them.
+FAR = 10**7
+
+
 def test_a_claude_ancestor_is_found_up_the_process_tree():
     import os
 
@@ -327,23 +331,30 @@ def test_a_claude_ancestor_is_found_up_the_process_tree():
 
     def argv_of(pid, cmd):  # as /proc or `ps -o comm=` would give the executable
         exe = {
-            40: "/root/.local/bin/claude",
-            41: "/Users/x/Library/Application Support/Claude/claude-code/2.1.0/claude",
+            FAR + 40: "/srv/me/.local/bin/claude",
+            FAR
+            + 41: "/Users/x/Library/Application Support/Claude/claude-code/2.1.0/claude",
         }
         return [exe.get(pid, cmd.split()[0]).encode()]
 
-    rows = [(me, 50, "bash"), (50, 40, "/usr/bin/script -qec x"), (40, 1, "claude ...")]
+    rows = [
+        (me, FAR + 50, "bash"),
+        (FAR + 50, FAR + 40, "/usr/bin/script -qec x"),
+        (FAR + 40, 1, "claude ..."),
+    ]
     assert configset._claude_ancestor(rows, argv_of=argv_of)
-    assert configset._claude_ancestor([(me, 41, "bash"), (41, 1, "x")], argv_of=argv_of)
+    assert configset._claude_ancestor(
+        [(me, FAR + 41, "bash"), (FAR + 41, 1, "x")], argv_of=argv_of
+    )
     assert not configset._claude_ancestor(
-        [(me, 50, "bash"), (50, 1, "sshd: root")], argv_of=argv_of
+        [(me, FAR + 50, "bash"), (FAR + 50, 1, "sshd: root")], argv_of=argv_of
     )
     assert not configset._claude_ancestor([], argv_of=argv_of)
     # claude only among an ancestor's arguments: a tmux server spawn started, an editor
     tmux = "tmux new-session -d -s w env -u X /root/.local/bin/claude --resume x"
     first_word = lambda pid, cmd: [w.encode() for w in cmd.split()[:1]]  # noqa: E731
     for cmd in (tmux, "vim /root/notes/claude", "bash /root/.claude/hooks/x.sh"):
-        rows = [(me, 60, "-bash"), (60, 1, cmd)]
+        rows = [(me, FAR + 60, "-bash"), (FAR + 60, 1, cmd)]
         assert not configset._claude_ancestor(rows, argv_of=first_word), cmd
         # what the whole command line would have said: claude is among its words
         assert configset._claude_ancestor(
@@ -369,12 +380,18 @@ def test_an_ancestors_argv_comes_from_proc_else_ps(monkeypatch):
     npm = "node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js --resume x"
     ps = subprocess.CompletedProcess([], 0, stdout="/usr/local/bin/node\n")
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: ps)
-    argv = configset._argv_of(70, npm)
+    argv = configset._argv_of(FAR + 70, npm)
     assert argv[0] == b"/usr/local/bin/node" and b"claude-code" in argv[1]
     me = os.getppid()
-    assert configset._claude_ancestor([(me, 70, "bash"), (70, 1, npm)])
+    up = [(me, FAR + 70, "bash"), (FAR + 70, 1, npm)]
+    assert configset._claude_ancestor(up)
+    # an npm Claude Code titles itself: ps gives `claude` for the line and node for the file
+    titled = [(me, FAR + 70, "bash"), (FAR + 70, 1, "claude")]
+    assert configset._claude_ancestor(titled)
+    for title in ("my web server", "claude-web-terminal: listening"):
+        assert not configset._claude_ancestor([*titled[:1], (FAR + 70, 1, title)])
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(OSError))
-    assert configset._claude_ancestor([(me, 70, "bash"), (70, 1, npm)])  # first word
+    assert configset._claude_ancestor(up)  # first word
 
 
 def test_a_refusal_says_why_no_one_was_asked():
