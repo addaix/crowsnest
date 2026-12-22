@@ -2921,7 +2921,8 @@ def synopsis(
     what is working, what finished, and what has not said, each line with its time.
 
     Tier 0, a template over :func:`triage`'s verdicts (:func:`crowsnest.synopsis.synopsis`):
-    from ledgers and recorded asks only, never a transcript. An unknown ``name`` raises
+    from ledgers and recorded asks only, never a transcript. ``sessions`` holds one name
+    per session, so a name two of them share is there twice. An unknown ``name`` raises
     ``KeyError`` listing the groups there are.
     """
     from crowsnest.synopsis import DFLT_LIMIT
