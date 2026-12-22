@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
+import pytest
+
 from crowsnest.report import BOARD_SCRIPT, CONSOLE_CSS, DECK_SCRIPT, render_report
 
 STAMP = "2026-02-01T12:00:00Z"
@@ -153,3 +155,153 @@ def test_go_through_them_is_a_deck_only_where_script_runs():
     for key in ("s: ()", "l: ()", "d: ()", "o: ()", "ArrowRight", "ArrowLeft", "Escape"):
         assert key in DECK_SCRIPT, key
     assert "localStorage" not in DECK_SCRIPT and "fetch(" not in DECK_SCRIPT
+
+
+# -- the grouped views are `crowsnest groups` ---------------------------------------------
+
+
+def _graph(*edges):
+    names = [r["label"] for r in fleet()]
+    parents = dict(edges)
+    return {
+        "nodes": [
+            {"name": n, "session_id": f"id-{n}", "parent": parents.get(n)} for n in names
+        ]
+    }
+
+
+def _identified():
+    return [{**r, "session_id": f"id-{r['label']}"} for r in fleet()]
+
+
+def grouped(html: str, key: str) -> list[tuple[str, list[str]]]:
+    """``(head, sessions)`` in the order the ``key`` view draws its groups."""
+    return [
+        (
+            re.search(r'class="view-head"><b>([^<]*)</b>', part).group(1),
+            sorted(re.findall(r'href="#session-([\w-]+)"', part)),
+        )
+        for part in view(html, key).split('<div class="view-group">')[1:]
+    ]
+
+
+def test_sessions_stand_under_the_one_that_started_them():
+    graph = _graph(("doer", "ender"), ("silent", "doer"), ("asker", "gone"))
+    html = render_report(
+        {"sessions": _identified(), "counts": {}, "lineage": graph},
+        made_at=STAMP,
+        tz="UTC",
+    )
+    assert '<label for="board-by-starter">Started by</label>' in board(html)
+    assert grouped(html, "starter") == [
+        ("ender", ["doer", "ender", "silent"]),
+        (
+            "On their own",
+            ["asker", "closer", "terse"],
+        ),  # last, though two need the person
+    ]
+
+
+@pytest.mark.parametrize("lineage", [None, _graph()])
+def test_with_no_session_started_by_another_the_view_is_not_offered(lineage):
+    html = render_report(
+        {"sessions": _identified(), "counts": {}, "lineage": lineage},
+        made_at=STAMP,
+        tz="UTC",
+    )
+    assert "board-by-starter" not in board(html)
+    assert "board-by-starter" not in board(page())  # rows without an id are not one fleet
+
+
+@pytest.mark.parametrize(("by", "key"), [("project", "project"), ("session", "starter")])
+def test_the_page_and_the_command_group_alike(monkeypatch, by, key):
+    from crowsnest import tools
+
+    repos = ("acme/app", "other/app", "acme/app", "", "", "acme/lib")
+    rows = [
+        {**r, "repo_url": f"https://github.com/{repo}" if repo else "", "project": "proj"}
+        for r, repo in zip(_identified(), repos, strict=True)
+    ]
+    graph = _graph(("doer", "ender"), ("closer", "silent"))
+    monkeypatch.setattr(tools, "roster", lambda **kw: {"sessions": rows})
+    monkeypatch.setattr(tools, "lineage", lambda **kw: graph)
+    said = [g["sessions"] for g in tools.groups(by=by)["groups"]]
+    html = render_report(
+        {"sessions": rows, "counts": {}, "lineage": graph}, made_at=STAMP, tz="UTC"
+    )
+    drawn = [found for head, found in grouped(html, key) if head != "On their own"]
+    assert sorted(drawn) == sorted(g for g in said if by == "project" or len(g) > 1)
+
+
+def test_a_view_is_offered_for_what_the_board_draws():
+    """A session marked Done is off the board: the one that started it stands alone."""
+    from crowsnest import attention
+    from crowsnest.rows import dflt_row_context
+
+    sessions = [r for r in _identified() if r["label"] in ("asker", "doer")]
+    roster = {"sessions": sessions, "counts": {}, "lineage": _graph(("asker", "doer"))}
+    store = {}
+    html = render_report(roster, made_at=STAMP, tz="UTC", store=store)
+    assert "board-by-starter" in board(html)
+    context = dflt_row_context()
+    asker = next(r for r in sessions if r["label"] == "asker")
+    now = datetime.fromisoformat(STAMP.replace("Z", "+00:00"))
+    attention.update(
+        context.item(asker),
+        lambda record: attention.done(record, context.rev(asker), now=now),
+        store=store,
+    )
+    html = render_report(roster, made_at=STAMP, tz="UTC", store=store)
+    assert "session-asker" not in board(html) and "board-by-starter" not in board(html)
+
+
+def test_two_heads_of_one_name_are_told_apart_and_a_name_stays_text():
+    lead = "<i>lead"
+    rows = [
+        {**fleet()[n], "label": name, "session_id": sid, "home": home}
+        for n, (name, sid, home) in enumerate(
+            [
+                (lead, "l1", "mac"),
+                ("w1", "s1", "mac"),
+                (lead, "l2", "box"),
+                ("w2", "s2", "box"),
+            ]
+        )
+    ]
+    nodes = [
+        {"name": f"{r['label']}@{r['home']}", "session_id": r["session_id"], "parent": up}
+        for r, up in zip(rows, (None, f"{lead}@mac", None, f"{lead}@box"), strict=True)
+    ]
+    html = render_report(
+        {"sessions": rows, "counts": {}, "lineage": {"nodes": nodes}},
+        made_at=STAMP,
+        tz="UTC",
+    )
+    heads = re.findall(r'class="view-head"><b>(.*?)</b>', view(html, "starter"))
+    assert sorted(heads) == ["&lt;i&gt;lead@box", "&lt;i&gt;lead@mac"]
+
+
+def test_the_views_of_one_page_do_not_outlive_it():
+    from crowsnest import report
+
+    before = report._groupings.get()
+    page()
+    assert report._groupings.get() is before
+
+
+def test_the_styles_show_one_view_at_a_time():
+    html = page()
+    for key in ("project", "theme", "starter"):
+        assert f"#board-by-{key}:checked~.view--{key}" in html
+        assert f"#board-by-{key}:checked~.view--session" in html
+    assert re.search(
+        r"\.view--project,\.view--theme,\.view--starter\{display:none\}", html
+    )
+
+
+def test_a_circle_of_starts_still_has_one_head_each():
+    from crowsnest.groupings import live_roots
+
+    rows = [{"session_id": s} for s in "abc"]
+    roots = live_roots(rows, {"a": "b", "b": "c", "c": "a"})
+    assert set(roots) == set("abc") and live_roots(rows, {"a": "a"})["a"] == "a"
