@@ -3503,7 +3503,9 @@ def test_a_child_waits_while_its_parents_unseen_merge_cannot_be_read(
     back = lose_the_merge(forge, monkeypatch)
     run_tick(world, forge, tmp_path)
     assert forge.squashed == [1]
-    out, _ = run_tick(world, forge, tmp_path)  # the queue can be listed, #1 cannot be read
+    out, _ = run_tick(
+        world, forge, tmp_path
+    )  # the queue can be listed, #1 cannot be read
     assert not out["sent_back"]
     assert [h["id"] for h in out["held"]] == ["#2"] and "#1" in out["held"][0]["why"]
     back()
@@ -3588,9 +3590,7 @@ def test_the_tries_on_a_red_base_tell_the_machine_from_the_code(world, tmp_path)
     assert not lander._read_state(tmp_path / "lander" / "o--app").get("red")
 
 
-def test_room_on_the_disk_is_asked_for_before_each_gate_run(
-    world, tmp_path, monkeypatch
-):
+def test_room_on_the_disk_is_asked_for_before_each_gate_run(world, tmp_path, monkeypatch):
     from crowsnest import gatehost
 
     answers = iter(["", "the disk has 0.1 GB free (under 1)"])
@@ -3615,6 +3615,31 @@ def test_a_batch_put_off_as_the_tick_starts_is_told_once(world, tmp_path, why):
     assert forge.said(1).count("**Still queued**") == 1
 
 
+@pytest.mark.parametrize("why", ["load", "disk"])
+def test_a_batch_put_off_while_the_state_cannot_be_written_says_nothing_twice(
+    world, tmp_path, monkeypatch, why
+):
+    """The disk that holds the lander's state is full for the whole tick: the tick still
+    ends, its status is written, and no comment goes out that could not be remembered."""
+
+    def full(*args, **kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(lander, "_update_state", full)
+    monkeypatch.setattr(lander, "_append_run", full)
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    limit = {"max_load": 10} if why == "load" else {"min_free_gb": 1e9}
+    for _ in range(3):
+        out, _ = run_tick(
+            world, forge, tmp_path, settings=settings(world, **limit), load=lambda: 99
+        )
+        assert out["state"] == "waiting", out
+    assert "Still queued" not in forge.said(1)
+    (status,) = read_all(queues_dir=tmp_path / "queues")
+    assert status["state"] == "waiting"
+
+
 def test_a_recheck_while_landing_does_not_read_as_a_stopped_lander(world, tmp_path):
     forge = FakeForge(world)
     forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
@@ -3630,6 +3655,25 @@ def test_a_recheck_while_landing_does_not_read_as_a_stopped_lander(world, tmp_pa
     moving = _moving_main(world, {"c.txt": "hotfix\n"})
     run_tick(world, forge, tmp_path, validate=gate, analyze=moving)
     assert seen[-1] == ("landing", False)
+
+
+def test_a_lander_that_dies_while_landing_reads_as_stopped_at_the_usual_time(
+    world, tmp_path, monkeypatch
+):
+    """Only a recheck is given a gate run's time: a plain landing is not."""
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "one\n"}))
+    seen, real = [], forge.squash
+
+    def squash(number, **kwargs):
+        late = datetime.now(timezone.utc) + timedelta(hours=1)
+        (doc,) = read_all(queues_dir=tmp_path / "queues", now=late)
+        seen.append((doc["state"], doc["stopped"]))
+        return real(number, **kwargs)
+
+    monkeypatch.setattr(forge, "squash", squash)
+    run_tick(world, forge, tmp_path)
+    assert seen == [("landing", True)]
 
 
 def test_a_change_that_stepped_aside_and_landed_is_not_held(world, tmp_path):

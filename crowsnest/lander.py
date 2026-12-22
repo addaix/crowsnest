@@ -2903,17 +2903,16 @@ def tick(
                     raise
     except GateDeferred as deferred:
         # Raised before anything landed; leaving the `with` released the tick lock.
-        _append_run(
-            folder,
-            {
-                "at": _iso(now),
-                "repo": repo,
-                "members": [c["id"] for c in result.get("batch", [])],
-                "outcome": "deferred",
-                "why": deferred.why,
-                "dry_run": dry_run,
-            },
-        )
+        row = {
+            "at": _iso(now),
+            "repo": repo,
+            "members": [c["id"] for c in result.get("batch", [])],
+            "outcome": "deferred",
+            "why": deferred.why,
+            "dry_run": dry_run,
+        }
+        with contextlib.suppress(OSError):  # a full disk may be why it was put off
+            _append_run(folder, row)
         return finish("waiting", deferred.waiting_on, note=deferred.why)
     except Exception as exc:  # noqa: BLE001 -- a timer must survive one bad tick; the status says why
         if (
@@ -2959,6 +2958,9 @@ def _say_deferred(
         for i, e in told.items()
         if isinstance(e, dict) and (_parse(str(e.get("at") or "")) or now) > since
     }
+    if not dry_run:
+        # first: where it cannot be kept, a comment would be said again on every tick
+        _update_state(folder, deferred=told)
     replies = []
     for member in result.get("batch") or []:
         change_id, head = str(member.get("id") or ""), str(member.get("head") or "")
@@ -3563,14 +3565,22 @@ def _tick_locked(
     landed_ids: list[str] = []
     halted = ""
     if deadline is not None:
+        from crowsnest.queues import STOPPED_AFTER
+
         deadline.land_ready()  # the last moment a late tick may stop without harm
         # the status says so: a recheck of a rebased tree is not a hung gate call
         if count := len(plan["changes"]):
-            # and it may run the gate again on a base that moved, for as long as a run may
-            publish(
-                "landing",
-                f"landing {count} change{'s' if count > 1 else ''}",
-                interval_s=int(run_deadline_s(settings)),
+            landing = f"landing {count} change{'s' if count > 1 else ''}"
+            publish("landing", landing)
+            # it may run the gate again on a base that moved, for as long as a run may
+            unpaced = _around(
+                unpaced,
+                before=lambda: publish(
+                    "landing",
+                    landing,
+                    interval_s=int(run_deadline_s(settings) // STOPPED_AFTER) + 1,
+                ),
+                after=lambda: publish("landing", landing),
             )
     if plan["changes"]:
         landed_ids, halted = _land(
