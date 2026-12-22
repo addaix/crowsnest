@@ -675,7 +675,7 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.GateDeferred" title="crowsnest.lander.GateDeferred"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GateDeferred</span></code></a>(why, waiting_on)</p></td>
-<td><p>A gate run the tick will not start: the machine is loaded, or the tick's time is spent.</p></td>
+<td><p>A gate run the tick will not start: the machine is loaded or its disk full, or the tick's time is spent.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.LanderError" title="crowsnest.lander.LanderError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LanderError</span></code></a></p></td>
 <td><p>A forge or git call failed in a way the tick must not paper over.</p></td>
@@ -779,8 +779,8 @@ land before the search ends (#722): with a quicker gate, the next tick is the sl
 <dt class="sig sig-object py" id="crowsnest.lander.GateDeferred">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">GateDeferred</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">why</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">waiting_on</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#GateDeferred"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.GateDeferred" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#Exception" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Exception</span></code></a></p>
-<p>A gate run the tick will not start: the machine is loaded, or the tick’s time is
-spent. The tick ends <code class="docutils literal notranslate"><span class="pre">waiting</span></code> before anything lands, and the batch is gated again
+<p>A gate run the tick will not start: the machine is loaded or its disk full, or the
+tick’s time is spent. The tick ends <code class="docutils literal notranslate"><span class="pre">waiting</span></code> before anything lands, and the batch is gated again
 on a later tick.</p>
 <dl class="field-list simple">
 </dl>
@@ -2055,7 +2055,7 @@ child can fail alone and be sent back for it.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f30ca6aa"></script>
+      <script src="../_static/documentation_options.js?v=577422b3"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

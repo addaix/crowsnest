@@ -168,7 +168,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 
 ### Exceptions
 
-| [`GateDeferred`](#crowsnest.lander.GateDeferred)(why, waiting_on)   | A gate run the tick will not start: the machine is loaded, or the tick's time is spent.                                                                    |
+| [`GateDeferred`](#crowsnest.lander.GateDeferred)(why, waiting_on)   | A gate run the tick will not start: the machine is loaded or its disk full, or the tick's time is spent.                                                   |
 |----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | [`LanderError`](#crowsnest.lander.LanderError)                     | A forge or git call failed in a way the tick must not paper over.                                                                                          |
 | [`Unanswered`](#crowsnest.lander.Unanswered)                      | A forge call that got no answer about what it asked: the network, a timeout, the forge's own trouble (5xx), or this machine's credentials (401, 403, 429). |
@@ -238,8 +238,8 @@ How long a timed-out group has between SIGTERM and SIGKILL.
 
 Bases: [`Exception`](https://docs.python.org/3/builtins/exceptions.html#Exception)
 
-A gate run the tick will not start: the machine is loaded, or the tick’s time is
-spent. The tick ends `waiting` before anything lands, and the batch is gated again
+A gate run the tick will not start: the machine is loaded or its disk full, or the
+tick’s time is spent. The tick ends `waiting` before anything lands, and the batch is gated again
 on a later tick.
 
 ### *class* crowsnest.lander.GhForge(repo, run=<function \_run>)
