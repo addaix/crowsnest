@@ -2314,7 +2314,9 @@ def public_line(session: LiveSession, line: str) -> str:
 
     if not session.name or session.name == session.public_label:
         return line
-    return line.replace(f" -n {shlex.quote(session.label)}", "", 1)
+    # after the flag it follows: a folder of the line may hold the same words
+    flag = "--remote-control"
+    return line.replace(f"{flag} -n {shlex.quote(session.label)}", flag, 1)
 
 
 def _close_each(

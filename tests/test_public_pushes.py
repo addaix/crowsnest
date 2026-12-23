@@ -1,6 +1,7 @@
 """A push names no session by a title made from the conversation (#768)."""
 
 import dataclasses
+import importlib
 import json
 from datetime import datetime, timedelta, timezone
 
@@ -9,6 +10,10 @@ import pytest
 from crowsnest import guard, keep, pressure, resources, vanished
 from crowsnest.config import GuardSettings
 from crowsnest.registry import LiveSession
+
+spawn_module = importlib.import_module(
+    "crowsnest.spawn"
+)  # the package exports the function
 
 TITLE = "Rotate the bank key"
 SID = "0a1b2c3d-1111-4222-8333-444455556666"
@@ -46,6 +51,10 @@ def test_a_pushed_resume_line_gives_no_name_rather_than_another(source):
     else:
         assert said == line.replace(f" -n '{TITLE}'", "") and " -n " not in said
         assert said.endswith(f" --resume {s.session_id}")
+    folder = dataclasses.replace(s, name="sonnet", cwd="/w/a -n sonnet")
+    if s.name != s.public_label:
+        line = guard.public_line(folder, guard.resume_line(folder))
+        assert f"cd '{folder.cwd}'" in line and line.count(" -n ") == 1
     nameless = dataclasses.replace(s, name="")
     assert guard.public_line(nameless, "claude -n x") == "claude -n x"
 
@@ -163,7 +172,9 @@ def test_a_push_that_finds_no_public_name_says_the_id():
 
 def test_a_keepers_push_quotes_no_terminal(tmp_path):
     sent = []
-    how = f"it did not register; pane shows: > {TITLE} | Reading the vault export"
+    pane = f"> {TITLE}\nReading the vault export"
+    how = f"it did not register; {spawn_module.pane_state(pane)}"
+    assert TITLE in how
 
     def restart(*args, **kwargs):
         return {"result": "failed", "how": how}

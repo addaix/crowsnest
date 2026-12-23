@@ -395,11 +395,13 @@ def _one_line(text: str, limit: int = 200) -> str:
 def _for_push(error: str) -> str:
     """``error`` for a push: what a session's terminal shows stays on this machine (#768).
 
-    >>> _for_push("no registration; pane shows: > Rotate the bank key | ok")
-    'no registration; its terminal says more'
+    >>> _for_push("the session is showing pane shows: > Rotate the bank key | ok")
+    'the session is showing lines kept on this machine'
     """
-    said, quoted, _ = error.partition("pane shows: ")
-    return f"{said}its terminal says more" if quoted else error
+    from crowsnest.spawn import PANE_SHOWS
+
+    said, quoted, _ = error.partition(PANE_SHOWS)
+    return f"{said}lines kept on this machine" if quoted else error
 
 
 def switch(
