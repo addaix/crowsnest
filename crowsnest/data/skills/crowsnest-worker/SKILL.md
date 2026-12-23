@@ -47,7 +47,7 @@ A message crowsnest delivers opens with `From "<name>", through crowsnest's swit
 ## While you wait (CI, an agent, a merge)
 
 A turn woken only to find the wait still on (a CI poll, a loop tick, a `Monitor` re-arm, an
-agent not back yet) ends with no prose at all, one character at most. Report changes,
+agent not back yet) ends with no text at all, not even ".". Report changes,
 never heartbeats: speak when the thing finished, failed, or needs the user. Ten "still
 waiting on CI" lines are ten lines the lookout and your own later turns read for nothing.
 
