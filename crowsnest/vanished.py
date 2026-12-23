@@ -309,10 +309,8 @@ def _resume(row: Mapping) -> str:
 
 def _for_push(lost: Mapping, row: Mapping) -> dict:
     """An entry of ``lost`` as a push may say it (#768): a name that may be a title made
-    from the conversation is left out, of the resume line too. A row with no
-    ``name_source`` (saved before it was kept, or an older Claude Code's) says its name."""
-    if not row.get("name_source"):
-        return dict(lost)
+    from the conversation is left out, of the resume line too: also one of which nothing
+    says where it came from (an older Claude Code's)."""
     from crowsnest.guard import public_line
 
     try:
