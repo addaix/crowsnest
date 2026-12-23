@@ -261,7 +261,8 @@ page the owner opens reads the files the others left (<a class="reference intern
 <p><strong>What a snapshot holds</strong>: the sessions that need the owner, with their asks, and the
 unread or labelled answers, already sanitised and capped as the page shows them, with how
 many questions and unread answers each session has. Of the sessions that do not wait,
-only the ids those counts are under, and never a machine’s copy of another’s sessions:
+only their ids (the live ones’, and those the counts are under), and never a machine’s
+copy of another’s sessions:
 each machine speaks for its own. It says on this page only what that machine’s own page says,
 so its folder is as private as that page: readable by the owner alone.</p>
 <p><strong>A machine that went quiet stays in the inbox</strong>, with a line saying when it was last heard
@@ -450,7 +451,8 @@ on every session’s node, the ones of this machine too (<code class="docutils l
 two folders, while one repository checked out on both is one repository. A session
 this roster already has keeps its place here and gains its machine’s name. <code class="docutils literal notranslate"><span class="pre">found</span></code>
 and <code class="docutils literal notranslate"><span class="pre">machine_of</span></code> are what <a class="reference internal" href="#crowsnest.inboxes.spoken_for" title="crowsnest.inboxes.spoken_for"><code class="xref py py-func docutils literal notranslate"><span class="pre">spoken_for()</span></code></a> left: whoever may not speak for a
-session is out of it, and a session that is only a synced copy has its own machine.</p>
+session is out of it, and a session that is only a synced copy has its own machine,
+as has one that ran here once and now asks from another.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">theirs</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"machine"</span><span class="p">:</span> <span class="s2">"laptop"</span><span class="p">,</span> <span class="s2">"asks"</span><span class="p">:</span> <span class="p">[</span><span class="n">_ask</span><span class="p">({</span><span class="s2">"session_id"</span><span class="p">:</span> <span class="s2">"a1"</span><span class="p">,</span> <span class="s2">"label"</span><span class="p">:</span> <span class="s2">"p"</span><span class="p">,</span>
 </span><span data-line="2"><span class="gp">... </span>    <span class="s2">"cwd"</span><span class="p">:</span> <span class="s2">"/w/x"</span><span class="p">,</span> <span class="s2">"verdict"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"group"</span><span class="p">:</span> <span class="s2">"needs_you"</span><span class="p">,</span> <span class="s2">"reason"</span><span class="p">:</span> <span class="s2">"Go?"</span><span class="p">}})]}]</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">read</span> <span class="o">=</span> <span class="n">elements</span><span class="p">(</span><span class="n">theirs</span><span class="p">,</span> <span class="n">me</span><span class="o">=</span><span class="s2">"server"</span><span class="p">)</span>
@@ -589,8 +591,11 @@ stands: it may be newer. What the copy asks stands too when that snapshot lists 
 ask of the session: an ask too many is seen, one too few is not.</p></li>
 <li><p>Of several snapshots with one session (a machine that was renamed) the newest that
 is not late speaks, else the newest; one whose clock is ahead comes last. One that
-counts a session’s answers and lists no ask of it silences a late one’s ask, not
-that of another that is not late: the session may have moved there.</p></li>
+says a session is live there and asks nothing silences the ask of a late one made
+before it, never that of one that is not late: the session may have moved there.
+(One that does not say which are, as an older crowsnest’s, silences those whose
+answers it counts.) A session open on two machines at once, idle on the one, is
+silenced on the other once that one is late.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">items</span></code> says which session each item of this machine’s record is of, by item id: a
 snapshot that names one for another session, or one that another snapshot named
@@ -655,7 +660,7 @@ before it, has it taken out, since a label on the page is kept by item.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=2ad4dfcd"></script>
+      <script src="../_static/documentation_options.js?v=c2ce7c0f"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

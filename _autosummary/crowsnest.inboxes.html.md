@@ -22,7 +22,8 @@ inboxes = "/srv/crowsnest-inboxes"
 **What a snapshot holds**: the sessions that need the owner, with their asks, and the
 unread or labelled answers, already sanitised and capped as the page shows them, with how
 many questions and unread answers each session has. Of the sessions that do not wait,
-only the ids those counts are under, and never a machine’s copy of another’s sessions:
+only their ids (the live ones’, and those the counts are under), and never a machine’s
+copy of another’s sessions:
 each machine speaks for its own. It says on this page only what that machine’s own page says,
 so its folder is as private as that page: readable by the owner alone.
 
@@ -153,7 +154,8 @@ A folder and a machine are keyed by the machine’s name, so `/w/x` on two machi
 two folders, while one repository checked out on both is one repository. A session
 this roster already has keeps its place here and gains its machine’s name. `found`
 and `machine_of` are what [`spoken_for()`](#crowsnest.inboxes.spoken_for) left: whoever may not speak for a
-session is out of it, and a session that is only a synced copy has its own machine.
+session is out of it, and a session that is only a synced copy has its own machine,
+as has one that ran here once and now asks from another.
 
 ```pycon
 >>> theirs = [{"machine": "laptop", "asks": [_ask({"session_id": "a1", "label": "p",
@@ -272,8 +274,11 @@ One voice for each session, for what it asks and for its answers.
   ask of the session: an ask too many is seen, one too few is not.
 - Of several snapshots with one session (a machine that was renamed) the newest that
   is not late speaks, else the newest; one whose clock is ahead comes last. One that
-  counts a session’s answers and lists no ask of it silences a late one’s ask, not
-  that of another that is not late: the session may have moved there.
+  says a session is live there and asks nothing silences the ask of a late one made
+  before it, never that of one that is not late: the session may have moved there.
+  (One that does not say which are, as an older crowsnest’s, silences those whose
+  answers it counts.) A session open on two machines at once, idle on the one, is
+  silenced on the other once that one is late.
 
 `items` says which session each item of this machine’s record is of, by item id: a
 snapshot that names one for another session, or one that another snapshot named
