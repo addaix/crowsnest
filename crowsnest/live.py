@@ -112,7 +112,10 @@ def publishable(value, *, limit: int | None = None) -> str:
     >>> publishable('one   two three', limit=8)
     'one two…'
     """
-    return _clipped(_judged(value)[0], limit)
+    judged = _judged(value)
+    if not judged[1] and (read := _judged(_as_read(value)))[1]:
+        judged = read
+    return _clipped(judged[0], limit)
 
 
 #: Characters no one sees that Unicode does not call format characters.
@@ -129,34 +132,34 @@ _TERMINAL_CODE = re.compile(r"\x1b\[[0-9;?]{0,40}[A-Za-z]")
 
 
 def _is_unseen(char: str) -> bool:
-    if _CONTROLS.match(char):
-        return True
     return not char.isascii() and bool(
         unicodedata.category(char) == "Cf" or _UNSEEN.match(char)
     )
 
 
 def _without_unseen(value):
-    """``value`` without the characters that are never seen: control characters, Unicode's
-    format characters (``Cf``), the variation selectors and the fillers.
+    """``value`` without the characters that are never seen: Unicode's format characters
+    (``Cf``), the variation selectors and the fillers.
 
     >>> _without_unseen("pass\\u200bword"), _without_unseen(3)
     ('password', 3)
     """
-    if not isinstance(value, str) or (value.isascii() and not _CONTROLS.search(value)):
+    if not isinstance(value, str) or value.isascii():
         return value
     return "".join(c for c in value if not _is_unseen(c))
 
 
 def _as_read(value):
-    """``value`` as a person reads it: without a terminal's codes and what is never seen.
+    """``value`` as a person reads it: without a terminal's codes, control characters and
+    what is never seen. Judged beside the text as it is, never instead of it: a code may
+    cut a secret, and may be all that parts one from the word before it (#788).
 
     >>> _as_read("a\\x1b[1mb\\x07c"), _as_read(3)
     ('abc', 3)
     """
-    if isinstance(value, str) and "\x1b" in value:
-        value = _TERMINAL_CODE.sub("", value)
-    return _without_unseen(value)
+    if not isinstance(value, str):
+        return value
+    return _without_unseen(_CONTROLS.sub("", _TERMINAL_CODE.sub("", value)))
 
 
 def _judged(value) -> tuple[str, bool]:
@@ -164,7 +167,7 @@ def _judged(value) -> tuple[str, bool]:
     sanitiser, since a person can type its note. Characters nobody sees (a zero-width
     space in a key, a direction mark in its label) are judged as if they were not there,
     and shown as they are when nothing is withheld."""
-    seen = _as_read(value)
+    seen = _without_unseen(value)
     if seen != value and (judged := _judged(seen))[1]:
         return judged
     safe = _CutSafeSanitizer()
@@ -202,10 +205,10 @@ def withhold_blocks(text: str) -> str:
     """
     text = str(text or "")
     text = _KEY_BLOCK.sub(_BLOCK_NOTE, text)
-    seen = _without_unseen(text)
+    seen = _without_unseen(_CONTROLS.sub("", text))
     if seen != text and _KEY_BLOCK.search(seen):
         # found without what is never seen, and cut out of the text as it is
-        at = [i for i, c in enumerate(text) if not _is_unseen(c)]
+        at = [i for i, c in enumerate(text) if not (_CONTROLS.match(c) or _is_unseen(c))]
         for block in reversed(list(_KEY_BLOCK.finditer(seen))):
             start, end = at[block.start()], at[block.end() - 1] + 1
             text = text[:start] + _BLOCK_NOTE + text[end:]
@@ -413,7 +416,7 @@ class _LineJudge:
 
 #: What a line may open with before a part of a secret: a line number, a comment's or a
 #: diff's mark, a quote and the letters of a string's kind; and the marks one may close with.
-_STRING_KIND = r"(?:[fFrRbBuU]{1,2}(?=[\"']))?"
+_STRING_KIND = r"(?:[fFrRbBuU]{1,2}(?=[\"']\S))?"
 _OPENS = re.compile(
     rf"^(?:\d{{1,6}}[:|]\s*(?=\S))?(?:(?://+|--?|[%;]+|[+#>])\s*(?=\S))?{_STRING_KIND}[\"'`]*"
 )
@@ -693,14 +696,12 @@ def squeezed_note(text: str) -> str:
 #: How far past a clip a text is read for a secret that the clip would cut.
 _PAST_A_CLIP = 400
 
-#: A word that is no part of a token: letters alone, with a sentence's marks.
-_LETTERS_ALONE = re.compile(r"[(\"'`*]*[A-Za-z]+(?:['\u2019][a-z]+)?[)\"'`*.,;:!?]*\Z")
-
 
 def cut_short(text: str, limit: int) -> str:
     """``text``, one line, at most ``limit`` characters. A secret the clip would cut leaves
     a first part that no sanitiser knows any more, so where one stands at the clip or soon
-    after it, the last word goes, and the words before it that may be a part (#788).
+    after it, the clip ends before the word it begins at (#788). One that the clip leaves
+    whole stays, for the sanitiser to withhold.
 
     >>> cut_short("merge the first one, then the second", 20)
     'merge the first one\u2026'
@@ -710,11 +711,13 @@ def cut_short(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
     shown = text[: limit - 1].rstrip()
-    if squeezed_note(text[: limit + _PAST_A_CLIP]):
-        words = shown.split(" ")[:-1]
-        while words and not _LETTERS_ALONE.match(words[-1]):
-            words.pop()
-        shown = " ".join(words)
+    window = text[: limit + _PAST_A_CLIP]
+    if squeezed_note(window) and not squeezed_note(shown.rpartition(" ")[0]):
+        words = shown.split(" ")
+        keep = len(words) - 1
+        while keep and not squeezed_note(window[len(" ".join(words[:keep])) :].strip()):
+            keep -= 1
+        shown = " ".join(words[:keep])
     return shown + "\u2026"
 
 

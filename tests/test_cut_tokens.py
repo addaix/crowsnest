@@ -10,6 +10,7 @@ import pytest
 
 from crowsnest import courier, intents, report, triage
 from crowsnest.live import (
+    publishable,
     publishable_line,
     publishable_lines,
     squeezed_note,
@@ -140,3 +141,54 @@ def test_a_code_between_a_word_and_a_token_hides_neither_part(mark):
     assert not _parts_shown(publishable_line(f"use{mark}{A} {B}"))
     assert not _parts_shown(withhold_lines(f"use{mark}{TOKEN}"))
     assert squeezed_note(f"use{mark}{TOKEN}")
+
+
+@pytest.mark.parametrize("code", ["\x00", "\x08", "\x1b[0m"])
+@pytest.mark.parametrize("unseen", ["\u200b", "\xad"])
+def test_a_code_beside_a_character_nobody_sees(code, unseen):
+    hidden = f"use{code}{TOKEN[:20]}{unseen}{TOKEN[20:]}"
+    for page in (
+        publishable(hidden),
+        publishable_line(hidden),
+        publishable_lines(hidden, 900),
+        withhold_lines(hidden),
+    ):
+        assert "withheld" in page and TOKEN[20:] not in page and TOKEN[:20] not in page
+
+
+def test_a_code_after_a_label_hides_no_line_of_its_value():
+    parts = [A[:12], "4llv", B]
+    page = publishable_lines("to" + f"ken=\x08{parts[0]}\n{parts[1]}\n{parts[2]}", 900)
+    assert not any(part in page for part in parts)
+
+
+def test_a_last_part_made_of_the_letters_of_a_strings_kind():
+    page = publishable_line(f'- x={TOKEN[:12]}" + - {TOKEN[12:]}" + - U" +')
+    assert "withheld" in page and TOKEN[12:] not in page
+
+
+@pytest.mark.parametrize("clip", [_one_line, _clause])
+@pytest.mark.parametrize("room", range(0, 60, 4))
+def test_a_clip_in_a_token_with_a_part_of_letters_alone(clip, room):
+    parts = [TOKEN[:7], "HrpsgUUXorVklefUBaRbqr", "NlXOqWeR" + TOKEN[-6:]]
+    limit = clip("")[1]
+    before = ("word " * 60)[: limit - room].rstrip()
+    shown, _ = clip(f"{before} {' '.join(parts)} and more " + "word " * 10)
+    page = publishable_line(shown)
+    assert not any(part[:7] in page for part in parts)
+
+
+@pytest.mark.parametrize("clip", [_one_line, _clause])
+def test_a_clip_near_a_token_keeps_the_words_that_are_none_of_it(clip):
+    limit = clip("")[1]
+    for word in ("#712", "\u5408\u5e76"):
+        before = " ".join([word] * 100)[: limit - 30].rsplit(" ", 1)[0]
+        shown, _ = clip(f"{before} {A} {B} and more " + "word " * 10)
+        assert shown == before + "\u2026"
+
+
+@pytest.mark.parametrize("clip", [_one_line, _clause])
+def test_a_token_well_before_the_clip_changes_no_clip(clip):
+    limit = clip("")[1]
+    text = f"use {TOKEN} for it, " + "word " * 80
+    assert clip(text)[0] == text[: limit - 1].rstrip() + "\u2026"
