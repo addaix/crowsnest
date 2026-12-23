@@ -302,8 +302,9 @@ text how to answer.
 
 Pass `notify_when_idle: true` on the `SendMessage` (no message needed for a pure, free
 subscription) so you are told when this one dispatch finishes. It is one-shot and it
-expires; it is not a monitoring strategy. Your ongoing signal is `crowsnest watch --once`,
-run in the background and started again each time it fires.
+expires; it is not a monitoring strategy. Your ongoing signal is
+`crowsnest watch --once --kinds loud` (without `--kinds` where the config file's `[watch]`
+table sets its own), run in the background and started again each time it fires.
 
 Do not poll. Do not send "are you done?".
 
