@@ -560,7 +560,7 @@ _UNSAID = re.compile(
     r"|hasn't|didn't|pending|blocked|blocking|waiting|awaiting|until|still|once|being"
     r"|un(?:merged|landed|committed|pushed|reviewed|tested|finished|resolved)|draft|dirty"
     r"|wip|checkpoint(?:ed)?|in (?:progress|review|flight)|to ?do|todo|left|remains?"
-    r"|remaining|yet|but|except|open(?:ed)?|running|will|to be|after|partial(?:ly)?"
+    r"|remaining|yet|but|except|(?:re-?)?open(?:ed)?|running|will|to be|after|partial(?:ly)?"
     r"|partly|mostly|only|phase \d+|\d+ of \d+|\d+/\d+|next|needs?|needed|for now|later"
     r"|tbd|follow-?up|fail(?:s|ed|ing|ures?)?|red|abandon(?:ed)?|revert(?:ed)?|gave up"
     r"|manual|sign-?here|the (?:user|owner)|for (?:you|thor)"
@@ -596,6 +596,25 @@ _UNSAID = re.compile(
     r"|[ \t]+(?:the[ \t]+)?(?:pr|pull[ \t]+request)\b))\b"
 )
 
+#: Work the evidence says is set aside (#781): a stash entry it names, unless it says the
+#: entry is gone, a stash that holds something, or commits on no branch.
+_SET_ASIDE = re.compile(
+    r"(?i)\bstash@\{\d+\}(?![ \t]+(?:(?:is|was|has been)[ \t]+)?"
+    r"(?:dropped|popped|applied|cleared|gone|empty)\b)"
+    r"|\bin[ \t]+(?:a|the|my|its|one)[ \t]+stash\b"
+    r"|\bstash(?:es)?[ \t]+(?:holds?|has|have|keeps?|contains?|carr(?:y|ies))\b"
+    r"|\bon[ \t]+(?:a|the|its)[ \t]+detached[ \t]+head\b"
+)
+
+#: A "no" that is a clause of its own answers the token itself (#781): "done: actually
+#: no", "done — well, no, wait". One after a colon inside the evidence answers what the
+#: colon follows ("regressions: no"), and so does one after a question mark.
+_BARE_NO = re.compile(
+    r"(?i)(?:\A[\s:,;.\u2014\u2013-]*|[.;!\n\u2014\u2013][ \t]*)"
+    r"(?:(?:actually|well|hmm+|oh|sorry|wait|but|in fact|really|honestly)\b[ \t,]*){0,4}"
+    r"(?:no|nope|nah)(?=[ \t]*(?:[.,;!\n\u2014\u2013]|$))"
+)
+
 #: "No" or "nothing" in front of a word answers it: "no open PRs", "nothing pending",
 #: "nothing left". Removed before :data:`_UNSAID` reads the evidence. A bare ``not`` is
 #: never removed: "not blocking this session" still names something.
@@ -605,7 +624,7 @@ _ANSWERED = re.compile(
     r"(?:open|pending|left|remaining|blocking|blocked|waits?|waiting|failing|red|unmerged"
     r"|unlanded|uncommitted|unpushed|draft|wip|manual|follow-?ups?|needs?|todo"
     # the waits of #662 answered: "nothing stuck", "nothing scheduled", "no stash kept"
-    r"|stuck|parked|deferred|shelved|postponed|scheduled|kept)\b"
+    r"|stuck|parked|deferred|shelved|postponed|scheduled|kept|re-?opened)\b"
     # the tails stay on the line: "nothing pending\nto merge: #46" is a wait (#662)
     r"(?:[ \t]+(?:for|on)[ \t]+(?:the (?:user|owner)|you))?"
     r"(?:[ \t]+to[ \t]+(?:review|merge|land|deploy|do)\b)?"
@@ -663,7 +682,7 @@ _CLAUSE_ENDS = r"(?=[ \t]*(?:[.,;:)!—–…(]|[ \t]-[ \t]|$))"
 _ANSWERED_ALONE = re.compile(
     rf"(?im){_NEGATOR}[ \t]+{_NOTHING_LIST}[ \t]+(?:(?:is|are)[ \t]+)?"
     r"(?:left(?:[ \t]+behind)?|remain(?:s|ing)?|open|outstanding|pending|unmerged"
-    rf"|unlanded|uncommitted|unpushed|needed|required|kept|parked){_CLAUSE_ENDS}"
+    rf"|unlanded|uncommitted|unpushed|needed|required|kept|parked|re-?opened){_CLAUSE_ENDS}"
 )
 
 #: "Nothing owed to the owner", "no manual step for the user", "nothing needed from
@@ -778,6 +797,10 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
     'red'
     >>> _state_and_obstacle('done — failing; see #12')[1]
     'failing'
+    >>> _state_and_obstacle('done: no branch left; stash@{0} holds the fix')[1]
+    'stash@{0}'
+    >>> _state_and_obstacle('done: actually no')[1]
+    'actually no'
     """
     found = _STATE_TOKEN.match(text or "")
     if not found:
@@ -786,7 +809,12 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
     for answered in (_ANSWERED_LIST, _ANSWERED_ALONE, _ANSWERED_FOR, _ANSWERED):
         evidence = answered.sub(" ", evidence)
     evidence = _HANDED_OFF.sub(" ", evidence)
-    hit = _UNSAID.search(evidence) or _ONLY_PARTLY.search(evidence)
+    hit = (
+        _UNSAID.search(evidence)
+        or _ONLY_PARTLY.search(evidence)
+        or _SET_ASIDE.search(evidence)
+        or _BARE_NO.search(evidence)
+    )
     if hit:
         return found, hit.group(0).strip()
     going = _GOES_ON.search(evidence)

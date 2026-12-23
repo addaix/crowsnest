@@ -39,7 +39,7 @@ import json
 import os
 import re
 import threading
-from collections.abc import Callable, MutableMapping
+from collections.abc import Callable, Mapping, MutableMapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -582,6 +582,33 @@ def _timeout_s(value) -> float:
     return min(value, MONITOR_MAX_MS) / 1000
 
 
+def started_task(content) -> str:
+    """The id of the background task a tool result says it left running, else ``""``.
+
+    >>> started_task("Command running in background with ID: b1x. Output is in f")
+    'b1x'
+    """
+    found = _TASK_ID.search(_result_text(content))
+    return found.group(1) if found else ""
+
+
+def ended_tasks(record: Mapping) -> list[str]:
+    """The task and call ids that a record's ``<task-notification>`` says have ended: one
+    with a ``<status>`` that is not ``running`` (a monitor's events carry none; one notice
+    may name several). Only its ids are read, never a command's output."""
+    if record.get("type") not in _NOTICE_RECORDS:
+        return []
+    text = json.dumps(
+        [record.get("message"), record.get("attachment"), record.get("content")]
+    )
+    ended: list[str] = []
+    for notice in _NOTICE.finditer(text):
+        status = _NOTICE_STATUS.search(notice.group(1))
+        if status and status.group(1).strip() not in ("", "running"):
+            ended += [i for i in _NOTICE_IDS.findall(notice.group(1)) if i]
+    return ended
+
+
 def armed_tasks(
     path: str | Path,
     *,
@@ -672,16 +699,7 @@ def armed_tasks(
                     ):
                         found = None
                     task["task_id"] = found.group(1) if found else ""
-        if record.get("type") in _NOTICE_RECORDS:
-            text = json.dumps(
-                [record.get("message"), record.get("attachment"), record.get("content")]
-            )
-            if "<task-notification" not in text:
-                continue
-            for notice in _NOTICE.finditer(text):
-                status = _NOTICE_STATUS.search(notice.group(1))
-                if status and status.group(1).strip() not in ("", "running"):
-                    ended.update(i for i in _NOTICE_IDS.findall(notice.group(1)) if i)
+        ended.update(ended_tasks(record))
     return [
         {k: task[k] for k in ("tool", "description", "task_id", "at")}
         for call, task in launched.items()

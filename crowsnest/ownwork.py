@@ -30,6 +30,10 @@ Then, per checkout it touched (:func:`own_unlanded`):
   ``main`` it never pushed keep it;
 * **commits left on a default branch** checked out nowhere it touched count when no remote
   has them and one was made while a commit-making command of its own ran;
+* **commits no command names a holder of** count by the reflogs (:func:`_moves`, #781): on
+  a branch whose name a command computed or ``gh pr checkout`` chose, and on a detached
+  HEAD it has moved off, when made while a commit-making command of its own ran that
+  reached the worktree they were made in; a branch that is gone was let go;
 * a **gone worktree** counts only when the session worked there and its HEAD is not
   landed (pruning would lose the commits); any other is what ``git worktree prune`` drops;
 * an **operation in progress** (merge, rebase...) counts in any worktree it touched;
@@ -49,7 +53,10 @@ redirect writes only its target when the rest is a read or text and runs nothing
 it; any other writer keeps its whole scope. A command's window for unnamed changes ends
 at the next call (or its own result, when that came later: calls made side by side start
 together) and, unless it ran in the background or left a job running (a lone
-``&`` anywhere, ``nohup``, ...), never runs past :data:`LAST_WINDOW`. A stash log that
+``&`` anywhere, ``nohup``, ...), never runs past :data:`LAST_WINDOW`. The window of one
+that went on in the background ends when its notice says it ended (#781), however many
+calls came in between. What a text substitutes (``$(...)`` in an unquoted heredoc or a
+double-quoted body) runs, and is judged as a line of its own. A stash log that
 cannot be read keeps (reftable included), and so does a stash pushed after a ``cd`` or
 ``-C`` whose folder cannot be read.
 
@@ -86,15 +93,18 @@ import threading
 import unicodedata
 from collections.abc import (
     Callable,
+    Collection,
     Iterable,
     Iterator,
     Mapping,
     MutableMapping,
     Sequence,
 )
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
+
+from crowsnest.activity import ended_tasks, started_task
 
 __all__ = [
     "READ_ONLY_TOOLS",
@@ -902,22 +912,33 @@ def _held_lines(lines: Sequence[str]) -> list[tuple[int, str] | None]:
     >>> _held_lines(["cat <<E", "make", "E", 'gh x --body "a', 'make" && ls', "ls"])
     [None, (0, ''), (0, ''), None, (3, ' && ls'), None]
     """
-    out: list[tuple[int, str] | None] = []
-    ends: list[tuple[str, bool]] = []
+    return [held and held[:2] for held in _held_text(lines)]
+
+
+def _held_text(lines: Sequence[str]) -> list[tuple[int, str, str] | None]:
+    """:func:`_held_lines`, each with the part of the line the shell reads for
+    substitutions: a double-quoted text's, or a heredoc's whose end word is not quoted.
+
+    >>> _held_text(["cat <<E", "$(make)", "E", "cat <<'E'", "$(make)", "E"])[1::3]
+    [(0, '', '$(make)'), (3, '', '')]
+    """
+    out: list[tuple[int, str, str] | None] = []
+    ends: list[tuple[str, bool, bool]] = []
     opened, quote = 0, ""
     for k, line in enumerate(lines):
         if ends:
-            end, tabs = ends[0]
+            end, tabs, read = ends[0]
             if (line.lstrip("\t") if tabs else line) == end:
                 ends.pop(0)
-            out.append((opened, ""))
+                read = False
+            out.append((opened, "", line if read else ""))
             continue
         own, held = line, bool(quote)
         if held:
             shut = _quote_end(line, quote)
             own = "" if shut is None else line[shut:]
+            out.append((opened, own, line[:shut] if quote == '"' else ""))
             quote = quote if shut is None else ""
-            out.append((opened, own))
         else:
             out.append(None)
         if own:
@@ -925,6 +946,53 @@ def _held_lines(lines: Sequence[str]) -> list[tuple[int, str] | None]:
             quote = _open_quote(own)
             if (ends or quote) and not (held and _HELD_ON.match(own)):
                 opened = k
+    return out
+
+
+def _runs_in_text(texts: Sequence[str]) -> list[str]:
+    """Of each line of one text (:func:`_held_text`), what runs in it: what ``$(...)`` and
+    backquotes hold, which may go on over several lines. One behind a backslash is text,
+    and so is a sum.
+
+    >>> _runs_in_text(["a $(./gen.sh) b `x`", "\\\\`c\\\\` $((1+2))", "$(cd d", "make) e"])
+    ['./gen.sh;x', '', 'cd d', 'make']
+    """
+    out, depth, quote, ticks = [], 0, "", False
+    for text in texts:
+        ran: list[str] = []
+        i = 0
+        while i < len(text):
+            char = text[i]
+            inside = depth or ticks
+            if char == "\\" and quote != "'":
+                if inside:
+                    ran.append(text[i : i + 2])
+                i += 2
+                continue
+            if char == "`" and not depth:
+                ticks = not ticks
+                ran.append(";" if ran else "")
+            elif not inside and text.startswith("$((", i):
+                i += 3
+                continue
+            elif not inside and text.startswith("$(", i):
+                depth, quote = 1, ""
+                ran.append(";" if ran else "")
+                i += 2
+                continue
+            elif depth:
+                if quote:
+                    quote = "" if char == quote else quote
+                elif char in "'\"":
+                    quote = char
+                elif char in "()":
+                    depth += 1 if char == "(" else -1
+                if depth:
+                    ran.append(char)
+            elif ticks:
+                ran.append(char)
+            i += 1
+        out.append("".join(ran).strip(";"))
     return out
 
 
@@ -963,8 +1031,9 @@ def _open_quote(line: str) -> str:
     return quote
 
 
-def _heredoc_ends(line: str) -> Iterable[tuple[str, bool]]:
-    """Each heredoc ``line`` opens: the word that ends it, and whether tabs may precede."""
+def _heredoc_ends(line: str) -> Iterable[tuple[str, bool, bool]]:
+    """Each heredoc ``line`` opens: the word that ends it, whether tabs may precede it, and
+    whether the shell runs what its text substitutes (the word is not quoted)."""
     openers = list(_HEREDOC.finditer(line))
     quoted = list(_quoted_from_start(line)) if openers else []
     for opener in openers:
@@ -974,7 +1043,8 @@ def _heredoc_ends(line: str) -> Iterable[tuple[str, bool]]:
             continue  # `$((1<<20))` shifts a number
         if quoted[at] and not _RUNS_IN_QUOTES.fullmatch(line, max(paren - 1, 0), at):
             continue
-        yield opener.group(2), opener[0].startswith("<<-")
+        plain = not opener.group(1) and "\\" not in opener[0]
+        yield opener.group(2), opener[0].startswith("<<-"), plain
 
 
 def _leaves_a_command_open(line: str) -> bool:
@@ -1020,10 +1090,10 @@ def without_heredocs(text: str) -> str:
     "cat > n.md <<'E'\\nls"
     """
     kept: list[str] = []
-    ends: list[tuple[str, bool]] = []  # the bodies still to come, as the line opened them
+    ends: list[tuple] = []  # the bodies still to come, as the line opened them
     for line in text.splitlines():
         if ends:
-            end, tabs = ends[0]
+            end, tabs, _ = ends[0]
             if (line.lstrip("\t") if tabs else line) == end:
                 ends.pop(0)
             continue
@@ -1134,6 +1204,20 @@ class Command:
         return out
 
     @functools.cached_property
+    def _run_in_text(self) -> list[str]:
+        """What runs of each line that is held as text (:attr:`_held`): what an unquoted
+        heredoc or a double-quoted text substitutes there; else ``""``."""
+        texts: dict[int, dict[int, str]] = {}  # the line that opened it -> its lines
+        for k, (text, held) in enumerate(zip(_held_text(self.lines), self._held)):
+            if held:
+                texts.setdefault(text[0], {})[k] = text[2]
+        out = [""] * len(self._held)
+        for of in texts.values():
+            for k, runs in zip(of, _runs_in_text(list(of.values()))):
+                out[k] = runs
+        return out
+
+    @functools.cached_property
     def line_heres(self) -> list[tuple[str, str, str, str]]:
         """:attr:`line_cwds`, and each line once more for every other folder a part of it
         may run in after a ``cd`` of its own or on an earlier line (:meth:`part_cwds`):
@@ -1149,9 +1233,10 @@ class Command:
             out.append((line, here, joined, runs))
             others = [h for h in moved.get(k, ()) if h != here]
             out += [(line, h, h, runs) for h in others]
-            if after := self._after_quote[k]:  # as if it began in the quote, too
-                out.append((line, here, joined, after))
-                out += [(line, h, h, after) for h in others]
+            # as if it began in the quote, too; and what its text substitutes
+            for also in filter(None, (self._after_quote[k], self._run_in_text[k])):
+                out.append((line, here, joined, also))
+                out += [(line, h, h, also) for h in others]
         return out
 
     def _part_cwds(self, split: Callable[[str], list[str]]):
@@ -1264,6 +1349,15 @@ class Command:
         if key not in self.resolved:
             self.resolved[key] = _resolve(*key)
         return self.resolved[key]
+
+    @functools.cached_property
+    def moves_unseen(self) -> bool:
+        """Does it move to a folder, or point git at one, that cannot be read here?"""
+        return any(
+            self._resolve(word.strip("'\""), here) is None
+            for line, here, _ in self.line_cwds
+            for word in _MOVES_TO.findall(line)
+        )
 
     def reaches(self, root: str) -> bool:
         """Did it run in ``root``, or name a path in it?"""
@@ -1540,8 +1634,7 @@ class OwnWork:
     @functools.cached_property
     def _committed(self) -> frozenset[str]:
         """:attr:`_reached`, of its commit-making commands alone."""
-        making = [c for c in self.commands if _COMMITS.search(c.text)]
-        return frozenset().union(*({c.cwd, *c.paths()} for c in making))
+        return frozenset().union(*({c.cwd, *c.paths()} for c in self._making))
 
     def ran_in(self, worktree: str) -> bool:
         """Did the session run in, edit in, or name this worktree?"""
@@ -1557,16 +1650,29 @@ class OwnWork:
         wt = os.path.realpath(worktree)
         return any(_under(p, wt) for p in self._committed)
 
+    def made_commit(self, at: float, *, place: str, roots: Sequence[str]) -> bool:
+        """Was a commit of time ``at`` made by a commit-making command of its own, while it
+        ran? ``place`` is the worktree it was made in (``""``: gone since, or unknown): the
+        command must have run in it or named a path there, or moved to a folder that cannot
+        be read (``cd "$W"``); with no place, the same of one of ``roots``."""
+        return any(
+            c.ran_as((at,))
+            and (
+                c.moves_unseen or any(c.reaches(r) for r in ([place] if place else roots))
+            )
+            for c in self._making
+        )
+
+    @functools.cached_property
+    def _making(self) -> tuple[Command, ...]:
+        return tuple(c for c in self.commands if _COMMITS.search(c.text))
+
     def commit_on(self, repo: Path, branch: str, *, roots: Iterable[str], run) -> str:
         """The newest commit of the local ``branch`` that no remote holds and that was made
         while a commit-making command of its own, one that ran in or named a path in one
         of ``roots``, was running; ``""`` for none. A shared checkout's ``main`` keeps
         other sessions' commits too."""
-        making = [
-            c
-            for c in self.commands
-            if _COMMITS.search(c.text) and any(c.reaches(r) for r in roots)
-        ]
+        making = [c for c in self._making if any(c.reaches(r) for r in roots)]
         if not making:
             return ""
         log = run.ask(
@@ -1680,7 +1786,10 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
     names: list[str] = []
     home = ""
     resolved: dict = {}  # one word is resolved once, for every command that holds it
-    called: dict[str, int] = {}  # tool call id -> its place in ``commands``
+    called: dict[
+        str, int
+    ] = {}  # tool call id, or its task's -> its place in ``commands``
+    notices: list[tuple[str, float]] = []  # a task or call that ended, and when
     ended: dict[int, float] = {}  # that place -> when its result came back
     for i, file in enumerate(transcripts):
         first = len(commands)
@@ -1692,7 +1801,8 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
             continue
         with f:
             for line in f:
-                if '"tool_use"' not in line and '"cwd"' not in line:
+                noticed = "<task-notification" in line
+                if not noticed and '"tool_use"' not in line and '"cwd"' not in line:
                     continue
                 try:
                     record = json.loads(line)
@@ -1700,6 +1810,9 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                     continue
                 if not isinstance(record, dict):
                     continue
+                if noticed:
+                    when = _stamp(record.get("timestamp"))
+                    notices += [(task, when) for task in ended_tasks(record)]
                 cwd = record.get("cwd") if isinstance(record.get("cwd"), str) else ""
                 if cwd:
                     cwd = os.path.realpath(cwd)
@@ -1711,10 +1824,16 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                 for c in content if isinstance(content, list) else ():
                     if not isinstance(c, dict):
                         continue
-                    if c.get("type") == "tool_result":  # its time, never what it says
+                    if c.get("type") == "tool_result":
+                        # its time, and the id of the task it left running; never else
+                        # what it says
                         place = called.get(str(c.get("tool_use_id") or ""))
                         if place is not None and place not in ended:
                             ended[place] = _stamp(record.get("timestamp"))
+                            if commands[place].background and (
+                                task := started_task(c.get("content"))
+                            ):
+                                called.setdefault(task, place)
                         continue
                     if c.get("type") != "tool_use":
                         continue
@@ -1782,6 +1901,15 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                 background=cmd.background,
                 ended=done,
                 resolved=resolved,
+            )
+    for task, when in notices:
+        # what went on in the background may have written until its end was told, however
+        # many calls came in between (#781)
+        place = called.get(task)
+        if place is not None and when > commands[place].ended:
+            cmd = commands[place]
+            commands[place] = replace(
+                cmd, until=max(cmd.until, when), background=True, ended=when
             )
     return OwnWork(
         frozenset(written),
@@ -2372,6 +2500,122 @@ def _worktree_entries(text: str) -> list[tuple[str, str, str, bool]]:
     return out
 
 
+#: What the reflog says of an entry that made a commit; a fast-forward made none.
+_MADE = re.compile(
+    r"(?:commit|cherry-pick|am|revert|merge|rebase|pull)\b(?!.*Fast-forward)"
+)
+#: ... and of one where HEAD left a commit no branch held.
+_LEFT_DETACHED = re.compile(r"checkout: moving from [0-9a-f]{40,64} to ")
+
+
+@dataclass(frozen=True)
+class _Moves:
+    """What the reflogs of a repository say, newest first (:func:`_moves`)."""
+
+    #: ``branch -> [(when, commit)]`` of the commits made on it.
+    made: Mapping[str, Sequence[tuple[float, str]]]
+    #: ``commit -> worktrees`` it was made in, of those still there.
+    places: Mapping[str, frozenset[str]]
+    #: ``(worktree, commit left, [(when, commit)] made there on a detached HEAD)``.
+    left: Sequence[tuple[str, str, Sequence[tuple[float, str]]]]
+
+
+def _moves(run: _Run, repo: Path) -> _Moves:
+    """The commits each branch and each worktree's HEAD got, from the reflogs (#781): a
+    commit on a branch whose name a command computed, or that ``gh pr checkout`` chose, is
+    named by no command, and one on a detached HEAD by no branch. Read once per run."""
+    key = ("moves", str(repo))
+    if key in run.memo:
+        return run.memo[key]
+    text = run.ask(
+        ["log", "-g", "--all", "--date=unix", "--format=%H%x09%gD%x09%gs"], cwd=repo
+    )
+    logs: dict[str, list[tuple[float, str, str]]] = {}
+    for line in text.splitlines():
+        commit, _, rest = line.partition("\t")
+        ref, _, said = rest.partition("\t")
+        ref, _, when = ref.rpartition("@{")
+        if ref and when.rstrip("}").isdigit():
+            logs.setdefault(ref, []).append((float(when.rstrip("}")), commit, said))
+    made: dict[str, list[tuple[float, str]]] = {}
+    places: dict[str, set[str]] = {}
+    left = []
+    for ref, entries in logs.items():
+        if ref.startswith("refs/heads/"):
+            made[ref.removeprefix("refs/heads/")] = [
+                (when, commit) for when, commit, said in entries if _MADE.match(said)
+            ]
+            continue
+        if ref != "HEAD" and not re.fullmatch(r"worktrees/[^/]+/HEAD", ref):
+            continue
+        place = _worktree_of(repo, ref)
+        away, here = "", []  # the commit HEAD left, and what was made before it did
+        for k, (when, commit, said) in enumerate(entries):
+            if _MADE.match(said):
+                places.setdefault(commit, set()).add(place)
+                if away:
+                    here.append((when, commit))
+            if said.startswith("checkout: moving from "):
+                if away and here:
+                    left.append((place, away, here))
+                away, here = "", []
+                if _LEFT_DETACHED.match(said) and k + 1 < len(entries):
+                    away = entries[k + 1][1]
+        if away and here:
+            left.append((place, away, here))
+    found = _Moves(made, {c: frozenset(p) for c, p in places.items()}, left)
+    run.memo[key] = found
+    return found
+
+
+def _worktree_of(repo: Path, ref: str) -> str:
+    """The worktree whose HEAD ``ref`` is, as a real path; ``""`` when it cannot be read."""
+    if ref == "HEAD":
+        return os.path.realpath(repo.parent) if repo.name == ".git" else ""
+    try:
+        said = (repo / ref).with_name("gitdir").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+    return os.path.realpath(os.path.dirname(said)) if said else ""
+
+
+def _unnamed_commits(
+    run: _Run, work: OwnWork, repo: Path, *, branches: Collection[str], roots, name: str
+) -> Iterator[str]:
+    """Why commits the session made are not landed, where no command names what holds them
+    (:func:`_moves`): on one of ``branches`` (those no command named), or left behind on a
+    detached HEAD, where a branch that holds them now, or a pull request pushed from there,
+    may land them."""
+    if not work._making:
+        return
+    moves = _moves(run, repo)
+
+    def its(when: float, commit: str) -> bool:
+        at = moves.places.get(commit) or ("",)
+        return any(work.made_commit(when, place=p, roots=roots) for p in at)
+
+    for branch in sorted(branches):
+        if any(its(*made) for made in moves.made.get(branch, ())) and (
+            run.standing(repo, f"refs/heads/{branch}", branch) is None
+        ):
+            yield f"commits it made on branch {branch} of {name} are not landed"
+    for place, commit, made in moves.left:
+        if not any(its(*one) for one in made):
+            continue
+        holding = run.ask(
+            ["for-each-ref", "--format=%(refname:short)", f"--contains={commit}",
+             "refs/heads"], cwd=repo,
+        ).split()  # fmt: skip
+        if (
+            run.standing(repo, commit, "") is None
+            and all(run.standing(repo, f"refs/heads/{b}", b) is None for b in holding)
+            and all(run.standing(repo, commit, b) is None for b in work.branches_made)
+        ):
+            yield (
+                f"commits it made on a detached HEAD in {place or name} are not landed"
+            )
+
+
 def _stash_since(git_dir: Path, since: float) -> bool:
     """Is an entry made at or after ``since`` still in the stash list (#663)? The stash's
     reflog (``logs/refs/stash``) holds one line per entry still there (``pop`` and
@@ -2503,6 +2747,15 @@ def own_unlanded(
                 continue
             if run.standing(repo, f"refs/heads/{branch}", branch) is None:
                 reasons.append(f"its branch {branch} of {name} is not landed")
+        unnamed = {
+            b
+            for b in refs.split()
+            if b not in defaults and b not in here and not work.names_branch(b)
+        }
+        reached = [*sorted(worked), *(os.path.realpath(p) for p, *_ in entries)]
+        reasons += _unnamed_commits(
+            run, work, repo, branches=unnamed, roots=reached, name=name
+        )
         for branch in sorted(defaults & set(refs.split())):
             # commits it made on `main` and left there when it moved to another branch
             if branch in here:
