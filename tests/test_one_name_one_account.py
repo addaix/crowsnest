@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 from fixtures import registry_record, write_registry
@@ -12,6 +13,7 @@ from test_keep import T0, Fake
 
 from crowsnest import guard, keep, tools
 from crowsnest.__main__ import keep as cli_keep
+from crowsnest.__main__ import revive as cli_revive
 
 WHY = "lookout is running in the account 'b', and a machine runs one session of a name: nothing was started."
 
@@ -55,8 +57,11 @@ def test_revive_of_one_account_does_not_take_anothers_for_it(homes, tmp_path):
         assert tools.revive("lookout", home=home, **ask)["action"] == "alive"
 
 
-def test_revive_finds_its_own_beside_another_name(homes, tmp_path):
-    config = homes(a="lookout", b="other")
+@pytest.mark.parametrize("other", ["other", "lookout"])
+def test_revive_finds_its_own_beside_anothers(homes, tmp_path, other):
+    config = homes(a="lookout", b=other)
+    here, elsewhere = guard.running_as("lookout", home="a", config=config)
+    assert here.pid == os.getppid() and elsewhere is None
     out = tools.revive(
         "lookout", home="a", cwd=str(tmp_path), config=config, spawner=_never
     )
@@ -80,8 +85,36 @@ def test_keep_of_one_account_starts_nothing_beside_anothers(homes, tmp_path):
     assert tools.keep("lookout", home="b", **ask)["action"] == "alive"
 
 
+def test_a_dead_record_with_the_others_pid_is_not_its_own(homes, tmp_path, monkeypatch):
+    from crowsnest import vanished
+
+    config = homes(b="lookout")
+    dead = registry_record(os.getpid(), "dead", cwd=str(tmp_path), name="lookout")
+    write_registry(tmp_path / "a", {**dead, "procStart": "long ago"})
+    monkeypatch.setattr(vanished, "pid_reused", lambda pid, start: start == "long ago")
+    here, elsewhere = guard.running_as("lookout", home="a", config=config)
+    assert here is None and elsewhere.home == "b"
+
+
+def test_a_callers_own_look_is_the_only_one(homes, tmp_path):
+    out = tools.keep(
+        "lookout",
+        home="a",
+        cwd=str(tmp_path),
+        config=homes(b="lookout"),
+        live=lambda name: None,
+        restart=lambda name: {"action": "resumed", "pid": 42},
+        set_aside=lambda name: "",
+    )
+    assert out["action"] == "restarted"
+
+
 def test_the_command_says_which_account(homes, tmp_path, monkeypatch):
     homes(b="lookout")
+    assert (
+        cli_revive("lookout", cwd=str(tmp_path), home="a")
+        == f"lookout: not started. {WHY}"
+    )
     monkeypatch.setattr(guard, "notify", lambda *a, **k: True)
     said = cli_keep("lookout", cwd=str(tmp_path), home="a", quiet=True)
     assert said == f"lookout: not started. {WHY}"
@@ -120,6 +153,63 @@ def test_the_two_accounts_keepers_do_not_set_each_other_off():
     assert keep.down(f.store) == []
 
 
+def test_two_keepers_of_a_session_that_dies_each_time_still_back_off():
+    """Up for 45 seconds after each start, in whichever account started it."""
+    a, up = Two(), {"where": "", "till": T0}
+
+    def tick(me, at):
+        def restart(name):
+            a.restarts += 1
+            up.update(where=me, till=at + timedelta(seconds=45))
+            return {"action": "resumed", "pid": 42, "session_url": "u"}
+
+        where = up["where"] if at < up["till"] else ""
+        running = SimpleNamespace(pid=42, session_url="u")
+        return keep.tick(
+            "cn-mac",
+            live=lambda n: running if where == me else None,
+            elsewhere=lambda n: "it runs there" if where and where != me else "",
+            restart=restart,
+            notify=lambda title, body: a.pushes.append(title),
+            store=a.store,
+            now=at,
+        )
+
+    for m in range(180):
+        tick("a", T0 + timedelta(minutes=m))
+        tick("b", T0 + timedelta(minutes=m, seconds=30))
+    assert a.restarts == keep.DFLT_GIVE_UP_AFTER
+    assert a.store["cn-mac"]["state"] == "gave_up"
+    assert {"cn-mac is down", "cn-mac is down: stopped trying"} <= set(a.pushes)
+
+
+def test_a_keeper_that_looks_each_hour_says_it_once():
+    f = Two()
+    for h in range(24):
+        f.tick(T0 + timedelta(hours=h))
+    f.tick(T0 + timedelta(hours=35))  # and after a night asleep
+    assert len(f.pushes) == 1
+    f.tick(T0 + timedelta(hours=80))
+    assert len(f.pushes) == 2
+
+
+def test_another_account_and_a_clock_set_back_are_news():
+    f = Two()
+    f.tick(T0)
+    assert f.tick(T0 - timedelta(hours=9))["news"]  # not silent until it catches up
+    assert not f.tick(T0 - timedelta(hours=8, minutes=59))["news"]
+    out = keep.tick(
+        "cn-mac",
+        live=lambda n: None,
+        restart=_never,
+        notify=lambda title, body: f.pushes.append(body),
+        elsewhere=lambda n: "it runs in 'c'",
+        store=f.store,
+        now=T0 - timedelta(hours=8, minutes=58),
+    )
+    assert out["news"] and f.pushes[-1].startswith("it runs in 'c'")
+
+
 def test_an_outage_ends_when_the_name_runs_elsewhere():
     f = Two(works=False)
     f.away = False
@@ -135,7 +225,7 @@ def test_an_outage_ends_when_the_name_runs_elsewhere():
 
 def test_a_push_that_failed_is_tried_again():
     store, sent = {}, []
-    for m, works in enumerate((False, True, True)):
+    for m, works in enumerate((False, True, True, True)):
         keep.tick(
             "cn-mac",
             live=lambda n: None,
@@ -146,6 +236,21 @@ def test_a_push_that_failed_is_tried_again():
             now=T0 + timedelta(minutes=m),
         )
     assert sent == [False, True]
+
+
+def test_a_push_that_keeps_failing_is_tried_less_and_less_often():
+    store, sent = {}, []
+    for m in range(180):
+        keep.tick(
+            "cn-mac",
+            live=lambda n: None,
+            restart=_never,
+            notify=lambda t, b: bool(sent.append(t)),
+            elsewhere=lambda n: "it runs in 'b'",
+            store=store,
+            now=T0 + timedelta(minutes=m),
+        )
+    assert 5 < len(sent) < 15
 
 
 def test_one_that_registered_there_since_the_look_is_no_try():

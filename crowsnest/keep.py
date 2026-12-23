@@ -39,7 +39,7 @@ resuming beside a live one would put two processes on one conversation.
 Its state is one JSON document per name (``data_dir()/keep/NAME.json``, :func:`dflt_store`):
 ``state`` is ``up``, ``restarting``, ``gave_up`` or ``off``, with ``down_since``,
 ``tries``, ``next_try``, ``last_try``, ``last_error``, ``no_login`` (why nothing is
-started), ``elsewhere`` (the name was seen in another account: ``why``, ``at``, ``told``)
+started), ``elsewhere`` (the name was seen in another account: ``why``, ``at``, ``said``, ``told``)
 and ``warning``. The page reads it (:func:`down`)
 and says plainly when a kept session is not running. **The document is stored data**:
 add a field only as optional.
@@ -96,6 +96,9 @@ CANNOT_AFTER_S = 60 * 60.0
 
 #: How often the same news is worth another line in a scheduler's log.
 SAY_EVERY_S = 60 * 60.0
+
+#: How long the name must not have been seen in another account before that is pushed again.
+TELL_AGAIN_S = 24 * 60 * 60.0
 
 #: What a tick does that is no news: all is well, or it is as the last line said.
 QUIET = ("alive", "off", "waiting")
@@ -237,25 +240,50 @@ def tick(
         store[name] = doc
         return {**doc, "action": action, "news": news}
 
+    def wait(tries: int) -> str:
+        return _iso(
+            now + timedelta(seconds=wait_after(tries, first=first_wait, most=max_wait))
+        )
+
+    def push(title: str, body: str) -> bool:
+        """Whether the person is told now. One that failed is tried again, less and less
+        often: it may have reached them all the same."""
+        due = _at(doc.get("next_push")) if doc.get("unsent_title") == title else None
+        if due is not None and now < due <= now + timedelta(seconds=max_wait):
+            return False
+        if notify(title, body) is not False:
+            for key in UNSENT:
+                doc.pop(key, None)
+            return True
+        again = doc.get("unsent_title") == title
+        doc["unsent"] = int(doc.get("unsent") or 0) * again + 1
+        doc["unsent_title"] = title
+        doc["next_push"] = wait(doc["unsent"])
+        return False
+
     def away(why: str) -> dict:
-        """The name runs in another account. Two keepers of one name share this document,
-        so this leaves nothing of an outage in it, and keeps its own time: the other's
+        """The name runs in another account. Two keepers of one name share this document:
+        an outage is forgotten only as ``alive`` forgets one, else each would wipe the
+        other's backoff, and what was said has times of its own, since the other's
         ``alive`` each minute must not make this news, or a push, each minute."""
-        for key in OUTAGE:
-            doc.pop(key, None)
+        last = _at(doc.get("last_try"))
+        if last is None or (now - last).total_seconds() >= stable_after:
+            for key in OUTAGE:
+                if key not in UNSENT:
+                    doc.pop(key, None)
         doc["state"] = "up"
         was = doc.get("elsewhere") if isinstance(doc.get("elsewhere"), dict) else {}
 
-        def lately(key: str) -> bool:
+        def within(key: str, seconds: float) -> bool:
             at = _at(was.get(key))
-            return at is not None and 0 <= (now - at).total_seconds() < SAY_EVERY_S
+            return at is not None and 0 <= (now - at).total_seconds() < seconds
 
-        same = was.get("why") == why and lately("at")
-        news = not (same and lately("said"))
-        told = same and was.get("told") is True
-        if not told:
-            body = f"{why} It is started here once that one has ended."
-            told = notify(f"{name} runs in another account", body) is not False
+        same = was.get("why") == why and within("at", TELL_AGAIN_S)
+        news = not (same and within("said", SAY_EVERY_S))
+        told = (same and was.get("told") is True) or push(
+            f"{name} runs in another account",
+            f"{why} It is started here once that one has ended.",
+        )
         said = stamp if news else was["said"]
         doc["elsewhere"] = {"why": why, "at": stamp, "said": said, "told": told}
         store[name] = doc
@@ -293,27 +321,6 @@ def tick(
         return away(why)
     if not doc.get("down_since"):
         doc.update(down_since=stamp, tries=0)
-
-    def wait(tries: int) -> str:
-        return _iso(
-            now + timedelta(seconds=wait_after(tries, first=first_wait, most=max_wait))
-        )
-
-    def push(title: str, body: str) -> bool:
-        """Whether the person is told now. One that failed is tried again, less and less
-        often: it may have reached them all the same."""
-        due = _at(doc.get("next_push")) if doc.get("unsent_title") == title else None
-        if due is not None and now < due <= now + timedelta(seconds=max_wait):
-            return False
-        if notify(title, body) is not False:
-            for key in UNSENT:
-                doc.pop(key, None)
-            return True
-        again = doc.get("unsent_title") == title
-        doc["unsent"] = int(doc.get("unsent") or 0) * again + 1
-        doc["unsent_title"] = title
-        doc["next_push"] = wait(doc["unsent"])
-        return False
 
     def give_up(error: str) -> dict:
         doc["state"] = "gave_up"

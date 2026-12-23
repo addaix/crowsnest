@@ -4066,6 +4066,8 @@ def revive(
         confirm=confirm,
         trust=trust,
     )
+    if r["action"] == "elsewhere":
+        return f"{r['name']}: not started. {r['how']}"
     link = (
         tools.session_link(r["session_url"], home=r.get("home") or home)
         or "no Remote Control link"

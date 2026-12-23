@@ -416,20 +416,32 @@ def _local_sessions(
     verb that reports on, or closes, the sessions of that home alone. The memory gate and
     the OOM pass leave it off: a machine's memory is shared by every account on it.
     """
+    found = _by_home(home=home, config=config, is_alive=is_alive, only_home=only_home)
+    return [s for _, s in found]
+
+
+def _by_home(
+    *,
+    home: str | Path | None,
+    config: str | Path | None,
+    is_alive: Callable[[int], bool],
+    only_home: bool = False,
+) -> list[tuple[Path, LiveSession]]:
+    """:func:`_local_sessions`, each with the home it was read from; that one's first."""
     from crowsnest.vanished import pid_reused
 
-    seen: dict[int, LiveSession] = {}
+    seen: dict[int, tuple[Path, LiveSession]] = {}
     names = _home_names(config)
     for root in _local_roots(home=home, config=config, only_home=only_home):
         # each session names its home, so a list read across homes can say whose it is
         # (#613): the `[[homes]]` name, else the roster's name for an unnamed home
         name = names.get(root) or DFLT_HOME_NAME
         for s in live_sessions(home=root, is_alive=is_alive, home_name=name):
-            held = seen.setdefault(s.pid, s)
+            held = seen.setdefault(s.pid, (root, s))[1]
             # one pid, two homes: a dead session's record must not hide the live one
             # that has its pid now (#687)
             if held is not s and _stale(held, pid_reused) and not _stale(s, pid_reused):
-                seen[s.pid] = s
+                seen[s.pid] = (root, s)
     return list(seen.values())
 
 
@@ -441,18 +453,15 @@ def running_as(
     refuses a second, #788), so whoever keeps ``home``'s must not take the other for it.
     Without ``home`` every account is here."""
     named = [
-        s
-        for s in _local_sessions(home=home, config=config, is_alive=claude_alive)
+        (root, s)
+        for root, s in _by_home(home=home, config=config, is_alive=claude_alive)
         if s.name == name
     ]
-    if not named or home is None or home == "":
-        return next(iter(named), None), None
-    mine = _local_sessions(
-        home=home, config=config, is_alive=claude_alive, only_home=True
-    )
-    pids = {s.pid for s in mine if s.name == name}
-    here = next((s for s in named if s.pid in pids), None)
-    return here, None if here else named[0]
+    if home is None or home == "":
+        return (named[0][1] if named else None), None
+    own = _local_roots(home=home, config=config, only_home=True)[0]
+    here = next((s for root, s in named if root == own), None)
+    return here, None if here or not named else named[0][1]
 
 
 def _stale(session: LiveSession, reused: Callable[[int, str], bool]) -> bool:
