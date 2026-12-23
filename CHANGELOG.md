@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.459] - 2026-12-23
+
+- One inbox across machines: a late machine's ask is not hidden by a file that does not speak for it ([#805](https://github.com/addaix/crowsnest/pull/805))
+
 ## [0.0.458] - 2026-12-23
 
 - A reload in the Inbox keeps the map's filter ([#804](https://github.com/addaix/crowsnest/pull/804))
