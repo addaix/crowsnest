@@ -694,7 +694,7 @@ def squeezed_note(text: str) -> str:
 _PAST_A_CLIP = 400
 
 #: A word that is no part of a token: letters alone, with a sentence's marks.
-_PLAIN_WORD = re.compile(r"[(\"'`*]*[A-Za-z]+(?:['\u2019][a-z]+)?[)\"'`*.,;:!?]*\Z")
+_LETTERS_ALONE = re.compile(r"[(\"'`*]*[A-Za-z]+(?:['\u2019][a-z]+)?[)\"'`*.,;:!?]*\Z")
 
 
 def cut_short(text: str, limit: int) -> str:
@@ -712,7 +712,7 @@ def cut_short(text: str, limit: int) -> str:
     shown = text[: limit - 1].rstrip()
     if squeezed_note(text[: limit + _PAST_A_CLIP]):
         words = shown.split(" ")[:-1]
-        while words and not _PLAIN_WORD.match(words[-1]):
+        while words and not _LETTERS_ALONE.match(words[-1]):
             words.pop()
         shown = " ".join(words)
     return shown + "\u2026"
