@@ -4005,7 +4005,8 @@ def revive(
 ) -> str:
     """Make sure a session named NAME runs: resume the last one under that name, else start one.
 
-    For a watchdog restarting a lookout. A live session of that name is left alone.
+    For a watchdog restarting a lookout. A live session of that name is left alone (with
+    `--home`, one of that account: another account's is not it).
     Otherwise the last session that had the name is resumed (when its transcript changed
     within `--resume-within-hours`), which keeps its Remote Control link, so a phone
     still open on it reconnects; it is sent `--resume-prompt`. With nothing to resume, a
@@ -4188,7 +4189,9 @@ def keep(
 
     For a scheduler, every minute or few (`whenthen add`, cron). Cheap when all is well:
     a registry read, no model. NAME is running when a live session has the name and its
-    pid is a running claude, never because a tmux pane of that name exists.
+    pid is a running claude, never because a tmux pane of that name exists. With `--home`,
+    only a session of that account counts: another account's session of the same name is
+    not NAME, and each account's keeper counts its own tries.
 
     Not running: `revive` brings it back (the last session of that name resumed, which
     keeps its Remote Control link; else a fresh one in `--cwd` with `--prompt` or

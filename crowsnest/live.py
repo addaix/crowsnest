@@ -121,22 +121,42 @@ _UNSEEN = re.compile(
 )
 
 
+#: Control characters, but for the white space among them.
+_CONTROLS = re.compile(r"[\x00-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]")
+
+#: A terminal's colour or cursor code.
+_TERMINAL_CODE = re.compile(r"\x1b\[[0-9;?]{0,40}[A-Za-z]")
+
+
 def _is_unseen(char: str) -> bool:
+    if _CONTROLS.match(char):
+        return True
     return not char.isascii() and bool(
         unicodedata.category(char) == "Cf" or _UNSEEN.match(char)
     )
 
 
 def _without_unseen(value):
-    """``value`` without the characters that are never seen: Unicode's format characters
-    (``Cf``), the variation selectors and the fillers.
+    """``value`` without the characters that are never seen: control characters, Unicode's
+    format characters (``Cf``), the variation selectors and the fillers.
 
     >>> _without_unseen("pass\\u200bword"), _without_unseen(3)
     ('password', 3)
     """
-    if not isinstance(value, str) or value.isascii():
+    if not isinstance(value, str) or (value.isascii() and not _CONTROLS.search(value)):
         return value
     return "".join(c for c in value if not _is_unseen(c))
+
+
+def _as_read(value):
+    """``value`` as a person reads it: without a terminal's codes and what is never seen.
+
+    >>> _as_read("a\\x1b[1mb\\x07c"), _as_read(3)
+    ('abc', 3)
+    """
+    if isinstance(value, str) and "\x1b" in value:
+        value = _TERMINAL_CODE.sub("", value)
+    return _without_unseen(value)
 
 
 def _judged(value) -> tuple[str, bool]:
@@ -144,7 +164,7 @@ def _judged(value) -> tuple[str, bool]:
     sanitiser, since a person can type its note. Characters nobody sees (a zero-width
     space in a key, a direction mark in its label) are judged as if they were not there,
     and shown as they are when nothing is withheld."""
-    seen = _without_unseen(value)
+    seen = _as_read(value)
     if seen != value and (judged := _judged(seen))[1]:
         return judged
     safe = _CutSafeSanitizer()
@@ -182,7 +202,8 @@ def withhold_blocks(text: str) -> str:
     """
     text = str(text or "")
     text = _KEY_BLOCK.sub(_BLOCK_NOTE, text)
-    if not text.isascii() and _KEY_BLOCK.search(seen := _without_unseen(text)):
+    seen = _without_unseen(text)
+    if seen != text and _KEY_BLOCK.search(seen):
         # found without what is never seen, and cut out of the text as it is
         at = [i for i, c in enumerate(text) if not _is_unseen(c)]
         for block in reversed(list(_KEY_BLOCK.finditer(seen))):
@@ -198,9 +219,10 @@ _INLINE_MARKS = re.compile(
 )
 
 #: What a line may open with before its words: a bullet, a box to tick, a number or a
-#: letter, a quote, a heading.
+#: letter, a quote, a heading, a comment's mark, a listing's line number.
 _LEAD_MARKS = re.compile(
-    r"^(?:\s*(?:[-+*\u2022>]|\[[ xX]\]|(?:\d{1,3}|[a-zA-Z])[.)]|(#+))\s+)+"
+    r"^(?:\s*(?:[-+*\u2022>]|\[[ xX]\]|(?:\d{1,3}|[a-zA-Z])[.)]|[%;]+"
+    r"|\d{1,6}(?:[:|]|(?=\t))|(#+))\s+)+"
 )
 
 #: A code fence, and what stands on its line: a language, or text.
@@ -389,13 +411,16 @@ class _LineJudge:
         self.tails = tails
 
 
-#: What a line may open with before a part of a secret: a comment's or a diff's mark, a
-#: quote; and the marks one may close with.
-_OPENS = re.compile(r"^(?:(?://+|--?|[+#>])\s*(?=\S))?[\"'`]*")
+#: What a line may open with before a part of a secret: a line number, a comment's or a
+#: diff's mark, a quote and the letters of a string's kind; and the marks one may close with.
+_STRING_KIND = r"(?:[fFrRbBuU]{1,2}(?=[\"']))?"
+_OPENS = re.compile(
+    rf"^(?:\d{{1,6}}[:|]\s*(?=\S))?(?:(?://+|--?|[%;]+|[+#>])\s*(?=\S))?{_STRING_KIND}[\"'`]*"
+)
 _CLOSING_MARKS = "\"'`,;\\ "
 
 #: What a word may open with when lines were squeezed into one.
-_OPENING_MARKS = "\"'`*|>#+-"
+_OPENS_A_WORD = re.compile(rf"^(?:\d{{1,6}}[:|])?[*|>#+%;-]*{_STRING_KIND}[\"'`*|>#+-]*")
 
 #: How many kinds of mark in a row may close a line.
 _MOST_CLOSINGS = 4
@@ -496,7 +521,7 @@ def _glued_words(text: str) -> str:
     """The note of a secret that spaces cut in ``text``, else ``""``: what line breaks
     leave of one when the lines are squeezed into one, each with its own marks or none."""
     raw = text.split()
-    bare = [w for w in (_without_closing(w.lstrip(_OPENING_MARKS)) for w in raw) if w]
+    bare = [w for w in (_without_closing(_OPENS_A_WORD.sub("", w)) for w in raw) if w]
     for words in (raw, bare) if bare != raw else (raw,):
         ports = [_ends_in_a_port(w) for w in words]
         for i in range(len(words) - 1):
@@ -568,6 +593,7 @@ def _notes(lines: list[str], *, ahead: int = 0) -> list[str]:
     """For each of ``lines`` the note that stands in its place, or ``""`` for one that may
     be shown: judged by itself, without its markdown, and with the lines around it. The
     last ``ahead`` are only read for a wrapped secret that began above them."""
+    lines = [_as_read(line) for line in lines]
     notes, judge = [], _LineJudge()
     for line in lines[: len(lines) - ahead]:
         note = judge.note(line)
@@ -647,6 +673,7 @@ def squeezed_note(text: str) -> str:
     >>> squeezed_note("merge `a_b` - then **ship**")
     ''
     """
+    text = _as_read(text)
     bare = _squeezed(text)
     return _note(text) or _note(bare) or _glued_words(text) or _glued_words(bare)
 

@@ -3525,7 +3525,10 @@ def _first_clause(text: str) -> str:
     """
     one = _LEAD_MARKUP.sub("", " ".join(str(text or "").split())).replace("**", "")
     cut = re.split(r"(?<=[.?!])\s+|\s+[\u2014\u2013]\s+|;\s+", one, maxsplit=1)[0]
-    return cut if len(cut) <= RAW_LIMIT else cut[: RAW_LIMIT - 1].rstrip() + "\u2026"
+    if len(cut) <= RAW_LIMIT:
+        return cut
+    # judged before the clip, which could leave a secret's first part alone (#788)
+    return _squeezed_note(cut) or cut[: RAW_LIMIT - 1].rstrip() + "\u2026"
 
 
 def _raw_clause(said: str) -> str:

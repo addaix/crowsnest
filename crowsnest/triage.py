@@ -190,9 +190,18 @@ class Verdict:
         return found
 
 
+#: How far past a clip a text is read for a secret the clip would cut: a page's sanitiser
+#: knows a cut token no more, and would show its first part (#788).
+_PAST_A_CLIP = 400
+
+
 def _one_line(text: str, limit: int = REASON_LIMIT) -> str:
     text = " ".join(str(text or "").split())
-    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+    if len(text) <= limit:
+        return text
+    from crowsnest.live import squeezed_note  # it reads the roster's parts, as this does
+
+    return squeezed_note(text[: limit + _PAST_A_CLIP]) or text[: limit - 1].rstrip() + "…"
 
 
 # --------------------------------------------------------------------------------------

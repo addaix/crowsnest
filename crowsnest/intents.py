@@ -80,7 +80,7 @@ from crowsnest.courier import (
     shown_text,
     source_of,
 )
-from crowsnest.live import publishable
+from crowsnest.live import publishable_line
 
 __all__ = [
     "ACTION_SOURCE",
@@ -874,7 +874,9 @@ def status(intent: str, *, store: str | Path, now: datetime | None = None) -> di
     state = state if state in STATUSES else UNKNOWN
     said = doc.get("answer")
     line = (
-        publishable(_printable(said), limit=ANSWER_LIMIT) if isinstance(said, str) else ""
+        publishable_line(_printable(said), limit=ANSWER_LIMIT)
+        if isinstance(said, str)
+        else ""
     )
     line = line or WAITING[state]
     if state == "queued" or (state == "handed" and doc.get("delivery") == PENDING):
