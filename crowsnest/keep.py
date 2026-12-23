@@ -285,7 +285,7 @@ def tick(
         told = push(
             f"{name} is down: stopped trying",
             f"{name} has not stayed up here since {_hhmm(doc['down_since'])}; "
-            f"{doc.get('tries', 0)} restarts (last: {error}). {HELD_WORDS} "
+            f"{doc.get('tries', 0)} restarts (last: {_for_push(error)}). {HELD_WORDS} "
             f"To try again: crowsnest keep {name} --reset",
         )
         doc["alerted"] = True
@@ -369,7 +369,7 @@ def tick(
         doc["state"] = "restarting"
         doc["next_try"] = wait(tries)
     if tries >= alert_after and not doc.get("alerted"):
-        last = f" (last: {error})" if error else ""
+        last = f" (last: {_for_push(error)})" if error else ""
         told = push(
             f"{name} is down",
             f"{name} has not stayed up since {_hhmm(doc['down_since'])}; {tries} "
@@ -390,6 +390,18 @@ def _started(result: Any) -> bool:
 def _one_line(text: str, limit: int = 200) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def _for_push(error: str) -> str:
+    """``error`` for a push: what a session's terminal shows stays on this machine (#768).
+
+    >>> _for_push("the session is showing pane shows: > Rotate the bank key | ok")
+    'the session is showing lines kept on this machine'
+    """
+    from crowsnest.spawn import PANE_SHOWS
+
+    said, quoted, _ = error.partition(PANE_SHOWS)
+    return f"{said}lines kept on this machine" if quoted else error
 
 
 def switch(

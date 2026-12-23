@@ -192,7 +192,9 @@ class Verdict:
 
 def _one_line(text: str, limit: int = REASON_LIMIT) -> str:
     text = " ".join(str(text or "").split())
-    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+    from crowsnest.live import cut_short  # it reads the roster's parts, as this does
+
+    return cut_short(text, limit)
 
 
 # --------------------------------------------------------------------------------------

@@ -76,7 +76,8 @@ with the split written down in both briefs.
 
 ### 8. Liveness comes from the registry and from hooks
 
-`crowsnest watch --once`, run in the background and started again each time it exits, is
+`crowsnest watch --once --kinds loud` (without `--kinds` where the config file's `[watch]`
+table sets its own), run in the background and started again each time it exits, is
 the notification path: one line per change, pushed, and nothing lost between two runs. Do not poll the roster in a loop, and do not lean on `notify_when_idle` for
 anything ongoing — it is one-shot and it expires. Use it only for "tell me when this one
 particular dispatch is done".
@@ -104,7 +105,7 @@ So send, subscribe, or hand the wait to a background task (`run_in_background`),
 slow, and it is never needed.
 
 **Routine loop turns are silent; report changes, never heartbeats.** A turn that only
-starts the next `crowsnest watch --once`, notes a line nobody needs, or wakes on a loop to find nothing new ends
+starts the next `crowsnest watch --once --kinds loud`, notes a line nobody needs, or wakes on a loop to find nothing new ends
 with no prose at all (one character at most). Every "nothing new" line is paid for again
 in every later turn, and a day of them is what a compaction throws the roster out to keep.
 

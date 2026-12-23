@@ -1287,6 +1287,10 @@ _PANE_SIGNS = (
 )
 
 
+#: What :func:`pane_state` puts before a pane's own words: those stay on this machine.
+PANE_SHOWS = "pane shows: "
+
+
 def pane_state(text: str, *, lines: int = 3) -> str:
     """One phrase for what a captured pane shows: a known blocker, else its last lines."""
     shown = startup_dialog(text)
@@ -1297,7 +1301,7 @@ def pane_state(text: str, *, lines: int = 3) -> str:
         if needle in low:
             return state
     tail = [ln.strip() for ln in text.splitlines() if ln.strip()][-lines:]
-    return "pane shows: " + " | ".join(tail) if tail else ""
+    return PANE_SHOWS + " | ".join(tail) if tail else ""
 
 
 def tmux_session_exists(name: str) -> bool:

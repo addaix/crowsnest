@@ -60,7 +60,7 @@ from crowsnest.config import (
     MAX_APPROVE_HOURS,
     SOURCE,
 )
-from crowsnest.live import publishable
+from crowsnest.live import publishable, publishable_line
 from crowsnest.publish import (
     DFLT_CONNECT_TIMEOUT,
     DFLT_TIMEOUT,
@@ -993,7 +993,7 @@ def said_by_command(raw: Any, key: str) -> str:
     ('posted [1m7', '')
     """
     line = printable(str(raw or "")).strip()
-    shown = publishable(line, limit=ANSWER_LIMIT)
+    shown = publishable_line(line, limit=ANSWER_LIMIT)
     return "" if leaks_key(line, key) or leaks_key(shown, key) else shown
 
 
@@ -4310,7 +4310,7 @@ def push_body(doc: Mapping) -> str:
     where = str(doc.get("home") or "")
     who = str(doc.get("session") or "?") + (f"@{where}" if where else "")
     text = " ".join(shown_text(str(doc.get("text") or "")).split())
-    return publishable(f"To {who}: {text}", limit=PUSH_TEXT_LIMIT)
+    return publishable_line(f"To {who}: {text}", limit=PUSH_TEXT_LIMIT)
 
 
 def approval_link(page: str, intent: str) -> str:
@@ -5032,7 +5032,7 @@ def answer(
         raise KeyError(f"no intent {intent!r} in the courier's mirror") from None
     # Sanitised, then clipped: this text is published as given, and a clip made first
     # could cut a credential to a prefix no pattern recognises (#83).
-    line = publishable(text, limit=ANSWER_LIMIT)
+    line = publishable_line(text, limit=ANSWER_LIMIT)
     if not line:
         raise ValueError("an answer needs some text")
     moment = datetime.now(timezone.utc) if now is None else now

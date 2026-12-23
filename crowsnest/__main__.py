@@ -17,6 +17,7 @@ import json as _json
 import os as _os
 import posixpath
 import sys
+import threading
 import time as _time
 import warnings
 from collections.abc import Mapping, Sequence
@@ -3823,6 +3824,20 @@ def _checked_on_stderr(done: int, total: int) -> None:
         print(f"checked {done}/{total} sessions", file=sys.stderr, flush=True)
 
 
+@contextlib.contextmanager
+def _said_when_slow(text: str, *, after: float = 20.0):
+    """Says ``text`` once on stderr when the block takes longer than ``after`` seconds."""
+    timer = threading.Timer(
+        after, print, args=(text,), kwargs={"file": sys.stderr, "flush": True}
+    )
+    timer.daemon = True
+    timer.start()
+    try:
+        yield
+    finally:
+        timer.cancel()
+
+
 def close(
     *names: str,
     dry_run: bool = False,
@@ -3866,6 +3881,13 @@ def close(
     and logged with the `claude --resume` line that brings it back (in its own account).
     `--dry-run` only says what would happen.
 
+    A session you name is given longer than a reap's (ten minutes, two for one git
+    command) before a slow checkout keeps it, and the reason then names that checkout. Not
+    when you name more than eight, nor with `--archivable`, `--with-children` or
+    `--include-shell`. A
+    folder that a deploy writes over is no one's unlanded work: list it in the config
+    file, `[guard] drop_zones = ["~/deploys/site"]`.
+
     `--finished` lists first the *archivable* sessions (#303): each said so with
     `crowsnest archivable`, was not prompted since, and the closing check agrees,
     however recently it stopped. Then the sessions idle for `--idle-hours` (default
@@ -3895,16 +3917,17 @@ def close(
         return _json.dumps(result, indent=2) if json else _finished_page(result)
     if not names:
         raise ValueError("name the sessions to close, or pass --finished to list them")
-    result = tools.close(
-        names,
-        apply=not dry_run,
-        archivable=archivable,
-        home=home,
-        all_homes=all_homes,
-        with_children=with_children,
-        include_shell=include_shell,
-        verified=verified or "",
-    )
+    with _said_when_slow("still working: a slow checkout, or a session slow to exit"):
+        result = tools.close(
+            names,
+            apply=not dry_run,
+            archivable=archivable,
+            home=home,
+            all_homes=all_homes,
+            with_children=with_children,
+            include_shell=include_shell,
+            verified=verified or "",
+        )
     if json:
         return _json.dumps(result, indent=2)
     lines = [f"?     {n:<20} {why}" for n, why in result["unknown"].items()]
