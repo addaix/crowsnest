@@ -4599,6 +4599,8 @@ def _lander_line(r: dict) -> str:
         )
     if r.get("note"):
         line += f"; {r['note']}"
+    if r.get("state_error"):
+        line += f"; not written down: {r['state_error']}"
     return line
 
 

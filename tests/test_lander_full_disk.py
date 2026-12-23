@@ -14,6 +14,7 @@ from test_lander import (  # noqa: F401
 )
 
 from crowsnest import lander
+from crowsnest.__main__ import _lander_line
 
 
 def _full_once_landed(monkeypatch, forge):
@@ -51,6 +52,7 @@ def test_a_disk_that_fills_while_landing_still_sends_the_bad_change_back(
     assert [x["id"] for x in out["sent_back"]] == ["#2"]
     assert "**Landed**" in forge.said(1) and lander.LABEL not in forge.labels[2]
     assert "No space left" in out["state_error"]
+    assert "; not written down: " in _lander_line(out)
 
 
 def test_nor_when_the_base_was_trusted_and_has_to_be_checked_again(
