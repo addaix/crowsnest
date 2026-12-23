@@ -280,21 +280,23 @@ class Unsaved:
     def _marks(self, what: str) -> list[Path]:
         return [stem.with_name(f"{stem.name}-{what}") for stem in self._stems]
 
-    def said_at(self, what: str) -> float | None:
+    def said_at(self, what: str, *, now: float = math.inf) -> float | None:
         """When :meth:`note` last kept ``what``; ``None`` when it did not. Another user's
-        file, or a link, says nothing."""
+        file, or a link, says nothing, and neither does a mark later than ``now``: after
+        the clock was set back it would hide the one made since."""
         found = []
         for mark in self._marks(what):
             with contextlib.suppress(OSError):
                 info = mark.lstat()
-                if stat.S_ISREG(info.st_mode) and info.st_uid == _uid(info):
+                ours = stat.S_ISREG(info.st_mode) and info.st_uid == _uid(info)
+                if ours and info.st_mtime <= now:
                     found.append(info.st_mtime)
         return max(found, default=None)
 
     def recently(self, what: str, *, now: float, hours: float) -> bool:
         """Whether ``what`` was said within ``hours`` before ``now``."""
-        at = self.said_at(what)
-        return at is not None and 0 <= now - at < hours * 3600
+        at = self.said_at(what, now=now)
+        return at is not None and now - at < hours * 3600
 
     def note(self, what: str, *, now: float) -> bool:
         """Remember that ``what`` was said at ``now``; whether that could be kept."""
