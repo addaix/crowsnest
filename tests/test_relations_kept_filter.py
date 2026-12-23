@@ -146,10 +146,38 @@ def test_an_inbox_link_brings_its_own_filter_or_none(opened):  # noqa: F811
     assert chosen(page) == []
 
 
+@pytest.mark.parametrize("last", ["cleared", "chosen"])
+def test_the_inboxs_address_says_what_was_chosen_since(opened, last):  # noqa: F811
+    """Forward to the Inbox, a reload there, and straight on to the sessions."""
+    page = opened("#lens=map", **WIDE)
+    if last == "cleared":
+        part(page, "quiet").click()
+    in_inbox(page)
+    page.go_back()
+    there(page, inbox=False)
+    part(page, "quiet").click()
+    page.go_forward()
+    there(page, inbox=True)
+    page.reload()
+    there(page, inbox=True)
+    in_sessions(page)
+    assert chosen(page) == (["quiet"] if last == "chosen" else [])
+
+
+@pytest.mark.parametrize(
+    "link, says",
+    [("#lens=map&kept=quiet", "only=quiet"), ("#lens=inbox&only=quiet", "kept=quiet")],
+)
+def test_an_address_holds_one_word_for_the_filter(opened, link, says):  # noqa: F811
+    page = opened(link, **WIDE)
+    held = page.evaluate("location.hash")
+    assert says in held and ("only=" in held) != ("kept=" in held)
+
+
 @pytest.mark.parametrize("over", ["the opened map", "search"])
 def test_a_place_gone_to_from_what_was_open_closes_nothing_later(opened, over):  # noqa: F811
-    """What was open went with the place left: opened again over the new one by an address,
-    it is closed there, and does not take the page back."""
+    """What was open went with the place left: Escape in the new one does not take the
+    page back. (The click is a script's: what is open covers the link.)"""
     page = opened("#lens=map")
     if over == "search":
         page.keyboard.press("/")

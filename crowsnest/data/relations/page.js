@@ -126,6 +126,7 @@
     if (!SHOW.hasOwnProperty(S.show)) S.show = 'key';
     if (S.only && (parts().indexOf(S.only) < 0 || parts().length < 2)) { S.only = ''; said = true; } /* none is in that state now, or all are */
     if (S.explore && (S.lens !== 'map' || WIDE.matches)) { S.explore = ''; said = true; } /* exploring is the narrow map's alone (#614) */
+    if (given.has(inSessions() ? 'kept' : 'only')) said = true; /* the other place's word for the filter */
     if (said) writeHash(); /* the address says where the page is, not where the old link pointed */
   }
   function writeHash(push) { /* `true`: a place, 'pane': something over this one, that Back closes */
