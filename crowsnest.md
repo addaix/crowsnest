@@ -1,4 +1,4 @@
-> built 2026-12-23 18:54 UTC from a56dbcf (main) · crowsnest 0.0.459. Details: build_info.json
+> built 2026-12-23 19:13 UTC from 4d09809 (main) · crowsnest 0.0.460. Details: build_info.json
 
 # index.html.md
 
@@ -505,7 +505,7 @@ beacon_to = "user@host:/srv/beaconry/history"  # and copy them where they are re
 
 After a reboot, `crowsnest revive-killed` lists every unfinished session whose process is gone (`--status`, by default busy, waiting and shell: what was in flight) and resumes each on the model and effort it last ran on, read from its transcript, through the spawn gate; a machine too full to hold them all stops at its cap, and `--dry-run` only lists. A session the reaper or `crowsnest close` ended on purpose is never counted as killed, however late the registry notices the exit. `--armed` also takes an idle session whose transcript ends with a watcher still armed (a `Monitor`, a subagent sent to the background, or a background command that never reported, such as a lookout’s `crowsnest watch`): it was idle only between events, and the watcher died with it. The list then says what each was watching. `--confirm N` (on `revive` and `revive-killed`, off by default) watches each resumed process for N seconds before saying it resumed. Just after a boot a resumed process can exit seconds after it registered. One that exits is resumed once more, and the output says it took a second try. One that exits again counts as not resumed, and the output says why. `revive` then starts nothing fresh, so the session keeps its link for the next try, and `revive-killed` lists it under failed. A process the registry still lists as live is never started a second time. `--confirm` takes at most 120 seconds.
 
-**Keeping the lookout running (#561).** `crowsnest keep NAME --cwd DIR --prompt-file BRIEF`, from a scheduler every minute or few, is the watchdog: it costs a registry read when the session runs. NAME runs when a live session has the name and its process is a running `claude`, never because a tmux pane of that name exists (a pane whose `claude` exited is not a lookout). When it is not running, `keep` revives it (below), backing off between tries (1, 2, 4… minutes, at most 30, from every try, so a session that comes up and dies at once is not restarted every minute). After 3 tries you get one push; after 8 tries of one outage (counting starts that did not stay up) it stops trying, pushes again, and waits for `crowsnest keep NAME --reset`. One tick at a time per name: a tick that finds another still restarting does nothing. When it is back after a push, you get one more. A leftover tmux session of that name, older than five minutes, with no `claude` process in it, is renamed `NAME-stale-<time>` out of the way, never killed; one with a `claude` in it is never restarted beside. `--off` stops keeping a session you closed on purpose (`--on` resumes), and `--rewatch` also re-arms a running lookout’s watch. While a kept session is not running, the crowsnest page says so at the top, with how many tries and the next one. Its state is one small JSON document per name under the data directory (`keep/`).
+**Keeping the lookout running (#561).** `crowsnest keep NAME --cwd DIR --prompt-file BRIEF`, from a scheduler every minute or few, is the watchdog: it costs a registry read when the session runs. NAME runs when a live session has the name and its process is a running `claude`, never because a tmux pane of that name exists (a pane whose `claude` exited is not a lookout). When it is not running, `keep` revives it (below), backing off between tries (1, 2, 4… minutes, at most 30, from every try, so a session that comes up and dies at once is not restarted every minute). After 3 tries you get one push; after 8 tries of one outage (counting starts that did not stay up) it stops trying, pushes again, and waits for `crowsnest keep NAME --reset`. One tick at a time per name: a tick that finds another still restarting does nothing. When it is back after a push, you get one more. A machine runs one session of a name, whichever account it is in: with `--home`, while NAME runs in another account, `keep` and `revive` say which one and start nothing, `keep` counts no try and pushes once, and it starts NAME once that one has ended. A leftover tmux session of that name, older than five minutes, with no `claude` process in it, is renamed `NAME-stale-<time>` out of the way, never killed; one with a `claude` in it is never restarted beside. `--off` stops keeping a session you closed on purpose (`--on` resumes), and `--rewatch` also re-arms a running lookout’s watch. While a kept session is not running, the crowsnest page says so at the top, with how many tries and the next one. Its state is one small JSON document per name under the data directory (`keep/`).
 
 Before each restart `keep` asks `claude auth status`, with the binary and the environment the new session will get (a running tmux server’s token, not the scheduler’s). When Claude Code says the account is not logged in, nothing is started, one push says so, and the session comes back by itself after `claude auth login`. A login by a long-lived token (`CLAUDE_CODE_OAUTH_TOKEN`) starts the session with a note: Remote Control needs a full claude.ai login, so the Claude app cannot reach it. With `--quiet` only news is printed (a restart, a failure, no login; the same thing at most once an hour), so an empty log means the session is running. What to start can live in the config file, and the scheduler’s line is then `crowsnest keep lookout --quiet`:
 
@@ -5947,7 +5947,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_12042030-8531-4caf-8792-44cf7cea0316', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2350', 'RUNNER_NAME': 'GitHub Actions 1000033369', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_12042030-8531-4caf-8792-44cf7cea0316', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2362', 'GITHUB_SHA': 'a56dbcf393e438b2248e64944c96021a1fab6be2', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_aac56d9f-d716-438b-9367-df7cb6109606', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_12042030-8531-4caf-8792-44cf7cea0316', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_12042030-8531-4caf-8792-44cf7cea0316', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '8181c058165045cab10094cff4387f51', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '51410991618', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_12042030-8531-4caf-8792-44cf7cea0316', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'e0c0ea78-55ea-8c40-920f-e32bce055924.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_12042030-8531-4caf-8792-44cf7cea0316', 'GITHUB_WORKFLOW_SHA': 'a56dbcf393e438b2248e64944c96021a1fab6be2', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:17861', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_12042030-8531-4caf-8792-44cf7cea0316', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-23T18:54:42Z", "package": {"name": "crowsnest", "version": "0.0.459", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "a56dbcf393e438b2248e64944c96021a1fab6be2", "short_commit": "a56dbcf", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/a56dbcf393e438b2248e64944c96021a1fab6be2", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "a56dbcf393e438b2248e64944c96021a1fab6be2", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "51410991618", "run_url": "https://github.com/addaix/crowsnest/actions/runs/51410991618", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.32", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.459", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout a56dbcf393e438b2248e64944c96021a1fab6be2\\\\npip install \\\\"epythet==0.2.32\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_32e007bd-b87f-4c7f-9830-8ed9ea4ace9e', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2353', 'RUNNER_NAME': 'GitHub Actions 1000033433', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_32e007bd-b87f-4c7f-9830-8ed9ea4ace9e', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1976', 'GITHUB_SHA': '4d09809df1e218a0043aa129adf7cdf5ce0d0ae4', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_18c70093-10aa-4a8a-a569-cb8dcc7c6e1d', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_32e007bd-b87f-4c7f-9830-8ed9ea4ace9e', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_32e007bd-b87f-4c7f-9830-8ed9ea4ace9e', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': 'ea50d11bf4584c2ab8f2f3558fa95d80', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '51414629714', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_32e007bd-b87f-4c7f-9830-8ed9ea4ace9e', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '275dd3bb-93b3-8973-bdcb-a2e1179f65cd.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_32e007bd-b87f-4c7f-9830-8ed9ea4ace9e', 'GITHUB_WORKFLOW_SHA': '4d09809df1e218a0043aa129adf7cdf5ce0d0ae4', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:13753', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_32e007bd-b87f-4c7f-9830-8ed9ea4ace9e', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-23T19:13:00Z", "package": {"name": "crowsnest", "version": "0.0.460", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "4d09809df1e218a0043aa129adf7cdf5ce0d0ae4", "short_commit": "4d09809", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/4d09809df1e218a0043aa129adf7cdf5ce0d0ae4", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "4d09809df1e218a0043aa129adf7cdf5ce0d0ae4", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "51414629714", "run_url": "https://github.com/addaix/crowsnest/actions/runs/51414629714", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.32", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.460", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 4d09809df1e218a0043aa129adf7cdf5ce0d0ae4\\\\npip install \\\\"epythet==0.2.32\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -9823,6 +9823,11 @@ Code says the account is not logged in, nothing is started and nothing is counte
 push says so, and the next tick asks again, so the session comes back by itself once the
 person has logged in. No answer is no reason to wait: the try goes on.
 
+A machine runs one session of a name (spawn refuses a second). When the one of that name
+runs in another account than the one kept (`elsewhere`, #788), nothing is started and
+nothing is counted: the tick says which account, one push does too, and the session is
+started once that one has ended.
+
 A leftover tmux session with the same name blocks a restart (spawn refuses a name whose
 tmux session exists). `set_aside` deals with it: by default
 [`set_aside_pane()`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.set_aside_pane) renames it `NAME-stale-<time>` (never kills it), and only when
@@ -9832,7 +9837,9 @@ resuming beside a live one would put two processes on one conversation.
 Its state is one JSON document per name (`data_dir()/keep/NAME.json`, [`dflt_store()`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.dflt_store)):
 `state` is `up`, `restarting`, `gave_up` or `off`, with `down_since`,
 `tries`, `next_try`, `last_try`, `last_error`, `no_login` (why nothing is
-started) and `warning`. The page reads it ([`down()`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.down))
+started), `elsewhere` (the name was seen in another account: `why`, `at`, and per
+`why` when that was `said` in the log and last so once `told` in a push)
+and `warning`. The page reads it ([`down()`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.down))
 and says plainly when a kept session is not running. **The document is stored data**:
 add a field only as optional.
 
@@ -9853,6 +9860,7 @@ add a field only as optional.
 | [`down`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.down)([store])                                        | Every kept session that is not running, oldest outage first: what the page says.                                            |
 | [`keep_dir`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.keep_dir)([root])                                     | Where the documents live: `root`, else `data_dir()/keep`.                                                                   |
 | [`reset`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.reset)(name, \*[, store, now])                        | Forget the tries, so the next tick tries again at once (after `gave_up`).                                                   |
+| [`runs_elsewhere`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.runs_elsewhere)(name, account)                        | What is said when `name` is running, but in another account than the one asked for.                                         |
 | [`set_aside_pane`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.set_aside_pane)(name, \*[, now, grace, claude_in])    | Rename a leftover tmux session called `name` out of a restart's way.                                                        |
 | [`switch`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.switch)(name, \*, on[, store, now])                   | Turn keeping `name` off (a session closed on purpose stays closed) or back on.                                              |
 | [`tick`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.tick)(name, \*, live, restart[, notify, ...])         | One look at `name`; the document it leaves, with `action` saying what it did.                                               |
@@ -9925,6 +9933,18 @@ Forget the tries, so the next tick tries again at once (after `gave_up`).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### crowsnest.keep.runs_elsewhere(name, account)
+
+What is said when `name` is running, but in another account than the one asked for.
+
+```pycon
+>>> print(runs_elsewhere("lookout", "work"))
+lookout is running in the account 'work', and a machine runs one session of a name: nothing was started.
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### crowsnest.keep.set_aside_pane(name, `*`, now=None, grace=300.0, claude_in=None)
 
 Rename a leftover tmux session called `name` out of a restart’s way.
@@ -9944,7 +9964,7 @@ Turn keeping `name` off (a session closed on purpose stays closed) or back on.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.keep.tick(name, \*, live, restart, notify=<function <lambda>>, set_aside=<function <lambda>>, login=None, store=None, now=None, first_wait=60.0, max_wait=1800.0, alert_after=3, give_up_after=8, stable_after=600.0)
+### crowsnest.keep.tick(name, \*, live, restart, notify=<function <lambda>>, set_aside=<function <lambda>>, elsewhere=None, login=None, store=None, now=None, first_wait=60.0, max_wait=1800.0, alert_after=3, give_up_after=8, stable_after=600.0)
 
 One look at `name`; the document it leaves, with `action` saying what it did.
 
@@ -9955,10 +9975,12 @@ One look at `name`; the document it leaves, with `action` saying what it did.
 `set_aside(name)` clears a leftover pane: `''` when there was none, the new name
 when one was moved, or raises `ValueError` saying why it must not be (a `claude`
 still runs in it), which counts as a failed try. `notify(title, body)` pushes.
+`elsewhere(name)` says that the name runs in another account of this machine
+([`runs_elsewhere()`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.runs_elsewhere); `""`: it does not), asked only when `live` finds none.
 `login()` is [`crowsnest.login.login_status()`](_autosummary/crowsnest.login.html.md#crowsnest.login.login_status)’s answer, asked only before a try
 (`None`: never).
 
-`action` is `alive`, `off`, `waiting` (backing off), `no_login`,
+`action` is `alive`, `off`, `waiting` (backing off), `elsewhere`, `no_login`,
 `gave_up`, `restarted` or `failed`. `news` is whether it is worth a line in a
 log: not when all is well, and the same thing again only every [`SAY_EVERY_S`](_autosummary/crowsnest.keep.html.md#crowsnest.keep.SAY_EVERY_S).
 
@@ -20991,6 +21013,10 @@ closed), a fresh session starts in `cwd` with `prompt`; its new link is pushed t
 `[guard] notify`. A restart is never refused by the memory gate: it replaces a
 session, it does not add one.
 
+A machine runs one session of a name. With `home`, a session of that name in
+another of its accounts is not this one: nothing is started, and the answer is
+`elsewhere` with `how` naming the account (#788).
+
 `confirm` (seconds, `DFLT_CONFIRM_S` = off, at most `MAX_CONFIRM_S`)
 watches a resumed pid that long (`alive`, default `resumed_alive()`): one that
 exits is resumed once more, and one that exits again is `failed` with `how`,
@@ -20999,9 +21025,10 @@ names the pid that exited first. `trust` accepts the folder’s trust dialog for
 Claude Code, as `spawn --trust` does: a session that ran in a worktree under bypass
 permissions never recorded it, and its resume is refused without it (#347).
 
-Returns `{"action": "alive"|"resumed"|"fresh"|"failed", "name", "pid",
+Returns `{"action": "alive"|"resumed"|"fresh"|"failed"|"elsewhere", "name", "pid",
 "session_id", "session_url", "same_link"}`, with `retried` for a resume that held
-on its second try and `how` for a failure.
+on its second try and `how` for a failure or an `elsewhere` (whose `pid` is 0
+and `session_id` empty: they would be another account’s).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -22883,7 +22910,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-23 18:54 UTC** from commit a56dbcf on branch main, for **crowsnest 0.0.459** (from pyproject.toml).
+This documentation was built on **2026-12-23 19:13 UTC** from commit 4d09809 on branch main, for **crowsnest 0.0.460** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -22892,7 +22919,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | a56dbcf393e438b2248e64944c96021a1fab6be2 |
+| Commit              | 4d09809df1e218a0043aa129adf7cdf5ce0d0ae4 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22903,9 +22930,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/crowsnest                                                              |
-| Run          | 51410991618                                                                   |
+| Run          | 51414629714                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | a56dbcf393e438b2248e64944c96021a1fab6be2 (in the history of the built commit) |
+| Event commit | 4d09809df1e218a0043aa129adf7cdf5ce0d0ae4 (in the history of the built commit) |
 
 ## Tools
 
@@ -22930,13 +22957,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.459, the same as the documented version.
+Latest release: 0.0.460, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout a56dbcf393e438b2248e64944c96021a1fab6be2
+git checkout 4d09809df1e218a0043aa129adf7cdf5ce0d0ae4
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

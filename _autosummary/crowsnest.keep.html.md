@@ -27,6 +27,11 @@ Code says the account is not logged in, nothing is started and nothing is counte
 push says so, and the next tick asks again, so the session comes back by itself once the
 person has logged in. No answer is no reason to wait: the try goes on.
 
+A machine runs one session of a name (spawn refuses a second). When the one of that name
+runs in another account than the one kept (`elsewhere`, #788), nothing is started and
+nothing is counted: the tick says which account, one push does too, and the session is
+started once that one has ended.
+
 A leftover tmux session with the same name blocks a restart (spawn refuses a name whose
 tmux session exists). `set_aside` deals with it: by default
 [`set_aside_pane()`](#crowsnest.keep.set_aside_pane) renames it `NAME-stale-<time>` (never kills it), and only when
@@ -36,7 +41,9 @@ resuming beside a live one would put two processes on one conversation.
 Its state is one JSON document per name (`data_dir()/keep/NAME.json`, [`dflt_store()`](#crowsnest.keep.dflt_store)):
 `state` is `up`, `restarting`, `gave_up` or `off`, with `down_since`,
 `tries`, `next_try`, `last_try`, `last_error`, `no_login` (why nothing is
-started) and `warning`. The page reads it ([`down()`](#crowsnest.keep.down))
+started), `elsewhere` (the name was seen in another account: `why`, `at`, and per
+`why` when that was `said` in the log and last so once `told` in a push)
+and `warning`. The page reads it ([`down()`](#crowsnest.keep.down))
 and says plainly when a kept session is not running. **The document is stored data**:
 add a field only as optional.
 
@@ -57,6 +64,7 @@ add a field only as optional.
 | [`down`](#crowsnest.keep.down)([store])                                        | Every kept session that is not running, oldest outage first: what the page says.                                            |
 | [`keep_dir`](#crowsnest.keep.keep_dir)([root])                                     | Where the documents live: `root`, else `data_dir()/keep`.                                                                   |
 | [`reset`](#crowsnest.keep.reset)(name, \*[, store, now])                        | Forget the tries, so the next tick tries again at once (after `gave_up`).                                                   |
+| [`runs_elsewhere`](#crowsnest.keep.runs_elsewhere)(name, account)                        | What is said when `name` is running, but in another account than the one asked for.                                         |
 | [`set_aside_pane`](#crowsnest.keep.set_aside_pane)(name, \*[, now, grace, claude_in])    | Rename a leftover tmux session called `name` out of a restart's way.                                                        |
 | [`switch`](#crowsnest.keep.switch)(name, \*, on[, store, now])                   | Turn keeping `name` off (a session closed on purpose stays closed) or back on.                                              |
 | [`tick`](#crowsnest.keep.tick)(name, \*, live, restart[, notify, ...])         | One look at `name`; the document it leaves, with `action` saying what it did.                                               |
@@ -129,6 +137,18 @@ Forget the tries, so the next tick tries again at once (after `gave_up`).
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### crowsnest.keep.runs_elsewhere(name, account)
+
+What is said when `name` is running, but in another account than the one asked for.
+
+```pycon
+>>> print(runs_elsewhere("lookout", "work"))
+lookout is running in the account 'work', and a machine runs one session of a name: nothing was started.
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### crowsnest.keep.set_aside_pane(name, `*`, now=None, grace=300.0, claude_in=None)
 
 Rename a leftover tmux session called `name` out of a restart’s way.
@@ -148,7 +168,7 @@ Turn keeping `name` off (a session closed on purpose stays closed) or back on.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.keep.tick(name, \*, live, restart, notify=<function <lambda>>, set_aside=<function <lambda>>, login=None, store=None, now=None, first_wait=60.0, max_wait=1800.0, alert_after=3, give_up_after=8, stable_after=600.0)
+### crowsnest.keep.tick(name, \*, live, restart, notify=<function <lambda>>, set_aside=<function <lambda>>, elsewhere=None, login=None, store=None, now=None, first_wait=60.0, max_wait=1800.0, alert_after=3, give_up_after=8, stable_after=600.0)
 
 One look at `name`; the document it leaves, with `action` saying what it did.
 
@@ -159,10 +179,12 @@ One look at `name`; the document it leaves, with `action` saying what it did.
 `set_aside(name)` clears a leftover pane: `''` when there was none, the new name
 when one was moved, or raises `ValueError` saying why it must not be (a `claude`
 still runs in it), which counts as a failed try. `notify(title, body)` pushes.
+`elsewhere(name)` says that the name runs in another account of this machine
+([`runs_elsewhere()`](#crowsnest.keep.runs_elsewhere); `""`: it does not), asked only when `live` finds none.
 `login()` is [`crowsnest.login.login_status()`](crowsnest.login.html.md#crowsnest.login.login_status)’s answer, asked only before a try
 (`None`: never).
 
-`action` is `alive`, `off`, `waiting` (backing off), `no_login`,
+`action` is `alive`, `off`, `waiting` (backing off), `elsewhere`, `no_login`,
 `gave_up`, `restarted` or `failed`. `news` is whether it is worth a line in a
 log: not when all is well, and the same thing again only every [`SAY_EVERY_S`](#crowsnest.keep.SAY_EVERY_S).
 

@@ -802,6 +802,9 @@ nothing to resume, or a resume that never registers (its tmux session is then
 closed), a fresh session starts in <code class="docutils literal notranslate"><span class="pre">cwd</span></code> with <code class="docutils literal notranslate"><span class="pre">prompt</span></code>; its new link is pushed to
 <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">notify</span></code>. A restart is never refused by the memory gate: it replaces a
 session, it does not add one.</p>
+<p>A machine runs one session of a name. With <code class="docutils literal notranslate"><span class="pre">home</span></code>, a session of that name in
+another of its accounts is not this one: nothing is started, and the answer is
+<code class="docutils literal notranslate"><span class="pre">elsewhere</span></code> with <code class="docutils literal notranslate"><span class="pre">how</span></code> naming the account (#788).</p>
 <p><code class="docutils literal notranslate"><span class="pre">confirm</span></code> (seconds, <code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_CONFIRM_S</span></code> = off, at most <code class="xref py py-data docutils literal notranslate"><span class="pre">MAX_CONFIRM_S</span></code>)
 watches a resumed pid that long (<code class="docutils literal notranslate"><span class="pre">alive</span></code>, default <code class="xref py py-func docutils literal notranslate"><span class="pre">resumed_alive()</span></code>): one that
 exits is resumed once more, and one that exits again is <code class="docutils literal notranslate"><span class="pre">failed</span></code> with <code class="docutils literal notranslate"><span class="pre">how</span></code>,
@@ -809,9 +812,10 @@ nothing fresh started, so the link is kept for the next try (#347). <code class=
 names the pid that exited first. <code class="docutils literal notranslate"><span class="pre">trust</span></code> accepts the folder’s trust dialog for
 Claude Code, as <code class="docutils literal notranslate"><span class="pre">spawn</span> <span class="pre">--trust</span></code> does: a session that ran in a worktree under bypass
 permissions never recorded it, and its resume is refused without it (#347).</p>
-<p>Returns <code class="docutils literal notranslate"><span class="pre">{&quot;action&quot;:</span> <span class="pre">&quot;alive&quot;|&quot;resumed&quot;|&quot;fresh&quot;|&quot;failed&quot;,</span> <span class="pre">&quot;name&quot;,</span> <span class="pre">&quot;pid&quot;,</span>
+<p>Returns <code class="docutils literal notranslate"><span class="pre">{&quot;action&quot;:</span> <span class="pre">&quot;alive&quot;|&quot;resumed&quot;|&quot;fresh&quot;|&quot;failed&quot;|&quot;elsewhere&quot;,</span> <span class="pre">&quot;name&quot;,</span> <span class="pre">&quot;pid&quot;,</span>
 <span class="pre">&quot;session_id&quot;,</span> <span class="pre">&quot;session_url&quot;,</span> <span class="pre">&quot;same_link&quot;}</span></code>, with <code class="docutils literal notranslate"><span class="pre">retried</span></code> for a resume that held
-on its second try and <code class="docutils literal notranslate"><span class="pre">how</span></code> for a failure.</p>
+on its second try and <code class="docutils literal notranslate"><span class="pre">how</span></code> for a failure or an <code class="docutils literal notranslate"><span class="pre">elsewhere</span></code> (whose <code class="docutils literal notranslate"><span class="pre">pid</span></code> is 0
+and <code class="docutils literal notranslate"><span class="pre">session_id</span></code> empty: they would be another account’s).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -1065,7 +1069,7 @@ raises <code class="docutils literal notranslate"><span class="pre">ValueError</
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=66b6f816"></script>
+      <script src="../_static/documentation_options.js?v=4c0d3fcc"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

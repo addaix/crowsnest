@@ -458,6 +458,10 @@ closed), a fresh session starts in `cwd` with `prompt`; its new link is pushed t
 `[guard] notify`. A restart is never refused by the memory gate: it replaces a
 session, it does not add one.
 
+A machine runs one session of a name. With `home`, a session of that name in
+another of its accounts is not this one: nothing is started, and the answer is
+`elsewhere` with `how` naming the account (#788).
+
 `confirm` (seconds, `DFLT_CONFIRM_S` = off, at most `MAX_CONFIRM_S`)
 watches a resumed pid that long (`alive`, default `resumed_alive()`): one that
 exits is resumed once more, and one that exits again is `failed` with `how`,
@@ -466,9 +470,10 @@ names the pid that exited first. `trust` accepts the folder’s trust dialog for
 Claude Code, as `spawn --trust` does: a session that ran in a worktree under bypass
 permissions never recorded it, and its resume is refused without it (#347).
 
-Returns `{"action": "alive"|"resumed"|"fresh"|"failed", "name", "pid",
+Returns `{"action": "alive"|"resumed"|"fresh"|"failed"|"elsewhere", "name", "pid",
 "session_id", "session_url", "same_link"}`, with `retried` for a resume that held
-on its second try and `how` for a failure.
+on its second try and `how` for a failure or an `elsewhere` (whose `pid` is 0
+and `session_id` empty: they would be another account’s).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

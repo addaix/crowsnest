@@ -23,6 +23,7 @@ crowsnest.keep
       down
       keep_dir
       reset
+      runs_elsewhere
       set_aside_pane
       switch
       tick
