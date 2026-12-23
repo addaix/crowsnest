@@ -126,12 +126,13 @@ def test_the_longer_limits_are_for_a_few_named_sessions(limits, count, archivabl
     assert limits == [given]
 
 
-def test_a_named_sessions_children_get_its_limits(limits):
+def test_not_beside_a_running_command_nor_with_children(limits):
+    """A command can make new work after its session's check, and children close in rounds."""
     s = _session(1)
-    kw = {"sessions": [s], "ctx": _ctx(), "with_children": True, "edges": list}
-    guard.close([s.session_id], apply=False, **kw)
-    guard.close([s.session_id], apply=False, archivable=True, **kw)
-    assert limits == [LONG, SHORT]
+    given = {"sessions": [s], "ctx": _ctx(), "apply": False}
+    guard.close([s.session_id], include_shell=True, **given)
+    guard.close([s.session_id], with_children=True, edges=list, **given)
+    assert limits == [SHORT, SHORT]
 
 
 def test_a_verified_dry_run_names_the_slow_checkout(repo, tmp_path, slow_status):

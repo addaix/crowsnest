@@ -3882,8 +3882,9 @@ def close(
     `--dry-run` only says what would happen.
 
     A session you name is given longer than a reap's (ten minutes, two for one git
-    command) before a slow checkout keeps it, unless you name more than eight or pass
-    `--archivable`; the reason then names that checkout. A
+    command) before a slow checkout keeps it, and the reason then names that checkout. Not
+    when you name more than eight, nor with `--archivable`, `--with-children` or
+    `--include-shell`. A
     folder that a deploy writes over is no one's unlanded work: list it in the config
     file, `[guard] drop_zones = ["~/deploys/site"]`.
 
@@ -3916,7 +3917,7 @@ def close(
         return _json.dumps(result, indent=2) if json else _finished_page(result)
     if not names:
         raise ValueError("name the sessions to close, or pass --finished to list them")
-    with _said_when_slow("still checking; nothing is closed before every check is done"):
+    with _said_when_slow("still working: a slow checkout, or a session slow to exit"):
         result = tools.close(
             names,
             apply=not dry_run,
