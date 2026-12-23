@@ -103,6 +103,7 @@
     given.forEach(function (v, k) {
       if (k === 'on') S.on = v ? v.split(',') : [];
       else if (k === 'refs') S.refs = v === '1';
+      else if (k === 'kept') S.only = v; /* the filter that waits for the map */
       else if (Object.prototype.hasOwnProperty.call(S, k)) S[k] = v;
     });
     var unsaid = !given.has('lens'), said = false; /* unsaid: no place, or one this page does not have (#614) */
@@ -130,7 +131,7 @@
   function writeHash(push) { /* `true`: a place, 'pane': something over this one, that Back closes */
     var p = new URLSearchParams();
     ['lens', 'view', 'show', 'focus', 'sel', 'explore'].forEach(function (k) { if (S[k]) p.set(k, S[k]); });
-    if (S.only && inSessions()) p.set('only', S.only);
+    if (S.only) p.set(inSessions() ? 'only' : 'kept', S.only); /* elsewhere it waits for the map: said too, or a reload loses it (#789) */
     if (S.on.length) p.set('on', S.on.join(','));
     if (S.refs) p.set('refs', '1');
     if (S.lens === 'inbox' && S.box !== 'all') p.set('box', S.box);
@@ -155,14 +156,15 @@
   window.addEventListener('popstate', function () {
     var was = here, now = history.state, closed = !!(was && was.pane && now && now.at === was.at - 1);
     var chosen = S.only, kept = closed && S.only !== was.had ? S.only : null; /* what was chosen or cleared beside a pane stays so when it closes */
-    if (now && typeof now.at === 'number') here = now; else stamp({ at: depth() + 1 }); /* an address followed */
+    var followed = !(now && typeof now.at === 'number'); /* an address, not a step in the page's own history */
+    if (followed) stamp({ at: depth() + 1 }); else here = now;
     S.sel = ''; S.focus = ''; S.explore = ''; S.only = ''; S.box = 'all'; S.lens = OPENS_ON; S.approval = ''; S.find = null;
     readHash();
     var over = !!here.pane; /* what Close closes by going back: a place may show the details too, and Close leaves it where it is */
     FIND.pushed = over && S.find !== null;
     if (carry) { S.view = carry.view; S.show = carry.show; S.on = carry.on; S.refs = carry.refs; S.only = carry.only; carry = null; writeHash(); }
     if (kept !== null && kept !== S.only) { S.only = kept; writeHash(); }
-    if (closed && !inSessions()) S.only = chosen; /* the Inbox's address does not say it: it waits for the map */
+    if (!followed && !inSessions() && S.only !== chosen) { S.only = chosen; writeHash(); } /* what waits for the map is what was chosen last, not when this place was left */
     if (closed && was.left && S.view === 'focus' && S.focus === was.left) { /* that one, not another it was opened over */
       S.view = 'all'; S.focus = ''; writeHash();
       if (here.pane) stamp({ left: was.left }); /* it may be under this pane too */
