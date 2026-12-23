@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.460] - 2026-12-23
+
+- A guard alarm that comes back is sent again while the guard's state cannot be written ([#806](https://github.com/addaix/crowsnest/pull/806))
+
 ## [0.0.459] - 2026-12-23
 
 - One inbox across machines: a late machine's ask is not hidden by a file that does not speak for it ([#805](https://github.com/addaix/crowsnest/pull/805))
