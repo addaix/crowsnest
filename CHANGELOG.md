@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.461] - 2026-12-23
+
+- keep and revive of one account leave the same name in another alone ([#800](https://github.com/addaix/crowsnest/pull/800))
+
 ## [0.0.460] - 2026-12-23
 
 - A guard alarm that comes back is sent again while the guard's state cannot be written ([#806](https://github.com/addaix/crowsnest/pull/806))
