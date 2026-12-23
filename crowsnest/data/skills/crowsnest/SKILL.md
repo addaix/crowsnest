@@ -162,8 +162,7 @@ Bash(run_in_background: true): crowsnest watch --once --kinds loud
 ```
 
 Keep `--kinds loud`: without it every busy, started and stopped line wakes you, and each
-wake is a full turn that says nothing (#783: 15 wakes in four hours, 3 of them for the
-user). Leave it out only when the config file's `[watch]` table sets `kinds`: the flag
+wake is a full turn that says nothing (#783). Leave it out only when the config file's `[watch]` table sets `kinds`: the flag
 would override what the user chose there. What a session you dispatched came to reaches
 you without the quiet kinds: by its own message, or by the one-shot idle notice of tier 2.
 
