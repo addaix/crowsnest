@@ -162,9 +162,12 @@ Bash(run_in_background: true): crowsnest watch --once --kinds loud
 ```
 
 Keep `--kinds loud`: without it every busy, started and stopped line wakes you, and each
-wake is a full turn that says nothing (#783). Leave it out only when the config file's `[watch]` table sets `kinds`: the flag
-would override what the user chose there. What a session you dispatched came to reaches
-you without the quiet kinds: by its own message, or by the one-shot idle notice of tier 2.
+wake is a full turn that says nothing (#783). Leave it out only when the config file's
+`[watch]` table sets `kinds`: the flag would override what the user chose there. What a
+session you dispatched came to usually reaches you without the quiet kinds: by its own
+message, or by the one-shot idle notice of tier 2. A session that was killed says nothing,
+and the notice expires: when one you count on has been silent, `crowsnest show <name>`
+tells you.
 
 `--once` prints the lines of the first tick that has one passing the filters, and exits 0:
 you wake once per burst, and never for a line it dropped. It keeps a cursor (yours, by
@@ -189,12 +192,13 @@ promoted from its stop line by the hook, so filtering out `stopped` does not los
 wait is announced once, by whichever of `waiting` and `needs-you` comes first.
 
 Each printed line becomes a notification here: a session started **waiting** (with what
-for), ended with an error, or an item the person put off **woke** (its time passed, or it
-changed while `on_change`); and, when the user's table or `--kinds all` lets the quiet
+for), ended with an error, or ended its turn asking the person something (**ask**,
+**needs-you**); an item the person put off **woke** (its time passed, or it changed while
+`on_change`); a page went **stale**, or one of its buttons was pressed (**intent**); and, when the user's table or `--kinds all` lets the quiet
 kinds through, one started or exited, went idle (with its last words) or went busy. On
 each one, decide:
 
-- **waiting**, **error** → tell the user now. If they may have walked away, send a
+- **waiting**, **error**, **ask**, **needs-you** → tell the user now. If they may have walked away, send a
   `PushNotification` (one line, under 200 characters, leading with the session name and
   what it needs).
 - **idle** → tell the user if the last words carry a result or a question; otherwise

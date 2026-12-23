@@ -4149,7 +4149,8 @@ DFLT_RESUME_PROMPT = (
 
 DFLT_REWATCH_TEXT = (
     "Your `crowsnest watch` is not running, so intents and page buttons reach you only "
-    "when you look. Start it again under the Monitor tool, then carry on. If you were told "
+    "when you look. Start `crowsnest watch --once --kinds loud` in the background (no "
+    "`--kinds` where the config's `[watch]` sets its own), then carry on. If you were told "
     "not to (or cannot), do not answer at length: run `crowsnest rewatch-decline {name} "
     '--reason "<why>"` and the watchdog stops asking until your watch state changes.'
 )

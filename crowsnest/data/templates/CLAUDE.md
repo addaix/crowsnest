@@ -76,7 +76,8 @@ with the split written down in both briefs.
 
 ### 8. Liveness comes from the registry and from hooks
 
-`crowsnest watch --once --kinds loud`, run in the background and started again each time it exits, is
+`crowsnest watch --once --kinds loud` (without `--kinds` where the config file's `[watch]`
+table sets its own), run in the background and started again each time it exits, is
 the notification path: one line per change, pushed, and nothing lost between two runs. Do not poll the roster in a loop, and do not lean on `notify_when_idle` for
 anything ongoing — it is one-shot and it expires. Use it only for "tell me when this one
 particular dispatch is done".
