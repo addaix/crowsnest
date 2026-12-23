@@ -32,8 +32,8 @@ liveness = "mirror"                   # alive while the mirror's stamp is fresh
 ```
 
 The one other top-level setting is `claude_bin` ([`claude_bin_setting()`](#crowsnest.config.claude_bin_setting)), for a
-machine whose Claude Code is not the `claude` a login shell finds first. \*\*It goes
-above the first\*\* `[[homes]]`: TOML gives every key after a table header to that
+machine whose Claude Code is not the `claude` a login shell finds first. **It goes
+above the first** `[[homes]]`: TOML gives every key after a table header to that
 table, so a `claude_bin` written at the bottom belongs to the last home and does
 nothing. [`claude_bin_setting()`](#crowsnest.config.claude_bin_setting) refuses that arrangement rather than ignoring it.
 

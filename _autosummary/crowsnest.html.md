@@ -2,8 +2,8 @@
 
 One session that watches the others.
 
-A machine running many Claude Code sessions has a question nobody answers: \*what are they
-all doing, and which of them needs me?\* Each session knows only itself, the terminal tabs
+A machine running many Claude Code sessions has a question nobody answers: *what are they
+all doing, and which of them needs me?* Each session knows only itself, the terminal tabs
 are silent until you click them, and the answer lives in forty scrollbacks.
 
 `crowsnest` reads what Claude Code already writes – the registry it keeps for every
@@ -31,8 +31,8 @@ made to poll. When the user has wired `crowsnest hook` onto Claude Code’s `Sto
 `Notification` hooks ([`crowsnest.hook`](crowsnest.hook.html.md#module-crowsnest.hook)), those two moments are pushed into the
 stream as they happen instead of being noticed a poll later.
 
-Across all three tiers runs one relation the registry does not record: \*\*who started
-whom\*\* ([`crowsnest.lineage`](crowsnest.lineage.html.md#module-crowsnest.lineage)). A fleet of forty reads as a list of forty until the
+Across all three tiers runs one relation the registry does not record: **who started
+whom** ([`crowsnest.lineage`](crowsnest.lineage.html.md#module-crowsnest.lineage)). A fleet of forty reads as a list of forty until the
 six that are one dispatcher’s children are drawn as six children;
 `crowsnest.spawn.spawn()` therefore writes down its own caller at the moment it
 creates a session, when the answer is free and certain, and

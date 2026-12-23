@@ -56,8 +56,8 @@ added by passing it, not by editing this module.
 **Rules** ([`DFLT_RULES`](#crowsnest.relations.DFLT_RULES), the `rules=` seam) derive the relations nobody recorded,
 and they are data, not code: a [`Rule`](#crowsnest.relations.Rule) is a *path* of link types to walk, the
 construction the literature on typed networks calls a meta-path. `works_in` then
-`in_repo` is *works on*; `mentions` then `of_repo` is *refers to that repository*; *works on* then *works on* backwards is \*shares a repository
-with\*; `spawned` walked more than once is *descends from*. A derived link is always
+`in_repo` is *works on*; `mentions` then `of_repo` is *refers to that repository*; *works on* then *works on* backwards is *shares a repository
+with*; `spawned` walked more than once is *descends from*. A derived link is always
 `inferred` and always carries `via`, the nodes it went through, so a reader can ask
 why it is there. A middle node shared by more than `max_fanout` others is not
 expanded into pairs (forty sessions in one folder are one hub, not 780 links); what was

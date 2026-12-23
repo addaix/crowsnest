@@ -3,8 +3,8 @@
 Which sessions need you, which are safe to close, and which are still going.
 
 The roster is not the useful answer. Thirty sessions sorted by status is still thirty
-things to read, and the question underneath it is always the same three: \*what needs me,
-what can I stop thinking about, and what is still running?\* This module answers that one.
+things to read, and the question underneath it is always the same three: *what needs me,
+what can I stop thinking about, and what is still running?* This module answers that one.
 
 **Four groups, and the fourth is the point.**
 
@@ -225,8 +225,8 @@ One session’s verdict, as a JSON-able dict. Never guesses.
 
 `verdicts` is the seam (see the module docstring): readers in order, the first
 non-`None` winning. When none of them reaches a verdict the answer is
-`unclassified`, which is a finding rather than a failure – it says \*this session
-has not told anyone where it stands\*, and that is actionable in a way a guess is not.
+`unclassified`, which is a finding rather than a failure – it says *this session
+has not told anyone where it stands*, and that is actionable in a way a guess is not.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

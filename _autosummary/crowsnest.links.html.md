@@ -5,8 +5,8 @@ References in a session’s own words, turned into links you can click.
 Sessions write references down constantly – `#17`, `i2mint/mergeset#12`, a commit
 sha, a CI run, an artifact URL – and a roster that prints them as text makes the reader
 reconstruct a URL by hand for every one. The user’s own convention says the opposite:
-\*a reference is a full clickable link every time it appears, including the second time
-and inside a table.\* This module is that convention, automated.
+*a reference is a full clickable link every time it appears, including the second time
+and inside a table.* This module is that convention, automated.
 
 \*\*The non-obvious one is the bare `#N`.\*\* A session working in `i2mint/mergeset` that
 writes `#17` means that repository’s issue 17, and nothing in the text says so – but
@@ -16,8 +16,8 @@ is resolvable exactly, and only here: a link resolver that did not know where th
 written could never do it.
 
 `resolvers=` is the seam. A resolver is a callable `(text, context) -> Iterable[Link]`
-– it owns its own pattern, because what a reference *looks like* and what it \*resolves
-to\* are the same question, and splitting them into “find a token” and “map a token” makes
+– it owns its own pattern, because what a reference *looks like* and what it *resolves
+to* are the same question, and splitting them into “find a token” and “map a token” makes
 the markdown-link case (which is not token-shaped) impossible to express. They run in
 order and the first link found for a given URL wins, so a better resolver put first
 overrides a worse one. [`DFLT_RESOLVERS`](#crowsnest.links.DFLT_RESOLVERS) is what a caller gets by leaving it out, in

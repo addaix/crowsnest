@@ -26,8 +26,8 @@ draws an inferred edge differently from a recorded one, because a guess that loo
 record is worse than no guess at all.
 
 `sources=` is the seam: an ordered sequence of callables taking no positional argument
-and returning edges. A child claimed by more than one is settled by \*\*source position
-first\*\* – putting a better reader first is all it takes to override a worse one, which is
+and returning edges. A child claimed by more than one is settled by **source position
+first** – putting a better reader first is all it takes to override a worse one, which is
 the whole point of ordering them – then by confidence, then by recency. `xa`’s own
 record of the sessions it starts on other hosts is the replacement this exists for, and
 it is reachable without editing anything: [`crowsnest.tools.lineage()`](crowsnest.tools.html.md#crowsnest.tools.lineage) carries
@@ -286,8 +286,8 @@ event log so the cheap reader has it from then on.
 The spawn forest: every live session as a node, every parent link as an edge.
 
 `sources` is the seam – an ordered sequence of zero-argument callables returning
-edges. A child claimed by more than one is settled by, in order: \*\*which source
-claimed it\*\* (earlier wins, so putting a better reader first overrides a worse one),
+edges. A child claimed by more than one is settled by, in order: **which source
+claimed it** (earlier wins, so putting a better reader first overrides a worse one),
 then [`CONFIDENCE`](#crowsnest.lineage.CONFIDENCE), then recency. `dflt_sources` is what a caller gets by
 leaving it out.
 

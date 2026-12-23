@@ -245,8 +245,8 @@ data-aria-dark="Switch to auto color mode">
           <section id="module-crowsnest">
 <span id="crowsnest"></span><h1>crowsnest<a class="headerlink" href="#module-crowsnest" title="Link to this heading">#</a></h1>
 <p>One session that watches the others.</p>
-<p>A machine running many Claude Code sessions has a question nobody answers: *what are they
-all doing, and which of them needs me?* Each session knows only itself, the terminal tabs
+<p>A machine running many Claude Code sessions has a question nobody answers: <em>what are they
+all doing, and which of them needs me?</em> Each session knows only itself, the terminal tabs
 are silent until you click them, and the answer lives in forty scrollbacks.</p>
 <p><code class="docutils literal notranslate"><span class="pre">crowsnest</span></code> reads what Claude Code already writes – the registry it keeps for every
 running session, and the transcript each session appends to – and answers in three
@@ -272,8 +272,8 @@ exits, finishes a turn, or starts waiting on its human, so a monitor is told rat
 made to poll. When the user has wired <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">hook</span></code> onto Claude Code’s <code class="docutils literal notranslate"><span class="pre">Stop</span></code> and
 <code class="docutils literal notranslate"><span class="pre">Notification</span></code> hooks (<a class="reference internal" href="crowsnest.hook.html#module-crowsnest.hook" title="crowsnest.hook"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.hook</span></code></a>), those two moments are pushed into the
 stream as they happen instead of being noticed a poll later.</p>
-<p>Across all three tiers runs one relation the registry does not record: **who started
-whom** (<a class="reference internal" href="crowsnest.lineage.html#module-crowsnest.lineage" title="crowsnest.lineage"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.lineage</span></code></a>). A fleet of forty reads as a list of forty until the
+<p>Across all three tiers runs one relation the registry does not record: <strong>who started
+whom</strong> (<a class="reference internal" href="crowsnest.lineage.html#module-crowsnest.lineage" title="crowsnest.lineage"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.lineage</span></code></a>). A fleet of forty reads as a list of forty until the
 six that are one dispatcher’s children are drawn as six children;
 <code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.spawn.spawn()</span></code> therefore writes down its own caller at the moment it
 creates a session, when the answer is free and certain, and
@@ -1231,7 +1231,7 @@ silently wrote nothing would be worse than a stack trace.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e15d4f00"></script>
+      <script src="../_static/documentation_options.js?v=4525cb19"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

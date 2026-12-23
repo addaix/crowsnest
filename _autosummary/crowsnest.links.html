@@ -247,8 +247,8 @@ data-aria-dark="Switch to auto color mode">
 <p>Sessions write references down constantly – <code class="docutils literal notranslate"><span class="pre">#17</span></code>, <code class="docutils literal notranslate"><span class="pre">i2mint/mergeset#12</span></code>, a commit
 sha, a CI run, an artifact URL – and a roster that prints them as text makes the reader
 reconstruct a URL by hand for every one. The user’s own convention says the opposite:
-*a reference is a full clickable link every time it appears, including the second time
-and inside a table.* This module is that convention, automated.</p>
+<em>a reference is a full clickable link every time it appears, including the second time
+and inside a table.</em> This module is that convention, automated.</p>
 <p>**The non-obvious one is the bare <code class="docutils literal notranslate"><span class="pre">#N</span></code>.** A session working in <code class="docutils literal notranslate"><span class="pre">i2mint/mergeset</span></code> that
 writes <code class="docutils literal notranslate"><span class="pre">#17</span></code> means that repository’s issue 17, and nothing in the text says so – but
 crowsnest already knows the session’s working directory, and <a class="reference internal" href="crowsnest.tools.html#crowsnest.tools.repo_url" title="crowsnest.tools.repo_url"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.tools.repo_url()</span></code></a>
@@ -256,8 +256,8 @@ already turns that into a remote. So the cheapest, most common reference a sessi
 is resolvable exactly, and only here: a link resolver that did not know where the text was
 written could never do it.</p>
 <p><code class="docutils literal notranslate"><span class="pre">resolvers=</span></code> is the seam. A resolver is a callable <code class="docutils literal notranslate"><span class="pre">(text,</span> <span class="pre">context)</span> <span class="pre">-&gt;</span> <span class="pre">Iterable[Link]</span></code>
-– it owns its own pattern, because what a reference <em>looks like</em> and what it *resolves
-to* are the same question, and splitting them into “find a token” and “map a token” makes
+– it owns its own pattern, because what a reference <em>looks like</em> and what it <em>resolves
+to</em> are the same question, and splitting them into “find a token” and “map a token” makes
 the markdown-link case (which is not token-shaped) impossible to express. They run in
 order and the first link found for a given URL wins, so a better resolver put first
 overrides a worse one. <a class="reference internal" href="#crowsnest.links.DFLT_RESOLVERS" title="crowsnest.links.DFLT_RESOLVERS"><code class="xref py py-data docutils literal notranslate"><span class="pre">DFLT_RESOLVERS</span></code></a> is what a caller gets by leaving it out, in
@@ -770,7 +770,7 @@ meant – lookbehinds on either side of a match keep working.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e15d4f00"></script>
+      <script src="../_static/documentation_options.js?v=4525cb19"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

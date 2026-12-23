@@ -886,7 +886,7 @@ data-aria-dark="Switch to auto color mode">
 <p><strong>A model screen (#434)</strong> can look at an owner source’s text after the deterministic screen let it through: <code class="docutils literal notranslate"><span class="pre">model_screen</span> <span class="pre">=</span> <span class="pre">true</span></code> in the <code class="docutils literal notranslate"><span class="pre">[courier]</span></code> table (off by default; ignored with <code class="docutils literal notranslate"><span class="pre">owner_screen</span> <span class="pre">=</span> <span class="pre">false</span></code>, since a hold must be tappable). A fresh, stateless <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-p</span></code> (no tools, no MCP, no session kept, a fixed system prompt, an empty folder, hooks quiet) reads the normalised text fenced as data and answers one label, <code class="docutils literal notranslate"><span class="pre">ok</span></code> or <code class="docutils literal notranslate"><span class="pre">hold</span></code>. Only <code class="docutils literal notranslate"><span class="pre">ok</span></code> lets the message through; another answer, a timeout, a failure or a spent time budget holds it for the page’s Approve. It can only tighten: it is not asked when the deterministic screen already holds, a guess never refuses, and the label is kept in <code class="docutils literal notranslate"><span class="pre">data_dir()/courier/model_screen.jsonl</span></code> beside a hash of the text, never in the document or the answer the sender reads.</p>
 </section>
 <section id="held-actions-another-tool-s-hold-approved-on-the-page">
-<span id="held-actions-another-tools-hold-approved-on-the-page"></span><h3>Held actions: another tool’s hold, approved on the page<a class="headerlink" href="#held-actions-another-tool-s-hold-approved-on-the-page" title="Link to this heading">#</a></h3>
+<h3>Held actions: another tool’s hold, approved on the page<a class="headerlink" href="#held-actions-another-tool-s-hold-approved-on-the-page" title="Link to this heading">#</a></h3>
 <p>Another tool on the machine sometimes holds something for you, for example a post it will not publish until you say yes. Held actions run on Linux and macOS only: on Windows <code class="docutils literal notranslate"><span class="pre">[courier.actions]</span></code> is a config error and <code class="docutils literal notranslate"><span class="pre">intent</span> <span class="pre">hold</span></code> refuses. Name the command it runs once you approve, by absolute path, in your config file:</p>
 <div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[courier]</span>
 </span><span data-line="2"><span class="n">page_key</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"&lt;the page server's public key&gt;"</span><span class="w">   </span><span class="c1"># required: see below</span>
@@ -1016,7 +1016,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-22 19:56 UTC from <a href="https://github.com/addaix/crowsnest/commit/b519945fa4c9de0a35f12cb8beef1cca67108ef1">b519945</a> (main) · crowsnest 0.0.450 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 16:59 UTC from <a href="https://github.com/addaix/crowsnest/commit/7bcee16e7a9c70690147160ae7a226d61c763964">7bcee16</a> (main) · crowsnest 0.0.451 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -1051,7 +1051,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=e15d4f00"></script>
+      <script src="_static/documentation_options.js?v=4525cb19"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

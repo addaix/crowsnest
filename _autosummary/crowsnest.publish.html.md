@@ -19,8 +19,8 @@ to = "~/Sync/crowsnest/index.html"          # a local path: written atomically
 ```
 
 Run `crowsnest publish` from cron, launchd or a systemd timer and the page stays as
-fresh as that schedule, with no session awake to tick it. \*\*The page names your sessions
-and quotes what they said\*\* (sanitised as every page is), so publish it only where you
+fresh as that schedule, with no session awake to tick it. **The page names your sessions
+and quotes what they said** (sanitised as every page is), so publish it only where you
 alone can read it.
 
 A publisher is a callable `(page, to) -> str`: it delivers the file `page` to `to`

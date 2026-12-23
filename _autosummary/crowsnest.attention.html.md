@@ -512,8 +512,8 @@ Set the item’s note; empty text removes it. The state and presentation are unt
 
 What the person sees of one item. Pure: reads nothing, writes nothing.
 
-Transcribed from section 2.1 of the research, and \*\*the specification the page’s
-script transcribes in turn\*\*, so the two agree without a scheduler: a snooze wakes
+Transcribed from section 2.1 of the research, and **the specification the page’s
+script transcribes in turn**, so the two agree without a scheduler: a snooze wakes
 because this function says so at render time, not because anything fired. A Later
 with no `until` is asleep until it changes – a transcription must not compare the
 time against a missing value.

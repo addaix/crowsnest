@@ -24,8 +24,8 @@ Who is told
   [`crowsnest.switchboard.tell()`](crowsnest.switchboard.html.md#crowsnest.switchboard.tell).
 
 What they are told
-: A certain textual **conflict** (git’s own list of files) apart from \*\*shares files,
-  may interact\*\* (a clean merge of changes to the same files, which only a test can
+: A certain textual **conflict** (git’s own list of files) apart from **shares files,
+  may interact** (a clean merge of changes to the same files, which only a test can
   clear). The oracle’s words: `mergeset.collide.describe()`.
 
 The switch

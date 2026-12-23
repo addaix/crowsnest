@@ -11,8 +11,8 @@ from yesterday read “1 h”.
 
 Worse, a claim gets passed on. One watching session relays another session’s warning, and
 a second relays the first. If each relay stamps the claim with its own “now”, a five-day-old
-warning reads as current for as long as anyone keeps repeating it. \*\*So a time travels with
-the claim, from its source, and a relay never replaces it\*\* (crowsnest#66).
+warning reads as current for as long as anyone keeps repeating it. **So a time travels with
+the claim, from its source, and a relay never replaces it** (crowsnest#66).
 
 Every item carries two values. `said_at` is an ISO 8601 instant in UTC, a bare date when
 the source gives only a day, or `''` when no source time is known. `said_at_basis` names

@@ -3,8 +3,8 @@
 Keep a session running: the lookout’s supervisor, one cheap tick at a time (#561).
 
 A scheduler runs `crowsnest keep NAME` every minute or few. A tick costs a registry
-read when all is well: no model, no transcript. It answers one question, \*is a live
-session of that name running here?\*, from the registry and the pid being a running
+read when all is well: no model, no transcript. It answers one question, *is a live
+session of that name running here?*, from the registry and the pid being a running
 `claude` ([`crowsnest.guard.claude_alive()`](crowsnest.guard.html.md#crowsnest.guard.claude_alive)), never from a tmux pane: a pane where
 `claude` has exited to its shell is not a running lookout.
 

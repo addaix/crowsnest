@@ -34,8 +34,8 @@ to expand a closed `<details>` for a fragment and for find-in-page and Gecko is 
 none of that has been measured here, and the page has no script to do it for them.
 crowsnest#93 is the measurement, unmade as this is written.
 
-Like the openloops dashboard, \*\*the page is a snapshot, and it says so in its largest
-type.\*\* `made_at` is a required-in-practice argument rather than a hidden `now()`,
+Like the openloops dashboard, **the page is a snapshot, and it says so in its largest
+type.** `made_at` is a required-in-practice argument rather than a hidden `now()`,
 which is also what lets a test compare bytes: the same roster, `made_at` and `tz`
 render the same document, byte for byte.
 
@@ -98,8 +98,8 @@ was. Seen rows are dimmed, never recoloured: the register’s colour is its mean
 a transcription of
 [`crowsnest.attention`](crowsnest.attention.html.md#module-crowsnest.attention) – reading a document, `present`, the transitions,
 `seen_as_of`, `later_until` – with no DOM and no network, so
-`tests/test_console_script.py` can run it in node against the Python. \*\*Change one,
-change the other.\*\* It defines one global, `cnAttention`, which [`CONSOLE_SCRIPT`](#crowsnest.report.CONSOLE_SCRIPT)
+`tests/test_console_script.py` can run it in node against the Python. **Change one,
+change the other.** It defines one global, `cnAttention`, which [`CONSOLE_SCRIPT`](#crowsnest.report.CONSOLE_SCRIPT)
 reads; times are epoch milliseconds, stamped the way `attention._stamp` stamps them.
 
 * **Type:**

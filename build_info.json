@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-22T19:56:00Z",
+  "built_at": "2026-12-23T16:59:08Z",
   "package": {
     "name": "crowsnest",
-    "version": "0.0.450",
+    "version": "0.0.451",
     "display_name": "crowsnest",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "b519945fa4c9de0a35f12cb8beef1cca67108ef1",
-    "short_commit": "b519945",
+    "commit": "7bcee16e7a9c70690147160ae7a226d61c763964",
+    "short_commit": "7bcee16",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/crowsnest",
-    "commit_url": "https://github.com/addaix/crowsnest/commit/b519945fa4c9de0a35f12cb8beef1cca67108ef1",
+    "commit_url": "https://github.com/addaix/crowsnest/commit/7bcee16e7a9c70690147160ae7a226d61c763964",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/crowsnest",
-    "sha": "b519945fa4c9de0a35f12cb8beef1cca67108ef1",
+    "sha": "7bcee16e7a9c70690147160ae7a226d61c763964",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51153718058",
-    "run_url": "https://github.com/addaix/crowsnest/actions/runs/51153718058",
+    "run_id": "51387248203",
+    "run_url": "https://github.com/addaix/crowsnest/actions/runs/51387248203",
     "server_url": "https://github.com"
   },
   "tools": {
-    "epythet": "0.2.26",
+    "epythet": "0.2.31",
     "sphinx": "9.1.1",
     "docutils": "0.22.4",
     "python": "3.12.16"
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.450",
+    "latest": "0.0.451",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout b519945fa4c9de0a35f12cb8beef1cca67108ef1\npip install \"epythet==0.2.26\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout 7bcee16e7a9c70690147160ae7a226d61c763964\npip install \"epythet==0.2.31\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

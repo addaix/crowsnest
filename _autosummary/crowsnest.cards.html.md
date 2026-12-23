@@ -5,7 +5,7 @@ A card per issue in the digest: what to do, the recommendation, the command (#37
 The digest ([`crowsnest.digest`](crowsnest.digest.html.md#module-crowsnest.digest)) puts every session waiting on an issue under one
 card, quoting what each asked. This module adds what the issue itself says the person
 should do, in a few lines a phone can show: **what** (one sentence), the
-**recommendation** (from the issue’s `**Recommendation:**` or `\*\*Default if no
+**recommendation** (from the issue’s `**Recommendation:**` or `**Default if no
 answer:**` when it has one), the exact **command** when there is one to run, and the
 **browser** steps when the ask is a click in a console.
 

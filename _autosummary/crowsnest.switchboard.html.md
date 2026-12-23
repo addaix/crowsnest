@@ -166,8 +166,8 @@ unreadable). The home is where the registry put the session’s transcript,
 The far side of [`via_hosts()`](#crowsnest.switchboard.via_hosts): post `text`, exactly, to a session of this
 machine; `{"to", "posted"}`.
 
-Refuses ([`Refused`](#crowsnest.switchboard.Refused)) an id that is not one, a session that is not live \*on this
-machine\* (never one seen only through a synced home: there is no second hop), one whose
+Refuses ([`Refused`](#crowsnest.switchboard.Refused)) an id that is not one, a session that is not live *on this
+machine* (never one seen only through a synced home: there is no second hop), one whose
 home does not set `crossSessionInbound = "accept"`, one [`deliverable()`](#crowsnest.switchboard.deliverable) refuses
 (idle and busy with a background task take it; busy only with `busy_ok`), and
 empty or oversized text. A text already posted to that session within `POSTED_TTL`

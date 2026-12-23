@@ -238,8 +238,8 @@ data-aria-dark="Switch to auto color mode">
 <span id="crowsnest-keep"></span><h1>crowsnest.keep<a class="headerlink" href="#module-crowsnest.keep" title="Link to this heading">#</a></h1>
 <p>Keep a session running: the lookout’s supervisor, one cheap tick at a time (#561).</p>
 <p>A scheduler runs <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">keep</span> <span class="pre">NAME</span></code> every minute or few. A tick costs a registry
-read when all is well: no model, no transcript. It answers one question, *is a live
-session of that name running here?*, from the registry and the pid being a running
+read when all is well: no model, no transcript. It answers one question, <em>is a live
+session of that name running here?</em>, from the registry and the pid being a running
 <code class="docutils literal notranslate"><span class="pre">claude</span></code> (<a class="reference internal" href="crowsnest.guard.html#crowsnest.guard.claude_alive" title="crowsnest.guard.claude_alive"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.guard.claude_alive()</span></code></a>), never from a tmux pane: a pane where
 <code class="docutils literal notranslate"><span class="pre">claude</span></code> has exited to its shell is not a running lookout.</p>
 <p>When it is not running, <a class="reference internal" href="#crowsnest.keep.tick" title="crowsnest.keep.tick"><code class="xref py py-func docutils literal notranslate"><span class="pre">tick()</span></code></a> restarts it through <code class="docutils literal notranslate"><span class="pre">restart</span></code> (by default
@@ -531,7 +531,7 @@ log: not when all is well, and the same thing again only every <a class="referen
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e15d4f00"></script>
+      <script src="../_static/documentation_options.js?v=4525cb19"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

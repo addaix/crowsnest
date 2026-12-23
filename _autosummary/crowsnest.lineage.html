@@ -271,8 +271,8 @@ never loses its provenance – <code class="docutils literal notranslate"><span 
 draws an inferred edge differently from a recorded one, because a guess that looks like a
 record is worse than no guess at all.</p>
 <p><code class="docutils literal notranslate"><span class="pre">sources=</span></code> is the seam: an ordered sequence of callables taking no positional argument
-and returning edges. A child claimed by more than one is settled by **source position
-first** – putting a better reader first is all it takes to override a worse one, which is
+and returning edges. A child claimed by more than one is settled by <strong>source position
+first</strong> – putting a better reader first is all it takes to override a worse one, which is
 the whole point of ordering them – then by confidence, then by recency. <code class="docutils literal notranslate"><span class="pre">xa</span></code>’s own
 record of the sessions it starts on other hosts is the replacement this exists for, and
 it is reachable without editing anything: <a class="reference internal" href="crowsnest.tools.html#crowsnest.tools.lineage" title="crowsnest.tools.lineage"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.tools.lineage()</span></code></a> carries
@@ -615,8 +615,8 @@ event log so the cheap reader has it from then on.</p>
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lineage.</span></span><span class="sig-name descname"><span class="pre">graph</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sessions</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sources</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lineage_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">all_homes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lineage.html#graph"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lineage.graph" title="Link to this definition">#</a></dt>
 <dd><p>The spawn forest: every live session as a node, every parent link as an edge.</p>
 <p><code class="docutils literal notranslate"><span class="pre">sources</span></code> is the seam – an ordered sequence of zero-argument callables returning
-edges. A child claimed by more than one is settled by, in order: **which source
-claimed it** (earlier wins, so putting a better reader first overrides a worse one),
+edges. A child claimed by more than one is settled by, in order: <strong>which source
+claimed it</strong> (earlier wins, so putting a better reader first overrides a worse one),
 then <a class="reference internal" href="#crowsnest.lineage.CONFIDENCE" title="crowsnest.lineage.CONFIDENCE"><code class="xref py py-data docutils literal notranslate"><span class="pre">CONFIDENCE</span></code></a>, then recency. <code class="docutils literal notranslate"><span class="pre">dflt_sources</span></code> is what a caller gets by
 leaving it out.</p>
 <p>A node is every live session, plus every ancestor of one that has since exited: those
@@ -844,7 +844,7 @@ a version that did not record them, or from a session that reports to its parent
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=e15d4f00"></script>
+      <script src="../_static/documentation_options.js?v=4525cb19"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

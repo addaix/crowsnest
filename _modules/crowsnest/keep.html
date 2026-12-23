@@ -510,7 +510,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="285">        <span class="n">told</span> <span class="o">=</span> <span class="n">push</span><span class="p">(</span>
 </span><span data-line="286">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is down: stopped trying"</span><span class="p">,</span>
 </span><span data-line="287">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> has not stayed up here since </span><span class="si">{</span><span class="n">_hhmm</span><span class="p">(</span><span class="n">doc</span><span class="p">[</span><span class="s1">'down_since'</span><span class="p">])</span><span class="si">}</span><span class="s2">; "</span>
-</span><span data-line="288">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'tries'</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2"> restarts (last: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">). </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2"> "</span>
+</span><span data-line="288">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'tries'</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="si">}</span><span class="s2"> restarts (last: </span><span class="si">{</span><span class="n">_for_push</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="si">}</span><span class="s2">). </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2"> "</span>
 </span><span data-line="289">            <span class="sa">f</span><span class="s2">"To try again: crowsnest keep </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> --reset"</span><span class="p">,</span>
 </span><span data-line="290">        <span class="p">)</span>
 </span><span data-line="291">        <span class="n">doc</span><span class="p">[</span><span class="s2">"alerted"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
@@ -594,7 +594,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="369">        <span class="n">doc</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"restarting"</span>
 </span><span data-line="370">        <span class="n">doc</span><span class="p">[</span><span class="s2">"next_try"</span><span class="p">]</span> <span class="o">=</span> <span class="n">wait</span><span class="p">(</span><span class="n">tries</span><span class="p">)</span>
 </span><span data-line="371">    <span class="k">if</span> <span class="n">tries</span> <span class="o">&gt;=</span> <span class="n">alert_after</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"alerted"</span><span class="p">):</span>
-</span><span data-line="372">        <span class="n">last</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" (last: </span><span class="si">{</span><span class="n">error</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">error</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="372">        <span class="n">last</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">" (last: </span><span class="si">{</span><span class="n">_for_push</span><span class="p">(</span><span class="n">error</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">error</span> <span class="k">else</span> <span class="s2">""</span>
 </span><span data-line="373">        <span class="n">told</span> <span class="o">=</span> <span class="n">push</span><span class="p">(</span>
 </span><span data-line="374">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is down"</span><span class="p">,</span>
 </span><span data-line="375">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> has not stayed up since </span><span class="si">{</span><span class="n">_hhmm</span><span class="p">(</span><span class="n">doc</span><span class="p">[</span><span class="s1">'down_since'</span><span class="p">])</span><span class="si">}</span><span class="s2">; </span><span class="si">{</span><span class="n">tries</span><span class="si">}</span><span class="s2"> "</span>
@@ -618,229 +618,241 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="392">    <span class="k">return</span> <span class="n">text</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">limit</span> <span class="k">else</span> <span class="n">text</span><span class="p">[:</span> <span class="n">limit</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"…"</span>
 </span><span data-line="393">
 </span><span data-line="394">
+</span><span data-line="395"><span class="k">def</span><span class="w"> </span><span class="nf">_for_push</span><span class="p">(</span><span class="n">error</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="396"><span class="w">    </span><span class="sd">"""``error`` for a push: what a session's terminal shows stays on this machine (#768).</span>
+</span><span data-line="397">
+</span><span data-line="398"><span class="sd">    &gt;&gt;&gt; _for_push("the session is showing pane shows: &gt; Rotate the bank key | ok")</span>
+</span><span data-line="399"><span class="sd">    'the session is showing lines kept on this machine'</span>
+</span><span data-line="400"><span class="sd">    """</span>
+</span><span data-line="401">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">PANE_SHOWS</span>
+</span><span data-line="402">
+</span><span data-line="403">    <span class="n">said</span><span class="p">,</span> <span class="n">quoted</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">error</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="n">PANE_SHOWS</span><span class="p">)</span>
+</span><span data-line="404">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">said</span><span class="si">}</span><span class="s2">lines kept on this machine"</span> <span class="k">if</span> <span class="n">quoted</span> <span class="k">else</span> <span class="n">error</span>
+</span><span data-line="405">
+</span><span data-line="406">
 <div class="viewcode-block" id="switch">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.keep.html#crowsnest.keep.switch">[docs]</a>
-</span><span data-line="395"><span class="k">def</span><span class="w"> </span><span class="nf">switch</span><span class="p">(</span>
-</span><span data-line="396">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="397">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="398">    <span class="n">on</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-</span><span data-line="399">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="400">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="401"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="402"><span class="w">    </span><span class="sd">"""Turn keeping ``name`` off (a session closed on purpose stays closed) or back on."""</span>
-</span><span data-line="403">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
-</span><span data-line="404">    <span class="k">if</span> <span class="ow">not</span> <span class="n">NAME</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
-</span><span data-line="405">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not a session name"</span><span class="p">)</span>
-</span><span data-line="406">    <span class="n">stamp</span> <span class="o">=</span> <span class="n">_iso</span><span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
-</span><span data-line="407">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"v"</span><span class="p">:</span> <span class="n">VERSION</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"checked_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">}</span>
-</span><span data-line="408">    <span class="n">doc</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"restarting"</span> <span class="k">if</span> <span class="n">on</span> <span class="k">else</span> <span class="s2">"off"</span>
-</span><span data-line="409">    <span class="k">if</span> <span class="ow">not</span> <span class="n">on</span><span class="p">:</span>
-</span><span data-line="410">        <span class="n">doc</span><span class="p">[</span><span class="s2">"off_since"</span><span class="p">]</span> <span class="o">=</span> <span class="n">stamp</span>
-</span><span data-line="411">    <span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">doc</span>
-</span><span data-line="412">    <span class="k">return</span> <span class="n">doc</span></div>
+</span><span data-line="407"><span class="k">def</span><span class="w"> </span><span class="nf">switch</span><span class="p">(</span>
+</span><span data-line="408">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="409">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="410">    <span class="n">on</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
+</span><span data-line="411">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="412">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="413"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="414"><span class="w">    </span><span class="sd">"""Turn keeping ``name`` off (a session closed on purpose stays closed) or back on."""</span>
+</span><span data-line="415">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+</span><span data-line="416">    <span class="k">if</span> <span class="ow">not</span> <span class="n">NAME</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+</span><span data-line="417">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not a session name"</span><span class="p">)</span>
+</span><span data-line="418">    <span class="n">stamp</span> <span class="o">=</span> <span class="n">_iso</span><span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span>
+</span><span data-line="419">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"v"</span><span class="p">:</span> <span class="n">VERSION</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"checked_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">}</span>
+</span><span data-line="420">    <span class="n">doc</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"restarting"</span> <span class="k">if</span> <span class="n">on</span> <span class="k">else</span> <span class="s2">"off"</span>
+</span><span data-line="421">    <span class="k">if</span> <span class="ow">not</span> <span class="n">on</span><span class="p">:</span>
+</span><span data-line="422">        <span class="n">doc</span><span class="p">[</span><span class="s2">"off_since"</span><span class="p">]</span> <span class="o">=</span> <span class="n">stamp</span>
+</span><span data-line="423">    <span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">doc</span>
+</span><span data-line="424">    <span class="k">return</span> <span class="n">doc</span></div>
 
-</span><span data-line="413">
-</span><span data-line="414">
+</span><span data-line="425">
+</span><span data-line="426">
 <div class="viewcode-block" id="cannot">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.keep.html#crowsnest.keep.cannot">[docs]</a>
-</span><span data-line="415"><span class="k">def</span><span class="w"> </span><span class="nf">cannot</span><span class="p">(</span>
-</span><span data-line="416">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="417">    <span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="418">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="419">    <span class="n">notify</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">Any</span><span class="p">],</span>
-</span><span data-line="420">    <span class="n">meant</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="421">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="422">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="423">    <span class="n">after</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">CANNOT_AFTER_S</span><span class="p">,</span>
-</span><span data-line="424"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="425"><span class="w">    </span><span class="sd">"""Say once that ``name`` is not kept because of a mistake in its settings (#743): a</span>
-</span><span data-line="426"><span class="sd">    scheduler's error line is read by no one. Another mistake is said again, and so is</span>
-</span><span data-line="427"><span class="sd">    the same one after a tick that worked; a push that did not go out is tried again.</span>
-</span><span data-line="428">
-</span><span data-line="429"><span class="sd">    Only for a name that was kept before, or that the settings name (``meant``): not for</span>
-</span><span data-line="430"><span class="sd">    one mistyped in a shell. And only when no tick worked within ``after`` seconds: a</span>
-</span><span data-line="431"><span class="sd">    scheduler whose line says enough keeps it well while someone types a bare ``keep``.</span>
-</span><span data-line="432"><span class="sd">    Never raises, since the mistake itself is about to be. Call it under the name's lock."""</span>
-</span><span data-line="433">    <span class="k">if</span> <span class="ow">not</span> <span class="n">NAME</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
-</span><span data-line="434">        <span class="k">return</span>
-</span><span data-line="435">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
-</span><span data-line="436">    <span class="n">why</span> <span class="o">=</span> <span class="n">_one_line</span><span class="p">(</span><span class="n">why</span><span class="p">)</span>
-</span><span data-line="437">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="438">        <span class="n">doc</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
-</span><span data-line="439">        <span class="k">if</span> <span class="n">doc</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">meant</span><span class="p">:</span>
-</span><span data-line="440">            <span class="k">return</span>
-</span><span data-line="441">        <span class="n">doc</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">doc</span> <span class="ow">or</span> <span class="p">{</span><span class="s2">"v"</span><span class="p">:</span> <span class="n">VERSION</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">})</span>
-</span><span data-line="442">        <span class="n">worked</span> <span class="o">=</span> <span class="n">_at</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"checked_at"</span><span class="p">))</span>
-</span><span data-line="443">        <span class="n">since</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span> <span class="o">-</span> <span class="n">worked</span> <span class="k">if</span> <span class="n">worked</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="444">        <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="445">            <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"off"</span>
-</span><span data-line="446">            <span class="ow">or</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cannot"</span><span class="p">)</span> <span class="o">==</span> <span class="n">why</span>
-</span><span data-line="447">            <span class="ow">or</span> <span class="p">(</span><span class="n">since</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">since</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">after</span><span class="p">)</span>
-</span><span data-line="448">        <span class="p">):</span>
-</span><span data-line="449">            <span class="k">return</span>
-</span><span data-line="450">        <span class="c1"># noted first: a store that cannot be written must not mean a push at every tick</span>
-</span><span data-line="451">        <span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">doc</span><span class="p">,</span> <span class="s2">"cannot"</span><span class="p">:</span> <span class="n">why</span><span class="p">}</span>
-</span><span data-line="452">        <span class="n">told</span> <span class="o">=</span> <span class="n">notify</span><span class="p">(</span>
-</span><span data-line="453">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not being kept"</span><span class="p">,</span>
-</span><span data-line="454">            <span class="sa">f</span><span class="s2">"The keeper cannot run for </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">, so a stop of it would not be noticed: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="455">        <span class="p">)</span>
-</span><span data-line="456">        <span class="k">if</span> <span class="n">told</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
-</span><span data-line="457">            <span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">doc</span>
-</span><span data-line="458">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- see above</span>
-</span><span data-line="459">        <span class="k">return</span></div>
+</span><span data-line="427"><span class="k">def</span><span class="w"> </span><span class="nf">cannot</span><span class="p">(</span>
+</span><span data-line="428">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="429">    <span class="n">why</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="430">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="431">    <span class="n">notify</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="n">Any</span><span class="p">],</span>
+</span><span data-line="432">    <span class="n">meant</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="433">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="434">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="435">    <span class="n">after</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">CANNOT_AFTER_S</span><span class="p">,</span>
+</span><span data-line="436"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="437"><span class="w">    </span><span class="sd">"""Say once that ``name`` is not kept because of a mistake in its settings (#743): a</span>
+</span><span data-line="438"><span class="sd">    scheduler's error line is read by no one. Another mistake is said again, and so is</span>
+</span><span data-line="439"><span class="sd">    the same one after a tick that worked; a push that did not go out is tried again.</span>
+</span><span data-line="440">
+</span><span data-line="441"><span class="sd">    Only for a name that was kept before, or that the settings name (``meant``): not for</span>
+</span><span data-line="442"><span class="sd">    one mistyped in a shell. And only when no tick worked within ``after`` seconds: a</span>
+</span><span data-line="443"><span class="sd">    scheduler whose line says enough keeps it well while someone types a bare ``keep``.</span>
+</span><span data-line="444"><span class="sd">    Never raises, since the mistake itself is about to be. Call it under the name's lock."""</span>
+</span><span data-line="445">    <span class="k">if</span> <span class="ow">not</span> <span class="n">NAME</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+</span><span data-line="446">        <span class="k">return</span>
+</span><span data-line="447">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+</span><span data-line="448">    <span class="n">why</span> <span class="o">=</span> <span class="n">_one_line</span><span class="p">(</span><span class="n">why</span><span class="p">)</span>
+</span><span data-line="449">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="450">        <span class="n">doc</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+</span><span data-line="451">        <span class="k">if</span> <span class="n">doc</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">meant</span><span class="p">:</span>
+</span><span data-line="452">            <span class="k">return</span>
+</span><span data-line="453">        <span class="n">doc</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">doc</span> <span class="ow">or</span> <span class="p">{</span><span class="s2">"v"</span><span class="p">:</span> <span class="n">VERSION</span><span class="p">,</span> <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">})</span>
+</span><span data-line="454">        <span class="n">worked</span> <span class="o">=</span> <span class="n">_at</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"checked_at"</span><span class="p">))</span>
+</span><span data-line="455">        <span class="n">since</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">))</span> <span class="o">-</span> <span class="n">worked</span> <span class="k">if</span> <span class="n">worked</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="456">        <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="457">            <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"off"</span>
+</span><span data-line="458">            <span class="ow">or</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"cannot"</span><span class="p">)</span> <span class="o">==</span> <span class="n">why</span>
+</span><span data-line="459">            <span class="ow">or</span> <span class="p">(</span><span class="n">since</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">since</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">after</span><span class="p">)</span>
+</span><span data-line="460">        <span class="p">):</span>
+</span><span data-line="461">            <span class="k">return</span>
+</span><span data-line="462">        <span class="c1"># noted first: a store that cannot be written must not mean a push at every tick</span>
+</span><span data-line="463">        <span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">doc</span><span class="p">,</span> <span class="s2">"cannot"</span><span class="p">:</span> <span class="n">why</span><span class="p">}</span>
+</span><span data-line="464">        <span class="n">told</span> <span class="o">=</span> <span class="n">notify</span><span class="p">(</span>
+</span><span data-line="465">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not being kept"</span><span class="p">,</span>
+</span><span data-line="466">            <span class="sa">f</span><span class="s2">"The keeper cannot run for </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">, so a stop of it would not be noticed: </span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="467">        <span class="p">)</span>
+</span><span data-line="468">        <span class="k">if</span> <span class="n">told</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">:</span>
+</span><span data-line="469">            <span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">doc</span>
+</span><span data-line="470">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- see above</span>
+</span><span data-line="471">        <span class="k">return</span></div>
 
-</span><span data-line="460">
-</span><span data-line="461">
+</span><span data-line="472">
+</span><span data-line="473">
 <div class="viewcode-block" id="reset">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.keep.html#crowsnest.keep.reset">[docs]</a>
-</span><span data-line="462"><span class="k">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">(</span>
-</span><span data-line="463">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="464">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="465">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="466">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="467"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="468"><span class="w">    </span><span class="sd">"""Forget the tries, so the next tick tries again at once (after ``gave_up``)."""</span>
-</span><span data-line="469">    <span class="k">return</span> <span class="n">switch</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span></div>
+</span><span data-line="474"><span class="k">def</span><span class="w"> </span><span class="nf">reset</span><span class="p">(</span>
+</span><span data-line="475">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="476">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="477">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="478">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="479"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="480"><span class="w">    </span><span class="sd">"""Forget the tries, so the next tick tries again at once (after ``gave_up``)."""</span>
+</span><span data-line="481">    <span class="k">return</span> <span class="n">switch</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">store</span><span class="o">=</span><span class="n">store</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span></div>
 
-</span><span data-line="470">
-</span><span data-line="471">
+</span><span data-line="482">
+</span><span data-line="483">
 <div class="viewcode-block" id="down">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.keep.html#crowsnest.keep.down">[docs]</a>
-</span><span data-line="472"><span class="k">def</span><span class="w"> </span><span class="nf">down</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="473"><span class="w">    </span><span class="sd">"""Every kept session that is not running, oldest outage first: what the page says.</span>
-</span><span data-line="474"><span class="sd">    A session turned ``off`` is not down: it was closed on purpose."""</span>
-</span><span data-line="475">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
-</span><span data-line="476">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="477">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">store</span><span class="p">):</span>
-</span><span data-line="478">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="479">            <span class="n">doc</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
-</span><span data-line="480">        <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-</span><span data-line="481">            <span class="k">continue</span>
-</span><span data-line="482">        <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"restarting"</span><span class="p">,</span> <span class="s2">"gave_up"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"down_since"</span><span class="p">):</span>
-</span><span data-line="483">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">doc</span><span class="p">))</span>
-</span><span data-line="484">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">d</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"down_since"</span><span class="p">)))</span></div>
+</span><span data-line="484"><span class="k">def</span><span class="w"> </span><span class="nf">down</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="485"><span class="w">    </span><span class="sd">"""Every kept session that is not running, oldest outage first: what the page says.</span>
+</span><span data-line="486"><span class="sd">    A session turned ``off`` is not down: it was closed on purpose."""</span>
+</span><span data-line="487">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+</span><span data-line="488">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="489">    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">list</span><span class="p">(</span><span class="n">store</span><span class="p">):</span>
+</span><span data-line="490">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="491">            <span class="n">doc</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">name</span><span class="p">]</span>
+</span><span data-line="492">        <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span data-line="493">            <span class="k">continue</span>
+</span><span data-line="494">        <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"restarting"</span><span class="p">,</span> <span class="s2">"gave_up"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"down_since"</span><span class="p">):</span>
+</span><span data-line="495">            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">doc</span><span class="p">))</span>
+</span><span data-line="496">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">d</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"down_since"</span><span class="p">)))</span></div>
 
-</span><span data-line="485">
-</span><span data-line="486">
-</span><span data-line="487"><span class="k">def</span><span class="w"> </span><span class="nf">line</span><span class="p">(</span><span class="n">doc</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="488"><span class="w">    </span><span class="sd">"""What the page and the CLI say about one kept session that is not running.</span>
-</span><span data-line="489">
-</span><span data-line="490"><span class="sd">    &gt;&gt;&gt; print(line({'name': 'cn-mac', 'state': 'restarting', 'tries': 2,</span>
-</span><span data-line="491"><span class="sd">    ...             'down_since': '2026-12-09T08:00:00Z', 'next_try': '2026-12-09T08:05:00Z'}))</span>
-</span><span data-line="492"><span class="sd">    cn-mac is not running since 08:00 UTC: 2 restart(s) tried, the next at 08:05 UTC. Messages to it are held for the courier's hold, then marked not delivered.</span>
-</span><span data-line="493"><span class="sd">    """</span>
-</span><span data-line="494">    <span class="n">name</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">"?"</span><span class="p">)</span>
-</span><span data-line="495">    <span class="n">since</span> <span class="o">=</span> <span class="n">_hhmm</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"down_since"</span><span class="p">))</span>
-</span><span data-line="496">    <span class="n">tries</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tries"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-</span><span data-line="497">    <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"gave_up"</span><span class="p">:</span>
-</span><span data-line="498">        <span class="k">return</span> <span class="p">(</span>
-</span><span data-line="499">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not running since </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">tries</span><span class="si">}</span><span class="s2"> restarts did not hold, so the keeper "</span>
-</span><span data-line="500">            <span class="sa">f</span><span class="s2">"stopped. </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2"> To try again: crowsnest keep </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> --reset"</span>
-</span><span data-line="501">        <span class="p">)</span>
-</span><span data-line="502">    <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"no_login"</span><span class="p">):</span>
-</span><span data-line="503">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not running since </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">doc</span><span class="p">[</span><span class="s1">'no_login'</span><span class="p">]</span><span class="si">}</span><span class="s2">. </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="504">    <span class="k">if</span> <span class="ow">not</span> <span class="n">tries</span><span class="p">:</span>
-</span><span data-line="505">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not running since </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">: restarting it. </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="506">    <span class="k">return</span> <span class="p">(</span>
-</span><span data-line="507">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not running since </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">tries</span><span class="si">}</span><span class="s2"> restart(s) tried, the next at "</span>
-</span><span data-line="508">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_hhmm</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'next_try'</span><span class="p">))</span><span class="si">}</span><span class="s2">. </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="509">    <span class="p">)</span>
-</span><span data-line="510">
-</span><span data-line="511">
-</span><span data-line="512"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="513"><span class="c1"># A leftover tmux pane</span>
-</span><span data-line="514">
-</span><span data-line="515">
-</span><span data-line="516"><span class="k">def</span><span class="w"> </span><span class="nf">_tmux</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">:</span>
-</span><span data-line="517">    <span class="k">return</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
-</span><span data-line="518">        <span class="p">[</span><span class="s2">"tmux"</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span>
-</span><span data-line="519">    <span class="p">)</span>
-</span><span data-line="520">
-</span><span data-line="521">
+</span><span data-line="497">
+</span><span data-line="498">
+</span><span data-line="499"><span class="k">def</span><span class="w"> </span><span class="nf">line</span><span class="p">(</span><span class="n">doc</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="500"><span class="w">    </span><span class="sd">"""What the page and the CLI say about one kept session that is not running.</span>
+</span><span data-line="501">
+</span><span data-line="502"><span class="sd">    &gt;&gt;&gt; print(line({'name': 'cn-mac', 'state': 'restarting', 'tries': 2,</span>
+</span><span data-line="503"><span class="sd">    ...             'down_since': '2026-12-09T08:00:00Z', 'next_try': '2026-12-09T08:05:00Z'}))</span>
+</span><span data-line="504"><span class="sd">    cn-mac is not running since 08:00 UTC: 2 restart(s) tried, the next at 08:05 UTC. Messages to it are held for the courier's hold, then marked not delivered.</span>
+</span><span data-line="505"><span class="sd">    """</span>
+</span><span data-line="506">    <span class="n">name</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="s2">"?"</span><span class="p">)</span>
+</span><span data-line="507">    <span class="n">since</span> <span class="o">=</span> <span class="n">_hhmm</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"down_since"</span><span class="p">))</span>
+</span><span data-line="508">    <span class="n">tries</span> <span class="o">=</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tries"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+</span><span data-line="509">    <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"gave_up"</span><span class="p">:</span>
+</span><span data-line="510">        <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="511">            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not running since </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">tries</span><span class="si">}</span><span class="s2"> restarts did not hold, so the keeper "</span>
+</span><span data-line="512">            <span class="sa">f</span><span class="s2">"stopped. </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2"> To try again: crowsnest keep </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> --reset"</span>
+</span><span data-line="513">        <span class="p">)</span>
+</span><span data-line="514">    <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"no_login"</span><span class="p">):</span>
+</span><span data-line="515">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not running since </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">doc</span><span class="p">[</span><span class="s1">'no_login'</span><span class="p">]</span><span class="si">}</span><span class="s2">. </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="516">    <span class="k">if</span> <span class="ow">not</span> <span class="n">tries</span><span class="p">:</span>
+</span><span data-line="517">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not running since </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">: restarting it. </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="518">    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="519">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is not running since </span><span class="si">{</span><span class="n">since</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">tries</span><span class="si">}</span><span class="s2"> restart(s) tried, the next at "</span>
+</span><span data-line="520">        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_hhmm</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'next_try'</span><span class="p">))</span><span class="si">}</span><span class="s2">. </span><span class="si">{</span><span class="n">HELD_WORDS</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="521">    <span class="p">)</span>
+</span><span data-line="522">
+</span><span data-line="523">
+</span><span data-line="524"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="525"><span class="c1"># A leftover tmux pane</span>
+</span><span data-line="526">
+</span><span data-line="527">
+</span><span data-line="528"><span class="k">def</span><span class="w"> </span><span class="nf">_tmux</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">:</span>
+</span><span data-line="529">    <span class="k">return</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+</span><span data-line="530">        <span class="p">[</span><span class="s2">"tmux"</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span>
+</span><span data-line="531">    <span class="p">)</span>
+</span><span data-line="532">
+</span><span data-line="533">
 <div class="viewcode-block" id="set_aside_pane">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.keep.html#crowsnest.keep.set_aside_pane">[docs]</a>
-</span><span data-line="522"><span class="k">def</span><span class="w"> </span><span class="nf">set_aside_pane</span><span class="p">(</span>
-</span><span data-line="523">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="524">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="525">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="526">    <span class="n">grace</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_STALE_PANE_S</span><span class="p">,</span>
-</span><span data-line="527">    <span class="n">claude_in</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="528"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="529"><span class="w">    </span><span class="sd">"""Rename a leftover tmux session called ``name`` out of a restart's way.</span>
-</span><span data-line="530">
-</span><span data-line="531"><span class="sd">    ``''`` when there is none (or no tmux). Raises ``ValueError`` when it must stay: it</span>
-</span><span data-line="532"><span class="sd">    is younger than ``grace`` seconds (a start may still be registering), or a</span>
-</span><span data-line="533"><span class="sd">    ``claude`` process runs in one of its panes (``claude_in``, default</span>
-</span><span data-line="534"><span class="sd">    :func:`_claude_under`), whatever the registry says. Never kills anything.</span>
-</span><span data-line="535"><span class="sd">    """</span>
-</span><span data-line="536">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">tmux_exact</span>
-</span><span data-line="537">
-</span><span data-line="538">    <span class="k">if</span> <span class="ow">not</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"tmux"</span><span class="p">):</span>
-</span><span data-line="539">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="540">    <span class="n">got</span> <span class="o">=</span> <span class="n">_tmux</span><span class="p">(</span><span class="s2">"display-message"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">tmux_exact</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="s2">"#</span><span class="si">{session_created}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="541">    <span class="k">if</span> <span class="n">got</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span data-line="542">        <span class="k">return</span> <span class="s2">""</span>  <span class="c1"># no such session</span>
-</span><span data-line="543">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="544">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="545">        <span class="n">age</span> <span class="o">=</span> <span class="n">now</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">got</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
-</span><span data-line="546">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="547">        <span class="n">age</span> <span class="o">=</span> <span class="mf">0.0</span>
-</span><span data-line="548">    <span class="k">if</span> <span class="n">age</span> <span class="o">&lt;</span> <span class="n">grace</span><span class="p">:</span>
-</span><span data-line="549">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="550">            <span class="sa">f</span><span class="s2">"tmux session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">age</span><span class="p">)</span><span class="si">}</span><span class="s2">s old: a start may still be registering"</span>
-</span><span data-line="551">        <span class="p">)</span>
-</span><span data-line="552">    <span class="n">panes</span> <span class="o">=</span> <span class="n">_tmux</span><span class="p">(</span><span class="s2">"list-panes"</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">tmux_exact</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="s2">"-F"</span><span class="p">,</span> <span class="s2">"#</span><span class="si">{pane_pid}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="553">    <span class="n">pids</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">panes</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()]</span>
-</span><span data-line="554">    <span class="k">if</span> <span class="p">(</span><span class="n">claude_in</span> <span class="ow">or</span> <span class="n">_claude_under</span><span class="p">)(</span><span class="n">pids</span><span class="p">):</span>
-</span><span data-line="555">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="556">            <span class="sa">f</span><span class="s2">"a claude process runs in tmux session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> but no live session is "</span>
-</span><span data-line="557">            <span class="s2">"registered by that name: not restarting beside it"</span>
-</span><span data-line="558">        <span class="p">)</span>
-</span><span data-line="559">    <span class="n">new</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">-stale-</span><span class="si">{</span><span class="n">now</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="si">:</span><span class="s2">%Y%m%dT%H%M%S</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="560">    <span class="n">moved</span> <span class="o">=</span> <span class="n">_tmux</span><span class="p">(</span><span class="s2">"rename-session"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">tmux_exact</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="n">new</span><span class="p">)</span>
-</span><span data-line="561">    <span class="k">if</span> <span class="n">moved</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span data-line="562">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="563">            <span class="sa">f</span><span class="s2">"tmux session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> could not be renamed: </span><span class="si">{</span><span class="n">moved</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="564">        <span class="p">)</span>
-</span><span data-line="565">    <span class="k">return</span> <span class="n">new</span></div>
+</span><span data-line="534"><span class="k">def</span><span class="w"> </span><span class="nf">set_aside_pane</span><span class="p">(</span>
+</span><span data-line="535">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="536">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="537">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="538">    <span class="n">grace</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_STALE_PANE_S</span><span class="p">,</span>
+</span><span data-line="539">    <span class="n">claude_in</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="540"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="541"><span class="w">    </span><span class="sd">"""Rename a leftover tmux session called ``name`` out of a restart's way.</span>
+</span><span data-line="542">
+</span><span data-line="543"><span class="sd">    ``''`` when there is none (or no tmux). Raises ``ValueError`` when it must stay: it</span>
+</span><span data-line="544"><span class="sd">    is younger than ``grace`` seconds (a start may still be registering), or a</span>
+</span><span data-line="545"><span class="sd">    ``claude`` process runs in one of its panes (``claude_in``, default</span>
+</span><span data-line="546"><span class="sd">    :func:`_claude_under`), whatever the registry says. Never kills anything.</span>
+</span><span data-line="547"><span class="sd">    """</span>
+</span><span data-line="548">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.spawn</span><span class="w"> </span><span class="kn">import</span> <span class="n">tmux_exact</span>
+</span><span data-line="549">
+</span><span data-line="550">    <span class="k">if</span> <span class="ow">not</span> <span class="n">shutil</span><span class="o">.</span><span class="n">which</span><span class="p">(</span><span class="s2">"tmux"</span><span class="p">):</span>
+</span><span data-line="551">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="552">    <span class="n">got</span> <span class="o">=</span> <span class="n">_tmux</span><span class="p">(</span><span class="s2">"display-message"</span><span class="p">,</span> <span class="s2">"-p"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">tmux_exact</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="s2">"#</span><span class="si">{session_created}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="553">    <span class="k">if</span> <span class="n">got</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="554">        <span class="k">return</span> <span class="s2">""</span>  <span class="c1"># no such session</span>
+</span><span data-line="555">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="556">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="557">        <span class="n">age</span> <span class="o">=</span> <span class="n">now</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">got</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+</span><span data-line="558">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="559">        <span class="n">age</span> <span class="o">=</span> <span class="mf">0.0</span>
+</span><span data-line="560">    <span class="k">if</span> <span class="n">age</span> <span class="o">&lt;</span> <span class="n">grace</span><span class="p">:</span>
+</span><span data-line="561">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="562">            <span class="sa">f</span><span class="s2">"tmux session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">age</span><span class="p">)</span><span class="si">}</span><span class="s2">s old: a start may still be registering"</span>
+</span><span data-line="563">        <span class="p">)</span>
+</span><span data-line="564">    <span class="n">panes</span> <span class="o">=</span> <span class="n">_tmux</span><span class="p">(</span><span class="s2">"list-panes"</span><span class="p">,</span> <span class="s2">"-s"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">tmux_exact</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="s2">"-F"</span><span class="p">,</span> <span class="s2">"#</span><span class="si">{pane_pid}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="565">    <span class="n">pids</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">panes</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">split</span><span class="p">()</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()]</span>
+</span><span data-line="566">    <span class="k">if</span> <span class="p">(</span><span class="n">claude_in</span> <span class="ow">or</span> <span class="n">_claude_under</span><span class="p">)(</span><span class="n">pids</span><span class="p">):</span>
+</span><span data-line="567">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="568">            <span class="sa">f</span><span class="s2">"a claude process runs in tmux session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> but no live session is "</span>
+</span><span data-line="569">            <span class="s2">"registered by that name: not restarting beside it"</span>
+</span><span data-line="570">        <span class="p">)</span>
+</span><span data-line="571">    <span class="n">new</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">-stale-</span><span class="si">{</span><span class="n">now</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="si">:</span><span class="s2">%Y%m%dT%H%M%S</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="572">    <span class="n">moved</span> <span class="o">=</span> <span class="n">_tmux</span><span class="p">(</span><span class="s2">"rename-session"</span><span class="p">,</span> <span class="s2">"-t"</span><span class="p">,</span> <span class="n">tmux_exact</span><span class="p">(</span><span class="n">name</span><span class="p">),</span> <span class="n">new</span><span class="p">)</span>
+</span><span data-line="573">    <span class="k">if</span> <span class="n">moved</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="574">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="575">            <span class="sa">f</span><span class="s2">"tmux session </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> could not be renamed: </span><span class="si">{</span><span class="n">moved</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="576">        <span class="p">)</span>
+</span><span data-line="577">    <span class="k">return</span> <span class="n">new</span></div>
 
-</span><span data-line="566">
-</span><span data-line="567">
-</span><span data-line="568"><span class="k">def</span><span class="w"> </span><span class="nf">_claude_under</span><span class="p">(</span>
-</span><span data-line="569">    <span class="n">roots</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">table</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="570"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="571"><span class="w">    </span><span class="sd">"""Whether a ``claude`` process runs at or under any of ``roots``, read from the</span>
-</span><span data-line="572"><span class="sd">    process table's command lines (:func:`crowsnest.guard._is_claude`), never from a pid</span>
-</span><span data-line="573"><span class="sd">    being alive: on macOS that is every pane's shell. A table that cannot be read raises</span>
-</span><span data-line="574"><span class="sd">    ``ValueError``: doubt keeps the pane where it is.</span>
-</span><span data-line="575">
-</span><span data-line="576"><span class="sd">    &gt;&gt;&gt; rows = [(10, 1, '-zsh'), (11, 10, '/h/.local/bin/claude --resume x'), (20, 1, 'bash')]</span>
-</span><span data-line="577"><span class="sd">    &gt;&gt;&gt; _claude_under([10], table=lambda: rows), _claude_under([20], table=lambda: rows)</span>
-</span><span data-line="578"><span class="sd">    (True, False)</span>
-</span><span data-line="579"><span class="sd">    """</span>
-</span><span data-line="580">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">_is_claude</span>
-</span><span data-line="581">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">_process_table</span>
-</span><span data-line="582">
-</span><span data-line="583">    <span class="n">rows</span> <span class="o">=</span> <span class="p">(</span><span class="n">table</span> <span class="ow">or</span> <span class="n">_process_table</span><span class="p">)()</span>
-</span><span data-line="584">    <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
-</span><span data-line="585">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"the process table could not be read: the pane stays"</span><span class="p">)</span>
-</span><span data-line="586">    <span class="n">children</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="587">    <span class="n">command</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="588">    <span class="k">for</span> <span class="n">pid</span><span class="p">,</span> <span class="n">ppid</span><span class="p">,</span> <span class="n">cmd</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
-</span><span data-line="589">        <span class="n">children</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">ppid</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
-</span><span data-line="590">        <span class="n">command</span><span class="p">[</span><span class="n">pid</span><span class="p">]</span> <span class="o">=</span> <span class="n">cmd</span>
-</span><span data-line="591">    <span class="n">seen</span><span class="p">,</span> <span class="n">todo</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(),</span> <span class="nb">list</span><span class="p">(</span><span class="n">roots</span><span class="p">)</span>
-</span><span data-line="592">    <span class="k">while</span> <span class="n">todo</span><span class="p">:</span>
-</span><span data-line="593">        <span class="n">pid</span> <span class="o">=</span> <span class="n">todo</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
-</span><span data-line="594">        <span class="k">if</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
-</span><span data-line="595">            <span class="k">continue</span>
-</span><span data-line="596">        <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
-</span><span data-line="597">        <span class="k">if</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">command</span> <span class="ow">and</span> <span class="n">_is_claude</span><span class="p">(</span>
-</span><span data-line="598">            <span class="p">[</span><span class="n">part</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">command</span><span class="p">[</span><span class="n">pid</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">()]</span>
-</span><span data-line="599">        <span class="p">):</span>
-</span><span data-line="600">            <span class="k">return</span> <span class="kc">True</span>
-</span><span data-line="601">        <span class="n">todo</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">children</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="p">()))</span>
-</span><span data-line="602">    <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="578">
+</span><span data-line="579">
+</span><span data-line="580"><span class="k">def</span><span class="w"> </span><span class="nf">_claude_under</span><span class="p">(</span>
+</span><span data-line="581">    <span class="n">roots</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">table</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="582"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="583"><span class="w">    </span><span class="sd">"""Whether a ``claude`` process runs at or under any of ``roots``, read from the</span>
+</span><span data-line="584"><span class="sd">    process table's command lines (:func:`crowsnest.guard._is_claude`), never from a pid</span>
+</span><span data-line="585"><span class="sd">    being alive: on macOS that is every pane's shell. A table that cannot be read raises</span>
+</span><span data-line="586"><span class="sd">    ``ValueError``: doubt keeps the pane where it is.</span>
+</span><span data-line="587">
+</span><span data-line="588"><span class="sd">    &gt;&gt;&gt; rows = [(10, 1, '-zsh'), (11, 10, '/h/.local/bin/claude --resume x'), (20, 1, 'bash')]</span>
+</span><span data-line="589"><span class="sd">    &gt;&gt;&gt; _claude_under([10], table=lambda: rows), _claude_under([20], table=lambda: rows)</span>
+</span><span data-line="590"><span class="sd">    (True, False)</span>
+</span><span data-line="591"><span class="sd">    """</span>
+</span><span data-line="592">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">_is_claude</span>
+</span><span data-line="593">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.lineage</span><span class="w"> </span><span class="kn">import</span> <span class="n">_process_table</span>
+</span><span data-line="594">
+</span><span data-line="595">    <span class="n">rows</span> <span class="o">=</span> <span class="p">(</span><span class="n">table</span> <span class="ow">or</span> <span class="n">_process_table</span><span class="p">)()</span>
+</span><span data-line="596">    <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="597">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"the process table could not be read: the pane stays"</span><span class="p">)</span>
+</span><span data-line="598">    <span class="n">children</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="599">    <span class="n">command</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="600">    <span class="k">for</span> <span class="n">pid</span><span class="p">,</span> <span class="n">ppid</span><span class="p">,</span> <span class="n">cmd</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="601">        <span class="n">children</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">ppid</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+</span><span data-line="602">        <span class="n">command</span><span class="p">[</span><span class="n">pid</span><span class="p">]</span> <span class="o">=</span> <span class="n">cmd</span>
+</span><span data-line="603">    <span class="n">seen</span><span class="p">,</span> <span class="n">todo</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(),</span> <span class="nb">list</span><span class="p">(</span><span class="n">roots</span><span class="p">)</span>
+</span><span data-line="604">    <span class="k">while</span> <span class="n">todo</span><span class="p">:</span>
+</span><span data-line="605">        <span class="n">pid</span> <span class="o">=</span> <span class="n">todo</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+</span><span data-line="606">        <span class="k">if</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+</span><span data-line="607">            <span class="k">continue</span>
+</span><span data-line="608">        <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">pid</span><span class="p">)</span>
+</span><span data-line="609">        <span class="k">if</span> <span class="n">pid</span> <span class="ow">in</span> <span class="n">command</span> <span class="ow">and</span> <span class="n">_is_claude</span><span class="p">(</span>
+</span><span data-line="610">            <span class="p">[</span><span class="n">part</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">command</span><span class="p">[</span><span class="n">pid</span><span class="p">]</span><span class="o">.</span><span class="n">split</span><span class="p">()]</span>
+</span><span data-line="611">        <span class="p">):</span>
+</span><span data-line="612">            <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="613">        <span class="n">todo</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">children</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">pid</span><span class="p">,</span> <span class="p">()))</span>
+</span><span data-line="614">    <span class="k">return</span> <span class="kc">False</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -868,7 +880,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=e15d4f00"></script>
+      <script src="../../_static/documentation_options.js?v=4525cb19"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

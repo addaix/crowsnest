@@ -193,8 +193,8 @@ state, as markup that is ready to place. It receives the [`Placed`](#crowsnest.t
 `node` is the whole graph node. [`crowsnest.report`](crowsnest.report.html.md#module-crowsnest.report) passes a function that makes
 the name an anchor to the session, or adds the command that reaches it. Left out,
 names are text. Deciding whether a URL is fit to publish is the page sanitiser’s job,
-not the drawing’s, so a caller with no sanitiser gets no links. \*\*The SVG never
-carries a link.\*\* An anchor exists only in the list, which is ordinary HTML next to
+not the drawing’s, so a caller with no sanitiser gets no links. **The SVG never
+carries a link.** An anchor exists only in the list, which is ordinary HTML next to
 the figure. A fleet’s summary row is not a session and is never passed to `entry`.
 
 Returns `''` when there is nothing worth drawing – a forest with no edges is a list,
