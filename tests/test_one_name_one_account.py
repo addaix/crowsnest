@@ -225,10 +225,18 @@ def _look(me, where, at, *, store, notify, starts=False, login=None):
     )
 
 
-def _hours(where_at, *, hours, keepers="a", works=True, login=None):
+def _hours(where_at, *, hours, keepers="a", login=None, sends=None):
     """The titles pushed by keepers that look each minute at a name running in
-    ``where_at(minute)``, and never starting again; ``works``: do the pushes go out?"""
+    ``where_at(minute)``, and never starting again. ``sends(minute, title)`` says whether
+    a push goes out (each does without it); one that does not is not listed."""
     pushes, store = [], {}
+
+    def notify(m, title, body):
+        out = sends(m, title) if sends else True
+        if out:
+            pushes.append(title)
+        return out
+
     for m in range(hours * 60):
         for k, me in enumerate(keepers):
             _look(
@@ -236,7 +244,7 @@ def _hours(where_at, *, hours, keepers="a", works=True, login=None):
                 where_at(m),
                 T0 + timedelta(minutes=m, seconds=20 * k),
                 store=store,
-                notify=lambda title, body: pushes.append(title) or works,
+                notify=functools.partial(notify, m),
                 login=functools.partial(login, m) if login else None,
             )
     return pushes
@@ -272,8 +280,37 @@ def test_a_name_that_changes_account_all_day_is_said_once_for_each():
 
 
 def test_a_push_that_fails_is_not_tried_each_time_the_account_changes():
-    tried = _hours(lambda m: "ab"[(m // 20) % 2], hours=12, keepers="ab", works=False)
-    assert 5 < len(tried) < 40
+    tried = []
+    out = _hours(
+        lambda m: "ab"[(m // 20) % 2],
+        hours=12,
+        keepers="ab",
+        sends=lambda m, title: bool(tried.append(title)),
+    )
+    assert out == [] and 5 < len(tried) < 40
+
+
+@pytest.mark.parametrize("lost_login", [True, False])
+def test_an_alarm_whose_answer_was_never_sent_does_not_hide_the_next(lost_login):
+    # told that it is down; five minutes in b with the network off; a day in a; down again
+    first = "n is down: not logged in" if lost_login else DOWN
+    said = _hours(
+        lambda m: None if m < 60 else "b" if m < 65 else "a" if m < 1500 else None,
+        hours=26,
+        login=(lambda m: {"ok": False, "why": "no login"}) if lost_login else None,
+        sends=lambda m, title: not 60 <= m < 65,
+    )
+    assert said == [first, first]
+
+
+def test_an_outage_that_began_with_the_network_off_is_said_after_it():
+    # in b (told), down and then in b again with the network off, down with it back
+    said = _hours(
+        lambda m: "b" if m < 60 or 400 <= m < 420 else None,
+        hours=8,
+        sends=lambda m, title: not 60 <= m < 420,
+    )
+    assert said == [AWAY, DOWN]
 
 
 def test_an_outage_ends_when_the_name_runs_elsewhere():

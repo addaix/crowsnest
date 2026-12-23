@@ -340,6 +340,10 @@ def tick(
     doc.pop("up_since", None)
     if not doc.get("down_since"):
         doc.update(down_since=stamp, tries=0)
+        # an alarm of the outage before, kept while its answer could not be pushed
+        # (:func:`away`), does not speak for this one
+        doc.pop("alerted", None)
+        doc.pop("told_login", None)
 
     def give_up(error: str) -> dict:
         doc["state"] = "gave_up"
