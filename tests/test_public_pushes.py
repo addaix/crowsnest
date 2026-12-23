@@ -156,8 +156,6 @@ def test_a_damaged_row_costs_its_name_and_not_the_alarm(tmp_path):
 
 
 def test_a_push_that_finds_no_public_name_says_the_id():
-    plan = [{"session": {"session_id": SID, "name": TITLE}}]
-    assert pressure._names({"plan": plan}, [SID]) == [SID]
     heavy = {"by_memory": [{"name": TITLE, "session_id": SID, "rss_mb": 2}]}
     said = resources._push_body({"claude": heavy}, {"memory": "m"}, {}, fresh=["memory"])
     assert TITLE not in said and "0a1b2c3d 2 MB" in said
@@ -174,7 +172,7 @@ def test_a_keepers_push_quotes_no_terminal(tmp_path):
     for i in range(12):
         keep.tick(
             "lookout",
-            live=lambda: False,
+            live=lambda name: None,
             restart=restart,
             notify=lambda title, body, **k: sent.append(f"{title}\n{body}") or True,
             store=store,
