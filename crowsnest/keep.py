@@ -35,14 +35,12 @@ Its state is one JSON document per name (``data_dir()/keep/NAME.json``, :func:`d
 ``state`` is ``up``, ``restarting``, ``gave_up`` or ``off``, with ``down_since``,
 ``tries``, ``next_try``, ``last_try``, ``last_error``, ``no_login`` (why nothing is
 started) and ``warning``. The page reads it (:func:`down`)
-and says plainly when a kept session is not running. ``home`` is the account it is kept
-in, when one was named; a second account's session of the same name has a document of its
-own (:func:`_key_for`). **The document is stored data**: add a field only as optional.
+and says plainly when a kept session is not running. **The document is stored data**:
+add a field only as optional.
 """
 
 from __future__ import annotations
 
-import hashlib
 import re
 import shutil
 import subprocess
@@ -137,20 +135,6 @@ def dflt_store(root: str | Path | None = None) -> MutableMapping[str, dict]:
     return JsonFiles(keep_dir(root), key=NAME)
 
 
-def _key_for(name: str, home: str, store: MutableMapping[str, dict]) -> str:
-    """The key ``name``'s document is kept under for the account ``home`` (#788): the name
-    itself, unless the document there notes another account's home. Two accounts of a
-    machine may each keep a session of one name, and one must not end the other's outage.
-
-    >>> store = {'cn': {'home': '/h/a'}}
-    >>> _key_for('cn', '', store), _key_for('cn', '/h/a', store), _key_for('cn', '/h/b', store)
-    ('cn', 'cn', 'cn.d5b98236')
-    """
-    if not home or (store.get(name) or {}).get("home", home) == home:
-        return name
-    return f"{name[:55]}.{hashlib.sha256(home.encode()).hexdigest()[:8]}"
-
-
 def wait_after(
     tries: int, *, first: float = DFLT_FIRST_WAIT_S, most: float = DFLT_MAX_WAIT_S
 ) -> float:
@@ -192,7 +176,6 @@ def tick(
     set_aside: Callable[[str], str] = lambda name: "",
     login: Callable[[], dict] | None = None,
     store: MutableMapping[str, dict] | None = None,
-    home: str = "",
     now: datetime | None = None,
     first_wait: float = DFLT_FIRST_WAIT_S,
     max_wait: float = DFLT_MAX_WAIT_S,
@@ -221,14 +204,11 @@ def tick(
         raise ValueError(f"{name!r} is not a session name")
     now = now or datetime.now(timezone.utc)
     stamp = _iso(now)
-    under = _key_for(name, home, store)
     try:
-        doc = dict(store[under])
+        doc = dict(store[name])
     except KeyError:
         doc = {}
     doc.update(v=VERSION, name=name, checked_at=stamp)
-    if home:
-        doc["home"] = home
     doc.pop("cannot", None)  # its settings can be read again
 
     def done(action: str) -> dict:
@@ -244,7 +224,7 @@ def tick(
             doc["said"] = {"action": action, "at": stamp}
         elif action == "alive":
             doc.pop("said", None)  # what happens after this is news again
-        store[under] = doc
+        store[name] = doc
         return {**doc, "action": action, "news": news}
 
     if doc.get("state") == "off":
@@ -417,7 +397,6 @@ def switch(
     *,
     on: bool,
     store: MutableMapping[str, dict] | None = None,
-    home: str = "",
     now: datetime | None = None,
 ) -> dict:
     """Turn keeping ``name`` off (a session closed on purpose stays closed) or back on."""
@@ -429,10 +408,7 @@ def switch(
     doc["state"] = "restarting" if on else "off"
     if not on:
         doc["off_since"] = stamp
-    under = _key_for(name, home, store)
-    if noted := home or (store.get(under) or {}).get("home"):
-        doc["home"] = noted
-    store[under] = doc
+    store[name] = doc
     return doc
 
 
@@ -443,7 +419,6 @@ def cannot(
     notify: Callable[[str, str], Any],
     meant: bool = False,
     store: MutableMapping[str, dict] | None = None,
-    home: str = "",
     now: datetime | None = None,
     after: float = CANNOT_AFTER_S,
 ) -> None:
@@ -460,8 +435,7 @@ def cannot(
     store = dflt_store() if store is None else store
     why = _one_line(why)
     try:
-        under = _key_for(name, home, store)
-        doc = store.get(under)
+        doc = store.get(name)
         if doc is None and not meant:
             return
         doc = dict(doc or {"v": VERSION, "name": name})
@@ -474,13 +448,13 @@ def cannot(
         ):
             return
         # noted first: a store that cannot be written must not mean a push at every tick
-        store[under] = {**doc, "cannot": why}
+        store[name] = {**doc, "cannot": why}
         told = notify(
             f"{name} is not being kept",
             f"The keeper cannot run for {name}, so a stop of it would not be noticed: {why}",
         )
         if told is False:
-            store[under] = doc
+            store[name] = doc
     except Exception:  # noqa: BLE001 -- see above
         return
 
@@ -489,11 +463,10 @@ def reset(
     name: str,
     *,
     store: MutableMapping[str, dict] | None = None,
-    home: str = "",
     now: datetime | None = None,
 ) -> dict:
     """Forget the tries, so the next tick tries again at once (after ``gave_up``)."""
-    return switch(name, on=True, store=store, home=home, now=now)
+    return switch(name, on=True, store=store, now=now)
 
 
 def down(store: MutableMapping[str, dict] | None = None) -> list[dict]:
@@ -525,7 +498,6 @@ def line(doc: dict) -> str:
         return (
             f"{name} is not running since {since}: {tries} restarts did not hold, so the keeper "
             f"stopped. {HELD_WORDS} To try again: crowsnest keep {name} --reset"
-            + (" (with the --home it is kept in)" if doc.get("home") else "")
         )
     if doc.get("no_login"):
         return f"{name} is not running since {since}: {doc['no_login']}. {HELD_WORDS}"
@@ -581,8 +553,8 @@ def set_aside_pane(
     pids = [int(p) for p in panes.stdout.split() if p.isdigit()]
     if (claude_in or _claude_under)(pids):
         raise ValueError(
-            f"a claude process runs in tmux session {name!r} but no live session of "
-            "its account is registered by that name: not restarting beside it"
+            f"a claude process runs in tmux session {name!r} but no live session is "
+            "registered by that name: not restarting beside it"
         )
     new = f"{name}-stale-{now.astimezone(timezone.utc):%Y%m%dT%H%M%S}"
     moved = _tmux("rename-session", "-t", tmux_exact(name), new)

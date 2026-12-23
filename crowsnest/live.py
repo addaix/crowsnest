@@ -690,6 +690,34 @@ def squeezed_note(text: str) -> str:
     return ""
 
 
+#: How far past a clip a text is read for a secret that the clip would cut.
+_PAST_A_CLIP = 400
+
+#: A word that is no part of a token: letters alone, with a sentence's marks.
+_PLAIN_WORD = re.compile(r"[(\"'`*]*[A-Za-z]+(?:['\u2019][a-z]+)?[)\"'`*.,;:!?]*\Z")
+
+
+def cut_short(text: str, limit: int) -> str:
+    """``text``, one line, at most ``limit`` characters. A secret the clip would cut leaves
+    a first part that no sanitiser knows any more, so where one stands at the clip or soon
+    after it, the last word goes, and the words before it that may be a part (#788).
+
+    >>> cut_short("merge the first one, then the second", 20)
+    'merge the first one\u2026'
+    >>> cut_short("short", 20)
+    'short'
+    """
+    if len(text) <= limit:
+        return text
+    shown = text[: limit - 1].rstrip()
+    if squeezed_note(text[: limit + _PAST_A_CLIP]):
+        words = shown.split(" ")[:-1]
+        while words and not _PLAIN_WORD.match(words[-1]):
+            words.pop()
+        shown = " ".join(words)
+    return shown + "\u2026"
+
+
 #: A sentence's end inside a clip window: where a clip would rather stop.
 _SENTENCE_END = re.compile(r"[.!?](?=\s+[A-Z0-9\[(\"'`*_#-])")
 

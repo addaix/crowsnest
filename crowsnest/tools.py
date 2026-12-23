@@ -5025,8 +5025,7 @@ def revive(
 ) -> dict:
     """Make sure a session named ``name`` runs -- the one it was, when that is possible.
 
-    For a watchdog. Already live: nothing is done (with ``home``, only a session of that
-    account counts, #788). Otherwise the last session that went by
+    For a watchdog. Already live: nothing is done. Otherwise the last session that went by
     the name (:func:`crowsnest.guard.last_session`), and that is not running under any
     other name, is resumed in its own folder when its transcript changed within
     ``resume_within_hours``. That keeps its Remote Control link -- a phone still open on
@@ -5058,10 +5057,7 @@ def revive(
 
     # `--home iq` names a [[homes]] entry; read as a path it was `./iq`, a blank account.
     home = guard.scoped_home(home, config=config) if home else home
-    # a session of the same name in another account is not this one (#788)
-    live = guard._local_sessions(
-        home=home, config=config, is_alive=guard.claude_alive, only_home=True
-    )
+    live = guard._local_sessions(home=home, config=config, is_alive=guard.claude_alive)
     for s in live:
         if s.name == name:
             return {
@@ -5213,8 +5209,8 @@ def keep(
     """Keep the session ``name`` running here: one supervisor tick (:mod:`crowsnest.keep`).
 
     For a scheduler, every minute or few. Live (in the registry, its pid a running
-    ``claude``; in ``home``'s account when one is given, #788): nothing is done, and with
-    ``rewatch_too`` :func:`rewatch` makes sure its watch runs. Not live: :func:`revive` brings it back (resume first, so its link is
+    ``claude``): nothing is done, and with ``rewatch_too`` :func:`rewatch` makes sure its
+    watch runs. Not live: :func:`revive` brings it back (resume first, so its link is
     kept; else a fresh one in ``cwd`` with ``prompt``), with backoff between tries, a
     push after a few, and a stop after more (``reset`` starts again). ``off`` stops
     keeping it (closed on purpose), ``on`` starts again. Returns the kept document with
@@ -5231,31 +5227,16 @@ def keep(
     """
     from crowsnest import guard
     from crowsnest import keep as _keep
-    from crowsnest.config import (
-        KeepSettings,
-        guard_settings,
-        keep_settings,
-        names_kept,
-    )
-    from crowsnest.locks import held
+    from crowsnest.config import guard_settings
 
     if sum((off, on, reset)) > 1:
         raise ValueError("give at most one of off, on, reset")
     store = _keep.dflt_store() if store is None else store
-
-    def account() -> str:
-        """The home the document notes (:mod:`crowsnest.keep`): the one given,
-        else the config file's; a mistake in the file is no home here."""
-        if home:
-            return str(guard.scoped_home(home, config=config).resolve())
-        with contextlib.suppress(ValueError, KeyError):
-            if said := keep_settings(name, path=config).home:
-                return str(guard.scoped_home(said, config=config).resolve())
-        return ""
-
     if off or on or reset:
-        doc = _keep.switch(name, on=not off, store=store, home=account(), now=now)
+        doc = _keep.switch(name, on=not off, store=store, now=now)
         return {**doc, "action": "off" if off else "reset" if reset else "on"}
+    from crowsnest.config import KeepSettings, keep_settings, names_kept
+    from crowsnest.locks import held
 
     def push(title: str, body: str) -> bool:
         try:
@@ -5276,7 +5257,6 @@ def keep(
                     notify=notify or push,
                     meant=name in names_kept(path=config),
                     store=store,
-                    home=account(),
                     now=now,
                 )
 
@@ -5317,7 +5297,7 @@ def keep(
 
     def live_now(n: str):
         for s in guard._local_sessions(
-            home=home, config=config, is_alive=guard.claude_alive, only_home=True
+            home=home, config=config, is_alive=guard.claude_alive
         ):
             if s.name == n:
                 return s
@@ -5388,7 +5368,6 @@ def _keep_tick(
         set_aside=set_aside or _keep.set_aside_pane,
         login=login,
         store=store,
-        home=str(Path(home).resolve()) if home else "",
         now=now,
     )
 

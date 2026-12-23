@@ -9,7 +9,13 @@ from datetime import datetime, timezone
 import pytest
 
 from crowsnest import courier, intents, report, triage
-from crowsnest.live import publishable_line, publishable_lines, withhold_blocks
+from crowsnest.live import (
+    publishable_line,
+    publishable_lines,
+    squeezed_note,
+    withhold_blocks,
+    withhold_lines,
+)
 
 TOKEN = "gh" + "p_" + "a1B2c3D4e5F6" * 3
 A, B = TOKEN[:20], TOKEN[20:]
@@ -97,18 +103,40 @@ def test_what_a_command_printed_and_a_push():
     assert not _parts_shown(courier.push_body({"session": "f", "text": f"use {A}\n{B}"}))
 
 
-@pytest.mark.parametrize("room", range(1, 17, 3))
-def test_a_clip_inside_the_second_part_does_not_leave_the_first(room):
-    def clipped_in_b(limit):
-        words = "word " * 60
-        return words[: limit - len(A) - 2 - room].rstrip() + f" {A} {B} and more" * 1
-
-    reason = triage._one_line(clipped_in_b(triage.REASON_LIMIT))
-    assert "withheld" in reason and not _parts_shown(reason)
-    clause = report._first_clause(clipped_in_b(report.RAW_LIMIT))
-    assert "withheld" in clause and not _parts_shown(clause)
+def _one_line(text):
+    return triage._one_line(text), triage.REASON_LIMIT
 
 
-def test_a_long_plain_reason_is_clipped_as_before():
+def _clause(text):
+    return report._first_clause(text), report.RAW_LIMIT
+
+
+@pytest.mark.parametrize("clip", [_one_line, _clause])
+@pytest.mark.parametrize("room", range(-20, 21, 3))
+def test_a_clip_beside_a_cut_token_shows_no_part_of_it(clip, room):
+    limit = clip("")[1]
+    before = ("word " * 60)[: limit - len(A) - room].rstrip()
+    shown, _ = clip(f"{before} {A} {B} and more " + "word " * 10)
+    page = publishable_line(shown)
+    assert not _parts_shown(page) and not any(A[:n] in page for n in (5, 8, 12))
+    if "withheld" not in page:  # the words before it stay
+        assert shown.startswith("word word") and shown.endswith("\u2026")
+
+
+@pytest.mark.parametrize("clip", [_one_line, _clause])
+def test_a_secret_after_the_clip_costs_the_reason_one_word(clip):
+    _, limit = clip("")
     text = "word " * 60
-    assert triage._one_line(text) == text[: triage.REASON_LIMIT - 1].rstrip() + "…"
+    plain, _ = clip(text)
+    assert plain == text[: limit - 1].rstrip() + "\u2026"  # as before
+    shown, _ = clip(text[: limit + 40] + f" {TOKEN} and more")
+    assert shown == plain.rsplit(" ", 1)[0] + "\u2026"
+
+
+@pytest.mark.parametrize("mark", ["\x1b[0m", "\x1b[32m", "\x1b[1C", "\x00", "\x1f"])
+def test_a_code_between_a_word_and_a_token_hides_neither_part(mark):
+    page = publishable_lines(f"use{mark}{A}\n{B}", 900)
+    assert not _parts_shown(page)
+    assert not _parts_shown(publishable_line(f"use{mark}{A} {B}"))
+    assert not _parts_shown(withhold_lines(f"use{mark}{TOKEN}"))
+    assert squeezed_note(f"use{mark}{TOKEN}")
