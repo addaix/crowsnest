@@ -3866,6 +3866,11 @@ def close(
     and logged with the `claude --resume` line that brings it back (in its own account).
     `--dry-run` only says what would happen.
 
+    A session you name is given longer than a reap's (ten minutes, two for one git
+    command) before a slow checkout keeps it; the reason then names that checkout. A
+    folder that a deploy writes over is no one's unlanded work: list it in the config
+    file, `[guard] drop_zones = ["~/deploys/site"]`.
+
     `--finished` lists first the *archivable* sessions (#303): each said so with
     `crowsnest archivable`, was not prompted since, and the closing check agrees,
     however recently it stopped. Then the sessions idle for `--idle-hours` (default

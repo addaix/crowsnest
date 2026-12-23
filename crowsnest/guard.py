@@ -117,6 +117,13 @@ _MB = 1024 * 1024
 
 #: How long one git command may take before the session it is checking is kept.
 GIT_TIMEOUT = 20.0
+#: The same in :func:`close` (#791): a person waits for the few sessions they named, and
+#: a slow checkout on a small machine would otherwise keep one every time.
+NAMED_GIT_TIMEOUT = 120.0
+#: The limit the checks running now give git: a plan's worker sets it for its session.
+_GIT_LIMIT: contextvars.ContextVar[float] = contextvars.ContextVar(
+    "crowsnest_git_limit", default=GIT_TIMEOUT
+)
 #: How long a closed session is given to exit after SIGTERM before it is reported.
 EXIT_WAIT = 10.0
 
@@ -684,22 +691,28 @@ def _touched_dirs(transcript: Path, *, cache_dir: Path | None = None) -> list[st
 
 
 def _git(args: Sequence[str], *, cwd: str | Path) -> str:
-    """``git`` output; raises on failure or timeout, which keeps the session."""
-    result = subprocess.run(
-        ["git", *args],
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        timeout=GIT_TIMEOUT,
-        check=False,
-        # LC_ALL: what git says when it fails is read (:data:`_NO_CHECKOUT`)
-        env={
-            **os.environ,
-            "GIT_TERMINAL_PROMPT": "0",
-            "GIT_OPTIONAL_LOCKS": "0",
-            "LC_ALL": "C",
-        },
-    )
+    """``git`` output; raises on failure or timeout, which keeps the session. Either names
+    the checkout it was asked about."""
+    try:
+        result = subprocess.run(
+            ["git", *args],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=_GIT_LIMIT.get(),
+            check=False,
+            # LC_ALL: what git says when it fails is read (:data:`_NO_CHECKOUT`)
+            env={
+                **os.environ,
+                "GIT_TERMINAL_PROMPT": "0",
+                "GIT_OPTIONAL_LOCKS": "0",
+                "LC_ALL": "C",
+            },
+        )
+    except subprocess.TimeoutExpired as exc:
+        # the exception's own words say the command and not where it ran
+        said = f"git {args[0]} in {cwd}"
+        raise subprocess.TimeoutExpired(said, exc.timeout) from None
     if result.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} in {cwd}: {result.stderr.strip()}")
     return result.stdout
@@ -1515,6 +1528,8 @@ def _nothing_unlanded(
         prs=prs,
         memo=ctx.memo,
         step=at_stage,
+        # longer than git's own limit, so the one that asked answers first
+        scan_wait=_GIT_LIMIT.get() + ownwork.SCAN_WAIT_S - GIT_TIMEOUT,
         # An app's data folders, and the person's drop zones (#321): a deploy target is a
         # checkout every deploy rewrites, so its dirt is nobody's unlanded work.
         not_work=(
@@ -1618,6 +1633,8 @@ def _reasons(
 #: ``gh`` calls waiting on a disk or the network, which threads overlap.
 PLAN_WORKERS = 8
 PLAN_TIMEOUT_S = 120.0
+#: The same in :func:`close`, for the few sessions a person named (#791).
+NAMED_TIMEOUT_S = 600.0
 
 
 #: What a session's keep reason starts with when its checks outlasted the timeout, so a
@@ -1632,6 +1649,7 @@ def _reasons_each(
     *,
     workers: int = PLAN_WORKERS,
     timeout: float | None = PLAN_TIMEOUT_S,
+    git_timeout: float = GIT_TIMEOUT,
     progress: Callable[[int, int], None] | None = None,
 ) -> list[list[str]]:
     """:func:`_reasons` for each session, ``workers`` at a time, in the order of ``sessions``.
@@ -1652,10 +1670,14 @@ def _reasons_each(
     total = len(sessions)
     if timeout is None and (workers <= 1 or total <= 1):
         out = []
-        for n, s in enumerate(sessions, 1):
-            out.append(_reasons(s, ctx, checks))
-            if progress:
-                progress(n, total)
+        limit = _GIT_LIMIT.set(git_timeout)
+        try:
+            for n, s in enumerate(sessions, 1):
+                out.append(_reasons(s, ctx, checks))
+                if progress:
+                    progress(n, total)
+        finally:
+            _GIT_LIMIT.reset(limit)
         return out
     jobs: queue.Queue = queue.Queue()
     for i in range(total):
@@ -1673,13 +1695,14 @@ def _reasons_each(
             except queue.Empty:
                 return
             began[i] = time.monotonic()
-            token = _STAGE.set(stages[i])
+            token, limit = _STAGE.set(stages[i]), _GIT_LIMIT.set(git_timeout)
             try:
                 found = _reasons(sessions[i], ctx, checks)
             except BaseException as exc:  # noqa: BLE001 -- unable to tell keeps it
                 found = [f"checks could not tell: {exc}"]
             finally:
                 _STAGE.reset(token)
+                _GIT_LIMIT.reset(limit)
             with settle:
                 if not finished[i].is_set():  # a timed-out one's late answer is dropped
                     results[i] = found
@@ -1909,6 +1932,7 @@ def plan(
     is_alive: Callable[[int], bool] | None = None,
     workers: int = PLAN_WORKERS,
     timeout: float | None = PLAN_TIMEOUT_S,
+    git_timeout: float = GIT_TIMEOUT,
     progress: Callable[[int, int], None] | None = None,
     peek: Callable[[LiveSession], str | None] | None = None,
 ) -> list[dict]:
@@ -1921,8 +1945,8 @@ def plan(
     ``close`` only when no check found a reason to keep it. ``checks`` is the seam; each is
     ``(session, ctx) -> reason | None``. The sessions are checked ``workers`` at a time,
     and one whose checks outlast ``timeout`` seconds is kept (#228: with ~150 live
-    sessions the sequential walk took over twenty minutes); ``progress(done, total)``
-    reports each one finished.
+    sessions the sequential walk took over twenty minutes); ``git_timeout`` bounds each
+    git command they run. ``progress(done, total)`` reports each one finished.
     """
     settings = guard_settings(path=config) if settings is None else settings
     if sessions is None:
@@ -1938,7 +1962,13 @@ def plan(
     for s, reasons in zip(
         sessions,
         _reasons_each(
-            sessions, ctx, checks, workers=workers, timeout=timeout, progress=progress
+            sessions,
+            ctx,
+            checks,
+            workers=workers,
+            timeout=timeout,
+            git_timeout=git_timeout,
+            progress=progress,
         ),
     ):
         out.append(
@@ -3098,9 +3128,11 @@ def close(
     person may answer after the session was given new work. ``checks`` overrides both.
 
     The person's naming replaces the idle-age and ledger checks (:data:`NAMED_CHECKS`);
-    every other check still keeps, each close is :func:`sigterm_closer`'s (re-read, then
-    SIGTERM), and each is logged with its resume line like a reap's. Not capped by
-    ``max_closes``: the person chose how many. ``apply=False`` only plans.
+    every other check still keeps, but may take longer than in a reap
+    (:data:`NAMED_TIMEOUT_S`, :data:`NAMED_GIT_TIMEOUT`, #791), each close is
+    :func:`sigterm_closer`'s (re-read, then SIGTERM), and each is logged with its resume
+    line like a reap's. Not capped by ``max_closes``: the person chose how many.
+    ``apply=False`` only plans.
 
     Returns ``{applied, would_close, closed, plan, unknown}``; ``unknown`` maps each name
     that matched no single live session to why. Each plan row also carries ``ledger``,
@@ -3163,7 +3195,10 @@ def close(
             kid_checks=kid_checks,
             kid_closer=kid_closer,
         )
-    rows = plan(sessions=picked, settings=settings, ctx=ctx, checks=checks)
+    rows = plan(
+        sessions=picked, settings=settings, ctx=ctx, checks=checks,
+        timeout=NAMED_TIMEOUT_S, git_timeout=NAMED_GIT_TIMEOUT,
+    )  # fmt: skip
     for row in rows:
         row["ledger"] = _ledger_group(row["session"]["session_id"], ctx)
     by_pid = {s.pid: s for s in picked}
@@ -3313,7 +3348,11 @@ def _close_with_children(
                 ctx,
                 parents=(ctx.parents - _every_parent(found)) | _live_parents(found, live),
             )
-        rows = plan(sessions=layer, settings=settings, ctx=now, checks=checks)
+        rows = plan(
+            sessions=layer, settings=settings, ctx=now, checks=checks,
+            # a child too: a scan of its that timed out is remembered for its parent's
+            timeout=NAMED_TIMEOUT_S, git_timeout=NAMED_GIT_TIMEOUT,
+        )  # fmt: skip
         for row in rows:
             row["ledger"] = _ledger_group(row["session"]["session_id"], now)
             row["child"] = child
