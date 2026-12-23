@@ -128,8 +128,8 @@ _MAX_PARTS = 20
 _MAX_LINES = 1000
 _MAX_CHARACTERS = 300_000
 
-#: A text of one line this short is read whatever came before it, twice for each ask that
-#: is read: what the inbox shows of an ask is mostly one.
+#: A text of one line this short is read whatever came before it, up to twice as many of a
+#: file as it may have asks: what the inbox shows of an ask is mostly one.
 _SHORT = 200
 
 #: What stands for a text that is past them.
@@ -463,9 +463,12 @@ def _quiet(found) -> list[str] | None:
     crowsnest older than the field wrote)."""
     if not isinstance(found, list):
         return None
-    given = (k for k in found[:MAX_SESSIONS] if isinstance(k, str))
-    keys = {_field(k, _NODE_LIMIT) for k in given if k.startswith("session:")}
-    return sorted(keys)
+    given = {k for k in found[:MAX_SESSIONS] if isinstance(k, str)}
+    return sorted(
+        _field(k, _NODE_LIMIT)
+        for k in given
+        if k.startswith("session:") and len(k) <= _NODE_LIMIT
+    )
 
 
 def _answers(found) -> dict | None:
@@ -485,7 +488,7 @@ def _answers(found) -> dict | None:
     least: dict[str, list[int]] = {}
     for row in rows:
         count = least.setdefault(row["node"], [0, 0])
-        count[0] += _counted(row)
+        count[0] += _counted({**row, "labelled": ""})  # as its machine counted it
         count[1] += 1
     for key, (unread, asked) in least.items():
         had = sessions.get(key, [0, 0])
@@ -495,10 +498,11 @@ def _answers(found) -> dict | None:
 
 def _counted(row: Mapping) -> bool:
     """Whether an answer row is one of the unread count. A label whose time cannot be right
-    hides nothing on the page, so it takes nothing off the count."""
+    is older than the answer, so it hides nothing on the page and takes nothing off."""
     from crowsnest.labels import hidden
 
-    labels = () if row.get("labelled") == _LONG_AGO else row.get("labels") or ()
+    lapsed = row.get("answered") and row.get("labelled") == _LONG_AGO
+    labels = () if lapsed else row.get("labels") or ()
     return not row.get("read") and not hidden(labels)
 
 
@@ -598,8 +602,8 @@ class Voices:
     #: A synced copy's questions of the sessions their own machine speaks for: listed
     #: where the owner labelled them here, never counted.
     copied: list[Mapping]
-    #: The machine of each session this one has only as a synced copy, by node id: the
-    #: name of the copy's home.
+    #: The machine of each session this one has only as a synced copy (the name of the
+    #: copy's home), and of one that ran here and now asks from another, by node id.
     machine_of: dict[str, str]
 
 
@@ -622,11 +626,12 @@ def spoken_for(
       stands: it may be newer. What the copy asks stands too when that snapshot lists no
       ask of the session: an ask too many is seen, one too few is not.
     - Of several snapshots with one session (a machine that was renamed) the newest that
-      is not late speaks, else the newest; one whose clock is ahead comes last. One that is
-      not late and says a session is live there and asks nothing silences a late one's
-      ask, not that of another that is not late: the session may have moved there. (One
-      that does not say which are, as an older crowsnest's, silences those whose answers
-      it counts.)
+      is not late speaks, else the newest; one whose clock is ahead comes last. One that
+      says a session is live there and asks nothing silences the ask of a late one made
+      before it, never that of one that is not late: the session may have moved there.
+      (One that does not say which are, as an older crowsnest's, silences those whose
+      answers it counts.) A session open on two machines at once, idle on the one, is
+      silenced on the other once that one is late.
 
     ``items`` says which session each item of this machine's record is of, by item id: a
     snapshot that names one for another session, or one that another snapshot named
@@ -647,7 +652,8 @@ def spoken_for(
 
     asking: dict[str, Mapping] = {}
     answering: set[str] = set()
-    quiet: set[str] = set()
+    quiet: dict[str, datetime] = {}  # when a machine last said a session asks nothing
+    always = datetime.max.replace(tzinfo=timezone.utc)
     kept: dict[int, dict] = {}
     for machine in sorted(found, key=lambda m: _standing(m, now)):
         fresh = _standing(machine, now)[0] == 0
@@ -659,20 +665,25 @@ def spoken_for(
             # it ran here once and does not now, whatever is known of it from then
             return speaks(key) or (fresh and key not in here)
 
-        latest = min(now, _when(machine["made_at"]) or now)
+        made = _when(machine["made_at"]) or now
+        latest = min(now, made)
         asks = []
         for ask in machine["asks"]:
             key = _session_id_of(ask)
-            if key in asking or (key in quiet and not fresh) or not asks_there(key):
+            silenced = not fresh and key in quiet and quiet[key] >= made
+            if key in asking or silenced or not asks_there(key):
                 continue
             mark = ask["mark"]
             if mark and not mine_to_name(mark["item"], key):
                 mark = None
             if mark and mark.get("at"):
                 mark = {**mark, "at": _label_time(mark["at"], machine, now)}
+            if key in homes_of and key not in copies:
+                machine_of[key] = machine["machine"]  # it ran here once
             asking[key] = ask = {**ask, "mark": mark}
             asks.append(ask)
-        quiet.update(machine.get("quiet") or ())
+        for key in machine.get("quiet") or ():
+            quiet[key] = max(made, quiet.get(key, made))
         answers = machine["answers"]
         if answers:
             counts = {
@@ -683,7 +694,7 @@ def spoken_for(
             }
             answering.update(filter(None, counts))
             if machine.get("quiet") is None:
-                quiet.update(filter(None, counts))
+                quiet.update(dict.fromkeys(filter(None, counts), always))
             listed = []
             for row in answers["rows"]:
                 if row["node"] not in counts:

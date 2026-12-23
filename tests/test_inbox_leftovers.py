@@ -57,6 +57,30 @@ def test_a_renamed_machine_silences_its_old_ask_without_any_answer(monkeypatch, 
     assert "Old ask?" in _said(monkeypatch, tmp_path, [old, exited])
 
 
+def _idle(machine, **more):
+    return snap(machine, rows=[row("s1", group="working")], questions=[], **more)
+
+
+def _asks(machine, **more):
+    return snap(machine, rows=[row("s1", "Ship it?")], questions=[], **more)
+
+
+def test_a_file_that_says_quiet_silences_only_what_was_asked_before_it(
+    monkeypatch, tmp_path
+):
+    # neither is late: the session may have moved to the one that asks
+    for made in (NOW - timedelta(minutes=9), NOW - timedelta(minutes=1)):
+        files = [_idle("tower", made=NOW - timedelta(minutes=5)), _asks("laptop", made=made)]  # fmt: skip
+        assert "Ship it?" in _said(monkeypatch, tmp_path, files)
+    # an hourly machine is not late yet when a laptop that asked after it is
+    tower = _idle("tower", made=NOW - timedelta(minutes=150), every=3600)
+    laptop = _asks("laptop", made=NOW - timedelta(minutes=60))
+    assert "Ship it?" in _said(monkeypatch, tmp_path, [tower, laptop])
+    # a clock that is ahead comes last, after a late file's
+    ahead = _asks("laptop", made=NOW + timedelta(days=1))
+    assert "Ship it?" in _said(monkeypatch, tmp_path, [_idle("tower", made=LATE), ahead])
+
+
 def test_a_file_of_an_older_crowsnest_silences_as_it_did(monkeypatch, tmp_path):
     asked = question(1, "2026-01-01T01:00:00Z", session_id="s1")
     old = snap("a-old", rows=[row("s1", "Old ask?")], questions=[asked], made=LATE)
@@ -79,9 +103,18 @@ def test_a_session_known_here_by_a_synced_copy_asks_from_where_it_runs(
     was = question(1, "2026-01-01T01:00:00Z", session_id="s1", unread=False)
     copy = {**row("s1", group="working"), "home": "mac"}
     asks = snap("tower", rows=[row("s1", "Ship it?")], questions=[])
-    assert "Ship it?" in _said(monkeypatch, tmp_path, [asks], rows=[copy], questions=[was], cfg=FAR)  # fmt: skip
+    data = drawn(monkeypatch, tmp_path, [copy], [asks], questions=[was], cfg=FAR)
+    assert "Ship it?" in json.dumps(data)
+    nodes = {n["id"]: n["data"] for n in data["data"]["nodes"]}
+    assert nodes["session:s1"]["machine"] == "tower"
     mine = {**row("s1", group="working"), "home": ""}
     assert "Ship it?" not in _said(monkeypatch, tmp_path, [asks], rows=[copy, mine], questions=[was], cfg=FAR)  # fmt: skip
+
+
+def test_a_quiet_name_too_long_to_be_one_is_not_read(monkeypatch):
+    monkeypatch.setattr(inboxes, "_field", lambda text, limit: text)
+    long = "session:" + "x" * inboxes._NODE_LIMIT
+    assert inboxes._quiet([long, "session:s1"]) == ["session:s1"]
 
 
 # counts and words ----------------------------------------------------------------------
@@ -94,6 +127,19 @@ def test_a_label_that_hides_nothing_takes_nothing_off_the_count(monkeypatch, tmp
     assert got["unread"] == 2
     labels[ITEM[1]]["at"] = AS_OF  # one that does hide it
     got = answers_of(monkeypatch, tmp_path, [snap(questions=asked, labels=labels)])
+    assert got["unread"] == 1
+
+
+def test_a_label_the_page_still_hides_by_is_off_the_count(monkeypatch, tmp_path):
+    """One of a question with no time of its answer lapses never; and one whose own time is
+    the oldest there is is counted once."""
+    labels = {ITEM[1]: {"ids": ["archive"], "rev": "r1", "at": "2099-01-01T00:00:00Z"}}
+    untimed = {**question(1, "2026-01-01T01:00:00Z", session_id="s1"), "answered_at": ""}
+    got = answers_of(monkeypatch, tmp_path, [snap(questions=[untimed], labels=labels)])
+    assert got["unread"] == 0
+    labels[ITEM[1]]["at"] = inboxes._LONG_AGO
+    asked = question(1, "2026-01-01T01:00:00Z", session_id="s1")
+    got = answers_of(monkeypatch, tmp_path, [snap(questions=[asked], labels=labels)])
     assert got["unread"] == 1
 
 
