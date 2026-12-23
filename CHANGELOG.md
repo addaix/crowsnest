@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.456] - 2026-12-23
+
+- A disk that fills while the lander lands is no error of the tick ([#799](https://github.com/addaix/crowsnest/pull/799))
+
 ## [0.0.455] - 2026-12-23
 
 - The shipped lookout wakes only for what needs a person ([#798](https://github.com/addaix/crowsnest/pull/798))
