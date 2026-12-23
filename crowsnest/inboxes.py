@@ -20,7 +20,8 @@ inboxes``) and adds them to its own (:func:`elements`, :func:`merged_answers`).
 **What a snapshot holds**: the sessions that need the owner, with their asks, and the
 unread or labelled answers, already sanitised and capped as the page shows them, with how
 many questions and unread answers each session has. Of the sessions that do not wait,
-only the ids those counts are under, and never a machine's copy of another's sessions:
+only their ids (the live ones', and those the counts are under), and never a machine's
+copy of another's sessions:
 each machine speaks for its own. It says on this page only what that machine's own page says,
 so its folder is as private as that page: readable by the owner alone.
 
@@ -127,6 +128,10 @@ _MAX_PARTS = 20
 _MAX_LINES = 1000
 _MAX_CHARACTERS = 300_000
 
+#: A text of one line this short is read whatever came before it, up to twice as many of a
+#: file as it may have asks: what the inbox shows of an ask is mostly one.
+_SHORT = 200
+
 #: What stands for a text that is past them.
 _NOT_READ = "[too long to be read here]"
 
@@ -191,6 +196,14 @@ def snapshot(
         "made_at": made_at,
         "every": round(float(every)) if every and every > 0 else None,
         "asks": asks[:MAX_ASKS],
+        # live here and asking nothing: an older file's ask of one of them is over
+        "quiet": [
+            _session_id_of(row)
+            for row in rows
+            if row.get("session_id")
+            and row.get("status") != "exited"
+            and not needs_owner(row)
+        ][:MAX_SESSIONS],
         "answers": None
         if answers is None
         else {
@@ -242,16 +255,19 @@ def _words(value, limit: int) -> str:
 def _words_of_a_file() -> Callable[[object, int], str]:
     """:func:`_words` for one file: a text that does not fit in what is left of
     :data:`_MAX_LINES` lines and :data:`_MAX_CHARACTERS` characters is not read, and says
-    so. It is never cut there, nor read as one line: a secret that a line break cut is only
-    seen in all its lines."""
-    lines_left, left = _MAX_LINES, _MAX_CHARACTERS
+    so, unless it is one short line (:data:`_SHORT`). It is never cut there, nor read as one
+    line: a secret that a line break cut is only seen in all its lines."""
+    lines_left, left, short_left = _MAX_LINES, _MAX_CHARACTERS, 2 * MAX_ASKS
 
     def words(value, limit: int) -> str:
-        nonlocal lines_left, left
+        nonlocal lines_left, left, short_left
         text = str(value or "")[: limit * _RAW_FACTOR]
         lines = len(text.splitlines())
         if lines > lines_left or len(text) > left:
-            return _NOT_READ
+            if lines > 1 or len(text) > _SHORT or not short_left:
+                return _NOT_READ
+            short_left -= 1
+            return _words(text, limit)
         lines_left, left = lines_left - lines, left - len(text)
         return _words(text, limit)
 
@@ -370,6 +386,7 @@ def _failed(machine: str, why: str) -> dict:
         "made_at": "",
         "every": None,
         "asks": [],
+        "quiet": None,
         "answers": None,
         "error": why,
     }
@@ -425,6 +442,7 @@ def checked(found, *, machine: str) -> dict:
         "made_at": moment.isoformat(timespec="seconds"),
         "every": float(min(every, 7 * 86400)) if known and 0 < every else None,
         "asks": _asks(found.get("asks")),
+        "quiet": _quiet(found.get("quiet")),
         "answers": _answers(found.get("answers")),
         "error": "",
     }
@@ -438,6 +456,19 @@ def _asks(found) -> list[dict]:
     words = _words_of_a_file()
     asks = [_ask(a, words=words) for a in islice(waiting, MAX_ASKS)]
     return [a for a in asks if a["session_id"] and needs_owner(a)]
+
+
+def _quiet(found) -> list[str] | None:
+    """The sessions a snapshot says ask nothing; ``None`` when it does not say (one that a
+    crowsnest older than the field wrote)."""
+    if not isinstance(found, list):
+        return None
+    given = {k for k in found[:MAX_SESSIONS] if isinstance(k, str)}
+    return sorted(
+        _field(k, _NODE_LIMIT)
+        for k in given
+        if k.startswith("session:") and len(k) <= _NODE_LIMIT
+    )
 
 
 def _answers(found) -> dict | None:
@@ -457,7 +488,7 @@ def _answers(found) -> dict | None:
     least: dict[str, list[int]] = {}
     for row in rows:
         count = least.setdefault(row["node"], [0, 0])
-        count[0] += _counted(row)
+        count[0] += _counted({**row, "labelled": ""})  # as its machine counted it
         count[1] += 1
     for key, (unread, asked) in least.items():
         had = sessions.get(key, [0, 0])
@@ -466,10 +497,13 @@ def _answers(found) -> dict | None:
 
 
 def _counted(row: Mapping) -> bool:
-    """Whether an answer row is one of the unread count."""
+    """Whether an answer row is one of the unread count. A label whose time cannot be right
+    is older than the answer, so it hides nothing on the page and takes nothing off."""
     from crowsnest.labels import hidden
 
-    return not row.get("read") and not hidden(row.get("labels") or ())
+    lapsed = row.get("answered") and row.get("labelled") == _LONG_AGO
+    labels = () if lapsed else row.get("labels") or ()
+    return not row.get("read") and not hidden(labels)
 
 
 def _sessions(found) -> dict[str, list[int]]:
@@ -593,8 +627,11 @@ def spoken_for(
       ask of the session: an ask too many is seen, one too few is not.
     - Of several snapshots with one session (a machine that was renamed) the newest that
       is not late speaks, else the newest; one whose clock is ahead comes last. One that
-      counts a session's answers and lists no ask of it silences a late one's ask, not
-      that of another that is not late: the session may have moved there.
+      says a session is live there and asks nothing silences the ask of a late one made
+      before it, never that of one that is not late: the session may have moved there.
+      (One that does not say which are, as an older crowsnest's, silences those whose
+      answers it counts.) A session open on two machines at once, idle on the one, is
+      silenced on the other once that one is late.
 
     ``items`` says which session each item of this machine's record is of, by item id: a
     snapshot that names one for another session, or one that another snapshot named
@@ -606,7 +643,8 @@ def spoken_for(
         homes_of.setdefault(_session_id_of(each), set()).add(str(each.get("home") or ""))
     copies = {key for key, homes in homes_of.items() if homes <= set(far)}
     machine_of = {key: _text(min(homes_of[key])) for key in copies}
-    here = {_session_id_of(row) for row in rows}
+    # what runs here: not the rows of a synced home, whose machine speaks for itself
+    here = {_session_id_of(r) for r in rows if str(r.get("home") or "") not in set(far)}
     owner = dict(items or {})
 
     def mine_to_name(item: str, key: str) -> bool:
@@ -614,6 +652,8 @@ def spoken_for(
 
     asking: dict[str, Mapping] = {}
     answering: set[str] = set()
+    quiet: dict[str, datetime] = {}  # when a machine last said a session asks nothing
+    always = datetime.max.replace(tzinfo=timezone.utc)
     kept: dict[int, dict] = {}
     for machine in sorted(found, key=lambda m: _standing(m, now)):
         fresh = _standing(machine, now)[0] == 0
@@ -625,11 +665,13 @@ def spoken_for(
             # it ran here once and does not now, whatever is known of it from then
             return speaks(key) or (fresh and key not in here)
 
-        latest = min(now, _when(machine["made_at"]) or now)
+        made = _when(machine["made_at"]) or now
+        latest = min(now, made)
         asks = []
         for ask in machine["asks"]:
             key = _session_id_of(ask)
-            if key in asking or (key in answering and not fresh) or not asks_there(key):
+            silenced = not fresh and key in quiet and quiet[key] >= made
+            if key in asking or silenced or not asks_there(key):
                 continue
             mark = ask["mark"]
             if mark and not mine_to_name(mark["item"], key):
@@ -638,6 +680,8 @@ def spoken_for(
                 mark = {**mark, "at": _label_time(mark["at"], machine, now)}
             asking[key] = ask = {**ask, "mark": mark}
             asks.append(ask)
+        for key in machine.get("quiet") or ():
+            quiet.setdefault(key, made)  # the newest come first
         answers = machine["answers"]
         if answers:
             counts = {
@@ -647,6 +691,8 @@ def spoken_for(
                 if not key or (key not in answering and speaks(key) and count[1])
             }
             answering.update(filter(None, counts))
+            if machine.get("quiet") is None:
+                quiet.update(dict.fromkeys(filter(None, counts), always))
             listed = []
             for row in answers["rows"]:
                 if row["node"] not in counts:
@@ -722,7 +768,8 @@ def elements(
     two folders, while one repository checked out on both is one repository. A session
     this roster already has keeps its place here and gains its machine's name. ``found``
     and ``machine_of`` are what :func:`spoken_for` left: whoever may not speak for a
-    session is out of it, and a session that is only a synced copy has its own machine.
+    session is out of it, and a session that is only a synced copy has its own machine,
+    as has one that ran here once and now asks from another.
 
     >>> theirs = [{"machine": "laptop", "asks": [_ask({"session_id": "a1", "label": "p",
     ...     "cwd": "/w/x", "verdict": {"group": "needs_you", "reason": "Go?"}})]}]
@@ -731,13 +778,16 @@ def elements(
     ['session:b2', 'session:a1', 'owner:me', 'session:a1', 'machine:laptop', 'folder:laptop:/w/x', 'session:a1']
     """
 
+    asks_on = {_session_id_of(a): m["machine"] for m in found for a in m["asks"]}
+    asks_on.update(machine_of or {})
+
     def reader(rows: Sequence[Mapping]) -> Iterable[dict]:
         here = set()
         for row in rows:
             full = _session_id_of(row)
             key = full.split(":", 1)[1]
             here.add(key)
-            yield node("session", key, machine=(machine_of or {}).get(full) or _text(me))
+            yield node("session", key, machine=asks_on.get(full) or _text(me))
         for machine in found:
             name = machine["machine"]
             for ask in machine["asks"]:
@@ -863,7 +913,7 @@ def merged_answers(
         held = _labels.of_items((r["id"] for r in answers["rows"]), store=store)
         for row in answers["rows"]:
             seen.add(row["id"])
-            was = _counted(row)
+            was = _counted({**row, "labelled": ""})  # as its own machine counted it
             row = {**row, "machine": machine["machine"]}
             mark = {"ids": row.get("labels") or [], "at": row.get("labelled") or ""}
             mark = _later_label(
