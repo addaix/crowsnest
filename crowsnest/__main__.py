@@ -4046,6 +4046,9 @@ def revive(
     `--confirm N` watches a resumed process N seconds before saying it resumed: one that
     exits is resumed once more, and one that exits again fails, saying why, and starts
     nothing fresh, so its link is kept for the next try (#347). At most 120.
+
+    A machine runs one session of a name: with `--home`, when NAME runs in another
+    account, the answer is `elsewhere`, saying which, and nothing is started.
     `--trust` accepts the folder's trust dialog, as `spawn --trust` does: a session that
     ran in a worktree under bypass permissions never recorded it.
     """
@@ -4222,6 +4225,8 @@ def keep(
     `--rewatch` also makes sure a running lookout's `crowsnest watch` runs (`rewatch`).
     Before a restart it asks `claude auth status`, as the new session would be: not logged
     in, nothing is started, one push says so, and it comes back after the login.
+    A machine runs one session of a name: with `--home`, while NAME runs in another
+    account, nothing is started and no try is counted; the output and one push say which.
     `--quiet` prints only what is news (a restart, a failure, no login), the same thing at
     most once an hour, so that an empty log means the session is running.
     The flags can live in the config file instead, as `[keep.NAME]` with `cwd`,
@@ -4259,6 +4264,8 @@ def keep(
         return f"{name}: restarted ({out.get('restarted')}), pid {out.get('pid')}{warned}"
     if out["action"] == "busy":
         return f"{name}: another keep tick is restarting it"
+    if out["action"] == "elsewhere":
+        return f"{name}: not started. {out['elsewhere']['why']}"
     return f"{name}: {out['action']}. {_keep.line(out)}" + (
         f" Last error: {out['last_error']}" if out.get("last_error") else ""
     )

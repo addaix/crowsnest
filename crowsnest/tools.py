@@ -4165,8 +4165,8 @@ def watcher_pids(
 ) -> list[int]:
     """Pids of ``crowsnest watch`` processes below ``session_pid`` in the process tree.
 
-    A lookout runs its watch under the ``Monitor`` tool, so the watcher is a descendant of
-    the session's pid. ``table`` is the seam: ``(pid, ppid, command)`` rows, by default
+    A lookout runs its watch in the background, so the watcher is a descendant of the
+    session's pid. ``table`` is the seam: ``(pid, ppid, command)`` rows, by default
     :func:`crowsnest.lineage._process_table`; empty when the table cannot be read.
     """
     from crowsnest.lineage import _process_table
@@ -5035,6 +5035,10 @@ def revive(
     ``[guard] notify``. A restart is never refused by the memory gate: it replaces a
     session, it does not add one.
 
+    A machine runs one session of a name. With ``home``, a session of that name in
+    another of its accounts is not this one: nothing is started, and the answer is
+    ``elsewhere`` with ``how`` naming the account (#788).
+
     ``confirm`` (seconds, :data:`DFLT_CONFIRM_S` = off, at most :data:`MAX_CONFIRM_S`)
     watches a resumed pid that long (``alive``, default :func:`resumed_alive`): one that
     exits is resumed once more, and one that exits again is ``failed`` with ``how``,
@@ -5043,9 +5047,10 @@ def revive(
     Claude Code, as ``spawn --trust`` does: a session that ran in a worktree under bypass
     permissions never recorded it, and its resume is refused without it (#347).
 
-    Returns ``{"action": "alive"|"resumed"|"fresh"|"failed", "name", "pid",
+    Returns ``{"action": "alive"|"resumed"|"fresh"|"failed"|"elsewhere", "name", "pid",
     "session_id", "session_url", "same_link"}``, with ``retried`` for a resume that held
-    on its second try and ``how`` for a failure.
+    on its second try and ``how`` for a failure or an ``elsewhere`` (whose ``pid`` is 0
+    and ``session_id`` empty: they would be another account's).
     """
     import time
 
@@ -5058,16 +5063,28 @@ def revive(
     # `--home iq` names a [[homes]] entry; read as a path it was `./iq`, a blank account.
     home = guard.scoped_home(home, config=config) if home else home
     live = guard._local_sessions(home=home, config=config, is_alive=guard.claude_alive)
-    for s in live:
-        if s.name == name:
-            return {
-                "action": "alive",
-                "name": name,
-                "pid": s.pid,
-                "session_id": s.session_id,
-                "session_url": s.session_url,
-                "same_link": True,
-            }
+    here, elsewhere = guard.running_as(name, home=home, config=config)
+    if here:
+        return {
+            "action": "alive",
+            "name": name,
+            "pid": here.pid,
+            "session_id": here.session_id,
+            "session_url": here.session_url,
+            "same_link": True,
+        }
+    if elsewhere:
+        from crowsnest.keep import runs_elsewhere
+
+        return {
+            "action": "elsewhere",
+            "name": name,
+            "pid": 0,
+            "session_id": "",
+            "session_url": "",
+            "same_link": False,
+            "how": runs_elsewhere(name, elsewhere.home),
+        }
     try:
         push = guard_settings(path=config).notify
     except ValueError:
@@ -5212,7 +5229,9 @@ def keep(
     ``claude``): nothing is done, and with ``rewatch_too`` :func:`rewatch` makes sure its
     watch runs. Not live: :func:`revive` brings it back (resume first, so its link is
     kept; else a fresh one in ``cwd`` with ``prompt``), with backoff between tries, a
-    push after a few, and a stop after more (``reset`` starts again). ``off`` stops
+    push after a few, and a stop after more (``reset`` starts again). With ``home``, one
+    of that name in another account of this machine is ``elsewhere``: nothing is started,
+    no try is counted, and one push says so. ``off`` stops
     keeping it (closed on purpose), ``on`` starts again. Returns the kept document with
     ``action``; ``rewatch`` holds :func:`rewatch`'s answer when asked.
 
@@ -5296,12 +5315,11 @@ def keep(
     home = guard.scoped_home(home, config=config) if home else home
 
     def live_now(n: str):
-        for s in guard._local_sessions(
-            home=home, config=config, is_alive=guard.claude_alive
-        ):
-            if s.name == n:
-                return s
-        return None
+        return guard.running_as(n, home=home, config=config)[0]
+
+    def elsewhere(n: str) -> str:
+        found = guard.running_as(n, home=home, config=config)[1]
+        return _keep.runs_elsewhere(n, found.home) if found else ""
 
     with held(_keep.keep_dir() / f".{name}.lock") as mine:
         if not mine:
@@ -5317,6 +5335,7 @@ def keep(
             set_aside,
             store,
             now,
+            elsewhere=None if live else elsewhere,
             login=login,
             cwd=cwd,
             prompt=prompt,
@@ -5340,6 +5359,7 @@ def _keep_tick(
     store,
     now,
     *,
+    elsewhere,
     login,
     cwd,
     prompt,
@@ -5366,6 +5386,7 @@ def _keep_tick(
         ),
         notify=notify or push,
         set_aside=set_aside or _keep.set_aside_pane,
+        elsewhere=elsewhere,
         login=login,
         store=store,
         now=now,

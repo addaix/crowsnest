@@ -433,6 +433,28 @@ def _local_sessions(
     return list(seen.values())
 
 
+def running_as(
+    name: str, *, home: str | Path | None = None, config: str | Path | None = None
+) -> tuple[LiveSession | None, LiveSession | None]:
+    """``(here, elsewhere)``: the running session called ``name`` in ``home``, and the one
+    in another of this machine's accounts. A machine runs one session of a name (spawn
+    refuses a second, #788), so whoever keeps ``home``'s must not take the other for it.
+    Without ``home`` every account is here."""
+    named = [
+        s
+        for s in _local_sessions(home=home, config=config, is_alive=claude_alive)
+        if s.name == name
+    ]
+    if not named or home is None or home == "":
+        return next(iter(named), None), None
+    mine = _local_sessions(
+        home=home, config=config, is_alive=claude_alive, only_home=True
+    )
+    pids = {s.pid for s in mine if s.name == name}
+    here = next((s for s in named if s.pid in pids), None)
+    return here, None if here else named[0]
+
+
 def _stale(session: LiveSession, reused: Callable[[int, str], bool]) -> bool:
     """Whether the session's pid is proven to be another process's now."""
     return reused(session.pid, session.proc_start or "")
