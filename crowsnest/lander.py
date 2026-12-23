@@ -3640,7 +3640,8 @@ def _tick_locked(
     if known or hints:
         _remember(folder, failed_together=known)
     if unproven_alone:
-        _update_state(folder, gated={})  # check the base before blaming anything alone
+        with contextlib.suppress(OSError):  # else undecided again, until it is written
+            _update_state(folder, gated={})  # check the base before blaming one alone
     run.update(
         outcome="halted" if halted else "landed" if landed_ids else "none-landed",
         landed=landed_ids,
@@ -3648,7 +3649,8 @@ def _tick_locked(
         exhausted=analysis.exhausted,
         halted=halted,
     )
-    _append_run(folder, run)
+    with contextlib.suppress(OSError):  # a full disk costs the log line, not the outcome
+        _append_run(folder, run)
     if halted:
         return finish("halted", "the next tick: " + halted, note=halted)
     return finish("landed" if landed_ids else "idle")
@@ -4143,7 +4145,8 @@ def _land(
         result["requeue_error"] = str(exc)
     if tip_ids and not outcome["halted"]:
         gated = {"tree": gated_tree, "validator": settings.validate, "at": _iso(now)}
-        _update_state(folder, gated=gated)
+        with contextlib.suppress(OSError):  # a full disk costs a check of the base, not
+            _update_state(folder, gated=gated)  # the replies still owed
     return landed_ids, outcome["halted"]
 
 
