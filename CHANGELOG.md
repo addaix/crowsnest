@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.455] - 2026-12-23
+
+- The shipped lookout wakes only for what needs a person ([#798](https://github.com/addaix/crowsnest/pull/798))
+
 ## [0.0.454] - 2026-12-23
 
 - A secret cut by a line break, a mark or a clip is no longer published by its parts ([#788](https://github.com/addaix/crowsnest/issues/788)) ([#794](https://github.com/addaix/crowsnest/pull/794))
