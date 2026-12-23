@@ -602,8 +602,8 @@ class Voices:
     #: A synced copy's questions of the sessions their own machine speaks for: listed
     #: where the owner labelled them here, never counted.
     copied: list[Mapping]
-    #: The machine of each session this one has only as a synced copy (the name of the
-    #: copy's home), and of one that ran here and now asks from another, by node id.
+    #: The machine of each session this one has only as a synced copy, by node id: the
+    #: name of the copy's home.
     machine_of: dict[str, str]
 
 
@@ -678,12 +678,10 @@ def spoken_for(
                 mark = None
             if mark and mark.get("at"):
                 mark = {**mark, "at": _label_time(mark["at"], machine, now)}
-            if key in homes_of and key not in copies:
-                machine_of[key] = machine["machine"]  # it ran here once
             asking[key] = ask = {**ask, "mark": mark}
             asks.append(ask)
         for key in machine.get("quiet") or ():
-            quiet[key] = max(made, quiet.get(key, made))
+            quiet.setdefault(key, made)  # the newest come first
         answers = machine["answers"]
         if answers:
             counts = {
@@ -770,7 +768,8 @@ def elements(
     two folders, while one repository checked out on both is one repository. A session
     this roster already has keeps its place here and gains its machine's name. ``found``
     and ``machine_of`` are what :func:`spoken_for` left: whoever may not speak for a
-    session is out of it, and a session that is only a synced copy has its own machine.
+    session is out of it, and a session that is only a synced copy has its own machine,
+    as has one that ran here once and now asks from another.
 
     >>> theirs = [{"machine": "laptop", "asks": [_ask({"session_id": "a1", "label": "p",
     ...     "cwd": "/w/x", "verdict": {"group": "needs_you", "reason": "Go?"}})]}]
@@ -779,13 +778,16 @@ def elements(
     ['session:b2', 'session:a1', 'owner:me', 'session:a1', 'machine:laptop', 'folder:laptop:/w/x', 'session:a1']
     """
 
+    asks_on = {_session_id_of(a): m["machine"] for m in found for a in m["asks"]}
+    asks_on.update(machine_of or {})
+
     def reader(rows: Sequence[Mapping]) -> Iterable[dict]:
         here = set()
         for row in rows:
             full = _session_id_of(row)
             key = full.split(":", 1)[1]
             here.add(key)
-            yield node("session", key, machine=(machine_of or {}).get(full) or _text(me))
+            yield node("session", key, machine=asks_on.get(full) or _text(me))
         for machine in found:
             name = machine["machine"]
             for ask in machine["asks"]:

@@ -81,6 +81,25 @@ def test_a_file_that_says_quiet_silences_only_what_was_asked_before_it(
     assert "Ship it?" in _said(monkeypatch, tmp_path, [_idle("tower", made=LATE), ahead])
 
 
+def test_the_last_file_that_says_quiet_counts(monkeypatch, tmp_path):
+    asks = _asks("laptop", made=LATE)
+    before = _idle("old", made=LATE - timedelta(days=1))
+    since = _idle("new", made=LATE + timedelta(days=1))
+    for files in ([asks, before, since], [since, before, asks]):
+        assert "Ship it?" not in _said(monkeypatch, tmp_path, files)
+    assert "Ship it?" in _said(monkeypatch, tmp_path, [asks, before])
+
+
+def test_a_file_of_an_older_crowsnest_silences_what_was_asked_after_it_too(
+    monkeypatch, tmp_path
+):
+    """It says of nobody when they were quiet: read as before the field."""
+    asked = question(1, "2026-01-01T01:00:00Z", session_id="s1")
+    tower = {**snap("tower", questions=[asked], made=NOW - timedelta(minutes=150), every=3600), "quiet": None}  # fmt: skip
+    laptop = _asks("laptop", made=NOW - timedelta(minutes=60))
+    assert "Ship it?" not in _said(monkeypatch, tmp_path, [tower, laptop])
+
+
 def test_a_file_of_an_older_crowsnest_silences_as_it_did(monkeypatch, tmp_path):
     asked = question(1, "2026-01-01T01:00:00Z", session_id="s1")
     old = snap("a-old", rows=[row("s1", "Old ask?")], questions=[asked], made=LATE)
@@ -107,6 +126,11 @@ def test_a_session_known_here_by_a_synced_copy_asks_from_where_it_runs(
     assert "Ship it?" in json.dumps(data)
     nodes = {n["id"]: n["data"] for n in data["data"]["nodes"]}
     assert nodes["session:s1"]["machine"] == "tower"
+    # its old answer, unread, is still in this machine's record
+    unread = {**was, "probably_unread": True}
+    data = drawn(monkeypatch, tmp_path, [copy], [asks], questions=[unread], cfg=FAR)
+    (answer,) = data["config"]["answers"]["rows"]
+    assert answer["machine"] == "server"
     mine = {**row("s1", group="working"), "home": ""}
     assert "Ship it?" not in _said(monkeypatch, tmp_path, [asks], rows=[copy, mine], questions=[was], cfg=FAR)  # fmt: skip
 
@@ -137,9 +161,13 @@ def test_a_label_the_page_still_hides_by_is_off_the_count(monkeypatch, tmp_path)
     untimed = {**question(1, "2026-01-01T01:00:00Z", session_id="s1"), "answered_at": ""}
     got = answers_of(monkeypatch, tmp_path, [snap(questions=[untimed], labels=labels)])
     assert got["unread"] == 0
-    labels[ITEM[1]]["at"] = inboxes._LONG_AGO
+    labels[ITEM[1]]["at"] = AS_OF
     asked = question(1, "2026-01-01T01:00:00Z", session_id="s1")
-    got = answers_of(monkeypatch, tmp_path, [snap(questions=[asked], labels=labels)])
+    found = snap(questions=[asked], labels=labels)
+    raw = {**found, "v": inboxes.VERSION, "answers": json.loads(json.dumps(found["answers"]))}  # fmt: skip
+    assert raw["answers"]["rows"][0]["labels"] == ["archive"]
+    raw["answers"]["rows"][0]["labelled"] = inboxes._LONG_AGO
+    got = answers_of(monkeypatch, tmp_path, [inboxes.checked(raw, machine="laptop")])
     assert got["unread"] == 1
 
 
