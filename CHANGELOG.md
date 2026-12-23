@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.458] - 2026-12-23
+
+- A reload in the Inbox keeps the map's filter ([#804](https://github.com/addaix/crowsnest/pull/804))
+
 ## [0.0.457] - 2026-12-23
 
 - The reaper looks for commits no command names, and reads no wait as an all-clear ([#781](https://github.com/addaix/crowsnest/issues/781)) ([#797](https://github.com/addaix/crowsnest/pull/797))
