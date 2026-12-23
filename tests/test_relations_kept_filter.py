@@ -49,8 +49,8 @@ def test_the_details_closed_in_the_inbox_leave_the_filter(opened, how):  # noqa:
     if how == "reload":
         page.reload()
     else:
-        in_sessions(page)
-        page.locator("#lenses .pick", has_text="Board").click()
+        page.locator("#sheet .btn", has_text="Focus here").click()
+        in_inbox(page)
         page.evaluate("history.go(-2)")
     expect(page.locator("#sheet")).to_be_visible()
     there(page, inbox=True)
@@ -128,9 +128,10 @@ def test_a_state_nobody_is_in_any_more_waits_for_nothing(opened):  # noqa: F811
 def test_what_was_chosen_last_is_what_waits(opened):  # noqa: F811
     page = opened("#lens=map", **WIDE)
     in_inbox(page)
-    in_sessions(page)
-    part(page, "quiet").click()
     page.go_back()
+    there(page, inbox=False)
+    part(page, "quiet").click()
+    page.go_forward()
     there(page, inbox=True)
     in_sessions(page)
     assert chosen(page) == ["quiet"]
@@ -145,19 +146,18 @@ def test_an_inbox_link_brings_its_own_filter_or_none(opened):  # noqa: F811
     assert chosen(page) == []
 
 
-@pytest.mark.parametrize("over", ["explore", "search"])
+@pytest.mark.parametrize("over", ["the opened map", "search"])
 def test_a_place_gone_to_from_what_was_open_closes_nothing_later(opened, over):  # noqa: F811
-    """The opened map, or search, went with the place left: what shows over the new one is
-    closed there, and does not take the page back."""
+    """What was open went with the place left: opened again over the new one by an address,
+    it is closed there, and does not take the page back."""
     page = opened("#lens=map")
-    page.locator("#explore").tap()
     if over == "search":
         page.keyboard.press("/")
-        page.locator("#find-q").fill("inbox")
-        page.locator("#find-list .find-row").first.tap()
-        expect(page.locator("#finder")).to_be_hidden()
     else:
-        page.evaluate("document.querySelector('#lenses .pick:nth-child(1)').click()")
+        page.locator("#explore").tap()
+    assert page.evaluate("history.state") == {"at": 1, "pane": True, "had": ""}
+    page.evaluate("document.querySelector('#brief .onward .all').click()")
+    there(page, inbox=True)
     before = page.evaluate("history.state.at")
     page.keyboard.press("Escape")
     page.wait_for_timeout(200)
