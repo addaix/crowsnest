@@ -1650,18 +1650,18 @@ class OwnWork:
         wt = os.path.realpath(worktree)
         return any(_under(p, wt) for p in self._committed)
 
-    def made_commit(self, at: float, *, place: str, roots: Sequence[str]) -> bool:
-        """Was a commit of time ``at`` made by a commit-making command of its own, while it
-        ran? ``place`` is the worktree it was made in (``""``: gone since, or unknown): the
-        command must have run in it or named a path there, or moved to a folder that cannot
-        be read (``cd "$W"``); with no place, the same of one of ``roots``."""
-        return any(
-            c.ran_as((at,))
-            and (
-                c.moves_unseen or any(c.reaches(r) for r in ([place] if place else roots))
-            )
+    def committing_in(self, roots: Sequence[str]) -> list[Command]:
+        """Its commit-making commands that may have committed in one of these worktrees:
+        one that ran in it or named a path there; or that moved to a folder that cannot be
+        read (``cd "$W/fix"``) and holds its folder's name, since on a busy machine another
+        session commits in the same seconds."""
+        names = {os.path.basename(r) for r in roots}
+        return [
+            c
             for c in self._making
-        )
+            if any(c.reaches(r) for r in roots)
+            or (any(name in c.text for name in names) and c.moves_unseen)
+        ]
 
     @functools.cached_property
     def _making(self) -> tuple[Command, ...]:
@@ -2586,13 +2586,16 @@ def _unnamed_commits(
     (:func:`_moves`): on one of ``branches`` (those no command named), or left behind on a
     detached HEAD, where a branch that holds them now, or a pull request pushed from there,
     may land them."""
-    if not work._making:
+    if not (making := work.committing_in(roots)):
         return
     moves = _moves(run, repo)
+    by_place = functools.cache(lambda place: work.committing_in([place]))
 
     def its(when: float, commit: str) -> bool:
+        # made while one of its commands ran that may have committed there; where a gone
+        # worktree cannot be told, in any of the repository's
         at = moves.places.get(commit) or ("",)
-        return any(work.made_commit(when, place=p, roots=roots) for p in at)
+        return any(c.ran_as((when,)) for p in at for c in (by_place(p) if p else making))
 
     for branch in sorted(branches):
         if any(its(*made) for made in moves.made.get(branch, ())) and (

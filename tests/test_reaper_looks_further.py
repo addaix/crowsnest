@@ -152,6 +152,20 @@ def test_another_sessions_commits_made_beside_its_own_keep_nothing(
     assert told.why() is None
 
 
+def test_a_commit_where_a_move_cannot_be_read_needs_its_folders_name(
+    repo,  # noqa: F811
+    told,  # noqa: F811
+    tmp_path,
+):
+    there = tmp_path / "fix-7"
+    _git("worktree", "add", "-q", "-b", "feat-computed", str(there), cwd=repo)
+    _commit(there, "a = 2\n")
+    told.sh('cd "$W/other" && git commit -am x', took=TOOK)
+    assert told.why() is None  # made in the same minute, by somebody else
+    told.sh('cd "$W/fix-7" && git commit -am x', took=TOOK)
+    assert "feat-computed" in told.why()
+
+
 def test_a_branch_committed_on_long_before_its_command_keeps_nothing(
     repo,  # noqa: F811
     told,  # noqa: F811
