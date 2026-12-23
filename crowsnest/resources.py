@@ -1483,15 +1483,27 @@ def check(
         state, got, now=now, hours=getattr(settings, "writers_window_hours", 3.0)
     )
     over = crossed(got, settings)
-    alerts, new, fresh = _alerts(
-        over, state.get("alerts") or {}, now=now, every_hours=settings.alert_every_hours
-    )
-    out: dict = {"reading": got, "crossed": over, "fresh": fresh}
     unsaved = pressure.Unsaved(path)
+    held = dict(state.get("alerts") or {})
+    for name in FIGURES:  # the state as written says crossed, but it cleared since then
+        gone = unsaved.said_at(f"cleared-{name}") if held.get(name) else None
+        if gone is None:
+            continue
+        said = unsaved.said_at(name, now=now)
+        if said is not None and said >= gone:  # and crossed again, and that was said
+            held[name] = {"since": said, "pushed_at": said, "pending": False}
+        else:
+            held[name] = {"pushed_at": held[name].get("pushed_at")}
+    alerts, new, fresh = _alerts(
+        over, held, now=now, every_hours=settings.alert_every_hours
+    )
+    cleared = [n for n in FIGURES if (held.get(n) or {}).get("since") and n not in over]
+    out: dict = {"reading": got, "crossed": over, "fresh": fresh}
     for name in fresh:  # said while the state could not be written, which forgot it
         # still pending: it may have cleared and crossed again since, which nothing knows
         if unsaved.recently(name, now=now, hours=settings.alert_every_hours):
-            alerts[name] = {**alerts[name], "pushed_at": unsaved.said_at(name)}
+            said_at = unsaved.said_at(name, now=now)
+            alerts[name] = {**alerts[name], "pushed_at": said_at}
     tell = [
         name
         for name in fresh
@@ -1642,6 +1654,8 @@ def check(
     else:
         for name in told:
             unsaved.note(name, now=now)
+        for name in cleared:  # its next crossing is a new one, which the state cannot say
+            unsaved.note(f"cleared-{name}", now=now)
     if history is not None:
         from crowsnest import history as _history
 
