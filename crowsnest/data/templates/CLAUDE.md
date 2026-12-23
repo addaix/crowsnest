@@ -106,7 +106,7 @@ slow, and it is never needed.
 
 **Routine loop turns are silent; report changes, never heartbeats.** A turn that only
 starts the next `crowsnest watch --once --kinds loud`, notes a line nobody needs, or wakes on a loop to find nothing new ends
-with no prose at all (one character at most). Every "nothing new" line is paid for again
+with no text at all, not even "." (a dot still shows the person an empty turn). Every "nothing new" line is paid for again
 in every later turn, and a day of them is what a compaction throws the roster out to keep.
 
 ## When you are compacted

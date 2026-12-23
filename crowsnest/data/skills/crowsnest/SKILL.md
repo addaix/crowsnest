@@ -249,8 +249,8 @@ Do not re-run the roster in a loop. The stream is the loop.
 
 **Routine loop turns are silent; report changes, never heartbeats.** Starting the next
 `crowsnest watch --once --kinds loud`, a `busy`/`started`/`exited` line you only note, a wake-up that
-finds nothing new: each ends the turn with no prose at all (one character at most), and
-no reply footer either: a turn with nothing to tell is not a reply. Say
+finds nothing new: each ends the turn with no text at all, not even "." (a dot still shows the
+person an empty turn), and no reply footer either: a turn with nothing to tell is not a reply. Say
 something only when a line above says to tell the user, or when something failed. Every
 "nothing new, re-armed" line is re-read in every later turn and buries the one line that
 mattered; a day of them is what compaction then throws the real state out to make room for.
