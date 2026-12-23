@@ -324,7 +324,7 @@ Is this open pull request parked on purpose: a draft, or a stated hold?
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-### crowsnest.ownwork.own_unlanded(work, checkouts, \*, since, git, is_landed, prs=<function gh_prs>, memo=None, not_work=None, step=None, tool_homes=None)
+### crowsnest.ownwork.own_unlanded(work, checkouts, \*, since, git, is_landed, prs=<function gh_prs>, memo=None, not_work=None, step=None, tool_homes=None, scan_wait=None)
 
 Why this session’s *own* work in these checkouts is not landed; `[]` when all of
 it is, or is held. `checkouts` is `{git common dir: worktree roots it touched}`.
@@ -336,7 +336,8 @@ the session). `memo` carries git and pull-request answers across sessions of one
 so a shared checkout is asked once. `not_work` are the folders whose checkouts’
 uncommitted state is an app’s data (default [`data_roots()`](#crowsnest.ownwork.data_roots)); `tool_homes` those
 whose uncommitted state is a package manager’s (default `tool_roots()`), where
-only `git status` is skipped.
+only `git status` is skipped. `scan_wait` is how long to wait for a scan another
+session of the run asked for (default `SCAN_WAIT_S`).
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]

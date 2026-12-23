@@ -241,9 +241,11 @@ reason in `plan`; nothing closes past a check. Each child closed is listed in
 person may answer after the session was given new work. `checks` overrides both.
 
 The person’s naming replaces the idle-age and ledger checks ([`NAMED_CHECKS`](#crowsnest.guard.NAMED_CHECKS));
-every other check still keeps, each close is `sigterm_closer()`’s (re-read, then
-SIGTERM), and each is logged with its resume line like a reap’s. Not capped by
-`max_closes`: the person chose how many. `apply=False` only plans.
+every other check still keeps, but when few are named, with no other option, it may take
+longer than in a reap (`NAMED_TIMEOUT_S`, `NAMED_GIT_TIMEOUT`, #791), each close is
+`sigterm_closer()`’s (re-read, then SIGTERM), and each is logged with its resume
+line like a reap’s. Not capped by `max_closes`: the person chose how many.
+`apply=False` only plans.
 
 Returns `{applied, would_close, closed, plan, unknown}`; `unknown` maps each name
 that matched no single live session to why. Each plan row also carries `ledger`,
@@ -389,7 +391,7 @@ inherited when the lookout’s tree started it, and passed to every pane opened 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.plan(\*, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_prompt_empty>, <function check_nothing_unlanded>), is_alive=None, workers=8, timeout=120.0, progress=None, peek=None)
+### crowsnest.guard.plan(\*, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_prompt_empty>, <function check_nothing_unlanded>), is_alive=None, workers=8, timeout=120.0, git_timeout=20.0, progress=None, peek=None)
 
 Every live session, each `{"session": row, "close": bool, "keep_because": [...]}`.
 
@@ -400,8 +402,8 @@ replaces the context’s own when both are given.
 `close` only when no check found a reason to keep it. `checks` is the seam; each is
 `(session, ctx) -> reason | None`. The sessions are checked `workers` at a time,
 and one whose checks outlast `timeout` seconds is kept (#228: with ~150 live
-sessions the sequential walk took over twenty minutes); `progress(done, total)`
-reports each one finished.
+sessions the sequential walk took over twenty minutes); `git_timeout` bounds each
+git command they run. `progress(done, total)` reports each one finished.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
