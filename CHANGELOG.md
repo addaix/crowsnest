@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.462] - 2026-12-23
+
+- Silent turns end with no text at all, not even a dot ([#807](https://github.com/addaix/crowsnest/pull/807))
+
 ## [0.0.461] - 2026-12-23
 
 - keep and revive of one account leave the same name in another alone ([#800](https://github.com/addaix/crowsnest/pull/800))
