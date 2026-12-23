@@ -32,6 +32,10 @@ Then, per checkout it touched ([`own_unlanded()`](#crowsnest.ownwork.own_unlande
   `main` it never pushed keep it;
 * **commits left on a default branch** checked out nowhere it touched count when no remote
   has them and one was made while a commit-making command of its own ran;
+* **commits no command names a holder of** count by the reflogs (`_moves()`, #781): on
+  a branch whose name a command computed or `gh pr checkout` chose, and on a detached
+  HEAD it has moved off, when made while a commit-making command of its own ran that
+  reached the worktree they were made in; a branch that is gone was let go;
 * a **gone worktree** counts only when the session worked there and its HEAD is not
   landed (pruning would lose the commits); any other is what `git worktree prune` drops;
 * an **operation in progress** (merge, rebase…) counts in any worktree it touched;
@@ -51,7 +55,10 @@ redirect writes only its target when the rest is a read or text and runs nothing
 it; any other writer keeps its whole scope. A command’s window for unnamed changes ends
 at the next call (or its own result, when that came later: calls made side by side start
 together) and, unless it ran in the background or left a job running (a lone
-`&` anywhere, `nohup`, …), never runs past `LAST_WINDOW`. A stash log that
+`&` anywhere, `nohup`, …), never runs past `LAST_WINDOW`. The window of one
+that went on in the background ends when its notice says it ended (#781), however many
+calls came in between. What a text substitutes (`$(...)` in an unquoted heredoc or a
+double-quoted body) runs, and is judged as a line of its own. A stash log that
 cannot be read keeps (reftable included), and so does a stash pushed after a `cd` or
 `-C` whose folder cannot be read.
 
@@ -153,6 +160,24 @@ Did a commit-making command run in or name this worktree?
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### committing_away()
+
+Its commit-making commands that may have run in a worktree that is gone.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`Command`]
+
+#### committing_in(root, `*`, beside=())
+
+Its commit-making commands that may have committed in this worktree: one that
+ran in it or named a path there (not in a worktree of `beside` that lies inside
+it); or that moved to a folder that cannot be read (`cd "$W/fix"`) and holds its
+folder’s name, since on a busy machine another session commits in the same
+seconds.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`Command`]
 
 #### home *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
 
