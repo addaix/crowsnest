@@ -534,7 +534,7 @@ _STOPS = ("TaskStop", "KillShell", "KillBash")
 #: with ID: X`` (a shell command), ``Monitor started (task X, ...`` or ``agentId: X`` (an
 #: agent sent to the background). A launch refused or failed names none.
 _TASK_ID = re.compile(r"(?:with ID:|\(task|agentId:)\s+([A-Za-z0-9_-]+)")
-_NOTICE = re.compile(r"<task-notification>(.*?)</task-notification>", re.DOTALL)
+_NOTICE = ("<task-notification>", "</task-notification>")
 _NOTICE_IDS = re.compile(r"<(?:task-id|tool-use-id)>([^<]*)</")
 _NOTICE_STATUS = re.compile(r"<status>([^<]*)</")
 #: The records a notification reaches the session in (never the API request copies).
@@ -602,10 +602,12 @@ def ended_tasks(record: Mapping) -> list[str]:
         [record.get("message"), record.get("attachment"), record.get("content")]
     )
     ended: list[str] = []
-    for notice in _NOTICE.finditer(text):
-        status = _NOTICE_STATUS.search(notice.group(1))
+    opens, closes = _NOTICE
+    for before in text.split(closes)[:-1]:  # no regex: slow on many that never close
+        notice = before.partition(opens)[2]
+        status = _NOTICE_STATUS.search(notice)
         if status and status.group(1).strip() not in ("", "running"):
-            ended += [i for i in _NOTICE_IDS.findall(notice.group(1)) if i]
+            ended += [i for i in _NOTICE_IDS.findall(notice) if i]
     return ended
 
 

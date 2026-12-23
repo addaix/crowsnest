@@ -18,6 +18,7 @@ from test_reaper_keeps_more import (  # noqa: F401
 )
 
 from crowsnest import ownwork, triage
+from crowsnest.activity import ended_tasks
 
 #: How long a command that made something here is said to have run: a slow machine makes it
 #: some seconds after the session's transcript was begun.
@@ -41,6 +42,12 @@ TOOK = 120
         "done — well, no, wait",
         "done: merged #12; no, wait",
         "done: nope.",
+        "done: merged #12 \u2014 no, wait",
+        "done: nothing reopened to merge: #46",
+        "done: none reopened for you to review: #46",
+        "done: nothing re-opened",  # read so before, too
+        "done: no PR left; the stash still has the fix",
+        "done: no PR left; two commits left on a detached HEAD",
     ],
 )
 def test_a_no_does_not_answer_for_what_follows_it(state):
@@ -59,6 +66,21 @@ def test_a_no_does_not_answer_for_what_follows_it(state):
         "done: PR #1 merged, any regressions? no.",
         "done: no regressions",
         "done: nothing pending",
+        "done: nothing reopened",
+        "done \u2014 no, nothing pending",
+        "done: merged #3. Regressions \u2014 no.",
+        "done: merged #3. Any regressions?\nNo.",
+        "done: tested on a detached HEAD, merged #3",
+        "done: merged #3; the stash has been dropped",
+        "done: merged #3; nothing left in the stash",
+        "done: merged #3; nothing in my stash",
+        "done: merged #3; the stash has no entries",
+        "done: merged #3; no stash holds anything",
+        "done: merged #3; dropped stash@{0}",
+        "done: merged #3; popped stash@{0}",
+        "done: merged #3; applied stash@{0} and dropped it",
+        "done: merged #3; stash@{0} (dropped)",
+        "done: merged #3; stash@{0} already dropped",
     ],
 )
 def test_an_all_clear_still_reads_as_one(state):
@@ -125,6 +147,110 @@ def test_commits_on_a_branch_no_command_names(repo, told, command):  # noqa: F81
     merged = {"state": "MERGED", "headRefOid": tip, "baseRefName": "main"}
     told.prs = lambda slug, branch: [merged] if branch == "feat-computed" else []
     assert told.why() is None
+
+
+def _merged(told, tip, name):  # noqa: F811
+    merged = {"state": "MERGED", "headRefOid": tip, "baseRefName": "main"}
+    told.prs = lambda slug, branch: [merged] if branch == name else []
+
+
+@pytest.mark.parametrize("amend", [False, True])
+def test_a_detached_commit_taken_to_a_branch_that_was_merged(repo, told, amend):  # noqa: F811
+    _git("switch", "-q", "--detach", cwd=repo)
+    _commit(repo, "a = 2\n")
+    _git("switch", "-qc", "feat-computed", cwd=repo)
+    _commit(repo, "a = 3\n", *["--amend"][:amend])
+    tip = _git("rev-parse", "HEAD", cwd=repo).strip()
+    _git("switch", "-q", "main", cwd=repo)
+    told.sh('git commit -am x && git switch -c "$B" && git commit -am y', took=TOOK)
+    assert "feat-computed" in told.why()
+    _merged(told, tip, "feat-computed")
+    assert told.why() is None
+    _git("branch", "-qD", "feat-computed", cwd=repo)
+    told.prs = lambda slug, branch: []
+    assert told.why() is None  # and a branch let go was let go
+
+
+def test_a_detached_commit_taken_to_a_branch_that_waits(repo, told):  # noqa: F811
+    _git("switch", "-q", "--detach", cwd=repo)
+    _commit(repo, "a = 2\n")
+    _git("switch", "-qc", "feat-computed", cwd=repo)  # nothing is made on the branch
+    _git("switch", "-q", "main", cwd=repo)
+    told.sh('git commit -am x && git switch -c "$B"', took=TOOK)
+    assert "detached HEAD" in told.why()
+
+
+def test_a_trial_merge_is_no_work(repo, told):  # noqa: F811
+    _git("switch", "-qc", "feat-theirs", cwd=repo)
+    (repo / "b.py").write_text("b = 1\n")
+    _git("add", "b.py", cwd=repo)
+    _git("commit", "-qm", "b", cwd=repo)
+    _git("switch", "-q", "--detach", "main", cwd=repo)
+    _git("merge", "-q", "--no-ff", "--no-edit", "feat-theirs", cwd=repo)
+    _git("switch", "-q", "main", cwd=repo)
+    told.sh('git switch --detach main && git merge "$THEIRS" && pytest', took=TOOK)
+    assert told.why() is None
+
+
+@pytest.mark.parametrize("gone", [False, True])
+def test_a_command_in_a_worktree_inside_a_checkout_made_nothing_there(
+    repo,  # noqa: F811
+    told,  # noqa: F811
+    gone,
+):
+    (repo / ".git" / "info" / "exclude").write_text(".claude\n")
+    mine = repo / ".claude" / "worktrees" / "mine"
+    _git("worktree", "add", "-q", "-b", "mine", str(mine), cwd=repo)
+    _git("switch", "-qc", "feat-theirs", cwd=repo)
+    _commit(repo, "a = 2\n")
+    _git("switch", "-q", "main", cwd=repo)
+    if gone:
+        _git("worktree", "remove", str(mine), cwd=repo)
+    told.sh(f"cd {mine} && git commit -am x", took=TOOK)
+    assert told.why() is None
+
+
+@pytest.mark.parametrize("gone", [False, True])
+@pytest.mark.parametrize("command", ["git pull --ff-only && npm test", "git reset -q"])
+def test_a_pull_made_no_commit_of_another_session(
+    repo,  # noqa: F811
+    told,  # noqa: F811
+    tmp_path,
+    command,
+    gone,
+):
+    there = tmp_path / "theirs" if gone else repo
+    if gone:
+        _git("worktree", "add", "-q", "-b", "feat-theirs", str(there), cwd=repo)
+    else:
+        _git("switch", "-qc", "feat-theirs", cwd=repo)
+    _commit(there, "a = 2\n")
+    if gone:
+        _git("worktree", "remove", str(there), cwd=repo)
+    else:
+        _git("switch", "-q", "main", cwd=repo)
+    told.sh(command, took=TOOK)
+    assert told.why() is None
+
+
+def test_a_fast_forward_made_nothing(repo, told):  # noqa: F811
+    _git("switch", "-qc", "feat-theirs", cwd=repo)
+    _commit(repo, "a = 2\n")
+    _git("switch", "-qc", "feat-computed", "main", cwd=repo)
+    _git("merge", "-q", "--ff-only", "feat-theirs", cwd=repo)
+    _git("branch", "-qD", "feat-theirs", cwd=repo)
+    _git("switch", "-q", "main", cwd=repo)
+    told.sh('git switch "$B" && git merge "$THEIRS"', took=TOOK)
+    assert told.why() is None
+
+
+def test_a_commit_in_a_worktree_only_looked_at_since(repo, told, tmp_path):  # noqa: F811
+    there = tmp_path / "fix-7"
+    _git("worktree", "add", "-q", "-b", "feat-computed", str(there), cwd=repo)
+    _commit(there, "a = 2\n")
+    told.sh('cd "$W/fix-7" && git commit -am x', took=TOOK)
+    told.sh(f"ls {there}", at=2 * TOOK)
+    assert "feat-computed" in told.why()
 
 
 def test_commits_in_a_worktree_it_has_removed_since(repo, told, tmp_path):  # noqa: F811
@@ -294,10 +420,19 @@ def test_the_times_of_the_reflog_are_read_as_epoch_seconds(repo):  # noqa: F811
     _git("switch", "-qc", "x", cwd=repo)
     before = datetime.now(timezone.utc).timestamp()
     _commit(repo, "a = 9\n")
-    ((when, commit),) = ownwork._moves(run, repo / ".git").made["x"]
-    assert abs(when - before) < 60 and commit == _git("rev-parse", "x", cwd=repo).strip()
+    ((when, commit, verb),) = ownwork._moves(run, repo / ".git").made["x"]
+    assert abs(when - before) < 60 and verb == "commit"
+    assert commit == _git("rev-parse", "x", cwd=repo).strip()
     assert ownwork._moves(run, repo / ".git").places[commit] == {os.path.realpath(repo)}
 
 
 def _git_of(args, *, cwd):
     return _git(*args, cwd=cwd)
+
+
+def test_many_notices_that_never_close_are_read_in_a_moment():
+    text = "<task-notification><status>completed</status>" * 40_000
+    record = {"type": "user", "message": {"role": "user", "content": text}}
+    began = time.process_time()
+    assert ended_tasks(record) == []
+    assert time.process_time() - began < 2

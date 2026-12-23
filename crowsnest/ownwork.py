@@ -1359,6 +1359,23 @@ class Command:
             for word in _MOVES_TO.findall(line)
         )
 
+    @functools.cached_property
+    def moves_to_gone(self) -> bool:
+        """Did it run in, or move to, a folder that is not there any more?"""
+        return not _is_dir(self.cwd) or any(
+            (to := self._resolve(word.strip("'\""), here)) and not _is_dir(to)
+            for line, here, _ in self.line_cwds
+            for word in _MOVES_TO.findall(line)
+        )
+
+    @functools.cached_property
+    def commits_near(self) -> frozenset[str]:
+        """Where a commit it made may be: the folders its commit-making parts ran in, and
+        every path it names, of those still there."""
+        ran = {here for part, here in self.part_cwds() if _COMMITS.search(part)}
+        named = {p for p in self.paths() if os.path.exists(p)}
+        return frozenset({h for h in ran or {self.cwd} if _is_dir(h)} | named)
+
     def reaches(self, root: str) -> bool:
         """Did it run in ``root``, or name a path in it?"""
         return _under(self.cwd, root) or any(_under(p, root) for p in self.paths())
@@ -1650,18 +1667,26 @@ class OwnWork:
         wt = os.path.realpath(worktree)
         return any(_under(p, wt) for p in self._committed)
 
-    def committing_in(self, roots: Sequence[str]) -> list[Command]:
-        """Its commit-making commands that may have committed in one of these worktrees:
-        one that ran in it or named a path there; or that moved to a folder that cannot be
-        read (``cd "$W/fix"``) and holds its folder's name, since on a busy machine another
-        session commits in the same seconds."""
-        names = {os.path.basename(r) for r in roots}
+    def committing_in(self, root: str, *, beside: Iterable[str] = ()) -> list[Command]:
+        """Its commit-making commands that may have committed in this worktree: one that
+        ran in it or named a path there (not in a worktree of ``beside`` that lies inside
+        it); or that moved to a folder that cannot be read (``cd "$W/fix"``) and holds its
+        folder's name, since on a busy machine another session commits in the same
+        seconds."""
+        inner = [w for w in beside if w != root and _under(w, root)]
         return [
             c
             for c in self._making
-            if any(c.reaches(r) for r in roots)
-            or (any(name in c.text for name in names) and c.moves_unseen)
+            if any(
+                _under(p, root) and not any(_under(p, w) for w in inner)
+                for p in c.commits_near
+            )
+            or (os.path.basename(root) in c.text and c.moves_unseen)
         ]
+
+    def committing_away(self) -> list[Command]:
+        """Its commit-making commands that may have run in a worktree that is gone."""
+        return [c for c in self._making if c.moves_unseen or c.moves_to_gone]
 
     @functools.cached_property
     def _making(self) -> tuple[Command, ...]:
@@ -2502,8 +2527,11 @@ def _worktree_entries(text: str) -> list[tuple[str, str, str, bool]]:
 
 #: What the reflog says of an entry that made a commit; a fast-forward made none.
 _MADE = re.compile(
-    r"(?:commit|cherry-pick|am|revert|merge|rebase|pull)\b(?!.*Fast-forward)"
+    r"(commit|cherry-pick|am|revert|merge|rebase|pull)\b(?!.*Fast-forward)"
 )
+#: ... and which command says so, where it is not the one of that name.
+_SAYS_COMMIT = re.compile(r"\bcommit\b|--continue\b|\bnpm\s+version\b|\bcz\s")
+_SAYS_REBASE = re.compile(r"\brebase\b|--continue\b")
 #: ... and of one where HEAD left a commit no branch held.
 _LEFT_DETACHED = re.compile(r"checkout: moving from [0-9a-f]{40,64} to ")
 
@@ -2512,12 +2540,13 @@ _LEFT_DETACHED = re.compile(r"checkout: moving from [0-9a-f]{40,64} to ")
 class _Moves:
     """What the reflogs of a repository say, newest first (:func:`_moves`)."""
 
-    #: ``branch -> [(when, commit)]`` of the commits made on it.
-    made: Mapping[str, Sequence[tuple[float, str]]]
+    #: ``branch -> [(when, commit, verb)]`` of the commits made on it.
+    made: Mapping[str, Sequence[tuple[float, str, str]]]
     #: ``commit -> worktrees`` it was made in, of those still there.
     places: Mapping[str, frozenset[str]]
-    #: ``(worktree, commit left, [(when, commit)] made there on a detached HEAD)``.
-    left: Sequence[tuple[str, str, Sequence[tuple[float, str]]]]
+    #: ``(worktree, commit left, [(when, commit, verb)] made there on a detached HEAD,
+    #: whether HEAD took that commit along to a branch)``.
+    left: Sequence[tuple[str, str, Sequence[tuple[float, str, str]], bool]]
 
 
 def _moves(run: _Run, repo: Path) -> _Moves:
@@ -2537,35 +2566,48 @@ def _moves(run: _Run, repo: Path) -> _Moves:
         ref, _, when = ref.rpartition("@{")
         if ref and when.rstrip("}").isdigit():
             logs.setdefault(ref, []).append((float(when.rstrip("}")), commit, said))
-    made: dict[str, list[tuple[float, str]]] = {}
+    made: dict[str, list[tuple[float, str, str]]] = {}
     places: dict[str, set[str]] = {}
     left = []
     for ref, entries in logs.items():
         if ref.startswith("refs/heads/"):
             made[ref.removeprefix("refs/heads/")] = [
-                (when, commit) for when, commit, said in entries if _MADE.match(said)
+                (when, commit, verb.group(1))
+                for when, commit, said in entries
+                if (verb := _MADE.match(said))
             ]
             continue
         if ref != "HEAD" and not re.fullmatch(r"worktrees/[^/]+/HEAD", ref):
             continue
         place = _worktree_of(repo, ref)
-        away, here = "", []  # the commit HEAD left, and what was made before it did
+        # the commit HEAD left, whether to a branch made there, and what was made before
+        away, carried, here = "", False, []
         for k, (when, commit, said) in enumerate(entries):
-            if _MADE.match(said):
+            if verb := _MADE.match(said):
                 places.setdefault(commit, set()).add(place)
                 if away:
-                    here.append((when, commit))
+                    here.append((when, commit, verb.group(1)))
             if said.startswith("checkout: moving from "):
-                if away and here:
-                    left.append((place, away, here))
-                away, here = "", []
+                left.append((place, away, here, carried))
+                away, carried, here = "", False, []
                 if _LEFT_DETACHED.match(said) and k + 1 < len(entries):
                     away = entries[k + 1][1]
-        if away and here:
-            left.append((place, away, here))
+                    carried = commit == away
+        left.append((place, away, here, carried))
+    # merges alone are a trial of what branches hold
+    left = [one for one in left if {v for *_, v in one[2]} - {"merge", "pull"}]
     found = _Moves(made, {c: frozenset(p) for c, p in places.items()}, left)
     run.memo[key] = found
     return found
+
+
+def _says(command: Command, verb: str) -> bool:
+    """Does the command hold what makes the reflog say ``verb``?"""
+    if verb == "commit":
+        return bool(_SAYS_COMMIT.search(command.text))
+    if verb == "rebase":
+        return bool(_SAYS_REBASE.search(command.text))
+    return re.search(rf"\b{verb}\b", command.text) is not None
 
 
 def _worktree_of(repo: Path, ref: str) -> str:
@@ -2586,29 +2628,40 @@ def _unnamed_commits(
     (:func:`_moves`): on one of ``branches`` (those no command named), or left behind on a
     detached HEAD, where a branch that holds them now, or a pull request pushed from there,
     may land them."""
-    if not (making := work.committing_in(roots)):
+    by_place = functools.cache(
+        lambda place: (
+            work.committing_in(place, beside=roots) if place else work.committing_away()
+        )
+    )
+    making = [c for place in ("", *roots) for c in by_place(place)]
+    if not making:
         return
     moves = _moves(run, repo)
-    by_place = functools.cache(lambda place: work.committing_in([place]))
+    begun = min(c.at for c in making) - CLOCK_SLACK
 
-    def its(when: float, commit: str) -> bool:
-        # made while one of its commands ran that may have committed there; where a gone
-        # worktree cannot be told, in any of the repository's
-        at = moves.places.get(commit) or ("",)
-        return any(c.ran_as((when,)) for p in at for c in (by_place(p) if p else making))
+    def its(when: float, commit: str, verb: str) -> bool:
+        # made while a command of its own ran that makes such a commit, and may have made
+        # it there; no worktree says where: it is gone
+        return when >= begun and any(
+            c.ran_as((when,)) and _says(c, verb)
+            for place in moves.places.get(commit) or ("",)
+            for c in by_place(place)
+        )
 
     for branch in sorted(branches):
         if any(its(*made) for made in moves.made.get(branch, ())) and (
             run.standing(repo, f"refs/heads/{branch}", branch) is None
         ):
             yield f"commits it made on branch {branch} of {name} are not landed"
-    for place, commit, made in moves.left:
+    for place, commit, made, carried in moves.left:
         if not any(its(*one) for one in made):
             continue
         holding = run.ask(
             ["for-each-ref", "--format=%(refname:short)", f"--contains={commit}",
              "refs/heads"], cwd=repo,
         ).split()  # fmt: skip
+        if carried and not holding:
+            continue  # the branch HEAD took it to was let go, or holds a later form of it
         if (
             run.standing(repo, commit, "") is None
             and all(run.standing(repo, f"refs/heads/{b}", b) is None for b in holding)
@@ -2688,6 +2741,7 @@ def own_unlanded(
         )
         defaults = run.defaults(repo)
         main_wt = os.path.realpath(entries[0][0]) if entries else ""
+        judged = set()  # the branches of worktrees whose HEAD is the session's
         branch_of = {os.path.realpath(p): b for p, _, b, _ in entries}
         for wt in sorted({os.path.realpath(t) for t in touched}):
             if not Path(wt).is_dir():
@@ -2727,6 +2781,7 @@ def own_unlanded(
                 # only looked (`ls`, `git status`, `git log`: #663)
                 ours = work.worked_in(wt)
             if ours:
+                judged.add(branch)
                 head = run.ask(["rev-parse", "HEAD"], cwd=wt).strip()
                 if run.standing(repo, head, "" if branch in defaults else branch) is None:
                     reasons.append(f"{wt}'s HEAD ({branch or 'detached'}) is not landed")
@@ -2753,7 +2808,7 @@ def own_unlanded(
         unnamed = {
             b
             for b in refs.split()
-            if b not in defaults and b not in here and not work.names_branch(b)
+            if b not in defaults and b not in judged and not work.names_branch(b)
         }
         reached = [*sorted(worked), *(os.path.realpath(p) for p, *_ in entries)]
         reasons += _unnamed_commits(
