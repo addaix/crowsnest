@@ -184,9 +184,10 @@ _NOT_DONE = re.compile(
     r"|no(?:\s*[,.;:!]|\s*[\u2013\u2014\u2192]|\s*-+>?\s)",
     re.IGNORECASE,
 )
-#: "no (its reason)". "No (more) hangs" says what a change took away.
+#: "no (its reason)". "No (more) hangs" says what a change took away: the word is alone
+#: in its brackets, unlike "no (further checks pending)".
 _NO_BRACKET = re.compile(
-    r"no\s*\((?!\s*(?:more|longer|extra|additional|further|new)\b)", re.IGNORECASE
+    r"no\s*\((?!\s*(?:more|longer|extra|additional|further|new)\s*\))", re.IGNORECASE
 )
 
 
