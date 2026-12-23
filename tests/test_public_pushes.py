@@ -2,10 +2,11 @@
 
 import dataclasses
 import json
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from crowsnest import guard, pressure, resources, vanished
+from crowsnest import guard, keep, pressure, resources, vanished
 from crowsnest.config import GuardSettings
 from crowsnest.registry import LiveSession
 
@@ -34,15 +35,19 @@ def _s(i=0, *, name=TITLE, source="auto", **kw) -> LiveSession:
     )
 
 
-@pytest.mark.parametrize(
-    "source,shown",
-    [("user", TITLE), ("derived", TITLE), ("auto", "0a1b2c3d"), ("", None)],
-)
-def test_an_untitled_session_keeps_only_a_name_that_is_public(source, shown):
+@pytest.mark.parametrize("source", ["user", "derived", "auto", ""])
+def test_a_pushed_resume_line_gives_no_name_rather_than_another(source):
+    """``-n`` renames a session for good, and its ledger is found by its name."""
     s = _s(source=source)
-    assert s.untitled.label == (shown or "0a1b2c3d")
-    assert (s.untitled is s) == (source in ("user", "derived"))
-    assert dataclasses.replace(s, name="").untitled.label == "0a1b2c3d"
+    line = guard.resume_line(s)
+    said = guard.public_line(s, line)
+    if source in ("user", "derived"):
+        assert said == line and f"-n '{TITLE}'" in said
+    else:
+        assert said == line.replace(f" -n '{TITLE}'", "") and " -n " not in said
+        assert said.endswith(f" --resume {s.session_id}")
+    nameless = dataclasses.replace(s, name="")
+    assert guard.public_line(nameless, "claude -n x") == "claude -n x"
 
 
 @pytest.fixture
@@ -75,7 +80,7 @@ def test_a_close_pushes_the_public_label_and_logs_the_name(tmp_path, pushes, sou
     assert mine.session_id in lines[0]
     if source == "auto":
         assert TITLE not in said and lines[0].startswith(f"{PUBLIC}: ")
-        assert "-n 0a1b2c3d " in lines[0]
+        assert " -n " not in lines[0]
     else:
         assert lines[0].startswith(f"{TITLE}: ") and f"-n '{TITLE}' " in lines[0]
     # the log and the answer stay on this machine: whole
@@ -104,7 +109,7 @@ def test_a_collapse_push_leaves_a_title_out_and_the_tick_keeps_it(tmp_path):
     assert [r["name"] for r in got["lost"]] == [TITLE] * 5 + ["w5"]
     (said,) = sent
     assert TITLE not in said and said.count(f"{PUBLIC}: ") == 5
-    assert said.count(" -n 0a1b2c3d ") == 5 and "w5: " in said and " -n w5 " in said
+    assert said.count(" -n ") == 1 and "w5: " in said and " -n w5 " in said
     assert SID[:-1] + "3" in said
 
 
@@ -139,3 +144,42 @@ def test_a_resource_push_leaves_a_title_out():
         {"claude": usage}, {"memory": "memory is short"}, {}, fresh=["memory"]
     )
     assert TITLE not in said and f"{PUBLIC} 2 MB" in said and "w1 2 MB" in said
+
+
+def test_a_damaged_row_costs_its_name_and_not_the_alarm(tmp_path):
+    row = {"session_id": SID, "name": TITLE, "name_source": "auto", "kind": "x"}
+    lost = {"name": TITLE, "session_id": SID, "resume": f"claude -n '{TITLE}'"}
+    got = vanished._for_push(lost, row)
+    assert got == {"name": "", "session_id": SID, "resume": f"claude --resume {SID}"}
+    said = vanished.push_body([got], gone=6, seen=6, since=0)
+    assert f"0a1b2c3d: claude --resume {SID}" in said
+
+
+def test_a_push_that_finds_no_public_name_says_the_id():
+    plan = [{"session": {"session_id": SID, "name": TITLE}}]
+    assert pressure._names({"plan": plan}, [SID]) == [SID]
+    heavy = {"by_memory": [{"name": TITLE, "session_id": SID, "rss_mb": 2}]}
+    said = resources._push_body({"claude": heavy}, {"memory": "m"}, {}, fresh=["memory"])
+    assert TITLE not in said and "0a1b2c3d 2 MB" in said
+
+
+def test_a_keepers_push_quotes_no_terminal(tmp_path):
+    sent = []
+    how = f"it did not register; pane shows: > {TITLE} | Reading the vault export"
+
+    def restart(*args, **kwargs):
+        return {"result": "failed", "how": how}
+
+    store = {}
+    for i in range(12):
+        keep.tick(
+            "lookout",
+            live=lambda: False,
+            restart=restart,
+            notify=lambda title, body, **k: sent.append(f"{title}\n{body}") or True,
+            store=store,
+            now=datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(hours=i),
+        )
+    assert len(sent) == 2 and "stopped trying" in sent[1]
+    assert all("did not register" in s and TITLE not in s for s in sent)
+    assert TITLE in json.dumps(store["lookout"])  # the document stays here, whole

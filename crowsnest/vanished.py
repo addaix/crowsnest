@@ -307,16 +307,21 @@ def _resume(row: Mapping) -> str:
     return resume_line(_session(row))
 
 
-def _for_push(lost: Mapping, row: Mapping, resume_of: Callable[[Mapping], str]) -> dict:
+def _for_push(lost: Mapping, row: Mapping) -> dict:
     """An entry of ``lost`` as a push may say it (#768): a name that may be a title made
     from the conversation is left out, of the resume line too. A row with no
     ``name_source`` (saved before it was kept, or an older Claude Code's) says its name."""
     if not row.get("name_source"):
         return dict(lost)
-    session = _session(row)
-    label, public = session.public_label, session.untitled is session
-    resume = lost["resume"] if public else _safely(resume_of, {**row, "name": ""})
-    return {**lost, "name": label, "resume": resume}
+    from crowsnest.guard import public_line
+
+    try:
+        session = _session(row)
+        resume = public_line(session, lost["resume"])
+        return {**lost, "name": session.public_label, "resume": resume}
+    except Exception:  # noqa: BLE001 -- a damaged row costs its name, never the alarm
+        short = f"claude --resume {lost['session_id']}"
+        return {**lost, "name": "", "resume": short}
 
 
 def utc(at: float) -> str:
@@ -554,7 +559,7 @@ def check(
     if tell and notify is not None:
         restarted = out.get("restarted", 0.0)
         body = push_body(
-            [_for_push(r, window[r["session_id"]], resume_of) for r in out["lost"]],
+            [_for_push(r, window[r["session_id"]]) for r in out["lost"]],
             gone=out["gone"],
             seen=out["seen"],
             since=out["since"],

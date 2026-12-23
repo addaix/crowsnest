@@ -28,7 +28,7 @@ import sys
 import time
 import unicodedata
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 __all__ = [
@@ -282,19 +282,6 @@ class LiveSession:
         if self.name and self.name_source in ("user", "derived"):
             return self.name
         return f"{self.project} {self.session_id[:8]}".strip()
-
-    @property
-    def untitled(self) -> LiveSession:
-        """This session without a name that may be a title made from the conversation, for
-        a line that leaves the machine and is built from its record (a resume line, whose
-        ``-n`` is then the head of the id); itself when its name is public.
-
-        >>> s = LiveSession(1, 'abcdef0123', 'Rotate the bank key', '/w/demo', '', '', '',
-        ...                 0, 0, False, '', '')
-        >>> s.untitled.label
-        'abcdef01'
-        """
-        return self if self.name == self.public_label else replace(self, name="")
 
     def as_dict(self) -> dict:
         """The record as a plain dict, with its ``project`` and ``label`` added."""

@@ -338,7 +338,6 @@ def _names(found: Mapping, ids: list[str]) -> list[str]:
     """The sessions as a push may name them (``LiveSession.public_label``)."""
     name = {
         r["session"].get("session_id"): r["session"].get("public_name")
-        or r["session"].get("name")
         for r in found.get("plan") or ()
         if isinstance(r.get("session"), Mapping)
     }
