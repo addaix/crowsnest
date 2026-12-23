@@ -1490,7 +1490,7 @@ def check(
             continue
         said = unsaved.said_at(name, now=now)
         if said is not None and said >= gone:  # and crossed again, and that was said
-            held[name] = {"since": gone, "pushed_at": said, "pending": False}
+            held[name] = {"since": said, "pushed_at": said, "pending": False}
         else:
             held[name] = {"pushed_at": held[name].get("pushed_at")}
     alerts, new, fresh = _alerts(

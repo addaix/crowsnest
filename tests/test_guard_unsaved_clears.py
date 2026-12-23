@@ -49,6 +49,7 @@ def test_one_told_and_saved_that_crosses_again_is_said(tmp_path, stuck):
     assert list(c.path.parent.glob(".*unsaved*")) == []
     held = json.loads(c.path.read_text())["alerts"]["memory"]
     assert held["pushed_at"] == pytest.approx(NOW + 60 * (5 + 61 + 5))
+    assert held["since"] == held["pushed_at"]  # not from when it cleared
 
 
 def test_one_said_since_it_cleared_is_said_once_however_long_it_lasts(tmp_path, stuck):
