@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.452] - 2026-12-23
+
+- A push names no session by a title made from the conversation ([#793](https://github.com/addaix/crowsnest/pull/793))
+
 ## [0.0.451] - 2026-12-22
 
 - Every page withholds a secret that only shows over several lines ([#787](https://github.com/addaix/crowsnest/pull/787))
