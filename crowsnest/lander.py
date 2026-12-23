@@ -3640,7 +3640,8 @@ def _tick_locked(
     if known or hints:
         _remember(folder, failed_together=known)
     if unproven_alone:
-        _update_state(folder, gated={})  # check the base before blaming anything alone
+        with _or_say(result):  # not written: undecided again, until it is
+            _update_state(folder, gated={})  # check the base before blaming one alone
     run.update(
         outcome="halted" if halted else "landed" if landed_ids else "none-landed",
         landed=landed_ids,
@@ -3648,10 +3649,21 @@ def _tick_locked(
         exhausted=analysis.exhausted,
         halted=halted,
     )
-    _append_run(folder, run)
+    with _or_say(result):  # a full disk costs the log line, not the outcome
+        _append_run(folder, run)
     if halted:
         return finish("halted", "the next tick: " + halted, note=halted)
     return finish("landed" if landed_ids else "idle")
+
+
+@contextlib.contextmanager
+def _or_say(result: dict):
+    """A write of the lander's own files that may fail once something has landed: said in
+    the tick's result, and no error of it (#771)."""
+    try:
+        yield
+    except OSError as exc:
+        result["state_error"] = str(exc)
 
 
 def _reads_merged(forge, change_id: str) -> bool:
@@ -4143,7 +4155,8 @@ def _land(
         result["requeue_error"] = str(exc)
     if tip_ids and not outcome["halted"]:
         gated = {"tree": gated_tree, "validator": settings.validate, "at": _iso(now)}
-        _update_state(folder, gated=gated)
+        with _or_say(result):  # a full disk costs a check of the base, not
+            _update_state(folder, gated=gated)  # the replies still owed
     return landed_ids, outcome["halted"]
 
 
