@@ -55,7 +55,7 @@ def test_a_collapse_names_every_lost_session_and_pushes_once(tmp_path):
     assert got["pushed"] is True
     ((title, body),) = pushes
     assert title == "5 of 6 sessions vanished"
-    assert "w5: claude --resume sid-5" in body
+    assert "r sid-5: claude --resume sid-5" in body and "w5" not in body
     for later in (1600.0, 1900.0, 2200.0):
         again = _tick(tmp_path, all_six[:1], pushes=pushes, now=later)
         assert "lost" not in again
