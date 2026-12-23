@@ -399,9 +399,10 @@ the alarm comes again, since an alarm too many costs less than none.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="crowsnest.pressure.Unsaved.said_at">
-<span class="sig-name descname"><span class="pre">said_at</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">what</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/pressure.html#Unsaved.said_at"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.pressure.Unsaved.said_at" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">said_at</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">what</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">inf</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/pressure.html#Unsaved.said_at"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.pressure.Unsaved.said_at" title="Link to this definition">#</a></dt>
 <dd><p>When <a class="reference internal" href="#crowsnest.pressure.Unsaved.note" title="crowsnest.pressure.Unsaved.note"><code class="xref py py-meth docutils literal notranslate"><span class="pre">note()</span></code></a> last kept <code class="docutils literal notranslate"><span class="pre">what</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> when it did not. Another user’s
-file, or a link, says nothing.</p>
+file, or a link, says nothing, and neither does a mark later than <code class="docutils literal notranslate"><span class="pre">now</span></code>: after
+the clock was set back it would hide the one made since.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
@@ -569,7 +570,7 @@ why it could not be written, else <code class="docutils literal notranslate"><sp
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=c2ce7c0f"></script>
+      <script src="../_static/documentation_options.js?v=66b6f816"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

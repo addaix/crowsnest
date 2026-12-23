@@ -107,10 +107,11 @@ Whether `what` was said within `hours` before `now`.
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
-#### said_at(what)
+#### said_at(what, `*`, now=inf)
 
 When [`note()`](#crowsnest.pressure.Unsaved.note) last kept `what`; `None` when it did not. Another user’s
-file, or a link, says nothing.
+file, or a link, says nothing, and neither does a mark later than `now`: after
+the clock was set back it would hide the one made since.
 
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
