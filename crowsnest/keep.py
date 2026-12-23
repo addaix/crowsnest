@@ -25,6 +25,11 @@ Code says the account is not logged in, nothing is started and nothing is counte
 push says so, and the next tick asks again, so the session comes back by itself once the
 person has logged in. No answer is no reason to wait: the try goes on.
 
+A machine runs one session of a name (spawn refuses a second). When the one of that name
+runs in another account than the one kept (``elsewhere``, #788), nothing is started and
+nothing is counted: the tick says which account, one push does too, and the session is
+started once that one has ended.
+
 A leftover tmux session with the same name blocks a restart (spawn refuses a name whose
 tmux session exists). ``set_aside`` deals with it: by default
 :func:`set_aside_pane` renames it ``NAME-stale-<time>`` (never kills it), and only when
@@ -34,7 +39,9 @@ resuming beside a live one would put two processes on one conversation.
 Its state is one JSON document per name (``data_dir()/keep/NAME.json``, :func:`dflt_store`):
 ``state`` is ``up``, ``restarting``, ``gave_up`` or ``off``, with ``down_since``,
 ``tries``, ``next_try``, ``last_try``, ``last_error``, ``no_login`` (why nothing is
-started) and ``warning``. The page reads it (:func:`down`)
+started), ``elsewhere`` (the name was seen in another account: ``why``, ``at``, and per
+``why`` when that was ``said`` in the log and last so once ``told`` in a push)
+and ``warning``. The page reads it (:func:`down`)
 and says plainly when a kept session is not running. **The document is stored data**:
 add a field only as optional.
 """
@@ -63,6 +70,7 @@ __all__ = [
     "down",
     "keep_dir",
     "reset",
+    "runs_elsewhere",
     "set_aside_pane",
     "switch",
     "tick",
@@ -90,6 +98,9 @@ CANNOT_AFTER_S = 60 * 60.0
 #: How often the same news is worth another line in a scheduler's log.
 SAY_EVERY_S = 60 * 60.0
 
+#: How long the name must not have been seen in another account before that is pushed again.
+TELL_AGAIN_S = 24 * 60 * 60.0
+
 #: What a tick does that is no news: all is well, or it is as the last line said.
 QUIET = ("alive", "off", "waiting")
 
@@ -102,6 +113,9 @@ HELD_WORDS = "Messages to it are held for the courier's hold, then marked not de
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
 
 VERSION = 1
+
+#: The push about a name that runs in another account.
+ELSEWHERE_TITLE = "{} runs in another account"
 
 #: What a document notes of a push that did not go out: which, how often, when to try again.
 UNSENT = ("unsent_title", "unsent", "next_push")
@@ -174,6 +188,7 @@ def tick(
     restart: Callable[[str], dict],
     notify: Callable[[str, str], Any] = lambda title, body: False,
     set_aside: Callable[[str], str] = lambda name: "",
+    elsewhere: Callable[[str], str] | None = None,
     login: Callable[[], dict] | None = None,
     store: MutableMapping[str, dict] | None = None,
     now: datetime | None = None,
@@ -192,10 +207,12 @@ def tick(
     ``set_aside(name)`` clears a leftover pane: ``''`` when there was none, the new name
     when one was moved, or raises ``ValueError`` saying why it must not be (a ``claude``
     still runs in it), which counts as a failed try. ``notify(title, body)`` pushes.
+    ``elsewhere(name)`` says that the name runs in another account of this machine
+    (:func:`runs_elsewhere`; ``""``: it does not), asked only when ``live`` finds none.
     ``login()`` is :func:`crowsnest.login.login_status`'s answer, asked only before a try
     (``None``: never).
 
-    ``action`` is ``alive``, ``off``, ``waiting`` (backing off), ``no_login``,
+    ``action`` is ``alive``, ``off``, ``waiting`` (backing off), ``elsewhere``, ``no_login``,
     ``gave_up``, ``restarted`` or ``failed``. ``news`` is whether it is worth a line in a
     log: not when all is well, and the same thing again only every :data:`SAY_EVERY_S`.
     """
@@ -227,37 +244,6 @@ def tick(
         store[name] = doc
         return {**doc, "action": action, "news": news}
 
-    if doc.get("state") == "off":
-        return done("off")
-
-    session = live(name)
-    if session is not None:
-        doc.update(
-            state="up",
-            pid=getattr(session, "pid", 0),
-            session_url=getattr(session, "session_url", "") or "",
-        )
-        last = _at(doc.get("last_try"))
-        if doc.get("down_since") and (
-            last is None or (now - last).total_seconds() >= stable_after
-        ):
-            if doc.get("alerted") or doc.get("told_login"):
-                notify(
-                    f"{name} is running again",
-                    f"{name} is back (pid {doc['pid']}) after {doc.get('tries', 0)} "
-                    f"restart(s); it was down from {_hhmm(doc['down_since'])}.",
-                )
-            for key in OUTAGE:
-                doc.pop(key, None)
-            doc["up_since"] = stamp
-        doc.setdefault("up_since", stamp)
-        return done("alive")
-
-    doc.pop("pid", None)
-    doc.pop("up_since", None)
-    if not doc.get("down_since"):
-        doc.update(down_since=stamp, tries=0)
-
     def wait(tries: int) -> str:
         return _iso(
             now + timedelta(seconds=wait_after(tries, first=first_wait, most=max_wait))
@@ -278,6 +264,86 @@ def tick(
         doc["unsent_title"] = title
         doc["next_push"] = wait(doc["unsent"])
         return False
+
+    def away(why: str) -> dict:
+        """The name runs in another account. Two keepers of one name share this document:
+        an outage is forgotten only as ``alive`` forgets one, else each would wipe the
+        other's backoff, and what was said is kept per account with times of its own,
+        since the other's ``alive`` each minute must not make this news, or a push, each
+        minute. What the person was told last is what is so: an alarm said before is
+        answered by this push, and one after it is said again."""
+        last = _at(doc.get("last_try"))
+        over = last is None or (now - last).total_seconds() >= stable_after
+        alarm = bool(doc.get("alerted") or doc.get("told_login"))
+        if over:
+            for key in OUTAGE:
+                if key not in (*UNSENT, "alerted", "told_login"):
+                    doc.pop(key, None)
+        doc["state"] = "up"
+        was = doc.get("elsewhere") if isinstance(doc.get("elsewhere"), dict) else {}
+
+        def lately(key: str, seconds: float) -> dict[str, str]:
+            times = was.get(key) if isinstance(was.get(key), dict) else {}
+            return {
+                w: at
+                for w, at in times.items()
+                if _at(at) and 0 <= (now - _at(at)).total_seconds() < seconds
+            }
+
+        told, said = lately("told", TELL_AGAIN_S), lately("said", SAY_EVERY_S)
+        news = why not in said
+        if (why in told and not (alarm and over)) or push(
+            ELSEWHERE_TITLE.format(name),
+            f"{why} It is started here once that one has ended.",
+        ):
+            if why not in told or over:
+                doc.pop("alerted", None)
+                doc.pop("told_login", None)
+            told[why] = stamp  # when it was last so, once told
+        said.setdefault(why, stamp)
+        doc["elsewhere"] = {"why": why, "at": stamp, "said": said, "told": told}
+        store[name] = doc
+        return {**doc, "action": "elsewhere", "news": news}
+
+    if doc.get("state") == "off":
+        return done("off")
+
+    session = live(name)
+    if session is not None:
+        doc.update(
+            state="up",
+            pid=getattr(session, "pid", 0),
+            session_url=getattr(session, "session_url", "") or "",
+        )
+        last = _at(doc.get("last_try"))
+        if doc.get("down_since") and (
+            last is None or (now - last).total_seconds() >= stable_after
+        ):
+            if doc.get("alerted") or doc.get("told_login"):
+                notify(
+                    f"{name} is running again",
+                    f"{name} is back (pid {doc['pid']}) after {doc.get('tries', 0)} "
+                    f"restart(s); it was down from {_hhmm(doc['down_since'])}.",
+                )
+            # the other account's keeper still has to say its own (:func:`away`)
+            theirs = doc.get("unsent_title") == ELSEWHERE_TITLE.format(name)
+            for key in OUTAGE:
+                if not (theirs and key in UNSENT):
+                    doc.pop(key, None)
+            doc["up_since"] = stamp
+        doc.setdefault("up_since", stamp)
+        return done("alive")
+
+    if why := (elsewhere(name) if elsewhere else ""):
+        return away(why)
+    doc.pop("pid", None)
+    doc.pop("up_since", None)
+    if not doc.get("down_since"):
+        doc.update(down_since=stamp, tries=0)
+        # an alarm of the outage before, kept while its answer could not be pushed
+        # (:func:`away`), does not speak for this one
+        doc.pop("alerted", None)
+        doc.pop("told_login", None)
 
     def give_up(error: str) -> dict:
         doc["state"] = "gave_up"
@@ -344,6 +410,8 @@ def tick(
                 up_since=stamp,
             )
             return done("alive")
+        if isinstance(result, dict) and result.get("action") == "elsewhere":
+            return away(str(result.get("how") or ""))  # registered since the look above
         error = (
             ""
             if _started(result)
@@ -377,6 +445,18 @@ def tick(
         )
         doc["alerted"] = told
     return done(action)
+
+
+def runs_elsewhere(name: str, account: str) -> str:
+    """What is said when ``name`` is running, but in another account than the one asked for.
+
+    >>> print(runs_elsewhere("lookout", "work"))
+    lookout is running in the account 'work', and a machine runs one session of a name: nothing was started.
+    """
+    return (
+        f"{name} is running in the account {account!r}, and a machine runs one session of "
+        "a name: nothing was started."
+    )
 
 
 def _started(result: Any) -> bool:
