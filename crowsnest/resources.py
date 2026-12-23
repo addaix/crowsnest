@@ -1485,7 +1485,13 @@ def check(
     unsaved = pressure.Unsaved(path)
     held = dict(state.get("alerts") or {})
     for name in FIGURES:  # the state as written says crossed, but it cleared since then
-        if held.get(name) and unsaved.said_at(f"cleared-{name}") is not None:
+        gone = unsaved.said_at(f"cleared-{name}") if held.get(name) else None
+        if gone is None:
+            continue
+        said = unsaved.said_at(name, now=now)
+        if said is not None and said >= gone:  # and crossed again, and that was said
+            held[name] = {"since": gone, "pushed_at": said, "pending": False}
+        else:
             held[name] = {"pushed_at": held[name].get("pushed_at")}
     alerts, new, fresh = _alerts(
         over, held, now=now, every_hours=settings.alert_every_hours

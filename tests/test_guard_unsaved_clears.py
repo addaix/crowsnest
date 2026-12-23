@@ -51,6 +51,33 @@ def test_one_told_and_saved_that_crosses_again_is_said(tmp_path, stuck):
     assert held["pushed_at"] == pytest.approx(NOW + 60 * (5 + 61 + 5))
 
 
+def test_one_said_since_it_cleared_is_said_once_however_long_it_lasts(tmp_path, stuck):
+    c = Checks(tmp_path, **LOW_MEMORY)
+    c.tick(**ON)
+    stuck(True)
+    _short_then_calm(c)
+    for _ in range(4):
+        c.tick(minutes=61, **ON)
+    assert len(c.pushes) == 2
+    _short_then_calm(c)  # and once more for the next crossing
+    for _ in range(4):
+        c.tick(minutes=61, **ON)
+    assert len(c.pushes) == 3
+
+
+def test_a_clock_set_back_after_it_was_said_hides_no_crossing(tmp_path, stuck):
+    c = Checks(tmp_path, **LOW_MEMORY)
+    c.tick(**ON)
+    stuck(True)
+    _short_then_calm(c)
+    c.tick(minutes=61, **ON)
+    assert len(c.pushes) == 2
+    c.now -= 6 * 3600
+    _short_then_calm(c, minutes=1)
+    c.tick(minutes=61, **ON)
+    assert len(c.pushes) == 3
+
+
 def test_one_that_crosses_again_inside_the_window_waits_for_its_end(tmp_path, stuck):
     c = Checks(tmp_path, **LOW_MEMORY)
     c.tick(**ON)
