@@ -3,6 +3,7 @@ runs in another, start nothing, and count no try (#788)."""
 
 from __future__ import annotations
 
+import functools
 import os
 from datetime import timedelta
 from types import SimpleNamespace
@@ -208,6 +209,71 @@ def test_another_account_and_a_clock_set_back_are_news():
         now=T0 - timedelta(hours=8, minutes=58),
     )
     assert out["news"] and f.pushes[-1].startswith("it runs in 'c'")
+
+
+def _look(me, where, at, *, store, notify, starts=False, login=None):
+    """One tick of the keeper of ``me``, while ``n`` runs in the account ``where``."""
+    return keep.tick(
+        "n",
+        live=lambda n: SimpleNamespace(pid=4) if where == me else None,
+        elsewhere=lambda n: f"in {where}" if where and where != me else "",
+        restart=lambda n: {"action": "resumed" if starts else "x", "pid": 4},
+        notify=notify,
+        login=login,
+        store=store,
+        now=at,
+    )
+
+
+def _hours(where_at, *, hours, keepers="a", works=True, login=None):
+    """The titles pushed by keepers that look each minute at a name running in
+    ``where_at(minute)``, and never starting again; ``works``: do the pushes go out?"""
+    pushes, store = [], {}
+    for m in range(hours * 60):
+        for k, me in enumerate(keepers):
+            _look(
+                me,
+                where_at(m),
+                T0 + timedelta(minutes=m, seconds=20 * k),
+                store=store,
+                notify=lambda title, body: pushes.append(title) or works,
+                login=functools.partial(login, m) if login else None,
+            )
+    return pushes
+
+
+AWAY, DOWN, STOPPED = (
+    "n runs in another account",
+    "n is down",
+    "n is down: stopped trying",
+)
+
+
+def test_the_last_push_is_what_is_so():
+    # down, five minutes in the other account, and down again: said again
+    said = _hours(lambda m: "b" if 8 <= m < 13 else None, hours=4)
+    assert said == [DOWN, AWAY, DOWN, STOPPED]
+    # told that it runs in b; then it is down; then it runs in b again the same day
+    said = _hours(lambda m: "b" if m < 60 or m >= 400 else None, hours=15)
+    assert said == [AWAY, DOWN, STOPPED, AWAY]
+    # the same about a login that has gone
+    said = _hours(
+        lambda m: "b" if 3 <= m < 8 else None,
+        hours=10,
+        login=lambda m: {"ok": m < 1, "why": "no login"},
+    )
+    lost = "n is down: not logged in"
+    assert said == [lost, AWAY, lost]
+
+
+def test_a_name_that_changes_account_all_day_is_said_once_for_each():
+    said = _hours(lambda m: "ab"[(m // 120) % 2], hours=24, keepers="ab")
+    assert said == [AWAY, AWAY]
+
+
+def test_a_push_that_fails_is_not_tried_each_time_the_account_changes():
+    tried = _hours(lambda m: "ab"[(m // 20) % 2], hours=12, keepers="ab", works=False)
+    assert 5 < len(tried) < 40
 
 
 def test_an_outage_ends_when_the_name_runs_elsewhere():

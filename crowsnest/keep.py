@@ -39,7 +39,8 @@ resuming beside a live one would put two processes on one conversation.
 Its state is one JSON document per name (``data_dir()/keep/NAME.json``, :func:`dflt_store`):
 ``state`` is ``up``, ``restarting``, ``gave_up`` or ``off``, with ``down_since``,
 ``tries``, ``next_try``, ``last_try``, ``last_error``, ``no_login`` (why nothing is
-started), ``elsewhere`` (the name was seen in another account: ``why``, ``at``, ``said``, ``told``)
+started), ``elsewhere`` (the name was seen in another account: ``why``, ``at``, and per
+``why`` when that was ``said`` in the log and last so once ``told`` in a push)
 and ``warning``. The page reads it (:func:`down`)
 and says plainly when a kept session is not running. **The document is stored data**:
 add a field only as optional.
@@ -112,6 +113,9 @@ HELD_WORDS = "Messages to it are held for the courier's hold, then marked not de
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\Z")
 
 VERSION = 1
+
+#: The push about a name that runs in another account.
+ELSEWHERE_TITLE = "{} runs in another account"
 
 #: What a document notes of a push that did not go out: which, how often, when to try again.
 UNSENT = ("unsent_title", "unsent", "next_push")
@@ -264,27 +268,39 @@ def tick(
     def away(why: str) -> dict:
         """The name runs in another account. Two keepers of one name share this document:
         an outage is forgotten only as ``alive`` forgets one, else each would wipe the
-        other's backoff, and what was said has times of its own, since the other's
-        ``alive`` each minute must not make this news, or a push, each minute."""
+        other's backoff, and what was said is kept per account with times of its own,
+        since the other's ``alive`` each minute must not make this news, or a push, each
+        minute. What the person was told last is what is so: an alarm said before is
+        answered by this push, and one after it is said again."""
         last = _at(doc.get("last_try"))
-        if last is None or (now - last).total_seconds() >= stable_after:
+        over = last is None or (now - last).total_seconds() >= stable_after
+        alarm = bool(doc.get("alerted") or doc.get("told_login"))
+        if over:
             for key in OUTAGE:
-                if key not in UNSENT:
+                if key not in (*UNSENT, "alerted", "told_login"):
                     doc.pop(key, None)
         doc["state"] = "up"
         was = doc.get("elsewhere") if isinstance(doc.get("elsewhere"), dict) else {}
 
-        def within(key: str, seconds: float) -> bool:
-            at = _at(was.get(key))
-            return at is not None and 0 <= (now - at).total_seconds() < seconds
+        def lately(key: str, seconds: float) -> dict[str, str]:
+            times = was.get(key) if isinstance(was.get(key), dict) else {}
+            return {
+                w: at
+                for w, at in times.items()
+                if _at(at) and 0 <= (now - _at(at)).total_seconds() < seconds
+            }
 
-        same = was.get("why") == why and within("at", TELL_AGAIN_S)
-        news = not (same and within("said", SAY_EVERY_S))
-        told = (same and was.get("told") is True) or push(
-            f"{name} runs in another account",
+        told, said = lately("told", TELL_AGAIN_S), lately("said", SAY_EVERY_S)
+        news = why not in said
+        if (why in told and not (alarm and over)) or push(
+            ELSEWHERE_TITLE.format(name),
             f"{why} It is started here once that one has ended.",
-        )
-        said = stamp if news else was["said"]
+        ):
+            if why not in told or over:
+                doc.pop("alerted", None)
+                doc.pop("told_login", None)
+            told[why] = stamp  # when it was last so, once told
+        said.setdefault(why, stamp)
         doc["elsewhere"] = {"why": why, "at": stamp, "said": said, "told": told}
         store[name] = doc
         return {**doc, "action": "elsewhere", "news": news}
@@ -309,16 +325,19 @@ def tick(
                     f"{name} is back (pid {doc['pid']}) after {doc.get('tries', 0)} "
                     f"restart(s); it was down from {_hhmm(doc['down_since'])}.",
                 )
+            # the other account's keeper still has to say its own (:func:`away`)
+            theirs = doc.get("unsent_title") == ELSEWHERE_TITLE.format(name)
             for key in OUTAGE:
-                doc.pop(key, None)
+                if not (theirs and key in UNSENT):
+                    doc.pop(key, None)
             doc["up_since"] = stamp
         doc.setdefault("up_since", stamp)
         return done("alive")
 
-    doc.pop("pid", None)
-    doc.pop("up_since", None)
     if why := (elsewhere(name) if elsewhere else ""):
         return away(why)
+    doc.pop("pid", None)
+    doc.pop("up_since", None)
     if not doc.get("down_since"):
         doc.update(down_since=stamp, tries=0)
 
