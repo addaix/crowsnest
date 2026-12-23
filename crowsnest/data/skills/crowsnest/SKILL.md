@@ -158,21 +158,27 @@ At the start of a monitoring session, wait for the first event with a background
 that exits on it and has no deadline, and start it again each time it fires:
 
 ```
-Bash(run_in_background: true): crowsnest watch --once
+Bash(run_in_background: true): crowsnest watch --once --kinds loud
 ```
+
+Keep `--kinds loud`: without it every busy, started and stopped line wakes you, and each
+wake is a full turn that says nothing (#783: 15 wakes in four hours, 3 of them for the
+user). Leave it out only when the config file's `[watch]` table sets `kinds`: the flag
+would override what the user chose there. What a session you dispatched came to reaches
+you without the quiet kinds: by its own message, or by the one-shot idle notice of tier 2.
 
 `--once` prints the lines of the first tick that has one passing the filters, and exits 0:
 you wake once per burst, and never for a line it dropped. It keeps a cursor (yours, by
 your session's name and home), so a session that starts waiting while you handle the last
 line is told by the next run, not lost. If it exits 75 and you did not start the run it
 names, another run holds your cursor (it names its pid): start
-`while kill -0 PID; do sleep 5; done; crowsnest watch --once` in the background instead,
+`while kill -0 PID; do sleep 5; done; crowsnest watch --once --kinds loud` in the background instead,
 never a second bare `--once`. Do not use the `Monitor` tool for this stream: it expires at 30 minutes,
 every expiry is a turn, and every line it filters out still wakes you, so a day of re-arms
 fills the context with empty turns (#627). Start the next `--once` in the same turn that
 handles what it printed, before anything else.
 
-To be woken only for what needs the person, filter with the stream's own flags, never
+To tune the stream further, filter with its own flags, never
 with a `grep` chain you keep in context (a compaction loses it, a line-format change
 breaks it silently): `crowsnest watch --kinds loud --mute noisy-sweep`, or the same once
 in the config file's `[watch]` table (`kinds = "loud"`, `mute = [...]`), so the command
@@ -183,10 +189,11 @@ and stale (the published page is old). An **ask** is a turn that ended asking th
 promoted from its stop line by the hook, so filtering out `stopped` does not lose it. A
 wait is announced once, by whichever of `waiting` and `needs-you` comes first.
 
-Each printed line becomes a notification here: a session started or exited, went idle
-(with its last words), went busy, started **waiting** (with what for), ended with an
-error, or an item the person put off **woke** (its time passed, or it changed while
-`on_change`). On each one, decide:
+Each printed line becomes a notification here: a session started **waiting** (with what
+for), ended with an error, or an item the person put off **woke** (its time passed, or it
+changed while `on_change`); and, when the user's table or `--kinds all` lets the quiet
+kinds through, one started or exited, went idle (with its last words) or went busy. On
+each one, decide:
 
 - **waiting**, **error** → tell the user now. If they may have walked away, send a
   `PushNotification` (one line, under 200 characters, leading with the session name and
@@ -238,7 +245,7 @@ when it is, and nothing when it is not.
 Do not re-run the roster in a loop. The stream is the loop.
 
 **Routine loop turns are silent; report changes, never heartbeats.** Starting the next
-`crowsnest watch --once`, a `busy`/`started`/`exited` line you only note, a wake-up that
+`crowsnest watch --once --kinds loud`, a `busy`/`started`/`exited` line you only note, a wake-up that
 finds nothing new: each ends the turn with no prose at all (one character at most), and
 no reply footer either: a turn with nothing to tell is not a reply. Say
 something only when a line above says to tell the user, or when something failed. Every

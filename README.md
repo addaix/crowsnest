@@ -48,7 +48,7 @@ That answer is a synthesis. Every row behind it is one the `crowsnest` command p
 |---|---|---|
 | 1. read | `crowsnest`, `crowsnest show X`, `crowsnest turns X` — the registry and the transcript tail | nothing |
 | 2. ask | message a running session (Claude Code's `SendMessage`) and get an answer from its own context | one turn of its context |
-| 3. be told | `crowsnest watch`, one line per change; a lookout runs `crowsnest watch --once` in the background and starts it again each time it exits — pushed by Claude Code's own hooks when they are wired up | nothing |
+| 3. be told | `crowsnest watch`, one line per change; a lookout runs `crowsnest watch --once --kinds loud` in the background and starts it again each time it exits — pushed by Claude Code's own hooks when they are wired up | nothing |
 
 The skill's rule is to never spend a costlier tier when a cheaper one answers, and never to ask a session that is `busy` or `waiting`.
 
@@ -777,7 +777,7 @@ A morning with a fleet, from the lookout session. Everything in italics is somet
 1. **Open it.** `claude -n lookout` in the directory you ran `crowsnest init` in. Its `CLAUDE.md` and the `SessionStart` hook put the roster in front of it before you type anything.
 2. *what needs me?* — it sends the `crowsnest-scout` subagent, which reads the ledgers, then the roster, and hands back a page: who is waiting, who just finished, what is working. The rosters never enter the lookout's own context.
 3. *start something on the parser tests* — the `crowsnest-dispatch` skill: it names the session, writes a brief that is pointers rather than prose (the issue URL, the acceptance line, the reply contract), and runs `crowsnest spawn parser-tests --cwd ~/proj/parser --prompt "…"`. A new terminal session appears, named, in that directory. It subscribes once with `notify_when_idle` and stops looking.
-4. **It is told when that finishes** — from the `crowsnest watch --once` it runs in the background, or from the one idle notice. Either way you hear about it without asking.
+4. **It is told when that finishes** — from the one idle notice, or, when it ends on a question or an error, from the `crowsnest watch --once --kinds loud` it runs in the background. Either way you hear about it without asking.
 5. *what did it do?* — `crowsnest ledger parser-tests`. The worker wrote that file itself, under the `crowsnest-worker` skill, which every session on the machine has; the lookout only reads it. `crowsnest brief parser-tests` adds openloops' dated digest of the same session, still without opening a transcript.
 6. *give me a page* — the `crowsnest-report` skill: `crowsnest report --fragment --out fleet.html`, published with the `Artifact` tool, one link, stable across re-publishes.
 7. **From your phone**, later: you highlight the row for `parser-tests`, comment *ask it what is left*, and send it to Claude. The lookout wakes on the comment, answers from the ledger, replies in the thread, resolves it, and re-publishes the page.
