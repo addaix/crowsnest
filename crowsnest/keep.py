@@ -221,9 +221,9 @@ def tick(
         raise ValueError(f"{name!r} is not a session name")
     now = now or datetime.now(timezone.utc)
     stamp = _iso(now)
-    key = _key_for(name, home, store)
+    under = _key_for(name, home, store)
     try:
-        doc = dict(store[key])
+        doc = dict(store[under])
     except KeyError:
         doc = {}
     doc.update(v=VERSION, name=name, checked_at=stamp)
@@ -244,7 +244,7 @@ def tick(
             doc["said"] = {"action": action, "at": stamp}
         elif action == "alive":
             doc.pop("said", None)  # what happens after this is news again
-        store[key] = doc
+        store[under] = doc
         return {**doc, "action": action, "news": news}
 
     if doc.get("state") == "off":
@@ -429,10 +429,10 @@ def switch(
     doc["state"] = "restarting" if on else "off"
     if not on:
         doc["off_since"] = stamp
-    key = _key_for(name, home, store)
-    if noted := home or (store.get(key) or {}).get("home"):
+    under = _key_for(name, home, store)
+    if noted := home or (store.get(under) or {}).get("home"):
         doc["home"] = noted
-    store[key] = doc
+    store[under] = doc
     return doc
 
 
@@ -460,8 +460,8 @@ def cannot(
     store = dflt_store() if store is None else store
     why = _one_line(why)
     try:
-        key = _key_for(name, home, store)
-        doc = store.get(key)
+        under = _key_for(name, home, store)
+        doc = store.get(under)
         if doc is None and not meant:
             return
         doc = dict(doc or {"v": VERSION, "name": name})
@@ -474,13 +474,13 @@ def cannot(
         ):
             return
         # noted first: a store that cannot be written must not mean a push at every tick
-        store[key] = {**doc, "cannot": why}
+        store[under] = {**doc, "cannot": why}
         told = notify(
             f"{name} is not being kept",
             f"The keeper cannot run for {name}, so a stop of it would not be noticed: {why}",
         )
         if told is False:
-            store[key] = doc
+            store[under] = doc
     except Exception:  # noqa: BLE001 -- see above
         return
 

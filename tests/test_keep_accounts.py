@@ -6,6 +6,8 @@ import errno
 import importlib
 import json
 import os
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 import pytest
 from fixtures import registry_record, write_registry
@@ -117,3 +119,14 @@ def test_a_cursor_that_cannot_be_written_leaves_nothing_behind(tmp_path, monkeyp
         _watch.write_cursor(path, {"at": 2})
     assert [p.name for p in path.parent.iterdir()] == ["cursor.json"]
     assert json.loads(path.read_text()) == {"at": 1}
+
+
+def test_an_outage_that_ends_is_noted_in_its_own_document():
+    store = {}
+    kept = {"store": store, "home": "/h/a", "restart": lambda name: {"how": "no"}}
+    at = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    keep.tick("cn", live=lambda name: None, now=at, **kept)
+    keep.tick(
+        "cn", live=lambda name: SimpleNamespace(pid=7), now=at + timedelta(days=1), **kept
+    )
+    assert set(store) == {"cn"} and "down_since" not in store["cn"]

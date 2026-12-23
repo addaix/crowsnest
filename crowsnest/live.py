@@ -593,7 +593,15 @@ def _notes(lines: list[str], *, ahead: int = 0) -> list[str]:
     """For each of ``lines`` the note that stands in its place, or ``""`` for one that may
     be shown: judged by itself, without its markdown, and with the lines around it. The
     last ``ahead`` are only read for a wrapped secret that began above them."""
-    lines = [_as_read(line) for line in lines]
+    read = [_as_read(line) for line in lines]
+    if read != lines:  # a colour may cut a secret, and may mark one: judged both ways
+        both = _notes_as_written(lines, ahead=ahead), _notes_as_written(read, ahead=ahead)
+        return [x or y for x, y in zip(*both)]
+    return _notes_as_written(lines, ahead=ahead)
+
+
+def _notes_as_written(lines: list[str], *, ahead: int) -> list[str]:
+    """:func:`_notes` of lines as they stand."""
     notes, judge = [], _LineJudge()
     for line in lines[: len(lines) - ahead]:
         note = judge.note(line)
@@ -673,9 +681,13 @@ def squeezed_note(text: str) -> str:
     >>> squeezed_note("merge `a_b` - then **ship**")
     ''
     """
-    text = _as_read(text)
-    bare = _squeezed(text)
-    return _note(text) or _note(bare) or _glued_words(text) or _glued_words(bare)
+    for given in dict.fromkeys((_as_read(text), text)):  # both, as in _notes
+        bare = _squeezed(given)
+        if note := (
+            _note(given) or _note(bare) or _glued_words(given) or _glued_words(bare)
+        ):
+            return note
+    return ""
 
 
 #: A sentence's end inside a clip window: where a clip would rather stop.
