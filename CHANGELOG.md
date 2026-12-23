@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.454] - 2026-12-23
+
+- A secret cut by a line break, a mark or a clip is no longer published by its parts ([#788](https://github.com/addaix/crowsnest/issues/788)) ([#794](https://github.com/addaix/crowsnest/pull/794))
+
 ## [0.0.453] - 2026-12-23
 
 - A session you name to close is given longer, and a slow git command names its checkout ([#792](https://github.com/addaix/crowsnest/pull/792))
