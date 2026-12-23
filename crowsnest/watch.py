@@ -1053,9 +1053,14 @@ def write_cursor(path: str | Path, state: Mapping) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     temp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
     fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as out:
-        json.dump(state, out)
-    os.replace(temp, target)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            json.dump(state, out)
+        os.replace(temp, target)
+    except BaseException:  # a full disk: each run would leave one more
+        with contextlib.suppress(OSError):
+            temp.unlink()
+        raise
 
 
 def _cursor_state(

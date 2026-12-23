@@ -88,6 +88,7 @@ from crowsnest.groupings import Place, placer, project_of
 from crowsnest.lineage import address as _address
 from crowsnest.lineage import open_command as _open_command
 from crowsnest.links import label_for as _label_for
+from crowsnest.live import cut_short as _cut_short
 from crowsnest.live import publishable as _publishable
 from crowsnest.live import squeezed_note as _squeezed_note
 from crowsnest.registry import SHOWN, shown_status
@@ -3525,7 +3526,7 @@ def _first_clause(text: str) -> str:
     """
     one = _LEAD_MARKUP.sub("", " ".join(str(text or "").split())).replace("**", "")
     cut = re.split(r"(?<=[.?!])\s+|\s+[\u2014\u2013]\s+|;\s+", one, maxsplit=1)[0]
-    return cut if len(cut) <= RAW_LIMIT else cut[: RAW_LIMIT - 1].rstrip() + "\u2026"
+    return _cut_short(cut, RAW_LIMIT)
 
 
 def _raw_clause(said: str) -> str:
