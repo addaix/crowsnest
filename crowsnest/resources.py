@@ -323,6 +323,7 @@ def claude_usage(
             rows.append(
                 {
                     "name": getattr(s, "label", "") or getattr(s, "name", ""),
+                    "public_name": getattr(s, "public_label", ""),
                     "session_id": s.session_id,
                     "status": s.status,
                     "pid": root,
@@ -1719,7 +1720,9 @@ def _push_body(
         lines.append(
             "Largest sessions: "
             + ", ".join(
-                f"{r['name'] or r['session_id'][:8]} {r['rss_mb']} MB" for r in heavy[:3]
+                f"{r.get('public_name') or r['name'] or r['session_id'][:8]} "
+                f"{r['rss_mb']} MB"
+                for r in heavy[:3]
             )
         )
     outside = got.get("outside")

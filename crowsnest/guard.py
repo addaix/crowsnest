@@ -1945,6 +1945,7 @@ def plan(
             {
                 "session": {
                     "name": s.label,
+                    "public_name": s.public_label,
                     "pid": s.pid,
                     "session_id": s.session_id,
                     "status": s.status,
@@ -2373,7 +2374,12 @@ def _close_each(
         notify(
             notify_url(settings.notify),
             f"crowsnest {by} closed {len(done)} session(s)",
-            "\n".join(f"{c['name']}: {c['resume']}" for c in done),
+            "\n".join(
+                f"{s.public_label}: "
+                f"{c['resume'] if s.untitled is s else resume_line(s.untitled)}"
+                for s, c in zip(sessions, closed)
+                if c["result"] == "closed"
+            ),
         )
     if done and settings.recent_days:
         _record_recent(sessions, closed, days=settings.recent_days, store=recent_store)

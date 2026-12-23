@@ -292,13 +292,31 @@ def _counted(window: Mapping[str, Mapping]) -> dict[str, Mapping]:
     return there(kills[0])
 
 
-def _resume(row: Mapping) -> str:
-    """The resume line of a session the guard saw, from its saved record."""
-    from crowsnest.guard import resume_line
+def _session(row: Mapping) -> Any:
+    """The session a remembered row was saved from (:class:`LiveSession`)."""
     from crowsnest.registry import LiveSession
 
     names = {f.name for f in dataclasses.fields(LiveSession)}
-    return resume_line(LiveSession(**{k: v for k, v in row.items() if k in names}))
+    return LiveSession(**{k: v for k, v in row.items() if k in names})
+
+
+def _resume(row: Mapping) -> str:
+    """The resume line of a session the guard saw, from its saved record."""
+    from crowsnest.guard import resume_line
+
+    return resume_line(_session(row))
+
+
+def _for_push(lost: Mapping, row: Mapping, resume_of: Callable[[Mapping], str]) -> dict:
+    """An entry of ``lost`` as a push may say it (#768): a name that may be a title made
+    from the conversation is left out, of the resume line too. A row with no
+    ``name_source`` (saved before it was kept, or an older Claude Code's) says its name."""
+    if not row.get("name_source"):
+        return dict(lost)
+    session = _session(row)
+    label, public = session.public_label, session.untitled is session
+    resume = lost["resume"] if public else _safely(resume_of, {**row, "name": ""})
+    return {**lost, "name": label, "resume": resume}
 
 
 def utc(at: float) -> str:
@@ -536,7 +554,7 @@ def check(
     if tell and notify is not None:
         restarted = out.get("restarted", 0.0)
         body = push_body(
-            out["lost"],
+            [_for_push(r, window[r["session_id"]], resume_of) for r in out["lost"]],
             gone=out["gone"],
             seen=out["seen"],
             since=out["since"],
