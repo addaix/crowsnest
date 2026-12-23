@@ -50,6 +50,28 @@ def test_a_disk_that_fills_while_landing_still_sends_the_bad_change_back(
     assert [x["id"] for x in out["landed"]] == ["#1"]
     assert [x["id"] for x in out["sent_back"]] == ["#2"]
     assert "**Landed**" in forge.said(1) and lander.LABEL not in forge.labels[2]
+    assert "No space left" in out["state_error"]
+
+
+def test_nor_when_the_base_was_trusted_and_has_to_be_checked_again(
+    world,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+):
+    """The base's last check stands, so the change that fails alone is not blamed yet."""
+    forge = FakeForge(world)
+    forge.add_pr(1, "f1", world.branch("f1", {"a.txt": "fine\n"}))
+    assert run_tick(world, forge, tmp_path)[0]["state"] == "landed"
+    forge.add_pr(2, "f2", world.branch("f2", {"c.txt": "fine\n"}))
+    forge.add_pr(3, "f3", world.branch("f3", {"b.txt": "bad\n"}))
+    with monkeypatch.context() as full:
+        _full_once_landed(full, forge)
+        out, _ = run_tick(world, forge, tmp_path)
+    assert (out["state"], out["sent_back"]) == ("landed", []), out
+    assert [x["id"] for x in out["landed"]] == ["#2"] and out["state_error"]
+    assert [x["id"] for x in out["held"]] == ["#3"]
+    out, _ = run_tick(world, forge, tmp_path)  # there is room again
+    assert [x["id"] for x in out["sent_back"]] == ["#3"] and "state_error" not in out
 
 
 @pytest.fixture
