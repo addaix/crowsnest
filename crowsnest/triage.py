@@ -562,7 +562,7 @@ _UNSAID = re.compile(
     r"|hasn't|didn't|pending|blocked|blocking|waiting|awaiting|until|still|once|being"
     r"|un(?:merged|landed|committed|pushed|reviewed|tested|finished|resolved)|draft|dirty"
     r"|wip|checkpoint(?:ed)?|in (?:progress|review|flight)|to ?do|todo|left|remains?"
-    r"|remaining|yet|but|except|open(?:ed)?|running|will|to be|after|partial(?:ly)?"
+    r"|remaining|yet|but|except|(?:re-?)?open(?:ed)?|running|will|to be|after|partial(?:ly)?"
     r"|partly|mostly|only|phase \d+|\d+ of \d+|\d+/\d+|next|needs?|needed|for now|later"
     r"|tbd|follow-?up|fail(?:s|ed|ing|ures?)?|red|abandon(?:ed)?|revert(?:ed)?|gave up"
     r"|manual|sign-?here|the (?:user|owner)|for (?:you|thor)"
@@ -598,6 +598,41 @@ _UNSAID = re.compile(
     r"|[ \t]+(?:the[ \t]+)?(?:pr|pull[ \t]+request)\b))\b"
 )
 
+#: Work the evidence says is set aside (#781): a stash entry it names, a stash that holds
+#: something, or commits on no branch; :data:`_STASH_GONE` is taken out first.
+_SET_ASIDE = re.compile(
+    r"(?i)\bstash@\{\d+\}"
+    r"|\bin[ \t]+(?:a|the|my|its|one)[ \t]+stash\b"
+    r"|\bstash(?:es)?[ \t]+(?:holds?|has|have|keeps?|contains?|carr(?:y|ies))\b"
+    r"|\bcommit(?:s|ted)?\b[^.;\n]{0,200}\bon[ \t]+(?:a|the|its)[ \t]+detached[ \t]+head\b"
+)
+
+#: A stash the evidence says is gone or empty: "stash@{0} already dropped", "popped
+#: stash@{0}", "nothing left in the stash", "the stash has no entries".
+_STASH_GONE = re.compile(
+    r"(?i)\b(?:dropped|popped|applied|cleared|removed|deleted)[ \t]+"
+    r"(?:(?:the|my|its)[ \t]+)?stash@\{\d+\}"
+    r"|\bstash(?:es|@\{\d+\})?[ \t(]+(?:(?:is|are|was|were|has|have|been|now|already|since)"
+    r"[ \t]+){0,3}(?:dropped|popped|applied|cleared|removed|deleted|gone|empty|emptied)\b"
+    r"|\bstash(?:es)?[ \t]+(?:holds?|has|have|keeps?|contains?)[ \t]+(?:no|nothing|none)\b"
+    r"|\b(?:no|nothing|none)(?:[ \t]+(?:is|are|left|remains?|kept))?[ \t]+"
+    r"(?:in[ \t]+(?:a|the|my|its)[ \t]+)?stash(?:es)?\b"
+    r"(?:[ \t]+(?:holds?|has|have|keeps?|contains?)\b)?"
+)
+
+#: A "no" that is a clause of its own answers the token itself (#781): "done: actually
+#: no", "done — well, no, wait". One after a colon inside the evidence answers what the
+#: colon follows ("regressions: no"), and so does one after a question mark, one a dash
+#: gives as the whole answer ("regressions — no."), and one that "no" goes on from ("no,
+#: nothing pending").
+_BARE_NO = re.compile(
+    r"(?i)(?:\A[\s:,;.\u2014\u2013-]*|[.;!][ \t]*|(?<!\?)\n[ \t]*"
+    r"|[\u2014\u2013][ \t]*(?=[^.;\n]{0,200},))"
+    r"(?:(?:actually|well|hmm+|oh|sorry|wait|but|in fact|really|honestly)\b[ \t,]*){0,4}"
+    r"(?:no|nope|nah)(?=[ \t]*(?:[.,;!\n\u2014\u2013]|$))"
+    r"(?![ \t]*,[ \t]*(?:no|nothing|none)\b)"
+)
+
 #: "No" or "nothing" in front of a word answers it: "no open PRs", "nothing pending",
 #: "nothing left". Removed before :data:`_UNSAID` reads the evidence. A bare ``not`` is
 #: never removed: "not blocking this session" still names something.
@@ -607,7 +642,8 @@ _ANSWERED = re.compile(
     r"(?:open|pending|left|remaining|blocking|blocked|waits?|waiting|failing|red|unmerged"
     r"|unlanded|uncommitted|unpushed|draft|wip|manual|follow-?ups?|needs?|todo"
     # the waits of #662 answered: "nothing stuck", "nothing scheduled", "no stash kept"
-    r"|stuck|parked|deferred|shelved|postponed|scheduled|kept)\b"
+    r"|stuck|parked|deferred|shelved|postponed|scheduled|kept"
+    r"|reopened(?![ \t]+(?:for|on|to)\b))\b"
     # the tails stay on the line: "nothing pending\nto merge: #46" is a wait (#662)
     r"(?:[ \t]+(?:for|on)[ \t]+(?:the (?:user|owner)|you))?"
     r"(?:[ \t]+to[ \t]+(?:review|merge|land|deploy|do)\b)?"
@@ -665,7 +701,7 @@ _CLAUSE_ENDS = r"(?=[ \t]*(?:[.,;:)!—–…(]|[ \t]-[ \t]|$))"
 _ANSWERED_ALONE = re.compile(
     rf"(?im){_NEGATOR}[ \t]+{_NOTHING_LIST}[ \t]+(?:(?:is|are)[ \t]+)?"
     r"(?:left(?:[ \t]+behind)?|remain(?:s|ing)?|open|outstanding|pending|unmerged"
-    rf"|unlanded|uncommitted|unpushed|needed|required|kept|parked){_CLAUSE_ENDS}"
+    rf"|unlanded|uncommitted|unpushed|needed|required|kept|parked|reopened){_CLAUSE_ENDS}"
 )
 
 #: "Nothing owed to the owner", "no manual step for the user", "nothing needed from
@@ -780,15 +816,24 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
     'red'
     >>> _state_and_obstacle('done — failing; see #12')[1]
     'failing'
+    >>> _state_and_obstacle('done: no branch left; stash@{0} holds the fix')[1]
+    'stash@{0}'
+    >>> _state_and_obstacle('done: actually no')[1]
+    'actually no'
     """
     found = _STATE_TOKEN.match(text or "")
     if not found:
         return None, ""
-    evidence = _paragraph(text[found.end() :])
+    evidence = said = _paragraph(text[found.end() :])
     for answered in (_ANSWERED_LIST, _ANSWERED_ALONE, _ANSWERED_FOR, _ANSWERED):
         evidence = answered.sub(" ", evidence)
     evidence = _HANDED_OFF.sub(" ", evidence)
-    hit = _UNSAID.search(evidence) or _ONLY_PARTLY.search(evidence)
+    hit = (
+        _UNSAID.search(evidence)
+        or _ONLY_PARTLY.search(evidence)
+        or _SET_ASIDE.search(_STASH_GONE.sub(" ", said))
+        or _BARE_NO.search(said)
+    )
     if hit:
         return found, hit.group(0).strip()
     going = _GOES_ON.search(evidence)
