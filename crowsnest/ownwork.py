@@ -2282,7 +2282,8 @@ SCAN_WAIT_S = 30.0
 
 @dataclass(frozen=True)
 class _TimedOut:
-    """A scan that outlasted its ``timeout``, as :meth:`_Run.ask` remembers it."""
+    """A scan that outlasted its ``timeout``, as :meth:`_Run.ask` remembers it: for the
+    whole run, so one run gives every scan the same limit."""
 
     after: float
     what: Any

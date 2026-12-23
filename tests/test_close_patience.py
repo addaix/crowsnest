@@ -2,6 +2,8 @@
 
 import os
 import subprocess
+import threading
+import time
 
 import pytest
 from test_guard import _ctx, _done, _git, _session, _transcript, git_env, repo
@@ -93,6 +95,100 @@ def test_a_session_waits_for_anothers_scan_as_long_as_the_scan_may_take(
     guard.close([s.session_id], sessions=[s], ctx=ctx, apply=False)
     assert waits[0] == ownwork.SCAN_WAIT_S > guard.GIT_TIMEOUT
     assert waits[1] > guard.NAMED_GIT_TIMEOUT
+
+
+@pytest.fixture
+def limits(monkeypatch):
+    """The ``(timeout, git_timeout)`` each plan's checks were given."""
+    seen, real = [], guard._reasons_each
+
+    def each(*args, **kw):
+        seen.append((kw["timeout"], kw["git_timeout"]))
+        return real(*args, **kw)
+
+    monkeypatch.setattr(guard, "_reasons_each", each)
+    return seen
+
+
+LONG = (guard.NAMED_TIMEOUT_S, guard.NAMED_GIT_TIMEOUT)
+SHORT = (guard.PLAN_TIMEOUT_S, guard.GIT_TIMEOUT)
+
+
+@pytest.mark.parametrize("count,archivable,given", [
+    (1, False, LONG),
+    (guard.PLAN_WORKERS, False, LONG),
+    (guard.PLAN_WORKERS + 1, False, SHORT),  # nothing closes before the last is checked
+    (1, True, SHORT),  # a timer closes these too
+])  # fmt: skip
+def test_the_longer_limits_are_for_a_few_named_sessions(limits, count, archivable, given):
+    many = [_session(i) for i in range(1, count + 1)]
+    guard.close([s.session_id for s in many], sessions=many, ctx=_ctx(), apply=False, archivable=archivable)  # fmt: skip
+    assert limits == [given]
+
+
+def test_a_named_sessions_children_get_its_limits(limits):
+    s = _session(1)
+    kw = {"sessions": [s], "ctx": _ctx(), "with_children": True, "edges": list}
+    guard.close([s.session_id], apply=False, **kw)
+    guard.close([s.session_id], apply=False, archivable=True, **kw)
+    assert limits == [LONG, SHORT]
+
+
+def test_a_verified_dry_run_names_the_slow_checkout(repo, tmp_path, slow_status):
+    s = _worked_in(repo, tmp_path)
+    ctx = _ctx(verdicts=_done(s), touched_cache=tmp_path / "c")
+    out = guard.close(
+        [s.session_id], sessions=[s], ctx=ctx, apply=False, verified="I read it"
+    )
+    (row,) = out["plan"]
+    assert f"git status in {os.path.realpath(repo)}" in row["overrides"]
+    assert slow_status == [guard.NAMED_GIT_TIMEOUT]
+    assert guard._GIT_LIMIT.get() == guard.GIT_TIMEOUT
+
+
+def test_the_one_that_waits_says_whose_scan_and_where():
+    going, done = threading.Event(), threading.Event()
+
+    def git(args, *, cwd):
+        going.set()
+        done.wait(10)
+        return "ok"
+
+    run = ownwork._Run(git=git, is_landed=None, prs=None, wait=0.05)
+    asked = threading.Thread(target=run.ask, args=(["status"],), kwargs={"cwd": "/w/x"})
+    asked.start()
+    try:
+        assert going.wait(10)
+        with pytest.raises(subprocess.TimeoutExpired, match="git status in /w/x"):
+            run.ask(["status"], cwd="/w/x")
+    finally:
+        done.set()
+        asked.join(10)
+    assert run.ask(["status"], cwd="/w/x") == "ok"
+
+
+def test_the_wait_a_plan_sets_reaches_the_scans(repo, tmp_path, monkeypatch):
+    waits, real = [], ownwork._Run
+
+    def run(**kw):
+        waits.append(kw["wait"])
+        return real(**kw)
+
+    monkeypatch.setattr(ownwork, "_Run", run)
+    s = _worked_in(repo, tmp_path)
+    ctx = _ctx(verdicts=_done(s), touched_cache=tmp_path / "c")
+    guard.close([s.session_id], sessions=[s], ctx=ctx, apply=False)
+    assert waits and min(waits) > guard.NAMED_GIT_TIMEOUT
+
+
+def test_a_slow_close_says_so_once(capsys):
+    from crowsnest import __main__ as cli
+
+    with cli._said_when_slow("still checking", after=0.0):
+        time.sleep(0.2)
+    with cli._said_when_slow("not said", after=60):
+        pass
+    assert capsys.readouterr().err == "still checking\n"
 
 
 def test_a_deploy_target_with_an_index_older_than_its_files_keeps_no_session(

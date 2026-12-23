@@ -124,6 +124,8 @@ NAMED_GIT_TIMEOUT = 120.0
 _GIT_LIMIT: contextvars.ContextVar[float] = contextvars.ContextVar(
     "crowsnest_git_limit", default=GIT_TIMEOUT
 )
+#: How much longer than git's limit a session waits for a scan another one asked for.
+_SCAN_MARGIN_S = 10.0
 #: How long a closed session is given to exit after SIGTERM before it is reported.
 EXIT_WAIT = 10.0
 
@@ -1529,7 +1531,7 @@ def _nothing_unlanded(
         memo=ctx.memo,
         step=at_stage,
         # longer than git's own limit, so the one that asked answers first
-        scan_wait=_GIT_LIMIT.get() + ownwork.SCAN_WAIT_S - GIT_TIMEOUT,
+        scan_wait=_GIT_LIMIT.get() + _SCAN_MARGIN_S,
         # An app's data folders, and the person's drop zones (#321): a deploy target is a
         # checkout every deploy rewrites, so its dirt is nobody's unlanded work.
         not_work=(
@@ -1635,6 +1637,19 @@ PLAN_WORKERS = 8
 PLAN_TIMEOUT_S = 120.0
 #: The same in :func:`close`, for the few sessions a person named (#791).
 NAMED_TIMEOUT_S = 600.0
+
+
+def _limits(count: int, *, archivable: bool = False) -> dict[str, float]:
+    """How long :func:`close` gives the checks of ``count`` sessions. Nothing closes before
+    every check is done, so the longer limits are for one round of the workers at most, and
+    not for ``archivable`` ones, which passed the ordinary limits to be listed.
+
+    >>> _limits(1)["timeout"] > _limits(1, archivable=True)["timeout"] == PLAN_TIMEOUT_S
+    True
+    """
+    if archivable or count > PLAN_WORKERS:
+        return {"timeout": PLAN_TIMEOUT_S, "git_timeout": GIT_TIMEOUT}
+    return {"timeout": NAMED_TIMEOUT_S, "git_timeout": NAMED_GIT_TIMEOUT}
 
 
 #: What a session's keep reason starts with when its checks outlasted the timeout, so a
@@ -3128,8 +3143,8 @@ def close(
     person may answer after the session was given new work. ``checks`` overrides both.
 
     The person's naming replaces the idle-age and ledger checks (:data:`NAMED_CHECKS`);
-    every other check still keeps, but may take longer than in a reap
-    (:data:`NAMED_TIMEOUT_S`, :data:`NAMED_GIT_TIMEOUT`, #791), each close is
+    every other check still keeps, but when few are named it may take longer than in a
+    reap (:data:`NAMED_TIMEOUT_S`, :data:`NAMED_GIT_TIMEOUT`, #791), each close is
     :func:`sigterm_closer`'s (re-read, then SIGTERM), and each is logged with its resume
     line like a reap's. Not capped by ``max_closes``: the person chose how many.
     ``apply=False`` only plans.
@@ -3194,11 +3209,10 @@ def close(
             peek=peek,
             kid_checks=kid_checks,
             kid_closer=kid_closer,
+            archivable=archivable,
         )
-    rows = plan(
-        sessions=picked, settings=settings, ctx=ctx, checks=checks,
-        timeout=NAMED_TIMEOUT_S, git_timeout=NAMED_GIT_TIMEOUT,
-    )  # fmt: skip
+    limits = _limits(len(picked), archivable=archivable)
+    rows = plan(sessions=picked, settings=settings, ctx=ctx, checks=checks, **limits)
     for row in rows:
         row["ledger"] = _ledger_group(row["session"]["session_id"], ctx)
     by_pid = {s.pid: s for s in picked}
@@ -3206,13 +3220,16 @@ def close(
     if verified and not apply:
         # A dry run shows what the person's word overrides; a real close does not wait
         # for the check it was given to step around (it may be the one that times out).
+        limit = _GIT_LIMIT.set(limits["git_timeout"])
         for row in closes:
             try:
                 row["overrides"] = (
                     check_nothing_unlanded(by_pid[row["session"]["pid"]], ctx) or ""
                 )
             except Exception as exc:  # noqa: BLE001 -- a dry run only reports
-                row["overrides"] = f"the unlanded check failed: {type(exc).__name__}"
+                why = f"{type(exc).__name__}: {exc}"
+                row["overrides"] = f"the unlanded check failed: {why}"
+        _GIT_LIMIT.reset(limit)
     closed = (
         _close_each(
             [by_pid[r["session"]["pid"]] for r in closes],
@@ -3315,6 +3332,7 @@ def _close_with_children(
     peek: Callable[[LiveSession], str | None] | None = None,
     kid_checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] | None = None,
     kid_closer: Callable[[LiveSession], str] | None = None,
+    archivable: bool = False,
 ) -> dict:
     """:func:`close` with the named sessions' children first (#381), layer by layer.
     Children are planned with ``kid_checks`` and closed with ``kid_closer``: only a named
@@ -3348,11 +3366,7 @@ def _close_with_children(
                 ctx,
                 parents=(ctx.parents - _every_parent(found)) | _live_parents(found, live),
             )
-        rows = plan(
-            sessions=layer, settings=settings, ctx=now, checks=checks,
-            # a child too: a scan of its that timed out is remembered for its parent's
-            timeout=NAMED_TIMEOUT_S, git_timeout=NAMED_GIT_TIMEOUT,
-        )  # fmt: skip
+        rows = plan(sessions=layer, settings=settings, ctx=now, checks=checks, **limits)
         for row in rows:
             row["ledger"] = _ledger_group(row["session"]["session_id"], now)
             row["child"] = child
@@ -3379,6 +3393,7 @@ def _close_with_children(
         remaining[:] = [s for s in remaining if s.pid not in gone]
 
     layers = _layers(picked, sessions, found)
+    limits = _limits(len(picked) + sum(map(len, layers)), archivable=archivable)
     below = {s.pid for layer in layers for s in layer}
     if kid_checks is None:
         kid_checks = DFLT_CHECKS if checks is NAMED_CHECKS else checks

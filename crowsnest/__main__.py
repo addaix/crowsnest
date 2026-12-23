@@ -17,6 +17,7 @@ import json as _json
 import os as _os
 import posixpath
 import sys
+import threading
 import time as _time
 import warnings
 from collections.abc import Mapping, Sequence
@@ -3823,6 +3824,20 @@ def _checked_on_stderr(done: int, total: int) -> None:
         print(f"checked {done}/{total} sessions", file=sys.stderr, flush=True)
 
 
+@contextlib.contextmanager
+def _said_when_slow(text: str, *, after: float = 20.0):
+    """Says ``text`` once on stderr when the block takes longer than ``after`` seconds."""
+    timer = threading.Timer(
+        after, print, args=(text,), kwargs={"file": sys.stderr, "flush": True}
+    )
+    timer.daemon = True
+    timer.start()
+    try:
+        yield
+    finally:
+        timer.cancel()
+
+
 def close(
     *names: str,
     dry_run: bool = False,
@@ -3867,7 +3882,8 @@ def close(
     `--dry-run` only says what would happen.
 
     A session you name is given longer than a reap's (ten minutes, two for one git
-    command) before a slow checkout keeps it; the reason then names that checkout. A
+    command) before a slow checkout keeps it, unless you name more than eight or pass
+    `--archivable`; the reason then names that checkout. A
     folder that a deploy writes over is no one's unlanded work: list it in the config
     file, `[guard] drop_zones = ["~/deploys/site"]`.
 
@@ -3900,16 +3916,17 @@ def close(
         return _json.dumps(result, indent=2) if json else _finished_page(result)
     if not names:
         raise ValueError("name the sessions to close, or pass --finished to list them")
-    result = tools.close(
-        names,
-        apply=not dry_run,
-        archivable=archivable,
-        home=home,
-        all_homes=all_homes,
-        with_children=with_children,
-        include_shell=include_shell,
-        verified=verified or "",
-    )
+    with _said_when_slow("still checking; nothing is closed before every check is done"):
+        result = tools.close(
+            names,
+            apply=not dry_run,
+            archivable=archivable,
+            home=home,
+            all_homes=all_homes,
+            with_children=with_children,
+            include_shell=include_shell,
+            verified=verified or "",
+        )
     if json:
         return _json.dumps(result, indent=2)
     lines = [f"?     {n:<20} {why}" for n, why in result["unknown"].items()]
