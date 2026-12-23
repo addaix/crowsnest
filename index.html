@@ -308,7 +308,7 @@ data-aria-dark="Switch to auto color mode">
 <td><p>one turn of its context</p></td>
 </tr>
 <tr class="row-even"><td><p>3. be told</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span></code>, one line per change; a lookout runs <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span> <span class="pre">--once</span></code> in the background and starts it again each time it exits — pushed by Claude Code’s own hooks when they are wired up</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span></code>, one line per change; a lookout runs <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span> <span class="pre">--once</span> <span class="pre">--kinds</span> <span class="pre">loud</span></code> in the background and starts it again each time it exits — pushed by Claude Code’s own hooks when they are wired up</p></td>
 <td><p>nothing</p></td>
 </tr>
 </tbody>
@@ -918,7 +918,7 @@ data-aria-dark="Switch to auto color mode">
 <li><p><strong>Open it.</strong> <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">-n</span> <span class="pre">lookout</span></code> in the directory you ran <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">init</span></code> in. Its <code class="docutils literal notranslate"><span class="pre">CLAUDE.md</span></code> and the <code class="docutils literal notranslate"><span class="pre">SessionStart</span></code> hook put the roster in front of it before you type anything.</p></li>
 <li><p><em>what needs me?</em> — it sends the <code class="docutils literal notranslate"><span class="pre">crowsnest-scout</span></code> subagent, which reads the ledgers, then the roster, and hands back a page: who is waiting, who just finished, what is working. The rosters never enter the lookout’s own context.</p></li>
 <li><p><em>start something on the parser tests</em> — the <code class="docutils literal notranslate"><span class="pre">crowsnest-dispatch</span></code> skill: it names the session, writes a brief that is pointers rather than prose (the issue URL, the acceptance line, the reply contract), and runs <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">spawn</span> <span class="pre">parser-tests</span> <span class="pre">--cwd</span> <span class="pre">~/proj/parser</span> <span class="pre">--prompt</span> <span class="pre">&quot;…&quot;</span></code>. A new terminal session appears, named, in that directory. It subscribes once with <code class="docutils literal notranslate"><span class="pre">notify_when_idle</span></code> and stops looking.</p></li>
-<li><p><strong>It is told when that finishes</strong> — from the <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span> <span class="pre">--once</span></code> it runs in the background, or from the one idle notice. Either way you hear about it without asking.</p></li>
+<li><p><strong>It is told when that finishes</strong> — from the one idle notice, or, when it ends on an error or (with the hooks wired up) on a question, from the <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span> <span class="pre">--once</span> <span class="pre">--kinds</span> <span class="pre">loud</span></code> it runs in the background. Either way you hear about it without asking.</p></li>
 <li><p><em>what did it do?</em> — <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">ledger</span> <span class="pre">parser-tests</span></code>. The worker wrote that file itself, under the <code class="docutils literal notranslate"><span class="pre">crowsnest-worker</span></code> skill, which every session on the machine has; the lookout only reads it. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">brief</span> <span class="pre">parser-tests</span></code> adds openloops’ dated digest of the same session, still without opening a transcript.</p></li>
 <li><p><em>give me a page</em> — the <code class="docutils literal notranslate"><span class="pre">crowsnest-report</span></code> skill: <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">report</span> <span class="pre">--fragment</span> <span class="pre">--out</span> <span class="pre">fleet.html</span></code>, published with the <code class="docutils literal notranslate"><span class="pre">Artifact</span></code> tool, one link, stable across re-publishes.</p></li>
 <li><p><strong>From your phone</strong>, later: you highlight the row for <code class="docutils literal notranslate"><span class="pre">parser-tests</span></code>, comment <em>ask it what is left</em>, and send it to Claude. The lookout wakes on the comment, answers from the ledger, replies in the thread, resolves it, and re-publishes the page.</p></li>
@@ -1016,7 +1016,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 17:26 UTC from <a href="https://github.com/addaix/crowsnest/commit/4848436c1bc18dd069f14e7f148190b2528f9e57">4848436</a> (main) · crowsnest 0.0.453 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-23 17:43 UTC from <a href="https://github.com/addaix/crowsnest/commit/a8618d20f0b89ce2f1bb791ee8bb110759750b25">a8618d2</a> (main) · crowsnest 0.0.454 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -1051,7 +1051,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=d6a5c56a"></script>
+      <script src="_static/documentation_options.js?v=1d2c55a7"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
