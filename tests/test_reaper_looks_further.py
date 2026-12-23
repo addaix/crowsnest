@@ -209,19 +209,65 @@ def test_a_detached_commit_whose_content_landed(repo, told, commits, since):  # 
     if since:
         _git("commit", "-qam", "later", cwd=repo)
         _git("push", "-q", "origin", "main", cwd=repo)
-    # two commits squashed into one and then written over: nothing says they landed
-    assert (told.why() is None) == (commits == 1 or since != "over it")
+    # written over since: nothing says it landed
+    assert (told.why() is None) == (since != "over it")
 
 
-def test_a_detached_commit_that_landed_and_was_taken_back(repo, told):  # noqa: F811
-    """Its content is on the default branch no more, but it was landed: a later choice."""
+LANDED = "def f():\n    if x:\n        g()\n        return 1\n\n\nskip = True\n"
+
+
+@pytest.mark.parametrize("later", ["file", "hunk", "all", "indentation"])
+def test_what_takes_back_a_part_of_a_landed_commit_is_work(repo, told, later):  # noqa: F811
+    _git("switch", "-q", "--detach", cwd=repo)
+    (repo / "debug.py").write_text("d = 1\n")
+    _git("add", "debug.py", cwd=repo)
+    _commit(repo, LANDED)
+    first = _git("rev-parse", "HEAD", cwd=repo).strip()
+    _squashed(repo, first)
+    told.sh('git commit -am x && git push origin "HEAD:refs/heads/$B"', took=TOOK)
+    assert told.why() is None
+    _git("switch", "-q", "--detach", first, cwd=repo)
+    if later == "file":
+        _git("rm", "-q", "debug.py", cwd=repo)
+        _git("commit", "-qm", "no debug", cwd=repo)
+    elif later == "hunk":
+        _commit(repo, LANDED.replace("skip = True\n", ""))
+    elif later == "all":
+        _git("revert", "--no-edit", "HEAD", cwd=repo)
+    else:
+        _commit(repo, LANDED.replace("        return", "    return"), "--amend")
+    _git("switch", "-q", "main", cwd=repo)
+    told.sh("git commit -am y || git revert HEAD", at=1, took=TOOK)
+    assert "detached HEAD" in told.why()
+
+
+def test_work_put_into_a_merge_commit_is_work(repo, told):  # noqa: F811
+    _git("switch", "-qc", "feat-theirs", cwd=repo)
+    (repo / "b.py").write_text("b = 1\n")
+    _git("add", "b.py", cwd=repo)
+    _git("commit", "-qm", "b", cwd=repo)
+    _git("switch", "-q", "--detach", "main", cwd=repo)
+    _commit(repo, "a = 2\n")
+    first = _git("rev-parse", "HEAD", cwd=repo).strip()
+    _git("merge", "-q", "--no-commit", "feat-theirs", cwd=repo)
+    (repo / "glue.py").write_text("g = 1\n")
+    _git("add", "glue.py", cwd=repo)
+    _git("commit", "-qm", "merged", cwd=repo)
+    _squashed(repo, first)
+    _squashed(repo, "feat-theirs")
+    told.sh('git commit -am x && git merge --no-commit "$T" && git commit', took=TOOK)
+    assert "detached HEAD" in told.why()
+
+
+def test_only_the_default_branch_lands_a_commit(repo, told):  # noqa: F811
     _git("switch", "-q", "--detach", cwd=repo)
     _commit(repo, "a = 2\n")
-    _squashed(repo, _git("rev-parse", "HEAD", cwd=repo).strip())
-    _git("revert", "--no-edit", "HEAD", cwd=repo)
-    _git("push", "-q", "origin", "main", cwd=repo)
+    tip = _git("rev-parse", "HEAD", cwd=repo).strip()
+    _git("switch", "-q", "main", cwd=repo)
+    _git("remote", "set-head", "origin", "main", cwd=repo)
+    _git("update-ref", "refs/remotes/origin/release/main", tip, cwd=repo)
     told.sh("git commit -am x", took=TOOK)
-    assert told.why() is None
+    assert "detached HEAD" in told.why()
 
 
 def test_a_detached_commit_in_a_pull_request_that_merged_further_on(repo, told):  # noqa: F811

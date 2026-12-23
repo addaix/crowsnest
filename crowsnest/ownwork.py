@@ -2638,12 +2638,18 @@ def _moves(run: _Run, repo: Path) -> _Moves:
     return found
 
 
+#: The most commits :func:`_on_the_default` asks about, each a ``git merge-tree``.
+_MAX_REPLAYED = 50
+
+
 def _on_the_default(run: _Run, repo: Path, commit: str, names: Iterable[str]) -> bool:
-    """Is everything ``commit`` holds on the default branch in another form: merged into
-    it, the commit would change nothing (``git merge-tree``), or each of its commits is
-    there as a patch (``git cherry``: the branch has moved on since)? Or did a pull request
-    from one of ``names`` merge with this commit in it? Any doubt is ``False``, which keeps
-    the session."""
+    """Is all that ``commit`` holds on the default branch in another form? It is when each
+    commit it has and that branch has not changes nothing there any more: what ``commit``
+    is since that one's parent, merged into the branch, leaves its tree as it is (``git
+    merge-tree``). Asked of each, so that a later commit that takes a part of a landed one
+    back is still work. Or did a pull request from one of ``names`` merge with this commit
+    in it? Any doubt is ``False``, which keeps the session: a conflict with what the branch
+    got since, a git too old for ``merge-tree --merge-base`` (2.40), too many commits."""
 
     def ask(*args: str) -> str:
         try:
@@ -2654,15 +2660,24 @@ def _on_the_default(run: _Run, repo: Path, commit: str, names: Iterable[str]) ->
             return ""
 
     defaults = run.defaults(repo)
-    refs = ask("for-each-ref", "--format=%(refname)", "refs/remotes").split()
-    for ref in refs:
-        if ref.rsplit("/", 1)[-1] not in defaults or ref.endswith("/HEAD"):
-            continue
-        tree = ask("rev-parse", f"{ref}^{{tree}}").split()
-        if tree and ask("merge-tree", "--write-tree", ref, commit).split()[:1] == tree:
-            return True
-        there = ask("cherry", ref, commit).splitlines()
-        if there and all(line.startswith("- ") for line in there):
+    lines = ask("for-each-ref", "--format=%(refname)%09%(symref)", "refs/remotes")
+    refs = dict(line.partition("\t")[::2] for line in lines.splitlines())
+    # what a remote's HEAD points at, when one says so, as the reaper's own check has it
+    bases = {to for to in refs.values() if to.rsplit("/", 1)[-1] in defaults} or {
+        ref for ref in refs if ref.rsplit("/", 1)[-1] in defaults
+    }
+    for base in sorted(bases):
+        tree = ask("rev-parse", f"{base}^{{tree}}").split()
+        own = ask("rev-list", commit, "--not", base).split()
+        if (
+            tree
+            and 0 < len(own) <= _MAX_REPLAYED
+            and all(
+                ask("merge-tree", "--write-tree", f"--merge-base={c}^", base, commit)
+                .split()[:1] == tree
+                for c in own
+            )
+        ):  # fmt: skip
             return True
     return any(
         str(p.get("state", "")).upper() == "MERGED"
