@@ -1297,161 +1297,166 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="1053">    <span class="n">target</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span data-line="1054">    <span class="n">temp</span> <span class="o">=</span> <span class="n">target</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">".</span><span class="si">{</span><span class="n">target</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">os</span><span class="o">.</span><span class="n">getpid</span><span class="p">()</span><span class="si">}</span><span class="s2">.tmp"</span><span class="p">)</span>
 </span><span data-line="1055">    <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">temp</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">O_WRONLY</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_CREAT</span> <span class="o">|</span> <span class="n">os</span><span class="o">.</span><span class="n">O_TRUNC</span><span class="p">,</span> <span class="mo">0o600</span><span class="p">)</span>
-</span><span data-line="1056">    <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">out</span><span class="p">:</span>
-</span><span data-line="1057">        <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">out</span><span class="p">)</span>
-</span><span data-line="1058">    <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">temp</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
-</span><span data-line="1059">
-</span><span data-line="1060">
-</span><span data-line="1061"><span class="k">def</span><span class="w"> </span><span class="nf">_cursor_state</span><span class="p">(</span>
-</span><span data-line="1062">    <span class="o">*</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">,</span> <span class="n">before</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">LiveSession</span><span class="p">],</span> <span class="n">announced</span><span class="p">,</span> <span class="n">woken</span><span class="p">,</span> <span class="n">scope</span>
-</span><span data-line="1063"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="1064">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="1065">        <span class="s2">"v"</span><span class="p">:</span> <span class="n">CURSOR_VERSION</span><span class="p">,</span>
-</span><span data-line="1066">        <span class="s2">"scope"</span><span class="p">:</span> <span class="n">scope</span><span class="p">,</span>
-</span><span data-line="1067">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">(),</span>
-</span><span data-line="1068">        <span class="s2">"position"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">position</span><span class="p">),</span>
-</span><span data-line="1069">        <span class="s2">"before"</span><span class="p">:</span> <span class="p">{</span><span class="n">sid</span><span class="p">:</span> <span class="n">asdict</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">before</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span>
-</span><span data-line="1070">        <span class="s2">"announced"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">announced</span><span class="p">),</span>
-</span><span data-line="1071">        <span class="s2">"woken"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">woken</span><span class="p">),</span>
-</span><span data-line="1072">    <span class="p">}</span>
-</span><span data-line="1073">
-</span><span data-line="1074">
-</span><span data-line="1075"><span class="k">def</span><span class="w"> </span><span class="nf">_resumed</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="nb">dict</span><span class="p">,</span> <span class="nb">set</span><span class="p">,</span> <span class="nb">set</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="1076"><span class="w">    </span><span class="sd">"""``(position, before, announced, woken)`` from a cursor, ``None`` when it does not</span>
-</span><span data-line="1077"><span class="sd">    read as one."""</span>
-</span><span data-line="1078">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="1079">        <span class="n">ino</span><span class="p">,</span> <span class="n">offset</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"position"</span><span class="p">]</span>
-</span><span data-line="1080">        <span class="n">before</span> <span class="o">=</span> <span class="p">{</span><span class="n">sid</span><span class="p">:</span> <span class="n">LiveSession</span><span class="p">(</span><span class="o">**</span><span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">state</span><span class="p">[</span><span class="s2">"before"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
-</span><span data-line="1081">        <span class="k">return</span> <span class="p">(</span>
-</span><span data-line="1082">            <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">ino</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">offset</span><span class="p">)),</span>
-</span><span data-line="1083">            <span class="n">before</span><span class="p">,</span>
-</span><span data-line="1084">            <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"announced"</span><span class="p">,</span> <span class="p">())},</span>
-</span><span data-line="1085">            <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"woken"</span><span class="p">,</span> <span class="p">())},</span>
-</span><span data-line="1086">        <span class="p">)</span>
-</span><span data-line="1087">    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
-</span><span data-line="1088">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="1089">
-</span><span data-line="1090">
-</span><span data-line="1091"><span class="k">def</span><span class="w"> </span><span class="nf">_waiting_again</span><span class="p">(</span>
-</span><span data-line="1092">    <span class="n">before</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">LiveSession</span><span class="p">],</span> <span class="n">after</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">LiveSession</span><span class="p">]</span>
-</span><span data-line="1093"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="1094"><span class="w">    </span><span class="sd">"""The sessions that waited at both snapshots, but not for the same thing: the wait</span>
-</span><span data-line="1095"><span class="sd">    they are in began later than the one seen before (it was answered in between)."""</span>
-</span><span data-line="1096">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="1097">        <span class="n">sid</span>
-</span><span data-line="1098">        <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">cur</span> <span class="ow">in</span> <span class="n">after</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span data-line="1099">        <span class="k">if</span> <span class="p">(</span><span class="n">prev</span> <span class="o">:=</span> <span class="n">before</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">sid</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-</span><span data-line="1100">        <span class="ow">and</span> <span class="n">prev</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="n">cur</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="s2">"waiting"</span>
-</span><span data-line="1101">        <span class="ow">and</span> <span class="p">(</span><span class="n">cur</span><span class="o">.</span><span class="n">status_since</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="p">(</span><span class="n">prev</span><span class="o">.</span><span class="n">status_since</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
-</span><span data-line="1102">    <span class="p">}</span>
-</span><span data-line="1103">
-</span><span data-line="1104">
+</span><span data-line="1056">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="1057">        <span class="k">with</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span> <span class="k">as</span> <span class="n">out</span><span class="p">:</span>
+</span><span data-line="1058">            <span class="n">json</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">out</span><span class="p">)</span>
+</span><span data-line="1059">        <span class="n">os</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">temp</span><span class="p">,</span> <span class="n">target</span><span class="p">)</span>
+</span><span data-line="1060">    <span class="k">except</span> <span class="ne">BaseException</span><span class="p">:</span>  <span class="c1"># a full disk: each run would leave one more</span>
+</span><span data-line="1061">        <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">OSError</span><span class="p">):</span>
+</span><span data-line="1062">            <span class="n">temp</span><span class="o">.</span><span class="n">unlink</span><span class="p">()</span>
+</span><span data-line="1063">        <span class="k">raise</span>
+</span><span data-line="1064">
+</span><span data-line="1065">
+</span><span data-line="1066"><span class="k">def</span><span class="w"> </span><span class="nf">_cursor_state</span><span class="p">(</span>
+</span><span data-line="1067">    <span class="o">*</span><span class="p">,</span> <span class="n">position</span><span class="p">:</span> <span class="n">Position</span><span class="p">,</span> <span class="n">before</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">LiveSession</span><span class="p">],</span> <span class="n">announced</span><span class="p">,</span> <span class="n">woken</span><span class="p">,</span> <span class="n">scope</span>
+</span><span data-line="1068"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="1069">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="1070">        <span class="s2">"v"</span><span class="p">:</span> <span class="n">CURSOR_VERSION</span><span class="p">,</span>
+</span><span data-line="1071">        <span class="s2">"scope"</span><span class="p">:</span> <span class="n">scope</span><span class="p">,</span>
+</span><span data-line="1072">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">(),</span>
+</span><span data-line="1073">        <span class="s2">"position"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">position</span><span class="p">),</span>
+</span><span data-line="1074">        <span class="s2">"before"</span><span class="p">:</span> <span class="p">{</span><span class="n">sid</span><span class="p">:</span> <span class="n">asdict</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">before</span><span class="o">.</span><span class="n">items</span><span class="p">()},</span>
+</span><span data-line="1075">        <span class="s2">"announced"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">announced</span><span class="p">),</span>
+</span><span data-line="1076">        <span class="s2">"woken"</span><span class="p">:</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">woken</span><span class="p">),</span>
+</span><span data-line="1077">    <span class="p">}</span>
+</span><span data-line="1078">
+</span><span data-line="1079">
+</span><span data-line="1080"><span class="k">def</span><span class="w"> </span><span class="nf">_resumed</span><span class="p">(</span><span class="n">state</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Position</span><span class="p">,</span> <span class="nb">dict</span><span class="p">,</span> <span class="nb">set</span><span class="p">,</span> <span class="nb">set</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1081"><span class="w">    </span><span class="sd">"""``(position, before, announced, woken)`` from a cursor, ``None`` when it does not</span>
+</span><span data-line="1082"><span class="sd">    read as one."""</span>
+</span><span data-line="1083">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="1084">        <span class="n">ino</span><span class="p">,</span> <span class="n">offset</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"position"</span><span class="p">]</span>
+</span><span data-line="1085">        <span class="n">before</span> <span class="o">=</span> <span class="p">{</span><span class="n">sid</span><span class="p">:</span> <span class="n">LiveSession</span><span class="p">(</span><span class="o">**</span><span class="n">row</span><span class="p">)</span> <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">state</span><span class="p">[</span><span class="s2">"before"</span><span class="p">]</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+</span><span data-line="1086">        <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="1087">            <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">ino</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">offset</span><span class="p">)),</span>
+</span><span data-line="1088">            <span class="n">before</span><span class="p">,</span>
+</span><span data-line="1089">            <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"announced"</span><span class="p">,</span> <span class="p">())},</span>
+</span><span data-line="1090">            <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">state</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"woken"</span><span class="p">,</span> <span class="p">())},</span>
+</span><span data-line="1091">        <span class="p">)</span>
+</span><span data-line="1092">    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">AttributeError</span><span class="p">):</span>
+</span><span data-line="1093">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="1094">
+</span><span data-line="1095">
+</span><span data-line="1096"><span class="k">def</span><span class="w"> </span><span class="nf">_waiting_again</span><span class="p">(</span>
+</span><span data-line="1097">    <span class="n">before</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">LiveSession</span><span class="p">],</span> <span class="n">after</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">LiveSession</span><span class="p">]</span>
+</span><span data-line="1098"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="1099"><span class="w">    </span><span class="sd">"""The sessions that waited at both snapshots, but not for the same thing: the wait</span>
+</span><span data-line="1100"><span class="sd">    they are in began later than the one seen before (it was answered in between)."""</span>
+</span><span data-line="1101">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="1102">        <span class="n">sid</span>
+</span><span data-line="1103">        <span class="k">for</span> <span class="n">sid</span><span class="p">,</span> <span class="n">cur</span> <span class="ow">in</span> <span class="n">after</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span data-line="1104">        <span class="k">if</span> <span class="p">(</span><span class="n">prev</span> <span class="o">:=</span> <span class="n">before</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">sid</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+</span><span data-line="1105">        <span class="ow">and</span> <span class="n">prev</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="n">cur</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="s2">"waiting"</span>
+</span><span data-line="1106">        <span class="ow">and</span> <span class="p">(</span><span class="n">cur</span><span class="o">.</span><span class="n">status_since</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="p">(</span><span class="n">prev</span><span class="o">.</span><span class="n">status_since</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span>
+</span><span data-line="1107">    <span class="p">}</span>
+</span><span data-line="1108">
+</span><span data-line="1109">
 <div class="viewcode-block" id="events">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.watch.html#crowsnest.events">[docs]</a>
-</span><span data-line="1105"><span class="k">def</span><span class="w"> </span><span class="nf">events</span><span class="p">(</span>
-</span><span data-line="1106">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="1107">    <span class="n">interval</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_INTERVAL</span><span class="p">,</span>
-</span><span data-line="1108">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1109">    <span class="n">is_alive</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="n">pid_alive</span><span class="p">,</span>
-</span><span data-line="1110">    <span class="n">sleep</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">float</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">,</span>
-</span><span data-line="1111">    <span class="n">ticks</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1112">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1113">    <span class="n">all_homes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="1114">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1115">    <span class="n">attention_store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1116">    <span class="n">row_context</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1117">    <span class="n">resume</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="1118">    <span class="n">tick_ends</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="1119"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="1120"><span class="w">    </span><span class="sd">"""Yield one dict per change, forever -- or for ``ticks`` snapshots when given.</span>
-</span><span data-line="1121">
-</span><span data-line="1122"><span class="sd">    ``all_homes`` watches every configured home at once; registry events then carry the</span>
-</span><span data-line="1123"><span class="sd">    home's name. Hook events come from this machine's own hook log and carry none.</span>
-</span><span data-line="1124"><span class="sd">    ``row_context`` reaches :func:`attention_wakes` (:class:`crowsnest.rows.RowContext`),</span>
-</span><span data-line="1125"><span class="sd">    and must be the one the attention verbs were given. By default it is the config</span>
-</span><span data-line="1126"><span class="sd">    file's, read once when the stream starts.</span>
-</span><span data-line="1127">
-</span><span data-line="1128"><span class="sd">    The first snapshot is the baseline and yields nothing, and the hook log is opened at</span>
-</span><span data-line="1129"><span class="sd">    its end: a monitor that starts up is not told about forty sessions that were already</span>
-</span><span data-line="1130"><span class="sd">    there, nor about yesterday's events. ``sleep`` and ``ticks`` exist so a test can drive</span>
-</span><span data-line="1131"><span class="sd">    the loop; nothing else should pass them.</span>
+</span><span data-line="1110"><span class="k">def</span><span class="w"> </span><span class="nf">events</span><span class="p">(</span>
+</span><span data-line="1111">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="1112">    <span class="n">interval</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_INTERVAL</span><span class="p">,</span>
+</span><span data-line="1113">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1114">    <span class="n">is_alive</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">int</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="n">pid_alive</span><span class="p">,</span>
+</span><span data-line="1115">    <span class="n">sleep</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">float</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">,</span>
+</span><span data-line="1116">    <span class="n">ticks</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1117">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1118">    <span class="n">all_homes</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="1119">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1120">    <span class="n">attention_store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1121">    <span class="n">row_context</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1122">    <span class="n">resume</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="1123">    <span class="n">tick_ends</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="1124"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="1125"><span class="w">    </span><span class="sd">"""Yield one dict per change, forever -- or for ``ticks`` snapshots when given.</span>
+</span><span data-line="1126">
+</span><span data-line="1127"><span class="sd">    ``all_homes`` watches every configured home at once; registry events then carry the</span>
+</span><span data-line="1128"><span class="sd">    home's name. Hook events come from this machine's own hook log and carry none.</span>
+</span><span data-line="1129"><span class="sd">    ``row_context`` reaches :func:`attention_wakes` (:class:`crowsnest.rows.RowContext`),</span>
+</span><span data-line="1130"><span class="sd">    and must be the one the attention verbs were given. By default it is the config</span>
+</span><span data-line="1131"><span class="sd">    file's, read once when the stream starts.</span>
 </span><span data-line="1132">
-</span><span data-line="1133"><span class="sd">    ``resume`` (a :class:`TickEnd`'s ``state``, kept by :func:`write_cursor`) starts where</span>
-</span><span data-line="1134"><span class="sd">    an earlier stream stopped instead (#627): its snapshot is the baseline and the hook</span>
-</span><span data-line="1135"><span class="sd">    log is read from its position, so what changed in between is told, and an item it</span>
-</span><span data-line="1136"><span class="sd">    already woke for is not woken again. One that does not read as a cursor is a fresh</span>
-</span><span data-line="1137"><span class="sd">    start. ``tick_ends`` yields a :class:`TickEnd` after each tick's events.</span>
-</span><span data-line="1138"><span class="sd">    """</span>
-</span><span data-line="1139">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.rows</span><span class="w"> </span><span class="kn">import</span> <span class="n">dflt_row_context</span>
-</span><span data-line="1140">
-</span><span data-line="1141">    <span class="n">log</span> <span class="o">=</span> <span class="n">_events_path</span><span class="p">(</span><span class="n">events_path</span><span class="p">)</span>
-</span><span data-line="1142">    <span class="n">ctx</span> <span class="o">=</span> <span class="n">dflt_row_context</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span> <span class="k">if</span> <span class="n">row_context</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">row_context</span>
-</span><span data-line="1143">    <span class="c1"># Sessions whose current wait already has a line: the registry's `waiting` and the</span>
-</span><span data-line="1144">    <span class="c1"># hook's `needs-you` describe one episode, seconds apart, and one line is enough (#141).</span>
-</span><span data-line="1145">    <span class="n">announced</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-</span><span data-line="1146">    <span class="n">woken</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-</span><span data-line="1147">    <span class="n">found</span> <span class="o">=</span> <span class="n">_resumed</span><span class="p">(</span><span class="n">resume</span><span class="p">)</span> <span class="k">if</span> <span class="n">resume</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="1148">    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="1149">        <span class="n">before</span> <span class="o">=</span> <span class="n">snapshot</span><span class="p">(</span>
-</span><span data-line="1150">            <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">is_alive</span><span class="o">=</span><span class="n">is_alive</span><span class="p">,</span> <span class="n">all_homes</span><span class="o">=</span><span class="n">all_homes</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span>
-</span><span data-line="1151">        <span class="p">)</span>
-</span><span data-line="1152">        <span class="n">position</span> <span class="o">=</span> <span class="n">tail_position</span><span class="p">(</span><span class="n">log</span><span class="p">)</span>
-</span><span data-line="1153">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="1154">        <span class="n">position</span><span class="p">,</span> <span class="n">before</span><span class="p">,</span> <span class="n">announced</span><span class="p">,</span> <span class="n">woken</span> <span class="o">=</span> <span class="n">found</span>
-</span><span data-line="1155">    <span class="n">taken</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="1156">    <span class="k">while</span> <span class="n">ticks</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">taken</span> <span class="o">&lt;</span> <span class="n">ticks</span><span class="p">:</span>
-</span><span data-line="1157">        <span class="n">sleep</span><span class="p">(</span><span class="n">interval</span><span class="p">)</span>
-</span><span data-line="1158">        <span class="n">records</span><span class="p">,</span> <span class="n">position</span> <span class="o">=</span> <span class="n">tail_events</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span>
-</span><span data-line="1159">        <span class="n">pushed</span> <span class="o">=</span> <span class="p">[</span><span class="n">event</span> <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">hook_event</span><span class="p">,</span> <span class="n">records</span><span class="p">)</span> <span class="k">if</span> <span class="n">event</span><span class="p">]</span>
-</span><span data-line="1160">        <span class="n">this_tick</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-</span><span data-line="1161">        <span class="n">after</span> <span class="o">=</span> <span class="n">snapshot</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">is_alive</span><span class="o">=</span><span class="n">is_alive</span><span class="p">,</span> <span class="n">all_homes</span><span class="o">=</span><span class="n">all_homes</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
-</span><span data-line="1162">        <span class="n">again</span> <span class="o">=</span> <span class="n">_waiting_again</span><span class="p">(</span><span class="n">before</span><span class="p">,</span> <span class="n">after</span><span class="p">)</span>
-</span><span data-line="1163">        <span class="n">announced</span> <span class="o">-=</span> <span class="n">again</span>
-</span><span data-line="1164">        <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">pushed</span><span class="p">:</span>
-</span><span data-line="1165">            <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"needs-you"</span><span class="p">:</span>
-</span><span data-line="1166">                <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">announced</span><span class="p">:</span>
-</span><span data-line="1167">                    <span class="k">continue</span>
-</span><span data-line="1168">                <span class="n">this_tick</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">event</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">])</span>
-</span><span data-line="1169">                <span class="n">announced</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">event</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">])</span>
-</span><span data-line="1170">            <span class="k">yield</span> <span class="n">event</span>
-</span><span data-line="1171">        <span class="n">stopped</span> <span class="o">=</span> <span class="p">{</span><span class="n">e</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">pushed</span> <span class="k">if</span> <span class="n">e</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"stopped"</span><span class="p">}</span>
-</span><span data-line="1172">        <span class="n">was</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">before</span><span class="p">,</span> <span class="o">**</span><span class="p">{</span><span class="n">sid</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span><span class="n">before</span><span class="p">[</span><span class="n">sid</span><span class="p">],</span> <span class="n">status</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">again</span><span class="p">}}</span>
-</span><span data-line="1173">        <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">diff</span><span class="p">(</span><span class="n">was</span><span class="p">,</span> <span class="n">after</span><span class="p">):</span>
-</span><span data-line="1174">            <span class="c1"># A hook already said this turn ended, and said why. One line, not two.</span>
-</span><span data-line="1175">            <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"idle"</span> <span class="ow">and</span> <span class="n">event</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">stopped</span><span class="p">:</span>
-</span><span data-line="1176">                <span class="k">continue</span>
-</span><span data-line="1177">            <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"waiting"</span><span class="p">:</span>
-</span><span data-line="1178">                <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">announced</span><span class="p">:</span>
-</span><span data-line="1179">                    <span class="k">continue</span>
-</span><span data-line="1180">                <span class="n">announced</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">event</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">])</span>
-</span><span data-line="1181">            <span class="k">yield</span> <span class="n">event</span>
-</span><span data-line="1182">        <span class="c1"># A wait ends when the registry leaves `waiting`; a hook's line keeps its mark</span>
-</span><span data-line="1183">        <span class="c1"># for one tick, so the registry can catch up with it.</span>
-</span><span data-line="1184">        <span class="n">announced</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="1185">            <span class="n">sid</span>
-</span><span data-line="1186">            <span class="k">for</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">announced</span>
-</span><span data-line="1187">            <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">this_tick</span> <span class="ow">or</span> <span class="p">(</span><span class="n">sid</span> <span class="ow">in</span> <span class="n">after</span> <span class="ow">and</span> <span class="n">after</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="s2">"waiting"</span><span class="p">)</span>
-</span><span data-line="1188">        <span class="p">}</span>
-</span><span data-line="1189">        <span class="k">yield from</span> <span class="n">attention_wakes</span><span class="p">(</span>
-</span><span data-line="1190">            <span class="n">store</span><span class="o">=</span><span class="n">attention_store</span><span class="p">,</span>
-</span><span data-line="1191">            <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span>
-</span><span data-line="1192">            <span class="n">all_homes</span><span class="o">=</span><span class="n">all_homes</span><span class="p">,</span>
-</span><span data-line="1193">            <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
-</span><span data-line="1194">            <span class="n">announced</span><span class="o">=</span><span class="n">woken</span><span class="p">,</span>
-</span><span data-line="1195">            <span class="n">row_context</span><span class="o">=</span><span class="n">ctx</span><span class="p">,</span>
-</span><span data-line="1196">        <span class="p">)</span>
-</span><span data-line="1197">        <span class="n">before</span> <span class="o">=</span> <span class="n">after</span>
-</span><span data-line="1198">        <span class="n">taken</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="1199">        <span class="k">if</span> <span class="n">tick_ends</span><span class="p">:</span>
-</span><span data-line="1200">            <span class="k">yield</span> <span class="n">TickEnd</span><span class="p">(</span>
-</span><span data-line="1201">                <span class="n">_cursor_state</span><span class="p">(</span>
-</span><span data-line="1202">                    <span class="n">position</span><span class="o">=</span><span class="n">position</span><span class="p">,</span>
-</span><span data-line="1203">                    <span class="n">before</span><span class="o">=</span><span class="n">before</span><span class="p">,</span>
-</span><span data-line="1204">                    <span class="n">announced</span><span class="o">=</span><span class="n">announced</span><span class="p">,</span>
-</span><span data-line="1205">                    <span class="n">woken</span><span class="o">=</span><span class="n">woken</span><span class="p">,</span>
-</span><span data-line="1206">                    <span class="n">scope</span><span class="o">=</span><span class="n">cursor_scope</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">all_homes</span><span class="p">),</span>
-</span><span data-line="1207">                <span class="p">)</span>
-</span><span data-line="1208">            <span class="p">)</span></div>
+</span><span data-line="1133"><span class="sd">    The first snapshot is the baseline and yields nothing, and the hook log is opened at</span>
+</span><span data-line="1134"><span class="sd">    its end: a monitor that starts up is not told about forty sessions that were already</span>
+</span><span data-line="1135"><span class="sd">    there, nor about yesterday's events. ``sleep`` and ``ticks`` exist so a test can drive</span>
+</span><span data-line="1136"><span class="sd">    the loop; nothing else should pass them.</span>
+</span><span data-line="1137">
+</span><span data-line="1138"><span class="sd">    ``resume`` (a :class:`TickEnd`'s ``state``, kept by :func:`write_cursor`) starts where</span>
+</span><span data-line="1139"><span class="sd">    an earlier stream stopped instead (#627): its snapshot is the baseline and the hook</span>
+</span><span data-line="1140"><span class="sd">    log is read from its position, so what changed in between is told, and an item it</span>
+</span><span data-line="1141"><span class="sd">    already woke for is not woken again. One that does not read as a cursor is a fresh</span>
+</span><span data-line="1142"><span class="sd">    start. ``tick_ends`` yields a :class:`TickEnd` after each tick's events.</span>
+</span><span data-line="1143"><span class="sd">    """</span>
+</span><span data-line="1144">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.rows</span><span class="w"> </span><span class="kn">import</span> <span class="n">dflt_row_context</span>
+</span><span data-line="1145">
+</span><span data-line="1146">    <span class="n">log</span> <span class="o">=</span> <span class="n">_events_path</span><span class="p">(</span><span class="n">events_path</span><span class="p">)</span>
+</span><span data-line="1147">    <span class="n">ctx</span> <span class="o">=</span> <span class="n">dflt_row_context</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span> <span class="k">if</span> <span class="n">row_context</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">row_context</span>
+</span><span data-line="1148">    <span class="c1"># Sessions whose current wait already has a line: the registry's `waiting` and the</span>
+</span><span data-line="1149">    <span class="c1"># hook's `needs-you` describe one episode, seconds apart, and one line is enough (#141).</span>
+</span><span data-line="1150">    <span class="n">announced</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+</span><span data-line="1151">    <span class="n">woken</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+</span><span data-line="1152">    <span class="n">found</span> <span class="o">=</span> <span class="n">_resumed</span><span class="p">(</span><span class="n">resume</span><span class="p">)</span> <span class="k">if</span> <span class="n">resume</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="1153">    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="1154">        <span class="n">before</span> <span class="o">=</span> <span class="n">snapshot</span><span class="p">(</span>
+</span><span data-line="1155">            <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">is_alive</span><span class="o">=</span><span class="n">is_alive</span><span class="p">,</span> <span class="n">all_homes</span><span class="o">=</span><span class="n">all_homes</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span>
+</span><span data-line="1156">        <span class="p">)</span>
+</span><span data-line="1157">        <span class="n">position</span> <span class="o">=</span> <span class="n">tail_position</span><span class="p">(</span><span class="n">log</span><span class="p">)</span>
+</span><span data-line="1158">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="1159">        <span class="n">position</span><span class="p">,</span> <span class="n">before</span><span class="p">,</span> <span class="n">announced</span><span class="p">,</span> <span class="n">woken</span> <span class="o">=</span> <span class="n">found</span>
+</span><span data-line="1160">    <span class="n">taken</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="1161">    <span class="k">while</span> <span class="n">ticks</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">taken</span> <span class="o">&lt;</span> <span class="n">ticks</span><span class="p">:</span>
+</span><span data-line="1162">        <span class="n">sleep</span><span class="p">(</span><span class="n">interval</span><span class="p">)</span>
+</span><span data-line="1163">        <span class="n">records</span><span class="p">,</span> <span class="n">position</span> <span class="o">=</span> <span class="n">tail_events</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span>
+</span><span data-line="1164">        <span class="n">pushed</span> <span class="o">=</span> <span class="p">[</span><span class="n">event</span> <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">hook_event</span><span class="p">,</span> <span class="n">records</span><span class="p">)</span> <span class="k">if</span> <span class="n">event</span><span class="p">]</span>
+</span><span data-line="1165">        <span class="n">this_tick</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+</span><span data-line="1166">        <span class="n">after</span> <span class="o">=</span> <span class="n">snapshot</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span> <span class="n">is_alive</span><span class="o">=</span><span class="n">is_alive</span><span class="p">,</span> <span class="n">all_homes</span><span class="o">=</span><span class="n">all_homes</span><span class="p">,</span> <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">)</span>
+</span><span data-line="1167">        <span class="n">again</span> <span class="o">=</span> <span class="n">_waiting_again</span><span class="p">(</span><span class="n">before</span><span class="p">,</span> <span class="n">after</span><span class="p">)</span>
+</span><span data-line="1168">        <span class="n">announced</span> <span class="o">-=</span> <span class="n">again</span>
+</span><span data-line="1169">        <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">pushed</span><span class="p">:</span>
+</span><span data-line="1170">            <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"needs-you"</span><span class="p">:</span>
+</span><span data-line="1171">                <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">announced</span><span class="p">:</span>
+</span><span data-line="1172">                    <span class="k">continue</span>
+</span><span data-line="1173">                <span class="n">this_tick</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">event</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">])</span>
+</span><span data-line="1174">                <span class="n">announced</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">event</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">])</span>
+</span><span data-line="1175">            <span class="k">yield</span> <span class="n">event</span>
+</span><span data-line="1176">        <span class="n">stopped</span> <span class="o">=</span> <span class="p">{</span><span class="n">e</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">pushed</span> <span class="k">if</span> <span class="n">e</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"stopped"</span><span class="p">}</span>
+</span><span data-line="1177">        <span class="n">was</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">before</span><span class="p">,</span> <span class="o">**</span><span class="p">{</span><span class="n">sid</span><span class="p">:</span> <span class="n">replace</span><span class="p">(</span><span class="n">before</span><span class="p">[</span><span class="n">sid</span><span class="p">],</span> <span class="n">status</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">again</span><span class="p">}}</span>
+</span><span data-line="1178">        <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">diff</span><span class="p">(</span><span class="n">was</span><span class="p">,</span> <span class="n">after</span><span class="p">):</span>
+</span><span data-line="1179">            <span class="c1"># A hook already said this turn ended, and said why. One line, not two.</span>
+</span><span data-line="1180">            <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"idle"</span> <span class="ow">and</span> <span class="n">event</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">stopped</span><span class="p">:</span>
+</span><span data-line="1181">                <span class="k">continue</span>
+</span><span data-line="1182">            <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"kind"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"waiting"</span><span class="p">:</span>
+</span><span data-line="1183">                <span class="k">if</span> <span class="n">event</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">announced</span><span class="p">:</span>
+</span><span data-line="1184">                    <span class="k">continue</span>
+</span><span data-line="1185">                <span class="n">announced</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">event</span><span class="p">[</span><span class="s2">"session_id"</span><span class="p">])</span>
+</span><span data-line="1186">            <span class="k">yield</span> <span class="n">event</span>
+</span><span data-line="1187">        <span class="c1"># A wait ends when the registry leaves `waiting`; a hook's line keeps its mark</span>
+</span><span data-line="1188">        <span class="c1"># for one tick, so the registry can catch up with it.</span>
+</span><span data-line="1189">        <span class="n">announced</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="1190">            <span class="n">sid</span>
+</span><span data-line="1191">            <span class="k">for</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">announced</span>
+</span><span data-line="1192">            <span class="k">if</span> <span class="n">sid</span> <span class="ow">in</span> <span class="n">this_tick</span> <span class="ow">or</span> <span class="p">(</span><span class="n">sid</span> <span class="ow">in</span> <span class="n">after</span> <span class="ow">and</span> <span class="n">after</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="s2">"waiting"</span><span class="p">)</span>
+</span><span data-line="1193">        <span class="p">}</span>
+</span><span data-line="1194">        <span class="k">yield from</span> <span class="n">attention_wakes</span><span class="p">(</span>
+</span><span data-line="1195">            <span class="n">store</span><span class="o">=</span><span class="n">attention_store</span><span class="p">,</span>
+</span><span data-line="1196">            <span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">,</span>
+</span><span data-line="1197">            <span class="n">all_homes</span><span class="o">=</span><span class="n">all_homes</span><span class="p">,</span>
+</span><span data-line="1198">            <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+</span><span data-line="1199">            <span class="n">announced</span><span class="o">=</span><span class="n">woken</span><span class="p">,</span>
+</span><span data-line="1200">            <span class="n">row_context</span><span class="o">=</span><span class="n">ctx</span><span class="p">,</span>
+</span><span data-line="1201">        <span class="p">)</span>
+</span><span data-line="1202">        <span class="n">before</span> <span class="o">=</span> <span class="n">after</span>
+</span><span data-line="1203">        <span class="n">taken</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="1204">        <span class="k">if</span> <span class="n">tick_ends</span><span class="p">:</span>
+</span><span data-line="1205">            <span class="k">yield</span> <span class="n">TickEnd</span><span class="p">(</span>
+</span><span data-line="1206">                <span class="n">_cursor_state</span><span class="p">(</span>
+</span><span data-line="1207">                    <span class="n">position</span><span class="o">=</span><span class="n">position</span><span class="p">,</span>
+</span><span data-line="1208">                    <span class="n">before</span><span class="o">=</span><span class="n">before</span><span class="p">,</span>
+</span><span data-line="1209">                    <span class="n">announced</span><span class="o">=</span><span class="n">announced</span><span class="p">,</span>
+</span><span data-line="1210">                    <span class="n">woken</span><span class="o">=</span><span class="n">woken</span><span class="p">,</span>
+</span><span data-line="1211">                    <span class="n">scope</span><span class="o">=</span><span class="n">cursor_scope</span><span class="p">(</span><span class="n">home</span><span class="p">,</span> <span class="n">all_homes</span><span class="p">),</span>
+</span><span data-line="1212">                <span class="p">)</span>
+</span><span data-line="1213">            <span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -1480,7 +1485,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=72dd4173"></script>
+      <script src="../../_static/documentation_options.js?v=d6a5c56a"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

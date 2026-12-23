@@ -274,7 +274,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="60">    <span class="n">MAX_APPROVE_HOURS</span><span class="p">,</span>
 </span><span data-line="61">    <span class="n">SOURCE</span><span class="p">,</span>
 </span><span data-line="62"><span class="p">)</span>
-</span><span data-line="63"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.live</span><span class="w"> </span><span class="kn">import</span> <span class="n">publishable</span>
+</span><span data-line="63"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.live</span><span class="w"> </span><span class="kn">import</span> <span class="n">publishable</span><span class="p">,</span> <span class="n">publishable_line</span>
 </span><span data-line="64"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.publish</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
 </span><span data-line="65">    <span class="n">DFLT_CONNECT_TIMEOUT</span><span class="p">,</span>
 </span><span data-line="66">    <span class="n">DFLT_TIMEOUT</span><span class="p">,</span>
@@ -1207,7 +1207,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="993"><span class="sd">    ('posted [1m7', '')</span>
 </span><span data-line="994"><span class="sd">    """</span>
 </span><span data-line="995">    <span class="n">line</span> <span class="o">=</span> <span class="n">printable</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">raw</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="996">    <span class="n">shown</span> <span class="o">=</span> <span class="n">publishable</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span>
+</span><span data-line="996">    <span class="n">shown</span> <span class="o">=</span> <span class="n">publishable_line</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span>
 </span><span data-line="997">    <span class="k">return</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">leaks_key</span><span class="p">(</span><span class="n">line</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span> <span class="ow">or</span> <span class="n">leaks_key</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span> <span class="k">else</span> <span class="n">shown</span>
 </span><span data-line="998">
 </span><span data-line="999">
@@ -4542,7 +4542,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="4310">    <span class="n">where</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"home"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
 </span><span data-line="4311">    <span class="n">who</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"?"</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">"@</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">where</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
 </span><span data-line="4312">    <span class="n">text</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">shown_text</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
-</span><span data-line="4313">    <span class="k">return</span> <span class="n">publishable</span><span class="p">(</span><span class="sa">f</span><span class="s2">"To </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">PUSH_TEXT_LIMIT</span><span class="p">)</span>
+</span><span data-line="4313">    <span class="k">return</span> <span class="n">publishable_line</span><span class="p">(</span><span class="sa">f</span><span class="s2">"To </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">PUSH_TEXT_LIMIT</span><span class="p">)</span>
 </span><span data-line="4314">
 </span><span data-line="4315">
 </span><span data-line="4316"><span class="k">def</span><span class="w"> </span><span class="nf">approval_link</span><span class="p">(</span><span class="n">page</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">intent</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -5266,7 +5266,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="5032">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no intent </span><span class="si">{</span><span class="n">intent</span><span class="si">!r}</span><span class="s2"> in the courier's mirror"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
 </span><span data-line="5033">    <span class="c1"># Sanitised, then clipped: this text is published as given, and a clip made first</span>
 </span><span data-line="5034">    <span class="c1"># could cut a credential to a prefix no pattern recognises (#83).</span>
-</span><span data-line="5035">    <span class="n">line</span> <span class="o">=</span> <span class="n">publishable</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span>
+</span><span data-line="5035">    <span class="n">line</span> <span class="o">=</span> <span class="n">publishable_line</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span>
 </span><span data-line="5036">    <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="p">:</span>
 </span><span data-line="5037">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"an answer needs some text"</span><span class="p">)</span>
 </span><span data-line="5038">    <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
@@ -5314,7 +5314,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=72dd4173"></script>
+      <script src="../../_static/documentation_options.js?v=d6a5c56a"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
