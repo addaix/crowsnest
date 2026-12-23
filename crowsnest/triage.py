@@ -602,7 +602,7 @@ _SET_ASIDE = re.compile(
     r"(?i)\bstash@\{\d+\}"
     r"|\bin[ \t]+(?:a|the|my|its|one)[ \t]+stash\b"
     r"|\bstash(?:es)?[ \t]+(?:holds?|has|have|keeps?|contains?|carr(?:y|ies))\b"
-    r"|\bcommit(?:s|ted)?\b[^.;\n]*\bon[ \t]+(?:a|the|its)[ \t]+detached[ \t]+head\b"
+    r"|\bcommit(?:s|ted)?\b[^.;\n]{0,200}\bon[ \t]+(?:a|the|its)[ \t]+detached[ \t]+head\b"
 )
 
 #: A stash the evidence says is gone or empty: "stash@{0} already dropped", "popped
@@ -625,7 +625,7 @@ _STASH_GONE = re.compile(
 #: nothing pending").
 _BARE_NO = re.compile(
     r"(?i)(?:\A[\s:,;.\u2014\u2013-]*|[.;!][ \t]*|(?<!\?)\n[ \t]*"
-    r"|[\u2014\u2013][ \t]*(?=[^.;\n]*,))"
+    r"|[\u2014\u2013][ \t]*(?=[^.;\n]{0,200},))"
     r"(?:(?:actually|well|hmm+|oh|sorry|wait|but|in fact|really|honestly)\b[ \t,]*){0,4}"
     r"(?:no|nope|nah)(?=[ \t]*(?:[.,;!\n\u2014\u2013]|$))"
     r"(?![ \t]*,[ \t]*(?:no|nothing|none)\b)"

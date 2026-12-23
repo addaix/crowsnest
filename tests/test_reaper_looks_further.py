@@ -4,6 +4,7 @@ an all-clear (#781). Repositories are made for real and synthetic, as next door.
 from __future__ import annotations
 
 import os
+import re
 import time
 from datetime import datetime, timezone
 
@@ -180,6 +181,108 @@ def test_a_detached_commit_taken_to_a_branch_that_waits(repo, told):  # noqa: F8
     assert "detached HEAD" in told.why()
 
 
+def _squashed(repo, ref):  # noqa: F811
+    """``ref`` landed as one commit, as the forge squashes it."""
+    _git("switch", "-q", "main", cwd=repo)
+    _git("merge", "-q", "--squash", ref, cwd=repo)
+    _git("commit", "-qm", "squashed", cwd=repo)
+    _git("push", "-q", "origin", "main", cwd=repo)
+
+
+@pytest.mark.parametrize("since", ["", "beside it", "over it"])
+@pytest.mark.parametrize("commits", [1, 2])
+def test_a_detached_commit_whose_content_landed(repo, told, commits, since):  # noqa: F811
+    _git("switch", "-q", "--detach", cwd=repo)
+    _commit(repo, "a = 2\n")
+    if commits == 2:
+        _commit(repo, "a = 2\nb = 3\n")
+    tip = _git("rev-parse", "HEAD", cwd=repo).strip()
+    _git("switch", "-q", "main", cwd=repo)
+    told.sh('git commit -am x && git push origin "HEAD:refs/heads/$B"', took=TOOK)
+    assert "detached HEAD" in told.why()
+    _squashed(repo, tip)
+    if since == "beside it":
+        (repo / "c.py").write_text("c = 1\n")
+        _git("add", "c.py", cwd=repo)
+    elif since:
+        (repo / "a.py").write_text("a = 9\n")
+    if since:
+        _git("commit", "-qam", "later", cwd=repo)
+        _git("push", "-q", "origin", "main", cwd=repo)
+    # two commits squashed into one and then written over: nothing says they landed
+    assert (told.why() is None) == (commits == 1 or since != "over it")
+
+
+def test_a_detached_commit_that_landed_and_was_taken_back(repo, told):  # noqa: F811
+    """Its content is on the default branch no more, but it was landed: a later choice."""
+    _git("switch", "-q", "--detach", cwd=repo)
+    _commit(repo, "a = 2\n")
+    _squashed(repo, _git("rev-parse", "HEAD", cwd=repo).strip())
+    _git("revert", "--no-edit", "HEAD", cwd=repo)
+    _git("push", "-q", "origin", "main", cwd=repo)
+    told.sh("git commit -am x", took=TOOK)
+    assert told.why() is None
+
+
+def test_a_detached_commit_in_a_pull_request_that_merged_further_on(repo, told):  # noqa: F811
+    _git("switch", "-q", "--detach", cwd=repo)
+    _commit(repo, "a = 2\n")
+    first = _git("rev-parse", "HEAD", cwd=repo).strip()
+    _git("switch", "-q", "--detach", "main", cwd=repo)
+    _git("switch", "-q", "--detach", first, cwd=repo)
+    _commit(repo, "a = 3\n")
+    tip = _git("rev-parse", "HEAD", cwd=repo).strip()
+    _git("switch", "-q", "main", cwd=repo)
+    told.sh("git commit -am x && git push origin HEAD:refs/heads/fix-a", took=TOOK)
+    _merged(told, first, "fix-a")
+    assert "detached HEAD" in told.why()  # the second commit is not in it
+    _merged(told, "f" * 40, "fix-a")
+    assert "detached HEAD" in told.why()  # nor can a head that is not here be read
+    _merged(told, tip, "fix-a")
+    assert told.why() is None
+
+
+def test_a_trial_cherry_pick_of_what_landed_since(repo, told):  # noqa: F811
+    _git("switch", "-qc", "feat-theirs", cwd=repo)
+    (repo / "b.py").write_text("b = 1\n")
+    _git("add", "b.py", cwd=repo)
+    _git("commit", "-qm", "b", cwd=repo)
+    _git("switch", "-q", "--detach", "main", cwd=repo)
+    _git("commit", "-q", "--allow-empty", "-m", "moved on", cwd=repo)
+    _git("cherry-pick", "feat-theirs", cwd=repo)
+    told.sh('git commit --allow-empty -m m && git cherry-pick "$THEIRS"', took=TOOK)
+    _squashed(repo, "feat-theirs")
+    _git("branch", "-qD", "feat-theirs", cwd=repo)
+    assert told.why() is None
+
+
+def test_a_trial_merge_on_the_branch_of_a_pull_request(repo, told):  # noqa: F811
+    _git("switch", "-qc", "feat-theirs", cwd=repo)
+    (repo / "b.py").write_text("b = 1\n")
+    _git("add", "b.py", cwd=repo)
+    _git("commit", "-qm", "b", cwd=repo)
+    _git("switch", "-q", "main", cwd=repo)
+    _commit(repo, "a = 2\n")
+    _git("push", "-q", "origin", "main", cwd=repo)
+    _git("switch", "-q", "feat-theirs", cwd=repo)
+    # made long before, by somebody else
+    log = repo / ".git" / "logs" / "refs" / "heads" / "feat-theirs"
+    log.write_text(re.sub(r"> \d+ ", "> 1000000000 ", log.read_text()))
+    _git("merge", "-q", "--no-edit", "main", cwd=repo)
+    _git("switch", "-q", "main", cwd=repo)
+    told.sh("gh pr checkout 7 && git merge --no-edit origin/main && pytest", took=TOOK)
+    assert told.why() is None
+
+
+def test_a_commit_whose_subject_says_fast_forward(repo, told):  # noqa: F811
+    _git("switch", "-qc", "feat-computed", cwd=repo)
+    (repo / "a.py").write_text("a = 2\n")
+    _git("commit", "-qam", "Fast-forward the queue", cwd=repo)
+    _git("switch", "-q", "main", cwd=repo)
+    told.sh('git switch -c "$B" && git commit -am "Fast-forward the queue"', took=TOOK)
+    assert "feat-computed" in told.why()
+
+
 def test_a_trial_merge_is_no_work(repo, told):  # noqa: F811
     _git("switch", "-qc", "feat-theirs", cwd=repo)
     (repo / "b.py").write_text("b = 1\n")
@@ -193,9 +296,18 @@ def test_a_trial_merge_is_no_work(repo, told):  # noqa: F811
 
 
 @pytest.mark.parametrize("gone", [False, True])
+@pytest.mark.parametrize(
+    "how",
+    [
+        "cd {} && git commit -am x",
+        "cd {} && git add -A\ngit commit -m x",
+        "git -C {} commit -am x",
+    ],
+)
 def test_a_command_in_a_worktree_inside_a_checkout_made_nothing_there(
     repo,  # noqa: F811
     told,  # noqa: F811
+    how,
     gone,
 ):
     (repo / ".git" / "info" / "exclude").write_text(".claude\n")
@@ -206,7 +318,7 @@ def test_a_command_in_a_worktree_inside_a_checkout_made_nothing_there(
     _git("switch", "-q", "main", cwd=repo)
     if gone:
         _git("worktree", "remove", str(mine), cwd=repo)
-    told.sh(f"cd {mine} && git commit -am x", took=TOOK)
+    told.sh(how.format(mine), took=TOOK)
     assert told.why() is None
 
 
@@ -253,12 +365,21 @@ def test_a_commit_in_a_worktree_only_looked_at_since(repo, told, tmp_path):  # n
     assert "feat-computed" in told.why()
 
 
-def test_commits_in_a_worktree_it_has_removed_since(repo, told, tmp_path):  # noqa: F811
+@pytest.mark.parametrize(
+    "command",
+    [
+        'git worktree add -b "$B" "$W" && cd "$W" && git commit -am x',
+        "cd {} && git commit -am x && git push",
+        "cd {} && git add -A\ngit commit -m x",
+        "git -C {} commit -am x",
+    ],
+)
+def test_commits_in_a_worktree_it_has_removed_since(repo, told, tmp_path, command):  # noqa: F811
     there = tmp_path / "gone"
     _git("worktree", "add", "-q", "-b", "feat-computed", str(there), cwd=repo)
     _commit(there, "a = 2\n")
     _git("worktree", "remove", str(there), cwd=repo)
-    told.sh('git worktree add -b "$B" "$W" && cd "$W" && git commit -am x', took=TOOK)
+    told.sh(command.format(there), took=TOOK)
     assert "feat-computed" in told.why()
 
 

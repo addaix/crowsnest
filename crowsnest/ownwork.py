@@ -659,6 +659,9 @@ _CD_PART = re.compile(r"\s*cd\s+([^\s;&|()]+)\s*$")
 #: The folder a line moves to or points git at: ``cd <dir>``, ``pushd <dir>``, ``-C <dir>``.
 _MOVES_TO = re.compile(r"(?:(?<![\w-])(?:cd|pushd)|\s-C)\s+([^\s;&|()]+)")
 
+#: ``git -C <dir> ...``: a part git runs in another folder.
+_GIT_IN = re.compile(r"\s*git\s+-C\s+([^\s;&|()]+)")
+
 #: Any change of folder on a line.
 _ANY_CD = re.compile(r"(?<![\w-])(?:cd|pushd|popd)(?![\w-])")
 
@@ -1362,17 +1365,36 @@ class Command:
     @functools.cached_property
     def moves_to_gone(self) -> bool:
         """Did it run in, or move to, a folder that is not there any more?"""
-        return not _is_dir(self.cwd) or any(
+        return any(not _is_dir(here) for _, here, _ in self.line_cwds) or any(
             (to := self._resolve(word.strip("'\""), here)) and not _is_dir(to)
             for line, here, _ in self.line_cwds
             for word in _MOVES_TO.findall(line)
         )
 
     @functools.cached_property
+    def _moved_first(self) -> str:
+        """The folder that an opening ``cd <dir> &&`` moved every commit-making line to,
+        the ones after it too; ``""`` when one stands before it, or a later line moves
+        again."""
+        for k, (_, here, _) in enumerate(self.line_cwds):
+            if here != self.cwd:
+                later = any(_ANY_CD.search(line) for line in self.lines[k + 1 :])
+                return "" if later else here
+            if _COMMITS.search(self.lines[k]):
+                break
+        return ""
+
+    @functools.cached_property
     def commits_near(self) -> frozenset[str]:
-        """Where a commit it made may be: the folders its commit-making parts ran in, and
-        every path it names, of those still there."""
-        ran = {here for part, here in self.part_cwds() if _COMMITS.search(part)}
+        """Where a commit it made may be: the folders its commit-making parts ran in or
+        pointed git at (``git -C <dir> commit``), and every path it names, of those still
+        there. A line that opens with ``cd <dir> &&`` moves the lines after it too."""
+        ran = set()
+        for part, here in self.part_cwds():
+            if _COMMITS.search(part):
+                at = self._moved_first or here if here == self.cwd else here
+                to = _GIT_IN.match(part)
+                ran.add((to and self._resolve(to.group(1).strip("'\""), at)) or at)
         named = {p for p in self.paths() if os.path.exists(p)}
         return frozenset({h for h in ran or {self.cwd} if _is_dir(h)} | named)
 
@@ -2158,6 +2180,17 @@ def _from(pr: Mapping, owner: str) -> bool:
     return not login or not owner or str(login).lower() == owner.lower()
 
 
+def _pulls(repo: Path, branch: str, *, prs, git, memo) -> tuple[str, list[dict]]:
+    """The repository's ``owner/name``, and the pull requests of ``branch``."""
+    slug_key = ("slug", str(repo))
+    if slug_key not in memo:
+        memo[slug_key] = _slug(repo, git)
+    key = ("prs", str(repo), branch)
+    if key not in memo:
+        memo[key] = prs(memo[slug_key], branch)
+    return memo[slug_key], memo[key]
+
+
 def standing(
     repo: Path,
     rev: str,
@@ -2186,16 +2219,10 @@ def standing(
     if not branch:
         return None
     memo = {} if memo is None else memo
-    slug_key = ("slug", str(repo))
-    if slug_key not in memo:
-        memo[slug_key] = _slug(repo, git)
-    slug = memo[slug_key]
-    key = ("prs", str(repo), branch)
-    if key not in memo:
-        memo[key] = prs(slug, branch)
+    slug, pulls = _pulls(repo, branch, prs=prs, git=git, memo=memo)
     tip = git(["rev-parse", rev], cwd=repo).strip()
     owner = slug.partition("/")[0]
-    at_tip = [p for p in memo[key] if p.get("headRefOid") == tip]
+    at_tip = [p for p in pulls if p.get("headRefOid") == tip]
     # Merged at this very commit into a default branch: its commits are on main, whoever's
     # fork the pull request came from. A hold is a promise about this repository's branch,
     # so a fork's same-named draft holds nothing.
@@ -2209,7 +2236,7 @@ def standing(
         return "held"
     rebased = {
         str(p["headRefOid"])
-        for p in memo[key]
+        for p in pulls
         if p.get("headRefOid") and p["headRefOid"] != tip
         if is_held(p) and _from(p, owner)
     }
@@ -2482,6 +2509,10 @@ class _Run:
             git=self.git, memo=self.memo, defaults=self.defaults(repo),
         )  # fmt: skip
 
+    def pulls(self, repo: Path, branch: str) -> list[dict]:
+        """The pull requests of ``branch``, looked up once per run."""
+        return _pulls(repo, branch, prs=self.prs, git=self.git, memo=self.memo)[1]
+
     def defaults(self, repo: Path) -> frozenset[str]:
         """The remote's default branch names, else :data:`DEFAULT_BRANCHES`."""
         key = ("defaults", str(repo))
@@ -2527,8 +2558,10 @@ def _worktree_entries(text: str) -> list[tuple[str, str, str, bool]]:
 
 #: What the reflog says of an entry that made a commit; a fast-forward made none.
 _MADE = re.compile(
-    r"(commit|cherry-pick|am|revert|merge|rebase|pull)\b(?!.*Fast-forward)"
+    r"((?:commit|cherry-pick|am|revert)\b|(?:merge|rebase|pull)\b(?!.*Fast-forward))"
 )
+#: ... and the ones that alone are a trial of what other branches hold, not work.
+_TRIALS = frozenset({"merge", "pull"})
 #: ... and which command says so, where it is not the one of that name.
 _SAYS_COMMIT = re.compile(r"\bcommit\b|--continue\b|\bnpm\s+version\b|\bcz\s")
 _SAYS_REBASE = re.compile(r"\brebase\b|--continue\b")
@@ -2594,11 +2627,46 @@ def _moves(run: _Run, repo: Path) -> _Moves:
                     away = entries[k + 1][1]
                     carried = commit == away
         left.append((place, away, here, carried))
-    # merges alone are a trial of what branches hold
-    left = [one for one in left if {v for *_, v in one[2]} - {"merge", "pull"}]
+    left = [one for one in left if {v for *_, v in one[2]} - _TRIALS]
     found = _Moves(made, {c: frozenset(p) for c, p in places.items()}, left)
     run.memo[key] = found
     return found
+
+
+def _on_the_default(run: _Run, repo: Path, commit: str, names: Iterable[str]) -> bool:
+    """Is everything ``commit`` holds on the default branch in another form: merged into
+    it, the commit would change nothing (``git merge-tree``), or each of its commits is
+    there as a patch (``git cherry``: the branch has moved on since)? Or did a pull request
+    from one of ``names`` merge with this commit in it? Any doubt is ``False``, which keeps
+    the session."""
+
+    def ask(*args: str) -> str:
+        try:
+            return run.ask(args, cwd=repo)
+        except subprocess.TimeoutExpired:
+            raise
+        except Exception:  # noqa: BLE001 -- doubt keeps the session
+            return ""
+
+    defaults = run.defaults(repo)
+    refs = ask("for-each-ref", "--format=%(refname)", "refs/remotes").split()
+    for ref in refs:
+        if ref.rsplit("/", 1)[-1] not in defaults or ref.endswith("/HEAD"):
+            continue
+        tree = ask("rev-parse", f"{ref}^{{tree}}").split()
+        if tree and ask("merge-tree", "--write-tree", ref, commit).split()[:1] == tree:
+            return True
+        there = ask("cherry", ref, commit).splitlines()
+        if there and all(line.startswith("- ") for line in there):
+            return True
+    return any(
+        str(p.get("state", "")).upper() == "MERGED"
+        and (not p.get("baseRefName") or p["baseRefName"] in defaults)
+        and (head := str(p.get("headRefOid") or ""))
+        and commit in ask("rev-list", head, "--not", f"{commit}^@").split()
+        for name in names
+        for p in run.pulls(repo, name)
+    )
 
 
 def _says(command: Command, verb: str) -> bool:
@@ -2649,7 +2717,8 @@ def _unnamed_commits(
         )
 
     for branch in sorted(branches):
-        if any(its(*made) for made in moves.made.get(branch, ())) and (
+        made = [m for m in moves.made.get(branch, ()) if m[2] not in _TRIALS]
+        if any(its(*one) for one in made) and (
             run.standing(repo, f"refs/heads/{branch}", branch) is None
         ):
             yield f"commits it made on branch {branch} of {name} are not landed"
@@ -2666,6 +2735,7 @@ def _unnamed_commits(
             run.standing(repo, commit, "") is None
             and all(run.standing(repo, f"refs/heads/{b}", b) is None for b in holding)
             and all(run.standing(repo, commit, b) is None for b in work.branches_made)
+            and not _on_the_default(run, repo, commit, sorted(work.branches_made))
         ):
             yield (
                 f"commits it made on a detached HEAD in {place or name} are not landed"
