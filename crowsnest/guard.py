@@ -1945,6 +1945,7 @@ def plan(
             {
                 "session": {
                     "name": s.label,
+                    "public_name": s.public_label,
                     "pid": s.pid,
                     "session_id": s.session_id,
                     "status": s.status,
@@ -2299,6 +2300,25 @@ def resume_line(session: LiveSession, *, settings: tuple[str, str] | None = None
     )
 
 
+def public_line(session: LiveSession, line: str) -> str:
+    """``session``'s resume ``line`` for a push: without its ``-n`` when the name may be a
+    title made from the conversation (#768). The pasted line then leaves the name to Claude
+    Code: any other ``-n`` would rename the session for good, ledger and all.
+
+    >>> s = LiveSession(1, 'abcdef0123', 'Rotate the bank key', '/w/demo', '', '', '',
+    ...                 0, 0, False, '', '')
+    >>> public_line(s, "claude --remote-control -n 'Rotate the bank key' --resume abcdef0123")
+    'claude --remote-control --resume abcdef0123'
+    """
+    import shlex
+
+    if not session.name or session.name == session.public_label:
+        return line
+    # after the flag it follows: a folder of the line may hold the same words
+    flag = "--remote-control"
+    return line.replace(f"{flag} -n {shlex.quote(session.label)}", flag, 1)
+
+
 def _close_each(
     sessions: Sequence[LiveSession],
     *,
@@ -2373,7 +2393,11 @@ def _close_each(
         notify(
             notify_url(settings.notify),
             f"crowsnest {by} closed {len(done)} session(s)",
-            "\n".join(f"{c['name']}: {c['resume']}" for c in done),
+            "\n".join(
+                f"{s.public_label}: {public_line(s, c['resume'])}"
+                for s, c in zip(sessions, closed)
+                if c["result"] == "closed"
+            ),
         )
     if done and settings.recent_days:
         _record_recent(sessions, closed, days=settings.recent_days, store=recent_store)

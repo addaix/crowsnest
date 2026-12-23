@@ -335,8 +335,10 @@ def _waiting(state: Mapping, now: float, every_hours: float) -> float | None:
 
 
 def _names(found: Mapping, ids: list[str]) -> list[str]:
+    """The sessions as a push may name them (``LiveSession.public_label``)."""
     name = {
-        r["session"].get("session_id"): r["session"].get("name")
+        r["session"].get("session_id"): r["session"].get("public_name")
+        or r["session"].get("name")  # a plan of a caller's own, not `guard.plan`'s
         for r in found.get("plan") or ()
         if isinstance(r.get("session"), Mapping)
     }
