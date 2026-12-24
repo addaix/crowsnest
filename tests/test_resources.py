@@ -427,8 +427,53 @@ def test_a_bins_job_that_finished_in_the_future_is_overdue(tmp_path):
 
 
 def test_the_bins_job_is_read_when_the_items_cannot_be():
-    got = resources.bin_figure(bin_list=lambda: None, cleared=lambda: 0.0, now=36000.0)
-    assert got == {"cleared_hours": 10.0}
+    ran = {"finished": 0.0, "good": -3600.0}
+    got = resources.bin_figure(bin_list=lambda: None, cleared=lambda: ran, now=36000.0)
+    assert got == {"cleared_hours": 10.0, "good_hours": 11.0}
+
+
+def test_a_bin_that_can_no_longer_be_read_is_said_after_a_day(tmp_path):
+    c = Clock(tmp_path)
+    for n in range(40):
+        c.now += HOUR
+        c.got = _reading(bin={"cleared_hours": 0.5, "good_hours": 0.5})
+        if n > 4:
+            c.got["bin"] = None
+        c.tick(_settings())
+        assert len(c.pushes) == (1 if n >= 28 else 0), n  # a tick is 65 min
+    assert "cannot be read" in c.pushes[0][1]
+
+
+def test_a_machine_with_no_bin_is_never_alerted(tmp_path):
+    c = Clock(tmp_path)
+    for _ in range(60):
+        c.now += HOUR
+        c.got = {**_reading(), "bin": None}
+        c.tick(_settings())
+    assert c.pushes == []
+
+
+def test_a_failing_reading_does_not_repeat_the_alert(tmp_path):
+    c = Clock(tmp_path)
+    for n in range(96):
+        c.now += HOUR
+        c.got = _reading(bin={"cleared_hours": 30.0 + n})
+        if n % 2:
+            c.got["bin"] = None
+        c.tick(_settings())
+    assert len(c.pushes) == 1
+
+
+def test_a_bins_job_that_meets_errors_and_then_stops_is_said_twice(tmp_path):
+    c = Clock(tmp_path)
+    c.got = _reading(bin={"cleared_hours": 0.5, "good_hours": 30.0})
+    c.tick(_settings())
+    assert len(c.pushes) == 1 and "met errors" in c.pushes[0][1]
+    for n in range(30):
+        c.now += HOUR
+        c.got = _reading(bin={"cleared_hours": 0.5 + n, "good_hours": 30.0 + n})
+        c.tick(_settings())
+    assert len(c.pushes) == 2 and "last finished" in c.pushes[1][1]
 
 
 def test_the_bins_watch_can_be_turned_off(tmp_path):

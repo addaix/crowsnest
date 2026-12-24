@@ -92,7 +92,7 @@ PROPOSE_RETRY_HOURS = 1.0
 BIAS_UNKNOWN_HOURS = 1.0
 
 #: The figures, in the order a push and the page give them.
-FIGURES = ("load", "memory", "swap", "disk", "bin", "queues")
+FIGURES = ("load", "memory", "swap", "disk", "bin", "bin_errors", "queues")
 
 #: The crossed figures under which an outside memory hog is biased (#646).
 BIAS_ON = ("memory", "swap")
@@ -601,9 +601,9 @@ def dflt_bin_list() -> list[dict] | None:
     return got if isinstance(got, list) else None
 
 
-def dflt_bin_cleared() -> float | None:
-    """When the bin's own job (``agent-trash trim``) last finished with no error, in epoch
-    seconds; before its first good run, when it began. ``None`` where it has never run."""
+def dflt_bin_cleared() -> dict | None:
+    """What the bin's own job (``agent-trash trim``) says of its runs (:func:`bin_cleared`);
+    ``None`` where it has never run, or there is no bin tool."""
     exe = shutil.which("agent-trash")
     if not exe:
         return None
@@ -621,9 +621,10 @@ def dflt_bin_cleared() -> float | None:
     return bin_cleared(root) if done.returncode == 0 and root else None
 
 
-def bin_cleared(root: str | Path) -> float | None:
-    """:func:`dflt_bin_cleared` for the bin at ``root``: its ``trim-last.json``, else its
-    ``trim-since``.
+def bin_cleared(root: str | Path) -> dict | None:
+    """When the job of the bin at ``root`` last ran to its end (``finished``) and last did so
+    with no error (``good``), in epoch seconds: its ``trim-last.json``, else the time of its
+    first run (``trim-since``).
 
     >>> import tempfile
     >>> root = Path(tempfile.mkdtemp())
@@ -631,20 +632,21 @@ def bin_cleared(root: str | Path) -> float | None:
     True
     >>> _ = (root / 'trim-since').write_text('100.0')
     >>> bin_cleared(root)
-    100.0
-    >>> _ = (root / 'trim-last.json').write_text('{"finished": 200.0}')
+    {'finished': 100.0, 'good': 100.0}
+    >>> _ = (root / 'trim-last.json').write_text('{"finished": 200.0, "good": 150.0}')
     >>> bin_cleared(root)
-    200.0
+    {'finished': 200.0, 'good': 150.0}
     """
-    for name, read in (
-        ("trim-last.json", lambda text: json.loads(text)["finished"]),
-        ("trim-since", str),
-    ):
-        try:
-            return float(read((Path(root) / name).read_text()))
-        except (OSError, ValueError, TypeError, KeyError):
-            continue
-    return None
+    try:
+        last = json.loads((Path(root) / "trim-last.json").read_text())
+        return {name: float(last[name]) for name in ("finished", "good")}
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    try:
+        began = float((Path(root) / "trim-since").read_text())
+    except (OSError, ValueError):
+        return None
+    return {"finished": began, "good": began}
 
 
 def _epoch(stamp: str) -> float | None:
@@ -659,12 +661,13 @@ def _epoch(stamp: str) -> float | None:
 def bin_figure(
     *,
     bin_list: Callable[[], list[dict] | None] = dflt_bin_list,
-    cleared: Callable[[], float | None] = lambda: None,
+    cleared: Callable[[], Mapping | None] = lambda: None,
     keep_days: int = 7,
     now: float | None = None,
 ) -> dict | None:
     """The bin's items, size and oldest item, how much has been there ``keep_days``, and how
-    many hours ago its job last finished well (``cleared()``; ``None``: it never ran here).
+    many hours ago its job last finished, and last did with no error (``cleared()``, as
+    :func:`bin_cleared`; ``None``: it never ran here).
     When the items cannot be listed the job's figure is still given: it may be what is wrong.
 
     >>> day = 86400
@@ -678,7 +681,10 @@ def bin_figure(
     """
     items, at = bin_list(), cleared()
     now = time.time() if now is None else now
-    ago = {"cleared_hours": None if at is None else round((now - at) / 3600, 1)}
+    ago = {
+        name: None if at is None else round((now - at[key]) / 3600, 1)
+        for name, key in (("cleared_hours", "finished"), ("good_hours", "good"))
+    }
     if items is None:
         return None if at is None else ago
     size = older = 0
@@ -703,36 +709,43 @@ def bin_figure(
     }
 
 
-def _bin_overdue(state: dict, got: Mapping, settings: Any, *, now: float) -> None:
+def _bin_overdue(state: dict, got: dict, settings: Any, *, now: float) -> None:
     """Note in ``got``'s bin figure why and for how long the bin's job has been seen overdue:
-    :func:`crossed` says it once that has lasted long enough (``overdue_wait``).
+    :func:`crossed` says it once that has lasted ``overdue_wait`` hours.
 
-    Overdue: it last finished well over ``bin_stale_hours`` ago (or, after a clock change, in
-    the future), or it has never run and the bin holds something. Since when is kept in
-    ``state``, so a reading that fails in between does not begin the count again.
+    Overdue: it last finished over ``bin_stale_hours`` ago (or, after a clock change, in the
+    future), it has never run and the bin holds something, or a bin seen before can no longer
+    be read. ``state`` keeps since when, so a reading that fails in between neither begins the
+    count again nor clears the alert.
     """
     from crowsnest import pressure
 
-    bin_, limit = got.get("bin"), getattr(settings, "bin_stale_hours", 0)
+    limit = getattr(settings, "bin_stale_hours", 0)
     if limit <= 0:
-        state.pop("bin_overdue_since", None)
+        state.pop("bin_overdue", None)
         return
+    bin_, was = got.get("bin"), state.get("bin_overdue") or {}
     if not isinstance(bin_, dict) or bin_.get("error"):
-        return
-    hours, wait = pressure.number(bin_.get("cleared_hours")), BIN_GRACE_HOURS
-    if hours is None:
-        why = "has never finished here" if bin_.get("items") else ""
-        wait = limit  # a new bin's job has a day to run first
-    elif hours > limit:
-        why = f"last finished {hours:g} h ago (> {limit:g} h)"
+        if not state.get("bin_seen"):
+            return
+        bin_ = got["bin"] = dict(bin_ or {})
+        why, wait = was.get("why") or "cannot be read", was.get("wait") or limit
     else:
-        why = "last finished at a time still to come" if hours < -1 else ""
+        state["bin_seen"] = True
+        hours, wait = pressure.number(bin_.get("cleared_hours")), BIN_GRACE_HOURS
+        if hours is None:
+            why = "has never finished here" if bin_.get("items") else ""
+            wait = limit  # a new bin's job has a day to run first
+        elif hours > limit:
+            why = f"last finished {hours:g} h ago (> {limit:g} h)"
+        else:
+            why = "last finished at a time still to come" if hours < -1 else ""
     if not why:
-        state.pop("bin_overdue_since", None)
+        state.pop("bin_overdue", None)
         return
-    since = pressure.number(state.get("bin_overdue_since"))
+    since = pressure.number(was.get("since"))
     since = now if since is None or since > now else since
-    state["bin_overdue_since"] = since
+    state["bin_overdue"] = {"since": since, "why": why, "wait": wait}
     bin_.update(
         overdue=why, overdue_hours=round((now - since) / 3600, 2), overdue_wait=wait
     )
@@ -827,7 +840,7 @@ def reading(
     memory: Callable[[], Mapping] | None = None,
     disk: Callable[[], dict] = disk_figure,
     bin_list: Callable[[], list[dict] | None] = dflt_bin_list,
-    bin_cleared: Callable[[], float | None] = dflt_bin_cleared,
+    bin_cleared: Callable[[], Mapping | None] = dflt_bin_cleared,
     queue_list: Callable[[], list[dict]] | None = None,
     writes: Callable[[Sequence[int]], Mapping] | None = None,
     swap: Callable[[], int | None] | None = None,
@@ -959,6 +972,12 @@ def crossed(got: Mapping, settings: Any) -> dict[str, str]:
         said.append(f"the agents' bin holds {gb:g} GB (> {settings.bin_above_gb:g} GB)")
     if said:
         out["bin"] = "; ".join(said)
+    good, limit = pressure.number(bin_.get("good_hours")), settings.bin_stale_hours
+    if "overdue" not in bin_ and 0 < limit < (good or 0):
+        out["bin_errors"] = (
+            "the job that clears the agents' bin runs, but has met errors for "
+            f"{good:g} h: `agent-trash trim --yes` names them"
+        )
     stalled = stalled_queues(got.get("queues"))
     if getattr(settings, "watch_queues", True) and stalled:
         names = ", ".join(
