@@ -3709,7 +3709,7 @@ def after_comment(*, tell: bool = False, json: bool = False) -> str:
     return "\n".join(lines) or "no live session's ledger names an issue it waits on."
 
 
-def archivable(*evidence: str, json: bool = False):
+def archivable(*evidence: str, recorded: str = "", json: bool = False):
     """Say that this session can be archived: run it from inside the session (#303).
 
     Say it when every PR you opened is merged or held with a `Held:` line, nothing of
@@ -3720,8 +3720,13 @@ def archivable(*evidence: str, json: bool = False):
     your own keeps you, whatever you said. Being prompted again, or rewriting the state,
     withdraws the claim, and so does any input after it: another session's message, a
     queued prompt, a background job's notice.
+
+    EVIDENCE that says something is open, held or owed is refused. When what remains is
+    not yours to finish and already stands in an issue, or in a PR with its `Held:` line,
+    name it with `--recorded "owner/repo#N, <URL>"` and let EVIDENCE say what you did:
+    `crowsnest archivable "PR #12 merged, CI green" --recorded owner/repo#14`.
     """
-    doc = tools.archivable(" ".join(evidence))
+    doc = tools.archivable(" ".join(evidence), recorded=recorded)
     if json:
         return _json.dumps(doc, indent=2)
     released = "".join(
@@ -3729,7 +3734,14 @@ def archivable(*evidence: str, json: bool = False):
         + (f" (failed: {d['error']})" if d.get("error") else "")
         for d in doc.get("released") or ()
     )
-    return f"{doc['name']}: state: {doc['state']} (claim recorded {doc['at']})" + released
+    asks = (
+        f"\n  but your ledger still asks the person, which keeps you: {doc['asks']}"
+        "\n  once each is in an issue, write `open questions: none` and run this again"
+        if doc.get("asks")
+        else ""
+    )
+    said = f"{doc['name']}: state: {doc['state']} (claim recorded {doc['at']})"
+    return said + asks + released
 
 
 def _one(given: tuple, verb: str) -> str:
@@ -4235,20 +4247,27 @@ def rewatch(
     text: str = tools.DFLT_REWATCH_TEXT,
     home: str | None = None,
     max_nudges: int = tools.DFLT_MAX_NUDGES,
+    owner_minutes: float = tools.DFLT_OWNER_MINUTES,
 ) -> str:
     """Wake the lookout NAME when no `crowsnest watch` runs under it (#177).
 
-    The gap doubles from `--min-minutes` (cap 12 h); after `--max-nudges` unanswered, the
-    owner is told once through `[guard] notify` and nobody is woken again until the watch
-    state changes. A lookout can end the nudges with `rewatch-decline` (#629).
+    A watch that stays off is said once. With a higher `--max-nudges` the gap doubles from
+    `--min-minutes` (cap 12 h). When none is answered, the owner is told once through
+    `[guard] notify`, `--owner-minutes` after the first at the earliest, and nobody is woken
+    again until the watch state changes. A lookout can end the nudges with `rewatch-decline`
+    (#629).
 
     For a watchdog, beside `revive`. Without a watcher an `ask`, `tell` or `start` intent
-    waits unread. A live, idle lookout with none is sent `--text` through its inbox, at most
-    once per `--min-minutes`; a busy one is left alone and asked again next tick. Prints one
+    waits unread. A live, idle lookout with none is sent `--text` through its inbox; a busy one is left alone and asked again next tick. Prints one
     line: the action and why.
     """
     r = tools.rewatch(
-        name, min_minutes=min_minutes, text=text, home=home, max_nudges=max_nudges
+        name,
+        min_minutes=min_minutes,
+        text=text,
+        home=home,
+        max_nudges=max_nudges,
+        owner_minutes=owner_minutes,
     )
     extra = f": {r['reason']}" if r.get("reason") else ""
     return f"{r['name']}: {r['action']}{extra}"
