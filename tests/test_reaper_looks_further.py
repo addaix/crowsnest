@@ -603,3 +603,179 @@ def test_many_notices_that_never_close_are_read_in_a_moment():
     began = time.process_time()
     assert ended_tasks(record) == []
     assert time.process_time() - began < 2
+
+
+# --------------------------------------------------------------------------------------
+# Where a commit was made: a `cd` that failed, a worktree moved since (#803)
+
+NO_SUCH = {
+    "zsh": "(eval):cd:1: no such file or directory: dosc",
+    "bash": "bash: line 1: cd: dosc: No such file or directory",
+}
+
+
+@pytest.mark.parametrize("said", NO_SUCH.values(), ids=NO_SUCH)
+@pytest.mark.parametrize(
+    "command",
+    [
+        'cd dosc && ls\ngit switch -c "$B"\ngit commit -am x',
+        'cd dosc; git switch -c "$B"; git commit -am x',
+        'cd docs && ls\ncd ../dosc\ngit switch -c "$B" && git commit -am x',
+    ],
+)
+def test_a_commit_after_a_cd_that_failed(repo, told, command, said):  # noqa: F811
+    _git("switch", "-qc", "feat-computed", cwd=repo)
+    _commit(repo, "a = 2\n")
+    _git("switch", "-q", "main", cwd=repo)
+    told.sh(command, took=TOOK, result=said)
+    assert "feat-computed" in told.why()
+
+
+def test_a_cd_that_worked_made_no_commit_where_it_started(repo, told):  # noqa: F811
+    _git("switch", "-qc", "feat-theirs", cwd=repo)
+    _commit(repo, "a = 2\n")
+    _git("switch", "-q", "main", cwd=repo)
+    # the folder is gone since, and nothing says the `cd` failed
+    told.sh("cd .claude/worktrees/mine && ls\ngit commit -am x", took=TOOK)
+    assert told.why() is None
+
+
+@pytest.mark.parametrize("name", ["fix-7", "a fix"])
+@pytest.mark.parametrize(
+    "how", ["cd '{}' && git commit -am x", "cd '{}/docs' && git commit -am x"]
+)
+def test_commits_in_a_worktree_moved_since(repo, told, tmp_path, how, name):  # noqa: F811
+    made, now = tmp_path / name, tmp_path / "elsewhere"
+    _git("worktree", "add", "-q", "-b", "feat-computed", str(made), cwd=repo)
+    _commit(made, "a = 2\n")
+    _git("worktree", "move", str(made), str(now), cwd=repo)
+    if " " in name:  # a folder read whole only from the session's own `cwd`
+        told.cwd = made
+        told.sh("git commit -am x", took=TOOK)
+        told.cwd = repo
+        told.sh("git status", at=2 * TOOK)
+    else:
+        told.sh(how.format(made), took=TOOK)
+    assert "feat-computed" in told.why()
+
+
+def test_another_sessions_worktree_moved_since_keeps_nothing(
+    repo,  # noqa: F811
+    told,  # noqa: F811
+    tmp_path,
+):
+    made, now = tmp_path / "theirs", tmp_path / "elsewhere"
+    _git("worktree", "add", "-q", "-b", "feat-theirs", str(made), cwd=repo)
+    _commit(made, "a = 2\n")
+    _git("worktree", "move", str(made), str(now), cwd=repo)
+    told.sh(f"cd {tmp_path / 'mine'} && git commit -am x", took=TOOK)
+    assert told.why() is None
+
+
+# --------------------------------------------------------------------------------------
+# What is not the session's: the checkout it started in, a line it took out again (#781)
+
+
+@pytest.mark.parametrize(
+    "where, command",
+    [
+        ("../wt", "cd {} && git add -A && git commit -m 'fix a.py'"),
+        ("../wt", "cd {}\ngit commit -am x"),
+        ("../wt", "git -C {} commit -am x"),
+        (".claude/worktrees/wt", "cd {} && git commit -am x"),
+        ("{repo}/.claude/worktrees/wt", "cd {} && git commit -am x"),
+    ],
+)
+def test_a_commit_made_elsewhere_is_none_where_it_started(repo, told, where, command):  # noqa: F811
+    where = where.format(repo=repo)
+    (repo / ".git" / "info" / "exclude").write_text(".claude\n")
+    _git("worktree", "add", "-q", "-b", "mine", str(repo / where), cwd=repo)
+    # the shared checkout is left on another session's branch, not landed
+    _git("switch", "-qc", "feat-theirs", cwd=repo)
+    _commit(repo, "a = 2\n")
+    told.sh(command.format(where), at=9 * TOOK)
+    assert told.why() is None
+    _commit(repo / where, "a = 3\n")
+    assert "(mine) is not landed" in told.why()
+
+
+@pytest.mark.parametrize(
+    "command, result",
+    [
+        ("git commit -am x", "ok"),
+        ("git add -A && cd docs && git commit -am x", "ok"),
+        ("pushd ../wt && git commit -am x", "ok"),
+        ("cd ../wt && ls\ngit commit -am x", NO_SUCH["zsh"]),
+        ('cd ../wt && cd "$BACK" && git commit -am x', "ok"),
+        ("cd ../wt && git -C {} commit -am x", "ok"),
+        ("cd ../wt && git --git-dir={}/.git commit -am x", "ok"),
+        ("cd ../wt && git commit -am x; cd ../work && git commit -am y", "ok"),
+    ],
+)
+def test_a_commit_it_may_have_made_where_it_started(repo, told, command, result):  # noqa: F811
+    _git("worktree", "add", "-q", "-b", "mine", str(repo.parent / "wt"), cwd=repo)
+    _git("switch", "-qc", "feat-computed", cwd=repo)
+    _commit(repo, "a = 2\n")
+    told.sh(command.format(repo), at=9 * TOOK, result=result)
+    assert "feat-computed" in told.why()
+
+
+def _edit(told, path, old, new, *, at, failed=False):  # noqa: F811
+    told.call("Edit", file_path=str(path), old_string=old, new_string=new, at=at)
+    if failed:
+        told.records[-1]["message"]["content"][0]["is_error"] = True
+
+
+def _others_line(repo, landed):  # noqa: F811
+    """``a.py`` as it landed, with a line of another session's on top of it."""
+    if landed != "a = 1\n":
+        _commit(repo, landed)
+        _git("push", "-q", "origin", "main", cwd=repo)
+    (repo / "a.py").write_text(landed + "theirs = 9\n")
+
+
+@pytest.mark.parametrize("anew", ["a = 1", "a = 1\nkept = 3"])
+def test_a_line_it_took_out_again_is_not_waited_for(repo, told, anew):  # noqa: F811
+    _others_line(repo, anew + "\n")
+    _edit(told, repo / "a.py", "a = 1", "a = 1\ntried = 2", at=-60)
+    _edit(told, repo / "a.py", "a = 1\ntried = 2", anew, at=-50)
+    assert told.why() is None
+
+
+def test_a_line_changed_twice_is_waited_for_as_it_ended(repo, told):  # noqa: F811
+    _others_line(repo, "a = 1\nmine = 3\n")
+    _edit(told, repo / "a.py", "a = 1", "a = 1\nmine = 2", at=-60)
+    _edit(told, repo / "a.py", "mine = 2", "mine = 3", at=-50)
+    assert told.why() is None
+    _edit(told, repo / "a.py", "mine = 3", "mine = 4", at=-40)  # and this never landed
+    assert "a.py" in told.why()
+
+
+@pytest.mark.parametrize(
+    "edits",
+    [
+        # it put the line in twice, and took it out once
+        [("a = 1", "a = 1\nx = 2"), ("a = 1", "x = 2\na = 1"), ("a = 1\nx = 2", "a = 1")],
+        # it came back
+        [("a = 1", "a = 1\nx = 2"), ("a = 1\nx = 2", "a = 1"), ("a = 1", "a = 1\nx = 2")],
+        # it took out a line that is not its own, which another line went with
+        [("a = 1", "a = 1\nx = 2"), ("a = 1\nx = 2\nb = 1", "a = 1")],
+        # it only changed the order
+        [("a = 1", "a = 1\nx = 2"), ("a = 1\nx = 2", "x = 2\na = 1")],
+    ],
+)
+def test_a_line_that_may_still_be_there_is_waited_for(repo, told, edits):  # noqa: F811
+    # `x = 2` is there, rewritten by a formatter: neither landed nor among the changes
+    _others_line(repo, "a = 1\n")
+    (repo / "a.py").write_text("a = 1\nx = int(2)\n")
+    for i, (old, new) in enumerate(edits):
+        _edit(told, repo / "a.py", old, new, at=i - 60)
+    assert "a.py" in told.why()
+
+
+def test_an_edit_that_failed_took_nothing_out(repo, told):  # noqa: F811
+    _others_line(repo, "a = 1\n")
+    (repo / "a.py").write_text("a = 1\nx = int(2)\n")
+    _edit(told, repo / "a.py", "a = 1", "a = 1\nx = 2", at=-60)
+    _edit(told, repo / "a.py", "a = 1\nx = 2", "a = 1", at=-50, failed=True)
+    assert "a.py" in told.why()
