@@ -1296,7 +1296,33 @@ def _not_done(
         return "its ledger's all-clear is older than its last prompt"
     if not_before and said < not_before:
         return "its ledger's all-clear is older than the command it is running"
-    return None
+    return _last_message_asks(session)
+
+
+def _ledger_asks(session: LiveSession, *, ledger_dir: str | Path) -> str | None:
+    """What the session's ledger, read whole, still asks its owner, or ``None``: the
+    reading ``crowsnest archivable`` answers ``asks`` by."""
+    from crowsnest.ledger import read_ledger
+    from crowsnest.triage import from_ledger
+
+    verdict = from_ledger({}, read_ledger(session.label, ledger_dir=ledger_dir))
+    if verdict is None or verdict.group != "needs_you":
+        return None
+    return f"its ledger asks the owner: {verdict.reason}"
+
+
+def _last_message_asks(session: LiveSession) -> str | None:
+    """What the session's last message asks its owner, or ``None``. A session says it is
+    done and then ends its turn, so an ask there is newer than its all-clear."""
+    from crowsnest.activity import read_activity
+    from crowsnest.triage import _one_line, asks_in
+
+    asks = asks_in(
+        read_activity(
+            session.transcript, session_id=session.session_id, cache=_tail_cache()
+        ).last_assistant_text
+    )
+    return f"its last message asks the owner: {_one_line(asks[0])}" if asks else None
 
 
 #: The triage source of a verdict read off the ledger's ``state`` field: the only one
@@ -3165,7 +3191,9 @@ def check_claimed(session: LiveSession, ctx: ReapContext) -> str | None:
     takes a finished one's name inherits nothing. It is withdrawn when the session is
     given input after it (:func:`_since_claim`), when its ledger -- the one named after
     its current label -- no longer reads what it claimed, or when a background job it
-    started has not reported. A last prompt out of view keeps it.
+    started has not reported. A last prompt out of view keeps it. So does an ask: a
+    session that said it is done and still asks its owner something, in its ledger or in
+    its last message, waits for the answer.
     """
     from crowsnest.activity import read_activity
     from crowsnest.ledger import ledger_path, read_ledger
@@ -3191,6 +3219,9 @@ def check_claimed(session: LiveSession, ctx: ReapContext) -> str | None:
         return "its last prompt is out of view, so its claim may predate it"
     if not said or said < asked:
         return "it was prompted after it said it can be archived"
+    asks = _ledger_asks(session, ledger_dir=ledger.parent) or _last_message_asks(session)
+    if asks:
+        return asks
     store = ctx.derived
     if store is None:
         return _since_claim(
