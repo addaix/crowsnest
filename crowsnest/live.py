@@ -53,7 +53,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from functools import lru_cache
-from itertools import pairwise
+from itertools import islice, pairwise
 
 from openloops.dashboard import Sanitizer as _Sanitizer
 
@@ -755,17 +755,25 @@ def squeezed_note(text: str) -> str:
     return ""
 
 
-#: A heading's marks and the words after them.
-_HEADING = re.compile(r"(?:^|(?<=\s))#{1,6}\s+(\S+)[ \t]+(\S+)(?:[ \t]+(\S+))?")
+#: A heading's marks, and how many words after them may name a secret and hold it.
+_HEADING = re.compile(r"(?:^|(?<=\s))#{1,6}\s")
+_HEADING_WORDS = 10
 
 
 def _squeezed_heading(text: str) -> str:
     """The note of a secret that stood under a heading that names it, else ``""``."""
     for found in _HEADING.finditer(text) if "#" in text else ():
-        one, two, three = found.groups("")
-        for label, value in ((one, two), (f"{one} {two}", three)):
-            if _is_opaque(value) and _is_a_label(label):
-                return _note(f"{label}: {value}")
+        label: list[str] = []
+        near = text[found.end() : found.end() + 400]
+        for said in near.split(None, _HEADING_WORDS)[:_HEADING_WORDS]:
+            word = _unmarked(said).strip("-+>#:")
+            if not _is_opaque(word):
+                label += [word] if word else []
+                continue
+            named = " ".join(label)
+            if named and _is_a_label(named) and (note := _note(f"{named}: {word}")):
+                return note
+            break
     return ""
 
 
@@ -773,18 +781,37 @@ def _squeezed_heading(text: str) -> str:
 _SQUEEZED_RULE = re.compile(r"\|?(?:\s*:?-{2,}:?\s*\|)+(?:\s*:?-{2,}:?(?=\s|$))?")
 
 
-#: The same with one dash a column: read only where there is no other.
-_SQUEEZED_SHORT_RULE = re.compile(r"\|(?:\s*:?-:?\s*\|)+")
+#: The same with one dash a column, with bars at its ends or none: a row of a table may
+#: read so too, so it is looked for by itself, after the others.
+_SQUEEZED_SHORT_RULE = re.compile(
+    r"\|(?:\s*:?-:?\s*\|)+|(?<=\s):?-:?(?:\s*\|\s*:?-:?)+(?=\s)"
+)
 
 
 def _squeezed_table(text: str) -> str:
     """The note of a secret in a table that was squeezed onto one line, else ``""``: each
     cell is read after its column's head, and after the cell before it. Where the rows
     cannot be told apart any more (no bar at their ends), after every column's head."""
+    if "|" not in text:
+        return ""
     text = " ".join(text.split())
-    rules = list(_SQUEEZED_RULE.finditer(text)) if "|" in text and "--" in text else []
-    if not rules and "|" in text and (first := _SQUEEZED_SHORT_RULE.search(text)):
-        rules = [first]
+    rules = list(_SQUEEZED_RULE.finditer(text)) if "--" in text else []
+    if note := _table_note(text, rules):
+        return note
+    short = list(islice(_SQUEEZED_SHORT_RULE.finditer(text), _MOST_SHORT_RULES))
+    if not short:
+        return ""
+    # the first of each table: one alone, then with the rules that are told for sure
+    both = sorted([*rules, *short], key=lambda rule: rule.start())
+    return _table_note(text, short[:1]) or _table_note(text, both)
+
+
+#: How many rows of single dashes are read as the rule under a table's header.
+_MOST_SHORT_RULES = 40
+
+
+def _table_note(text: str, rules: list[re.Match]) -> str:
+    """:func:`_squeezed_table`, the rules under its tables' headers told."""
     for at, rule in enumerate(rules):
         above = text[rules[at - 1].end() if at else 0 : rule.start()].rstrip(" |")
         end = rules[at + 1].start() if at + 1 < len(rules) else len(text)
@@ -837,7 +864,7 @@ def shown_line(value, *, limit: int | None = None) -> str:
     >>> shown_line("one\\n  two"), shown_line(None)
     ('one two', '')
     """
-    text = "" if value is None else str(value)
+    text = withhold_blocks(value)
     if limit is not None:
         text = _first_of(text, limit + _READ_ON)
     one = " ".join(withhold_lines(text).split())
@@ -846,10 +873,12 @@ def shown_line(value, *, limit: int | None = None) -> str:
     if limit is None or len(one) <= limit:
         return publishable(one)
     cut = cut_short(one, limit)
-    shown = publishable(
-        cut
-    )  # without the word the cut fell in, unless that is most of it
-    return shown if len(shown) > limit // 2 else _html.unescape(_Sanitizer().text(cut))
+    # without the word the cut fell in, unless that is most of it and no secret
+    shown = publishable(cut)
+    last = cut.rsplit(None, 1)[-1]
+    if len(shown) > limit // 2 or not ("://" in last or last.rstrip("\u2026").isalpha()):
+        return shown
+    return _html.unescape(_Sanitizer().text(cut))
 
 
 #: How far past what a line shows of a text the text is judged.
@@ -857,11 +886,20 @@ _READ_ON = 2000
 
 
 def _first_of(text: str, wanted: int) -> str:
-    """The beginning of ``text``, at least ``wanted`` characters once it is squeezed."""
+    """The beginning of ``text``, at least ``wanted`` characters once it is squeezed: up to
+    the end of a word that is no secret's first part, then an ellipsis for the rest."""
     read = wanted
     while read < len(text) and len(" ".join(text[:read].split())) < wanted:
         read *= 2
-    return text[:read]
+    if read >= len(text):
+        return text
+    # a word is read to its end, for what gives it away may stand there
+    word = _REST_OF_A_WORD.match(text, read)
+    return uncut(text[: word.end()].rstrip() + "\u2026")
+
+
+#: The rest of a word, as far as one is read.
+_REST_OF_A_WORD = re.compile(r"\S{0,20000}")
 
 
 #: How far past a clip a text is read for a secret that the clip would cut.
@@ -942,10 +980,6 @@ def _clip(text: str, limit: int) -> str:
     return cut.rstrip() + "…"
 
 
-#: What an earlier clip leaves at the end of a text: the word it cut, then its ellipsis.
-_CUT_WORD = re.compile(r"\S*…\s*$")
-
-
 def uncut(text) -> str:
     """``text`` without its last word, when an earlier clip may have cut that word.
 
@@ -960,11 +994,12 @@ def uncut(text) -> str:
     ('Bash: use …', 'Read: notes.md')
     """
     text = str(text or "")
-    if not text.rstrip().endswith("…"):
+    said = text.rstrip()
+    if not said.endswith("…"):
         return text
-    cut = _CUT_WORD.search(text)
-    at = cut.start() if cut[0].strip() == "…" else before_a_cut(text, cut.start())
-    return text[:at] + "…"
+    word = said.rsplit(None, 1)[-1]
+    at = len(said) - len(word)
+    return text[: at if word == "…" else before_a_cut(text, at)] + "…"
 
 
 def live_row(row: Mapping, *, text_limit: int = LIVE_TEXT_LIMIT) -> dict:

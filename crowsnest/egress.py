@@ -30,17 +30,31 @@ from openloops.dashboard import Sanitizer as _Sanitizer
 #: Half of a character that UTF-16 writes in two.
 _HALF_PAIR = re.compile("[\ud800-\udfff]")
 
-#: A word and the ellipsis a clip left on it. ``\S`` takes a whole credential or path, so
-#: the secret goes with its cut end; ``…`` is the one character every clip appends.
-_CUT_WORD = re.compile(r"\S*…")
+#: A word goes whole with its cut end: a credential or a path has no space in it.
+_WORD = re.compile(r"\S+")
 
-
-#: A word that may be a part of a secret: it mixes letters and digits, or is very long. A
-#: link and a file's name are words.
+#: A word that may be a part of a secret: it mixes letters and digits, goes back and forth
+#: between small letters and capitals, or is very long.
 _PART = re.compile(
-    r"(?=\S{6,}\Z)(?=\S*[0-9])(?=\S*[A-Za-z])(?!\S*://)(?!\S*\.\w{1,5}\Z)\S+"
-    r"|[\w+/=.-]{16,}(?<!\.[a-z]{2})(?<!\.[a-z]{3})"
+    r"(?=\S{6,}\Z)(?=\S*[0-9])(?=\S*[A-Za-z])\S+"
+    r"|(?=\S{6,}\Z)(?:\S*?[a-z][A-Z]){2}\S*"
+    r"|[\w+/=.-]{16,}"
 )
+
+#: A word like that which is none: a link, a file, an issue of a repository, a version, a
+#: date, and small letters in short words, the last maybe a number (``issue-1234``).
+_NO_PART = re.compile(
+    r"\S*://\S*|\S{0,60}\.[a-z]{1,5}\d?|[\w.-]+/[\w.-]+#\d{1,6}|v?\d{1,5}(?:\.\d{1,5})+"
+    r"|\d{4}-\d\d-\d\d(?:T[\d:.]+Z?)?|(?:[a-z]{1,15}[-_/.])*(?:[a-z]{1,15}|\d{1,6})"
+)
+
+#: What stands beside a part, or between two of them, and is of neither: a quote's mark, a
+#: bullet, a table's bar, a string's quotes and its plus sign.
+_BESIDE = "`'\"*>|#\\,;()[]"
+_BETWEEN = re.compile(r"[-+=:~_.\u2022%]{0,3}|\d{1,3}[.):]?")
+
+#: The most marks between two parts.
+_MOST_BETWEEN = 4
 
 #: How many parts of one secret are looked for before a cut.
 _MOST_PARTS = 8
@@ -56,12 +70,23 @@ def before_a_cut(text: str, at: int) -> int:
     >>> before_a_cut("merge the first on…", 16)
     16
     """
-    for _ in range(_MOST_PARTS):
-        above = text[max(0, at - 2000) : at].rstrip()
-        word = re.search(r"\S+\Z", above)
-        if not word or not _PART.fullmatch(word[0]):
+    cut = text[at : at + 40].split("\u2026")[0].strip(_BESIDE)
+    if len(cut) >= 8 and _NO_PART.fullmatch(cut):
+        return at  # the word that was cut is no secret's
+    here, parts, between = at, 0, 0
+    while parts < _MOST_PARTS and between <= _MOST_BETWEEN:
+        above = text[max(0, here - 2000) : here].rstrip()
+        if not above or above[-1] == "\u2026":
             break
-        at -= len(text[max(0, at - 2000) : at]) - word.start()
+        word = above.rsplit(None, 1)[-1]
+        here -= len(text[max(0, here - 2000) : here]) - (len(above) - len(word))
+        bare = word.strip(_BESIDE)
+        if _BETWEEN.fullmatch(bare):
+            between += 1
+        elif _PART.fullmatch(bare) and not _NO_PART.fullmatch(bare):
+            at, parts, between = here, parts + 1, 0
+        else:
+            break
     return at
 
 
@@ -87,12 +112,14 @@ def drop_cut_words(text: Any) -> str:
     if "…" not in text:
         return text
     out, done = [], 0
-    for cut in _CUT_WORD.finditer(text):
-        start = cut.start()
-        if len(cut[0]) > 1:  # an ellipsis by itself ends no word
+    for word in _WORD.finditer(text):
+        if "\u2026" not in word[0]:
+            continue
+        start = word.start()
+        if word[0][0] != "\u2026":  # an ellipsis by itself ends no word
             start = max(done, before_a_cut(text, start))
         out.append(text[done:start])
-        done = cut.end() - 1
+        done = word.start() + word[0].rindex("\u2026")
     return "".join(out) + text[done:]
 
 

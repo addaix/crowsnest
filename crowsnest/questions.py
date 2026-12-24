@@ -98,7 +98,9 @@ def reply_as_kept(reply: Any) -> str:
     from crowsnest.live import uncut
 
     text = str(reply or "")
-    return uncut(text + "…") if len(text) in (TURN_REPLY_KEPT, MAX_KEPT) else text
+    if len(text) not in (TURN_REPLY_KEPT, MAX_KEPT):
+        return text
+    return uncut(text.rstrip() + "…")
 
 
 #: How long after a question an answer given elsewhere still pairs with it.

@@ -586,3 +586,91 @@ def test_the_cut_end_of_a_long_reply_is_not_shown_to_a_model():
         cut = text[: TURN_REPLY_KEPT - shown - 1] + " " + TOKEN[:shown]
         assert len(cut) == TURN_REPLY_KEPT
         assert TOKEN[:5] not in halves.brief_of(cut)["reply"]
+
+
+BESIDE = ["{}", "> {}", "- {}", "| {}", '"{}" +', "{} \\", "`{}`", "# {}"]
+
+
+@pytest.mark.parametrize("wrap", BESIDE)
+@pytest.mark.parametrize("parts", [2, 3])
+def test_a_clip_shows_no_part_whatever_stands_between_the_parts(wrap, parts):
+    rng, chars = random.Random(7), string.ascii_letters
+    token = "gh" + "p_" + "".join(rng.choice(chars) for _ in range(36))
+    token = token[:9] + "7" + token[10:]
+    size = -(-len(token) // parts)
+    cut = [token[i : i + size] for i in range(0, len(token), size)]
+    text = "Use this one now:\n" + "\n".join(wrap.format(x) for x in cut)
+    from crowsnest.report import _Sanitizer
+
+    first = text.index(cut[1])
+    for at in range(first + 1, len(text)):
+        line = " ".join(text[:at].split()) + "\u2026"
+        for shown in (_Sanitizer().text(line), publishable_line(line)):
+            assert cut[0] not in shown, (at, shown)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Merge acme/app#851 th\u2026",
+        "issue-1234 issue-1235 issue-1236 and\u2026",
+        "Bump to v0.0.484 no\u2026",
+        "it ends 2026-12-24T10:00 so\u2026",
+        "read open_questions_and_answers la\u2026",
+        "in tests/test_a1.py th\u2026",
+        "see build a1b2c3d4e5 yesterday\u2026",
+    ],
+)
+def test_only_the_cut_word_goes_from_ordinary_text(text):
+    from crowsnest.egress import drop_cut_words
+
+    assert drop_cut_words(text) == text.rpartition(" ")[0] + " \u2026"
+
+
+def test_a_long_key_before_a_token_and_words_after_a_long_key():
+    """What is read of a text ends at a word, and says that there is more."""
+    from crowsnest.live import shown_line
+
+    body = "\n".join(["Ab3" * 21] * 33)
+    key = "-----BEGIN " + f"PRIVATE KEY-----\n{body}\n-----END " + "PRIVATE KEY-----"
+    for lead in range(0, 400, 7):
+        text = f"Here:\n{key}\n" + ("word " * 90)[:lead] + f"\nuse {TOKEN} for it"
+        assert TOKEN[:12] not in shown_line(text, limit=240), lead
+    assert shown_line(f"{key}\nshall we?", limit=240).endswith("shall we?")
+    words = "one two three. " * 400
+    assert shown_line(f"{key} {words}", limit=240).endswith("\u2026")
+
+
+def test_a_web_token_longer_than_what_is_read():
+    from crowsnest.live import shown_line
+
+    token = web_token(random.Random(3), 30, 2600, 43)
+    for limit in (80, 240):
+        assert token[:20] not in shown_line("use " + token, limit=limit)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        f"## {LABEL[:-1]} `{PASSWORD}`",
+        f"## **{LABEL[:-1]}** {PASSWORD}",
+        f"## {LABEL[:-1]} - {PASSWORD}",
+        f"## The new {LABEL[:-1]} ``` {PASSWORD} ```",
+        f"# the token ab12cd ## {LABEL[:-1]} {PASSWORD}",
+        f"| a | b | |---|---| | 1 | 2 | | who | {LABEL[:-1]} | | - | - | | x | {PASSWORD} |",
+        f"who | {LABEL[:-1]} - | - ana | {PASSWORD}",
+    ],
+)
+def test_a_heading_or_a_table_on_one_line(said):
+    assert PASSWORD not in publishable_line("Look: " + said)
+
+
+@pytest.mark.parametrize("unit", ["a1b2c3d4e5f6\u2026 ", "a\u2026 ", "# token ab12cd "])
+def test_many_cut_words_are_read_in_a_moment(unit):
+    import time
+
+    text = unit * (30_000 // len(unit))
+    began = time.process_time()
+    publishable_line(text)
+    publishable_lines(text, 6000)
+    assert time.process_time() - began < 12

@@ -161,3 +161,37 @@ def test_a_failing_gates_words_show_no_secret(secret, lead):
 def test_the_forges_words_show_no_secret():
     assert TOKEN[:9] not in lander._quotable(f"remote: {TOKEN} is not allowed")
     assert lander._quotable("Not mergeable (HTTP 405)") == "Not mergeable (HTTP 405)"
+
+
+KEY_BODY = "Ab3dEf6h" * 8
+
+
+@pytest.mark.parametrize(
+    "tail, secret",
+    [
+        (f"Error: bad token {TOKEN[:20]}\n{TOKEN[20:]}", TOKEN[20:]),
+        ("Error: the pass" + f"word:\n{ODD}", ODD),
+        ("| who | pass" + f"word |\n|---|---|\n| ana | {ODD} |", ODD),
+        (f"Error: key {TOKEN[:15]}\\u001b[0m{TOKEN[15:]}", TOKEN[15:]),
+        (f"Error: key {TOKEN[:15]}\x1b(B{TOKEN[15:]}", TOKEN[15:]),
+        (f"FAIL {KEY_BODY}\n{KEY_BODY}\n-----END " + "PRIVATE KEY-----\nend", KEY_BODY),
+    ],
+)
+def test_a_log_is_judged_whole_before_a_line_of_it_is_quoted(tail, secret):
+    outcome = SimpleNamespace(
+        ok=False,
+        failing_tests=(),
+        failing_files=(),
+        stdout_tail=tail,
+    )
+    row = SimpleNamespace(subset=("#1",), validation=outcome)
+    log = SimpleNamespace(rows=[row])
+    assert secret not in lander._failure_of(SimpleNamespace(log=log), ("#1",))
+
+
+def test_a_forge_message_that_is_cut_loses_the_cut_word():
+    said = "remote: " + "x " * 190 + TOKEN
+    with pytest.raises(lander.LanderError) as failed:
+        lander._run(["sh"], input=f"echo '{said}' >&2; exit 1")
+    shown = lander._quotable(str(failed.value))
+    assert "x x" in shown and TOKEN[:9] not in shown

@@ -337,7 +337,8 @@ def _run(argv: Sequence[str], *, cwd: str | None = None, input: str | None = Non
     if done.returncode:
         said = (done.stderr or done.stdout).strip()
         kind = Unanswered if _unanswered(argv, said) else LanderError
-        raise kind(f"{' '.join(argv[:4])} failed: {said[:400]}")
+        said = said if len(said) <= 400 else said[:399] + "…"
+        raise kind(f"{' '.join(argv[:4])} failed: {said}")
     return done.stdout
 
 
@@ -2081,9 +2082,18 @@ def _quotable(text: str) -> str:
     >>> _quotable("FAILED tests/test_a.py - open /srv/ana/work/a.js")
     'FAILED tests/test_a.py - open …/a.js'
     """
+    from crowsnest.egress import drop_cut_words
     from crowsnest.live import publishable_line
 
-    return without_folders(publishable_line(text))
+    # first the colours, which may stand in the middle of a word
+    plain = drop_cut_words(_TERMINAL_CODE.sub("", str(text)))
+    return without_folders(publishable_line(plain))
+
+
+#: The end of a private key whose beginning a log's tail left out.
+_KEY_ENDS = re.compile(
+    r"\A(?:(?!-{4,5} ?BEGIN ).)*?-{4,5} ?END [^-\n]{0,80}KEY[^-\n]{0,40}-{4,5}", re.DOTALL
+)
 
 
 #: What :func:`without_folders` looks at: the URLs, ``git@`` addresses, web routes and
@@ -2151,8 +2161,10 @@ def failure_line(tail: str) -> str:
     >>> failure_line('ok\nError: boom\nnpm warn deprecated y')
     'Error: boom'
     """
-    from crowsnest.live import cut_short
+    from crowsnest.live import cut_short, withhold_lines
 
+    # judged while its lines are together: what gives a secret away may stand on another
+    tail = withhold_lines(_KEY_ENDS.sub("", _TERMINAL_CODE.sub("", tail)))
     lines = [x.strip() for x in tail.splitlines() if x.strip()]
     for line in lines:
         if line.split()[0] in {"FAIL", "FAILED", "×", "✗"}:
