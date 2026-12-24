@@ -3,12 +3,13 @@ readings, never seconds."""
 
 from __future__ import annotations
 
-import builtins
-import io
+import contextlib
+import functools
 import json
 import os
 import random
 import subprocess
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -123,6 +124,32 @@ def _claims(tmp_path, *sessions):
     return out
 
 
+_watching: list[Counter] = []  # an audit hook stays for good: it counts for whoever asks
+
+
+def _audit(event, args):
+    if _watching and event == "open" and str(args[0]).endswith(".jsonl"):
+        path = Path(str(args[0]))
+        if "projects" in path.parts:
+            _watching[-1][path.name] += 1
+
+
+@functools.cache
+def _hook():
+    sys.addaudithook(_audit)
+
+
+@contextlib.contextmanager
+def _opened():
+    """Every transcript opened while the block runs, in any thread and by any call."""
+    _hook()
+    _watching.append(Counter())
+    try:
+        yield _watching[-1]
+    finally:
+        _watching.pop()
+
+
 @pytest.fixture
 def git_calls(monkeypatch):
     """Every ``git`` the guard runs: ``(first word, folder)``."""
@@ -186,16 +213,7 @@ def test_what_is_read_depends_on_the_live_sessions_not_on_the_history(
         monkeypatch.setattr(guard, "archive_context", lambda **k: ctx)
         monkeypatch.setattr(guard, "_context", lambda **k: ctx)
         monkeypatch.setattr(guard, "derived_store", dict)
-        opened, real = Counter(), io.open
-
-        def noted(file, *a, **k):
-            if str(file).endswith(".jsonl") and "projects" in str(file):
-                opened[Path(file).name] += 1
-            return real(file, *a, **k)
-
-        with monkeypatch.context() as m:
-            m.setattr(io, "open", noted)
-            m.setattr(builtins, "open", noted)
+        with _opened() as opened:
             if ask == "roster":
                 got = tools.roster(archive=True, home=tmp_path / "home")
                 assert len(got["sessions"]) == 2
