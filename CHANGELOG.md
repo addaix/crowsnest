@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.473] - 2026-12-24
+
+- The reaper lets go of old untracked files a session only named, and tries a late session once more ([#825](https://github.com/addaix/crowsnest/pull/825))
+
 ## [0.0.472] - 2026-12-24
 
 - The watch holds back an ask repeated under a report, and says how many it held ([#810](https://github.com/addaix/crowsnest/issues/810)) ([#821](https://github.com/addaix/crowsnest/pull/821))
