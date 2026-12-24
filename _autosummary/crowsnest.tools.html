@@ -287,7 +287,7 @@ here prints, exits, or knows which surface called it.</p>
 <td><p>Mark <code class="docutils literal notranslate"><span class="pre">session</span></code>'s item handled: hidden until what it asks for changes.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.tools.finished" title="crowsnest.tools.finished"><code class="xref py py-obj docutils literal notranslate"><span class="pre">finished</span></code></a>(*[, idle_hours, home, config, ...])</p></td>
-<td><p>Which sessions look finished (ledger says done) and which to review (it says nothing), with the <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">close</span></code> line for the finished.</p></td>
+<td><p>Which sessions look finished (ledger says done), which to review (it says nothing) and which ask the person something in their last message (kept), with the <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">close</span></code> line for the finished.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.tools.guard_tick" title="crowsnest.tools.guard_tick"><code class="xref py py-obj docutils literal notranslate"><span class="pre">guard_tick</span></code></a>(*[, home, config, nice, lock])</p></td>
 <td><p>The OOM pass, then the reaper in the mode <code class="docutils literal notranslate"><span class="pre">[guard]</span> <span class="pre">reap</span></code> names (report by default).</p></td>
@@ -468,8 +468,9 @@ session running a command whose ledger says it is done. See <a class="reference 
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.tools.finished">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.tools.</span></span><span class="sig-name descname"><span class="pre">finished</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">idle_hours</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">progress</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">peek</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">all_homes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/tools.html#finished"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.tools.finished" title="Link to this definition">#</a></dt>
-<dd><p>Which sessions look finished (ledger says done) and which to review (it says
-nothing), with the <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">close</span></code> line for the finished. Closes nothing.</p>
+<dd><p>Which sessions look finished (ledger says done), which to review (it says nothing)
+and which ask the person something in their last message (kept), with the <code class="docutils literal notranslate"><span class="pre">crowsnest</span>
+<span class="pre">close</span></code> line for the finished. Closes nothing.</p>
 <p>The home it covers is <a class="reference internal" href="#crowsnest.tools.reap" title="crowsnest.tools.reap"><code class="xref py py-func docutils literal notranslate"><span class="pre">reap()</span></code></a>’s (<code class="docutils literal notranslate"><span class="pre">scope</span></code> in the answer, #181).</p>
 <p><code class="docutils literal notranslate"><span class="pre">peek</span></code> (#381): the pane reader, as for <a class="reference internal" href="#crowsnest.tools.reap" title="crowsnest.tools.reap"><code class="xref py py-func docutils literal notranslate"><span class="pre">reap()</span></code></a>.</p>
 <p>Each listed session’s <code class="docutils literal notranslate"><span class="pre">plan</span></code> row has <code class="docutils literal notranslate"><span class="pre">closeout</span></code>: what it may still have to do
@@ -1074,7 +1075,7 @@ raises <code class="docutils literal notranslate"><span class="pre">ValueError</
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=6ab8dcdd"></script>
+      <script src="../_static/documentation_options.js?v=a1314c10"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
