@@ -120,7 +120,8 @@ ELSEWHERE_TITLE = "{} runs in another account"
 #: What a document notes of a push that did not go out: which, how often, when to try again.
 UNSENT = ("unsent_title", "unsent", "next_push")
 #: What says that the person was last told it is down: the marks of this outage's alarms,
-#: and since when it was down in one whose answer they never got.
+#: and that of an earlier one whose answer they never got (since when it was down then,
+#: or true where that is not known).
 ALARMS = ("alerted", "told_login", "owed")
 #: What a document holds about one outage, forgotten when it is over.
 OUTAGE = (
@@ -328,14 +329,18 @@ def tick(
         ):
             # the other account's keeper may still have to say its own (:func:`away`)
             theirs = doc.get("unsent_title") == ELSEWHERE_TITLE.format(name)
-            answered = True
+            answered, ended = True, bool(doc.get("down_since"))
             if alarm:
                 since = doc.get("owed") or doc.get("down_since")
                 answered = push(
                     f"{name} is running again",
                     f"{name} is back (pid {doc['pid']})"
-                    + (f" after {doc['tries']} restart(s)" if doc.get("tries") else "")
-                    + (f"; it was down from {_hhmm(since)}." if since else "."),
+                    + (
+                        f" after {doc['tries']} restart(s)"
+                        if doc.get("tries") and not doc.get("owed")
+                        else ""
+                    )
+                    + (f"; it was down from {_hhmm(since)}." if _at(since) else "."),
                     waits_as=ELSEWHERE_TITLE.format(name) if theirs else "",
                 )
             for key in OUTAGE:
@@ -344,9 +349,9 @@ def tick(
                 if key in ALARMS and not answered:
                     continue  # the last they heard is that it is down: said again
                 doc.pop(key, None)
-            if answered:
+            if ended:
                 doc["up_since"] = stamp
-            elif since:
+            if not answered and since:
                 doc["owed"] = since
         doc.setdefault("up_since", stamp)
         return done("alive")
@@ -360,7 +365,7 @@ def tick(
         # an alarm of the outage before, kept while its answer could not be pushed, does
         # not speak for this one, and its answer is still owed when this one is over
         if any([doc.pop("alerted", None), doc.pop("told_login", None)]):
-            doc.setdefault("owed", stamp)
+            doc.setdefault("owed", True)  # since when is not known
 
     def give_up(error: str) -> dict:
         doc["state"] = "gave_up"
@@ -373,6 +378,8 @@ def tick(
         )
         doc["alerted"] = True
         doc["told_gave_up"] = told  # a push that failed is tried again
+        if told:
+            doc.pop("owed", None)
         return done("gave_up")
 
     if doc.get("state") == "gave_up":
@@ -400,6 +407,8 @@ def tick(
                 f"{HELD_WORDS}",
             )
             doc["told_login"] = told  # a push that failed is tried again
+            if told:
+                doc.pop("owed", None)
         return done("no_login")
     doc.pop("no_login", None)
     doc["warning"] = _one_line(account.get("why") or "")
@@ -419,7 +428,8 @@ def tick(
             # It was running all along (under another name, or registered since the
             # look above): nothing was started, so it is no try and no outage.
             for key in OUTAGE:
-                doc.pop(key, None)
+                if key not in ALARMS:
+                    doc.pop(key, None)
             doc.update(
                 state="up",
                 pid=result.get("pid", 0),
@@ -461,6 +471,8 @@ def tick(
             f"restarts so far{last}. Next try {_hhmm(doc.get('next_try'))}. {HELD_WORDS}",
         )
         doc["alerted"] = told
+        if told:
+            doc.pop("owed", None)
     return done(action)
 
 

@@ -808,3 +808,72 @@ def test_an_alarm_whose_answer_never_went_is_answered_after_the_next_outage():
         tick(at + timedelta(minutes=minute), up=True)
     assert sent == ["cn-mac is down", "cn-mac is running again"]
     assert not set(keep.ALARMS) & set(f.store["cn-mac"])
+
+
+def _bodies(f, minutes, *, away=(), up=(), deaf=()):
+    """What was pushed, ``[(title, body), ...]``, by a keeper that looks each minute: the
+    name runs here in the minutes ``up``, in another account in ``away``, and no push goes
+    out in ``deaf``."""
+    said = []
+    for minute in range(minutes):
+        f.up = minute in up
+        keep.tick(
+            "n",
+            live=f.live,
+            restart=f.restart,
+            notify=lambda title, body, m=minute: (
+                m not in deaf and (said.append((title, body)) or True)
+            ),
+            elsewhere=lambda name, m=minute: "In b." if m in away else "",
+            store=f.store,
+            now=T0 + timedelta(minutes=minute),
+        )
+    return said
+
+
+def test_an_answer_says_nothing_of_an_outage_it_does_not_answer():
+    # heard that it is down; up three hours with the network off; one short outage more
+    said = _bodies(
+        Fake(works=False),
+        400,
+        up=set(range(20, 200)) | set(range(203, 400)),
+        deaf=range(20, 200),
+    )
+    assert [title for title, _ in said] == ["n is down", "n is running again"]
+    assert "restart" not in said[1][1]
+
+
+def test_an_answer_names_the_outage_last_heard_of():
+    # the same, and the second outage is long enough for an alarm of its own
+    said = _bodies(
+        Fake(works=False),
+        500,
+        up=set(range(20, 200)) | set(range(240, 500)),
+        deaf=range(20, 200),
+    )
+    assert [t for t, _ in said] == ["n is down", "n is down", "n is running again"]
+    assert f"down from {keep._hhmm(T0 + timedelta(minutes=200))}" in said[2][1]
+
+
+def test_an_alarm_unanswered_in_the_other_account_is_answered_later():
+    # heard that it is down; in b with the network off; one short outage more
+    said = _bodies(
+        Fake(works=False),
+        400,
+        away=range(20, 35),
+        up=range(38, 400),
+        deaf=range(20, 35),
+    )
+    assert [title for title, _ in said] == ["n is down", "n is running again"]
+    assert "down from" not in said[1][1]  # that of the outage it answers is not known
+
+
+def test_an_alarm_is_answered_when_a_restart_finds_it_alive():
+    f, sent = Fake(works=False), []
+    tick = _keeper(f, sent)
+    at = _down_and_heard(tick, sent)
+    f.restart = lambda name: {"action": "alive", "pid": 7}
+    tick(at + timedelta(minutes=60))
+    for minute in range(61, 200):
+        tick(at + timedelta(minutes=minute), up=True)
+    assert sent == ["cn-mac is down", "cn-mac is running again"]
