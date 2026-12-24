@@ -728,10 +728,11 @@ def _bin_overdue(state: dict, got: dict, settings: Any, *, now: float) -> None:
     if not isinstance(bin_, dict) or bin_.get("error"):
         if not state.get("bin_seen"):
             return
-        bin_ = got["bin"] = dict(bin_ or {})
+        bin_ = got["bin"] = {**(state.get("bin_ran") or {}), **(bin_ or {})}
         why, wait = was.get("why") or "cannot be read", was.get("wait") or limit
     else:
         state["bin_seen"] = True
+        state["bin_ran"] = {k: bin_.get(k) for k in ("cleared_hours", "good_hours")}
         hours, wait = pressure.number(bin_.get("cleared_hours")), BIN_GRACE_HOURS
         if hours is None:
             why = "has never finished here" if bin_.get("items") else ""
@@ -973,7 +974,8 @@ def crossed(got: Mapping, settings: Any) -> dict[str, str]:
     if said:
         out["bin"] = "; ".join(said)
     good, limit = pressure.number(bin_.get("good_hours")), settings.bin_stale_hours
-    if "overdue" not in bin_ and 0 < limit < (good or 0):
+    ran = pressure.number(bin_.get("cleared_hours"))
+    if ran is not None and 0 < limit < (good or 0) and ran <= limit:
         out["bin_errors"] = (
             "the job that clears the agents' bin runs, but has met errors for "
             f"{good:g} h: `agent-trash trim --yes` names them"

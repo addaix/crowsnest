@@ -464,6 +464,17 @@ def test_a_failing_reading_does_not_repeat_the_alert(tmp_path):
     assert len(c.pushes) == 1
 
 
+def test_a_failing_reading_does_not_repeat_the_errors_alert(tmp_path):
+    c = Clock(tmp_path)
+    for n in range(96):
+        c.now += HOUR
+        c.got = _reading(bin={"cleared_hours": 0.5, "good_hours": 30.0 + n})
+        if n % 2:
+            c.got["bin"] = None
+        c.tick(_settings())
+    assert len(c.pushes) == 1
+
+
 def test_a_bins_job_that_meets_errors_and_then_stops_is_said_twice(tmp_path):
     c = Clock(tmp_path)
     c.got = _reading(bin={"cleared_hours": 0.5, "good_hours": 30.0})
