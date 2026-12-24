@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.464] - 2026-12-24
+
+- Worker skill: keep commands readable so an unattended session never stops on a parse prompt ([#809](https://github.com/addaix/crowsnest/pull/809))
+
 ## [0.0.463] - 2026-12-24
 
 - The push about vanished sessions says no name of unknown origin ([#768](https://github.com/addaix/crowsnest/issues/768)) ([#802](https://github.com/addaix/crowsnest/pull/802))
