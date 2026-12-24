@@ -3503,8 +3503,11 @@ def _tick_locked(
         whole_ones = [batch] + ([aside] if aside else [])
         others = [g for g in alone if g not in whole_ones][: settings.batch or None]
         # what a tick cut short tried on this base is not tried again by the next one
-        before = state.get("red_tries") or {}
-        tries = list(before.get("heads") or []) if before.get("base") == base_sha else []
+        before = state.get("red_tries")
+        tries: list = []
+        if isinstance(before, dict) and before.get("base") == base_sha:
+            heads = before.get("heads")
+            tries = heads if isinstance(heads, list) else []
         for group in whole_ones + others:
             tried = " ".join(f"{c.id}@{c.head}" for c in group)
             if tried in tries:
@@ -3515,11 +3518,15 @@ def _tick_locked(
                 check_base=False,
                 max_evaluations=1,
                 log=EvaluationLog(MemoryLines()),
-                # whole or not at all: its parts are tried by themselves below
+                # whole or not at all, in one run: its parts are tried by themselves
+                # below, and which of them fails says nothing on a red base
                 **{
                     **common,
                     "validate": once,
-                    **({"decompose": False} if len(group) > 1 else {}),
+                    "decompose": False,
+                    "narrow_to_failing": False,
+                    "confirm_conflicts": False,
+                    "shrink": lambda evaluate, failed: frozenset(failed),
                 },
             )
             if deadline is not None:
@@ -3535,9 +3542,9 @@ def _tick_locked(
                 mend = (fixed, verified[0], group)
                 break
             tries.append(tried)
-            _update_state(folder, red_tries={"base": base_sha, "heads": tries})
-        _update_state(folder, red_tries={})
+            _remember(folder, red_tries={"base": base_sha, "heads": tries})
         if mend is None:
+            _remember(folder, red_tries={})  # the next round tries each of them again
             red = {
                 "base": base_sha,
                 "tried": sorted(c.id for c in ready),

@@ -1056,7 +1056,74 @@ def test_a_red_base_tries_each_change_once_over_ticks_cut_short(world, tmp_path)
     whole, newest = ["n1.txt", "n2.txt", "n3.txt"], ["n3.txt"]
     assert seen.count(whole) == 1 and seen.count(newest) == 1, seen
     assert {tuple(s) for s in seen} >= {("n1.txt",), ("n2.txt",)}
-    assert not lander._read_state(tmp_path / "lander").get("red_tries")
+    folder = lander._state_dir("o/app", tmp_path / "lander")
+    assert (folder / "state.json").exists()
+    assert not lander._read_state(folder).get("red_tries")
+
+
+def _red_main(world, forge, changes):
+    sh(world.work, "fetch", "-q", "origin")
+    sh(world.work, "checkout", "-q", "-B", "main", "origin/main")
+    (world.work / "c.txt").write_text("bad\n")
+    sh(world.work, "commit", "-qam", "break main")
+    sh(world.work, "push", "-q", "origin", "main")
+    for n, files in changes.items():
+        forge.add_pr(n, f"f{n}", world.branch(f"f{n}", files))
+
+
+def test_a_fix_lands_on_a_red_base_though_every_tick_is_cut_short(world, tmp_path):
+    """The oldest of eight mends the base and the fifth is bad: the whole set costs one
+    run, and each tick goes on where the one before was cut."""
+    forge = FakeForge(world)
+    files = {n: {f"n{n}.txt": "x\n"} for n in range(1, 9)}
+    files[1]["c.txt"], files[5]["a.txt"] = "repaired\n", "bad\n"
+    _red_main(world, forge, files)
+    seen, left = [], [0]
+
+    def gate(path):
+        if left[0] == 0:
+            raise lander.GateDeferred("the tick is over its time", "the tick")
+        left[0] -= 1
+        seen.append(sorted(p.name for p in Path(path).glob("n?.txt")))
+        return not any(
+            (Path(path) / f).read_text() == "bad\n" for f in ("a.txt", "c.txt")
+        )
+
+    for _ in range(6):
+        left[0] = 4
+        out, _ = run_tick(
+            world,
+            forge,
+            tmp_path,
+            settings=settings(world, batch=0),
+            validate=callable_validation(gate),
+        )
+        if out["state"] == "landed":
+            break
+    assert out["state"] == "landed" and world.file_on_main("c.txt") == "repaired"
+    assert seen.count(sorted(f"n{n}.txt" for n in files)) == 1, seen
+
+
+@pytest.mark.parametrize("kept", [["x"], "x", {"heads": 5}, {"heads": {"a": 1}}])
+def test_a_damaged_list_of_tries_or_none_at_all_stops_no_fix(
+    world, tmp_path, kept, monkeypatch
+):
+    forge = FakeForge(world)
+    _red_main(world, forge, {1: {"c.txt": "repaired\n"}, 2: {"a.txt": "bad\n"}})
+    base = sh(world.work, "rev-parse", "origin/main").strip()
+    kept = {**kept, "base": base} if isinstance(kept, dict) else kept
+    folder = lander._state_dir("o/app", tmp_path / "lander")
+    lander._update_state(folder, red_tries=kept)
+    real = lander._update_state
+
+    def full(folder, **changes):
+        if "red_tries" in changes:
+            raise OSError(28, "No space left on device")
+        return real(folder, **changes)
+
+    monkeypatch.setattr(lander, "_update_state", full)
+    out, _ = run_tick(world, forge, tmp_path, settings=settings(world, batch=0))
+    assert out["state"] == "landed" and world.file_on_main("c.txt") == "repaired"
 
 
 def test_only_a_conflict_reads_as_a_conflict(world):
