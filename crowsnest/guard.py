@@ -628,11 +628,12 @@ def _first_stamp(path: Path) -> float | None:
 
 
 def _transcripts(transcript: Path) -> list[Path]:
-    """A session's transcript and its subagents' (``<id>/subagents/*.jsonl``), whose
-    edits are the session's work too."""
+    """A session's transcript and its agents': its subagents' (``<id>/subagents/*.jsonl``)
+    and its workflows' (``<id>/subagents/workflows/wf_*/*.jsonl``, #814). Their edits are
+    the session's work too."""
     return [
         transcript,
-        *sorted((transcript.parent / transcript.stem / "subagents").glob("*.jsonl")),
+        *sorted((transcript.parent / transcript.stem / "subagents").rglob("*.jsonl")),
     ]
 
 
@@ -651,7 +652,7 @@ def _paths_in(kind: bytes, value: str) -> Iterable[str]:
 
 
 #: Bump when what :func:`_touched_dirs` finds changes, so a kept answer is read again.
-_TOUCHED_VERSION = 2
+_TOUCHED_VERSION = 3
 
 
 def _reached_dirs(work) -> set[str]:
@@ -1359,7 +1360,7 @@ def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
 #: Bump when what a :attr:`ReapContext.derived` answer means changes (a rule of
 #: :func:`_since_claim` or of :mod:`crowsnest.ownwork`): every kept answer is then read
 #: again (#638).
-DERIVED_VERSION = 9
+DERIVED_VERSION = 10
 
 #: How long the roster's archive marks reuse a verdict that *keeps* a session, while its
 #: transcripts and its checkouts' git metadata are unchanged (#638), at least: each
