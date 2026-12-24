@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.471] - 2026-12-24
+
+- A ledger state written as a sentence needs the evidence a status word needs ([#820](https://github.com/addaix/crowsnest/pull/820))
+
 ## [0.0.470] - 2026-12-24
 
 - The courier's answers name a session as the message did, else by its public label ([#817](https://github.com/addaix/crowsnest/pull/817))
