@@ -343,6 +343,20 @@ def _asks_said(kind: str, payload: dict, activity: Activity) -> list[str]:
         return []
 
 
+def _ask_marks(payload: dict, activity: Activity) -> dict:
+    """What tells a watcher that an ask is one it told already
+    (:mod:`crowsnest.repeats`); nothing on any failure, and then the ask is news."""
+    said = payload.get("last_assistant_message") or activity.last_assistant_text
+    try:
+        from crowsnest.repeats import ask_key, last_told_at
+
+        told_at = last_told_at(str(payload.get("transcript_path") or ""))
+        return {"ask_key": ask_key(str(said or "")), "told_at": told_at}
+    except Exception as exc:  # noqa: BLE001 -- the ask line still lands, unmarked
+        _log(f"ask marks: {exc!r}")
+        return {}
+
+
 def _write_ledger(
     name: str,
     record: dict,
@@ -483,6 +497,7 @@ def handle(
                     "event": "ask",
                     "detail": _one_line(asks[0]),
                     "asks": len(asks),
+                    **_ask_marks(payload, activity),
                 },
                 events_path=events_path,
             )

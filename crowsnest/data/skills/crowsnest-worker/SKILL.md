@@ -59,6 +59,10 @@ Nobody may be at your screen, so a command that stops on a prompt holds your wor
 
 When you are told to keep something running "until I say otherwise" (a scan every two hours, a periodic check), do not keep it with `CronCreate` or `/loop`: those live in your session's memory, a compaction can lose them without a word, and recurring ones expire after 7 days. Hand it to whenthen instead: `crowsnest standing add <your name> 2h --text "<what to do at each tick>"`. Each tick reaches you as a message (`crowsnest tell --exact --busy-ok`); `crowsnest standing ls` shows every watch and says OVERDUE when ticks stopped arriving; `crowsnest standing rm <name>` stops it. Write the watch's name in your ledger.
 
+## Asking the user for something
+
+Ask once. Put a request that stands in your ledger's `open questions` (and on the page, when you have one), and end a turn with it again only when it is new, has changed, or the user's answer did not settle it. The watching session is not woken by an ask repeated word for word, but a reworded one wakes it, and each wake is a turn that says nothing new.
+
 ## Your ledger
 
 ```

@@ -2134,7 +2134,8 @@ def watch(
 
     Plus `needs-you` and `stopped`, pushed by Claude Code's own hooks the moment they
     happen, when `crowsnest hook` is installed on them, and `ask` when a turn ended
-    asking you for something. A wait gets one line, `waiting` or `needs-you`, whichever
+    asking you for something; the same ask again, with nothing said to that session
+    since, is not told twice within 12 hours. A wait gets one line, `waiting` or `needs-you`, whichever
     comes first.
 
     Plus `woke`: an item a `later` put off whose time passed, or that changed while
