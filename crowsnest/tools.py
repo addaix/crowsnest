@@ -4836,10 +4836,16 @@ def finished(
 
     ``peek`` (#381): the pane reader, as for :func:`reap`.
 
+    Each listed session's ``plan`` row has ``closeout``: what it may still have to do
+    (:mod:`crowsnest.closeout`, ``[closeout]``), shown and never decided by.
+
     See :func:`crowsnest.guard.finished`.
     """
-    from crowsnest import guard
+    from crowsnest import closeout, guard
+    from crowsnest.config import closeout_settings
 
+    derived = guard.derived_store()  # a proposal: `close` checks afresh (#808)
+    asked = closeout_settings(path=config)
     home, scope = guard.sweep_home(home, all_homes=all_homes)
     out = guard.finished(
         idle_hours=idle_hours,
@@ -4847,7 +4853,8 @@ def finished(
         config=config,
         progress=progress,
         peek=peek,
-        derived=guard.derived_store(),  # a proposal: `close` checks afresh (#808)
+        derived=derived,
+        closeout=closeout.looker(asked, derived=derived) if asked.enabled else None,
     )
     acting = guard.managers_elsewhere(home, config=config)
     # its close lines carry the same scope (#181)

@@ -3984,6 +3984,30 @@ def close(
     return "\n".join([head, *_manager_lines(result), *lines])
 
 
+#: How many of a session's steps the page prints; `--json` has them all.
+_STEPS_SHOWN = 5
+
+
+def _closeout_lines(rows: dict, listed: list[str]) -> list[str]:
+    """The steps the listed sessions may still have to take, for a person to read."""
+    out = []
+    for sid in listed:
+        found = rows[sid].get("closeout") or {}
+        steps = [s["next"] for s in found.get("steps") or ()]
+        said = [f"      {s}" for s in steps[:_STEPS_SHOWN]]
+        if more := len(steps) - len(said):
+            said.append(f"      and {more} more (--json)")
+        if unknown := len(found.get("unknown") or ()):
+            said.append(f"      {unknown} not known here: is it closed, or deployed?")
+        if found.get("error"):
+            said.append(f"      could not be read: {found['error']}")
+        if said:
+            out += [f"  {rows[sid]['session']['name']}  {sid}", *said]
+    if not out:
+        return []
+    return ["", "Maybe still to do (shown only: no list or command here uses it):", *out]
+
+
 def _finished_page(result: dict) -> str:
     """`close --finished` as a person reads it: archivable, finished, review, the lines."""
     rows = {r["session"]["session_id"]: r for r in result["plan"]}
@@ -4034,6 +4058,7 @@ def _finished_page(result: dict) -> str:
             out.append(line(sid))
             words = rows[sid].get("last_words") or "(no reply in view)"
             out.append(f"      {words}")
+    out += _closeout_lines(rows, [*archivable, *finished, *result["review"]])
     if result.get("archive_command"):
         out += ["", f"To close the archivable ones: {result['archive_command']}"]
     if result["command"]:
