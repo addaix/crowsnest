@@ -78,6 +78,9 @@ _NAMED = re.compile(r"https?://\S|[\w.-]+/[\w.-]+#\d")
 #: The address a link has without what may differ between two links to one page: the
 #: scheme, a query, a fragment.
 _LINK = re.compile(r"https?://([^\s)\]>?#\"'“”’]+)")
+#: What a sentence may put after a link, and a link's own last slash. A host has no case,
+#: and two paths that differ by case alone are taken for one page (:data:`COSTS`).
+_AFTER_A_LINK = ".,;:!\u2026|*_`/"
 #: The number of an issue the sentence names, in its address or its link.
 _ISSUE = re.compile(r"(?:#|/(?:issues|pull|discussions)/)(\d+)")
 #: Words around the sentence that may ask, offer a choice, set a time or hand something
@@ -131,9 +134,9 @@ def ask_key(said: str, asks: Sequence[str] | None = None) -> str:
     around = said.replace(ask, "\n\n")
     if not _NAMED.search(meant) or _MAY_ASK.search(around) or asks_in(around):
         return ""
-    links = (link.rstrip(".,;:*_`/") for link in _LINK.findall(meant))
+    links = (link.rstrip(_AFTER_A_LINK).lower() for link in _LINK.findall(meant))
     numbers = (rf"(?:#|/){n}\b" for n in _ISSUE.findall(meant))
-    if any(link in around for link in links) or any(
+    if any(link in around.lower() for link in links) or any(
         re.search(number, around) for number in numbers
     ):
         return ""

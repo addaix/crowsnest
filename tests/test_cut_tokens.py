@@ -192,3 +192,34 @@ def test_a_token_well_before_the_clip_changes_no_clip(clip):
     limit = clip("")[1]
     text = f"use {TOKEN} for it, " + "word " * 80
     assert clip(text)[0] == text[: limit - 1].rstrip() + "\u2026"
+
+
+#: Letters alone: what makes one of these a password is the digit of a mark beside it.
+WORD = "jQwLmXrTbVnKsPdFgHyZcA"
+
+
+@pytest.mark.parametrize("mark", ["12: ", "12:", "12| ", "104: + ", "- 12: ", "12\t"])
+@pytest.mark.parametrize("cut", [14, 16, 19])
+def test_a_value_of_letters_alone_whose_last_part_stands_behind_a_number(mark, cut):
+    lines = ["to" + f"ken: {WORD[:cut]}", f"{mark}{WORD[cut:]}", "then go on."]
+    page = publishable_lines("\n".join(lines), 900)
+    assert "withheld" in page and WORD[cut:] not in page
+    assert page.endswith("then go on.")
+
+
+@pytest.mark.parametrize("clip", [_one_line, _clause])
+@pytest.mark.parametrize("room", range(4, 40, 4))
+@pytest.mark.parametrize("gap", [1, 20, 120])
+def test_a_second_token_past_the_clip_hides_no_part_of_the_first(clip, room, gap):
+    limit = clip("")[1]
+    parts = [TOKEN[:11], TOKEN[11:20], TOKEN[20:]]
+    before = ("word " * 60)[: limit - room].rstrip()
+    after = ("word " * 60)[:gap].strip()
+    other = "gh" + "p_" + "Z9y8X7w6V5u4" * 3
+    shown, _ = clip(f"{before} {' '.join(parts)} {after} {other} and more")
+    page = publishable_line(shown)
+    assert not any(part[:6] in page for part in parts)
+
+
+def test_a_text_on_one_line_is_read_with_its_words_openings_left_in():
+    assert squeezed_note("to" + "ken: 'wLiLiiqrzKzlNfo' 12: Fa 12: lHuGP")

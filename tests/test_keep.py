@@ -109,6 +109,35 @@ def test_back_after_an_alert_says_so_once_it_has_held():
     assert keep.down(f.store) == []
 
 
+def test_back_here_after_a_stay_elsewhere_nobody_was_told_of_says_so_once():
+    f, sent = Fake(works=False), []
+
+    def tick(at, *, up=False, away="", heard=True):
+        f.up = up
+        return keep.tick(
+            "cn-mac",
+            live=f.live,
+            restart=f.restart,
+            notify=lambda title, body: heard and (sent.append((title, body)) or True),
+            elsewhere=lambda name: away,
+            store=f.store,
+            now=at,
+        )
+
+    at = T0
+    while not sent:
+        tick(at)
+        at += timedelta(minutes=1)
+    assert sent[0][0] == "cn-mac is down"
+    at += timedelta(seconds=keep.DFLT_STABLE_AFTER_S + 60)
+    assert tick(at, away="It runs in work.", heard=False)["action"] == "elsewhere"
+    assert "down_since" not in f.store["cn-mac"]
+    for minute in range(1, 4):
+        assert tick(at + timedelta(minutes=minute), up=True)["action"] == "alive"
+    assert [title for title, _ in sent[1:]] == ["cn-mac is running again"]
+    assert "down from" not in sent[1][1]
+
+
 def test_reset_tries_again_and_off_stops_keeping():
     f = Fake(works=False)
     at = T0
@@ -714,3 +743,137 @@ def test_a_store_that_cannot_be_written_means_no_push_and_the_same_error(tmp_pat
         tools.keep(
             "lookout", config=cfg, store=Full(), notify=lambda t, b: pytest.fail(b)
         )
+
+
+def _keeper(f, sent):
+    def tick(at, *, up=False, away="", heard=True):
+        f.up = up
+        return keep.tick(
+            "cn-mac",
+            live=f.live,
+            restart=f.restart,
+            notify=lambda title, body: heard and (sent.append(title) or True),
+            elsewhere=lambda name: away,
+            store=f.store,
+            now=at,
+        )
+
+    return tick
+
+
+def _down_and_heard(tick, sent):
+    at = T0
+    while not sent:
+        tick(at)
+        at += timedelta(minutes=1)
+    assert sent == ["cn-mac is down"]
+    return at + timedelta(seconds=keep.DFLT_STABLE_AFTER_S + 60)
+
+
+def test_that_it_runs_again_is_said_until_it_is_heard():
+    f, sent = Fake(works=False), []
+    tick = _keeper(f, sent)
+    at = _down_and_heard(tick, sent)
+    for minute in range(10):
+        tick(at + timedelta(minutes=minute), up=True, heard=False)
+    for minute in range(10, 120):
+        tick(at + timedelta(minutes=minute), up=True)
+    assert sent == ["cn-mac is down", "cn-mac is running again"]
+
+
+def test_two_keepers_whose_push_fails_answer_the_alarm_once_it_goes():
+    """One finds it in the other's account, the other finds it running."""
+    f, sent, tried = Fake(works=False), [], []
+    tick = _keeper(f, sent)
+    at = _down_and_heard(tick, sent)
+    for minute in range(150):
+        now, heard = at + timedelta(minutes=minute), minute >= 30
+        for given in ({"away": "It runs in work."}, {"up": True}):
+            before = f.store["cn-mac"].get("unsent", 0)
+            tick(now, heard=heard, **given)
+            tried.append(f.store["cn-mac"].get("unsent", 0) > before)
+    assert len(sent) > 1 and "cn-mac is down" not in sent[1:]
+    assert len(sent[1:]) == len(set(sent[1:]))
+    assert sum(tried) < 12  # it backs off, whichever of the two tries
+
+
+def test_an_alarm_whose_answer_never_went_is_answered_after_the_next_outage():
+    f, sent = Fake(works=False), []
+    tick = _keeper(f, sent)
+    at = _down_and_heard(tick, sent)
+    for minute in range(14):
+        tick(at + timedelta(minutes=minute), up=True, heard=False)
+    tick(at + timedelta(minutes=14))  # down once more, too short for an alarm of its own
+    for minute in range(15, 300):
+        tick(at + timedelta(minutes=minute), up=True)
+    assert sent == ["cn-mac is down", "cn-mac is running again"]
+    assert not set(keep.ALARMS) & set(f.store["cn-mac"])
+
+
+def _bodies(f, minutes, *, away=(), up=(), deaf=()):
+    """What was pushed, ``[(title, body), ...]``, by a keeper that looks each minute: the
+    name runs here in the minutes ``up``, in another account in ``away``, and no push goes
+    out in ``deaf``."""
+    said = []
+    for minute in range(minutes):
+        f.up = minute in up
+        keep.tick(
+            "n",
+            live=f.live,
+            restart=f.restart,
+            notify=lambda title, body, m=minute: (
+                m not in deaf and (said.append((title, body)) or True)
+            ),
+            elsewhere=lambda name, m=minute: "In b." if m in away else "",
+            store=f.store,
+            now=T0 + timedelta(minutes=minute),
+        )
+    return said
+
+
+def test_an_answer_says_nothing_of_an_outage_it_does_not_answer():
+    # heard that it is down; up three hours with the network off; one short outage more
+    said = _bodies(
+        Fake(works=False),
+        400,
+        up=set(range(20, 200)) | set(range(203, 400)),
+        deaf=range(20, 200),
+    )
+    assert [title for title, _ in said] == ["n is down", "n is running again"]
+    assert "restart" not in said[1][1]
+
+
+def test_an_answer_names_the_outage_last_heard_of():
+    # the same, and the second outage is long enough for an alarm of its own
+    said = _bodies(
+        Fake(works=False),
+        500,
+        up=set(range(20, 200)) | set(range(240, 500)),
+        deaf=range(20, 200),
+    )
+    assert [t for t, _ in said] == ["n is down", "n is down", "n is running again"]
+    assert f"down from {keep._hhmm(T0 + timedelta(minutes=200))}" in said[2][1]
+
+
+def test_an_alarm_unanswered_in_the_other_account_is_answered_later():
+    # heard that it is down; in b with the network off; one short outage more
+    said = _bodies(
+        Fake(works=False),
+        400,
+        away=range(20, 35),
+        up=range(38, 400),
+        deaf=range(20, 35),
+    )
+    assert [title for title, _ in said] == ["n is down", "n is running again"]
+    assert "down from" not in said[1][1]  # that of the outage it answers is not known
+
+
+def test_an_alarm_is_answered_when_a_restart_finds_it_alive():
+    f, sent = Fake(works=False), []
+    tick = _keeper(f, sent)
+    at = _down_and_heard(tick, sent)
+    f.restart = lambda name: {"action": "alive", "pid": 7}
+    tick(at + timedelta(minutes=60))
+    for minute in range(61, 200):
+        tick(at + timedelta(minutes=minute), up=True)
+    assert sent == ["cn-mac is down", "cn-mac is running again"]
