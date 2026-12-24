@@ -265,7 +265,9 @@ the loop; nothing else should pass them.
 an earlier stream stopped instead (#627): its snapshot is the baseline and the hook
 log is read from its position, so what changed in between is told, and an item it
 already woke for is not woken again. One that does not read as a cursor is a fresh
-start. `tick_ends` yields a `TickEnd` after each tick’s events.
+start, which still says how many repeats its `asked` held back (`held_over()`)
+and holds none back for them: what was said since is not read. `tick_ends` yields a
+`TickEnd` after each tick’s events.
 
 An ask a session only repeats, told nothing in between, is told once
 ([`crowsnest.repeats.ToldAsks`](crowsnest.repeats.html.md#crowsnest.repeats.ToldAsks), #810). `shows` says whether the caller shows an

@@ -459,7 +459,9 @@ the loop; nothing else should pass them.</p>
 an earlier stream stopped instead (#627): its snapshot is the baseline and the hook
 log is read from its position, so what changed in between is told, and an item it
 already woke for is not woken again. One that does not read as a cursor is a fresh
-start. <code class="docutils literal notranslate"><span class="pre">tick_ends</span></code> yields a <code class="xref py py-class docutils literal notranslate"><span class="pre">TickEnd</span></code> after each tick’s events.</p>
+start, which still says how many repeats its <code class="docutils literal notranslate"><span class="pre">asked</span></code> held back (<code class="xref py py-func docutils literal notranslate"><span class="pre">held_over()</span></code>)
+and holds none back for them: what was said since is not read. <code class="docutils literal notranslate"><span class="pre">tick_ends</span></code> yields a
+<code class="xref py py-class docutils literal notranslate"><span class="pre">TickEnd</span></code> after each tick’s events.</p>
 <p>An ask a session only repeats, told nothing in between, is told once
 (<a class="reference internal" href="crowsnest.repeats.html#crowsnest.repeats.ToldAsks" title="crowsnest.repeats.ToldAsks"><code class="xref py py-class docutils literal notranslate"><span class="pre">crowsnest.repeats.ToldAsks</span></code></a>, #810). <code class="docutils literal notranslate"><span class="pre">shows</span></code> says whether the caller shows an
 event: an ask its filters drop was not told, so it holds none back. The next tick that
@@ -680,7 +682,7 @@ finished – is left for the next read, except in a retired file, which no one w
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=0b51dc87"></script>
+      <script src="../_static/documentation_options.js?v=af29589e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
