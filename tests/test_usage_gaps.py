@@ -44,9 +44,7 @@ def test_a_reading_whose_week_has_reset_claims_no_headroom():
     """90 % of the week before says nothing of the new one: it read as 240 points a day."""
     r = _reading(pct=90.0, resets_at=datetime(2026, 12, 5, 15, 0, 0))
     assert r.hours_to_reset(now=NOW) < 0 and r.headroom_per_day(now=NOW) is None
-    assert r.line(now=NOW).endswith(
-        "  OUT OF DATE (this reading is of the week before)"
-    )
+    assert r.line(now=NOW).endswith("  OUT OF DATE (this reading is of the week before)")
 
 
 def test_spawn_note_never_sends_work_to_an_account_with_an_old_reading():
