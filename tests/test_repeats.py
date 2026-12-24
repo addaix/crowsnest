@@ -456,7 +456,8 @@ def test_a_line_that_does_not_say_enough_is_always_told(field, value):
         {"s1": {"last_told": "u1", "key": "k", "at": "2026-01-05T12:00:00+00:00"}},
         {"told": 3, "ended": [], "held": "x"},
         {"told": {"s1": 3}, "ended": {"s1": 3}, "held": {"s1": 3}},
-        {"told": {"s1": {"key": "k"}}, "held": {"s1": ["docs", "many"]}},
+        {"told": {"s1": {"key": "k"}}, "held": {"s1": ["docs", "many", "x"]}},
+        {"held": {"s1": ["docs", 2, "soon"], "s2": ["docs", 2]}},
         {"told": {"s1": {"last_told": "u1", "key": "k", "at": 5}}},
         {"told": {"s1": {"last_told": "u1", "key": "k", "at": "soon"}}},
     ],
@@ -570,8 +571,83 @@ def test_the_held_line_names_the_most_repeated_and_counts_the_rest():
                 _line(session_id=f"s{n}", name=f"session-{n}-" + "x" * 40, at=at)
             )
     said = told.take_held()
-    assert said.startswith("session-19-") and "15 more sessions 120" in said
-    assert len(_watch._held_event(said)["detail"]) < _watch.DETAIL_LIMIT
+    assert said.startswith("session-19-") and said.endswith(", 15 others 120")
+    detail = _watch._held_event(said)["detail"]
+    assert detail.endswith(said) and len(detail) < _watch.DETAIL_LIMIT
+
+
+def _held(*sessions):
+    """A memory that held two repeats of each ``(session, minute it was told)``."""
+    told = repeats.ToldAsks()
+    for sid, first in sessions:
+        for minute in range(first, first + 3):
+            at = _stop_line(minute)["at"]
+            told.is_repeat(_line(session_id=sid, name=sid, at=at))
+    return told
+
+
+def test_held_repeats_are_overdue_whatever_became_of_the_ask():
+    told = _held(("s1", 0), ("s2", 30))
+    for minute in (3, 4):  # s1's turns end without it: answered, or dropped
+        told.turn_ended(_stop_line(minute))
+    past_the_first = repeats._seconds("2026-01-05T18:10:00+00:00")
+    assert not told.is_overdue(now=past_the_first - 3600)
+    state = told.as_dict(now=past_the_first)
+    assert "s1" not in state["told"]
+    for kept in (state, json.loads(json.dumps(state))):
+        again = repeats.ToldAsks(kept)
+        assert again.is_overdue(now=past_the_first)
+        assert again.take_held() == "s1 2, s2 2"
+        assert not again.is_overdue(now=past_the_first)
+
+
+def test_one_session_too_many_is_named_as_one():
+    told = _held(*((f"s{n}", 0) for n in range(repeats._SESSIONS_SHOWN + 1)))
+    assert told.take_held().endswith(", 1 other 2")
+
+
+def test_in_one_stream_a_line_not_shown_brings_no_held_line(session):
+    """What a tick showed does not count for the next tick."""
+    ticks = iter(
+        [
+            lambda: session.stop(ASK),
+            lambda: session.stop(ASK),
+            lambda: session.stop("CI is green.", session="s2", asks=0),
+        ]
+    )
+    kinds = [
+        event["kind"]
+        for event in _watch.events(
+            home=session.home,
+            is_alive=alive,
+            ticks=3,
+            sleep=lambda s: next(ticks)(),
+            events_path=session.log,
+            shows=lambda event: event["kind"] == "ask",
+        )
+    ]
+    assert kinds.count("ask") == 1 and _watch.HELD_KIND not in kinds
+
+
+@pytest.mark.parametrize(
+    "named, around",
+    [
+        ("https://x.example/plans/abc#step-2", "https://x.example/plans/abc"),
+        ("https://x.example/plans/abc", "http://x.example/plans/abc?v=2"),
+        ("https://x.example/plans/abc/", "https://x.example/plans/abc"),
+        ('"https://x.example/plans/abc"', "“https://x.example/plans/abc”"),
+    ],
+)
+def test_a_page_is_known_by_its_address(named, around):
+    ask = f"The only thing waiting on you is your yes to {named}."
+    assert repeats.ask_key(f"I wrote the docs.\n\n{ask}")
+    assert not repeats.ask_key(f"I rewrote {around}: a new plan.\n\n{ask}")
+
+
+def test_another_issue_s_number_is_not_the_one_named():
+    assert repeats.ask_key(f"Merged acme/app#123.\n\n{ASK}") == repeats.ask_key(ASK)
+    assert not repeats.ask_key(f"CI is green.\n> Sign the DPA too.\n\n{ASK}")
+    assert not repeats.ask_key(f"CI is green.\n- run the import\n\n{ASK}")
 
 
 def test_an_ask_dated_before_the_one_told_is_no_repeat():

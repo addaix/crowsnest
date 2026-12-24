@@ -75,7 +75,9 @@ _THE_ONLY_THING = re.compile(
 #: What names the thing: a link, or an issue's address. A bare ``#12`` may be another
 #: repository's by the next turn.
 _NAMED = re.compile(r"https?://\S|[\w.-]+/[\w.-]+#\d")
-_LINK = re.compile(r"https?://[^\s)\]>]+")
+#: The address a link has without what may differ between two links to one page: the
+#: scheme, a query, a fragment.
+_LINK = re.compile(r"https?://([^\s)\]>?#\"'“”’]+)")
 #: The number of an issue the sentence names, in its address or its link.
 _ISSUE = re.compile(r"(?:#|/(?:issues|pull|discussions)/)(\d+)")
 #: Words around the sentence that may ask, offer a choice, set a time or hand something
@@ -129,7 +131,7 @@ def ask_key(said: str, asks: Sequence[str] | None = None) -> str:
     around = said.replace(ask, "\n\n")
     if not _NAMED.search(meant) or _MAY_ASK.search(around) or asks_in(around):
         return ""
-    links = (link.rstrip(").,;:*_`>]") for link in _LINK.findall(meant))
+    links = (link.rstrip(".,;:*_`/") for link in _LINK.findall(meant))
     numbers = (rf"(?:#|/){n}\b" for n in _ISSUE.findall(meant))
     if any(link in around for link in links) or any(
         re.search(number, around) for number in numbers
@@ -297,11 +299,15 @@ class ToldAsks:
         self._ended: dict[str, str] = {
             sid: at for sid, at in part("ended").items() if _seconds(at) is not None
         }
-        # session id -> (name, repeats held back since the last line)
-        self._held: dict[str, tuple[str, int]] = {
-            sid: (str(kept[0]), kept[1])
+        # session id -> [name, repeats held back since the last line, when the first of
+        # them was told]
+        self._held: dict[str, list] = {
+            sid: [str(kept[0]), kept[1], kept[2]]
             for sid, kept in part("held").items()
-            if isinstance(kept, list) and len(kept) == 2 and type(kept[1]) is int
+            if isinstance(kept, list)
+            and len(kept) == 3
+            and type(kept[1]) is int
+            and _seconds(kept[2]) is not None
         }
 
     def turn_ended(self, record: Mapping[str, Any]) -> None:
@@ -339,8 +345,8 @@ class ToldAsks:
             and 0 <= now - _seconds(kept["at"]) <= self.window
         ):
             kept["ended"] = ""
-            count = self._held.get(sid, ("", 0))[1]
-            self._held[sid] = (str(record.get("name") or sid[:8]), count + 1)
+            _, count, since = self._held.get(sid, ("", 0, kept["at"]))
+            self._held[sid] = [str(record.get("name") or sid[:8]), count + 1, since]
             return True
         if self._ended.get(sid, "") > at:  # late: a turn after this one ended already
             self._told.pop(sid, None)
@@ -353,24 +359,22 @@ class ToldAsks:
         ("docs 3, parser 1"), the most first and as many as a line shows; ``""`` when none
         was."""
         held, self._held = self._held, {}
+        most_first = sorted(held.values(), key=lambda kept: (-kept[1], kept[0]))
         said = [
             f"{name[:_NAME_SHOWN]} {count}"
-            for name, count in sorted(held.values(), key=lambda kept: (-kept[1], kept[0]))
+            for name, count, _ in most_first[:_SESSIONS_SHOWN]
         ]
-        more = len(said) - _SESSIONS_SHOWN
-        if more > 0:
-            rest = sum(
-                sorted((count for _, count in held.values()), reverse=True)[-more:]
-            )
-            said = [*said[:-more], f"{more} more sessions {rest}"]
+        others = most_first[_SESSIONS_SHOWN:]
+        if others:
+            count = sum(count for _, count, _ in others)
+            said.append(f"{len(others)} other{'s' * (len(others) > 1)} {count}")
         return ", ".join(said)
 
     def is_overdue(self, *, now: float) -> bool:
-        """Has an ask whose repeats were held back stood for the whole window by ``now``
-        (epoch seconds), with no line to say so?"""
+        """Were repeats held back of an ask told longer than the window before ``now``
+        (epoch seconds), with no line to say so? Whatever became of the ask since."""
         return any(
-            now - _seconds(self._told[sid]["at"]) > self.window
-            for sid in self._held.keys() & self._told.keys()
+            now - _seconds(since) > self.window for _, _, since in self._held.values()
         )
 
     def as_dict(self, *, now: float) -> dict[str, dict]:
@@ -379,7 +383,7 @@ class ToldAsks:
             "told": {
                 sid: kept
                 for sid, kept in self._told.items()
-                if now - _seconds(kept["at"]) <= self.window or sid in self._held
+                if now - _seconds(kept["at"]) <= self.window
             },
             "ended": {
                 sid: at
