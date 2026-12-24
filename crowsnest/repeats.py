@@ -2,8 +2,8 @@
 
 A session that waits on its person often ends every later turn with the same request, and
 each of those turns ends because a background task reported, not because anyone answered.
-The watch tells such an ask once, and says with its next line how many repeats it held
-back and of which sessions.
+The watch tells such an ask once, and says with its next line, or by itself after
+:data:`REPEAT_WINDOW_S`, how many repeats it held back and of which sessions.
 
 Only one sentence can be a repeat, or be what another repeats, whatever report stands
 around it: the one that says what the *only* thing is, and names it by a link or an
@@ -51,12 +51,13 @@ __all__ = [
 
 #: What each error costs, in lines a watcher reads for nothing. An ask held back waits for
 #: the next line the watch prints, or for the window's end, while its person hears
-#: nothing. So two sentences that are only alike are a repeat once as many judged pairs of
+#: nothing of it. So two sentences that are only alike are a repeat once as many judged pairs of
 #: that likeness hold no new ask. Over the 203 asks of three days, sentences that name
-#: nothing new and are less than word for word alike were 4 pairs: far too few to say.
+#: nothing new and are less than word for word alike were 3 pairs: far too few to say.
 COSTS = {"a repeat told again": 1, "a new ask held back": 50}
 
-#: How long an ask that was told stays told. Past it, one still standing is told again.
+#: How long an ask that was told stays told. Past it, one said again is told again, and
+#: repeats held back that nothing else brought up get a line of their own.
 REPEAT_WINDOW_S = 6 * 3600
 
 #: How much of an ask the watch's line shows. A longer one is never a repeat: what was cut
@@ -74,6 +75,7 @@ _THE_ONLY_THING = re.compile(
 #: What names the thing: a link, or an issue's address. A bare ``#12`` may be another
 #: repository's by the next turn.
 _NAMED = re.compile(r"https?://\S|[\w.-]+/[\w.-]+#\d")
+_LINK = re.compile(r"https?://[^\s)\]>]+")
 #: The number of an issue the sentence names, in its address or its link.
 _ISSUE = re.compile(r"(?:#|/(?:issues|pull|discussions)/)(\d+)")
 #: Words around the sentence that may ask, offer a choice, set a time or hand something
@@ -86,7 +88,15 @@ _MAY_ASK = re.compile(
     r"(?:(?:for|on|from|by|of)\s+)?you\w*"
     r"|you(?:'ll)?\s+(?:can|could|should|must|need|have|may|might|want|will|would|to|run"
     r"|open|press|set|say|give|choose|decide|check|look|sign|send|pay)"
-    r"|(?:for|to|on|from) you)\b"
+    r"|(?:for|to|on|from) you"
+    # what a request says without "you", a time it has, and a state that changes it
+    r"|repl(?:y|ies)|answer|sign|rotate|need|missing|blocked|blocks|recommend\w*|two ways"
+    r"|also open|i would like|i'd like|tonight|today|tomorrow|lapses?"
+    r"|(?:by|before|until) (?:mon|tues|wednes|thurs|fri|satur|sun)day"
+    r"|warning|leaked|is (?:down|gone)|heads.up|without (?:it|review)|force.push\w*"
+    r"|pr \d+|diff|it now|now (?:also|includes)|its ci|drops?|cannot be undone|valid for"
+    r"|(?:second|other|another) thing|your side|feel free|human|must|nobody but)\b"
+    r"|(?m:^[ \t>*_-]*(?:run|confirm|say|open|check|look|set|send|pay|press)\b)"
 )
 #: How often the window on a transcript may double (from 256 KB) while looking for what
 #: the session was last told: a hook that reads a whole long transcript may be killed.
@@ -119,7 +129,11 @@ def ask_key(said: str, asks: Sequence[str] | None = None) -> str:
     around = said.replace(ask, "\n\n")
     if not _NAMED.search(meant) or _MAY_ASK.search(around) or asks_in(around):
         return ""
-    if any(re.search(rf"(?:#|/){n}\b", around) for n in _ISSUE.findall(meant)):
+    links = (link.rstrip(").,;:*_`>]") for link in _LINK.findall(meant))
+    numbers = (rf"(?:#|/){n}\b" for n in _ISSUE.findall(meant))
+    if any(link in around for link in links) or any(
+        re.search(number, around) for number in numbers
+    ):
         return ""
     return hashlib.sha256(meant.removesuffix(".").encode()).hexdigest()[:16]
 
@@ -240,6 +254,8 @@ def _seconds(stamp: Any) -> float | None:
 
 
 _KEPT = ("last_told", "key", "at")
+#: How many sessions the line about held repeats names, and how much of each name.
+_SESSIONS_SHOWN, _NAME_SHOWN = 5, 24
 #: How late a turn's lines may land in the event log: its hook runs beside the session.
 _LATE_S = 15 * 60
 
@@ -281,9 +297,9 @@ class ToldAsks:
         self._ended: dict[str, str] = {
             sid: at for sid, at in part("ended").items() if _seconds(at) is not None
         }
-        # session id -> [name, repeats held back since the last line]
-        self._held: dict[str, list] = {
-            sid: [str(kept[0]), kept[1]]
+        # session id -> (name, repeats held back since the last line)
+        self._held: dict[str, tuple[str, int]] = {
+            sid: (str(kept[0]), kept[1])
             for sid, kept in part("held").items()
             if isinstance(kept, list) and len(kept) == 2 and type(kept[1]) is int
         }
@@ -323,8 +339,8 @@ class ToldAsks:
             and 0 <= now - _seconds(kept["at"]) <= self.window
         ):
             kept["ended"] = ""
-            count = self._held.get(sid, ["", 0])[1]
-            self._held[sid] = [str(record.get("name") or sid[:8]), count + 1]
+            count = self._held.get(sid, ("", 0))[1]
+            self._held[sid] = (str(record.get("name") or sid[:8]), count + 1)
             return True
         if self._ended.get(sid, "") > at:  # late: a turn after this one ended already
             self._told.pop(sid, None)
@@ -334,10 +350,28 @@ class ToldAsks:
 
     def take_held(self) -> str:
         """How many repeats of which session were held back since this was last asked
-        ("docs 3, parser 1"); ``""`` when none was."""
+        ("docs 3, parser 1"), the most first and as many as a line shows; ``""`` when none
+        was."""
         held, self._held = self._held, {}
-        most_first = sorted(held.values(), key=lambda kept: (-kept[1], kept[0]))
-        return ", ".join(f"{name} {count}" for name, count in most_first)
+        said = [
+            f"{name[:_NAME_SHOWN]} {count}"
+            for name, count in sorted(held.values(), key=lambda kept: (-kept[1], kept[0]))
+        ]
+        more = len(said) - _SESSIONS_SHOWN
+        if more > 0:
+            rest = sum(
+                sorted((count for _, count in held.values()), reverse=True)[-more:]
+            )
+            said = [*said[:-more], f"{more} more sessions {rest}"]
+        return ", ".join(said)
+
+    def is_overdue(self, *, now: float) -> bool:
+        """Has an ask whose repeats were held back stood for the whole window by ``now``
+        (epoch seconds), with no line to say so?"""
+        return any(
+            now - _seconds(self._told[sid]["at"]) > self.window
+            for sid in self._held.keys() & self._told.keys()
+        )
 
     def as_dict(self, *, now: float) -> dict[str, dict]:
         """What still counts at ``now`` (epoch seconds), as JSON-able values."""
@@ -345,7 +379,7 @@ class ToldAsks:
             "told": {
                 sid: kept
                 for sid, kept in self._told.items()
-                if now - _seconds(kept["at"]) <= self.window
+                if now - _seconds(kept["at"]) <= self.window or sid in self._held
             },
             "ended": {
                 sid: at

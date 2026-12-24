@@ -142,7 +142,7 @@ KINDS = frozenset(
 ADDRESSED_KINDS = frozenset({"intent", "ask"})
 
 #: The kind of the line that says how many repeated asks were held back (#810). It comes
-#: only beside a line the watcher shows, and no filter drops it: its count is given once.
+#: beside a line the watcher shows, or after hours without one, and no filter drops it: its count is given once.
 HELD_KIND = "held"
 
 #: The names a kind selection may use for a set of kinds. ``all`` selects nothing out.
@@ -1180,7 +1180,8 @@ def events(
     (:class:`crowsnest.repeats.ToldAsks`, #810). ``shows`` says whether the caller shows an
     event: an ask its filters drop was not told, so it holds none back. The next tick that
     has an event to show, whatever it is, ends with one of kind :data:`HELD_KIND` that
-    says how many repeats were held back and of which sessions.
+    says how many repeats were held back and of which sessions; without any, it comes by
+    itself once such an ask stood for :data:`crowsnest.repeats.REPEAT_WINDOW_S`.
     """
     from crowsnest.rows import dflt_row_context
 
@@ -1259,7 +1260,8 @@ def events(
             row_context=ctx,
         ):
             yield told(event)
-        held = asked.take_held() if woke else ""
+        due = woke or asked.is_overdue(now=time.time())
+        held = asked.take_held() if due else ""
         if held:
             yield _held_event(held)
         before = after

@@ -112,6 +112,7 @@ def test_repeats_within_one_tick_are_told_once(session):
 
 
 OTHER = "I need you to run the command on Hetzner."
+PAGE = "https://x.example/plans/abc"
 
 
 @pytest.mark.parametrize(
@@ -148,6 +149,27 @@ OTHER = "I need you to run the command on Hetzner."
         # news of the thing itself
         (ASK, f"I rebased #12 and its diff is larger now.\n\n{ASK}"),
         (ASK, f"See https://github.com/acme/app/pull/12/files.\n\n{ASK}"),
+        # asked, offered, timed or changed above the same sentence (the review's own)
+        *(
+            (ASK, f"{report}\n\n{ASK}")
+            for report in (
+                "Confirm the region before I deploy.",
+                "Sign the DPA too.",
+                "I also need the bank code.",
+                "I recommend squash; rebase also works.",
+                "The certificate lapses tomorrow morning.",
+                "PR 12 now conflicts with main.",
+                "It now also drops the users table.",
+            )
+        ),
+        # the thing a link names was changed
+        (
+            f"The only thing waiting on you is your yes to {PAGE}.",
+            (
+                f"I rewrote {PAGE}: a new plan.\n\n"
+                f"The only thing waiting on you is your yes to {PAGE}."
+            ),
+        ),
         # a request that does not say it is the only one
         ("Waiting on you: the yes for acme/app#12.",) * 2,
         # longer than the line shows
@@ -511,6 +533,65 @@ def test_the_next_line_says_which_repeats_were_held(session, lines):
     assert shown[1][1].endswith(" 3") and name not in shown[1][1].split(":")[1]
     session.stop("I need you to run the import now.", session="s2")
     assert [kind for kind, _ in lines(loud)] == ["ask"]  # said once
+
+
+def test_held_repeats_get_a_line_of_their_own_after_the_window(
+    session, lines, monkeypatch
+):
+    loud = ("ask", _watch.HELD_KIND)
+    session.stop(ASK)
+    lines(loud)
+    session.stop(ASK)
+    assert lines(loud) == []
+    later = _watch.time.time() + repeats.REPEAT_WINDOW_S + 5
+    monkeypatch.setattr(_watch.time, "time", lambda: later)
+    assert [kind for kind, _ in lines(loud)] == [_watch.HELD_KIND]
+    assert lines(loud) == []
+
+
+def test_repeats_wait_for_a_line_that_is_shown(session, lines):
+    """A turn's end the watcher does not show is no line to stand beside."""
+    loud = ("ask", _watch.HELD_KIND)
+    session.stop(ASK)
+    session.stop("I need you to run the import.", session="s2")
+    assert len(lines(loud)) == 2
+    session.stop(ASK)
+    assert lines(loud) == []
+    session.stop("CI is green.", session="s2", asks=0)
+    assert lines(loud) == []
+
+
+def test_the_held_line_names_the_most_repeated_and_counts_the_rest():
+    told = repeats.ToldAsks()
+    for n in range(20):
+        for minute in range(n + 2):
+            at = f"2026-01-05T12:{minute:02}:00+00:00"
+            told.is_repeat(
+                _line(session_id=f"s{n}", name=f"session-{n}-" + "x" * 40, at=at)
+            )
+    said = told.take_held()
+    assert said.startswith("session-19-") and "15 more sessions 120" in said
+    assert len(_watch._held_event(said)["detail"]) < _watch.DETAIL_LIMIT
+
+
+def test_an_ask_dated_before_the_one_told_is_no_repeat():
+    told = repeats.ToldAsks()
+    assert not told.is_repeat(_line())
+    assert not told.is_repeat(_line(at="2026-01-05T11:59:00+00:00"))
+
+
+@pytest.mark.parametrize("unit", ["> * _ - ", "\n> a", "run-", "before ", "recap "])
+def test_a_long_message_is_read_quickly(unit):
+    """The hook runs at the end of every turn."""
+    started = _watch.time.perf_counter()
+    repeats.ask_key(unit * (100_000 // len(unit)) + f"\n\n{ASK}", [ASK])
+    assert _watch.time.perf_counter() - started < 5
+
+
+def test_two_asks_have_no_key():
+    assert repeats.ask_key(ASK)
+    assert not repeats.ask_key(ASK, [ASK, "pick a name"])
+    assert not repeats.ask_key(f"Blocked on Thor.\n\n{ASK}", [ASK])
 
 
 def test_a_held_line_passes_every_filter():
