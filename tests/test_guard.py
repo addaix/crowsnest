@@ -3172,6 +3172,56 @@ def test_archivable_accepts_evidence_that_nothing_remains(tmp_path, evidence):
     assert got["state"] == f"done — {evidence}"
 
 
+def test_archivable_names_what_remains_as_recorded_references(tmp_path):
+    """#826: what waits elsewhere is named beside the evidence, which stays strict."""
+    from crowsnest import tools
+    from crowsnest.ledger import read_ledger
+    from crowsnest.triage import from_ledger
+
+    kw = {"ledger_dir": tmp_path, "session": {"session_id": "sid-6", "name": "w6"}}
+    got = tools.archivable(
+        "14 PRs merged, CI green",
+        recorded="o/r#14, https://github.com/o/_private/issues/9",
+        store={},
+        **kw,
+    )
+    assert got["state"] == (
+        "done — 14 PRs merged, CI green [recorded: o/r#14, o/_private#9]"
+    )
+    assert "asks" not in got
+    verdict = from_ledger({}, read_ledger("w6", ledger_dir=tmp_path))
+    assert verdict.group == "safe_to_close"
+
+    store = {}
+    for said in (
+        "not merged yet",
+        "all merged; one is held",
+        "all merged; one is open",
+        "all merged except one",
+        "all merged apart from one",
+        "one left to merge",
+    ):
+        with pytest.raises(ValueError, match="--recorded"):
+            tools.archivable(said, recorded="o/r#14", store=store, **kw)
+    for ref in ("#14", "the owner", "o/r", "o/r#0", "https://example.org/o/r/issues/1"):
+        with pytest.raises(ValueError, match="not a whole issue or PR reference"):
+            tools.archivable("PR #3 merged", recorded=ref, store=store, **kw)
+    assert store == {}
+
+
+def test_archivable_says_when_the_ledger_still_asks_the_person(tmp_path):
+    """#826: a claim the ledger's own open question cancels is not left to look good."""
+    from crowsnest import tools
+    from crowsnest.ledger import update_ledger
+
+    me = {"session_id": "sid-5", "name": "w5"}
+    kw = {"ledger_dir": tmp_path, "store": {}, "session": me}
+    update_ledger("w5", ledger_dir=tmp_path, open_questions="squash or rebase?")
+    assert "squash or rebase?" in tools.archivable("PR #3 merged", **kw)["asks"]
+    update_ledger("w5", ledger_dir=tmp_path, open_questions="none")
+    assert "asks" not in tools.archivable("PR #3 merged", **kw)
+
+
 def test_input_after_a_claim_withdraws_it(repo, tmp_path):
     from fixtures import user
 
