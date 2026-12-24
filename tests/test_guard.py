@@ -2457,6 +2457,57 @@ def test_rewatch_an_unchanged_incident_gives_one_message(tmp_path, monkeypatch):
     assert len(sent) == 2 and len(pushed) == 2
 
 
+def test_rewatch_a_watch_that_ran_between_two_ticks_ends_the_incident(tmp_path, monkeypatch):
+    """`watch --once` can start, print and end between two ticks: no tick sees it run."""
+    home, sent, table = _lookout(tmp_path), [], _down(monkeypatch)
+    ran = [0.0]
+    tick = lambda now: _rewatch(tmp_path, home, table, sent, now=now, last_ran=lambda sid: ran[0])["action"]  # noqa: E731
+    assert (tick(600.0), tick(900.0)) == ("woken", "waited")
+    ran[0] = 1000.0
+    assert tick(1200.0) == "waited"  # within half an hour of the last message
+    assert (tick(2400.0), tick(90_000.0)) == ("woken", "gave_up")
+    tools.rewatch_decline("cn-tw", "no", home=home, state_path=tmp_path / "rewatch.json", now=91_000.0)
+    assert tick(92_000.0) == "declined"  # it ran before it declined, not since
+    ran[0] = 93_000.0
+    assert tick(94_000.0) == "woken" and len(sent) == 3
+
+
+def test_rewatch_last_ran_reads_the_cursor_of_that_session(tmp_path):
+    from crowsnest import watch
+
+    assert watch.last_ran("s1", folder=tmp_path) == 0
+    for name, session, at in (("a", "s1", 50), ("b", "s1", 70), ("c", "s2", 90)):
+        watch.write_cursor(tmp_path / f"{name}.json", {"session": session})
+        os.utime(tmp_path / f"{name}.json", (at, at))
+    (tmp_path / "d.json").write_text("half a docum")
+    assert watch.last_ran("s1", folder=tmp_path) == 70 and watch.last_ran("", folder=tmp_path) == 0
+
+
+def test_rewatch_the_owner_hears_of_it_counted_from_the_first_nudge(tmp_path, monkeypatch):
+    home, sent, pushed = _lookout(tmp_path), [], []
+    table = _down(monkeypatch)
+    kw = dict(notify=lambda t, b: pushed.append(b) or True, max_nudges=2)
+    acts = [_rewatch(tmp_path, home, table, sent, now=t, **kw)["action"] for t in (300.0, 2100.0, 27_000.0, 27_300.0)]
+    assert acts == ["woken", "woken", "waited", "gave_up"] and "through 2 nudges with" in pushed[0]
+    import json
+
+    state = tmp_path / "rewatch.json"  # as an older version wrote it: no "first", two nudges sent
+    state.write_text(json.dumps({"cn-tw": {"last": 100.0, "count": 2, "pid": os.getpid()}}))
+    acts = [_rewatch(tmp_path, home, table, sent, now=t, notify=lambda t, b: True)["action"] for t in (27_000.0, 27_100.0)]
+    assert acts == ["waited", "gave_up"] and len(sent) == 2
+    record = json.loads(state.read_text())["cn-tw"]
+    state.write_text(json.dumps({"cn-tw": {**record, "pid": 1}}))  # the session restarted since
+    assert _rewatch(tmp_path, home, table, sent, now=27_200.0)["action"] == "woken"
+
+
+def test_rewatch_a_restart_after_a_real_nudge_is_another_incident(tmp_path, monkeypatch):
+    import json
+
+    home, sent, table = _lookout(tmp_path), [], _down(monkeypatch)
+    _rewatch(tmp_path, home, table, sent, now=0.0)
+    assert json.loads((tmp_path / "rewatch.json").read_text())["cn-tw"]["pid"] == os.getpid()
+
+
 def test_rewatch_last_nudge_gets_its_gap_before_the_push(tmp_path, monkeypatch):
     home, sent, pushed = _lookout(tmp_path), [], []
     table = _down(monkeypatch)
@@ -2558,7 +2609,7 @@ def test_rewatch_reads_the_old_state_file(tmp_path, monkeypatch):
     table = _down(monkeypatch)
     (tmp_path / "rewatch.json").write_text('{"cn-tw": 10000.0}')
     assert _rewatch(tmp_path, home, table, sent, now=10_060.0)["action"] == "waited"
-    assert _rewatch(tmp_path, home, table, sent, now=10_000.0 + 3600, max_nudges=2)["action"] == "woken"
+    assert _rewatch(tmp_path, home, table, sent, now=10_000.0 + 3600)["action"] == "woken"
 
 
 def test_rewatch_never_wakes_on_doubt(tmp_path):

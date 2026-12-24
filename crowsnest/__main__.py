@@ -4235,21 +4235,27 @@ def rewatch(
     text: str = tools.DFLT_REWATCH_TEXT,
     home: str | None = None,
     max_nudges: int = tools.DFLT_MAX_NUDGES,
+    owner_minutes: float = tools.DFLT_OWNER_MINUTES,
 ) -> str:
     """Wake the lookout NAME when no `crowsnest watch` runs under it (#177).
 
     A watch that stays off is said once. With a higher `--max-nudges` the gap doubles from
     `--min-minutes` (cap 12 h). When none is answered, the owner is told once through
-    `[guard] notify`, seven and a half hours after the first at the earliest, and nobody is
-    woken again until the watch state changes. A lookout can end the nudges with `rewatch-decline` (#629).
+    `[guard] notify`, `--owner-minutes` after the first at the earliest, and nobody is woken
+    again until the watch state changes. A lookout can end the nudges with `rewatch-decline`
+    (#629).
 
     For a watchdog, beside `revive`. Without a watcher an `ask`, `tell` or `start` intent
-    waits unread. A live, idle lookout with none is sent `--text` through its inbox, at most
-    once per `--min-minutes`; a busy one is left alone and asked again next tick. Prints one
+    waits unread. A live, idle lookout with none is sent `--text` through its inbox; a busy one is left alone and asked again next tick. Prints one
     line: the action and why.
     """
     r = tools.rewatch(
-        name, min_minutes=min_minutes, text=text, home=home, max_nudges=max_nudges
+        name,
+        min_minutes=min_minutes,
+        text=text,
+        home=home,
+        max_nudges=max_nudges,
+        owner_minutes=owner_minutes,
     )
     extra = f": {r['reason']}" if r.get("reason") else ""
     return f"{r['name']}: {r['action']}{extra}"
