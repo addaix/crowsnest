@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.483] - 2026-12-24
+
+- A session that still asks its owner something is never closed as finished ([#847](https://github.com/addaix/crowsnest/pull/847))
+
 ## [0.0.482] - 2026-12-24
 
 - archivable reads more finished evidence; rewatch counts a dying watch as one incident ([#843](https://github.com/addaix/crowsnest/pull/843))
