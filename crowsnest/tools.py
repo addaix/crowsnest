@@ -4192,10 +4192,10 @@ def watcher_pids(
     return found
 
 
-def _watch_last_ran(session_id: str) -> float:
+def _watch_last_ran(session: LiveSession) -> float:
     from crowsnest.watch import last_ran
 
-    return last_ran(session_id)
+    return last_ran(session)
 
 
 def _rewatch_entry(raw: Any) -> dict:
@@ -4261,7 +4261,7 @@ def rewatch(
     now: float | None = None,
     state_path: str | Path | None = None,
     events_path: str | Path | None = None,
-    last_ran: Callable[[str], float] | None = None,
+    last_ran: Callable[[LiveSession], float] | None = None,
 ) -> dict:
     """For a watchdog: wake the lookout ``name`` when nothing runs its ``crowsnest watch``.
 
@@ -4269,19 +4269,23 @@ def rewatch(
     business), ``"watching"`` (and any nudge record is cleared), ``"unknown"`` (the
     process table could not be read: never a reason to wake anyone), ``"busy"`` (it is
     working or waiting on its human; the next tick asks again), ``"waited"`` (inside the
-    backoff gap, or before the owner is told), ``"declined"`` (the lookout ran :func:`rewatch_decline`), ``"gave_up"``
-    (``max_nudges`` went unanswered; the owner is told once through ``notify``, default
-    ``[guard] notify``, ``owner_minutes`` after the first nudge at the earliest, and nobody
-    is woken again) or ``"woken"`` (``text`` was sent
+    backoff gap, or before the owner is told), ``"declined"`` (the lookout ran
+    :func:`rewatch_decline`), ``"gave_up"`` (no watch was seen after ``max_nudges``; the owner
+    is told once through ``notify``, default ``[guard] notify``, ``owner_minutes`` after the
+    first nudge at the earliest, and nobody is woken again) or ``"woken"`` (``text`` was sent
     through :func:`tell`; a refusal comes back as ``"refused"`` with the ``reason``).
 
     An incident, a watch that is off and stays off, gets one nudge (``max_nudges``). The gap
     after the k-th is ``min_minutes * 2**(k-1)``, capped at ``max_minutes``
     (#629: a lookout that cannot restart its watch was nudged every 30 minutes for days).
-    A decline or a give-up lasts until the watch state changes: a watcher reappears, or ran
-    since (``last_ran``, by default :func:`crowsnest.watch.last_ran`: a ``watch --once`` can
-    start and end between two ticks; the next nudge then keeps ``min_minutes`` from the last), or
-    the session's pid changes (a restart). ``state_path`` holds the record per name, in
+    A decline or a give-up lasts until the watch state changes: a tick sees a watcher, or the
+    session's pid changes (a restart).
+
+    A ``watch --once`` can start and end between two ticks. One that ran since the last nudge
+    or decline (``last_ran``, by default :func:`crowsnest.watch.last_ran`) allows one more
+    nudge, but the gap goes on growing and the owner is still told, as no tick saw it run:
+    a watch killed after each nudge gives a few messages and one push. ``state_path`` holds
+    the record per name, in
     ``data_dir()/rewatch.json`` by default (#177); ``{name}`` in ``text`` is the name.
     """
     import time
@@ -4304,15 +4308,15 @@ def rewatch(
             del state[name]
             _rewatch_save(path, state)
         return {"action": "watching", "name": name, "pid": target.pid, "watchers": pids}
-    entry = _rewatch_entry(state.get(name))
+    when = time.time() if now is None else now
+    entry = stored = _rewatch_entry(state.get(name))
     if entry.get("pid") not in (None, target.pid):  # restarted: a fresh start
         entry = {}
-    said = max(_num(entry.get("last"), float), _num(entry.get("declined_at"), float))
-    if said and (last_ran or _watch_last_ran)(target.session_id) > said:
-        entry = {
-            "last": entry.get("last")
-        }  # it ran since, between two ticks: another incident
-    if entry.get("declined") is not None:
+    last = _num(entry.get("last"), float)
+    said = max(last, _num(entry.get("declined_at"), float))
+    # a time to come is a clock that was set back, and says nothing
+    ran = bool(said) and said < (last_ran or _watch_last_ran)(target) <= when
+    if entry.get("declined") is not None and not ran:
         return {
             "action": "declined",
             "name": name,
@@ -4320,25 +4324,30 @@ def rewatch(
             "reason": entry["declined"],
         }
     count = _num(entry.get("count"), int)
-    when = time.time() if now is None else now
+    first = _num(entry.get("first"), float) or last
     gap = min(min_minutes * 2 ** max(count - 1, 0), max_minutes) * 60
-    last = entry.get("last")
-    waiting = isinstance(last, (int, float)) and when - last < gap
+    waiting = entry.get("last") is not None and when - last < gap
     if count >= max(max_nudges, 1):
-        first = _num(entry.get("first"), float) or _num(entry.get("last"), float)
         # the last nudge gets its full gap to be answered first
-        if waiting or when - first < owner_minutes * 60:
+        if not waiting and when - first >= owner_minutes * 60 or entry.get("escalated"):
+            if not entry.get("escalated"):
+                push = notify or _rewatch_notifier(config)
+                body = (
+                    f"No `crowsnest watch` of {name}'s was seen running after {count} "
+                    f"nudge{'s' * (count != 1)}; the watchdog has stopped nudging. Intents "
+                    "reach it only when someone looks. Restart its watch, or run "
+                    "`crowsnest rewatch-decline`."
+                )
+                if push("crowsnest: lookout not watching", body):
+                    _rewatch_update(path, name, lambda e: {**e, "escalated": True})
+            return {
+                "action": "gave_up",
+                "name": name,
+                "pid": target.pid,
+                "nudges": count,
+            }
+        if not ran:
             return {"action": "waited", "name": name, "pid": target.pid}
-        if not entry.get("escalated"):
-            push = notify or _rewatch_notifier(config)
-            body = (
-                f"{name}'s `crowsnest watch` has been down through {count} "
-                f"nudge{'s' * (count != 1)} with no answer; the watchdog has stopped nudging. Intents reach it only when "
-                "someone looks. Restart its watch, or run `crowsnest rewatch-decline`."
-            )
-            if push("crowsnest: lookout not watching", body):
-                _rewatch_update(path, name, lambda e: {**e, "escalated": True})
-        return {"action": "gave_up", "name": name, "pid": target.pid, "nudges": count}
     if target.status not in switchboard.TAKES:  # idle, or busy with a background task
         return {"action": "busy", "name": name, "pid": target.pid}
     if waiting:
@@ -4361,9 +4370,9 @@ def rewatch(
         name,
         lambda e: (
             e
-            if e.get("declined") is not None
+            if e.get("declined") is not None and e != stored  # not the one just ended
             else {
-                "first": entry.get("first", entry.get("last", when)) if count else when,
+                "first": first if count else when,
                 "last": when,
                 "count": count + 1,
                 "pid": target.pid,
