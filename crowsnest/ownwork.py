@@ -1859,7 +1859,11 @@ class OwnWork:
         seconds; or that made one in a folder that is gone and had the name this worktree
         was made with (``made_as``, git's own name for it): it was moved since."""
         inner = [w for w in beside if w != root and _under(w, root)]
-        made_in = _folders_named(made_as)
+        if made_as and _as_git_names(os.path.basename(root)) == _as_git_names(made_as):
+            # it has the name it was made with: `w12` was no `w1` whose name was taken
+            made_in = frozenset({_as_git_names(made_as)})
+        else:
+            made_in = _folders_named(made_as)
         return [
             c
             for c in self._making
@@ -2947,7 +2951,8 @@ def _worktree_of(repo: Path, ref: str) -> str:
 
 def _as_git_names(folder: str) -> str:
     """The name git gives a worktree made in a folder called ``folder``, before the number
-    it puts after one that is taken."""
+    it puts after one that is taken; the marks git keeps (``+``, ``@``) are dashes too, so
+    git's own name is put through this before the two are compared."""
     return re.sub(r"[^\w.-]", "-", folder)
 
 
@@ -2957,7 +2962,10 @@ def _folders_named(made_as: str) -> frozenset[str]:
 
     >>> sorted(_folders_named("fix12")), sorted(_folders_named(""))
     (['fix', 'fix1', 'fix12'], [])
+    >>> sorted(_folders_named("feat+x"))  # git keeps more marks than are told apart here
+    ['feat-x']
     """
+    made_as = _as_git_names(made_as)
     digits = len(made_as) - len(made_as.rstrip("0123456789"))
     names = (made_as[: len(made_as) - n] for n in range(digits + 1))
     return frozenset(filter(None, names))

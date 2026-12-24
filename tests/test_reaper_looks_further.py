@@ -640,7 +640,7 @@ def test_a_cd_that_worked_made_no_commit_where_it_started(repo, told):  # noqa: 
     assert told.why() is None
 
 
-@pytest.mark.parametrize("name", ["fix-7", "a fix"])
+@pytest.mark.parametrize("name", ["fix-7", "a fix", "feat+x"])
 @pytest.mark.parametrize(
     "how", ["cd '{}' && git commit -am x", "cd '{}/docs' && git commit -am x"]
 )
@@ -670,3 +670,29 @@ def test_another_sessions_worktree_moved_since_keeps_nothing(
     _git("worktree", "move", str(made), str(now), cwd=repo)
     told.sh(f"cd {tmp_path / 'mine'} && git commit -am x", took=TOOK)
     assert told.why() is None
+
+
+@pytest.mark.parametrize("moved", [True, False])
+def test_a_number_git_put_after_a_taken_name(repo, told, tmp_path, moved):  # noqa: F811
+    """Git calls a second worktree made in a folder `w1` "w11"; a worktree in a folder
+    `w11` was never in `w1`."""
+    if moved:
+        first, made = tmp_path / "a" / "w1", tmp_path / "b" / "w1"
+        _git("worktree", "add", "-q", "--detach", str(first), cwd=repo)
+        _git("worktree", "add", "-q", "-b", "feat-computed", str(made), cwd=repo)
+        _commit(made, "a = 2\n")
+        _git("worktree", "move", str(made), str(tmp_path / "elsewhere"), cwd=repo)
+    else:
+        made = tmp_path / "b" / "w1"
+        _git(
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "feat-computed",
+            str(tmp_path / "w11"),
+            cwd=repo,
+        )
+        _commit(tmp_path / "w11", "a = 2\n")
+    told.sh(f"cd {made} && git commit -am x", took=TOOK)
+    assert ("feat-computed" in (told.why() or "")) is moved

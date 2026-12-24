@@ -2528,6 +2528,7 @@ def parent_since(
     ctx: ReapContext,
     sessions: Sequence[LiveSession],
     *,
+    home: str | Path | None = None,
     config: str | Path | None = None,
     edges: Callable[[], Iterable[Any]] | None = None,
 ) -> Callable[[LiveSession], str]:
@@ -2537,7 +2538,7 @@ def parent_since(
 
     Read again for each session: the spawn records (``edges``, default
     :func:`crowsnest.lineage.from_records`) and, only when one names it as a parent, this
-    machine's live sessions. A child the plan found settled (:attr:`ReapContext.settled`)
+    machine's live sessions, those of ``home`` too. A child the plan found settled (:attr:`ReapContext.settled`)
     and that has not moved since keeps no parent here either. Homes that cannot be read
     keep the session."""
     from crowsnest.lineage import from_records
@@ -2557,7 +2558,7 @@ def parent_since(
         if not mine:
             return ""
         try:
-            now = _local_sessions(home=None, config=config, is_alive=claude_alive)
+            now = _local_sessions(home=home, config=config, is_alive=claude_alive)
         except Exception as exc:  # noqa: BLE001 -- doubt keeps, as in the plan
             return f"whether it has a live child could not be read ({type(exc).__name__})"
         live = {
@@ -2958,7 +2959,7 @@ def reap(
             why=why,
             recent_store=recent_store,
             peek=peek,
-            still=parent_since(ctx, sessions, config=config),
+            still=parent_since(ctx, sessions, home=home, config=config),
         )
     return {
         "applied": apply,
@@ -3473,6 +3474,7 @@ def close(
             peek=peek,
             kid_checks=kid_checks,
             kid_closer=kid_closer,
+            home=home,
             config=config,
         )
     # Not for archivable ones, which passed the ordinary limits to be listed, nor beside a
@@ -3507,7 +3509,7 @@ def close(
             extra={"verified_by": _verifier()} if verified else None,
             recent_store=recent_store,
             peek=peek,
-            still=parent_since(ctx, sessions, config=config, edges=edges),
+            still=parent_since(ctx, sessions, home=home, config=config, edges=edges),
         )
         if apply
         else []
@@ -3599,6 +3601,7 @@ def _close_with_children(
     peek: Callable[[LiveSession], str | None] | None = None,
     kid_checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] | None = None,
     kid_closer: Callable[[LiveSession], str] | None = None,
+    home: str | Path | None = None,
     config: str | Path | None = None,
 ) -> dict:
     """:func:`close` with the named sessions' children first (#381), layer by layer.
@@ -3653,7 +3656,7 @@ def _close_with_children(
                 by="close",
                 recent_store=recent_store,
                 peek=peek,
-                still=parent_since(now, sessions, config=config, edges=edges),
+                still=parent_since(now, sessions, home=home, config=config, edges=edges),
             )
             closed.extend(done)
             gone = {s.pid for s, c in zip(go, done) if c["result"] == "closed"}

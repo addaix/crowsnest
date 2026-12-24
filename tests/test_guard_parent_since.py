@@ -139,3 +139,19 @@ def test_a_run_that_makes_its_own_plan_closes_what_it_may(
         "other": "close",
         "mgr": "kept:",
     }
+
+
+def test_a_child_in_a_home_given_only_as_a_path(tmp_path, monkeypatch):
+    """A home that is in no ``[[homes]]`` is asked about by the run it was given to."""
+    mgr, kid = _session(1, name="mgr"), _session(2, name="kid", status="busy")
+    edges = lambda: [_Edge("mgr", "kid", kid.session_id, mgr.session_id)]  # noqa: E731
+    given = tmp_path / "given"
+    monkeypatch.setattr(
+        guard,
+        "_local_sessions",
+        lambda *, home, **kw: [mgr, kid] if home == given else [],
+    )
+    ctx = _live_ctx(tmp_path, [], [mgr])
+    assert guard.parent_since(ctx, [mgr], edges=edges)(mgr) == ""
+    still = guard.parent_since(ctx, [mgr], home=given, edges=edges)
+    assert "parent of a live session" in still(mgr)
