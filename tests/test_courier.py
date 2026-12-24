@@ -11,6 +11,7 @@ import json
 import os
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
@@ -1130,7 +1131,9 @@ def test_a_watcher_that_can_never_take_it_does_not_hold_it(remote, tmp_path):
 
 def test_a_renamed_lookout_takes_the_intent_with_no_config_change(remote, tmp_path):
     _tell(remote, "voice", session="crowsnest", source="claude-ai", text="Dispatch #12.")
-    new = _session("cn-2", socket_path="/tmp/cc-socks/2.sock")
+    new = replace(
+        _session("cn-2", socket_path="/tmp/cc-socks/2.sock"), name_source="user"
+    )
     find, sent, deliver = _board({"fixer": _session("fixer")})
     # The config still names "cn", which is gone; the lookout is now "cn-2".
     run(

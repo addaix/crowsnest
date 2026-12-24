@@ -10,6 +10,7 @@ or stale tap, a document that carries its own ``approved`` state) sends nothing.
 # ruff: noqa: F811  (the fixtures are imported by name, as pytest finds them)
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -1443,3 +1444,30 @@ def test_a_message_the_owner_approves_late_still_counts_for_the_session_rule(
     sent = tick(late, _board({"fixer": _session("fixer")}))
     assert len(sent) == 1 and "git push" in sent[0][1]
     assert read(remote, "intents", "m1")["status"] != "answered"
+
+
+@pytest.mark.parametrize("status", ["idle", "waiting"])
+def test_an_answer_names_a_session_as_the_message_did(remote, tmp_path, status):
+    """Asked for by its id, a session is not named by a title Claude Code gave it (#795)."""
+    sid = "0a1b2c3d-1111-4222-8333-444455556666"
+    for doc_id, asked in (("v1", sid), ("v2", "Rotate the bank key")):
+        titled = replace(
+            _session("Rotate the bank key"),
+            session_id=sid,
+            cwd="/w/demo",
+            name_source="auto",
+            status=status,
+        )
+        _tell(remote, doc_id, source="claude-ai", session=asked, text="ship it")
+        find, delivered, deliver = _board({asked: titled})
+        sent, announce = _pushes()
+        options = dict(HELD, approve_reveal=True, find=find, deliver=deliver)
+        run(remote, tmp_path, announce=announce, **options)
+        _tap(remote, f"tap-{doc_id}", doc_id, session=asked)
+        run(remote, tmp_path, announce=announce, **options)
+        answer = read(remote, "intents", doc_id)["answer"]
+        said = "demo 0a1b2c3d" if asked == sid else asked
+        assert said in answer
+        assert len(delivered) == (status == "idle")
+        pushed = str(sent)
+        assert ("bank key" in pushed) == (asked != sid)
