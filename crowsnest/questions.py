@@ -85,6 +85,22 @@ CACHE_VERSION = 6
 TURN_PROMPT_KEPT = 1500
 TURN_REPLY_KEPT = 4000
 
+
+def reply_as_kept(reply: Any) -> str:
+    """A reply from the cache for a reader that sanitises it: one the cache cut loses its
+    last word, which may be the beginning of a secret.
+
+    >>> reply_as_kept("a short one")
+    'a short one'
+    >>> reply_as_kept("word " * 800)[-12:]
+    ' word word …'
+    """
+    from crowsnest.live import uncut
+
+    text = str(reply or "")
+    return uncut(text + "…") if len(text) in (TURN_REPLY_KEPT, MAX_KEPT) else text
+
+
 #: How long after a question an answer given elsewhere still pairs with it.
 ELSEWHERE_SECONDS = 86400
 

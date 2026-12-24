@@ -4,6 +4,7 @@ the machine and its programs."""
 from __future__ import annotations
 
 import socket
+from types import SimpleNamespace
 
 import pytest
 
@@ -30,7 +31,8 @@ def test_a_hand_off_names_a_session_as_a_push_does(source, said, monkeypatch):
         "crowsnest.lineage.live_sessions", lambda home=None: [_session(source=source)]
     )
     me = current_session(environ={"CLAUDE_CODE_SESSION_ID": "abcdef0123"})
-    body = lander.handoff_comment(session=me, host="box-9", at="2026-01-01T00:00:00Z")
+    mark = lander._host_mark("box-9", "abcdef0123")
+    body = lander.handoff_comment(session=me, host=mark, at="2026-01-01T00:00:00Z")
     assert f"handed off by {said}." in body
     assert (TITLE in body) is (said == TITLE) and "box-9" not in body
     read = lander.parse_handoff([body])
@@ -46,16 +48,32 @@ def test_a_hand_off_of_a_session_nobody_can_name(session, said):
     assert f"handed off by {said}." in body and "board" not in body
 
 
-@pytest.mark.parametrize("mark", [str, lander._host_mark])
+def test_a_hand_off_says_its_machine_only_to_the_machine_itself(monkeypatch):
+    said = []
+    forge = SimpleNamespace(
+        pr=lambda n: {"state": "OPEN", "title": "t"},
+        add_label=lambda n, label: None,
+        comment=lambda n, body: said.append(body),
+    )
+    monkeypatch.setattr(lander, "accepting", lambda *a, **k: (True, ""))
+    monkeypatch.setattr(socket, "gethostname", lambda: "box-9")
+    assert lander.hand_off(1, "o/app", forge=forge, session={"session_id": "s1"})[
+        "queued"
+    ]
+    assert "box-9" not in said[0]
+    assert lander.parse_handoff(said)["host"] == lander._host_mark("box-9", "s1")
+
+
+@pytest.mark.parametrize("mark", [lambda host, session: host, lander._host_mark])
 def test_only_the_machine_a_change_was_handed_off_on_tells_its_session(mark, monkeypatch):
     """By its name too, as an older crowsnest wrote it."""
     told = []
     monkeypatch.setattr(guard, "_local_sessions", lambda **kw: [_session()])
     monkeypatch.setattr("crowsnest.conflictwarn._accepts", lambda s: True)
     monkeypatch.setattr("crowsnest.switchboard.tell", lambda s, *a, **k: told.append(s))
-    here = {"session": "abcdef0123", "host": mark(socket.gethostname())}
+    here = {"session": "abcdef0123", "host": mark(socket.gethostname(), "abcdef0123")}
     assert lander._tell_session(here, "Landed") == "told" and len(told) == 1
-    there = {**here, "host": mark("another-box")}
+    there = {**here, "host": mark("another-box", "abcdef0123")}
     assert lander._tell_session(there, "Landed") == "handed off on another machine"
     assert len(told) == 1
 
@@ -67,6 +85,13 @@ def test_only_the_machine_a_change_was_handed_off_on_tells_its_session(mark, mon
         ("at \x1b[36m/srv/ana/a.js\x1b[39m:3", "at …/a.js:3"),
         ("open /srv//ana/work//a.js: no", "open …/a.js: no"),
         ("open //srv/ana/a.js", "open …/a.js"),
+        ("\x1b[38:5:1m/srv/ana/work/a.js\x1b(B", "…/a.js"),
+        ("\\u001b[1m/srv/ana/work/a.js", "…/a.js"),
+        ("[1m/srv/ana/work/a.js", "…/a.js"),
+        ("cwd /home/ana", "cwd …"),
+        ("in /home/ana.", "in …."),
+        ("/home/anabel is not it", "…/anabel is not it"),
+        ("\\" * 60_000 + " x", "\\" * 60_000 + " x"),
         ("see https://example.org//a/b", "see https://example.org//a/b"),
     ],
 )
@@ -85,9 +110,15 @@ ODD = "a1B2c3D4" * 3
         (f"node server.js {'q' * 40}", "node server.js"),
         ("bash https://ana:pw@example.org/x.sh", "bash"),
         (f"python -m {ODD}", "python"),
+        (f"API_KEY={ODD} serve", "API_KEY"),
+        (ODD, "a program"),
+        ("/usr/lib/postgresql/16/bin/postgres -D /x", "postgres"),
         (f"python3 -c print('{ODD}')", "python3"),
         (f"bash -lc 'curl -u ana:{ODD}'", "bash"),
         (f"node --eval={ODD}", "node"),
+        (f"node -e {ODD}", "node"),
+        (f"perl -ne {ODD}", "perl"),
+        ("bash -e /x/deploy.sh now", "bash deploy.sh now"),
         (f"uv run --token={ODD} serve", "uv run"),
         (
             "/usr/bin/python3.12 /x/bin/crowsnest publish --all",
@@ -100,3 +131,33 @@ ODD = "a1B2c3D4" * 3
 )
 def test_a_program_is_named_without_what_it_was_given(command, said):
     assert program_of(command) == said
+
+
+TOKEN = "gh" + "p_" + "a1B2c3D4e5F6" * 3
+LOGIN = "https://ana:" + "hunter2" + "madeup9" + "@example.org/x"
+
+
+@pytest.mark.parametrize("secret", [TOKEN, LOGIN])
+@pytest.mark.parametrize("lead", [0, 150, 175])
+def test_a_failing_gates_words_show_no_secret(secret, lead):
+    """On the pull request, in the failure's line and in a test's name."""
+    said = "FAILED tests/test_a.py - " + ("x " * lead)[:lead] + secret
+    for outcome in (
+        SimpleNamespace(ok=False, failing_tests=(), failing_files=(), stdout_tail=said),
+        SimpleNamespace(
+            ok=False,
+            failing_tests=(f"test_a[{secret}]",),
+            failing_files=(),
+            stdout_tail="",
+        ),
+    ):
+        row = SimpleNamespace(subset=("#1",), validation=outcome)
+        shown = lander._failure_of(
+            SimpleNamespace(log=SimpleNamespace(rows=[row])), ("#1",)
+        )
+        assert shown and secret[:16] not in shown and "madeup" not in shown
+
+
+def test_the_forges_words_show_no_secret():
+    assert TOKEN[:9] not in lander._quotable(f"remote: {TOKEN} is not allowed")
+    assert lander._quotable("Not mergeable (HTTP 405)") == "Not mergeable (HTTP 405)"

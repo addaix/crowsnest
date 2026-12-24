@@ -59,6 +59,7 @@ from openloops.dashboard import Sanitizer as _Sanitizer
 
 from crowsnest import said as _said
 from crowsnest.egress import Sanitizer as _CutSafeSanitizer
+from crowsnest.egress import before_a_cut
 from crowsnest.lineage import address as _address
 from crowsnest.registry import shown_status
 
@@ -251,6 +252,8 @@ _FENCE = re.compile(r"\s*(?:`{3,}|~{3,})\s*(.*)")
 
 #: The line under a table's header, and the one under a heading.
 _TABLE_RULE = re.compile(r"\s*\|?(?:\s*:?-{2,}:?\s*\|)*\s*:?(?:-{2,}:?)?\s*")
+#: The same with one dash a column, which a row of empty cells is too.
+_SHORT_RULE = re.compile(_TABLE_RULE.pattern.replace("-{2,}", "-+"))
 _UNDERLINE = re.compile(r"\s*(?:={3,}|-{3,})\s*")
 
 #: How many lines back a label may stand from its value.
@@ -385,7 +388,10 @@ class _LineJudge:
             return self.held
         cells = _cells(line)
         alone = [bare, _squeezed(line, self.marks), ": ".join(cells)]
-        alone += [f"{name}: {cell}" for name, cell in zip(self.header, cells) if cell]
+        under = [*zip(self.header, cells)]
+        if len(self.header) != len(cells):  # words before the header, on its own line
+            under += zip(reversed(self.header), reversed(cells))
+        alone += [f"{name}: {cell}" for name, cell in under if cell]
         for text in alone:
             if text != line.strip() and (found := _note(text)):
                 return found
@@ -404,7 +410,8 @@ class _LineJudge:
         return ""
 
     def _remember(self, line: str, bare: str, found: str) -> None:
-        if self.row and "|" in line and _TABLE_RULE.fullmatch(line):
+        rule = _TABLE_RULE if self.header else _SHORT_RULE
+        if self.row and "|" in line and rule.fullmatch(line):
             self.header = self.row
         elif "|" not in line:
             self.header = []
@@ -638,10 +645,9 @@ def _notes(lines: list[str], *, ahead: int = 0) -> list[str]:
         for marks in _marks_of(given):
             found = _notes_as_written(given, ahead=ahead, marks=marks)
             notes = [x or y for x, y in zip(notes, found)]
-    said = [at for at, line in enumerate(lines) if line.strip()]
-    if len(said) == 1:  # it may be several that were squeezed into one before this
-        notes[said[0]] = notes[said[0]] or squeezed_note(lines[said[0]])
-    return notes
+    # and each may be several that were squeezed into one before this
+    shown = zip(notes[: len(lines) - ahead], lines)
+    return [x or squeezed_note(line) for x, line in shown] + notes[len(lines) - ahead :]
 
 
 def _marks_of(lines: list[str]) -> tuple[_Marks, ...]:
@@ -708,7 +714,10 @@ def publishable_lines(value, limit: int) -> str:
     notes = _notes(read, ahead=max(0, len(read) - shown - _LOOK_BACK))
     out, left = [], limit
     for line, note in zip(lines[:shown], notes):
-        out.append(note or publishable(line, limit=left))
+        clean = note or publishable(line)
+        # cut where it must be, else as written: the spaces of code and of lists count
+        fits = bool(note) or len(clean) <= left
+        out.append(clean if fits else publishable(line, limit=left))
         left -= len(line) + 1
     if shown < len(lines):
         out.append("\u2026")
@@ -741,13 +750,31 @@ def squeezed_note(text: str) -> str:
         for judged in (_note, _glued_words):
             if note := next(filter(None, map(judged, ways)), ""):
                 return note
-        if note := _squeezed_table(given):
+        if note := _squeezed_table(given) or _squeezed_heading(given):
             return note
+    return ""
+
+
+#: A heading's marks and the words after them.
+_HEADING = re.compile(r"(?:^|(?<=\s))#{1,6}\s+(\S+)[ \t]+(\S+)(?:[ \t]+(\S+))?")
+
+
+def _squeezed_heading(text: str) -> str:
+    """The note of a secret that stood under a heading that names it, else ``""``."""
+    for found in _HEADING.finditer(text) if "#" in text else ():
+        one, two, three = found.groups("")
+        for label, value in ((one, two), (f"{one} {two}", three)):
+            if _is_opaque(value) and _is_a_label(label):
+                return _note(f"{label}: {value}")
     return ""
 
 
 #: The line under a table's header, on one line with the rest of the table.
 _SQUEEZED_RULE = re.compile(r"\|?(?:\s*:?-{2,}:?\s*\|)+(?:\s*:?-{2,}:?(?=\s|$))?")
+
+
+#: The same with one dash a column: read only where there is no other.
+_SQUEEZED_SHORT_RULE = re.compile(r"\|(?:\s*:?-:?\s*\|)+")
 
 
 def _squeezed_table(text: str) -> str:
@@ -756,10 +783,12 @@ def _squeezed_table(text: str) -> str:
     cannot be told apart any more (no bar at their ends), after every column's head."""
     text = " ".join(text.split())
     rules = list(_SQUEEZED_RULE.finditer(text)) if "|" in text and "--" in text else []
+    if not rules and "|" in text and (first := _SQUEEZED_SHORT_RULE.search(text)):
+        rules = [first]
     for at, rule in enumerate(rules):
         above = text[rules[at - 1].end() if at else 0 : rule.start()].rstrip(" |")
         end = rules[at + 1].start() if at + 1 < len(rules) else len(text)
-        columns = len(re.findall(r"-{2,}", rule[0]))
+        columns = len(re.findall(r"-+", rule[0]))
         heads = [_unmarked(cell) for cell in above.split("|")][-columns:]
         cells = [_unmarked(cell) for cell in text[rule.end() : end].split("|")]
         by_row = len(cells) > columns and not any(cells[:: columns + 1])
@@ -776,10 +805,15 @@ def _squeezed_table(text: str) -> str:
     return ""
 
 
+#: An issue of a repository, or a file in a folder: no secret, whatever digits it has.
+_A_REFERENCE = re.compile(r"[\w.-]+/[\w.-]+#\d{1,6}|(?:[\w.-]+/)+[\w-]+\.[a-z]{1,4}")
+
+
 def _values(cells: Iterable[str]) -> Iterator[str]:
     """What of ``cells`` may be a secret's value: each cell, and each of its words."""
     for cell in cells:
-        for said in dict.fromkeys((cell, *cell.split())):
+        words = (w for w in cell.split() if not _A_REFERENCE.fullmatch(w))
+        for said in dict.fromkeys((cell, *words)):
             if len(said) >= _SHORTEST_CUT and re.search(r"\d", said):
                 yield said
 
@@ -803,10 +837,31 @@ def shown_line(value, *, limit: int | None = None) -> str:
     >>> shown_line("one\\n  two"), shown_line(None)
     ('one two', '')
     """
-    one = " ".join(withhold_lines("" if value is None else value).split())
+    text = "" if value is None else str(value)
+    if limit is not None:
+        text = _first_of(text, limit + _READ_ON)
+    one = " ".join(withhold_lines(text).split())
     if note := squeezed_note(one):
         return note
-    return publishable(one if limit is None else cut_short(one, limit))
+    if limit is None or len(one) <= limit:
+        return publishable(one)
+    cut = cut_short(one, limit)
+    shown = publishable(
+        cut
+    )  # without the word the cut fell in, unless that is most of it
+    return shown if len(shown) > limit // 2 else _html.unescape(_Sanitizer().text(cut))
+
+
+#: How far past what a line shows of a text the text is judged.
+_READ_ON = 2000
+
+
+def _first_of(text: str, wanted: int) -> str:
+    """The beginning of ``text``, at least ``wanted`` characters once it is squeezed."""
+    read = wanted
+    while read < len(text) and len(" ".join(text[:read].split())) < wanted:
+        read *= 2
+    return text[:read]
 
 
 #: How far past a clip a text is read for a secret that the clip would cut.
@@ -897,14 +952,19 @@ def uncut(text) -> str:
     Some text is clipped before it reaches a sanitiser: a tool call's argument is, in
     :func:`crowsnest.activity.describe_tool`. A token or a home path cut there is a shape
     the sanitiser no longer recognises, so publishing the cut word publishes most of the
-    secret. A text ending in an ellipsis therefore loses the word the ellipsis ends; the
+    secret. A text ending in an ellipsis therefore loses the word the ellipsis ends, and
+    any parts of a secret right before it (:func:`crowsnest.egress.before_a_cut`); the
     ellipsis stays, to say something was left out.
 
     >>> uncut('Bash: use ghp_AAAAAAAA…'), uncut('Read: notes.md')
     ('Bash: use …', 'Read: notes.md')
     """
     text = str(text or "")
-    return _CUT_WORD.sub("…", text) if text.rstrip().endswith("…") else text
+    if not text.rstrip().endswith("…"):
+        return text
+    cut = _CUT_WORD.search(text)
+    at = cut.start() if cut[0].strip() == "…" else before_a_cut(text, cut.start())
+    return text[:at] + "…"
 
 
 def live_row(row: Mapping, *, text_limit: int = LIVE_TEXT_LIMIT) -> dict:
@@ -922,9 +982,10 @@ def live_row(row: Mapping, *, text_limit: int = LIVE_TEXT_LIMIT) -> dict:
         "address": publishable(_address(row)),
         "status": publishable(row.get("status") or ""),
         "since": _said.from_epoch(row.get("status_since")),
-        "waiting_for": publishable(row.get("waiting_for") or "", limit=text_limit),
+        "waiting_for": publishable_line(row.get("waiting_for") or "", limit=text_limit),
         "in_flight": [
-            publishable(uncut(call), limit=text_limit) for call in flight[:LIVE_IN_FLIGHT]
+            publishable_line(uncut(call), limit=text_limit)
+            for call in flight[:LIVE_IN_FLIGHT]
         ],
     }
 

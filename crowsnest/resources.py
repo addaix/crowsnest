@@ -170,13 +170,18 @@ def program_of(command: str) -> str:
     if not words:
         return ""
     name = os.path.basename(words[0]) or words[0]
+    name = name.partition("=")[0]  # a program may write its settings over its own name
+    if _reads_as_a_token(name):
+        return "a program"
     if not name.rstrip("0123456789.").startswith(INTERPRETERS):
         return name
     rest = words[1:]
     if rest and rest[0].startswith("("):
         return " ".join([name, *rest[:2]])
     while rest and rest[0].startswith("-") and rest[0] != "-m":
-        if re.fullmatch(r"-\w*[ce]|--(?:eval|print|command)(?:=.*)?|-p", rest[0]):
+        if re.fullmatch(_CODE_GIVEN, rest[0]) or (
+            rest[0] == "-e" and name.startswith(_CODE_AFTER_E)
+        ):
             return name
         rest = rest[1:]
     if rest[:1] == ["-m"] and len(rest) > 1:
@@ -190,6 +195,12 @@ def program_of(command: str) -> str:
     return " ".join(w for w in (name, script, verb) if w)
 
 
+#: The flags after which an interpreter's code stands on the command line...
+_CODE_GIVEN = r"-\w*c|-\w+e|--(?:eval|print|command)(?:=.*)?|-p"
+#: ... and those of :data:`INTERPRETERS` that take it after ``-e``: to a shell, that is
+#: "stop at the first error".
+_CODE_AFTER_E = ("node", "ruby", "perl", "bun", "deno", "osascript")
+
 #: A word that can be a subcommand: ``publish``, ``run-all``.
 _SUBCOMMAND = re.compile(r"[a-z]{1,16}(?:[-_:][a-z]{1,16}){0,3}")
 
@@ -200,12 +211,14 @@ def _is_a_script(word: str) -> bool:
     >>> [_is_a_script(w) for w in ("crowsnest", "test_a1.py", "a.b2", "a1b2c3d4e5f6a7b8", "k=v")]
     [True, True, True, False, False]
     """
+    return bool(re.fullmatch(r"[\w.+-]{1,60}", word)) and not _reads_as_a_token(word)
+
+
+def _reads_as_a_token(word: str) -> bool:
     from crowsnest.live import squeezed_note
 
-    if not re.fullmatch(r"[\w.+-]{1,60}", word) or squeezed_note(word):
-        return False
     longest = max(re.split(r"[._+-]", word), key=len)
-    return not (len(longest) >= 12 and re.search(r"\d", longest))
+    return bool(squeezed_note(word) or len(longest) >= 12 and re.search(r"\d", longest))
 
 
 def _seconds(etime: str) -> int:

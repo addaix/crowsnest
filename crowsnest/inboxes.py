@@ -128,6 +128,14 @@ _MAX_PARTS = 20
 _MAX_LINES = 1000
 _MAX_CHARACTERS = 300_000
 
+#: The same for a file's answers, which are longer: a full page of them, and then some.
+_MAX_ANSWER_LINES = 6000
+_MAX_ANSWER_CHARACTERS = 500_000
+
+#: How much of an answer is read, in multiples of what is kept of it: its own machine cut
+#: it already.
+_ANSWER_FACTOR = 2
+
 #: A text of one line this short is read whatever came before it, up to twice as many of a
 #: file as it may have asks: what the inbox shows of an ask is mostly one.
 _SHORT = 200
@@ -247,28 +255,33 @@ def _field(value, limit: int) -> str:
     return _text(str(value or "")[: limit * _RAW_FACTOR], limit=limit)
 
 
-def _words(value, limit: int) -> str:
+def _words(value, limit: int, *, factor: int = _RAW_FACTOR) -> str:
     """:func:`_field` with its line breaks."""
-    return publishable_lines(str(value or "")[: limit * _RAW_FACTOR], limit)
+    return publishable_lines(str(value or "")[: limit * factor], limit)
 
 
-def _words_of_a_file() -> Callable[[object, int], str]:
+def _words_of_a_file(
+    *,
+    lines: int = _MAX_LINES,
+    characters: int = _MAX_CHARACTERS,
+    factor: int = _RAW_FACTOR,
+) -> Callable[[object, int], str]:
     """:func:`_words` for one file: a text that does not fit in what is left of
-    :data:`_MAX_LINES` lines and :data:`_MAX_CHARACTERS` characters is not read, and says
-    so, unless it is one short line (:data:`_SHORT`). It is never cut there, nor read as one
-    line: a secret that a line break cut is only seen in all its lines."""
-    lines_left, left, short_left = _MAX_LINES, _MAX_CHARACTERS, 2 * MAX_ASKS
+    ``lines`` lines and ``characters`` characters is not read, and says so, unless it is
+    one short line (:data:`_SHORT`). It is never cut there, nor read as one line: a secret
+    that a line break cut is only seen in all its lines."""
+    lines_left, left, short_left = lines, characters, 2 * MAX_ASKS
 
     def words(value, limit: int) -> str:
         nonlocal lines_left, left, short_left
-        text = str(value or "")[: limit * _RAW_FACTOR]
-        lines = len(text.splitlines())
-        if lines > lines_left or len(text) > left:
-            if lines > 1 or len(text) > _SHORT or not short_left:
+        text = str(value or "")[: limit * factor]
+        many = len(text.splitlines())
+        if many > lines_left or len(text) > left:
+            if many > 1 or len(text) > _SHORT or not short_left:
                 return _NOT_READ
             short_left -= 1
             return _words(text, limit)
-        lines_left, left = lines_left - lines, left - len(text)
+        lines_left, left = lines_left - many, left - len(text)
         return _words(text, limit)
 
     return words
@@ -477,9 +490,14 @@ def _answers(found) -> dict | None:
     if not isinstance(found, Mapping):
         return None
     listed, rows = set(), []
+    words = _words_of_a_file(
+        lines=_MAX_ANSWER_LINES,
+        characters=_MAX_ANSWER_CHARACTERS,
+        factor=_ANSWER_FACTOR,
+    )
     given = found.get("rows")
     for each in list(_entries(given if isinstance(given, list) else ()))[:MAX_ANSWERS]:
-        row = _answer(each)
+        row = _answer(each, words=words)
         if row["id"] and row["id"] in listed:
             continue
         listed.add(row["id"])
@@ -531,7 +549,7 @@ def _count(value) -> int:
     return max(0, min(value, 1_000_000))
 
 
-def _answer(row: Mapping) -> dict:
+def _answer(row: Mapping, *, words: Callable[[object, int], str] = _words) -> dict:
     """One answer row as the page's inbox lists it, checked."""
     from crowsnest.attention import is_item_id
     from crowsnest.relations_page import _STATES, ANSWER_LIMIT, QUESTION_LIMIT
@@ -543,7 +561,7 @@ def _answer(row: Mapping) -> dict:
         "rev": _field(row.get("rev"), _NAME_LIMIT),
         "q": _field(row.get("q"), QUESTION_LIMIT),
         "gist": _field(row.get("gist"), QUESTION_LIMIT),
-        "a": _words(row.get("a"), ANSWER_LIMIT)[:ANSWER_LIMIT],
+        "a": words(row.get("a"), ANSWER_LIMIT)[:ANSWER_LIMIT],
         "cut": bool(row.get("cut")),
         "state": state if state in _STATES else "",
         "who": _field(row.get("who"), _NAME_LIMIT),

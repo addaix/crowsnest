@@ -286,7 +286,7 @@ def test_hand_off_labels_and_leaves_a_marker_the_tick_reads_back(world):
         1,
         "o/app",
         forge=forge,
-        session={"session_id": "abc", "name": "a title", "public_name": "lane 2"},
+        session={"session_id": "abc", "name": "lane 2"},
         host="mac",
     )
     assert out["queued"] and "do not merge it yourself" in out["why"]
@@ -295,7 +295,7 @@ def test_hand_off_labels_and_leaves_a_marker_the_tick_reads_back(world):
     assert (
         marker["session"] == "abc"
         and marker["name"] == "lane_2"
-        and marker["host"] == lander._host_mark("mac")
+        and marker["host"] == "mac"
     )
 
 
