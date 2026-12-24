@@ -4,30 +4,31 @@ A session that waits on its person often ends every later turn with the same req
 each of those turns ends because a background task reported, not because anyone answered.
 The watch tells such an ask once.
 
-Only one message can be a repeat: one that is nothing but the sentence saying what the one
-thing is, and naming it by a link or an issue number::
+Only one message can be a repeat, or be what another repeats: one that is nothing but the
+sentence saying what the one thing is, and naming it by a link or an issue's address::
 
     The only thing waiting on you is the yes for acme/app#12.
 
-It is held back when the last ask told of that session ended with the same sentence. A
-message with a report above the sentence is told every time, since the report may ask or
-change something too, and so is any other wording: whether two free texts ask the same
-thing is a guess, and a wrong guess hides a question from the person.
+It is held back when the last ask told of that session was the same sentence and every
+turn since ended with it. A message with a report above the sentence is told every time,
+since the report may ask or change something too and its line may be cut before the
+sentence, and so is any other wording: whether two free texts ask the same thing is a
+guess, and a wrong guess hides a question from the person.
 
-Three facts decide, written on the ask's own line of the event log by the ``Stop`` hook,
-which holds the whole message and the transcript: ``ask_key`` (:func:`ask_key`),
-``ask_alone`` (:func:`is_alone`) and ``last_told``, the last thing the session was told
-before it said this (:func:`last_told`). :class:`ToldAsks` is the watch's side. The two
-errors do not cost the same: a repeat let through costs the watcher one turn, an ask held
-back is one the person may not hear of. So whatever is not known (no key, a line written
-by an older hook) counts as new.
+Two facts decide, written on the ask's own line of the event log by the ``Stop`` hook,
+which holds the whole message and the transcript: ``ask_key`` (:func:`ask_key`) and
+``last_told``, the last thing the session was told before it said this
+(:func:`last_told`). :class:`ToldAsks` is the watch's side. The two errors do not cost the
+same: a repeat let through costs the watcher one turn, an ask held back is one the person
+may not hear of. So whatever is not known (no key, a line written by an older hook) counts
+as new.
 
->>> told = "Merged two. The only thing waiting on you is the yes for acme/app#12."
+>>> told = "The only thing waiting on you is the yes for acme/app#12."
 >>> again = "The only thing waiting on you is still the yes for acme/app#12."
->>> ask_key(told) == ask_key(again), is_alone(told), is_alone(again)
-(True, False, True)
->>> ask_key(again) == ask_key(again.replace("#12", "#13"))
-False
+>>> ask_key(told) == ask_key(again) != ask_key(again.replace("#12", "#13"))
+True
+>>> ask_key("Merged two. " + told)
+''
 """
 
 from __future__ import annotations
@@ -40,9 +41,8 @@ from pathlib import Path
 from typing import Any
 
 from crowsnest.activity import tail_records
-from crowsnest.triage import asks_in
 
-__all__ = ["REPEAT_WINDOW_S", "ToldAsks", "ask_key", "is_alone", "last_told"]
+__all__ = ["REPEAT_WINDOW_S", "ToldAsks", "ask_key", "last_told"]
 
 #: How long an ask that was told stays told. Past it, one still standing is told again:
 #: a reminder a night later is worth a turn.
@@ -50,46 +50,32 @@ REPEAT_WINDOW_S = 12 * 3600
 
 #: The sentence that says what the one thing is, up to the thing itself.
 _THE_ONLY_THING = re.compile(
-    r"\bthe only thing (?:still )?(?:waiting on you|that (?:still )?needs you)"
+    r"the only thing (?:still )?(?:waiting on you|that (?:still )?needs you)"
     r"(?: now)? is (?:still )?",
     re.IGNORECASE,
 )
-#: What names the thing: a link, or an issue number.
-_NAMED = re.compile(r"https?://\S|#\d")
+#: What names the thing: a link, or an issue's address. A bare ``#12`` may be another
+#: repository's by the next turn.
+_NAMED = re.compile(r"https?://\S|[\w.-]+/[\w.-]+#\d")
 #: How often the window on a transcript may double (from 256 KB) while looking for what
 #: the session was last told: a hook that reads a whole long transcript may be killed.
 _MAX_LOOKS = 8
 
 
 def ask_key(said: str) -> str:
-    """What the final message ``said`` ends by asking, as a hash of all that follows "The
-    only thing waiting on you is"; ``""`` when it does not end so, names no link or number,
-    or asks something before it (the event line would show that ask, not this one).
+    """What the final message ``said`` asks, as a hash of all that follows "The only thing
+    waiting on you is"; ``""`` when it does not open with that sentence or names nothing.
 
-    >>> closing = "The only thing that needs you is the yes/no in acme/app#4."
-    >>> bool(ask_key(closing)), ask_key("I need you to pick a port. " + closing)
-    (True, '')
-    >>> ask_key("The only thing waiting on you is the review."), ask_key("I need you to run it.")
+    >>> bool(ask_key("**The only thing that needs you is the yes/no in acme/app#4.**"))
+    True
+    >>> ask_key("The only thing waiting on you is the review of #4."), ask_key("CI is red.")
     ('', '')
     """
-    found = _THE_ONLY_THING.search(said)
-    if (
-        not found
-        or not _NAMED.search(said, found.end())
-        or asks_in(said[: found.start()])
-    ):
+    found = _THE_ONLY_THING.match(said.lstrip(" \t\r\n*_>"))
+    meant = " ".join(found.string[found.end() :].split()) if found else ""
+    if not _NAMED.search(meant):
         return ""
-    meant = " ".join(said[found.end() :].split()).removesuffix(".")
-    return hashlib.sha256(meant.encode()).hexdigest()[:16]
-
-
-def is_alone(said: str) -> bool:
-    """Is ``said`` nothing but that sentence, and what follows it, which the key covers?
-
-    >>> is_alone("**The only thing waiting on you is acme/app#4.**"), is_alone("CI is red.")
-    (True, False)
-    """
-    return bool(_THE_ONLY_THING.match(said.lstrip(" \t\r\n*_>")))
+    return hashlib.sha256(meant.removesuffix(".").encode()).hexdigest()[:16]
 
 
 def _is_told(record: Mapping[str, Any]) -> bool:
@@ -218,7 +204,7 @@ class ToldAsks:
 
     >>> told = ToldAsks()
     >>> ask = {"session_id": "s1", "at": "2026-01-05T12:00:00+00:00", "ask_key": "k",
-    ...        "ask_alone": True, "last_told": "u1"}
+    ...        "last_told": "u1"}
     >>> told.is_repeat(ask), told.is_repeat({**ask, "at": "2026-01-05T12:30:00+00:00"})
     (False, True)
     >>> told.is_repeat({**ask, "last_told": "u2"})
@@ -228,12 +214,23 @@ class ToldAsks:
     def __init__(self, state: Any = None, *, window: float = REPEAT_WINDOW_S) -> None:
         self.window = window
         self._told: dict[str, dict] = {
-            sid: {name: kept[name] for name in _KEPT}
+            sid: {name: kept[name] for name in _KEPT} | {"ended": bool(kept.get("ended"))}
             for sid, kept in (state.items() if isinstance(state, Mapping) else ())
             if isinstance(kept, Mapping)
             and all(isinstance(kept.get(name), str) for name in _KEPT)
             and _seconds(kept["at"]) is not None
         }
+
+    def turn_ended(self, record: Mapping[str, Any]) -> None:
+        """Take in a ``stop`` line, which comes before its turn's ``ask`` line if there is
+        one. A turn that ended without the ask may have said it is settled, so after one
+        the ask is news."""
+        sid = str(record.get("session_id") or "")
+        kept = self._told.get(sid)
+        if kept and kept["ended"]:
+            del self._told[sid]
+        elif kept:
+            kept["ended"] = True
 
     def is_repeat(self, record: Mapping[str, Any], *, shown: bool = True) -> bool:
         """Is this ask (an ``ask`` line of the event log) nothing but the last one told of
@@ -251,12 +248,12 @@ class ToldAsks:
         kept = self._told.get(sid)
         if (
             kept
-            and record.get("ask_alone") is True
             and (kept["key"], kept["last_told"]) == (key, last_told)
             and 0 <= now - _seconds(kept["at"]) <= self.window
         ):
+            kept["ended"] = False
             return True
-        self._told[sid] = {"last_told": last_told, "key": key, "at": at}
+        self._told[sid] = {"last_told": last_told, "key": key, "at": at, "ended": False}
         return False
 
     def as_dict(self, *, now: float) -> dict[str, dict]:

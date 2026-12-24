@@ -1180,12 +1180,16 @@ def events(
     while ticks is None or taken < ticks:
         sleep(interval)
         records, position = tail_events(log, position)
-        pushed = [
-            event
-            for record in records
-            if (event := hook_event(record))
-            and not (event["kind"] == "ask" and asked.is_repeat(record, shown=shows(event)))
-        ]
+        pushed = []
+        for record in records:
+            if record.get("event") == "stop":
+                asked.turn_ended(record)
+            event = hook_event(record)
+            if not event:
+                continue
+            if event["kind"] == "ask" and asked.is_repeat(record, shown=shows(event)):
+                continue
+            pushed.append(event)
         this_tick: set[str] = set()
         after = snapshot(home=home, is_alive=is_alive, all_homes=all_homes, config=config)
         again = _waiting_again(before, after)

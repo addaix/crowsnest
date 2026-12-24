@@ -348,7 +348,7 @@ def _ask_marks(payload: dict, activity: Activity) -> dict:
     (:mod:`crowsnest.repeats`); nothing on any failure, and then the ask is news."""
     said = payload.get("last_assistant_message") or activity.last_assistant_text
     try:
-        from crowsnest.repeats import ask_key, is_alone, last_told
+        from crowsnest.repeats import ask_key, last_told
 
         said = str(said or "")
         key = ask_key(said)
@@ -356,7 +356,7 @@ def _ask_marks(payload: dict, activity: Activity) -> dict:
         told = last_told(transcript, before=said) if key else ""
         if not told:
             return {}
-        return {"ask_key": key, "ask_alone": is_alone(said), "last_told": told}
+        return {"ask_key": key, "last_told": told}
     except Exception as exc:  # noqa: BLE001 -- the ask line still lands, unmarked
         _log(f"ask marks: {exc!r}")
         return {}

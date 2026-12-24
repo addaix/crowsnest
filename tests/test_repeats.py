@@ -46,7 +46,7 @@ def session(tmp_path):
             with transcript.open("a") as out:
                 out.write(json.dumps(record) + "\n")
 
-        def stop(self, said, *, session="s1", then=None):
+        def stop(self, said, *, session="s1", then=None, asks=1):
             """``then`` reaches the transcript before the hook reads it."""
             self.clock += 1
             self.say(_record("assistant", f"2026-01-05T12:{self.clock:02}:00.000Z", said))
@@ -65,7 +65,7 @@ def session(tmp_path):
                 events_path=log,
                 ledger_dir=tmp_path / "ledgers",
             )
-            assert done["ok"] and done["asks"] == 1
+            assert done["ok"] and done["asks"] == asks
 
         def look(self, **more):
             got = []
@@ -94,7 +94,8 @@ def session(tmp_path):
 
 def test_an_ask_repeated_after_background_notices_is_told_once(session):
     session.stop(f"Filed two.\n\n{ASK}")
-    assert len(session.look()) == 1
+    session.stop(ASK)  # told too: the line of the first may be cut before the ask
+    assert len(session.look()) == 2
     for minute in range(1, 4):
         session.say(_note(f"2026-01-05T10:0{minute}:00.000Z"))
         session.stop(ASK)
@@ -141,6 +142,11 @@ OTHER = "I need you to run the command on Hetzner."
         (OTHER, OTHER),
         ("1. Which port?\n\nI need you to answer it.",) * 2,
         ("The only thing waiting on you is the amount.",) * 2,
+        # "#12" may be another repository's by now
+        ("The only thing waiting on you is the yes for #12.",) * 2,
+        # the first line is cut before the thing it names
+        (f"{'CI is green and the docs build. ' * 8}{ASK}", ASK),
+        (f"Should I delete the bucket or keep it?\n\n{ASK}", ASK),
     ],
 )
 def test_an_ask_that_changed_or_may_have_is_told(session, first, then):
@@ -154,6 +160,40 @@ def test_an_ask_that_comes_back_after_another_is_told(session):
     for said in (ASK, OTHER, ASK):
         session.stop(said)
         assert len(session.look()) == 1
+
+
+def _stop_line(minute):
+    return {
+        "event": "stop",
+        "session_id": "s1",
+        "at": f"2026-01-05T12:{minute:02}:00+00:00",
+    }
+
+
+def test_an_ask_after_a_turn_that_ended_without_it_is_told():
+    told = repeats.ToldAsks()
+
+    def turn(minute, asks=True):
+        """One turn, with the memory through JSON as between two --once runs."""
+        nonlocal told
+        told.turn_ended(_stop_line(minute))
+        held = asks and told.is_repeat(_line(at=_stop_line(minute)["at"]))
+        now = repeats._seconds("2026-01-05T12:30:00+00:00")
+        told = repeats.ToldAsks(json.loads(json.dumps(told.as_dict(now=now))))
+        return held
+
+    assert [turn(0), turn(1), turn(2)] == [False, True, True]
+    turn(3, asks=False)  # "acme/app#12 was approved. Nothing is pending."
+    assert [turn(4), turn(5)] == [False, True]
+
+
+def test_the_watch_hears_of_a_turn_that_ended_without_the_ask(session):
+    session.stop(ASK)
+    assert len(session.look()) == 1
+    session.stop("acme/app#12 was approved and is merged.", asks=0)
+    assert session.look() == []
+    session.stop(ASK)
+    assert len(session.look()) == 1
 
 
 def test_an_answer_that_came_while_the_hook_ran_counts(session):
@@ -335,7 +375,6 @@ def _line(**more):
         "session_id": "s1",
         "at": "2026-01-05T12:00:00+00:00",
         "ask_key": "k",
-        "ask_alone": True,
         "last_told": "u1",
         **more,
     }
@@ -349,9 +388,7 @@ def test_an_ask_still_standing_after_the_window_is_told_again():
     assert not told.is_repeat(_line(at="2026-01-06T00:01:00+00:00"))
 
 
-@pytest.mark.parametrize(
-    "field", ["ask_key", "ask_alone", "last_told", "session_id", "at"]
-)
+@pytest.mark.parametrize("field", ["ask_key", "last_told", "session_id", "at"])
 @pytest.mark.parametrize("value", [None, "", [], {}])
 def test_a_line_that_does_not_say_enough_is_always_told(field, value):
     told = repeats.ToldAsks()
@@ -381,3 +418,28 @@ def test_the_memory_keeps_only_what_can_still_hold_an_ask_back():
     at = repeats._seconds("2026-01-05T13:00:00+00:00")
     assert repeats.ToldAsks(told.as_dict(now=at)).is_repeat(_line())
     assert told.as_dict(now=at + repeats.REPEAT_WINDOW_S) == {}
+
+
+def test_the_command_says_which_asks_its_own_filters_show(monkeypatch, tmp_path):
+    from crowsnest import __main__ as cli
+
+    seen = {}
+
+    def events(**kw):
+        seen.update(kw)
+        yield {"kind": "waiting", "name": "b"}
+        yield _watch.TickEnd({"v": _watch.CURSOR_VERSION, "at": 0})
+
+    drop = tmp_path / "drop.txt"
+    drop.write_text("quiet\n")
+    monkeypatch.setattr(_watch, "events", events)
+    monkeypatch.setattr(
+        _watch, "line", lambda event, plain=False: f"{event['kind']} {event['name']}"
+    )
+    cli.watch(
+        once=True, include_self=True, cursor="t", drop=str(drop), kinds="waiting,ask"
+    )
+    shows = seen["shows"]
+    assert shows({"kind": "ask", "name": "loud"})
+    assert not shows({"kind": "ask", "name": "quiet"})  # a dropped line
+    assert not shows({"kind": "idle", "name": "loud"})  # a kind not picked
