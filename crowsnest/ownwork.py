@@ -728,10 +728,34 @@ _MOVES_TO = re.compile(r"(?:(?<![\w-])(?:cd|pushd)|\s-C)\s+([^\s;&|()]+)")
 #: ``git -C <dir> ...``: a part git runs in another folder.
 _GIT_IN = re.compile(r"\s*git\s+-C\s+([^\s;&|()]+)")
 
-#: What a shell says of a ``cd`` that did not move it, in zsh's words and in bash's.
-_CD_FAILED = re.compile(
-    r"\bcd:[^\n]{0,400}?(?:no such file or directory|not a directory|permission denied)",
-    re.IGNORECASE,
+#: What a shell says of a ``cd`` that did not move it, whatever the shell and its language.
+_CD_FAILED = re.compile(r"\bcd:")
+
+#: A ``cd`` whose place on a line leaves no doubt: a command of its own, to a folder
+#: spelled plainly, with nothing on it that may silence it.
+_PLAIN_CD = re.compile(
+    r"(?:(?P<if_so>&&)|\A|[;\n])[ \t]*cd[ \t]+(?!-)[\w./~+-]+[ \t]*(?=&&|[;\n]|\Z)"
+)
+
+#: What a quote holds, or a heredoc's whole text: neither is the shape of a command.
+_QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", re.DOTALL)
+
+#: What may run a part of a command somewhere else, not at all or in another repository
+#: than its folder's: a bracket, a brace, a job in the background, a shell's keywords, git's
+#: own variables.
+_SHAPED = re.compile(
+    r"[(){}`]|(?<![&>])&(?![&>])"
+    r"|(?<![\w-])(?:if|then|else|elif|for|while|until|case|do|function|eval|trap|alias"
+    r"|exec|source|env)(?![\w-])"
+)
+_POINTS_GIT = re.compile(
+    r"GIT_(?:DIR|WORK_TREE|COMMON_DIR|INDEX_FILE)|--(?:git-dir|work-tree)"
+)
+
+#: Commands that make no commit wherever they run, for what may stand beside a
+#: ``git -C <dir> commit``.
+_NO_COMMIT = re.compile(
+    r"\s*(?:(?:git|echo|printf|true|ls|cat|head|tail|grep|rg|sed|wc|sleep)(?![\w-])|$)"
 )
 
 #: Any change of folder on a line.
@@ -1587,7 +1611,37 @@ class Command:
             while here and not _is_dir(here) and here != os.path.dirname(here):
                 names.add(os.path.basename(here))
                 here = os.path.dirname(here)
-        return frozenset(names)
+        return frozenset(map(_as_git_names, names))
+
+    @functools.cached_property
+    def _moves_surely(self) -> bool:
+        """Is it sure where each part of it ran? Only for the plainest shapes: it opens
+        with ``cd <dir>``, or points each git at one (``git -C <dir>``), every ``cd`` in it
+        stands on its own, and nothing in it is a group, a condition, a job or a script.
+        A ``cd`` that did not move it is seen in its result; where there is none to read,
+        all of it has to hang on the ``cd`` (``&&``). Anything else is doubt, which keeps."""
+        text = self.text.strip()
+        shape = _QUOTED.sub("''", text)
+        if (
+            self.cd_failed
+            or self.moves_unseen
+            or _SHAPED.search(shape)
+            or _POINTS_GIT.search(text)
+        ):
+            return False
+        moves = list(_PLAIN_CD.finditer(text))
+        if len(moves) != len(_ANY_CD.findall(text)):
+            return False  # one of them is quoted, conditional, silenced or not plain
+        if not moves:
+            return all(map(_NO_COMMIT.match, split_parts(text)))
+        if moves[0].start() or ("<<" in text and len(moves) > 1):
+            return False
+        if not re.search(r"[;\n]|\|\|", shape):
+            return True
+        # some of it runs whether or not a `cd` did
+        return bool(self.ended and not self.background) and not any(
+            move["if_so"] for move in moves
+        )
 
     @functools.cached_property
     def commits_at(self) -> frozenset[str]:
@@ -1595,8 +1649,8 @@ class Command:
         in is left out, with the words that would be paths only there, when every
         commit-making part of it surely ran elsewhere (``cd ../wt && git commit``)."""
         parts = [one for split in _SPLITS for one in self._committing(split)]
-        doubt = self.cd_failed or self.moves_unseen or not self._commits_from
-        if doubt or any(at == self.cwd or not _is_dir(at) for _, at in parts):
+        doubt = not self._commits_from or not self._moves_surely
+        if doubt or any(not _is_dir(at) or _same_dir(at, self.cwd) for _, at in parts):
             return frozenset({self.cwd, *self.paths()})
         full = [w for w in _TOKEN.findall(self.text) if os.path.isabs(_expanded(w))]
         named = {p for w in full if (p := self._resolve(w))}
@@ -1664,7 +1718,8 @@ class OwnWork:
         session's own change landed (#641: a shared file keeps other sessions' lines
         after this one's landed): every piece its edit tools added, and did not take out
         again (:attr:`undone`), is in ``landed`` (the file at HEAD, or what gives it made
-        bare, asked for only when needed), none it added is among ``plus``, and none it removed is among ``minus``. Anything else keeps, and
+        bare, asked for only when needed), none it took out again is, none it added is
+        among ``plus``, and none it removed is among ``minus``. Anything else keeps, and
         so do lines it wrote that are not known, or wrote under another spelling of the
         path (:meth:`other_spellings`).
 
@@ -1695,10 +1750,17 @@ class OwnWork:
         # ("retries=3" is not in "max_retries=3"), wrapped lines allowed
         undone = self._undone_of.get(path, frozenset())
         meant = {_bare(p) for p in mine[0] - undone} - {""}
-        if not meant:
+        gone = {_bare(p) for p in undone} - {""}
+        if not meant and not gone:
             return False
         head = landed() if callable(landed) else BareText(landed)
-        return not all(_landed_in(head.text, p, joined=head.joined) for p in meant)
+
+        def is_there(piece: str) -> bool:
+            return _landed_in(head.text, piece, joined=head.joined)
+
+        # a line it took out that HEAD holds may be HEAD's own, which it moved: git says
+        # then that the line beside it moved, and names neither copy
+        return not all(map(is_there, meant)) or any(map(is_there, gone))
 
     @functools.cached_property
     def text(self) -> str:
@@ -1931,6 +1993,11 @@ class OwnWork:
         """Where its commit-making commands made commits (:attr:`Command.commits_at`)."""
         return _Paths(frozenset().union(*(c.commits_at for c in self._making)))
 
+    @functools.cached_property
+    def commits_in_gone(self) -> bool:
+        """Did it make a commit in a folder that is not there any more?"""
+        return any(c.commits_gone for c in self._making)
+
     def ran_in(self, worktree: str) -> bool:
         """Did the session run in, edit in, or name this worktree?"""
         wt = os.path.realpath(worktree)
@@ -1956,6 +2023,7 @@ class OwnWork:
         seconds; or that made one in a folder that is gone and had the name this worktree
         was made with (``made_as``, git's own name for it): it was moved since."""
         inner = [w for w in beside if w != root and _under(w, root)]
+        made_in = _folders_named(made_as)
         return [
             c
             for c in self._making
@@ -1964,7 +2032,7 @@ class OwnWork:
                 for p in c.commits_near
             )
             or (os.path.basename(root) in c.text and c.moves_unseen)
-            or (made_as and any(_named_after(made_as, name) for name in c.commits_gone))
+            or not made_in.isdisjoint(c.commits_gone)
         ]
 
     def committing_away(self) -> list[Command]:
@@ -3037,16 +3105,30 @@ def _worktree_of(repo: Path, ref: str) -> str:
     return os.path.realpath(os.path.dirname(said)) if said else ""
 
 
-def _named_after(made_as: str, folder: str) -> bool:
-    """Is ``made_as`` the name git gives a worktree made in a folder called ``folder``?
+def _as_git_names(folder: str) -> str:
+    """The name git gives a worktree made in a folder called ``folder``, before the number
+    it puts after one that is taken."""
+    return re.sub(r"[^\w.-]", "-", folder)
 
-    >>> _named_after("fix", "fix"), _named_after("fix1", "fix"), _named_after("a-b", "a b")
-    (True, True, True)
-    >>> _named_after("prefix", "fix")
-    False
+
+def _folders_named(made_as: str) -> frozenset[str]:
+    """The folders (:func:`_as_git_names`) that a worktree git calls ``made_as`` may have
+    been made in.
+
+    >>> sorted(_folders_named("fix12")), sorted(_folders_named(""))
+    (['fix', 'fix1', 'fix12'], [])
     """
-    plain = re.sub(r"[^\w.-]", "-", folder)
-    return bool(plain) and re.fullmatch(re.escape(plain) + r"\d*", made_as) is not None
+    digits = len(made_as) - len(made_as.rstrip("0123456789"))
+    names = (made_as[: len(made_as) - n] for n in range(digits + 1))
+    return frozenset(filter(None, names))
+
+
+def _same_dir(one: str, other: str) -> bool:
+    """Are they one folder, under whatever spelling? Doubt says yes."""
+    try:
+        return one == other or os.path.samefile(one, other)
+    except OSError:
+        return True
 
 
 def _worktree_names(repo: Path) -> dict[str, str]:
@@ -3065,7 +3147,8 @@ def _unnamed_commits(
     (:func:`_moves`): on one of ``branches`` (those no command named), or left behind on a
     detached HEAD, where a branch that holds them now, or a pull request pushed from there,
     may land them."""
-    made_as = _worktree_names(repo)
+    # read only when a commit of its may have been made in a worktree that moved since
+    made_as = _worktree_names(repo) if work.commits_in_gone else {}
     by_place = functools.cache(
         lambda place: (
             work.committing_in(place, beside=roots, made_as=made_as.get(place, ""))
@@ -3188,6 +3271,8 @@ def own_unlanded(
         main_wt = os.path.realpath(entries[0][0]) if entries else ""
         judged = set()  # the branches of worktrees whose HEAD is the session's
         branch_of = {os.path.realpath(p): b for p, _, b, _ in entries}
+        # a folder that was a worktree's and is none now belongs to what is around it
+        standing = [wt for wt in branch_of if os.path.lexists(os.path.join(wt, ".git"))]
         for wt in sorted({os.path.realpath(t) for t in touched}):
             if not Path(wt).is_dir():
                 continue
@@ -3216,8 +3301,8 @@ def own_unlanded(
                     reasons.append(f"its own uncommitted change in {wt}: {mine[0]}")
             branch = branch_of.get(wt, "")
             made = work.ran_in(wt) and (
-                work.committed_in(wt, beside=branch_of)
-                or work.edited_in(wt, beside=branch_of)
+                work.committed_in(wt, beside=standing)
+                or work.edited_in(wt, beside=standing)
             )
             if branch in defaults:
                 # Commits on main not pushed: the session's when it made commits or

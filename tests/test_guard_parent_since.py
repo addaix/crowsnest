@@ -112,3 +112,30 @@ def test_no_verb_closes_a_session_that_became_a_parent_while_it_planned(
     assert closed == ["other"]
     (kept,) = [c for c in got["closed"] if c["name"] == "mgr"]
     assert kept["result"].startswith("kept: it became the parent")
+
+
+def test_a_run_that_makes_its_own_plan_closes_what_it_may(
+    repo,  # noqa: F811
+    tmp_path,
+    machine,
+    monkeypatch,
+):
+    """As every caller outside the tests asks: no ``ctx`` is given."""
+    mgr = _worker(repo, tmp_path, 1, name="mgr")
+    other = _worker(repo, tmp_path, 3, name="other")
+    kid = _worker(repo, tmp_path, 2, name="kid", status="busy")
+    made, closed = [], []
+
+    def context(**given):
+        made.append(given)
+        return _live_ctx(tmp_path, [], [mgr, other], verdicts=_done(mgr, other))
+
+    monkeypatch.setattr(guard, "_context", context)
+    machine.live = [mgr, other, kid]
+    machine.edges = [_Edge("mgr", "kid", kid.session_id, mgr.session_id)]
+    got = guard.reap(apply=True, sessions=[mgr, other], **_closing(tmp_path, closed))
+    assert closed == ["other"] and len(made) == 1
+    assert {c["name"]: c["result"][:5] for c in got["closed"]} == {
+        "other": "close",
+        "mgr": "kept:",
+    }

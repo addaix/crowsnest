@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import time
 from datetime import datetime, timezone
 
@@ -710,14 +711,75 @@ def test_a_commit_made_elsewhere_is_none_where_it_started(repo, told, where, com
         ("cd ../wt && git -C {} commit -am x", "ok"),
         ("cd ../wt && git --git-dir={}/.git commit -am x", "ok"),
         ("cd ../wt && git commit -am x; cd ../work && git commit -am y", "ok"),
+        # a job, a group, a script or a condition moves nothing for what follows it
+        ("cd ../wt && sleep 0 &\ngit commit -am x", "ok"),
+        ("cd ../wt && sleep 0 & git commit -am x", "ok"),
+        ("(\ncd ../wt\nls\n)\ngit commit -am x", "ok"),
+        ("cd ../wt && git commit -am x && (cd ../work && git commit -am y)", "ok"),
+        ("cd ../wt && git commit -am x; { cd ../work; git commit -am y; }", "ok"),
+        ("cd ../wt\nif cd ../work; then\ngit commit -am y\nfi", "ok"),
+        ("cd ../wt && ls && cd ../work >/dev/null && git commit -am y", "ok"),
+        ("cd ../wt && ls && cd '../my work' && git commit -am y", "ok"),
+        ("[ -f ../wt/flag ] && cd ../wt; git commit -am x", "ok"),
+        ("cd ../wt && ls && cd ../wt/docs; git commit -am x", "ok"),
+        ("bash -c '\ncd ../wt\nls\n'\ngit commit -am x", "ok"),
+        ("bash <<'E'\ncd ../wt\nls\nE\ngit commit -am x", "ok"),
+        ("f() {\ncd ../wt\nls\n}\ngit commit -am x", "ok"),
+        ("./release.sh; cd ../wt && git commit -am x", "ok"),
+        ("./release.sh; git -C ../wt commit -am x", "ok"),
+        ("export GIT_DIR=$PWD/.git; cd ../wt; git commit -am x", "ok"),
+        # it did not move, in other words, or in none
+        ("cd ../wt; git commit -am x", "sh: 1: cd: can't cd to ../wt"),
+        ("cd ../wt; git commit -am x", "(eval):cd:1: operation not permitted: ../wt"),
+        ("cd ../wt; git commit -am x", "bash: cd: ../wt: Aucun fichier de ce type"),
+        ("exec 2>/dev/null; cd ../wt; git commit -am x", "ok"),
     ],
 )
 def test_a_commit_it_may_have_made_where_it_started(repo, told, command, result):  # noqa: F811
     _git("worktree", "add", "-q", "-b", "mine", str(repo.parent / "wt"), cwd=repo)
     _git("switch", "-qc", "feat-computed", cwd=repo)
     _commit(repo, "a = 2\n")
-    told.sh(command.format(repo), at=9 * TOOK, result=result)
+    # not `format`: a brace here may be the shell's
+    told.sh(command.replace("{}", str(repo)), at=9 * TOOK, result=result)
     assert "feat-computed" in told.why()
+
+
+@pytest.mark.parametrize("how", ["no result", "background"])
+def test_a_cd_nothing_says_worked(repo, told, how):  # noqa: F811
+    _git("worktree", "add", "-q", "-b", "mine", str(repo.parent / "wt"), cwd=repo)
+    _git("switch", "-qc", "feat-computed", cwd=repo)
+    _commit(repo, "a = 2\n")
+    given = (
+        {"took": None}
+        if how == "no result"
+        else {
+            "took": TOOK,
+            "run_in_background": True,
+            "result": "Command running in background with ID: b1",
+        }
+    )
+    told.sh("cd ../wt; git commit -am x", at=9 * TOOK, **given)
+    assert "feat-computed" in told.why()
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="a file system that ignores case")
+def test_where_it_started_under_another_spelling(repo, told):  # noqa: F811
+    _git("switch", "-qc", "feat-computed", cwd=repo)
+    _commit(repo, "a = 2\n")
+    told.sh(f"cd ../{repo.name.upper()} && git commit -am x", at=9 * TOOK)
+    assert "feat-computed" in told.why()
+
+
+def test_a_folder_that_was_a_worktree_is_the_checkouts_again(repo, told, tmp_path):  # noqa: F811
+    _git("worktree", "add", "-q", "--detach", str(repo / "sub"), cwd=repo)
+    (repo / "sub").rename(tmp_path / "away")
+    (repo / "sub").mkdir()
+    (repo / "sub" / "f.py").write_text("f = 1\n")
+    _git("add", ".", cwd=repo)
+    _git("commit", "-qm", "b", cwd=repo)
+    told.call("Edit", file_path=str(repo / "sub/f.py"), old_string="", new_string="f = 1")
+    told.sh("cd sub && git add . && git commit -m b", at=9 * TOOK)
+    assert "(main) is not landed" in told.why()
 
 
 def _edit(told, path, old, new, *, at, failed=False):  # noqa: F811
@@ -778,4 +840,13 @@ def test_an_edit_that_failed_took_nothing_out(repo, told):  # noqa: F811
     (repo / "a.py").write_text("a = 1\nx = int(2)\n")
     _edit(told, repo / "a.py", "a = 1", "a = 1\nx = 2", at=-60)
     _edit(told, repo / "a.py", "a = 1\nx = 2", "a = 1", at=-50, failed=True)
+    assert "a.py" in told.why()
+
+
+def test_a_block_it_moved_is_its_change(repo, told):  # noqa: F811
+    first, last = "def g(x):\n    return x + 1", "LIMIT = 3"
+    _others_line(repo, f"{first}\n{last}\nend = 4\n")
+    (repo / "a.py").write_text(f"{last}\nend = 4\n{first}\n")
+    _edit(told, repo / "a.py", "end = 4", f"end = 4\n{first}", at=-60)
+    _edit(told, repo / "a.py", f"{first}\n{last}", last, at=-50)
     assert "a.py" in told.why()

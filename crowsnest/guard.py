@@ -2931,6 +2931,10 @@ def reap(
         sessions = _local_sessions(
             home=home, config=config, is_alive=claude_alive, only_home=True
         )
+    if ctx is None:  # made here, not in `plan`: the closes are held against it too
+        ctx = _context(
+            settings=settings, home=home, config=config, sessions=sessions, peek=peek
+        )
     rows = plan(
         sessions=sessions,
         settings=settings,
