@@ -118,6 +118,7 @@ __all__ = [
     "from_ledger",
     "from_registry",
     "latest_section",
+    "ledger_asks",
     "without_code",
 ]
 
@@ -1606,6 +1607,21 @@ def asks_in(text: str, *, owner: str = "") -> list[str]:
     if not requests:
         return []
     return [ask.text for ask in _asks(page, requests, {})]
+
+
+def ledger_asks(ledger: Mapping, *, owner: str = "") -> str:
+    """What a ledger, read whole, still asks of its person, as one line; ``''`` when it
+    asks nothing. What ``crowsnest archivable`` answers as ``asks``, and what then keeps
+    the session from being closed.
+
+    >>> ledger_asks({'fields': {'state': 'done', 'open_questions': 'squash or rebase?'}})
+    'squash or rebase?'
+    >>> ledger_asks({'fields': {'state': 'done', 'open_questions': 'none'}})
+    ''
+    """
+    verdict = from_ledger({}, ledger, owner=owner)
+    asks = verdict is not None and verdict.group == "needs_you"
+    return verdict.reason if asks else ""
 
 
 def _why(text: str) -> str:

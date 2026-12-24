@@ -126,8 +126,8 @@ fallback, and the report does not show it as your state.
   What remains but is not yours to finish (a question for the user in an issue, a PR with
   its `Held:` line) goes in `--recorded "owner/repo#N, <URL>"`, not in the evidence, where
   `open`, `held` or `the owner` is refused; the command says so when your ledger still
-  asks the user something, which keeps you. So does a last message that asks: an ask
-  keeps you open until it is answered, whatever `state` says.
+  asks the user something, which keeps you. So does a last message that asks in the
+  words of "Ask once" above, unless it only names what you gave `--recorded`.
   The roster marks you `[archivable]` and `crowsnest close --finished` lists you first
   only when the closing check agrees: unlanded work of your own shows as `[said
   archivable; kept: …]`. Any input after it (a prompt, another session's message, a

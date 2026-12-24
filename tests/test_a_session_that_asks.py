@@ -21,7 +21,9 @@ from test_guard import (  # noqa: F401 -- fixtures
 )
 
 from crowsnest import guard, tools
+from crowsnest.config import GuardSettings
 from crowsnest.ledger import ledger_path, read_ledger, update_ledger
+from crowsnest.resources import proposal
 from crowsnest.triage import classify_row
 
 AT = "2026-01-01T00:05:00Z"  # when it said it is done
@@ -47,10 +49,11 @@ class Asker:
         page = ledger_path("w", ledger_dir=self.folder)
         page.write_text(page.read_text() + f"\n{text}\n")
 
-    def says_archivable(self):
+    def says_archivable(self, *, recorded=""):
         _append(self.s, _call("crowsnest archivable 'PR #3 merged'", at=AT))
         tools.archivable(
             "PR #3 merged",
+            recorded=recorded,
             ledger_dir=self.folder,
             store=self.claims,
             session={"session_id": self.s.session_id, "name": "w"},
@@ -84,8 +87,12 @@ class Asker:
         found = guard.finished(
             sessions=[self.s], ctx=ctx, settings=settings, words=lambda s: "words"
         )
-        assert (found["archivable"], found["finished"]) == ([], [])
+        assert (found["archivable"], found["finished"], found["review"]) == ([], [], [])
         assert (found["command"], found["archive_command"]) == ("", "")
+        # the resource guard proposes old sessions from the review list too
+        old = GuardSettings(resources=True, propose_idle_days=1)
+        proposed = proposal(found, {}, old, sessions=[self.s])
+        assert proposed["command"] == ""
         reaped = guard.reap(apply=True, sessions=[self.s], ctx=self.ctx(), **how)
         why = reaped["plan"][0]["keep_because"]
         if self.claims:
@@ -166,3 +173,54 @@ def test_the_roster_check_reads_the_ledger_the_claim_names(asker):
         "archivable": False,
         "why": "its ledger asks the owner: squash or rebase?",
     }
+
+
+def test_a_last_message_that_asks_is_not_even_for_review(asker):
+    """A ledger that says nothing is for review; one whose session asks is kept."""
+    asker.writes(open_questions="none")
+    asker.ends_with(ASK)
+    found = guard.finished(sessions=[asker.s], ctx=asker.ctx(), words=lambda s: "words")
+    assert (found["finished"], found["review"]) == ([], [])
+    assert "its last message asks the owner: " in found["plan"][0]["keep_because"][0]
+
+
+def _archivable(asker):
+    return guard.archivable([asker.s], ctx=asker.ctx())[asker.s.session_id]
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        ASK,
+        "I filed the token rotation as a manual-task: acme/app#12.",
+        "The one thing that needs you is https://github.com/acme/app/pull/12.",
+    ],
+)
+def test_an_ask_recorded_elsewhere_outlives_the_session(asker, said):
+    asker.says_archivable(recorded="acme/app#12")
+    asker.ends_with(said)
+    assert _archivable(asker) == {"archivable": True, "why": ""}
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "The only thing waiting on you is the yes for acme/app#13.",
+        "Waiting on you for acme/app#12. Which name do you prefer?",
+        "Waiting on you for acme/app#12 and the name.",
+        "Waiting on you for acme/app#12.\n\n**For you:** pick a name.",
+        "## For Thor\n\n- the yes for acme/app#12\n- pick a name",
+        "## For Thor\n\nThe yes for acme/app#12.\n\nPick a name.",
+    ],
+)
+def test_an_ask_beyond_what_was_recorded_keeps_it(asker, said):
+    asker.says_archivable(recorded="acme/app#12")
+    asker.ends_with(said)
+    assert "its last message asks the owner: " in asker.why_kept()
+
+
+def test_an_ask_the_person_answered_since_keeps_nothing(asker):
+    _append(asker.s, assistant(ASK, at="2026-01-01T00:02:00Z"))
+    _append(asker.s, user("yes", at="2026-01-01T00:03:00Z"))
+    asker.says_archivable()  # and it ends its turn without another word
+    assert _archivable(asker) == {"archivable": True, "why": ""}
