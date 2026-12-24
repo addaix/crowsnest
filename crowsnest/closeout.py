@@ -249,9 +249,13 @@ def _folder(word: str, here: str) -> str:
     word = os.path.expanduser(re.sub(r"^\$(?:HOME|\{HOME\})(?=/|$)", "~", word))
     if word.startswith("-") or re.search(r"[$`]", word):
         return ""
-    if not (here or word.startswith("/") or os.path.isabs(word)):
-        return ""
-    return os.path.normpath(os.path.join(here, word)).replace(os.sep, "/")
+    if not word.startswith(
+        "/"
+    ):  # else it is itself: joined, it would take a drive's letter
+        if not (here or os.path.isabs(word)):
+            return ""
+        word = os.path.join(here, word)
+    return os.path.normpath(word).replace(os.sep, "/")
 
 
 def _cites(command: Command) -> Iterator[tuple[str, str, str]]:
