@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.470] - 2026-12-24
+
+- The courier's answers name a session as the message did, else by its public label ([#817](https://github.com/addaix/crowsnest/pull/817))
+
 ## [0.0.469] - 2026-12-24
 
 - A session's workflow transcripts count as its own work ([#814](https://github.com/addaix/crowsnest/issues/814)) ([#818](https://github.com/addaix/crowsnest/pull/818))
