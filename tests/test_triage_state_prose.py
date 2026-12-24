@@ -122,6 +122,16 @@ def test_an_unfinished_state_does_not_withdraw_an_older_request():
         "all merged; lane B ongoing",
         "all merged; deploy started",
         "all merged; writing the docs",
+        "all merged; uploading the finished video",
+        "all merged; building on the page #12 added",
+        # a "no" answers its own clause alone
+        "done — no PRs, deploy pending",
+        "done — no deploy, release pending",
+        "all merged; no issues, builds pending",
+        "done — no manual step, deploy needed",
+        "all merged; no blockers and deploy pending",
+        "done — PR merged with no changes, release needed",
+        "done — resolved 3 conflicts, conflicts on #15",
     ],
 )
 def test_a_hedged_or_asked_all_clear_and_work_under_way_are_not_done(state):
@@ -165,6 +175,19 @@ def test_a_state_that_says_nothing_of_the_kind_leaves_the_section_read(state):
         "done — no deploy under way",
         "done — finished deploying",
         "done — testing #12 passed",
+        "done — merged #12; landing page updated",
+        "all merged; testing done",
+        "all merged; testing: green",
+        "all merged; cleaning up done",
+        "all merged; testing confirmed the fix",
+        "all merged; monitoring added",
+        "done — #12 testing guide landed",
+        "done — PR building the docs index merged",
+        "done — no deploy pending",
+        "done — resolved 3 conflicts, merged #12",
+        "done — rebased, resolved two conflicts, merged",
+        "done — conflicts in triage.py and report.py resolved, merged",
+        "done — handled the conflicts, merged",
         "done — migrating the store is finished",
         "done — three of three merged",
         "done — queue of 10 done, every PR merged",
@@ -203,6 +226,16 @@ def test_a_hedged_state_does_not_withdraw_an_older_request():
     }
     verdict = from_ledger({}, {"fields": fields, "free": free, "updated_at": 0})
     assert (verdict.group, verdict.reason) == ("needs_you", "pick a name")
+
+
+def test_a_hedge_does_not_change_which_texts_are_asks():
+    from crowsnest.triage import asks_in
+
+    errand = "blocked on the user to rotate the key."
+    assert asks_in(f"{errand}\n\n**For the user:** all merged, unless you object.") == [
+        errand
+    ]
+    assert asks_in("**For the user:** all merged, once CI was green.") == []
 
 
 def test_a_section_ends_above_the_blank_and_quote_lines_before_a_heading():

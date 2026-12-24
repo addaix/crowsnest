@@ -516,8 +516,9 @@ def _is_hedged(text: str, found: re.Match) -> bool:
     return bool(_HEDGED.search(before) or _ASKED.match(text, found.end()))
 
 
-def _is_a_real_all_clear(text: str) -> re.Match | None:
-    """The first all-clear in ``text`` that is not negated, quoted, or partial.
+def _is_a_real_all_clear(text: str, *, hedges: bool = True) -> re.Match | None:
+    """The first all-clear in ``text`` that is not negated, quoted, or partial, nor, with
+    ``hedges``, a hope, a condition or a question.
 
     >>> bool(_is_a_real_all_clear('Nothing outstanding.'))
     True
@@ -539,7 +540,7 @@ def _is_a_real_all_clear(text: str) -> re.Match | None:
         after = text[found.end() :].split("\n", 1)[0]
         if _NOT_REALLY.search(before) or _ONLY_PARTLY.search(after):
             continue
-        if _is_hedged(text, found):
+        if hedges and _is_hedged(text, found):
             continue
         # The phrase has to *end the clause*. A word continuing it makes the claim about
         # something narrower than the work: "nothing open in the editor" is about an
@@ -580,12 +581,16 @@ _BEHAVES = (
 #: Work in hand, as the word that opens a clause: "deploying", "rebasing #14" (#819).
 _AT_WORK = (
     r"(?:(?:re)?(?:deploy|publish|releas|bas|upload|migrat|build|test|push)|clean|writ"
-    r"|monitor|finish|resolv|land)ing\b"
+    r"|monitor|finish|resolv)ing\b"
 )
-#: ... unless the clause says that it is over: "testing #12 passed".
+#: ... unless the clause says that it is over: "testing #12 passed", "testing: green",
+#: "#12 testing guide landed". Not "uploading the finished video".
 _NOT_OVER = (
-    r"(?![ \t]+(?:(?!(?:that|if|whether|how|what|until)\b)[\w#./-]+[ \t]+){0,4}?"
-    r"(?:passed|finished|succeeded|worked"
+    r"(?!:?[ \t]+(?:showed|confirmed|covered|added)\b)"
+    r"(?!:?[ \t]+(?:(?!(?:that|if|whether|how|what|until)\b)[\w#./-]+[ \t]+){0,4}?"
+    r"(?:passed|succeeded"
+    r"|(?<!\bthe )(?<!\ba )(?:finished|worked)"
+    r"|(?:done|complete|green|merged|landed)(?=[ \t]*(?:[.,;)\n]|$))"
     r"|(?:is|are|was|were)[ \t]+(?:done|finished|fixed|green|complete|automated))\b)"
 )
 
@@ -678,11 +683,12 @@ _UNSAID = re.compile(
 _CONFLICT_GONE = re.compile(
     r"(?i)\b(?:no|without|zero)[ \t]+(?:(?:merge|new|more)[ \t]+)?conflicts?\b"
     r"(?:[ \t]+(?:with|on|in)\b)?"
-    r"|\b(?:resolved|fixed|solved|settled)[ \t]+"
-    r"(?:(?:the|a|an|all|its|both|merge|#\d+)[ \t]+){0,3}conflicts?\b"
-    r"(?:[ \t]+(?:with|on|in)\b)?"
-    r"|\bconflicts?(?:[ \t]+(?:with|on|in)[ \t]+[\w./#-]+)?[ \t]+"
-    r"(?:(?:is|are|was|were|now|all|already)[ \t]+){0,3}(?:resolved|fixed|solved|gone)\b"
+    r"|\b(?:resolved|fixed|solved|settled|handled)[ \t]+"
+    r"(?:(?:the|a|an|all|its|both|merge|#?\d+|one|two|three|four|five)[ \t]+){0,3}"
+    r"conflicts?\b(?:[ \t]+(?:with|on|in)\b)?"
+    r"|\bconflicts?(?:[ \t]+(?:with|on|in)[ \t]+[\w./#-]+"
+    r"(?:(?:,|[ \t]+and)[ \t]+[\w./#-]+){0,4})?[ \t]+"
+    r"(?:(?:is|are|was|were|now|all|already)[ \t]+){0,3}(?:resolved|fixed|solved|handled|gone)\b"
 )
 
 #: Work the evidence says is set aside (#781): a stash entry it names, a stash that holds
@@ -725,7 +731,9 @@ _BARE_NO = re.compile(
 #: never removed: "not blocking this session" still names something.
 _ANSWERED = re.compile(
     # the head stays on its line too: "PRs: none\nleft to do: rebase #46" is a wait
-    r"(?i)\b(?:no|nothing|none|zero)[ \t]+(?:(?:is|are|else|further)[ \t]+)?"
+    r"(?i)\b(?:no|nothing|none|zero)[ \t]+"
+    # one of these before the word, never one of a list: "no deploy, release pending"
+    r"(?:(?:is|are|else|further|deploys?|releases?|builds?)[ \t]+)?"
     r"(?:open|pending|left|remaining|blocking|blocked|waits?|waiting|failing|red|unmerged"
     r"|unlanded|uncommitted|unpushed|draft|wip|manual|follow-?ups?|needs?|todo"
     r"|under[ \t-]?way|ongoing|deploying|in conflict|conflict(?:ed|ing)"
@@ -765,8 +773,7 @@ _ITEM = r"(?!(?:yet|still|until|only|but|except|though)\b)[\w'#/-]+"
 _NOTHING_NOUN = (
     r"(?:(?:further|more)[ \t]+)?(?:open[ \t]+)?(?:prs?|pull[ \t]+requests?|branch(?:es)?|worktrees?|issues?"
     r"|changes?|commits?|stash(?:es)?|edits?|manual(?:[ \t-]+(?:steps?|tasks?))?"
-    r"|follow-?ups?|actions?|asks?|questions?|blockers?|tasks?|steps?|work"
-    r"|deploys?|releases?|builds?)"
+    r"|follow-?ups?|actions?|asks?|questions?|blockers?|tasks?|steps?|work)"
     r"(?:[ \t]+(?:of[ \t]+)?mine)?"
 )
 
@@ -1441,7 +1448,8 @@ def _requests(page: _Page, owner: str) -> list[_Request]:
             judged[wanted] = bool(
                 _substantive(wanted)
                 and not _opens_with_nothing(wanted)
-                and not _is_a_real_all_clear(wanted)
+                # not `hedges`: whether a text is an ask is stored, and does not move
+                and not _is_a_real_all_clear(wanted, hedges=False)
             )
         return judged[wanted]
 
