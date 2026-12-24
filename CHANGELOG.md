@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.480] - 2026-12-24
+
+- Repeated asks, keep's alarms and clipped texts: gaps closed ([#841](https://github.com/addaix/crowsnest/pull/841))
+
 ## [0.0.479] - 2026-12-24
 
 - A state says finished only where all of it says so ([#838](https://github.com/addaix/crowsnest/pull/838))
