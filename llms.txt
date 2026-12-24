@@ -90,6 +90,7 @@
 - [crowsnest.registry](_autosummary/crowsnest.registry.html.md): Who is alive right now, read from the registry Claude Code keeps while a session runs.
 - [crowsnest.relations](_autosummary/crowsnest.relations.html.md): What relates to what: the sessions and the things they touch, as one typed graph.
 - [crowsnest.relations_page](_autosummary/crowsnest.relations_page.html.md): The relations graph as a page: one self-contained file, three lenses over one document.
+- [crowsnest.repeats](_autosummary/crowsnest.repeats.html.md): An ask said again, with nothing said to the session in between, is not news (#810).
 - [crowsnest.report](_autosummary/crowsnest.report.html.md): The live roster as one self-contained HTML page: no stylesheet, script, font, or
 - [crowsnest.resources](_autosummary/crowsnest.resources.html.md): The resource guard (#381): load, memory and disk, with the Claude sessions’ share of each.
 - [crowsnest.rows](_autosummary/crowsnest.rows.html.md): How an item’s row is built and hashed: one value, taken whole by every surface that pins it.
@@ -109,7 +110,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 05:47 UTC from commit 8d8ccf5 on branch main, for crowsne...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 07:39 UTC from commit 743bd39 on branch main, for crowsne...
 
 ## Optional
 

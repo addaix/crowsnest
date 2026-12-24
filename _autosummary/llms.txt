@@ -88,6 +88,7 @@
 - [crowsnest.registry](crowsnest.registry.html.md): Who is alive right now, read from the registry Claude Code keeps while a session runs.
 - [crowsnest.relations](crowsnest.relations.html.md): What relates to what: the sessions and the things they touch, as one typed graph.
 - [crowsnest.relations_page](crowsnest.relations_page.html.md): The relations graph as a page: one self-contained file, three lenses over one document.
+- [crowsnest.repeats](crowsnest.repeats.html.md): An ask said again, with nothing said to the session in between, is not news (#810).
 - [crowsnest.report](crowsnest.report.html.md): The live roster as one self-contained HTML page: no stylesheet, script, font, or
 - [crowsnest.resources](crowsnest.resources.html.md): The resource guard (#381): load, memory and disk, with the Claude sessions’ share of each.
 - [crowsnest.rows](crowsnest.rows.html.md): How an item’s row is built and hashed: one value, taken whole by every surface that pins it.

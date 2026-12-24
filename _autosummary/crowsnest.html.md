@@ -246,7 +246,7 @@ state for a session started minutes ago – and `why` says so.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.events(\*, interval=5.0, home=None, is_alive=<function pid_alive>, sleep=<built-in function sleep>, ticks=None, events_path=None, all_homes=False, config=None, attention_store=None, row_context=None, resume=None, tick_ends=False)
+### crowsnest.events(\*, interval=5.0, home=None, is_alive=<function pid_alive>, sleep=<built-in function sleep>, ticks=None, events_path=None, all_homes=False, config=None, attention_store=None, row_context=None, resume=None, tick_ends=False, shows=<function <lambda>>)
 
 Yield one dict per change, forever – or for `ticks` snapshots when given.
 
@@ -266,6 +266,10 @@ an earlier stream stopped instead (#627): its snapshot is the baseline and the h
 log is read from its position, so what changed in between is told, and an item it
 already woke for is not woken again. One that does not read as a cursor is a fresh
 start. `tick_ends` yields a `TickEnd` after each tick’s events.
+
+An ask a session only repeats, told nothing in between, is told once
+([`crowsnest.repeats.ToldAsks`](crowsnest.repeats.html.md#crowsnest.repeats.ToldAsks), #810). `shows` says whether the caller shows an
+event: an ask its filters drop was not told, so it holds none back.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -645,6 +649,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`registry`](crowsnest.registry.html.md#module-crowsnest.registry)             | Who is alive right now, read from the registry Claude Code keeps while a session runs.                                                                                          |
 | [`relations`](crowsnest.relations.html.md#module-crowsnest.relations)           | What relates to what: the sessions and the things they touch, as one typed graph.                                                                                               |
 | [`relations_page`](crowsnest.relations_page.html.md#module-crowsnest.relations_page) | The relations graph as a page: one self-contained file, three lenses over one document.                                                                                         |
+| [`repeats`](crowsnest.repeats.html.md#module-crowsnest.repeats)               | An ask said again, with nothing said to the session in between, is not news (#810).                                                                                             |
 | [`report`](crowsnest.report.html.md#module-crowsnest.report)                 | The live roster as one self-contained HTML page: no stylesheet, script, font, or request to anywhere.                                                                           |
 | [`resources`](crowsnest.resources.html.md#module-crowsnest.resources)           | The resource guard (#381): load, memory and disk, with the Claude sessions' share of each.                                                                                      |
 | [`rows`](crowsnest.rows.html.md#module-crowsnest.rows)                     | How an item's row is built and hashed: one value, taken whole by every surface that pins it.                                                                                    |

@@ -120,6 +120,7 @@
    registry
    relations
    relations_page
+   repeats
    report
    resources
    rows

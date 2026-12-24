@@ -23,6 +23,10 @@ a guess at it – so when a hook `stopped` and a polled `idle` describe the same
 ending, the polled one is dropped and the hook’s line is the one that is yielded. With no
 hooks installed the file never appears and the stream is exactly the registry diff.
 
+A session that waits on its person often ends each later turn with the same request. Such
+an `ask` is told once: [`crowsnest.repeats`](crowsnest.repeats.html.md#module-crowsnest.repeats) says which, and when it is news again
+(#810).
+
 **The attention store.** A person can put an item off ([`crowsnest.attention`](crowsnest.attention.html.md#module-crowsnest.attention)’s
 `later`) until a time, or until it changes. Nobody schedules that wake – discussion
 #51 is explicit that there is no cron for a snooze – so [`attention_wakes()`](#crowsnest.watch.attention_wakes) asks
@@ -143,7 +147,7 @@ session whose last words were an error banner is reported as `error` instead.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.watch.events(\*, interval=5.0, home=None, is_alive=<function pid_alive>, sleep=<built-in function sleep>, ticks=None, events_path=None, all_homes=False, config=None, attention_store=None, row_context=None, resume=None, tick_ends=False)
+### crowsnest.watch.events(\*, interval=5.0, home=None, is_alive=<function pid_alive>, sleep=<built-in function sleep>, ticks=None, events_path=None, all_homes=False, config=None, attention_store=None, row_context=None, resume=None, tick_ends=False, shows=<function <lambda>>)
 
 Yield one dict per change, forever – or for `ticks` snapshots when given.
 
@@ -163,6 +167,10 @@ an earlier stream stopped instead (#627): its snapshot is the baseline and the h
 log is read from its position, so what changed in between is told, and an item it
 already woke for is not woken again. One that does not read as a cursor is a fresh
 start. `tick_ends` yields a `TickEnd` after each tick’s events.
+
+An ask a session only repeats, told nothing in between, is told once
+([`crowsnest.repeats.ToldAsks`](crowsnest.repeats.html.md#crowsnest.repeats.ToldAsks), #810). `shows` says whether the caller shows an
+event: an ask its filters drop was not told, so it holds none back.
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]

@@ -1,0 +1,26 @@
+crowsnest.repeats
+=================
+
+.. automodule:: crowsnest.repeats
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      REPEAT_WINDOW_S
+      SHOWN_LIMIT
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      ask_key
+      last_told
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      ToldAsks
+   
