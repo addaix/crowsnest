@@ -117,12 +117,23 @@ _REPO = re.compile(r"(?:https://)?(?:github\.com/)?([\w.-]+/[\w.-]+?)(?:\.git)?/
 _PR_URL = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+)/pull/\d+")
 
 
+def _filled(word: str, names: Mapping[str, str]) -> str:
+    """``word`` with each ``$NAME`` the same command gave a value."""
+    return re.sub(
+        r"\$(?:(\w+)|\{(\w+)\})",
+        lambda m: names.get(m.group(1) or m.group(2), m.group()),
+        word,
+    )
+
+
 def _parts(text: str) -> Iterator[tuple[list[str], str]]:
     """The simple commands of ``text``, as ``(words, everything it says)``: a message in
-    quotes or a heredoc stays with the command it is given to."""
+    quotes or a heredoc stays with the command it is given to, and a ``$NAME`` the text
+    itself sets is filled in."""
     from crowsnest.ownwork import split_parts
 
     bodies: list[str] = []
+    names: dict[str, str] = {}
 
     def out(m: re.Match) -> str:
         bodies.append(m.group(4))
@@ -134,8 +145,12 @@ def _parts(text: str) -> Iterator[tuple[list[str], str]]:
             words = shlex.split(part)
         except ValueError:  # a quote left open
             words = part.split()
-        while words and _BEFORE.match(words[0]):
+        while words and (words[0] == "export" or _BEFORE.match(words[0])):
+            name, given, value = words[0].partition("=")
+            if given:
+                names[name] = _filled(value, names)
             words = words[1:]
+        words = [_filled(w, names) for w in words]
         if words:
             words[0] = re.sub(r"^\w+=\$\(\s*|^\$?\(", "", words[0])
             said = "\n".join(bodies[int(n)] for n in _BODY.findall(part))
@@ -194,6 +209,8 @@ def _cites(command: Command) -> Iterator[tuple[str, str, str]]:
     repository ``""`` when only the folder tells it; and ``("", "", file)`` for a file of
     text that is gone, or was changed after the command."""
     here = command.cwd
+    # it may write the file itself, so what counts is a change after it ended
+    sent = command.ended or command.until
     for words, said in _parts(command.text):
         if words[0] == "cd":
             here = _folder(words[1] if len(words) > 1 else "~", here)
@@ -208,7 +225,7 @@ def _cites(command: Command) -> Iterator[tuple[str, str, str]]:
         for name in (*filter(None, files), *_CAT.findall(said)):
             file = _folder(name, folder or here)
             try:
-                late = command.at and os.stat(file).st_mtime > command.at + _SAME_FILE_S
+                late = os.stat(file).st_mtime > sent + _SAME_FILE_S
                 said += "" if late else "\n" + Path(file).read_text(encoding="utf-8")
             except (OSError, ValueError):
                 late = True
@@ -361,7 +378,7 @@ def _wrote(written: str, path: str, *, here: Path | None, repo: str) -> bool | N
     if "worktrees" not in before:
         return None
     before = before[before.index("worktrees") :]
-    return before[-2:-1] == [repo] and before.index(repo) == len(before) - 2
+    return repo in before and before.index(repo) == len(before) - 2
 
 
 def deploy_steps(
@@ -376,7 +393,7 @@ def deploy_steps(
     """``(steps, unknown)``: a step for each of ``apps`` whose default branch holds a commit
     made ``between`` the two times, changing a file of ``written``, that its last deploy
     does not; and what could not be told of the apps ``written`` may be in."""
-    paths = {w.replace(os.sep, "/"): _root(w) for w in written if "\0" not in w}
+    paths = {w.replace(os.sep, "/"): _root(w) for w in written}
     steps, unknown = [], []
     for app in apps:
         folder = Path(app["folder"])
