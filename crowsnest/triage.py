@@ -245,7 +245,9 @@ def _person_patterns(owner: str) -> tuple[re.Pattern, ...]:
         # A heading or lead-in that opens a section: "## Open, for Thor",
         # "**Decisions for the user (nothing done):**", "Outstanding for Thor:"
         re.compile(
-            rf"(?im)^[\s>*#_-]*{_LEADING_DATE}(?:(?:{_OPENERS})[^\n:]{{0,40}})?"
+            # `[^\S\n]`: from each line of a run of blank or quote lines, a `\s` here would
+            # read the rest of the run again
+            rf"(?im)^(?:[^\S\n]|[>*#_-])*{_LEADING_DATE}(?:(?:{_OPENERS})[^\n:]{{0,40}})?"
             rf"\bfor\s+{person}\b(?![\w-])"
         ),
         # A statement anywhere: "needs Thor", "blocked on the user", "only you can"
@@ -301,6 +303,19 @@ _NOT_REALLY = re.compile(
     r"|\b\w+-wise\b"  # "unmerged-branch-wise nothing outstanding"
     r")[^.!?\n]{0,40}$"
 )
+
+#: What makes an all-clear a hope, a condition or a share when it opens the clause:
+#: "almost all merged", "if all merged, close me", "two of three all landed" (#819).
+#: Kept apart from :data:`_NOT_REALLY`, which also decides what is *not* a request.
+_HEDGED = re.compile(
+    r"(?i)\b(?:(?:almost|nearly|virtually|practically)[ \t]+(?:[\w-]+[ \t]+){0,2}"
+    r"|(?:if|unless|whether)\b[^.!?;:\n]{0,40}"
+    r"|(\d+|\w+)[ \t]+(?:out[ \t]+)?of[ \t]+(?:the[ \t]+)?(?!\1\b)"
+    r"(?:\d+|two|three|four|five|six|seven|eight|nine|ten)[ \t]+(?:[\w-]+[ \t]+){0,2})$"
+)
+
+#: An all-clear that is asked, not told: "everything merged? no" (#819).
+_ASKED = re.compile(r"[^.!;?\n]*\?(?![\w=&/])")
 
 #: Words that may follow an all-clear without qualifying it. Anything *else* that follows
 #: turns it into a claim about something narrower -- "nothing open **in the editor**",
@@ -486,11 +501,17 @@ def _is_a_real_all_clear(text: str) -> re.Match | None:
     False
     >>> bool(_is_a_real_all_clear('the review said no blockers'))
     False
+    >>> bool(_is_a_real_all_clear('almost all merged'))
+    False
+    >>> bool(_is_a_real_all_clear('Everything merged? No.'))
+    False
     """
     for found in _ALL_CLEAR.finditer(text or ""):
         before = _just_before(text, found.start())
         after = text[found.end() :].split("\n", 1)[0]
         if _NOT_REALLY.search(before) or _ONLY_PARTLY.search(after):
+            continue
+        if _HEDGED.search(before) or _ASKED.match(after):
             continue
         # The phrase has to *end the clause*. A word continuing it makes the claim about
         # something narrower than the work: "nothing open in the editor" is about an
@@ -550,6 +571,10 @@ _GOES_ON = re.compile(
     r"|picking[ \t]+up|focus+ing[ \t]+on|switching[ \t]+to|on[ \t]+to|back[ \t]+to)"
     rf"(?={_TO_A_REF})"
     rf"|[,—–][ \t]*{_THEN}(?={_TO_A_REF})"
+    # a clause that is only what goes on, or what it goes on with: "all merged; deploying",
+    # "merged, rebasing #14" (#819)
+    r"|(?:^|[;.,—–])[ \t]*(?:deploy|publish|releas|rebas|upload|migrat|build|rebuild|test"
+    rf"|push)ing(?=[ \t]*(?:[.;,!)…]|$)|{_TO_A_REF})"
 )
 
 #: Evidence after a status token that takes the status back. A wrong ``safe_to_close``
@@ -595,7 +620,12 @@ _UNSAID = re.compile(
     r"|kept[ \t]+(?:(?:a|one|the|my|its)[ \t]+)?(?:stash|branch|worktree)"
     r"|(?:reviews|merges|lands|deploys|holds)(?=[ \t]+(?:the[ \t]+)?(?:(?:pr|issue"
     r"|pull[ \t]+request)[ \t]+)?(?:[\w.-]+/[\w.-]+)?#\d|[ \t]+it\b"
-    r"|[ \t]+(?:the[ \t]+)?(?:pr|pull[ \t]+request)\b))\b"
+    r"|[ \t]+(?:the[ \t]+)?(?:pr|pull[ \t]+request)\b)"
+    # still under way, or in conflict (#819)
+    r"|under[ \t-]?way|deploying|conflicting"
+    r"|(?:has|have|got|hits?|in|is in)[ \t]+(?:(?:a|merge|new)[ \t]+){0,2}conflicts?"
+    r"|conflicts?[ \t]+with)\b"
+    r"|#\d+[ \t]+conflicts?\b"
 )
 
 #: Work the evidence says is set aside (#781): a stash entry it names, a stash that holds
@@ -827,13 +857,25 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
     return found, _obstacle(_paragraph(text[found.end() :]))
 
 
+#: The longest evidence that is read. The rules cost the square of a list's length, and
+#: no real ``state`` of 1,900 is past 2,500 characters.
+_MOST_EVIDENCE = 8_000
+
+
 def _obstacle(said: str) -> str:
     """The first word or phrase of ``said``, a state's evidence, that takes back what the
     state says (``''`` when none does).
 
     >>> _obstacle('PR #12 merged; #13 still open'), _obstacle('merged, no open PRs')
     ('still', '')
+
+    Evidence too long to read bears nothing out:
+
+    >>> _obstacle('merged. ' * 5_000)
+    'too long to check'
     """
+    if len(said) > _MOST_EVIDENCE:
+        return "too long to check"
     evidence = said
     for answered in (_ANSWERED_LIST, _ANSWERED_ALONE, _ANSWERED_FOR, _ANSWERED):
         evidence = answered.sub(" ", evidence)
@@ -1669,9 +1711,10 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
 
     if stated:
         return closed_by_state()
-    if claimed:
-        # The state takes its own all-clear back: a section below does not give it again,
-        # with another date (the file's last write) than the state's.
+    if _ALL_CLEAR.search(state) or _obstacle(state):
+        # The state takes its own all-clear back, or says that something is unfinished: a
+        # section below does not say the opposite, with another date (the file's last
+        # write) than the state's.
         return None
     latest = latest_section(free)
     if not state.strip():

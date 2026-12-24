@@ -69,3 +69,91 @@ def test_an_unfinished_state_does_not_withdraw_an_older_request():
     verdict = _verdict("lane A all merged; lane B running", free, open_questions="none")
     assert verdict.group == "needs_you"
     assert _verdict("all merged", free, open_questions="none").group == "safe_to_close"
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        "almost all merged",
+        "nearly everything done",
+        "everything merged? no",
+        "all merged, right?",
+        "if all merged, close me",
+        "two of three all landed",
+        "3 of the 4 lanes all merged",
+        "all merged; lane B under way",
+        "all merged; lane B underway",
+        "all merged; #14 has conflicts",
+        "all merged; #14 conflicts with main",
+        "all merged; deploying",
+        "done — PR #12 merged, rebasing #14",
+        "done — PR #12 merged; publishing.",
+    ],
+)
+def test_a_hedged_or_asked_all_clear_and_work_under_way_are_not_done(state):
+    assert _verdict(state) is None
+    assert _verdict(state, "### 2026-01-05 lane A\nnothing outstanding\n") is None
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        "all merged, but the docs PR is a draft",
+        "PR #12 is still open",
+        "waiting for the review of #12",
+    ],
+)
+def test_a_section_does_not_say_done_for_a_state_that_says_it_is_not(state):
+    assert _verdict(state, "### 2026-01-05 lane A\nnothing outstanding\n") is None
+
+
+@pytest.mark.parametrize("state", ["", "lane A", "writing the docs"])
+def test_a_state_that_says_nothing_of_the_kind_leaves_the_section_read(state):
+    verdict = _verdict(state, "### 2026-01-05 lane A\nnothing outstanding\n")
+    assert (verdict.group, verdict.source) == ("safe_to_close", "ledger:last section")
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        "done — merged, no conflicts, tests pass",
+        "done — merge conflicts resolved, #12 merged",
+        "done — the build is green",
+        "done — the test of the build passed, tested on staging",
+        "all merged, see https://x.example/runs?id=4",
+        "both lanes all merged",
+    ],
+)
+def test_words_of_finished_work_still_read_as_done(state):
+    assert _verdict(state).group == "safe_to_close"
+
+
+def test_a_state_too_long_to_read_bears_nothing_out_and_costs_nothing():
+    import time
+
+    started = time.monotonic()
+    assert _verdict("all merged, " + "no a, " * 8_000) is None
+    assert _verdict("done — " + "no a, " * 8_000) is None
+    assert time.monotonic() - started < 2
+
+
+def test_a_long_run_of_quote_marks_is_read_in_linear_time():
+    import time
+
+    from crowsnest.triage import asks_in
+
+    started = time.monotonic()
+    assert asks_in(">\n" * 20_000) == []
+    assert asks_in("> \n" * 20_000 + "\n**For the user:** pick a name.") == [
+        "pick a name."
+    ]
+    assert time.monotonic() - started < 5
+
+
+def test_a_request_under_blank_lines_and_a_dated_heading_is_dated_by_it():
+    from datetime import datetime, timezone
+
+    free = "merged\n\n> \n\n### 2026-01-05 — Open for the user\npick a name\n"
+    at = datetime(2026, 2, 1, tzinfo=timezone.utc).timestamp()
+    verdict = from_ledger({}, {"fields": {}, "free": free, "updated_at": at})
+    assert (verdict.group, verdict.said_at) == ("needs_you", "2026-01-05")
