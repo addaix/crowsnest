@@ -44,6 +44,26 @@ ASKS = [
     "Waiting on your yes for acme/app#12.",
     "Merged two. Please approve acme/app#12.",
     "**For Thor:** Nothing: please send me the token",
+    "Needs you: all merged. Merge acme/app#12.",
+    "Needs you: all merged.\n- rotate the staging key",
+    "manual-task: all merged. Rotate the staging key.",
+    "CI green, waiting on your yes for acme/app#12.",
+    "Review done, waiting on your yes for acme/app#12.",
+    "## For Thor\n\nAll merged. Verify the deployed page on a phone.",
+    "## For Thor\n\nAll merged. Tell Karl that #12 landed.",
+    "## For Thor\n\nAll merged. Mark #12 as done.",
+    "## For Thor\n\nAll merged. Now merge #12 (green).",
+    "## For Thor\n\nAll merged. Merge **#12** (green).",
+    "## For Thor\n\nAll merged. Merge https://example.org/pull/12 (green).",
+    "## For Thor\n\nAll merged. Rotate the staging key:",
+    "**For Thor:** Nothing: merge acme/app#12",
+    "**For Thor:** none: could you send the token",
+    "**For Thor:** none, waiting on your yes for #12",
+    "**For Thor:** none. Can you send the token? It expires Friday.",
+    "**For Thor:** all merged, #12 is live if the DNS record is right.",
+    "**For Thor:** all merged, should #12 be closed.",
+    "Waiting for your yes on acme/app#12.",
+    "**For Thor:** " + ": ".join(["nothing left"] * 12) + ": the staging key",
 ]
 
 
@@ -72,6 +92,18 @@ def test_what_is_asked_beside_an_all_clear_is_told_and_kept(text):
         "**For Thor:** all merged. This session can be archived.",
         "**For Thor:** all merged. write-back: none.",
         "**For Thor:** all merged. Merge conflicts fixed, test suite green.",
+        "**For Thor:** all merged. Tests pass.",
+        "**For Thor:** all merged. Nothing to do.",
+        "**For Thor:** all merged. Safe to close.",
+        "**For Thor:** all merged. Worktree removed. Ledger updated.",
+        "**For Thor:** all merged. Review passed.",
+        "**For Thor:** all merged, unless you object.",
+        "**For Thor:** all merged, nothing outstanding, the work is finished.",
+        "## Needs the user\n- All merged.",
+        "**For Thor:** none; confirm dialog landed",
+        "**For Thor:** none. Let me know if anything looks off.",
+        "Needs you: all merged.\n- #12 landed\n- #13 closed",
+        "## Manual tasks\n\nAll merged.",
     ],
 )
 def test_an_all_clear_with_reports_alone_still_asks_nothing(text):
@@ -103,6 +135,15 @@ STATES_THAT_ASK = [
     "merged; shall I deploy",
     "#14 is green, merge it",
     "merged; delete the old bucket?!",
+    "merged; send me the token",
+    "report published, which do you prefer",
+    "report published - which one do you want",
+    "merged #3; merge #14",
+    "merged. Can you delete the bucket",
+    "merged; run the migration on the Mac",
+    "merged\n1) pick a name",
+    "merged, waiting on your ok",
+    "merged; you can close the PR",
 ]
 
 
@@ -139,6 +180,14 @@ def test_a_done_state_that_asks_is_not_safe_to_close(said, tmp_path):
         "merged; regressions? no new ones",
         "#12 merged: confirm dialog before delete",
         '"please wait" spinner fixed',
+        "merged; you can close this session",
+        "merged; you can archive this session",
+        "deployed; you can view it at https://example.org/x",
+        "merged on your ok",
+        "recorded your decision in ADR 3",
+        "your review addressed, merged",
+        "#14: choose the account at spawn time",
+        "report sent to Thor: all good",
     ],
 )
 def test_a_done_state_that_only_reports_is_still_safe_to_close(said):
@@ -167,3 +216,71 @@ def test_a_long_text_beside_an_all_clear_is_read_in_a_moment(text):
     asks_in(f"## For Thor\n\nAll merged. {text}")
     _group(f"done: {text[:7_900]}")
     assert time.monotonic() - began < 3
+
+
+KEY = "Blocked on Thor for the staging key."
+
+
+@pytest.mark.parametrize(
+    "above",
+    [
+        "## For Thor\n\nAll merged. The page looks fine.\n\n## Log",
+        "If a hook needs your approval it now says so.",
+        "Waiting on your yes for acme/app#12.",
+        "Please confirm acme/app#12.",
+        "CI green, waiting on you for acme/app#12.",
+        "Needs you: all merged. Merge acme/app#12.",
+    ],
+)
+def test_an_ask_told_whatever_stands_beside_it_stays_the_first(above):
+    text = f"{above}\n\n{KEY}"
+    assert asks_in(text)[0] == KEY
+    row = {"label": "w", "status": "idle"}
+    verdict = classify_row(row, ledger={"fields": {}, "free": text})
+    assert verdict["reason"] == KEY and verdict["asks"][0]["text"] == KEY
+
+
+@pytest.mark.parametrize(
+    "none", ["None, but please skim the log.", "none; can you skim the log?"]
+)
+def test_a_none_that_asks_after_all_hides_no_other_ask(none):
+    row = {"label": "w", "status": "idle"}
+
+    def asks(questions, free=""):
+        fields = {"state": "done, PR #3 merged", "open_questions": questions}
+        found = classify_row(row, ledger={"fields": fields, "free": free})
+        assert found["group"] == "needs_you"
+        return [ask["text"] for ask in found["asks"]]
+
+    assert asks(none) == [none]
+    assert asks(f"{none}\n\nShould I delete it?") == ["Should I delete it?", none]
+    assert asks(f"none\n\nThor: {none}") == [none]
+    below = asks(none, "## For Thor\n\nRotate the staging key")
+    assert below == ["Rotate the staging key", none]
+
+
+@pytest.mark.parametrize("line", ["all merged; needs you\n", "waiting on your yes\n"])
+def test_many_statements_beside_an_all_clear_are_read_in_a_moment(line):
+    import time
+
+    began = time.monotonic()
+    asks_in(line * 700)
+    assert time.monotonic() - began < 3
+
+
+@pytest.mark.parametrize(
+    "beside",
+    [
+        "Approuve le devis.",
+        "Signe le contrat.",
+        "Tu peux supprimer le dossier.",
+        "\u00c0 toi de jouer.",
+        "Merci de relire la page.",
+        "Dis-moi quel nom.",
+    ],
+)
+def test_a_line_that_may_ask_in_french_makes_the_message_new(beside):
+    from crowsnest.repeats import ask_key
+
+    ask = "The only thing waiting on you is acme/app#12."
+    assert ask_key(f"Rebased.\n\n{ask}") and not ask_key(f"{beside}\n\n{ask}")
