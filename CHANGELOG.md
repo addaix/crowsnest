@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.474] - 2026-12-24
+
+- guard: the agents' bin clears itself; alert when its job stops ([#828](https://github.com/addaix/crowsnest/pull/828))
+
 ## [0.0.473] - 2026-12-24
 
 - The reaper lets go of old untracked files a session only named, and tries a late session once more ([#825](https://github.com/addaix/crowsnest/pull/825))
