@@ -297,7 +297,7 @@ def from_markdown_links(text: str, context: Mapping) -> list[Link]:
 #: brackets of a link -- because a ledger is markdown and this project's own style is to
 #: bold URLs and wrap them in backticks. Getting this wrong does not produce a wrong
 #: link, it produces a dead one, on the reference most likely to be clicked.
-_BARE_URL = re.compile(r"(?<![\(\]])\bhttps?://[^\s<>\"'`*\[\]]+")
+_BARE_URL = re.compile(r"(?<!\]\()(?<!\])\bhttps?://[^\s<>\"'`*\[\]]+")
 
 #: Trailing characters that end a sentence rather than a URL.
 _URL_TAIL = ".,;:!?'\"`*_)]}>"

@@ -87,22 +87,32 @@ _NO_WAIT = re.compile(
     re.IGNORECASE,
 )
 
+#: Words that ask, wherever they stand. Where missing an answer is the expensive error
+#: (:mod:`crowsnest.aftercomment`), a line or a ``state`` with one of them waits.
+_ASKS = re.compile(
+    r"\b(a?wait(s|ing)?|blocked|needs?|decide|decision|approv(e|al)|answer|unanswered|nobody|your|yes)\b|\?",
+    re.IGNORECASE,
+)
+
 #: What opens a list item, and a ticked one, which is done.
 _ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
 _TICKED = re.compile(r"^\[[xX]\]\s")
 
 
-def _asking(text: str) -> list[str]:
+def _asking(text: str, *, loosely: bool = False) -> list[str]:
     """The lines of an ``open questions`` field that ask something, bullets off.
 
     A paragraph that asks nothing ends the field's asks: what follows it is its list, or the
     ledger's free text, which often names the session's own issue. A list item that asks
-    nothing speaks for what is indented under it.
+    nothing speaks for what is indented under it. ``loosely``, a line with a word that asks
+    (:data:`_ASKS`) asks, however it opens.
 
     >>> _asking('none for you.\\nFollow-ups filed:\\n- tidy o/r#1\\n- flaky o/r#2')
     []
     >>> _asking('- none\\n- squash o/r#1?\\n- [x] key for o/r#2\\n\\nAlso: approve o/r#3')
     ['squash o/r#1?', 'Also: approve o/r#3']
+    >>> _asking('- Filed o/r#1 for your decision\\n- closed o/r#2', loosely=True)
+    ['Filed o/r#1 for your decision']
     """
     asking: list[str] = []
     silenced: int | None = None  # lines indented deeper than this ask nothing
@@ -115,7 +125,8 @@ def _asking(text: str) -> list[str]:
         if silenced is not None and depth > silenced:
             continue
         silenced = None
-        if _NO_WAIT.match(line) or _TICKED.match(line):
+        quiet = _NO_WAIT.match(line) and not (loosely and _ASKS.search(line))
+        if quiet or _TICKED.match(line):
             if item is None:
                 break
             silenced = depth
@@ -133,8 +144,11 @@ def dflt_store(root: str | Path | None = None) -> MutableMapping[str, dict]:
     return JsonFiles(Path(root))
 
 
-def waits_of(fields: Mapping, *, repo_url: str = "") -> dict[str, str]:
-    """``{url: the ledger line that names it}`` for what a ledger's fields say is waited on.
+def waits_of(
+    fields: Mapping, *, repo_url: str = "", loosely: bool = False
+) -> dict[str, str]:
+    """``{url: the ledger line that names it}`` for what a ledger's fields say is waited on;
+    ``loosely``, also for what only reads as if it is (:data:`_ASKS`).
 
     >>> fields = {'state': 'working on o/r#9', 'open_questions':
     ...           '- squash o/r#1 or rebase?' + chr(10) + '- none. Follow-ups: o/r#2'}
@@ -142,10 +156,13 @@ def waits_of(fields: Mapping, *, repo_url: str = "") -> dict[str, str]:
     {'https://github.com/o/r/issues/1': 'squash o/r#1 or rebase?'}
     >>> list(waits_of({'state': 'blocked: #7 needs a key'}, repo_url='https://github.com/o/r'))
     ['https://github.com/o/r/issues/7']
+    >>> list(waits_of({'state': 'idle, waiting on o/r#1'}, loosely=True))
+    ['https://github.com/o/r/issues/1']
     """
-    lines = _asking(str(fields.get("open_questions") or ""))
+    lines = _asking(str(fields.get("open_questions") or ""), loosely=loosely)
     state = str(fields.get("state") or "").strip()
-    if _WAITING_STATE.match(state):
+    first = state.partition("\n")[0]
+    if _WAITING_STATE.match(state) or (loosely and _ASKS.search(first)):
         lines.append(state.splitlines()[0])
     found: dict[str, tuple[str, str]] = {}
     for line in lines:
@@ -154,13 +171,15 @@ def waits_of(fields: Mapping, *, repo_url: str = "") -> dict[str, str]:
     return dict(found.values())
 
 
-def _waits(session: LiveSession, *, ledger_of, repo_of) -> dict[str, str]:
+def _waits(
+    session: LiveSession, *, ledger_of, repo_of, loosely: bool = False
+) -> dict[str, str]:
     """What ``session`` waits on, from its own ledger. A ledger is keyed by name, so one
     another session wrote last says nothing about this one."""
     fields = ledger_of(session.name)
     if not _own(fields, session.session_id):
         return {}
-    return waits_of(fields, repo_url=repo_of(session.cwd))
+    return waits_of(fields, repo_url=repo_of(session.cwd), loosely=loosely)
 
 
 def repos_named(
@@ -201,6 +220,12 @@ def dflt_tell(session: LiveSession, text: str) -> dict:
     return switchboard.tell(session, text, sender=SENDER, require_accept=True)
 
 
+def _quoted(line: str) -> str:
+    """A ledger line as a notice shows it: cleaned of credentials, on one line, cut."""
+    text = " ".join(clean(line).split())
+    return text if len(text) <= MAX_LINE else text[:MAX_LINE].rstrip() + "…"
+
+
 def notice(due: Iterable[Mapping]) -> str:
     """The message for one session: ``due`` rows are ``{url, state, closed_at, line}``.
 
@@ -215,10 +240,7 @@ def notice(due: Iterable[Mapping]) -> str:
     for row in due:
         when = f" {row['closed_at']}" if row.get("closed_at") else ""
         lines.append(f"- {_label(row['url'])}: {row['state']}{when}. {row['url']}")
-        quoted = " ".join(clean(row["line"]).split())
-        if len(quoted) > MAX_LINE:
-            quoted = quoted[:MAX_LINE].rstrip() + "…"
-        lines.append(f'  Your line: "{quoted}"')
+        lines.append(f'  Your line: "{_quoted(row["line"])}"')
     lines.append(
         "Closed does not say how it ended: read it first. If it frees your work, carry on "
         "within what you were already asked to do. Then update your ledger's open questions."
