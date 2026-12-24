@@ -664,6 +664,9 @@ _MOVES_TO = re.compile(r"(?:(?<![\w-])(?:cd|pushd)|\s-C)\s+([^\s;&|()]+)")
 #: ``git -C <dir> ...``: a part git runs in another folder.
 _GIT_IN = re.compile(r"\s*git\s+-C\s+([^\s;&|()]+)")
 
+#: What a shell says of a ``cd`` that did not move it, whatever the shell and its language.
+_CD_FAILED = re.compile(r"\bcd:")
+
 #: Any change of folder on a line.
 _ANY_CD = re.compile(r"(?<![\w-])(?:cd|pushd|popd)(?![\w-])")
 
@@ -1208,6 +1211,9 @@ class Command:
     background: bool = False
     #: When its own result came back (0: unknown). See :meth:`ran_as`.
     ended: float = 0.0
+    #: Its result says that a ``cd`` in it failed, so that what came after ran where the
+    #: shell was before.
+    cd_failed: bool = False
     #: Words already resolved, ``(word, cwd) -> real path or None``: one dict that
     #: :func:`own_work` shares across a session's commands, so a word is resolved once a
     #: read, however many checkouts and paths ask about it.
@@ -1476,18 +1482,39 @@ class Command:
         return ""
 
     @functools.cached_property
-    def commits_near(self) -> frozenset[str]:
-        """Where a commit it made may be: the folders its commit-making parts ran in or
-        pointed git at (``git -C <dir> commit``), and every path it names, of those still
-        there. A line that opens with ``cd <dir> &&`` moves the lines after it too."""
+    def _commits_from(self) -> frozenset[str]:
+        """The folders its commit-making parts ran in or pointed git at (``git -C <dir>
+        commit``). A line that opens with ``cd <dir> &&`` moves the lines after it too."""
         ran = set()
         for part, here in self.part_cwds():
             if _COMMITS.search(part):
                 at = self._moved_first or here if here == self.cwd else here
                 to = _GIT_IN.match(part)
                 ran.add((to and self._resolve(to.group(1).strip("'\""), at)) or at)
+        return frozenset(ran)
+
+    @functools.cached_property
+    def commits_near(self) -> frozenset[str]:
+        """Where a commit it made may be: the folders its commit-making parts ran in
+        (:attr:`_commits_from`), and every path it names, of those still there. Where a
+        ``cd`` in it failed, wherever else it may have been, too."""
+        ran = self._commits_from
+        if self.cd_failed:
+            ran |= {self.cwd, *(here for _, here in self.part_cwds())}
         named = {p for p in self.paths() if os.path.exists(p)}
         return frozenset({h for h in ran or {self.cwd} if _is_dir(h)} | named)
+
+    @functools.cached_property
+    def commits_gone(self) -> frozenset[str]:
+        """The names of the folders it made commits in that are not there any more, and of
+        those above them that are not either: a worktree that was moved since keeps in
+        git the name it was made with."""
+        names = set()
+        for here in self._commits_from:
+            while here and not _is_dir(here) and here != os.path.dirname(here):
+                names.add(os.path.basename(here))
+                here = os.path.dirname(here)
+        return frozenset(map(_as_git_names, names))
 
     def reaches(self, root: str) -> bool:
         """Did it run in ``root``, or name a path in it?"""
@@ -1807,6 +1834,11 @@ class OwnWork:
         named = ({c.cwd, *c.paths()} for c in self._making)
         return _Paths(frozenset().union(*named))
 
+    @functools.cached_property
+    def commits_in_gone(self) -> bool:
+        """Did it make a commit in a folder that is not there any more?"""
+        return any(c.commits_gone for c in self._making)
+
     def ran_in(self, worktree: str) -> bool:
         """Did the session run in, edit in, or name this worktree?"""
         wt = os.path.realpath(worktree)
@@ -1817,13 +1849,21 @@ class OwnWork:
         wt = os.path.realpath(worktree)
         return self._committed.any_under(wt)
 
-    def committing_in(self, root: str, *, beside: Iterable[str] = ()) -> list[Command]:
+    def committing_in(
+        self, root: str, *, beside: Iterable[str] = (), made_as: str = ""
+    ) -> list[Command]:
         """Its commit-making commands that may have committed in this worktree: one that
         ran in it or named a path there (not in a worktree of ``beside`` that lies inside
         it); or that moved to a folder that cannot be read (``cd "$W/fix"``) and holds its
         folder's name, since on a busy machine another session commits in the same
-        seconds."""
+        seconds; or that made one in a folder that is gone and had the name this worktree
+        was made with (``made_as``, git's own name for it): it was moved since."""
         inner = [w for w in beside if w != root and _under(w, root)]
+        if made_as and _as_git_names(os.path.basename(root)) == _as_git_names(made_as):
+            # it has the name it was made with: `w12` was no `w1` whose name was taken
+            made_in = frozenset({_as_git_names(made_as)})
+        else:
+            made_in = _folders_named(made_as)
         return [
             c
             for c in self._making
@@ -1832,6 +1872,7 @@ class OwnWork:
                 for p in c.commits_near
             )
             or (os.path.basename(root) in c.text and c.moves_unseen)
+            or not made_in.isdisjoint(c.commits_gone)
         ]
 
     def committing_away(self) -> list[Command]:
@@ -1973,6 +2014,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
     ] = {}  # tool call id, or its task's -> its place in ``commands``
     notices: list[tuple[str, float]] = []  # a task or call that ended, and when
     ended: dict[int, float] = {}  # that place -> when its result came back
+    lost: set[int] = set()  # the places of the commands a `cd` failed in
     for i, file in enumerate(transcripts):
         first = len(commands)
         try:
@@ -2007,11 +2049,13 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                     if not isinstance(c, dict):
                         continue
                     if c.get("type") == "tool_result":
-                        # its time, and the id of the task it left running; never else
-                        # what it says
+                        # its time, the id of the task it left running, and whether a
+                        # `cd` in it failed; never else what it says
                         place = called.get(str(c.get("tool_use_id") or ""))
                         if place is not None and place not in ended:
                             ended[place] = _stamp(record.get("timestamp"))
+                            if "cd:" in line and _CD_FAILED.search(str(c.get("content"))):
+                                lost.add(place)
                             if commands[place].background and (
                                 task := started_task(c.get("content"))
                             ):
@@ -2082,6 +2126,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                 end,
                 background=cmd.background,
                 ended=done,
+                cd_failed=first + k in lost,
                 resolved=resolved,
             )
     for task, when in notices:
@@ -2904,6 +2949,37 @@ def _worktree_of(repo: Path, ref: str) -> str:
     return os.path.realpath(os.path.dirname(said)) if said else ""
 
 
+def _as_git_names(folder: str) -> str:
+    """The name git gives a worktree made in a folder called ``folder``, before the number
+    it puts after one that is taken; the marks git keeps (``+``, ``@``) are dashes too, so
+    git's own name is put through this before the two are compared."""
+    return re.sub(r"[^\w.-]", "-", folder)
+
+
+def _folders_named(made_as: str) -> frozenset[str]:
+    """The folders (:func:`_as_git_names`) that a worktree git calls ``made_as`` may have
+    been made in.
+
+    >>> sorted(_folders_named("fix12")), sorted(_folders_named(""))
+    (['fix', 'fix1', 'fix12'], [])
+    >>> sorted(_folders_named("feat+x"))  # git keeps more marks than are told apart here
+    ['feat-x']
+    """
+    made_as = _as_git_names(made_as)
+    digits = len(made_as) - len(made_as.rstrip("0123456789"))
+    names = (made_as[: len(made_as) - n] for n in range(digits + 1))
+    return frozenset(filter(None, names))
+
+
+def _worktree_names(repo: Path) -> dict[str, str]:
+    """Git's own name for each linked worktree of ``repo``, by where it is now."""
+    try:
+        names = os.listdir(repo / "worktrees")
+    except OSError:
+        return {}
+    return {_worktree_of(repo, f"worktrees/{n}/HEAD"): n for n in names}
+
+
 def _unnamed_commits(
     run: _Run, work: OwnWork, repo: Path, *, branches: Collection[str], roots, name: str
 ) -> Iterator[str]:
@@ -2911,9 +2987,13 @@ def _unnamed_commits(
     (:func:`_moves`): on one of ``branches`` (those no command named), or left behind on a
     detached HEAD, where a branch that holds them now, or a pull request pushed from there,
     may land them."""
+    # read only when a commit of its may have been made in a worktree that moved since
+    made_as = _worktree_names(repo) if work.commits_in_gone else {}
     by_place = functools.cache(
         lambda place: (
-            work.committing_in(place, beside=roots) if place else work.committing_away()
+            work.committing_in(place, beside=roots, made_as=made_as.get(place, ""))
+            if place
+            else work.committing_away()
         )
     )
     making = [c for place in ("", *roots) for c in by_place(place)]

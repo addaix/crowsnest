@@ -290,17 +290,21 @@ def test_a_push_that_fails_is_not_tried_each_time_the_account_changes():
     assert out == [] and 5 < len(tried) < 40
 
 
+@pytest.mark.parametrize("back, answer", [(65, ["n is running again"]), (1500, [])])
 @pytest.mark.parametrize("lost_login", [True, False])
-def test_an_alarm_whose_answer_was_never_sent_does_not_hide_the_next(lost_login):
-    # told that it is down; five minutes in b with the network off; a day in a; down again
+def test_an_alarm_whose_answer_was_never_sent_does_not_hide_the_next(
+    lost_login, back, answer
+):
+    # told that it is down; five minutes in b with the network off; a day in a, which is
+    # said once the network is back (at ``back``); down again
     first = "n is down: not logged in" if lost_login else DOWN
     said = _hours(
         lambda m: None if m < 60 else "b" if m < 65 else "a" if m < 1500 else None,
         hours=26,
         login=(lambda m: {"ok": False, "why": "no login"}) if lost_login else None,
-        sends=lambda m, title: not 60 <= m < 65,
+        sends=lambda m, title: not 60 <= m < back,
     )
-    assert said == [first, first]
+    assert said == [first, *answer, first]
 
 
 def test_an_outage_that_began_with_the_network_off_is_said_after_it():

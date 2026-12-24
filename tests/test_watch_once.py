@@ -641,3 +641,32 @@ def test_a_prune_never_turns_the_owner_away(monkeypatch):
     held = _watch.hold_cursor(path, session_pid=ME)
     assert held is not None and _watch.cursor_holder(path) == ME
     held.close()
+
+
+def test_watch_once_hands_on_the_count_of_a_cursor_too_old_to_resume(
+    monkeypatch, capsys, tmp_path
+):
+    from crowsnest import __main__ as cli
+
+    held = {"s1": ["docs", 3, "2026-01-05T12:00:00+00:00"]}
+    seen = []
+
+    def events(**kw):
+        seen.append(kw.get("resume"))
+        yield {"kind": "waiting", "name": "b"}
+        yield _watch.TickEnd(
+            {
+                "v": _watch.CURSOR_VERSION,
+                "at": then,
+                "scope": _watch.cursor_scope(kw.get("home"), kw.get("all_homes", False)),
+                "asked": {"told": {"s1": {"key": "k"}}, "held": held},
+            }
+        )
+
+    monkeypatch.setattr(_watch, "events", events)
+    monkeypatch.setattr(_watch, "line", lambda event, plain=False: event["name"])
+    then = time.time() - 2 * _watch.CURSOR_MAX_AGE_S
+    for _ in range(2):
+        cli.watch(once=True, include_self=True, cursor="old")
+        os.utime(_watch.cursor_path("old"), (then, then))
+    assert seen == [None, {"asked": {"held": held}}]

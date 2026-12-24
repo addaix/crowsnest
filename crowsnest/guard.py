@@ -1360,7 +1360,7 @@ def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
 #: Bump when what a :attr:`ReapContext.derived` answer means changes (a rule of
 #: :func:`_since_claim` or of :mod:`crowsnest.ownwork`): every kept answer is then read
 #: again (#638).
-DERIVED_VERSION = 10
+DERIVED_VERSION = 11
 
 #: How long the roster's archive marks reuse a verdict that *keeps* a session, while its
 #: transcripts and its checkouts' git metadata are unchanged (#638), at least: each
@@ -2524,6 +2524,56 @@ def public_line(session: LiveSession, line: str) -> str:
     return line.replace(f"{flag} -n {shlex.quote(session.label)}", flag, 1)
 
 
+def parent_since(
+    ctx: ReapContext,
+    sessions: Sequence[LiveSession],
+    *,
+    home: str | Path | None = None,
+    config: str | Path | None = None,
+    edges: Callable[[], Iterable[Any]] | None = None,
+) -> Callable[[LiveSession], str]:
+    """``(session) -> reason to keep it``: it has become the parent of a live session since
+    the plan that ``ctx`` and ``sessions`` were read for (#796), when a child is started
+    or revived while a slow checkout is being read. ``""``: it has not, or the plan knew.
+
+    Read again for each session: the spawn records (``edges``, default
+    :func:`crowsnest.lineage.from_records`) and, only when one names it as a parent, this
+    machine's live sessions, those of ``home`` too. A child the plan found settled (:attr:`ReapContext.settled`)
+    and that has not moved since keeps no parent here either. Homes that cannot be read
+    keep the session."""
+    from crowsnest.lineage import from_records
+
+    read = edges or from_records
+    before = {s.session_id: (s.status, s.status_since) for s in sessions}
+
+    def why(session: LiveSession) -> str:
+        me = {session.label, session.session_id} - {""}
+        if me & ctx.parents:
+            return ""  # the plan knew, and its checks had their say
+        mine = [
+            e
+            for e in read()
+            if me & {e.parent, str(getattr(e, "parent_session_id", "") or "")}
+        ]
+        if not mine:
+            return ""
+        try:
+            now = _local_sessions(home=home, config=config, is_alive=claude_alive)
+        except Exception as exc:  # noqa: BLE001 -- doubt keeps, as in the plan
+            return f"whether it has a live child could not be read ({type(exc).__name__})"
+        live = {
+            (s.label, s.session_id)
+            for s in now
+            if (s.label, s.session_id) not in ctx.settled
+            or before.get(s.session_id) != (s.status, s.status_since)
+        }
+        if me & _live_parents(mine, live):
+            return "it became the parent of a live session since the plan"
+        return ""
+
+    return why
+
+
 def _close_each(
     sessions: Sequence[LiveSession],
     *,
@@ -2535,6 +2585,7 @@ def _close_each(
     extra: Mapping[str, str] | None = None,
     recent_store: MutableMapping[str, dict] | None = None,
     peek: Callable[[LiveSession], str | None] | None = None,
+    still: Callable[[LiveSession], str] | None = None,
 ) -> list[dict]:
     """Close each session, log its resume line, and push the closes to ``[guard] notify``.
 
@@ -2545,6 +2596,9 @@ def _close_each(
     (``{name, session_id, pid}``, read by :func:`managers`) and ``why`` when given (what started the run:
     ``nightly``, ``memory``; or ``verified: <reason>``, the person's word for a
     :func:`close` that skipped a check) and the ``extra`` fields (``verified_by``).
+
+    ``still`` (:func:`parent_since`) is asked just before each close, whatever the
+    ``closer``: a reason keeps the session, since a plan can take minutes (#796).
 
     A log that cannot be written (a full disk) closes nothing: the resume line would be
     lost. One that fails after a close is ``log_error`` on that entry, which is still
@@ -2564,11 +2618,11 @@ def _close_each(
     unlogged = _unwritable(log) if sessions else ""
     for s in sessions:
         try:
-            result = (
-                f"not closed: the log of closes cannot be written ({unlogged})"
-                if unlogged
-                else closer(s)
-            )
+            if unlogged:
+                result = f"not closed: the log of closes cannot be written ({unlogged})"
+            else:
+                why_not = still(s) if still else ""
+                result = f"kept: {why_not}" if why_not else closer(s)
         except Exception as exc:  # noqa: BLE001 -- one failure never stops the others
             result = f"not closed: {type(exc).__name__}: {exc}"
         entry = {
@@ -2878,6 +2932,10 @@ def reap(
         sessions = _local_sessions(
             home=home, config=config, is_alive=claude_alive, only_home=True
         )
+    if ctx is None:  # made here, not in `plan`: the closes are held against it too
+        ctx = _context(
+            settings=settings, home=home, config=config, sessions=sessions, peek=peek
+        )
     rows = plan(
         sessions=sessions,
         settings=settings,
@@ -2901,6 +2959,7 @@ def reap(
             why=why,
             recent_store=recent_store,
             peek=peek,
+            still=parent_since(ctx, sessions, home=home, config=config),
         )
     return {
         "applied": apply,
@@ -3415,6 +3474,8 @@ def close(
             peek=peek,
             kid_checks=kid_checks,
             kid_closer=kid_closer,
+            home=home,
+            config=config,
         )
     # Not for archivable ones, which passed the ordinary limits to be listed, nor beside a
     # session running a command, which can make new work after its own check.
@@ -3448,6 +3509,7 @@ def close(
             extra={"verified_by": _verifier()} if verified else None,
             recent_store=recent_store,
             peek=peek,
+            still=parent_since(ctx, sessions, home=home, config=config, edges=edges),
         )
         if apply
         else []
@@ -3539,6 +3601,8 @@ def _close_with_children(
     peek: Callable[[LiveSession], str | None] | None = None,
     kid_checks: Sequence[Callable[[LiveSession, ReapContext], str | None]] | None = None,
     kid_closer: Callable[[LiveSession], str] | None = None,
+    home: str | Path | None = None,
+    config: str | Path | None = None,
 ) -> dict:
     """:func:`close` with the named sessions' children first (#381), layer by layer.
     Children are planned with ``kid_checks`` and closed with ``kid_closer``: only a named
@@ -3592,6 +3656,7 @@ def _close_with_children(
                 by="close",
                 recent_store=recent_store,
                 peek=peek,
+                still=parent_since(now, sessions, home=home, config=config, edges=edges),
             )
             closed.extend(done)
             gone = {s.pid for s, c in zip(go, done) if c["result"] == "closed"}

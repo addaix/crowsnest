@@ -2,6 +2,18 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.481] - 2026-12-24
+
+- The reaper: two more places to look for a commit, a second look at who is a parent ([#842](https://github.com/addaix/crowsnest/pull/842))
+
+## [0.0.480] - 2026-12-24
+
+- Repeated asks, keep's alarms and clipped texts: gaps closed ([#841](https://github.com/addaix/crowsnest/pull/841))
+
+## [0.0.479] - 2026-12-24
+
+- A state says finished only where all of it says so ([#838](https://github.com/addaix/crowsnest/pull/838))
+
 ## [0.0.478] - 2026-12-24
 
 - Several writers of one ledger page keep each other's lines ([#837](https://github.com/addaix/crowsnest/pull/837))
