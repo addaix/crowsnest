@@ -730,7 +730,7 @@ def test_a_stage_outside_a_plan_is_noted_nowhere():
 def test_the_unlanded_check_names_each_step(tmp_path, monkeypatch):
     seen = []
     monkeypatch.setattr(guard, "at_stage", seen.append)
-    monkeypatch.setattr(guard, "_checkouts", lambda dirs: {"/repos/a": ["/repos/a"]})
+    monkeypatch.setattr(guard, "_checkouts", lambda d, **_: {"/repos/a": ["/repos/a"]})
     monkeypatch.setattr(guard, "_touched_dirs", lambda t, cache_dir=None: [])
     monkeypatch.setattr(guard, "_transcripts", lambda t: [])
     monkeypatch.setattr(guard, "_first_stamp", lambda t: None)

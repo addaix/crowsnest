@@ -824,7 +824,41 @@ class _Checkouts(dict):
         self.refused: dict[str, RuntimeError] = {}
 
 
-def _checkouts(dirs: Iterable[str]) -> dict[str, set[str]]:
+#: Any of these set, and which checkout a folder is in is not told by the folders above it.
+_GIT_PLACES = (
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_CEILING_DIRECTORIES",
+    "GIT_DISCOVERY_ACROSS_FILESYSTEM",
+)
+
+
+def _checkout_top(folder: Path) -> str | None:
+    """The nearest folder at or above ``folder`` with a ``.git`` in it, whose checkout is
+    ``folder``'s too; ``""`` when there is none, so it is in no checkout. ``None`` where
+    only git can tell: inside a git dir, in what may be a bare repository, a folder that
+    cannot be entered. Looks where git looks, on ``folder``'s own file system."""
+    if any(os.environ.get(name) for name in _GIT_PLACES) or not os.access(
+        folder, os.X_OK
+    ):
+        return None
+    here = os.path.realpath(folder)
+    disk = os.stat(here).st_dev
+    while True:
+        names = {name for name in (".git", "HEAD") if os.path.lexists(f"{here}/{name}")}
+        if ".git" in names:
+            return here
+        if "HEAD" in names or os.path.basename(here) == ".git":
+            return None
+        above = os.path.dirname(here)
+        if above == here or os.stat(above).st_dev != disk:
+            return ""
+        here = above
+
+
+def _checkouts(
+    dirs: Iterable[str], *, memo: MutableMapping | None = None
+) -> dict[str, set[str]]:
     """``{git common dir: {worktree roots}}`` for every directory that is in a git checkout.
 
     A path that does not exist is walked up to the nearest folder that does. Git prints
@@ -834,9 +868,33 @@ def _checkouts(dirs: Iterable[str]) -> dict[str, set[str]]:
     machine) raises, which keeps the session: a checkout left out is work nobody looked at.
     One git refuses because another user owns it is in ``refused`` instead, for the caller
     to say whether the session worked there.
+
+    Git is asked once per checkout, not once per folder (#808: a session that worked all
+    over the machine names hundreds), and with a ``memo`` once per run.
     """
     found = _Checkouts()
+    memo = {} if memo is None else memo
     seen: set[Path] = set()
+
+    def asked(at: str | Path) -> tuple[str, str]:
+        """``(git common dir, worktree root)`` of the checkout ``at`` is in."""
+        top, common = _git(
+            ["rev-parse", "--show-toplevel", "--git-common-dir"], cwd=at
+        ).splitlines()[:2]
+        return str((Path(at) / common).resolve()), top
+
+    def shared(top: str) -> tuple[str, str] | None:
+        """What git says at ``top``, which holds for every folder this side of the next
+        ``.git``; ``None`` when it gives no answer there (a ``core.worktree`` that is one
+        of its folders, say)."""
+        key = ("checkout", top)
+        if key not in memo:
+            try:
+                memo[key] = asked(top)
+            except (RuntimeError, OSError):
+                memo[key] = None  # asked again where it is needed, which says why
+        return memo[key]
+
     for d in dirs:
         if is_app_data(d):
             continue
@@ -847,9 +905,10 @@ def _checkouts(dirs: Iterable[str]) -> dict[str, set[str]]:
             continue
         seen.add(here)
         try:
-            top, common = _git(
-                ["rev-parse", "--show-toplevel", "--git-common-dir"], cwd=here
-            ).splitlines()[:2]
+            top = _checkout_top(here)
+            if top == "":
+                continue  # in no checkout
+            common, root = (top and shared(top)) or asked(here)
         except RuntimeError as exc:
             if any(said in str(exc) for said in _NO_CHECKOUT):
                 continue
@@ -864,7 +923,7 @@ def _checkouts(dirs: Iterable[str]) -> dict[str, set[str]]:
             if here.is_dir() and os.access(here, os.X_OK):
                 raise  # git itself could not be run
             continue
-        found.setdefault(str((here / common).resolve()), set()).add(top)
+        found.setdefault(common, set()).add(root)
     return found
 
 
@@ -1058,9 +1117,9 @@ class ReapContext:
     ``derived`` (#638, ``None`` by default) keeps answers read from a session's
     transcripts while those are unchanged (:func:`derived_store`): the claim's own turn
     for :func:`check_claimed`, and :func:`check_nothing_unlanded`'s verdict while its
-    checkouts are unchanged too, for at most :func:`_reuse_window`. Only the roster's
-    archive marks pass one (a decoration, re-checked by ``close --archivable``): the
-    reaper and ``close`` always read afresh.
+    checkouts are unchanged too, for at most :func:`_reuse_window`. Only what shows or
+    proposes passes one, the roster's archive marks and :func:`crowsnest.tools.finished`,
+    since ``close`` checks each session again: the reaper and ``close`` always read afresh.
     """
 
     settings: GuardSettings
@@ -1300,7 +1359,7 @@ def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
 #: Bump when what a :attr:`ReapContext.derived` answer means changes (a rule of
 #: :func:`_since_claim` or of :mod:`crowsnest.ownwork`): every kept answer is then read
 #: again (#638).
-DERIVED_VERSION = 8
+DERIVED_VERSION = 9
 
 #: How long the roster's archive marks reuse a verdict that *keeps* a session, while its
 #: transcripts and its checkouts' git metadata are unchanged (#638), at least: each
@@ -1418,39 +1477,56 @@ def _files_stamp(files: Iterable[Path]) -> list | None:
         return None
 
 
-def _git_stamp(checkouts: Mapping[str, Iterable[str]]) -> str | None:
-    """A digest of the git metadata of ``checkouts`` (``{common dir: worktree roots}``,
-    as :func:`_checkouts` gives): each git dir's :data:`_GIT_FILES` and every folder under
-    its ``refs``, a linked worktree's own included, and whether each root is still there.
-    Stats only, no git; ``None`` when a folder cannot be read."""
+def _git_stamp(common: str) -> str | None:
+    """A digest of the git metadata of the repository whose common dir this is: each git
+    dir's :data:`_GIT_FILES` and every folder under its ``refs``, a linked worktree's own
+    included. Stats only, no git; ``None`` when a folder cannot be read."""
     out: list = []
     try:
-        for common in sorted(checkouts):
-            base = Path(common)
-            spread = base / "worktrees"
-            gitdirs = [base, *(sorted(spread.iterdir()) if spread.is_dir() else ())]
-            for g in gitdirs:
-                out.append([str(g), *(_stat_of(g / f) for f in _GIT_FILES)])
-                out.extend(
-                    sorted([d, os.stat(d).st_mtime_ns] for d, _, _ in os.walk(g / "refs"))
-                )
-            out.extend([r, os.path.isdir(r)] for r in sorted(checkouts[common]))
+        base = Path(common)
+        spread = base / "worktrees"
+        for g in [base, *(sorted(spread.iterdir()) if spread.is_dir() else ())]:
+            out.append([str(g), *(_stat_of(g / f) for f in _GIT_FILES)])
+            out.extend(
+                sorted([d, os.stat(d).st_mtime_ns] for d, _, _ in os.walk(g / "refs"))
+            )
     except OSError:
         return None
     return _digest(out)
 
 
-def _tree_stamp(checkouts: Mapping[str, Iterable[str]]) -> str | None:
+def _git_stamps(
+    checkouts: Mapping[str, Iterable[str]], *, memo: MutableMapping
+) -> dict[str, list | None]:
+    """:func:`_git_stamp` of each repository and which of its worktree roots are there
+    (``checkouts`` as :func:`_checkouts` gives). A repository is stamped once per run, by
+    the first session to look at it: ``memo`` hands its git answers to the later ones, so
+    their verdicts rest on the stamp from before those answers."""
+    out: dict[str, list | None] = {}
+    for common, roots in checkouts.items():
+        key = ("git stamp", common)
+        if key not in memo:
+            memo.setdefault(key, _git_stamp(common))
+        stamp = memo[key]
+        out[common] = stamp and [stamp, *(os.path.isdir(r) for r in sorted(roots))]
+    return out
+
+
+def _tree_stamp(
+    checkouts: Mapping[str, Iterable[str]], *, memo: MutableMapping
+) -> str | None:
     """A digest of every root's ``git status`` (untracked files listed one by one): what
-    the git metadata does not show, an edit in the working tree. ``None`` on a failure."""
+    the git metadata does not show, an edit in the working tree. Each root is asked once
+    per run (``memo``). ``None`` on a failure."""
+    out = []
     try:
-        return _digest(
-            [
-                [root, _git(["status", "--porcelain=v1", "-z", "-uall"], cwd=root)]
-                for common in sorted(checkouts)
-                for root in sorted(checkouts[common])
-            ]
-        )
+        for root in sorted(r for roots in checkouts.values() for r in roots):
+            key = ("tree stamp", root)
+            if key not in memo:
+                said = _git(["status", "--porcelain=v1", "-z", "-uall"], cwd=root)
+                memo.setdefault(key, _digest(said))
+            out.append([root, memo[key]])
+        return _digest(out)
     except Exception:  # noqa: BLE001 -- no stamp, no reuse
         return None
 
@@ -1462,49 +1538,70 @@ def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None
     squash-merged branch, a held pull request, a gone worktree and an app's data checkout
     keep nothing. See :mod:`crowsnest.ownwork`.
 
-    With :attr:`ReapContext.derived` (the roster's marks only, #638) a verdict is reused
-    while the session's transcripts, the folders they touched and the checkouts' git
-    metadata are unchanged: a keep for :func:`_reuse_window`, a pass for
-    :data:`PASS_REUSE_S` and only while every checkout's ``git status`` is unchanged too."""
+    With :attr:`ReapContext.derived` (what only shows or proposes, #638) a verdict is
+    reused while the session's transcripts and the folders they touched are unchanged: a
+    keep for :func:`_reuse_window` while the git metadata of the checkouts its reasons name
+    is unchanged (#808: a commit in any other of the hundreds a session may have touched
+    does not land this one's work), a pass for :data:`PASS_REUSE_S` and only while the git
+    metadata and the ``git status`` of every checkout are."""
     transcript = Path(session.transcript)
     at_stage("reading which folders its transcript touched")
     dirs = {session.cwd, *_add_dirs(ctx.argv_of(session.pid))}
     dirs.update(_touched_dirs(transcript, cache_dir=ctx.touched_cache))
     store = ctx.derived
     if store is None:
-        return _nothing_unlanded(session, ctx, transcript, _checkouts(dirs))
+        checkouts = _checkouts(dirs, memo=ctx.memo)
+        return _nothing_unlanded(session, ctx, transcript, checkouts)[0]
     # Stamped before anything is read, so a change while it runs is a miss next time.
     key = _derived_key("unlanded", session)
     files = _files_stamp(_transcripts(transcript))
     touched = _digest(sorted(dirs))
+
+    def judged(
+        checkouts: Mapping[str, Collection[str]], *, before: str = ""
+    ) -> str | None:
+        """The verdict over ``checkouts``, kept in ``store``. ``before`` is what an earlier
+        look said and these are only the checkouts it named: no verdict but a keep holds."""
+        stamps = _git_stamps(checkouts, memo=ctx.memo)
+        tree = None if before else _tree_stamp(checkouts, memo=ctx.memo)
+        why, rests_on = _nothing_unlanded(session, ctx, transcript, checkouts)
+        if before and why and before.startswith(why):
+            why = before  # the same reasons: it still says how many more there were
+        stamps = {common: stamps[common] for common in rests_on}
+        if None not in (files, *stamps.values()) and (why or tree is not None):
+            with contextlib.suppress(Exception):  # a cache never fails its reader
+                store[key] = {
+                    "files": files,
+                    "dirs": touched,
+                    "checkouts": {c: sorted(checkouts[c]) for c in rests_on},
+                    "git": stamps,
+                    "tree": None if why else tree,
+                    "at": ctx.now,
+                    "why": why,
+                }
+        return why
+
+    before, named = "", {}
     with contextlib.suppress(KeyError, TypeError, ValueError, OSError):
         kept = store[key]
-        why = kept["why"]
-        if (
-            files is not None
-            and kept["files"] == files
-            and kept["dirs"] == touched
-            and 0 <= ctx.now - float(kept["at"]) < _reuse_window(key, why)
-            and kept["git"] == _git_stamp(kept["checkouts"])
-            and (why is not None or kept["tree"] == _tree_stamp(kept["checkouts"]))
-        ):
-            return why
+        why, rests_on = kept["why"], kept["checkouts"]
+        if files is not None and kept["files"] == files and kept["dirs"] == touched:
+            if (
+                0 <= ctx.now - float(kept["at"]) < _reuse_window(key, why)
+                and kept["git"] == _git_stamps(rests_on, memo=ctx.memo)
+                and (why or kept["tree"] == _tree_stamp(rests_on, memo=ctx.memo))
+            ):
+                return why
+            if why and rests_on:
+                before, named = str(why), {c: set(r) for c, r in rests_on.items()}
+    # What kept it most often keeps it still: look there first, and everywhere only when
+    # there is nothing left (#808).
+    if named:
+        with contextlib.suppress(Exception):  # one of them is gone, say: look everywhere
+            if why := judged(named, before=before):
+                return why
     at_stage("finding the checkouts it touched")
-    checkouts = _checkouts(dirs)
-    git_seen, tree_seen = _git_stamp(checkouts), _tree_stamp(checkouts)
-    why = _nothing_unlanded(session, ctx, transcript, checkouts)
-    if None not in (files, git_seen) and (why is not None or tree_seen is not None):
-        with contextlib.suppress(Exception):  # a cache never fails its reader
-            store[key] = {
-                "files": files,
-                "dirs": touched,
-                "checkouts": {c: sorted(r) for c, r in checkouts.items()},
-                "git": git_seen,
-                "tree": tree_seen,
-                "at": ctx.now,
-                "why": why,
-            }
-    return why
+    return judged(_checkouts(dirs, memo=ctx.memo))
 
 
 def _nothing_unlanded(
@@ -1512,12 +1609,14 @@ def _nothing_unlanded(
     ctx: ReapContext,
     transcript: Path,
     checkouts: dict[str, set[str]],
-) -> str | None:
-    """:func:`check_nothing_unlanded` once its checkouts are found."""
+) -> tuple[str | None, Collection[str]]:
+    """:func:`check_nothing_unlanded` once its checkouts are found: the verdict, and which
+    of them it rests on: those its words name when it keeps, else every one."""
     from crowsnest import ownwork
 
     if not checkouts:
-        return "it touched no git checkout, so whether its work landed cannot be told"
+        said = "it touched no git checkout, so whether its work landed cannot be told"
+        return said, ()
     at_stage(f"reading its transcript ({len(checkouts)} checkouts)")
     work = ownwork.own_work(_transcripts(transcript))
     for root, said in getattr(checkouts, "refused", {}).items():
@@ -1552,28 +1651,33 @@ def _nothing_unlanded(
         at_stage(f"matching its work against {slug}'s pull requests")
         return found
 
-    found = ownwork.own_unlanded(
-        work,
-        checkouts,
-        since=since,
-        git=git,
-        is_landed=is_landed,
-        prs=prs,
-        memo=ctx.memo,
-        step=at_stage,
-        # longer than git's own limit, so the one that asked answers first
-        scan_wait=_GIT_LIMIT.get() + _SCAN_MARGIN_S,
-        # An app's data folders, and the person's drop zones (#321): a deploy target is a
-        # checkout every deploy rewrites, so its dirt is nobody's unlanded work.
-        not_work=(
-            *ownwork.data_roots(),
-            *(os.path.realpath(Path(z).expanduser()) for z in ctx.settings.drop_zones),
-        ),
+    # An app's data folders, and the person's drop zones (#321): a deploy target is a
+    # checkout every deploy rewrites, so its dirt is nobody's unlanded work.
+    not_work = (
+        *ownwork.data_roots(),
+        *(os.path.realpath(Path(z).expanduser()) for z in ctx.settings.drop_zones),
     )
-    if found:
-        more = f" (+{len(found) - 2} more)" if len(found) > 2 else ""
-        return "unlanded work: " + "; ".join(found[:2]) + more
-    return None
+    found: dict[str, str] = {}  # each reason, and the checkout it was found in
+    for common in sorted(checkouts):
+        for reason in ownwork.own_unlanded(
+            work,
+            {common: checkouts[common]},
+            since=since,
+            git=git,
+            is_landed=is_landed,
+            prs=prs,
+            memo=ctx.memo,
+            step=at_stage,
+            # longer than git's own limit, so the one that asked answers first
+            scan_wait=_GIT_LIMIT.get() + _SCAN_MARGIN_S,
+            not_work=not_work,
+        ):
+            found.setdefault(reason, common)
+    if not found:
+        return None, checkouts
+    shown = list(found)[:2]
+    more = f" (+{len(found) - 2} more)" if len(found) > 2 else ""
+    return "unlanded work: " + "; ".join(shown) + more, {found[r] for r in shown}
 
 
 def check_prompt_empty(session: LiveSession, ctx: ReapContext) -> str | None:
@@ -3053,7 +3157,10 @@ def archive_state(
     """
     if session.session_id not in _claims(ctx):
         return None
-    reasons = _reasons(session, ctx, checks)
+    return _archive_verdict(_reasons(session, ctx, checks))
+
+
+def _archive_verdict(reasons: Sequence[str]) -> dict:
     return {"archivable": not reasons, "why": "; ".join(reasons)}
 
 
@@ -3101,14 +3208,15 @@ def archivable(
 ) -> dict[str, dict]:
     """:func:`archive_state` of every session in ``sessions`` that made a claim, by id.
 
-    Only claims are verified, so git runs for those few sessions alone.
+    Only claims are verified, so git runs for those few sessions alone, several at a time
+    and each for a bounded time, as :func:`plan` checks them (:func:`_reasons_each`).
     """
-    out = {}
-    for s in sessions:
-        state = archive_state(s, ctx, checks=checks)
-        if state is not None:
-            out[s.session_id] = state
-    return out
+    claims = _claims(ctx)
+    claimed = [s for s in sessions if s.session_id in claims]
+    return {
+        s.session_id: _archive_verdict(reasons)
+        for s, reasons in zip(claimed, _reasons_each(claimed, ctx, checks))
+    }
 
 
 #: How much of a session's last reply :func:`finished` shows for review: its opening
@@ -3508,6 +3616,7 @@ def finished(
     timeout: float | None = PLAN_TIMEOUT_S,
     progress: Callable[[int, int], None] | None = None,
     peek: Callable[[LiveSession], str | None] | None = None,
+    derived: MutableMapping[str, Any] | None = None,
 ) -> dict:
     """Propose what to close: the sessions that pass every check but the ledger's, sorted.
 
@@ -3516,6 +3625,11 @@ def finished(
 
     The sessions are checked ``workers`` at a time, one whose checks outlast ``timeout``
     seconds is kept, and ``progress(done, total)`` reports each finished (#228).
+
+    ``derived`` (:func:`derived_store`, #808) reuses what unchanged transcripts and
+    checkouts gave a moment ago, as the roster's marks do: this proposes, and ``close``
+    checks each session again, afresh. ``None`` reads afresh here too, which a caller
+    that closes on this answer needs.
 
     Closes nothing. A session that is resting, idle for ``idle_hours`` (default
     ``[guard] idle_hours``), not protected and with nothing unlanded is
@@ -3560,6 +3674,8 @@ def finished(
             settings=settings, home=home, config=config, sessions=sessions, peek=peek
         )
     ctx = _with_peek(ctx, peek)
+    if derived is not None:
+        ctx = replace(ctx, derived=derived)
     if idle_hours is not None:  # a context handed in must agree with the hours asked for
         ctx = replace(ctx, settings=replace(ctx.settings, idle_hours=settings.idle_hours))
     by_pid = {s.pid: s for s in sessions}

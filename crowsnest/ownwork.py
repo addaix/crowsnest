@@ -87,6 +87,7 @@ import math
 import os
 import re
 import shlex
+import stat
 import shutil
 import subprocess
 import threading
@@ -104,6 +105,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from crowsnest import jsonl
 from crowsnest.activity import ended_tasks, started_task
 
 __all__ = [
@@ -843,6 +845,75 @@ def _under(path: str, root: str) -> bool:
     return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
 
 
+def _above(paths: Iterable[str]) -> frozenset[str]:
+    """Every folder one of ``paths`` is under (:func:`_under`), and the paths themselves:
+    ``root in _above(paths)`` is ``any(_under(p, root) for p in paths)`` for a ``root``
+    with no separator at its end, asked once for all roots (#808).
+
+    >>> sorted(_above(["/a/b/c", "/a/b"])) if os.sep == "/" else ["/", "/a", "/a/b", "/a/b/c"]
+    ['/', '/a', '/a/b', '/a/b/c']
+    """
+    out: set[str] = set()
+    for path in paths:
+        out.add(path)
+        end = path.rfind(os.sep)
+        while end >= 0:
+            folder = path[:end] or os.sep
+            if folder in out:
+                break  # and so is all that is above it
+            out.add(folder)
+            end = path.rfind(os.sep, 0, end)
+    return frozenset(out)
+
+
+@dataclass(frozen=True)
+class _Paths:
+    """Many paths, asked many times which folder holds one of them: each question is a
+    look-up, whatever their number (#808)."""
+
+    paths: frozenset[str]
+
+    @functools.cached_property
+    def above(self) -> frozenset[str]:
+        return _above(self.paths)
+
+    @functools.cached_property
+    def by_fold(self) -> dict[str, list[str]]:
+        """:attr:`above`, by folded spelling."""
+        found: dict[str, list[str]] = {}
+        for one in sorted(self.above):
+            found.setdefault(_folded(one), []).append(one)
+        return found
+
+    def any_under(self, root: str) -> bool:
+        """Is one of them ``root``, or in it?"""
+        return (root.rstrip(os.sep) or os.sep) in self.above
+
+    def holds(self, path: str) -> bool:
+        """Is one of them the file ``path``, or in the folder ``path``, under any spelling
+        the disk takes for it (#743)?"""
+        return self.any_under(path) or self.other_spelling(path)
+
+    def other_spelling(self, path: str) -> bool:
+        """... under another spelling of it than ``path`` (:func:`_spells`)."""
+        return _spells(path, self.by_fold.get(_folded(path), ()))
+
+
+@dataclass(frozen=True)
+class _Writes:
+    """A session's shell lines, sorted by whether a line is known to write
+    (:func:`writes`): what :meth:`OwnWork.wrote` asks of every changed file, read off the
+    commands once."""
+
+    #: The files its writing lines name, or redirect to.
+    named: _Paths
+    #: Per command with lines that write in the folder they ran in or in one they name:
+    #: ``(folder, folder before symlinks, paths named)`` of each.
+    known: tuple[tuple[Command, tuple[tuple[str, str, frozenset[str]], ...]], ...]
+    #: Per command, its other lines, as :attr:`Command.line_heres` has them.
+    others: tuple[tuple[Command, tuple[tuple[str, str, str, str], ...]], ...]
+
+
 def _word(token: str) -> re.Pattern:
     return re.compile(r"(?<![\w.-])" + re.escape(token) + r"(?![\w.-])")
 
@@ -856,6 +927,25 @@ def _expanded(token: str) -> str:
     if pp:
         token = re.sub(r"^(?:\$PP|\$\{PP\})(?=/|$)", lambda _: pp, token)
     return token
+
+
+@functools.lru_cache(maxsize=2**16)
+def _real_folder(path: str) -> str:
+    return os.path.realpath(path)
+
+
+def _real(path: str) -> str:
+    """``os.path.realpath(path)``, its folder looked up once: a session's commands hold
+    hundreds of thousands of words, nearly all in a few folders (#808)."""
+    folder, name = os.path.split(path)
+    if os.name == "nt" or name in ("", os.curdir, os.pardir):
+        return os.path.realpath(path)
+    path = os.path.join(_real_folder(folder), name)
+    try:
+        linked = stat.S_ISLNK(os.lstat(path).st_mode)
+    except OSError:
+        return path  # not there, as realpath has it; a NUL still raises ValueError
+    return os.path.realpath(path) if linked else path
 
 
 def _resolve(token: str, cwd: str) -> str | None:
@@ -873,7 +963,7 @@ def _resolve(token: str, cwd: str) -> str | None:
     try:
         if _apart(token):
             return os.path.normpath(token)
-        return os.path.realpath(token)
+        return _real(token)
     except ValueError:  # a NUL or half a character: no path, and never a raise (#642)
         return None
 
@@ -1428,19 +1518,11 @@ class OwnWork:
         (#743)? macOS keeps the spelling of a name and ignores it, so
         ``Foo.py`` and ``foo.py`` are two paths in a transcript and one file on the disk,
         and git may report as ``Src/`` a folder the session wrote as ``src/``."""
-        return _spells(path, self._by_fold.get(_folded(path), ()))
+        return self._written.other_spelling(path)
 
     @functools.cached_property
-    def _by_fold(self) -> dict[str, list[str]]:
-        """What its edit tools wrote, and every folder above, by folded spelling."""
-        found: dict[str, set[str]] = {}
-        for path in self.written:
-            for one in (path, *map(str, Path(path).parents)):
-                known = found.setdefault(_folded(one), set())
-                if one in known:
-                    break  # and so are the folders above it
-                known.add(one)
-        return {key: sorted(paths) for key, paths in found.items()}
+    def _written(self) -> _Paths:
+        return _Paths(self.written)
 
     def by_tools_only(self, path: str, *, root: str) -> bool:
         """Its edit tools wrote ``path`` and no writing shell command could have
@@ -1576,9 +1658,10 @@ class OwnWork:
         here keeps its old mtime, and its later ctime says when it came; on a file that
         was there, a later ctime may be a ``chmod``.
         """
-        if tools and any(w == path or _under(w, path) for w in self.written):
+        if tools and self._written.holds(path):
             return True
-        if tools and self.other_spellings(path):
+        writing = self._writing if tools else self._writing_content
+        if writing.named.holds(path):
             return True
         try:
             seen = os.lstat(path)
@@ -1587,10 +1670,25 @@ class OwnWork:
                 changed += (seen.st_ctime,)
         except OSError:
             changed = ()
-        for cmd in self.commands:
-            for line, here, joined, runs in cmd.line_heres:
-                known = writes(line, content=not tools)
-                if not known and not (cmd.ran_as(changed) and may_write(runs)):
+
+        def in_scope(cmd: Command, here: str, joined: str, named: Iterable[str]) -> bool:
+            scope = {p for p in named if _under(p, root)}
+            if _under(here, root):
+                scope.add(here)
+            if _under(cmd.cwd, root) and not _leaves(joined, root):
+                # A `cd` inside the checkout (an npm workspace, a package folder)
+                # may still write at its root: the start folder stays in scope.
+                scope.add(cmd.cwd)
+            return any(_under(path, d) for d in scope)
+
+        for cmd, lines in writing.known:
+            if cmd.ran_when(changed) and any(in_scope(cmd, *line) for line in lines):
+                return True
+        for cmd, lines in writing.others:
+            if not cmd.ran_as(changed):
+                continue
+            for line, here, joined, runs in lines:
+                if not may_write(runs):
                     continue
                 targets = cmd.redirect_targets(line, here)
                 if targets is not None:
@@ -1602,16 +1700,44 @@ class OwnWork:
                 named = cmd.paths(line, here)
                 if _holds_one_of(path, named):
                     return True  # one it only may have written: while it ran, as above
-                scope = {p for p in named if _under(p, root)}
-                if _under(here, root):
-                    scope.add(here)
-                if _under(cmd.cwd, root) and not _leaves(joined, root):
-                    # A `cd` inside the checkout (an npm workspace, a package folder)
-                    # may still write at its root: the start folder stays in scope.
-                    scope.add(cmd.cwd)
-                if any(_under(path, d) for d in scope) and cmd.ran_when(changed):
+                if cmd.ran_when(changed) and in_scope(cmd, here, joined, named):
                     return True
         return False
+
+    @functools.cached_property
+    def _writing(self) -> _Writes:
+        return self._sorted_lines(content=False)
+
+    @functools.cached_property
+    def _writing_content(self) -> _Writes:
+        return self._sorted_lines(content=True)
+
+    def _sorted_lines(self, *, content: bool) -> _Writes:
+        """Its commands' lines as :class:`_Writes` (``content`` as in :func:`writes`). Asked
+        of every changed file of every worktree, reading the lines again each time was
+        most of the check's time (#808)."""
+        names: set[str] = set()
+        known, others = [], []
+        for cmd in self.commands:
+            writing, rest = [], []
+            for line, here, joined, runs in cmd.line_heres:
+                if not writes(line, content=content):
+                    rest.append((line, here, joined, runs))
+                    continue
+                targets = cmd.redirect_targets(line, here)
+                if targets is not None:
+                    # its one write is a redirect: the files it reads are not written
+                    # (`grep x a.py > out`, #663)
+                    names |= targets
+                    continue
+                named = cmd.paths(line, here)
+                names |= named
+                writing.append((here, joined, named))
+            if writing:
+                known.append((cmd, tuple(writing)))
+            if rest:
+                others.append((cmd, tuple(rest)))
+        return _Writes(_Paths(frozenset(names)), tuple(known), tuple(others))
 
     def worked_in(self, worktree: str) -> bool:
         """Did the session work in this worktree, not only look at it (#663)? It started
@@ -1621,12 +1747,14 @@ class OwnWork:
         wt = os.path.realpath(worktree)
         if self.home and _under(self.home, wt):
             return True
-        if any(_under(w, wt) for w in self.written) or self.committed_in(wt):
-            return True
-        return any(_under(p, wt) for p in self._acted_on)
+        return (
+            self._written.any_under(wt)
+            or self.committed_in(wt)
+            or self._acted_on.any_under(wt)
+        )
 
     @functools.cached_property
-    def _acted_on(self) -> frozenset[str]:
+    def _acted_on(self) -> _Paths:
         """The folders its commands that are not reads ran in, and the paths they name:
         made once, since :meth:`worked_in` is asked of every worktree (#642: splitting
         each command again for each of them was most of the check's time)."""
@@ -1638,7 +1766,7 @@ class OwnWork:
                     if part.strip() and not _READS.match(_QUIET.sub("", part)):
                         out.add(here)
                         out |= cmd.paths(part, here)
-        return frozenset(out)
+        return _Paths(frozenset(out))
 
     def reached_dirs(self, is_dir: Callable[[str], bool]) -> set[str]:
         """The folders its commands ran in, a ``cd`` followed, and the folder of every
@@ -1666,28 +1794,27 @@ class OwnWork:
         return {p for p in out if p and is_dir(p)}
 
     @functools.cached_property
-    def _reached(self) -> frozenset[str]:
-        """Where its commands ran and every path they name (:meth:`Command.reaches`)."""
-        return frozenset().union(*({c.cwd, *c.paths()} for c in self.commands))
+    def _reached(self) -> _Paths:
+        """Where its commands ran and every path they name (:meth:`Command.reaches`), and
+        the folders it ran in."""
+        named = ({c.cwd, *c.paths()} for c in self.commands)
+        return _Paths(self.cwds.union(*named))
 
     @functools.cached_property
-    def _committed(self) -> frozenset[str]:
-        """:attr:`_reached`, of its commit-making commands alone."""
-        return frozenset().union(*({c.cwd, *c.paths()} for c in self._making))
+    def _committed(self) -> _Paths:
+        """Where its commit-making commands ran and every path they name."""
+        named = ({c.cwd, *c.paths()} for c in self._making)
+        return _Paths(frozenset().union(*named))
 
     def ran_in(self, worktree: str) -> bool:
         """Did the session run in, edit in, or name this worktree?"""
         wt = os.path.realpath(worktree)
-        return (
-            any(_under(c, wt) for c in self.cwds)
-            or any(_under(w, wt) for w in self.written)
-            or any(_under(p, wt) for p in self._reached)
-        )
+        return self._written.any_under(wt) or self._reached.any_under(wt)
 
     def committed_in(self, worktree: str) -> bool:
         """Did a commit-making command run in or name this worktree?"""
         wt = os.path.realpath(worktree)
-        return any(_under(p, wt) for p in self._committed)
+        return self._committed.any_under(wt)
 
     def committing_in(self, root: str, *, beside: Iterable[str] = ()) -> list[Command]:
         """Its commit-making commands that may have committed in this worktree: one that
@@ -1750,28 +1877,33 @@ class OwnWork:
     def named_by_a_write(self, path: str, *, root: str) -> bool:
         """Did a writing command name ``path`` itself, or a folder above it that is
         inside the checkout at ``root`` (not ``root`` itself)?"""
-        for cmd in self.commands:
-            for line, here, *_ in cmd.line_heres:
-                if not writes(line):
-                    continue
-                for p in cmd.paths(line, here):
-                    if p == path or (p != root and _under(path, p) and _under(p, root)):
-                        return True
-        return False
+        named = self._named_by_writes.paths
+        return path in named or any(
+            folder in named and folder != root and _under(folder, root)
+            for folder in _above([path])
+        )
+
+    @functools.cached_property
+    def _named_by_writes(self) -> _Paths:
+        """Every path a writing command's line names, one it only redirects from too."""
+        return _Paths(
+            frozenset().union(
+                *(
+                    cmd.paths(line, here)
+                    for cmd in self.commands
+                    for line, here, *_ in cmd.line_heres
+                    if writes(line)
+                )
+            )
+        )
 
     def writes_inside(self, folders: Iterable[str]) -> bool:
         """Did its edits, or a writing command, name a path at or below one of
         ``folders``?"""
-        folders = list(folders)
-        if any(_under(w, f) for w in self.written for f in folders):
-            return True
-        for cmd in self.commands:
-            for line, here, *_ in cmd.line_heres:
-                if writes(line) and any(
-                    _under(p, f) for p in cmd.paths(line, here) for f in folders
-                ):
-                    return True
-        return False
+        return any(
+            self._written.any_under(f) or self._named_by_writes.any_under(f)
+            for f in folders
+        )
 
     def stashed_in(self, roots: Iterable[str]) -> bool:
         """Whether the session pushed a stash in one of these worktrees: a ``git stash``
@@ -1825,7 +1957,9 @@ def _stamp(value) -> float:
 def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
     """The session's own acts, read from its tool *calls* in these transcripts (the main
     one and its subagents'). Raises ``OSError`` when the first cannot be read."""
-    _is_dir.cache_clear()  # what was not there at the last read may be now
+    # what was not there at the last read may be now, or be a link
+    _is_dir.cache_clear()
+    _real_folder.cache_clear()
     written: set[str] = set()
     lines: dict[str, tuple[frozenset, frozenset] | None] = {}
     commands: list[Command] = []
@@ -1852,7 +1986,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                 if not noticed and '"tool_use"' not in line and '"cwd"' not in line:
                     continue
                 try:
-                    record = json.loads(line)
+                    record = jsonl.loads(line.encode())  # its quick way is bytes
                 except ValueError:
                     continue
                 if not isinstance(record, dict):
@@ -1862,7 +1996,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                     notices += [(task, when) for task in ended_tasks(record)]
                 cwd = record.get("cwd") if isinstance(record.get("cwd"), str) else ""
                 if cwd:
-                    cwd = os.path.realpath(cwd)
+                    cwd = _real_folder(cwd)
                     cwds.add(cwd)
                     if i == 0 and not home:
                         home = cwd
