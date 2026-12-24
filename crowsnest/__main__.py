@@ -3946,7 +3946,7 @@ def close(
     however recently it stopped. Then the sessions idle for `--idle-hours` (default
     `[guard] idle_hours`) that pass the reaper's other checks: *finished* when the ledger
     says done, *review* when it says nothing (shown with their last words, for you to
-    decide). It prints a `crowsnest close --archivable` line for the first and a
+    decide); one whose last message asks you something is listed apart and kept. It prints a `crowsnest close --archivable` line for the first and a
     `crowsnest close` line for the finished, by id. `--archivable` closes only sessions
     whose claim still holds when it runs. A lookout proposes
     that line; the person runs it. Review sessions are never in it: add one by its id
@@ -4052,7 +4052,8 @@ def _finished_page(result: dict) -> str:
     finished = [i for i in result["finished"] if i not in archivable]
     head = (
         f"{len(archivable)} archivable, {len(result['finished'])} finished, "
-        f"{len(result['review'])} to review, of {len(result['plan'])} live sessions "
+        f"{len(result['review'])} to review, {len(result.get('asking') or ())} asking "
+        f"you, of {len(result['plan'])} live sessions "
         f"in {result.get('scope') or 'every local home'}; nothing was closed."
     )
     out = [head, *_manager_lines(result)]

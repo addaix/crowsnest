@@ -652,7 +652,7 @@ def _paths_in(kind: bytes, value: str) -> Iterable[str]:
 
 
 #: Bump when what :func:`_touched_dirs` finds changes, so a kept answer is read again.
-_TOUCHED_VERSION = 3
+_TOUCHED_VERSION = 4
 
 
 def _reached_dirs(work) -> set[str]:
@@ -1379,7 +1379,7 @@ def _state_written_at(session: LiveSession, ctx: ReapContext) -> float:
 #: Bump when what a :attr:`ReapContext.derived` answer means changes (a rule of
 #: :func:`_since_claim` or of :mod:`crowsnest.ownwork`): every kept answer is then read
 #: again (#638).
-DERIVED_VERSION = 11
+DERIVED_VERSION = 12
 
 #: How long the roster's archive marks reuse a verdict that *keeps* a session, while its
 #: transcripts and its checkouts' git metadata are unchanged (#638), at least: each
@@ -3791,7 +3791,7 @@ def finished(
     stands in for the idle age. They are listed longest idle first, and no archivable
     session is also listed for review.
 
-    ``archivable``, ``finished`` and ``review`` are session ids. ``command`` is the
+    ``archivable``, ``finished``, ``review`` and ``asking`` are session ids. ``command`` is the
     ``crowsnest close`` line for the finished ones that are not archivable; ``archive_command`` is the ``crowsnest
     close --archivable`` line for the archivable ones, which re-verifies each claim when
     it runs, since the answer can come after the session was given new work. Both name

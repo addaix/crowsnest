@@ -4889,8 +4889,8 @@ def _footer(safe: _Sanitizer, stamp: str, *, handled: int = 0) -> str:
         '<footer class="colophon">'
         f"<p>Rendered by <code>crowsnest report</code> at {safe.text(stamp)}. Re-run it "
         "to get a newer one; there is no other way for this page to change.</p>"
-        "<p>crowsnest never sends, spawns, kills or writes into another session. Nothing "
-        "here did either -- it read, and it reported.</p>"
+        "<p>Making this page sent nothing to a session, and started and ended none of yours: it "
+        "read, and it reported.</p>"
         f"{left_out}"
         f"{withheld}"
         "</footer>"

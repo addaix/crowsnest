@@ -90,10 +90,6 @@ class Asker:
         )
         assert (found["archivable"], found["finished"], found["review"]) == ([], [], [])
         assert (found["command"], found["archive_command"]) == ("", "")
-        # the resource guard proposes old sessions from the review list too
-        old = GuardSettings(resources=True, propose_idle_days=1)
-        proposed = proposal(found, {}, old, sessions=[self.s])
-        assert proposed["command"] == ""
         reaped = guard.reap(apply=True, sessions=[self.s], ctx=self.ctx(), **how)
         why = reaped["plan"][0]["keep_because"]
         if self.claims:
@@ -176,13 +172,31 @@ def test_the_roster_check_reads_the_ledger_the_claim_names(asker):
     }
 
 
-def test_a_last_message_that_asks_is_not_even_for_review(asker):
-    """A ledger that says nothing is for review; one whose session asks is kept."""
+@pytest.mark.parametrize("said, asks", [("All landed.", False), (ASK, True)])
+def test_a_last_message_that_asks_is_not_even_for_review(asker, said, asks):
+    """A ledger that says nothing is for review, and once old proposed for closing; one
+    whose session asks is neither."""
     asker.writes(open_questions="none")
-    asker.ends_with(ASK)
+    asker.ends_with(said)
+    found = guard.finished(sessions=[asker.s], ctx=asker.ctx(), words=lambda s: "words")
+    sid = asker.s.session_id
+    assert found["finished"] == []
+    assert (found["review"], found["asking"]) == (([], [sid]) if asks else ([sid], []))
+    old = GuardSettings(resources=True, propose_idle_days=1)
+    command = proposal(found, {}, old, sessions=[asker.s])["command"]
+    assert (sid in command) is not asks
+
+
+def test_a_last_message_that_cannot_be_read_keeps_the_session(asker, monkeypatch):
+    def broken(session):
+        raise OSError("no such disk")
+
+    monkeypatch.setattr(guard, "_last_message_asks", broken)
+    asker.writes(open_questions="none")
+    asker.ends_with("All landed.")
     found = guard.finished(sessions=[asker.s], ctx=asker.ctx(), words=lambda s: "words")
     assert (found["finished"], found["review"]) == ([], [])
-    assert "its last message asks the owner: " in found["plan"][0]["keep_because"][0]
+    assert "could not be read" in found["plan"][0]["keep_because"][0]
 
 
 @pytest.mark.parametrize(

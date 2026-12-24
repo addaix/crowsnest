@@ -74,6 +74,13 @@ compared, never diff text): closing loses nothing. A checkout under an app's dat
 uncommitted state of one a package manager keeps (:data:`TOOL_HOMES`: Homebrew, pyenv)
 is the tool's; a commit there is still checked.
 
+A command is read as it was written and in its other spellings
+(:mod:`crowsnest.spellings`): a variable or a loop's name put in, ``(cd x``, ``pushd x``
+and ``cd x # why`` as the ``cd`` they are, a glob as the files it names. Where it moved to
+a folder that no spelling shows (``cd "$(...)"``), a change made in a checkout the session
+touched, in the seconds that command ran, is taken for its own. A checkout the session
+renamed since (``mv``, ``git worktree move``) is looked at under its new name.
+
 Every doubt keeps: a git call that fails raises (the reaper keeps the session), and a
 pull-request lookup that fails reads as "no pull request", so nothing is credited.
 """
@@ -107,6 +114,7 @@ from typing import Any
 
 from crowsnest import jsonl
 from crowsnest.activity import ended_tasks, started_task
+from crowsnest.spellings import HIDDEN_SPACE, spellings
 
 __all__ = [
     "READ_ONLY_TOOLS",
@@ -282,6 +290,12 @@ def split_parts(text: str) -> list[str]:
     >>> split_parts('git log B && gh pr create --title "a & git status" --head X')
     ['git log B ', ' gh pr create --title "a & git status" --head X']
     """
+    return list(_parts_outside_quotes(text))
+
+
+@functools.lru_cache(maxsize=2**12)
+def _parts_outside_quotes(text: str) -> tuple[str, ...]:
+    """:func:`split_parts`, once per text: one line is asked about many times over."""
     masked, quote, escaped = [], "", False
     for ch in text:
         if escaped:
@@ -294,7 +308,7 @@ def split_parts(text: str) -> list[str]:
             quote = ch
         # a separator inside quotes is masked so the split skips it
         masked.append("\0" if quote and ch in "&|;\n" else ch)
-    return _split_at(text, "".join(masked))
+    return tuple(_split_at(text, "".join(masked)))
 
 
 def _split_at(text: str, plain: str) -> list[str]:
@@ -749,6 +763,7 @@ def _leaves(here: str, root: str) -> bool:
 
 def _joined(word: str, cwd: str) -> str:
     """``word`` as an absolute, normalised path against ``cwd``, symlinks not followed."""
+    word = word.replace(HIDDEN_SPACE, " ")
     if word[:1] in ("~", "$"):  # asked of every word of every command
         home = str(Path.home())
         word = re.sub(r"^(?:~|\$HOME|\$\{HOME\})(?=/|$)", lambda _: home, word)
@@ -954,7 +969,7 @@ def _real(path: str) -> str:
 
 def _resolve(token: str, cwd: str) -> str | None:
     """A command word as a real absolute path, or ``None`` when it cannot be one."""
-    token = token.strip().rstrip(",")
+    token = token.strip().rstrip(",").replace(HIDDEN_SPACE, " ")
     if not token or token.startswith("-") or "://" in token or "$(" in token:
         return None
     token = _expanded(token)
@@ -990,6 +1005,23 @@ def _apart(path: str) -> bool:
 @functools.lru_cache(maxsize=2**14)
 def _is_dir(path: str) -> bool:
     return not _apart(path) and os.path.isdir(path)
+
+
+@functools.lru_cache(maxsize=2**12)
+def _worktree_since(folder: str) -> float:
+    """When the linked worktree that holds ``folder`` was put there: git writes its
+    ``.git`` file then. 0 for a main checkout, whose ``.git`` is a folder, and for none."""
+    here = folder
+    while not _apart(here):
+        try:
+            found = os.lstat(os.path.join(here, ".git"))
+        except OSError:
+            here, below = os.path.dirname(here), here
+            if here == below:
+                break
+            continue
+        return found.st_mtime if stat.S_ISREG(found.st_mode) else 0.0
+    return 0.0
 
 
 #: The two ways a line is cut into parts; one that acts under either counts.
@@ -1214,6 +1246,11 @@ class Command:
     #: Its result says that a ``cd`` in it failed, so that what came after ran where the
     #: shell was before.
     cd_failed: bool = False
+    #: Its variables are put in, in other spellings of it judged beside it
+    #: (:func:`_spelled`): what it cannot read, they may.
+    spelled: bool = False
+    #: It is one of those other spellings, not what the session wrote.
+    respelled: bool = False
     #: Words already resolved, ``(word, cwd) -> real path or None``: one dict that
     #: :func:`own_work` shares across a session's commands, so a word is resolved once a
     #: read, however many checkouts and paths ask about it.
@@ -1460,10 +1497,39 @@ class Command:
         )
 
     @functools.cached_property
+    def _moves_unread(self) -> bool:
+        """:attr:`moves_unseen`, but not for a text it only writes, nor for a ``cd -``
+        back from a folder it moved to itself."""
+        moved = False
+        for (line, here, _), held in zip(self.line_cwds, self._held):
+            for word in () if held else _MOVES_TO.findall(line):
+                back = moved and word == "-"
+                if not back and self._resolve(word.strip("'\""), here) is None:
+                    return True
+                moved = True
+            moved = moved or here != self.cwd
+        return False
+
+    def unread(self, root: str) -> bool:
+        """May it have written in ``root`` although nothing it says shows it: it moved to
+        a folder that cannot be read, in no spelling of it either? One that ran on in the
+        background must name the folder: its window holds other sessions' changes."""
+        return (
+            self._moves_unread
+            and not self.spelled
+            and (not self.background or os.path.basename(root) in self.text)
+        )
+
+    @functools.cached_property
     def moves_to_gone(self) -> bool:
-        """Did it run in, or move to, a folder that is not there any more?"""
-        return any(not _is_dir(here) for _, here, _ in self.line_cwds) or any(
-            (to := self._resolve(word.strip("'\""), here)) and not _is_dir(to)
+        """Did it run in, or move to, a folder that is not there any more, or is another
+        worktree now, made at the same path since?"""
+
+        def gone(folder: str) -> bool:
+            return not _is_dir(folder) or _worktree_since(folder) > self.until
+
+        return any(gone(here) for _, here, _ in self.line_cwds) or any(
+            (to := self._resolve(word.strip("'\""), here)) and gone(to)
             for line, here, _ in self.line_cwds
             for word in _MOVES_TO.findall(line)
         )
@@ -1517,8 +1583,10 @@ class Command:
         return frozenset(map(_as_git_names, names))
 
     def reaches(self, root: str) -> bool:
-        """Did it run in ``root``, or name a path in it?"""
-        return _under(self.cwd, root) or any(_under(p, root) for p in self.paths())
+        """Did it run in ``root``, make a commit there, or name a path in it?"""
+        return any(
+            _under(p, root) for p in (self.cwd, *self._commits_from, *self.paths())
+        )
 
 
 @dataclass(frozen=True)
@@ -1679,7 +1747,9 @@ class OwnWork:
         Yes when its edits wrote it (or a file inside it, for an untracked folder), when a
         writing command names it, or when a writing command ran in or named a folder
         holding it and the path changed while that command ran (a script, a formatter, a
-        ``git stash pop``). A path that no longer exists counts under such a folder.
+        ``git stash pop``). A path that no longer exists counts under such a folder. So
+        does one that changed while a command ran in a folder nothing can tell
+        (:meth:`Command.unread`): doubt keeps.
         ``tools=False`` asks only of the shell, and whether it may have changed what the
         path *holds*: staging and committing a file its edit tools wrote does not.
         ``came``: git has the path as untracked or added. A file moved, copied or unpacked
@@ -1711,6 +1781,8 @@ class OwnWork:
 
         for cmd, lines in writing.known:
             if cmd.ran_when(changed) and any(in_scope(cmd, *line) for line in lines):
+                return True
+            if changed and cmd.at and cmd.ran_as(changed) and cmd.unread(root):
                 return True
         for cmd, lines in writing.others:
             if not cmd.ran_as(changed):
@@ -1791,6 +1863,8 @@ class OwnWork:
             # a part acting under either split counts, as in acting_text
             for split in _SPLITS:
                 for part, here in cmd.part_cwds(split):
+                    if cmd.respelled:  # a survey's loop now names what it only looks at
+                        part = _looped(part)
                     if part.strip() and not _READS.match(_QUIET.sub("", part)):
                         out.add(here)
                         out |= cmd.paths(part, here)
@@ -1825,13 +1899,17 @@ class OwnWork:
     def _reached(self) -> _Paths:
         """Where its commands ran and every path they name (:meth:`Command.reaches`), and
         the folders it ran in."""
-        named = ({c.cwd, *c.paths()} for c in self.commands)
+        named = (
+            {c.cwd, *c.paths(), *(c._commits_from if _COMMITS.search(c.text) else ())}
+            for c in self.commands
+        )
         return _Paths(self.cwds.union(*named))
 
     @functools.cached_property
     def _committed(self) -> _Paths:
-        """Where its commit-making commands ran and every path they name."""
-        named = ({c.cwd, *c.paths()} for c in self._making)
+        """Where its commit-making commands ran and every path they name, a ``cd`` in two
+        steps followed."""
+        named = ({c.cwd, *c._commits_from, *c.paths()} for c in self._making)
         return _Paths(frozenset().union(*named))
 
     @functools.cached_property
@@ -1887,8 +1965,16 @@ class OwnWork:
         """The newest commit of the local ``branch`` that no remote holds and that was made
         while a commit-making command of its own, one that ran in or named a path in one
         of ``roots``, was running; ``""`` for none. A shared checkout's ``main`` keeps
-        other sessions' commits too."""
-        making = [c for c in self._making if any(c.reaches(r) for r in roots)]
+        other sessions' commits too. One that moved to a folder that cannot be read counts
+        where it holds that folder's name, as in :meth:`committing_in`."""
+        making = [
+            c
+            for c in self._making
+            if any(
+                c.reaches(r) or (c.moves_unseen and os.path.basename(r) in c.text)
+                for r in roots
+            )
+        ]
         if not making:
             return ""
         log = run.ask(
@@ -2002,6 +2088,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
     # what was not there at the last read may be now, or be a link
     _is_dir.cache_clear()
     _real_folder.cache_clear()
+    _worktree_since.cache_clear()
     written: set[str] = set()
     lines: dict[str, tuple[frozenset, frozenset] | None] = {}
     commands: list[Command] = []
@@ -2073,17 +2160,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                                 if where:
                                     written.add(where)
                                     said = _edit_lines(tool, given)
-                                    known = lines.get(where, ())
-                                    lines[where] = (
-                                        None
-                                        if said is None or known is None
-                                        else (
-                                            said[0]
-                                            | (known[0] if known else frozenset()),
-                                            said[1]
-                                            | (known[1] if known else frozenset()),
-                                        )
-                                    )
+                                    lines[where] = _both(said, lines.get(where, said))
                     if isinstance(given.get("command"), str):
                         # A record without a time (a copy some record types carry) ran
                         # when the one before it did: transcripts are in order.
@@ -2138,14 +2215,168 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
             commands[place] = replace(
                 cmd, until=max(cmd.until, when), background=True, ended=when
             )
+    told = [one for cmd in commands for one in _spelled(cmd)]
+    told, now_at = _where_moved(told)
+    for path in list(written):
+        for new in now_at(path):
+            written.add(new)
+            if path in lines:
+                lines[new] = _both(lines[path], lines.get(new, lines[path]))
+    cwds |= {new for cwd in cwds for new in now_at(cwd)}
+    if home and not _is_dir(home):
+        home = next(filter(_is_dir, now_at(home)), home)
     return OwnWork(
         frozenset(written),
-        tuple(commands),
+        tuple(told),
         frozenset(cwds),
         tuple(names),
         home,
         tuple(sorted(lines.items(), key=lambda kv: kv[0])),
     )
+
+
+def _both(one: tuple | None, other: tuple | None) -> tuple | None:
+    """The lines two edits of one file took and gave; ``None`` when one is not known."""
+    if one is None or other is None:
+        return None
+    return one[0] | other[0], one[1] | other[1]
+
+
+def _spelled(cmd: Command) -> list[Command]:
+    """``cmd`` and its other spellings (:mod:`crowsnest.spellings`), which ran when and
+    where it did. Every question of :class:`OwnWork` asks whether *any* command did
+    something, so a spelling can only add."""
+    others = spellings(cmd.text, cwd=cmd.cwd, may_look=lambda f: not _apart(f))
+    if not others:
+        return [cmd]
+    put_in = not any(_USED_NAME.search(text) for text in others)
+    return [
+        replace(cmd, spelled=put_in and bool(_USED_NAME.search(cmd.text))),
+        *(replace(cmd, text=text, respelled=True) for text in others),
+    ]
+
+
+#: What opens a part and only says when it runs: ``do``, ``then``, ``if``.
+_RUNS_WHEN = re.compile(
+    r"(?:\s*(?:[({!]|(?:do|then|else|elif|if|while|until)(?![\w-])))+"
+)
+
+#: A part that does nothing in a folder it names: a loop's list, a test, a text printed.
+_ONLY_SAYS = re.compile(
+    r"\s*(?:for\s+\w+\s+in\b.*|(?:done|fi|esac|continue|break|true|:|[)}])\W*"
+    r"|(?:\[{1,2}|test|echo|printf)(?![\w-])[^>`$]*)",
+    re.DOTALL,
+)
+#: A value taken from a command, which is judged as the command it is.
+_TAKEN = re.compile(r"\s*\w+=[\"']?\$\(([^()]*)\)[\"']?\s*")
+
+
+def _looped(part: str) -> str:
+    """What ``part`` of a spelled out loop does; ``""`` when it only says or asks.
+
+    >>> _looped(' do git -C /x/b status'), _looped('b=$(git -C /x/b log -1)')
+    (' git -C /x/b status', 'git -C /x/b log -1')
+    >>> _looped('for w in /x/a /x/b'), _looped('do echo "== /x/b"'), _looped(' done')
+    ('', '', '')
+    >>> _looped('do echo "$(make)"'), _looped('echo hi > /x/b/f')
+    (' echo "$(make)"', 'echo hi > /x/b/f')
+    """
+    if opened := _RUNS_WHEN.match(part):
+        part = part[opened.end() :]
+    if taken := _TAKEN.fullmatch(part):
+        part = taken.group(1)
+    return "" if _ONLY_SAYS.fullmatch(_QUIET.sub("", part)) else part
+
+
+#: A variable in a command, but for the two :func:`_expanded` reads.
+_USED_NAME = re.compile(r"\$\{?(?!(?:HOME|PP)\b)[A-Za-z_(]")
+
+#: A part that gives a folder another name: ``mv b bb``, ``git worktree move w1 w2``.
+_RENAMES = re.compile(
+    r"\s*(?:git\s+(?:-C\s+(\S+)\s+)?(?:worktree\s+move|mv)|mv)\s+(?:-\S+\s+)*"
+    r"([^\s;&|()]+)\s+([^\s;&|()]+)\s*$"
+)
+
+
+def _where_moved(
+    commands: Sequence[Command],
+) -> tuple[list[Command], Callable[[str], list[str]]]:
+    """The commands, those that ran in or named a folder the session renamed since once
+    more as if it had its new name then; and ``now_at(path)``, the other names a path has
+    had since (the last one is where it is)."""
+    said: list[tuple[float, str, str, bool]] = []
+    for cmd in commands:
+        if not _RENAMING.search(cmd.text):
+            continue
+        for part, here in cmd.part_cwds():
+            if not (found := _RENAMES.match(part)):
+                continue
+            at, old, new = (w and w.strip("'\"") for w in found.groups())
+            here = (at and cmd._resolve(at, here)) or here
+            into = new.endswith("/")
+            old, new = cmd._resolve(old, here), cmd._resolve(new, here)
+            if old and new and old != new and not _is_dir(old):  # else it is there again
+                said.append((cmd.at, old, new, into))
+    if not said:
+        return list(commands), lambda path: []
+    # `mv x y` puts x inside y where y is a folder: is one now, or was when it moved on
+    folders: set[str] = set()
+    for _ in said:  # and what was moved to such a one may have been one too
+        found = {o for _, o, new, into in said if into or new in folders or _is_dir(new)}
+        if found == folders:
+            break
+        folders = found
+    moves: dict[tuple[float, str, tuple[str, ...]], None] = {}
+    for at, old, new, into in said:
+        inside = into or new in folders or _is_dir(new)
+        within = (os.path.join(new, os.path.basename(old)),) if inside else ()
+        moves[at, old, (new, *within)] = None
+
+    def followed(path: str, since: float, *, once: bool) -> dict[str, None]:
+        names = {path: None}
+        for at, old, news in moves:
+            gone = [p for p in names if at >= since and _under(p, old)]
+            names |= {new + p[len(old) :]: None for p in gone for new in news}
+            if once:  # it is there no more: a later move is of another one
+                names = {p: None for p in names if p not in gone}
+            if len(names) > MAX_FOLDERS:
+                break
+        return names
+
+    def now_at(path: str, *, since: float = 0.0) -> list[str]:
+        names = followed(path, since, once=False)
+        if len(names) > MAX_FOLDERS:  # one temporary file, moved to many places in turn
+            names = followed(path, since, once=True)
+        if len(names) > MAX_FOLDERS:
+            raise RuntimeError(f"{path} may be in over {MAX_FOLDERS} places since")
+        return [p for p in names if p != path and os.path.lexists(p)]
+
+    last: dict[str, float] = {}
+    for at, old, _ in moves:
+        last[old] = max(at, last.get(old, 0.0))
+    named_in = re.compile("|".join(map(re.escape, sorted(last, reverse=True))))
+    out = []
+    for cmd in commands:
+        out.append(cmd)
+        near = {*named_in.findall(cmd.text), cmd.cwd, *cmd._commits_from, *cmd.paths()}
+        above = {os.sep.join(steps) for p in near for steps in _steps(p)}
+        for old in sorted(f for f in above & last.keys() if last[f] >= cmd.at):
+            for new in now_at(old, since=cmd.at):
+                cwd = new + cmd.cwd[len(old) :] if _under(cmd.cwd, old) else cmd.cwd
+                text = cmd.text.replace(old, new.replace(" ", HIDDEN_SPACE))
+                if (text, cwd) != (cmd.text, cmd.cwd):
+                    out.append(replace(cmd, text=text, cwd=cwd))
+    return out, now_at
+
+
+def _steps(path: str) -> Iterator[list[str]]:
+    """``path`` and each folder above it, as their names."""
+    names = path.split(os.sep)
+    return (names[:n] for n in range(2, len(names) + 1))
+
+
+#: What a command that holds a :data:`_RENAMES` part has in it.
+_RENAMING = re.compile(r"\bmv\s|\bworktree\s+move\s")
 
 
 def _flat(text: str) -> str:
@@ -3159,7 +3390,10 @@ def own_unlanded(
                 if run.standing(repo, head, "" if branch in defaults else branch) is None:
                     reasons.append(f"{wt}'s HEAD ({branch or 'detached'}) is not landed")
         worked = {os.path.realpath(t) for t in touched}
-        here = {branch_of.get(wt, "") for wt in worked if Path(wt).is_dir()}
+        # looked at above, or an app's data: a worktree the session only read is neither
+        here = judged | {
+            branch_of.get(wt, "") for wt in worked if any(_under(wt, r) for r in roots)
+        }
         for path, head, branch, prunable in entries:
             # A worktree whose folder is gone is what `git worktree prune` drops -- unless
             # this session worked there and its HEAD is the only pointer to its commits.
