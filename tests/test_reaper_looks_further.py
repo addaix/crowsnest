@@ -603,3 +603,96 @@ def test_many_notices_that_never_close_are_read_in_a_moment():
     began = time.process_time()
     assert ended_tasks(record) == []
     assert time.process_time() - began < 2
+
+
+# --------------------------------------------------------------------------------------
+# Where a commit was made: a `cd` that failed, a worktree moved since (#803)
+
+NO_SUCH = {
+    "zsh": "(eval):cd:1: no such file or directory: dosc",
+    "bash": "bash: line 1: cd: dosc: No such file or directory",
+}
+
+
+@pytest.mark.parametrize("said", NO_SUCH.values(), ids=NO_SUCH)
+@pytest.mark.parametrize(
+    "command",
+    [
+        'cd dosc && ls\ngit switch -c "$B"\ngit commit -am x',
+        'cd dosc; git switch -c "$B"; git commit -am x',
+        'cd docs && ls\ncd ../dosc\ngit switch -c "$B" && git commit -am x',
+    ],
+)
+def test_a_commit_after_a_cd_that_failed(repo, told, command, said):  # noqa: F811
+    _git("switch", "-qc", "feat-computed", cwd=repo)
+    _commit(repo, "a = 2\n")
+    _git("switch", "-q", "main", cwd=repo)
+    told.sh(command, took=TOOK, result=said)
+    assert "feat-computed" in told.why()
+
+
+def test_a_cd_that_worked_made_no_commit_where_it_started(repo, told):  # noqa: F811
+    _git("switch", "-qc", "feat-theirs", cwd=repo)
+    _commit(repo, "a = 2\n")
+    _git("switch", "-q", "main", cwd=repo)
+    # the folder is gone since, and nothing says the `cd` failed
+    told.sh("cd .claude/worktrees/mine && ls\ngit commit -am x", took=TOOK)
+    assert told.why() is None
+
+
+@pytest.mark.parametrize("name", ["fix-7", "a fix", "feat+x"])
+@pytest.mark.parametrize(
+    "how", ["cd '{}' && git commit -am x", "cd '{}/docs' && git commit -am x"]
+)
+def test_commits_in_a_worktree_moved_since(repo, told, tmp_path, how, name):  # noqa: F811
+    made, now = tmp_path / name, tmp_path / "elsewhere"
+    _git("worktree", "add", "-q", "-b", "feat-computed", str(made), cwd=repo)
+    _commit(made, "a = 2\n")
+    _git("worktree", "move", str(made), str(now), cwd=repo)
+    if " " in name:  # a folder read whole only from the session's own `cwd`
+        told.cwd = made
+        told.sh("git commit -am x", took=TOOK)
+        told.cwd = repo
+        told.sh("git status", at=2 * TOOK)
+    else:
+        told.sh(how.format(made), took=TOOK)
+    assert "feat-computed" in told.why()
+
+
+def test_another_sessions_worktree_moved_since_keeps_nothing(
+    repo,  # noqa: F811
+    told,  # noqa: F811
+    tmp_path,
+):
+    made, now = tmp_path / "theirs", tmp_path / "elsewhere"
+    _git("worktree", "add", "-q", "-b", "feat-theirs", str(made), cwd=repo)
+    _commit(made, "a = 2\n")
+    _git("worktree", "move", str(made), str(now), cwd=repo)
+    told.sh(f"cd {tmp_path / 'mine'} && git commit -am x", took=TOOK)
+    assert told.why() is None
+
+
+@pytest.mark.parametrize("moved", [True, False])
+def test_a_number_git_put_after_a_taken_name(repo, told, tmp_path, moved):  # noqa: F811
+    """Git calls a second worktree made in a folder `w1` "w11"; a worktree in a folder
+    `w11` was never in `w1`."""
+    if moved:
+        first, made = tmp_path / "a" / "w1", tmp_path / "b" / "w1"
+        _git("worktree", "add", "-q", "--detach", str(first), cwd=repo)
+        _git("worktree", "add", "-q", "-b", "feat-computed", str(made), cwd=repo)
+        _commit(made, "a = 2\n")
+        _git("worktree", "move", str(made), str(tmp_path / "elsewhere"), cwd=repo)
+    else:
+        made = tmp_path / "b" / "w1"
+        _git(
+            "worktree",
+            "add",
+            "-q",
+            "-b",
+            "feat-computed",
+            str(tmp_path / "w11"),
+            cwd=repo,
+        )
+        _commit(tmp_path / "w11", "a = 2\n")
+    told.sh(f"cd {made} && git commit -am x", took=TOOK)
+    assert ("feat-computed" in (told.why() or "")) is moved
