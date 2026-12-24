@@ -100,6 +100,13 @@ _MAY_ASK = re.compile(
     r"|(?:by|before|until) (?:mon|tues|wednes|thurs|fri|satur|sun)day"
     r"|warning|leaked|is (?:down|gone)|heads.up|without (?:it|review)|force.push\w*"
     r"|pr \d+|diff|it now|now (?:also|includes)|its ci|drops?|cannot be undone|valid for"
+    # the same in French
+    r"|veuillez|merci de|s['\u2019]il (?:te|vous) pla[i\u00ee]t|[sv]vp|stp|faut|besoin|attend\w*"
+    r"|(?:peux|pourrais|dois|veux)[- ]tu|(?:pouvez|pourriez|devez|voulez)[- ]vous"
+    r"|(?:dis|dites|envoie|envoyez|donne|donnez)[- ]moi|choisi\w*|choix|d[\u00e9e]cid\w*"
+    r"|approuve[rz]?|signe[rz]?|supprime[rz]?|tu (?:peux|dois|devrais)|vous (?:pouvez|devez)"
+    r"|[\u00e0a] (?:toi|vous) de|valide[rz]?|confirme[rz]?|r[\u00e9e]pond\w*|quel(?:le)?s?|lequel|laquelle"
+    r"|(?:ton|votre) (?:oui|avis|accord|choix|feu vert)|avant (?:ce|demain|lundi|vendredi)"
     r"|(?:second|other|another) thing|your side|feel free|human|must|nobody but)\b"
     r"|(?m:^[ \t>*_-]*(?:run|confirm|say|open|check|look|set|send|pay|press)\b)"
 )

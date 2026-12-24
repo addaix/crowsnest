@@ -87,7 +87,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, time, timedelta, timezone
 from functools import partial
 from typing import NamedTuple
@@ -242,6 +242,7 @@ def _person_patterns(owner: str) -> tuple[re.Pattern, ...]:
     """
     who = re.escape(owner)
     person = rf"(?:{who}|you|the user|a human|the human)"
+    yes = r"your\s+(?:yes|ok(?:ay)?|call|word|answer|approval|decision|choice|go-?ahead)"
     return (
         # A heading or lead-in that opens a section: "## Open, for Thor",
         # "**Decisions for the user (nothing done):**", "Outstanding for Thor:"
@@ -253,12 +254,18 @@ def _person_patterns(owner: str) -> tuple[re.Pattern, ...]:
         ),
         # A statement anywhere: "needs Thor", "blocked on the user", "only you can"
         re.compile(
-            rf"(?i)\b(?:needs?|blocked on|waiting on|pending on|only)\s+{person}\b(?![\w-])"
+            rf"(?i)\b(?:(?:needs?|blocked on|waiting on|pending on|only)\s+{person}"
+            rf"|(?:needs?|blocked on|waiting (?:on|for)|pending)\s+{yes})\b(?![\w-])"
         ),
         # The user's own keyword for something handed back to them
         re.compile(r"(?i)\bmanual-task\b"),
         # "it needs a human to sign in", "I cannot do this from here"
         re.compile(r"(?i)\b(?:it )?needs a human\b"),
+        # A sentence that is a request: "Please approve acme/app#12"
+        re.compile(
+            r"(?im)(?:^|(?<=[.!;:]))[ \t>*_-]{0,8}please[ \t]+(?:approve|confirm|pick|choose"
+            r"|decide|tell[ \t]+me|send[ \t]+me|let[ \t]+me[ \t]+know)\b"
+        ),
         # "## Manual tasks" over a list. Only as a heading (:data:`_AS_A_HEADING`): in a
         # sentence the plural is mostly a report ("no manual tasks were left") (#696)
         re.compile(r"(?i)\bmanual(?:[ \t]+tasks?|-tasks)\b"),
@@ -266,7 +273,9 @@ def _person_patterns(owner: str) -> tuple[re.Pattern, ...]:
 
 
 #: Which of :func:`_person_patterns` asks only on an undated heading: the last.
-_AS_A_HEADING = 4
+_AS_A_HEADING = 5
+#: And which are sentences that only ask politely, read after every other request.
+_NOT_PLAIN = (4,)
 
 
 def _for_person(owner: str) -> re.Pattern:
@@ -291,6 +300,9 @@ _ALL_CLEAR = re.compile(
     r")\b"
 )
 
+#: A word that makes the all-clear after it one about the code, not the work.
+_ABOUT_THE_CODE = r"|\b(?:review|verdict|audit|lint|ci|tests?|suite|scan|diff)\b"
+
 #: What turns an all-clear into its opposite, or into a report about something else, when
 #: it sits just before the phrase. Every one of these was found in a real ledger that the
 #: first draft called ``safe_to_close``.
@@ -300,10 +312,12 @@ _NOT_REALLY = re.compile(
     r"|nothing|none|no one|nobody)\b"  # negation, including "nothing is blocked on you"
     r"|\b(?:said|says|claimed|wrote|asked|told|per|quote)\b"  # somebody else's words
     r"|[\"\u201c\u2018']\s*$"  # an opening quotation mark
-    r"|\b(?:review|verdict|audit|lint|ci|tests?|suite|scan|diff)\b"  # about the code, not the work
-    r"|\b\w+-wise\b"  # "unmerged-branch-wise nothing outstanding"
+    + _ABOUT_THE_CODE
+    + r"|\b\w+-wise\b"  # "unmerged-branch-wise nothing outstanding"
     r")[^.!?\n]{0,40}$"
 )
+#: Its first half alone: "CI green, waiting on you" is about the work.
+_NOT_SAID = re.compile(_NOT_REALLY.pattern.replace(_ABOUT_THE_CODE, ""))
 
 #: A share of a count, in figures or words: "two of three", "3 out of the 4". "Three of
 #: three" is the whole of it, and "a queue of 10" is a count.
@@ -681,6 +695,38 @@ _UNSAID = re.compile(
     rf"|\b{_SHARE}"
 )
 
+#: Evidence that asks a person something: "PR #3 merged. Should I delete the bucket?",
+#: "merged; Thor to rotate the key", "report published, pick an option". A question the
+#: evidence answers at once ("regressions? none.") asks nothing, and neither does one that
+#: is over ("the owner's question answered", "one question settled").
+_ASKS_A_PERSON = re.compile(
+    r"(?i)[^.;!?\n]{0,60}\?!?(?=[\s)*_\"'\u201d\u2019]|$)"
+    r"(?![\s)*_\"'\u201d\u2019]*(?:(?:none|no|nope|nothing|yes)[ \t]*(?:[.,;:)!\n\u2014\u2013]|$)|no new\b))"
+    r"|(?<![\"'\u201c\u2018])\bplease\b|\bshall[ \t]+I\b|\bover to you\b|(?<!\bto )\bthor[ \t]*:"
+    r"|\b(?:one|two|three|a|an|my|\d+)[ \t]+(?:(?:open|last|more)[ \t]+)?(?:questions?|decisions?|asks?)"
+    r"(?=[ \t]*(?::(?![ \t]*(?:answered|settled|kept|none|done|resolved|closed)\b)|for\b|to\b|below\b|outstanding\b|$))"
+    r"|\b(?:questions?|decisions?|asks?)[ \t]+(?:for|to)[ \t]+(?:thor|you)\b"
+    r"|(?<!\bper )(?<!\bwith )(?<!\bas )(?<!\bafter )(?<!implemented )(?<!addressed )"
+    r"(?<!followed )(?<!applied )(?<!\bon )(?<!\bgot )(?<!\bhad )(?<!recorded )"
+    r"\byour[ \t]+(?:turn|yes|call|ok(?:ay)?|approval|decision|review|word|go-?ahead|answer|choice)\b"
+    r"(?![ \t]+(?:is[ \t]+|was[ \t]+)?(?:addressed|recorded|applied|done|settled))"
+    r"|\b(?:needs?|waiting|waits?|blocked|pending|hangs?|depends?)[ \t]+(?:on[ \t]+|for[ \t]+)?your\b"
+    r"|\b(?:can|could|would|will)[ \t]+you\b|\bwhich[ \t]+(?:one[ \t]+)?(?:do|would|should)[ \t]+(?:you|I|we)\b"
+    r"|(?<![\w-])(?:send|give|get)[ \t]+me\b"
+    r"|\b(?:ready|up|out|waits?)[ \t]+for[ \t]+(?:(?:your|a|the)[ \t]+)?(?:review|approval)\b"
+    r"|\b(?:thor|you)[ \t]+(?:to|has[ \t]+to|have[ \t]+to|should|can)[ \t]+"
+    # "you can now pass --foo", "as you can see": what the change lets anyone do
+    r"(?!date\b|(?:(?:now|also|still)[ \t]+)?(?:see|pass|use|set|run|call|read|find|view|try"
+    r"|install|open|archive|close[ \t]+(?:this|the|it|me)\b(?![ \t]+(?:pr|issue)))\b)[a-z]+"
+    # an order, as the word that opens a clause or a line of a list
+    # ... though not the title of a change: "#14: choose the account at spawn time"
+    r"|(?:^|[.;,!(\n\u2014\u2013]|(?<!\d):|[ \t]-|[ \t](?=\d{1,2}[.)][ \t]))"
+    r"[ \t>*_\[\]-]{0,12}(?:\d{1,2}[.)][ \t]*)?"
+    r"(?:just[ \t]+)?(?:pick|choose"
+    r"|decide|confirm(?![ \t]+(?:dialog|button|box|step))|approve|rotate|merge[ \t]+it"
+    r"|delete[ \t]+(?:the|that|it)|tell[ \t]+me|let[ \t]+me[ \t]+know|say[ \t]+(?:yes|which|if|so|the[ \t]+word))\b"
+)
+
 #: A conflict the evidence says is gone, or never was: "no conflicts with main", "resolved
 #: the conflicts", "#14 conflicts resolved" (#819).
 _CONFLICT_GONE = re.compile(
@@ -894,7 +940,7 @@ def _paragraph(text: str) -> str:
     return re.split(r"(?:\A|\n)[ \t]*\n", text or "", maxsplit=1)[0]
 
 
-def _stated_status(text: str) -> re.Match | None:
+def _stated_status(text: str, *, asks: bool = True) -> re.Match | None:
     """The status token the ``state`` field opens with, unless its evidence takes it back.
 
     >>> _stated_status('done — PR #19 merged, CI green').group('token')
@@ -955,11 +1001,11 @@ def _stated_status(text: str) -> re.Match | None:
     >>> bool(_stated_status('done — failures tracked in #12'))
     True
     """
-    found, obstacle = _state_and_obstacle(text)
+    found, obstacle = _state_and_obstacle(text, asks=asks)
     return None if obstacle else found
 
 
-def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
+def _state_and_obstacle(text: str, *, asks: bool = True) -> tuple[re.Match | None, str]:
     """``(token match, obstacle)``: the status token the field opens with, and the first
     word or phrase of its evidence that takes it back (``''`` when none does).
 
@@ -979,7 +1025,7 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
     found = _STATE_TOKEN.match(text or "")
     if not found:
         return None, ""
-    return found, _obstacle(_paragraph(text[found.end() :]))
+    return found, _obstacle(_paragraph(text[found.end() :]), asks=asks)
 
 
 #: The longest evidence that is read. The rules cost the square of a list's length, and
@@ -987,9 +1033,9 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
 _MOST_EVIDENCE = 8_000
 
 
-def _obstacle(said: str) -> str:
+def _obstacle(said: str, *, asks: bool = True) -> str:
     """The first word or phrase of ``said``, a state's evidence, that takes back what the
-    state says (``''`` when none does).
+    state says (``''`` when none does). ``asks=False``: an ask of a person is none.
 
     >>> _obstacle('PR #12 merged; #13 still open'), _obstacle('merged, no open PRs')
     ('still', '')
@@ -1012,6 +1058,7 @@ def _obstacle(said: str) -> str:
         or _ONLY_PARTLY.search(evidence)
         or _SET_ASIDE.search(_STASH_GONE.sub(" ", said))
         or _BARE_NO.search(said)
+        or (asks and _asks_a_person(said))
     )
     if hit:
         return hit.group(0).strip()
@@ -1019,7 +1066,12 @@ def _obstacle(said: str) -> str:
     return going.group(0).strip(" \t;.-*") if going else ""
 
 
-def _borne_out(state: str) -> re.Match | None:
+def _asks_a_person(said: str) -> re.Match | None:
+    orders = map(_AN_ORDER.match, _SENTENCE_END.split(said))
+    return _ASKS_A_PERSON.search(said) or next(filter(None, orders), None)
+
+
+def _borne_out(state: str, *, asks: bool = True) -> re.Match | None:
     """The all-clear a ``state`` written as a sentence holds, unless the rest of the field
     takes it back: it needs the evidence a status word needs.
 
@@ -1032,7 +1084,7 @@ def _borne_out(state: str) -> re.Match | None:
     if not found:
         return None
     rest = f"{state[: found.start()]}; {state[found.end() :]}"
-    return None if _obstacle(rest) else found
+    return None if _obstacle(rest, asks=asks) else found
 
 
 #: Words that make a request a *decision* rather than an errand -- a choice between named
@@ -1319,6 +1371,7 @@ class _Request(NamedTuple):
     at: int  # where its words begin, for when they were said
     span: tuple[int, int]  # its ask: the section, or the sentence to its block's end
     opens_a_section: bool  # a lead-in (`_is_a_lead_in`) or a heading naming a request
+    plain: bool = True  # told whatever stands beside it: never behind one that is not
 
 
 #: An issue reference: ``owner/repo#N``, an issue URL, or a bare ``#N``. Each starts at a
@@ -1479,6 +1532,125 @@ def _all_filed(text: str) -> bool:
     return found
 
 
+#: What a clause beside an all-clear reports, when it asks nothing: "#12 merged".
+_REPORTS = re.compile(
+    r"(?i)\b(?:merged|landed|closed|done|released|deployed|published|shipped|pushed|fixed"
+    r"|pass(?:es|ed)?|filed|answered|settled|green|live|clean|complete|removed|updated"
+    r"|written|archived)\b"
+)
+#: What such a clause may not hold, besides :data:`_STILL_ASKS`: a condition, a remainder.
+_NOT_JUST_A_REPORT = re.compile(
+    r"(?i)\b(?:if|when|once|unless|only|but|except|remain(?:s|ing)?|left|open|waits?"
+    r"|review|to)\b"
+)
+#: An order, as what opens a clause or follows its label: "merge #12 (green)", "check the
+#: page", "go live". The words after it tell it from a report: "merge conflicts fixed".
+_AN_ORDER = re.compile(
+    r"(?i)(?:^|[:(\u2014\u2013]|[ \t]-)[\s>*_\[\]()-]{0,12}(?:\d{1,2}[.)][ \t]*)?[*_]{0,2}"
+    r"(?:(?:now|then|next|also|just|so|and)[ \t]+){0,2}"
+    r"(?:(?:merge|check|test|look|read|delete|remove|publish|release|deploy|close|open|send"
+    r"|set|add|move|restore|revoke|review|sign|start|stop|use|write|watch|try|run|update"
+    r"|verify|tell|mark|rotate|approve|confirm|ask|give|make|press|click|turn|switch|answer"
+    r"|install|enable|disable|accept|reject|renew|pay|call)"
+    r"[ \t]+[*_]{0,2}(?:(?:the|a|an|this|that|these|those|it|them|both|all|my|your|on|at|in"
+    r"|out|up|with|me)\b|[#`\d]|https?://|[\w.-]+/[\w.-]+|(?:PR|pull)\b)"
+    r"|(?:tell|ask)[ \t]+\w+[ \t]+(?:that|to|if|whether|about|for)\b"
+    r"|go[ \t]+(?:live|ahead|on|to)\b)"
+)
+#: Where the next sentence or list item of a ``state`` starts, which may be an order.
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|[;\n]")
+#: Reports whose words look like a request's: "no action needed", "0 failed", "write-back:
+#: none", "this session can be archived".
+_NEEDS_NOTHING = re.compile(
+    r"(?i)[\s>*_-]{0,8}(?:(?:no|0|zero)[ \t]+(?:[\w-]+[ \t]+){0,3}(?:needed|open|left|required"
+    r"|pending|failed|failures?|errors?|PRs|branches)|[\w -]{1,24}:[ \t]*(?:none|0)"
+    r"|nothing[ \t]+(?:more[ \t]+|else[ \t]+)?to[ \t]+do|(?:it[ \t]+is[ \t]+)?safe[ \t]+to[ \t]+close"
+    r"|(?:both[ \t]+|the[ \t]+)?reviews?[ \t]+(?:passed|done|landed|clean)"
+    r"|(?:this|the) session (?:can|may) be (?:archived|closed))[\s.!*_]*"
+)
+#: Where something went, which is no "to" of a request: "deployed to production".
+_WENT_TO = re.compile(
+    r"(?i)\b(merged|landed|released|deployed|published|shipped|pushed)[ \t]+to\b"
+)
+#: How many all-clears inside one another are read; past it the text counts as an ask.
+_MOST_NESTED = 8
+#: How long a text of reports is read; a longer one counts as an ask, unread.
+_MOST_REPORTS = 4_000
+#: An aside that wants no answer: "unless you object", "once CI was green".
+_WANTS_NO_ANSWER = re.compile(
+    r"(?i)\s*(?:unless you object|(?:once|when|after)\s+[\w ]{1,40}\s(?:was|were|had)"
+    r"\s[\w ]{1,40})[\s.!]*"
+)
+_CLAUSE_END = re.compile(r"(?<=[.!?])\s+|[;,\n]")
+#: A heading that names a request section and asks nothing itself.
+_SECTION_NAME = re.compile(
+    r"(?i)\s*#+\s*(?:(?:for|needs?)\s+(?:the\s+)?\w+|open\s+questions|asks?"
+    r"|manual[- ]tasks?)\s*:?\s*"
+)
+#: The label a line may open with: "Lane A:", "- **State**:".
+_LINE_LABEL = re.compile(r"(?:\w[\w .-]{0,30})?[\s*_]{0,4}:?")
+#: What stands around a label and says nothing, taken off first: one run for each end, not
+#: three next to each other in :data:`_LINE_LABEL`, which a long blank would go through in
+#: every way there is.
+_AROUND_A_LABEL = " \t\r\n>*_.!-"
+
+
+def _only_reports(text: str) -> bool:
+    """Does a request's ``text`` hold an all-clear, and nothing beside it that may ask?
+
+    A session often says what is done before it asks, so the all-clear answers the
+    request only when each other clause is a report (:data:`_REPORTS`), another
+    all-clear, a "nothing", or a line's label. Any other clause asks: a stale request
+    costs a glance, a lost one is never seen.
+
+    >>> _only_reports('All merged. #12 landed, CI green.')
+    True
+    >>> _only_reports('Lane A: all merged.\\n1. Rotate the staging key')
+    False
+    >>> _only_reports('Nothing blocking. When you have a minute, pick a name.')
+    False
+    >>> _only_reports('rotate the staging key')
+    False
+    >>> _only_reports('All merged. Merge #12 (green).')
+    False
+    """
+
+    def reports(clause: str) -> bool:
+        if _SECTION_NAME.fullmatch(clause) or _WANTS_NO_ANSWER.fullmatch(clause):
+            return True
+        bare = clause.strip(_AROUND_A_LABEL)
+        if not bare or _NEEDS_NOTHING.fullmatch(clause):
+            return True
+        if _AN_ORDER.search(clause):
+            return False
+        if ":" in bare and _LINE_LABEL.fullmatch(bare):
+            return True
+        clause = _WENT_TO.sub(r"\1", clause)
+        if _asks_something(clause) or _NOT_JUST_A_REPORT.search(clause):
+            return _opens_with_nothing(clause) or bool(_NOTHING_REALLY.match(clause))
+        return bool(_REPORTS.search(clause))
+
+    def _asks_something(clause: str) -> bool:
+        return any(asks.search(clause) for asks in (_STILL_ASKS, _DECISION, _ACTION))
+
+    if len(text) > _MOST_REPORTS:
+        return False
+    left = [text]
+    for _ in range(_MOST_NESTED):
+        within = []
+        for one in left:
+            # not `hedges`: whether a text is an ask is stored, and does not move
+            found = _is_a_real_all_clear(one, hedges=False)
+            if not found:
+                return False
+            rest = f"{one[: found.start()]}\n{one[found.end() :]}"
+            within += [c for c in _CLAUSE_END.split(rest) if not reports(c)]
+        if not within:
+            return True
+        left = within
+    return False
+
+
 def _ask_reach(free: str, span: tuple[int, int]) -> int:
     """The end of an ask's span, or of the paragraph it starts in (to a blank line or a
     heading, list items included: :func:`_block_end` stops at them) when that runs
@@ -1494,22 +1666,44 @@ def _requests(page: _Page, owner: str) -> list[_Request]:
 
     Needing a person is read from the WHOLE file: a request written on Monday and never
     withdrawn is still open on Wednesday, and a stale one costs a glance.
+
+    One that is told only for what stands beside an all-clear, a "nothing" or a word about
+    the code comes after every plain one (``_Request.plain``): the first is what the
+    reason quotes, and a guess never takes that place from an ask.
     """
     free = page.shown
     found = []
     known: dict[tuple[int, int], bool] = {}
-    judged: dict[str, bool] = {}
+    judged: dict[tuple[str, bool], int] = {}
 
-    def asks_something(wanted: str) -> bool:
+    def asks_something(wanted: str, span: tuple[int, int]) -> int:
+        """0 when it asks nothing, 2 when it does whatever stands beside it, else 1."""
+        # code beside an all-clear is a command to run: blanked here, it asks no less
+        code = any(start < span[1] and span[0] < end for start, end in page.fences)
         # once per text: every statement of a long line quotes the whole line (#696)
-        if wanted not in judged:
-            judged[wanted] = bool(
-                _substantive(wanted)
-                and not _opens_with_nothing(wanted)
-                # not `hedges`: whether a text is an ask is stored, and does not move
-                and not _is_a_real_all_clear(wanted, hedges=False)
-            )
-        return judged[wanted]
+        if (wanted, code) not in judged:
+            nothing = _says_nothing_first(wanted)
+            if not _substantive(wanted) or (nothing and _opens_with_nothing(wanted)):
+                asks = 0
+            elif not nothing and not _is_a_real_all_clear(wanted, hedges=False):
+                asks = 2
+            else:
+                asks = int(code or not _only_reports(wanted))
+            judged[wanted, code] = asks
+        return judged[wanted, code]
+
+    blocks: dict[int, str] = {}
+
+    def below_an_all_clear(wanted: str, span: tuple[int, int]) -> str:
+        """The rest of the paragraph a statement stands in, list items included, when the
+        statement's own sentence is an all-clear and the rest asks; read once for each
+        paragraph, from its first statement on."""
+        end = _ask_reach(free, span)
+        if end not in blocks:
+            whole = free[span[0] : end].strip()
+            seen = whole != wanted and _is_a_real_all_clear(wanted, hedges=False)
+            blocks[end] = whole if seen and asks_something(whole, span) else ""
+        return blocks[end]
 
     def filed_from(span: tuple[int, int]) -> bool:
         # read from the start of the paragraph the ask opens in, once per paragraph:
@@ -1529,8 +1723,12 @@ def _requests(page: _Page, owner: str) -> list[_Request]:
             if form == _AS_A_HEADING and not _on_an_undated_heading(free, opened.start()):
                 continue
             before = _just_before(free, opened.start())
-            if _NOT_REALLY.search(before) or _NO_SUCH.search(before):
+            if _NOT_SAID.search(before) or _NO_SUCH.search(before):
                 continue  # "so no manual-task issue" is the absence of one
+            plain = form not in _NOT_PLAIN and not _NOT_REALLY.search(before)
+            # a lead-in's words before "for <person>" say nothing of how it asks
+            polite = form != _LEAD_IN and "your" in opened.group(0).lower()
+            plain = plain and not polite
             line_start = free.rfind("\n", 0, opened.start()) + 1
             if free[line_start : opened.start()].lstrip().startswith("|"):
                 continue  # a table row names a person as data, it asks nothing
@@ -1550,9 +1748,14 @@ def _requests(page: _Page, owner: str) -> list[_Request]:
             if form == _AS_A_HEADING:
                 # the heading says what the list is; the list says whether there is one
                 below = free[_line_bounds(free, opened.start())[1] : span[1]].strip()
-                if not below or not asks_something(below):
+                if not below or not (asked := asks_something(below, span)):
                     continue
-            if asks_something(wanted) and not filed_from(span):
+                plain = plain and asked == 2
+            asked = asks_something(wanted, span)
+            if not asked and (whole := below_an_all_clear(wanted, span)):
+                wanted, asked = whole, 1
+                span = span[0], _ask_reach(free, span)
+            if asked and not filed_from(span):
                 # `end`, not `start`: a heading pattern may begin on the blank lines
                 # above its own line, which belong to the section before.
                 opens = (
@@ -1560,8 +1763,9 @@ def _requests(page: _Page, owner: str) -> list[_Request]:
                     if form == _LEAD_IN
                     else _on_an_undated_heading(free, opened.start())
                 )
-                found.append(_Request(wanted, opened.end(), span, opens))
-    return found
+                plain = plain and asked == 2
+                found.append(_Request(wanted, opened.end(), span, opens, plain))
+    return sorted(found, key=lambda request: not request.plain)
 
 
 def _asks(page: _Page, requests: Sequence[_Request], ledger: Mapping) -> tuple[Ask, ...]:
@@ -1737,9 +1941,29 @@ def _addressed_to(text: str, owner: str) -> list[str]:
     for part in re.split(r"\n[ \t]*\n", text):
         opened = label.match(part)
         said = part[opened.end() :] if opened else ""
-        if _substantive(said) and not _opens_with_nothing(said):
+        if _substantive(said) and not _says_nothing_first(said):
             found.append(part.strip())
     return found
+
+
+def _asked_after_a_nothing(questions: str, owner: str) -> str:
+    """What ``open questions`` asks in a paragraph that opens with "none"; ``""`` when none
+    of them does.
+
+    >>> _asked_after_a_nothing('none\\n\\nThor: nothing; should I squash?', 'thor')
+    'nothing; should I squash?'
+    >>> _asked_after_a_nothing('none; all merged', 'thor')
+    ''
+    """
+    label = re.compile(
+        rf"(?i)[ \t>*_-]*(?:for[ \t]+)?(?:{re.escape(owner)}|the user|you):[ \t*_]*"
+    )
+    for part in re.split(r"\n[ \t]*\n", questions):
+        opened = label.match(part)
+        said = (part[opened.end() :] if opened else part).strip()
+        if _says_nothing_first(said) and not _opens_with_nothing(said):
+            return said
+    return ""
 
 
 def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | None:
@@ -1759,10 +1983,31 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
 
     A request's ``asks`` are the one its reason quotes and every other "for <person>"
     section in the file (:func:`_asks`): a section appended after the first is still
-    something the session needs.
+    something the session needs. What an ``open questions`` that opens with "none" asks
+    after all (:func:`_asked_after_a_nothing`) comes last, and hides none of them.
     """
     fields = ledger.get("fields") or {}
     owner = owner or DFLT_OWNER
+    said = _from_ledger(ledger, fields, owner)
+    late = _asked_after_a_nothing(str(fields.get("open_questions") or ""), owner)
+    if not late:
+        return said
+    ask = Ask(late, *_written(ledger))
+    if said is not None and said.group == "needs_you":
+        return replace(said, asks=(*said.asks, ask))
+    return Verdict(
+        "needs_you",
+        _why(late),
+        _one_line(late),
+        "ledger:open questions",
+        ask.said_at,
+        ask.said_at_basis,
+        asks=(ask,),
+    )
+
+
+def _from_ledger(ledger: Mapping, fields: Mapping, owner: str) -> Verdict | None:
+    """:func:`from_ledger`, but for a "none" that asks after all."""
     page = _page_of(ledger.get("free"), owner)
     free = page.shown
 
@@ -1779,7 +2024,7 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
     stray = "\n\n".join(part for part in rest if _LABEL_LINE.match(part))
     more = "\n\n".join(part for part in rest if not _LABEL_LINE.match(part))
     asked = _substantive(raw_asked)
-    if asked and _opens_with_nothing(asked):
+    if asked and _says_nothing_first(asked):
         asked = ""  # "- none for the user yet; ..." answers the field with nothing
     # Every question filed as an issue, which tracks it (#616). Not a "none": it does not
     # withdraw older free-text requests below.
@@ -1788,7 +2033,7 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
         asked = ""
         if stray and not _all_filed(stray):
             asked = stray  # "Thor: wipe prod today" after the filed ones still asks
-    if not asked and more and not _opens_with_nothing(more):
+    if not asked and more and not _says_nothing_first(more):
         asked = _substantive(more)
         if asked and _all_filed(asked):
             asked, filed = "", True
@@ -1825,7 +2070,7 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
         )
 
     stray_asks = (
-        [found.wanted for found in _requests(_page_of(stray, owner), owner)]
+        [r.wanted for r in _requests(_page_of(stray, owner), owner) if r.plain]
         or _addressed_to(stray, owner)
         if stray
         else []
@@ -1851,9 +2096,13 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
     # Trade-off, accepted: an older "For Thor" section the session never answered is
     # withdrawn too, guarded only by the state's evidence (which refuses "needs", "the
     # user", "manual" and the like).
-    if requests and raw_asked and not asked and not filed and stated:
+    # A state that says done and asks beside it withdraws none, but puts them after the
+    # latest section's.
+    done = stated or _borne_out(state, asks=False) or _stated_status(state, asks=False)
+    if requests and raw_asked and not asked and not filed and done:
         newest = _latest_with_content(free)
-        requests = [r for r in requests if r.at >= newest]
+        older = [] if stated else [r for r in requests if r.at < newest]
+        requests = [r for r in requests if r.at >= newest] + older
     if requests:
         first = requests[0]
         return Verdict(
@@ -1929,6 +2178,27 @@ _OPENS_WITH_NOTHING = re.compile(
 #: ...: triaged to automation)" is a session saying the ask is withdrawn (#223).
 _NO_LONGER = re.compile(r"(?is)^[\s>*_-]*\(\s*no longer\b.*\)[\s_.]*$")
 
+#: What makes the rest of a line that opens with "nothing" a request after all, as the
+#: digest reads it too: "Nothing: please send me the token", "none; should I squash?".
+_THEN_ASKS = re.compile(
+    r"(?i)\bplease\b|\b(?:send|tell|give)[ \t]+me\b"
+    r"|\blet[ \t]+me[ \t]+know\b(?![ \t]+if[ \t]+(?:any|some|you))"
+    r"|\b(?:should|shall)[ \t]+(?:I|we)\b|\b(?:can|could|would)[ \t]+you\b|\?(?=\s|$)"
+    r"|\b(?:waiting|waits|blocked)[ \t]+(?:on|for)[ \t]+your\b"
+    r"|^\W{0,8}(?:approve|rotate|pay|confirm|pick|choose|decide|sign|grant)\b"
+    r"(?![ \t]+(?:dialog|button|box|step|page)\b)"
+)
+
+
+def _says_nothing_first(text: str) -> bool:
+    """Is the first word "nothing", whatever comes after it? See :func:`_opens_with_nothing`.
+
+    >>> _says_nothing_first("Nothing: please send me the token")
+    True
+    """
+    text = str(text or "")
+    return bool(_OPENS_WITH_NOTHING.match(text) or _NO_LONGER.match(text))
+
 
 def _opens_with_nothing(text: str) -> bool:
     """Does this section answer "nothing" before it says anything else?
@@ -1962,9 +2232,15 @@ def _opens_with_nothing(text: str) -> bool:
     True
     >>> _opens_with_nothing("none of the three branches is merged, which do I keep?")
     False
+    >>> _opens_with_nothing("Nothing: please send me the token")
+    False
     """
     text = str(text or "")
-    return bool(_OPENS_WITH_NOTHING.match(text) or _NO_LONGER.match(text))
+    found = _OPENS_WITH_NOTHING.match(text)
+    if found and not found.group(0).endswith("("):
+        rest = text[found.end() :].split("\n", 1)[0]
+        return not (_THEN_ASKS.search(rest) or _AN_ORDER.match(rest))
+    return bool(found or _NO_LONGER.match(text))
 
 
 def _substantive(value) -> str:
