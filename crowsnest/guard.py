@@ -1657,6 +1657,7 @@ def _nothing_unlanded(
         *ownwork.data_roots(),
         *(os.path.realpath(Path(z).expanduser()) for z in ctx.settings.drop_zones),
     )
+    tool_homes = ownwork.tool_roots()
     found: dict[str, str] = {}  # each reason, and the checkout it was found in
     for common in sorted(checkouts):
         for reason in ownwork.own_unlanded(
@@ -1671,6 +1672,7 @@ def _nothing_unlanded(
             # longer than git's own limit, so the one that asked answers first
             scan_wait=_GIT_LIMIT.get() + _SCAN_MARGIN_S,
             not_work=not_work,
+            tool_homes=tool_homes,
         ):
             found.setdefault(reason, common)
     if not found:
@@ -3200,6 +3202,11 @@ def archive_context(
     )
 
 
+#: How many sessions the roster's marks check at a time: fewer than a plan's, since several
+#: agents run a roster at once.
+MARK_WORKERS = 3
+
+
 def archivable(
     sessions: Sequence[LiveSession],
     *,
@@ -3215,7 +3222,9 @@ def archivable(
     claimed = [s for s in sessions if s.session_id in claims]
     return {
         s.session_id: _archive_verdict(reasons)
-        for s, reasons in zip(claimed, _reasons_each(claimed, ctx, checks))
+        for s, reasons in zip(
+            claimed, _reasons_each(claimed, ctx, checks, workers=MARK_WORKERS)
+        )
     }
 
 
