@@ -638,7 +638,8 @@ _UNSAID = re.compile(
     r"|un(?:merged|landed|committed|pushed|reviewed|tested|finished|resolved)|draft|dirty"
     r"|wip|checkpoint(?:ed)?|in (?:progress|review|flight)|to ?do|todo|left|remains?"
     r"|remaining|yet|but|except|(?:re-?)?open(?:ed)?|running|will|to be|after|partial(?:ly)?"
-    r"|partly|mostly|only|phase \d+|\d+ of \d+|\d+/\d+|next|needs?|needed|for now|later"
+    r"|partly|mostly|(?<!\bread-)(?<!\bappend-)only"
+    r"|only(?=[ \t]+(?:half|part|side|piece|lane|step|phase|version|mode)\b)|phase \d+|\d+ of \d+|\d+/\d+|next|needs?|needed|for now|later"
     r"|tbd|follow-?up|fail(?:s|ed|ing|ures?)?|red|abandon(?:ed)?|revert(?:ed)?|gave up"
     r"|manual|sign-?here|the (?:user|owner)|for (?:you|thor)"
     # work still in a hand: "I'm fixing it now", "#13 is mine", "held", "blocks the merge" (#356)
@@ -793,12 +794,17 @@ _CLAUSE_ENDS = r"(?=[ \t]*(?:[.,;:)!—–…(]|[ \t]-[ \t]|$))"
 
 #: "No" in front of a list of :data:`_NOTHING_NOUN` that ends its clause on a state
 #: word answers the state: "no PRs open", "no open PRs/worktrees left", "no branch/
-#: worktree/open PR left", "no follow-up needed" (#656).
+#: worktree/open PR left", "no follow-up needed" (#656), "nothing of mine uncommitted"
+#: (#836).
 _ANSWERED_ALONE = re.compile(
     rf"(?im){_NEGATOR}[ \t]+{_NOTHING_LIST}[ \t]+(?:(?:is|are)[ \t]+)?"
     r"(?:left(?:[ \t]+behind)?|remain(?:s|ing)?|open|outstanding|pending|unmerged"
     r"|unlanded|uncommitted|unpushed|needed|required|kept|parked|reopened|in conflict"
     rf"|conflicted|conflicting|under[ \t-]?way|ongoing){_CLAUSE_ENDS}"
+    # "nothing of mine uncommitted" (#836); not "of mine kept", which says it was lost
+    r"|(?<![/\w-])(?:nothing|none)[ \t]+of[ \t]+mine[ \t]+(?:(?:is|are)[ \t]+)?"
+    r"(?:left(?:[ \t]+behind)?|open|outstanding|pending|unmerged|unlanded|uncommitted"
+    rf"|unpushed){_CLAUSE_ENDS}"
     # one of these by itself, never one of a list ("no deploy, release pending"), and only
     # with a word that says none is owed: not "scheduled", not "pending approval"
     rf"|{_NEGATOR}[ \t]+(?:deploys?|releases?|builds?|migrations?)[ \t]+"
@@ -826,6 +832,53 @@ _ANSWERED_LIST = re.compile(
     rf"(?:(?:,[ \t]*{_ITEM}(?:[ \t]+{_ITEM})?)+,?[ \t]+(?:or|and|nor)|[ \t]+(?:or|nor))[ \t]+"
     rf"{_ITEM}(?:[ \t]+(?!(?:and|with|while)\b){_ITEM}){{0,4}}"
 )
+
+
+#: An "after" that tells what came first, not what is waited for (#836): something landed,
+#: and what was over by then, at the end of the clause: "merged after their gates passed",
+#: "made public after a privacy review". Never "done after the review" (what is done may be
+#: all but that), "pushed after the review" (an open PR is pushed to), nor "merged after CI
+#: passes".
+_DONE_AFTER = re.compile(
+    r"(?im)(?<![\w-])(?:merged|landed|released|published|deployed|shipped"
+    r"|made[ \t]+public)[ \t]+(?P<after>after)[ \t]+"
+    r"(?:(?:(?!(?:your|you|owner|user|thor|is|are|be|gets?|no|not|next|if|when)\b"
+    r"|(?:owner|user|thor)['\u2019])[\w#/'\u2019-]+[ \t]+){1,4}?"
+    r"(?:passed|landed|merged|finished|succeeded|(?:went|turned)[ \t]+green)"
+    r"|(?:a|an|the|its|their)[ \t]+"
+    r"(?:(?:privacy|security|code|independent|adversarial|second|third|last)[ \t]+)?"
+    rf"(?:review|rebase|audit)){_CLAUSE_ENDS}"
+)
+
+#: What makes such an "after" a plan, wherever the evidence says it: "can be merged after a
+#: review", "#12 is ready. Merged after the review", "merged after the review, if it goes
+#: well"; or not the whole: "none merged after the review", "the rest merged after ...".
+#: Wide on purpose: evidence it refuses wrongly costs one more try.
+_PLANNED = re.compile(
+    r"(?i)\b(?:be|being|gets?|getting|is|are|to|can|could|may|might|shall|should|would"
+    r"|will|must|if|when|once|unless|ready|soon|plan\w*|want\w*|wish\w*|hope\w*"
+    r"|expect\w*|none|neither|nor|half|some|rest|others?|first|part"
+    r"|then|goal|target|aim|order|sequence|queue|propos\w*|suggest\w*|recommend\w*|idea"
+    r"|like|prefers?|please|let|has|have|assuming|provided|whether|unclear|probably"
+    r"|supposed|due|eventually|most|one|two|several|zero|0|nobody|hardly)\b"
+    r"|\b(?:no|nothing)[ \t]+(?:[\w#/-]+[ \t]+){0,3}?(?:merged|landed|released|published"
+    r"|deployed|shipped|made)\b"
+    r"|n['\u2019]t\b|\[[ \t]*\]"
+)
+
+
+def _without_past_afters(said: str) -> str:
+    """``said`` with each "after" that is over (:data:`_DONE_AFTER`) taken out, unless
+    something in it is planned; the words around it are read like any others.
+
+    >>> _without_past_afters('#12 merged after its gate passed, CI green')
+    '#12 merged  its gate passed, CI green'
+    >>> _without_past_afters('#12 is ready. Merged after a review')
+    '#12 is ready. Merged after a review'
+    """
+    if _PLANNED.search(said):
+        return said
+    return _DONE_AFTER.sub(lambda hit: hit.group(0).replace(hit["after"], "", 1), said)
 
 
 def _paragraph(text: str) -> str:
@@ -947,7 +1000,7 @@ def _obstacle(said: str) -> str:
     """
     if len(said) > _MOST_EVIDENCE:
         return "too long to check"
-    evidence = said
+    evidence = _without_past_afters(said)
     for answered in (_ANSWERED_LIST, _ANSWERED_ALONE, _ANSWERED_FOR, _ANSWERED):
         evidence = answered.sub(" ", evidence)
     evidence = _CONFLICT_GONE.sub(" ", _HANDED_OFF.sub(" ", evidence))

@@ -279,3 +279,116 @@ def test_a_request_under_blank_lines_and_a_dated_heading_is_dated_by_it():
     at = datetime(2026, 2, 1, tzinfo=timezone.utc).timestamp()
     verdict = from_ledger({}, {"fields": {}, "free": free, "updated_at": at})
     assert (verdict.group, verdict.said_at) == ("needs_you", "2026-01-05")
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        "PR #12 merged after its gate passed",
+        "merged after their gates passed",
+        "all landed after CI went green, nothing pending",
+        "the repo was made public after a privacy review",
+        "released after its last audit",
+        "made public after a privacy review",
+        "#12 merged after #11 landed; released",
+        "the token has read-only access",
+        "read-only access",
+        "the log is append-only",
+        "nothing of mine uncommitted",
+        "merged; nothing of mine is left behind",
+        "merged, nothing of mine open.",
+    ],
+)
+def test_a_word_that_only_looks_unfinished_takes_nothing_back(evidence):
+    assert _verdict(f"done: {evidence}").group == "safe_to_close"
+
+
+@pytest.mark.parametrize(
+    "evidence",
+    [
+        "done after the review",
+        "only the docs are done",
+        "not merged yet",
+        # a plan, or a wait
+        "#12 can be merged after a review",
+        "#12 ready, merged after the review",
+        "gets merged after the review",
+        "to be released after the audit",
+        "if #11 is fine, merged after the review",
+        "#12 merged after CI passes",
+        "#12 merged after the gate is green",
+        "#12 merged after your review",
+        "#12 merged after the owner's review",
+        "published after the next review",
+        "merged after the review of #13 comes in",
+        "deployed after the review and before the audit",
+        # what stands beside the "after" is still read
+        "merged after the failed build passed",
+        "#12 merged after its gate passed, #13 after the review",
+        "merged after the draft landed",
+        "closed after #11 landed, reopened",
+        # a plan said elsewhere in the evidence
+        "#12 should get\n  merged after the review",
+        "#12 can be\nmerged after the review",
+        "#12 is ready for review; merged after the review",
+        "#12 is ready. Merged after the review",
+        "merged after the review, if it goes well",
+        "- [ ] #13 merged after the review",
+        "#13 soon merged after the review",
+        "released after the upcoming audit",
+        "released after the planned review",
+        "goal: #13 merged after #12 landed",
+        "#12 merged, then #13 merged after CI passed",
+        "#13 merged after CI has passed",
+        "#13 merged after its gate passed, assuming the others agree",
+        "unclear whether #13 merged after its gate passed",
+        "please have #13 merged after its gate passed",
+        # none of it, or a part
+        "one PR merged after its gate passed",
+        "most merged after the review",
+        "none merged after the review",
+        "nothing landed after the audit",
+        "no PR merged after the review",
+        "#12 and #13 weren't merged after the review",
+        "it wasn\u2019t merged after the review",
+        "#12 merged, the rest merged after the review",
+        "half merged after the review",
+        # an open PR is pushed to, and may be closed with its work lost
+        "#12: fixes pushed after the review",
+        "#12 pushed after the rebase",
+        "#12 closed after the review, work lost",
+        # a part, not a kind of access
+        "main-thread-only part merged",
+        "main-thread-only path works",
+        "the read-only half merged",
+        "docs-only part merged",
+        "read only the first half",
+        "backend-only",
+        # something of mine is left
+        "nothing of mine uncommitted but the notes",
+        "nothing of mine merged",
+        "nothing of mine kept",
+        "no of mine open",
+        "#13 is mine",
+        "nothing lost, mine uncommitted",
+        "nothing of mine left to merge",
+    ],
+)
+def test_the_same_words_about_unfinished_work_still_take_it_back(evidence):
+    for state in (f"done: {evidence}", f"safe_to_close \u2014 all pushed. {evidence}"):
+        assert _verdict(state) is None
+
+
+def test_a_long_run_of_afters_is_read_in_a_moment():
+    import time
+
+    from crowsnest.triage import _obstacle
+
+    started = time.monotonic()
+    _obstacle(("merged after a b c d " * 400)[:8_000])
+    _obstacle(("merged after a b passed, " * 400)[:8_000])
+    assert time.monotonic() - started < 2
+
+
+def test_a_plan_beside_an_all_clear_written_as_a_sentence_is_read_too():
+    assert _verdict("ready, nothing outstanding, merged after the review") is None
