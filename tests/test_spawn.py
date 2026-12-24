@@ -1187,7 +1187,7 @@ def test_each_argument_of_a_process_is_read_whole():
 
     prompt = "explain  --dangerously-skip-permissions\nand --permission-mode plan"
     code = "import sys; print('up', flush=True); sys.stdin.read()"
-    argv = [sys.executable, "-c", code, "--add-dir", "/a b/ç", prompt]
+    argv = [sys.executable, "-c", code, "--tools", "", "--add-dir", "/a b/ç", prompt]
     with subprocess.Popen(
         argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
     ) as child:
@@ -2062,3 +2062,50 @@ def test_spawn_starts_a_folder_whose_own_settings_approved_the_server(
     monkeypatch.setattr(spawn_module, "trusted", lambda *a, **k: True)
     spawn("demo", cwd=str(proj), home=home, wait=0.1)
     assert started
+
+
+@pytest.mark.parametrize(
+    "argv, mode",
+    [
+        (["-n", "--dangerously-skip-permissions"], ""),
+        (
+            ["-n", "--permission-mode=plan", "--permission-mode", "acceptEdits"],
+            "acceptEdits",
+        ),
+        (["--append-system-prompt", "--permission-mode", "plan"], ""),
+        (["-n", "--model", "--", "--permission-mode", "plan"], ""),
+        (["--tools", "", "--", "--permission-mode=plan"], ""),
+        (["--max-turns", "3", "--permission-mode", "plan"], "plan"),
+        (["--model=opus", "--permission-mode=plan"], "plan"),
+    ],
+)
+def test_what_an_option_takes_as_its_value_is_no_option(argv, mode):
+    found = spawn_module.spawner_permission_mode(
+        {"CLAUDE_PID": "7"}, argv_of=lambda pid: ["claude", *argv]
+    )
+    assert found == mode
+
+
+def test_a_model_is_read_from_an_option_and_not_from_a_value():
+    argv = ["claude", "-n", "--model", "x", "--model", "opus"]
+    assert spawn_module.session_model(7, home="/none", argv_of=lambda pid: argv) == (
+        "opus",
+        "flag",
+    )
+
+
+@pytest.mark.parametrize(
+    "line, mode",
+    [
+        ("claude --permission-mode plan", "plan"),
+        ("claude -n my session --dangerously-skip-permissions", ""),
+        ("claude --permission-mode bypassPermissions", ""),
+        ("claude --permission-mode is what it says", ""),
+    ],
+)
+def test_a_line_whose_arguments_are_a_guess_never_skips_permissions(line, mode):
+    joined = spawn_module._Joined(line.split())
+    found = spawn_module.spawner_permission_mode(
+        {"CLAUDE_PID": "7"}, argv_of=lambda pid: joined
+    )
+    assert found == mode

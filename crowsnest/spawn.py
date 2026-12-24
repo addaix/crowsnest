@@ -50,7 +50,7 @@ import subprocess
 import sys
 import time
 import warnings
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -319,8 +319,8 @@ def _mode_args(mode: str) -> list[str]:
     return [_MODE_FLAG, mode]
 
 
-#: The options of ``claude`` that always take the next argument, a ``--`` too (``claude
-#: --help``, those it shows with ``<...>``).
+#: The options of ``claude`` that always take the next argument, whatever it is: those that
+#: ``claude --help`` shows with ``<...>``, then those it has and does not show.
 _TAKES_A_VALUE = frozenset(
     "--add-dir --agent --agents --allowed-tools --allowedTools --append-system-prompt"
     " --append-system-prompt-file --autocompact --betas --debug-file --disallowed-tools"
@@ -329,37 +329,53 @@ _TAKES_A_VALUE = frozenset(
     " --permission-mode --permission-prompt-tool --permission-prompts --plugin-dir"
     " --plugin-url --remote-control-session-name-prefix --session-id --setting-sources"
     " --settings --system-prompt --system-prompt-file --system-prompt-snapshot"
-    " --tools".split()
+    " --tools"
+    " --advisor --agent-id --agent-name --append-subagent-system-prompt"
+    " --append-subagent-system-prompt-file --channels --managed-settings --max-cost"
+    " --max-turns --parent-session-id --plan-mode-instructions --plugin-dir-no-mcp"
+    " --prefill --resume-session-at --rewind-files --sdk-url --task-budget --team-name"
+    " --teammate-mode --thinking --thinking-display".split()
 )
 
 
-def _options(argv: Sequence[str]) -> Sequence[str]:
-    """The part of a command line that holds its options: what stands before the ``--``
-    that ends them, which is not one that an option takes as its value.
+def _options(argv: Sequence[str]) -> Iterator[tuple[str, str]]:
+    """``(option, value)`` for each option of a command line, in order, up to the ``--``
+    that ends them (``''`` for an option that takes no value). What an option takes as its
+    value is never an option itself, whatever it says.
 
-    >>> _options(['claude', '--model', 'opus', '--', 'compare --model a and b'])
-    ['claude', '--model', 'opus']
-    >>> _options(['claude', '-n', '--', '--model', 'opus'])
-    ['claude', '-n', '--', '--model', 'opus']
+    >>> list(_options(['claude', '--model', 'opus', '--', 'compare --model a and b']))
+    [('--model', 'opus')]
+    >>> list(_options(['claude', '-n', '--', '--model=opus', '-n', '--model']))
+    [('-n', '--'), ('--model', 'opus'), ('-n', '--model')]
     """
-    for i, arg in enumerate(argv):
-        if arg == "--" and not (i and argv[i - 1] in _TAKES_A_VALUE):
-            return argv[:i]
-    return argv
+    args = iter(argv)
+    next(args, None)  # what was run
+    for arg in args:
+        if arg == "--":
+            return
+        name, given, value = arg.partition("=")
+        if arg in _TAKES_A_VALUE:
+            yield arg, next(args, "")
+        elif arg.startswith("--") and given:
+            yield name, value
+        elif arg.startswith("-"):
+            yield arg, ""
 
 
 def _mode_in(argv: Sequence[str]) -> str:
     """The permission mode a ``claude`` command line asks for (``''``: none stated)."""
-    argv = _options(argv)
     mode = ""
-    for i, arg in enumerate(argv):
-        if arg == _BYPASS_FLAG:
+    for option, value in _options(argv):
+        if option == _BYPASS_FLAG:
             return "bypassPermissions"  # wins over any --permission-mode, as in claude
-        if arg == _MODE_FLAG and i + 1 < len(argv):
-            mode = argv[i + 1]
-        elif arg.startswith(_MODE_FLAG + "="):
-            mode = arg.split("=", 1)[1]
+        if option == _MODE_FLAG:
+            mode = value
     return mode
+
+
+class _Joined(list):
+    """A command line that was one text, split at its spaces: where an argument ends, and
+    so what is an option, is a guess."""
 
 
 #: ``sysctl``'s name for a process's arguments, from ``<sys/sysctl.h>``: ``CTL_KERN``,
@@ -427,8 +443,8 @@ def _process_argv(pid: int) -> list[str] | None:
     """The command line of process ``pid``, or ``None`` when it cannot be read.
 
     ``/proc`` (Linux) and ``sysctl`` (macOS, :func:`_darwin_argv`) keep each argument
-    whole. ``ps``, asked when neither answers, gives the line joined with spaces, so an
-    argument with a space in it splits: read flags up to ``--`` only (:func:`_options`).
+    whole, an empty one too. ``ps``, asked when neither answers, gives the line joined
+    with spaces: a :class:`_Joined`.
     """
     proc = Path(f"/proc/{pid}/cmdline")
     try:
@@ -436,7 +452,8 @@ def _process_argv(pid: int) -> list[str] | None:
     except OSError:
         raw = None
     if raw:
-        return [a.decode(errors="replace") for a in raw.split(b"\0") if a]
+        args = raw.removesuffix(b"\0").split(b"\0")
+        return [a.decode(errors="replace") for a in args]
     if sys.platform == "darwin" and (argv := _darwin_argv(pid)):
         return argv
     try:
@@ -449,7 +466,7 @@ def _process_argv(pid: int) -> list[str] | None:
         ).stdout
     except (OSError, subprocess.SubprocessError):
         return None
-    return out.split() or None
+    return _Joined(out.split()) or None
 
 
 def spawner_permission_mode(
@@ -485,7 +502,12 @@ def spawner_permission_mode(
     if pid <= 0:
         return None
     argv = (argv_of or _process_argv)(pid)
-    return _mode_in(argv) if argv else None
+    if not argv:
+        return None
+    mode = _mode_in(argv)
+    if isinstance(argv, _Joined) and mode not in KNOWN_MODES - BYPASS_MODES:
+        return ""  # the word may stand in a prompt: too little to skip permissions on
+    return mode
 
 
 def pick_model(model: str | None = None, *, config: str | Path | None = None) -> str:
@@ -577,12 +599,9 @@ def session_model(
     >>> session_model(7, home='/no/such/home', argv_of=lambda pid: ['claude', '--model', 'opus'])
     ('opus', 'flag')
     """
-    argv = _options((argv_of or _process_argv)(pid) or [])
-    for i, arg in enumerate(argv):
-        if arg == _MODEL_FLAG and i + 1 < len(argv):
-            return argv[i + 1], "flag"
-        if arg.startswith(_MODEL_FLAG + "="):
-            return arg.split("=", 1)[1], "flag"
+    for option, value in _options((argv_of or _process_argv)(pid) or []):
+        if option == _MODEL_FLAG and value:
+            return value, "flag"
     configured = _settings_model(home)
     return (configured, "settings") if configured else ("", "")
 
@@ -597,17 +616,36 @@ def _settings_model(home: str | Path | None) -> str:
     return configured if isinstance(configured, str) else ""
 
 
-def _in_its_variant(model: str, configured: str) -> str:
-    """``model``, as a reply names it, with the ``[1m]`` that no reply holds when the
-    account's own ``configured`` model is that variant of it.
+def _in_its_variant(model: str, chosen: str) -> str:
+    """``model``, as a reply names it, with the ``[1m]`` that no reply holds when what was
+    ``chosen`` for the session is that variant of it: its alias, or its id with or without
+    a date.
 
     >>> _in_its_variant('claude-opus-5-5', 'opus[1m]')
     'claude-opus-5-5[1m]'
-    >>> _in_its_variant('claude-haiku-5-5', 'opus[1m]')
-    'claude-haiku-5-5'
+    >>> _in_its_variant('claude-opus-5-5', 'claude-opus-5[1m]')
+    'claude-opus-5-5'
     """
-    plain = configured.removesuffix("[1m]")
-    return f"{model}[1m]" if plain != configured and plain and plain in model else model
+    plain = chosen.removesuffix("[1m]")
+    if plain == chosen:
+        return model
+    alias = plain.isalpha() and plain in model.split("-")[1:]
+    dated = re.fullmatch(re.escape(plain) + r"(-\d{8})?", model)
+    return f"{model}[1m]" if alias or dated else model
+
+
+def _chosen_model(
+    session_id: str, *, home: str | Path | None, lineage_path: str | Path | None
+) -> str:
+    """The model session ``session_id`` was last started with, as its newest ``spawn``
+    line that names one says; else the one its account is set to."""
+    from crowsnest.lineage import spawn_records
+
+    for rec in reversed(spawn_records(lineage_path=lineage_path)):
+        model = rec.get("model")
+        if rec.get("session_id") == session_id and model and isinstance(model, str):
+            return model
+    return _settings_model(home)
 
 
 def pick_permission_mode(
@@ -743,7 +781,8 @@ def original_record(
     request (a title, an SDK call) may use another model; with none, the newest of any
     kind. A transcript with no request at all falls back to the newest assistant message's
     ``message.model`` (no effort is recorded there, nor the 1M-context variant: it is
-    kept when the account's ``settings.json`` names that variant of the model).
+    kept when the session was started with that variant, or, where no ``spawn`` line says,
+    when the account's ``settings.json`` names it). So does one whose requests name none.
 
     A resume that recorded no model (``lineage.jsonl``'s ``spawn`` line has none: every
     revive before the model was recorded) made the session run on the resumer's default,
@@ -778,52 +817,41 @@ def original_record(
         if not isinstance(rec, dict):
             continue
         if rec.get("type") == "api-request":
-            requests.append(
-                (
-                    _when(rec.get("timestamp")),
-                    _dict(rec.get("params")),
-                    rec.get("querySource") == "repl_main_thread",
-                )
-            )
+            params = _dict(rec.get("params"))
+            if isinstance(params.get("model"), str) and params["model"]:
+                main = rec.get("querySource") == "repl_main_thread"
+                requests.append((_when(rec.get("timestamp")), params, main))
             continue
         if rec.get("type") != "assistant" or rec.get("isSidechain"):
             continue
         m = _dict(rec.get("message")).get("model")
         if isinstance(m, str) and m and not m.startswith("<"):
             replies.append((_when(rec.get("timestamp")), m))
-    ran = requests or replies
-    if not ran:
-        return none
-    first = next((r[0] for r in ran if r[0] is not None), None)
+    times = [r[0] for r in (*requests, *replies) if r[0] is not None]
     from crowsnest.lineage import unrecorded_since
 
     marks = [
         t
         for t in map(_when, unrecorded_since(session_id, lineage_path=lineage_path))
-        if t is not None and first is not None and t - first > _START_SLACK
+        if t is not None and times and t - min(times) > _START_SLACK
     ]
     if marks:
-        cut = (
-            max(marks) - _START_SLACK / 5
-        )  # a resume's first request can precede its line
-        ran = [r for r in ran if r[0] is not None and r[0] < cut]
-    if not requests:
-        if not ran:
-            return none
-        model = _in_its_variant(ran[-1][1], _settings_model(home))
-        return {"model": model, "effort": "", "source": "assistant"}
-    requests = ran
-    main = [r for r in requests if r[2]]
-    for _, params, _main in reversed(main or requests):
-        model = params.get("model")
-        effort = _dict(params.get("output_config")).get("effort")
-        if isinstance(model, str) and model and _is_1m(params) and "[1m]" not in model:
+        # a resume's first request can precede its line
+        cut = max(marks) - _START_SLACK / 5
+        requests = [r for r in requests if r[0] is not None and r[0] < cut]
+        replies = [r for r in replies if r[0] is not None and r[0] < cut]
+    if requests:
+        _, params, _ = ([r for r in requests if r[2]] or requests)[-1]
+        model = params["model"]
+        if _is_1m(params) and "[1m]" not in model:
             model += "[1m]"  # the request's model id drops the variant; its beta keeps it
-        return {
-            "model": model if isinstance(model, str) else "",
-            "effort": effort if isinstance(effort, str) else "",
-            "source": "api-request",
-        }
+        effort = _dict(params.get("output_config")).get("effort")
+        effort = effort if isinstance(effort, str) else ""
+        return {"model": model, "effort": effort, "source": "api-request"}
+    if replies:
+        chosen = _chosen_model(session_id, home=home, lineage_path=lineage_path)
+        model = _in_its_variant(replies[-1][1], chosen)
+        return {"model": model, "effort": "", "source": "assistant"}
     return none
 
 

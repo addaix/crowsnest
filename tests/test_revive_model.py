@@ -491,6 +491,10 @@ def test_a_reply_after_a_resume_that_recorded_no_model_does_not_count(tmp_path):
         ("claude-opus-5-5[1m]", "claude-opus-5-5[1m]"),
         ("opus", "claude-opus-5-5"),
         ("sonnet[1m]", "claude-opus-5-5"),
+        # another version is another model
+        ("claude-opus-5[1m]", "claude-opus-5-5"),
+        ("claude[1m]", "claude-opus-5-5"),
+        ("[1m]", "claude-opus-5-5"),
     ],
 )
 def test_a_reply_keeps_the_variant_its_account_is_set_to(tmp_path, configured, kept):
@@ -512,3 +516,48 @@ def test_a_record_of_another_shape_is_passed_over(tmp_path):
     assert original_record("s1", cwd=CWD, home=tmp_path)["model"] == "claude-opus-5-5"
     _transcript(tmp_path, "s2", {"type": "api-request", "params": "none"})
     assert original_record("s2", cwd=CWD, home=tmp_path)["model"] == ""
+
+
+@pytest.mark.parametrize(
+    "started, configured, kept",
+    [
+        ("opus[1m]", "sonnet", "claude-opus-5-5[1m]"),
+        ("opus", "opus[1m]", "claude-opus-5-5"),
+        ("", "opus[1m]", "claude-opus-5-5[1m]"),
+    ],
+)
+def test_the_variant_a_session_was_started_with_goes_before_its_accounts(
+    tmp_path, started, configured, kept
+):
+    _transcript(tmp_path, "s1", _reply("claude-opus-5-5"))
+    (tmp_path / "settings.json").write_text(json.dumps({"model": configured}))
+    ledger = tmp_path / "lineage.jsonl"
+    line = {"event": "spawn", "session_id": "s1", "at": "2026-01-01T09:00:00Z"}
+    line |= {"model": started, "effort": "", "work": {"cwd": CWD}}
+    ledger.write_text(json.dumps(line) + "\n")
+    r = original_record("s1", cwd=CWD, home=tmp_path, lineage_path=ledger)
+    assert r["model"] == kept
+
+
+def test_a_request_that_names_no_model_leaves_it_to_the_replies(tmp_path):
+    bare = {"type": "api-request", "params": "none", "querySource": "repl_main_thread"}
+    _transcript(tmp_path, "s1", _reply("claude-opus-5-5"), bare)
+    r = original_record("s1", cwd=CWD, home=tmp_path)
+    assert (r["model"], r["source"]) == ("claude-opus-5-5", "assistant")
+
+
+def test_replies_from_before_a_resume_count_when_every_request_is_from_after_it(tmp_path):
+    after = {
+        "type": "api-request",
+        "timestamp": "2026-01-03T09:00:00Z",
+        "querySource": "repl_main_thread",
+        "params": {"model": "claude-haiku-5-5"},
+    }
+    _transcript(
+        tmp_path, "s1", _reply("claude-opus-5-5", at="2026-01-01T09:00:00Z"), after
+    )
+    ledger = tmp_path / "lineage.jsonl"
+    line = {"event": "spawn", "session_id": "s1", "at": "2026-01-03T08:59:00Z"}
+    ledger.write_text(json.dumps(line) + "\n")
+    r = original_record("s1", cwd=CWD, home=tmp_path, lineage_path=ledger)
+    assert (r["model"], r["source"]) == ("claude-opus-5-5", "assistant")
