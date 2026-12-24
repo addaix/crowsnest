@@ -87,8 +87,8 @@ import math
 import os
 import re
 import shlex
-import stat
 import shutil
+import stat
 import subprocess
 import threading
 import unicodedata
