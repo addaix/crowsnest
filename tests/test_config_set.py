@@ -212,6 +212,7 @@ def test_only_the_safe_keys_go_without_a_person(cfg, capsys):
         ("guard.resources", "true"),
         ("guard.propose_every_hours", "0"),
         ("guard.bin_keep_days", "0"),
+        ("guard.bin_stale_hours", "0"),
         # what a copy writes into, retention, the close proposal, unbounded budgets (#581 review 3)
         ("guard.recent_days", "1"),
         ("guard.propose_idle_days", "0"),

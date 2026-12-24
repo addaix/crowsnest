@@ -53,8 +53,8 @@ REMEDIES = {
         "convenient."
     ),
     "disk": (
-        "See the guard's page for the disk's largest folders, and empty the agents' bin "
-        "(`agent-trash empty --older-than 7 --yes`) if it is large."
+        "See the guard's page for the disk's largest folders. The agents' bin clears itself, "
+        "sooner while the disk is short."
     ),
 }
 
