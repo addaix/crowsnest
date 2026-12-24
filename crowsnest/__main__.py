@@ -3710,7 +3710,7 @@ def after_comment(*, tell: bool = False, json: bool = False) -> str:
     return "\n".join(lines) or "no live session's ledger names an issue it waits on."
 
 
-def archivable(*evidence: str, json: bool = False):
+def archivable(*evidence: str, recorded: str = "", json: bool = False):
     """Say that this session can be archived: run it from inside the session (#303).
 
     Say it when every PR you opened is merged or held with a `Held:` line, nothing of
@@ -3721,8 +3721,13 @@ def archivable(*evidence: str, json: bool = False):
     your own keeps you, whatever you said. Being prompted again, or rewriting the state,
     withdraws the claim, and so does any input after it: another session's message, a
     queued prompt, a background job's notice.
+
+    EVIDENCE that says something is open, held or owed is refused. When what remains is
+    not yours to finish and already stands in an issue, or in a PR with its `Held:` line,
+    name it with `--recorded "owner/repo#N, <URL>"` and let EVIDENCE say what you did:
+    `crowsnest archivable "PR #12 merged, CI green" --recorded owner/repo#14`.
     """
-    doc = tools.archivable(" ".join(evidence))
+    doc = tools.archivable(" ".join(evidence), recorded=recorded)
     if json:
         return _json.dumps(doc, indent=2)
     released = "".join(
@@ -3730,7 +3735,14 @@ def archivable(*evidence: str, json: bool = False):
         + (f" (failed: {d['error']})" if d.get("error") else "")
         for d in doc.get("released") or ()
     )
-    return f"{doc['name']}: state: {doc['state']} (claim recorded {doc['at']})" + released
+    asks = (
+        f"\n  but your ledger still asks the person, which keeps you: {doc['asks']}"
+        "\n  once each is in an issue, write `open questions: none` and run this again"
+        if doc.get("asks")
+        else ""
+    )
+    said = f"{doc['name']}: state: {doc['state']} (claim recorded {doc['at']})"
+    return said + asks + released
 
 
 def _one(given: tuple, verb: str) -> str:
