@@ -4868,7 +4868,7 @@ def archivable(
     from crowsnest import claims
     from crowsnest.ledger import ledger_path, read_ledger, update_ledger
     from crowsnest.lineage import current_session
-    from crowsnest.triage import _state_and_obstacle, from_ledger
+    from crowsnest.triage import _state_and_obstacle, ledger_asks
 
     me = dict(current_session() if session is None else session)
     if not me.get("session_id"):
@@ -4889,9 +4889,8 @@ def archivable(
     update_ledger(label, ledger_dir=folder, state=state, restamp=True)
     path = ledger_path(label, ledger_dir=folder).resolve()
     doc = claims.record({**me, "name": label}, ledger=path, state=state, store=store)
-    verdict = from_ledger(me, read_ledger(label, ledger_dir=folder))
-    if verdict is not None and verdict.group == "needs_you":
-        doc = {**doc, "asks": verdict.reason}
+    if asks := ledger_asks(read_ledger(label, ledger_dir=folder)):
+        doc = {**doc, "asks": asks}
     # A finished session lets go of the issues it claimed (ADR 0002). Best effort and
     # bounded: the ledger and the archivable record above are already written.
     from crowsnest import ghclaims

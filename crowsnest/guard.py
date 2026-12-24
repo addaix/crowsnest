@@ -1296,7 +1296,26 @@ def _not_done(
         return "its ledger's all-clear is older than its last prompt"
     if not_before and said < not_before:
         return "its ledger's all-clear is older than the command it is running"
-    return None
+    return _last_message_asks(session)
+
+
+def _last_message_asks(session: LiveSession) -> str | None:
+    """What the session's last message asks its owner, or ``None``.
+
+    A session says it is done and then ends its turn, so an ask there is newer than its
+    all-clear. An ask that was answered, or that only names what ``--recorded`` gave,
+    still counts: a session kept for nothing costs little. Only the last message is read:
+    a later one that asks nothing hides the ask before it.
+    """
+    from crowsnest.activity import read_activity
+    from crowsnest.triage import _one_line, asks_in
+
+    asks = asks_in(
+        read_activity(
+            session.transcript, session_id=session.session_id, cache=_tail_cache()
+        ).last_assistant_text
+    )
+    return f"its last message asks the owner: {_one_line(asks[0])}" if asks else None
 
 
 #: The triage source of a verdict read off the ledger's ``state`` field: the only one
@@ -3165,10 +3184,13 @@ def check_claimed(session: LiveSession, ctx: ReapContext) -> str | None:
     takes a finished one's name inherits nothing. It is withdrawn when the session is
     given input after it (:func:`_since_claim`), when its ledger -- the one named after
     its current label -- no longer reads what it claimed, or when a background job it
-    started has not reported. A last prompt out of view keeps it.
+    started has not reported. A last prompt out of view keeps it. So does an ask: a
+    session that said it is done and still asks its owner something, in its ledger or in
+    its last message, waits for the answer.
     """
     from crowsnest.activity import read_activity
     from crowsnest.ledger import ledger_path, read_ledger
+    from crowsnest.triage import ledger_asks
 
     claim = _claims(ctx).get(session.session_id)
     if not claim:
@@ -3178,7 +3200,8 @@ def check_claimed(session: LiveSession, ctx: ReapContext) -> str | None:
         session.label, ledger_dir=ledger.parent
     ):
         return "its claim names a ledger that is not its current one"
-    state = read_ledger(session.label, ledger_dir=ledger.parent)["fields"]["state"]
+    page = read_ledger(session.label, ledger_dir=ledger.parent)
+    state = page["fields"]["state"]
     if state.strip() != str(claim.get("state") or "").strip():
         return "its ledger's state has changed since it said it can be archived"
     said = _epoch(str(claim.get("at") or ""))
@@ -3191,6 +3214,10 @@ def check_claimed(session: LiveSession, ctx: ReapContext) -> str | None:
         return "its last prompt is out of view, so its claim may predate it"
     if not said or said < asked:
         return "it was prompted after it said it can be archived"
+    if asked_for := ledger_asks(page):
+        return f"its ledger asks the owner: {asked_for}"
+    if asks := _last_message_asks(session):
+        return asks
     store = ctx.derived
     if store is None:
         return _since_claim(
@@ -3754,7 +3781,9 @@ def finished(
     * **for review** when its ledger says nothing (``unclassified``) or its all-clear is
       stale. Its last words come with it, for a person to read and decide: triage never
       guesses, so a quiet ledger is never taken for a finished one;
-    * **kept** when its ledger says anything else (it needs the person, or is working).
+    * **kept** when its ledger says anything else (it needs the person, or is working),
+      or its last message asks the person something (listed under ``asking``, to be
+      answered, and never proposed for closing).
 
     **Archivable** (#303) are the sessions that said they can be archived
     (``crowsnest archivable``, :mod:`crowsnest.claims`) and that ``claimed_checks``
@@ -3803,7 +3832,7 @@ def finished(
         timeout=timeout,
         progress=progress,
     )
-    done, review, archived = [], [], []
+    done, review, asking, archived = [], [], [], []
     for row in rows:
         s = by_pid[row["session"]["pid"]]
         group = row["ledger"] = _ledger_group(s.session_id, ctx)
@@ -3817,6 +3846,14 @@ def finished(
         row["close"] = False
         if group not in ("safe_to_close", "unclassified"):
             row["keep_because"] = [f"its ledger says {group}"]
+            continue
+        try:
+            asks = _last_message_asks(s)
+        except Exception as exc:  # noqa: BLE001 -- doubt keeps it
+            asks = f"its last message could not be read: {exc}"
+        if asks:  # not for review either: an old review session is proposed for closing
+            row["keep_because"] = [asks]
+            asking.append(row)
             continue
         try:
             stale = _not_done(s, ctx) if group == "safe_to_close" else None
@@ -3847,6 +3884,7 @@ def finished(
         "archivable": archive_ids,
         "finished": [r["session"]["session_id"] for r in done],
         "review": [r["session"]["session_id"] for r in review],
+        "asking": [r["session"]["session_id"] for r in asking],
         "command": (
             f"crowsnest close {scope} -- " + " ".join(map(shlex.quote, ids))
             if ids

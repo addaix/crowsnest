@@ -4085,6 +4085,10 @@ def _finished_page(result: dict) -> str:
             out.append(line(sid))
             words = rows[sid].get("last_words") or "(no reply in view)"
             out.append(f"      {words}")
+    if result.get("asking"):
+        out += ["", "Asks you (kept until you answer):"]
+        for sid in result["asking"]:
+            out += [line(sid), f"      {rows[sid]['keep_because'][0]}"]
     out += _closeout_lines(rows, [*archivable, *finished, *result["review"]])
     if result.get("archive_command"):
         out += ["", f"To close the archivable ones: {result['archive_command']}"]
