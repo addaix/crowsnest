@@ -118,7 +118,9 @@ def test_a_page_not_read_once_keeps_the_sessions_it_names(tmp_path, monkeypatch,
 
 def test_an_earlier_page_with_a_byte_that_is_no_text_stops_no_record(tmp_path):
     (tmp_path / "old.md").write_bytes(
-        b"# old\n\nsessions:\n- aaaa-1@main as old\nrenamed to: new\nnext: caf\xe9\n"
+        "# old\n\nsessions:\n- aaaa-1@main as old · first seen 2026-01-01T00:00Z\n"
+        "renamed to: new\nnext: caf".encode()
+        + b"\xe9\n"
     )
     record_session("new", "aaaa-1", home="main", ledger_dir=tmp_path)
     fields = read_ledger("new", ledger_dir=tmp_path)["fields"]
