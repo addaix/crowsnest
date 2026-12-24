@@ -4727,12 +4727,16 @@ def _route(
                     extra={"intent": intent},
                 )
             except switchboard.Refused as exc:
-                # Another machine's words are not published (they may name its address).
+                # The refusal's own words are not published: they name the session by its
+                # label, or another machine's address. They stay in this machine's log.
+                from crowsnest.hook import log_failure
+
+                log_failure(f"courier: intent {intent}: {target.label}: {exc}")
                 far_failed = far_failed or _is_far(target, far)
                 missed.append(
                     f"{who}, on another machine, did not take it"
                     if _is_far(target, far)
-                    else f"{who}'s inbox did not take it: {exc}"
+                    else f"{who}'s inbox did not take it"
                 )
                 return None
             out = handed(
@@ -4747,8 +4751,14 @@ def _route(
             try:
                 target = find(who)
             except KeyError as exc:  # gone, or a name that matches several
-                missed.append(_one_line(str(exc.args[0] if exc.args else exc)))
-                lasting += is_ambiguous(exc)
+                # not the resolver's words: they offer the names of other sessions
+                several = is_ambiguous(exc)
+                missed.append(
+                    f"'{who}' is ambiguous: more than one live session has that name"
+                    if several
+                    else f"no live session matches '{who}'"
+                )
+                lasting += several
                 continue
             except Exception as exc:  # noqa: BLE001 -- the roster could not be read
                 missed.append(f"the roster could not be read for {who}")
