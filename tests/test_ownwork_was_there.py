@@ -6,6 +6,7 @@ import time
 
 import pytest
 from test_ownwork_inspected import (  # noqa: F401 -- fixtures
+    _git,
     _found,
     _tool,
     _work,
@@ -66,6 +67,24 @@ def test_a_folder_it_changed_deep_inside_keeps_it(repo, tmp_path, began, act):  
     act(repo / "examples" / "demo")
     work = _work(tmp_path, _bash(f"cp x {repo}/examples/demo/"), cwd=repo)
     assert _found(work, repo, since=began)
+
+
+def test_a_folder_moved_in_and_partly_committed_keeps_it(repo, tmp_path, monkeypatch):  # noqa: F811
+    """A move sets the folder's own ctime, never that of the files it takes along."""
+    monkeypatch.setattr(ownwork, "BEFORE_SLACK_S", 0.0)
+    draft = tmp_path / "draft" / "pkg"
+    draft.mkdir(parents=True)
+    (draft / "a.py").write_text("a")
+    (draft / "b.py").write_text("b")
+    time.sleep(0.05)
+    began = time.time()
+    time.sleep(0.05)
+    os.replace(draft, repo / "pkg")
+    _git("add", "pkg/a.py", cwd=repo)
+    _git("commit", "-qm", "half of it", cwd=repo)
+    _git("push", "-q", "origin", "main", cwd=repo)
+    work = _work(tmp_path, _bash(f"mv {draft} {repo}/pkg"), cwd=repo)
+    assert "b.py" in _found(work, repo, since=began)[0]
 
 
 def test_an_old_link_is_judged_as_the_link_not_where_it_leads(

@@ -2129,7 +2129,11 @@ def plan(
     late = [i for i, why in enumerate(found) if why and why[0].startswith(TIMED_OUT)]
     late = late[:PLAN_WORKERS] if again_timeout else []
     if late:
-        # What the first try asked of git and GitHub is in ``ctx.memo``.
+        from crowsnest import ownwork
+
+        # What the first try asked of git and GitHub is in ``ctx.memo``; a scan that ran
+        # out of time is asked again.
+        ownwork.forget_timeouts(ctx.memo)
         second = _reasons_each(
             [sessions[i] for i in late],
             ctx,
@@ -2861,7 +2865,9 @@ def reap(
     it is recorded with each close.
 
     ``again_timeout`` is :func:`plan`'s: ``crowsnest reap`` passes
-    :data:`NAMED_TIMEOUT_S`; the guard's tick, which has alerts to send, does not.
+    :data:`NAMED_TIMEOUT_S`, but not in a run that memory running short started
+    (nothing closes before the second try is done), and the guard's tick, which has
+    alerts to send, does not.
 
     ``closer`` is the seam that ends a session (:func:`sigterm_closer` by default). Every
     close appends ``{name, session_id, cwd, resume, result}`` to

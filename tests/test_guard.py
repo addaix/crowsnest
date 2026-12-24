@@ -710,6 +710,24 @@ def test_a_session_that_ran_out_of_time_is_checked_once_more_when_asked():
     assert tries == {1: 1, 2: 2, 3: 2, 4: 1}  # only the late ones, and only once more
 
 
+def test_a_second_try_asks_git_again_for_what_ran_out_of_time():
+    from crowsnest import ownwork
+
+    memo = {"slow": ownwork._TimedOut(20.0, "git status"), "known": "clean"}
+    ownwork.forget_timeouts(memo)
+    assert memo == {"known": "clean"}
+
+
+@pytest.mark.parametrize(
+    "why, patient", [("nightly", True), ("", True), ("memory", False)]
+)
+def test_a_reap_for_memory_does_not_wait_for_a_second_try(monkeypatch, why, patient):
+    asked = {}
+    monkeypatch.setattr(guard, "reap", lambda **kw: asked.update(kw) or {"plan": []})
+    tools.reap(why=why)
+    assert bool(asked["again_timeout"]) is patient
+
+
 def test_a_timed_out_session_says_where_its_checks_were():
     """#558: "checks timed out" named nothing, so the slow checkout could not be found."""
     import threading

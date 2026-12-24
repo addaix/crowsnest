@@ -2474,18 +2474,31 @@ def _newest_change(path: str) -> float:
     return newest
 
 
-def _was_there(run, at: str, code: str, since: float) -> bool:
+def _was_there(run, at: str, code: str, since: float, *, root: str) -> bool:
     """Was the untracked path ``at`` there, just as it is, before the session began
     (``since``)? Then nothing in it is the session's, whatever its commands name: a line
     that makes a folder and lists another one names both, and a folder of old build
     output in a shared checkout kept every session that had listed it. Only for ``??``:
     a tracked file's change is also a change of what HEAD and the index hold. A path that
-    cannot be read, or holds too much to look through, was not (doubt keeps)."""
+    cannot be read, or holds too much to look through, was not (doubt keeps).
+
+    A folder moved into the checkout takes its files along with their old ctimes, and
+    once some of it is committed git lists the rest file by file: so the folders between
+    ``root`` and ``at`` must be as old too. A file the session only made untracked again
+    (``git reset`` over a commit from before it) is let go: its content is not its own."""
     if code != "??" or os.name == "nt":  # Windows: st_ctime is the time of creation
         return False
     key = ("newest-change", at)  # once per run: every session that named it asks
     if key not in run.memo:
-        run.memo[key] = _newest_change(at)
+        newest = _newest_change(at)
+        above = os.path.dirname(os.path.normpath(at))
+        while newest < math.inf and above != root and _under(above, root):
+            try:
+                newest = max(newest, os.lstat(above).st_ctime)
+            except OSError:
+                newest = math.inf
+            above = os.path.dirname(above)
+        run.memo[key] = newest
     return run.memo[key] < since - BEFORE_SLACK_S
 
 
@@ -2642,6 +2655,13 @@ class _TimedOut:
 
     after: float
     what: Any
+
+
+def forget_timeouts(memo: MutableMapping) -> None:
+    """Drop the scans that ran out of time from a run's ``memo``, so that a second try
+    with a longer limit asks git again."""
+    for key in [k for k, v in list(memo.items()) if isinstance(v, _TimedOut)]:
+        memo.pop(key, None)
 
 
 @dataclass
@@ -3033,7 +3053,7 @@ def own_unlanded(
                         came=not _CAME.isdisjoint(code),
                     )
                     and _its_dirt(run, work, p, code, wt)
-                    and not _was_there(run, at, code, since)
+                    and not _was_there(run, at, code, since, root=wt)
                 ]
                 if mine:
                     reasons.append(f"its own uncommitted change in {wt}: {mine[0]}")

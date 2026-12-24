@@ -4589,7 +4589,8 @@ def reap(
         config=config,
         why=why,
         peek=peek,
-        again_timeout=guard.NAMED_TIMEOUT_S,
+        # memory is short now: close what is known to be finished, without a second try
+        again_timeout=None if why == "memory" else guard.NAMED_TIMEOUT_S,
     )
     return {**out, "scope": scope, **({"managers": acting} if acting else {})}
 
