@@ -462,7 +462,10 @@ already woke for is not woken again. One that does not read as a cursor is a fre
 start. <code class="docutils literal notranslate"><span class="pre">tick_ends</span></code> yields a <code class="xref py py-class docutils literal notranslate"><span class="pre">TickEnd</span></code> after each tick’s events.</p>
 <p>An ask a session only repeats, told nothing in between, is told once
 (<a class="reference internal" href="crowsnest.repeats.html#crowsnest.repeats.ToldAsks" title="crowsnest.repeats.ToldAsks"><code class="xref py py-class docutils literal notranslate"><span class="pre">crowsnest.repeats.ToldAsks</span></code></a>, #810). <code class="docutils literal notranslate"><span class="pre">shows</span></code> says whether the caller shows an
-event: an ask its filters drop was not told, so it holds none back.</p>
+event: an ask its filters drop was not told, so it holds none back. The next tick that
+has an event to show, whatever it is, ends with one of kind <code class="xref py py-data docutils literal notranslate"><span class="pre">HELD_KIND</span></code> that
+says how many repeats were held back and of which sessions; without any, it comes by
+itself once such an ask stood for <a class="reference internal" href="crowsnest.repeats.html#crowsnest.repeats.REPEAT_WINDOW_S" title="crowsnest.repeats.REPEAT_WINDOW_S"><code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.repeats.REPEAT_WINDOW_S</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Iterator</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>]</span></p>
@@ -677,7 +680,7 @@ finished – is left for the next read, except in a retired file, which no one w
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=28c2ef88"></script>
+      <script src="../_static/documentation_options.js?v=8cba6b91"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

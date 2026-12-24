@@ -170,7 +170,10 @@ start. `tick_ends` yields a `TickEnd` after each tick’s events.
 
 An ask a session only repeats, told nothing in between, is told once
 ([`crowsnest.repeats.ToldAsks`](crowsnest.repeats.html.md#crowsnest.repeats.ToldAsks), #810). `shows` says whether the caller shows an
-event: an ask its filters drop was not told, so it holds none back.
+event: an ask its filters drop was not told, so it holds none back. The next tick that
+has an event to show, whatever it is, ends with one of kind `HELD_KIND` that
+says how many repeats were held back and of which sessions; without any, it comes by
+itself once such an ask stood for [`crowsnest.repeats.REPEAT_WINDOW_S`](crowsnest.repeats.html.md#crowsnest.repeats.REPEAT_WINDOW_S).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]

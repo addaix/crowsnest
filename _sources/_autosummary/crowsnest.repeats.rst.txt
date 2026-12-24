@@ -8,6 +8,7 @@ crowsnest.repeats
 
    .. autosummary::
    
+      COSTS
       REPEAT_WINDOW_S
       SHOWN_LIMIT
    

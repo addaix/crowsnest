@@ -4,59 +4,66 @@ An ask said again, with nothing said to the session in between, is not news (#81
 
 A session that waits on its person often ends every later turn with the same request, and
 each of those turns ends because a background task reported, not because anyone answered.
-The watch tells such an ask once.
+The watch tells such an ask once, and says with its next line, or by itself after
+[`REPEAT_WINDOW_S`](#crowsnest.repeats.REPEAT_WINDOW_S), how many repeats it held back and of which sessions.
 
-Only one message can be a repeat, or be what another repeats: one that is nothing but the
-sentence saying what the one thing is, and naming it by a link or an issue’s address:
+Only one sentence can be a repeat, or be what another repeats, whatever report stands
+around it: the one that says what the *only* thing is, and names it by a link or an
+issue’s address:
 
 ```default
 The only thing waiting on you is the yes for acme/app#12.
 ```
 
-It is held back when the last ask told of that session was the same sentence and every
-turn since ended with it. A message with a report above the sentence is told every time,
-since the report may ask or change something too and its line may be cut before the
-sentence, and so is any other wording: whether two free texts ask the same thing is a
-guess, and a wrong guess hides a question from the person.
+**What decides**, all of it needed: the sentence is word for word the last one told of
+that session ([`ask_key()`](#crowsnest.repeats.ask_key): “still” and the opening’s own variants aside, so a link, a
+number, a command or a file it did not name makes it new); the session was told nothing
+in between ([`last_told()`](#crowsnest.repeats.last_told)); every turn since ended with it; and the text around it
+asks nothing (`_MAY_ASK`) and says nothing of the thing the sentence names.
+Whatever is not known (no key, a line written by an older hook) counts as new.
 
-Two facts decide, written on the ask’s own line of the event log by the `Stop` hook,
-which holds the whole message and the transcript: `ask_key` ([`ask_key()`](#crowsnest.repeats.ask_key)) and
-`last_told`, the last thing the session was told before it said this
-([`last_told()`](#crowsnest.repeats.last_told)). [`ToldAsks`](#crowsnest.repeats.ToldAsks) is the watch’s side. The two errors do not cost the
-same: a repeat let through costs the watcher one turn, an ask held back is one the person
-may not hear of. So whatever is not known (no key, a line written by an older hook) counts
-as new.
+**What an error costs** is [`COSTS`](#crowsnest.repeats.COSTS), and it sets how alike two sentences must be:
+word for word.
 
 ```pycon
 >>> told = "The only thing waiting on you is the yes for acme/app#12."
 >>> again = "The only thing waiting on you is still the yes for acme/app#12."
->>> ask_key(told) == ask_key(again) != ask_key(again.replace("#12", "#13"))
+>>> ask_key(told) == ask_key("Merged two.\n\n" + again) != ask_key(again.replace("#12", "#13"))
 True
->>> ask_key("Merged two. " + told)
+>>> ask_key("Which port?\n\n" + told)
 ''
 ```
 
 ### Module Attributes
 
-| [`REPEAT_WINDOW_S`](#crowsnest.repeats.REPEAT_WINDOW_S)   | How long an ask that was told stays told.   |
-|--------------------------------------------------------------------|---------------------------------------------|
-| [`SHOWN_LIMIT`](#crowsnest.repeats.SHOWN_LIMIT)       | what was cut off was not told.              |
+| [`COSTS`](#crowsnest.repeats.COSTS)           | What each error costs, in lines a watcher reads for nothing.   |
+|------------------------------------------------------------------|----------------------------------------------------------------|
+| [`REPEAT_WINDOW_S`](#crowsnest.repeats.REPEAT_WINDOW_S) | How long an ask that was told stays told.                      |
+| [`SHOWN_LIMIT`](#crowsnest.repeats.SHOWN_LIMIT)     | what was cut off was not told.                                 |
 
 ### Functions
 
-| [`ask_key`](#crowsnest.repeats.ask_key)(said)                     | What the final message `said` asks, as a hash of all that follows "The only thing waiting on you is"; `""` when it does not open with that sentence, names nothing, or holds more than the line of the ask shows: another paragraph, or a text cut short.   |
-|------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`last_told`](#crowsnest.repeats.last_told)(transcript, \*, before) | The last thing the session of `transcript` was told, by its person or by another session, before it said `before` (its final message): that record's id, or its time.                                                                                       |
+| [`ask_key`](#crowsnest.repeats.ask_key)(said[, asks])             | What the final message `said` asks, as a hash of all that follows "The only thing waiting on you is" in its one ask; `""` when that ask does not open so, names nothing or is longer than the line the watch shows, or when the text around it may ask too or speaks of the thing named.   |
+|------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`last_told`](#crowsnest.repeats.last_told)(transcript, \*, before) | The last thing the session of `transcript` was told, by its person or by another session, before it said `before` (its final message): that record's id, or its time.                                                                                                                      |
 
 ### Classes
 
-| [`ToldAsks`](#crowsnest.repeats.ToldAsks)([state, window])   | The last ask a watch told of each session.   |
-|------------------------------------------------------------------------------|----------------------------------------------|
+| [`ToldAsks`](#crowsnest.repeats.ToldAsks)([state, window])   | The last ask a watch told of each session, and the repeats it held back since its last line.   |
+|------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
 
-### crowsnest.repeats.REPEAT_WINDOW_S *= 43200*
+### crowsnest.repeats.COSTS *= {'a new ask held back': 50, 'a repeat told again': 1}*
 
-How long an ask that was told stays told. Past it, one still standing is told again:
-a reminder a night later is worth a turn.
+What each error costs, in lines a watcher reads for nothing. An ask held back waits for
+the next line the watch prints, or for the window’s end, while its person hears
+nothing of it. So two sentences that are only alike are a repeat once as many judged pairs of
+that likeness hold no new ask. Over the 203 asks of three days, sentences that name
+nothing new and are less than word for word alike were 3 pairs: far too few to say.
+
+### crowsnest.repeats.REPEAT_WINDOW_S *= 21600*
+
+How long an ask that was told stays told. Past it, one said again is told again, and
+repeats held back that nothing else brought up get a line of their own.
 
 ### crowsnest.repeats.SHOWN_LIMIT *= 200*
 
@@ -66,62 +73,83 @@ off was not told.
 * **Type:**
   How much of an ask the watch’s line shows. A longer one is never a repeat
 
-### *class* crowsnest.repeats.ToldAsks(state=None, `*`, window=43200)
+### *class* crowsnest.repeats.ToldAsks(state=None, `*`, window=21600)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-The last ask a watch told of each session.
+The last ask a watch told of each session, and the repeats it held back since its
+last line.
 
-`state` is what [`as_dict()`](#crowsnest.repeats.ToldAsks.as_dict) gave, kept in the `--once` cursor; anything else
-is no memory at all.
+`state` is what [`as_dict()`](#crowsnest.repeats.ToldAsks.as_dict) gave, kept in the `--once` cursor; whatever of it
+does not read as that is no memory at all.
 
 ```pycon
 >>> told = ToldAsks()
->>> ask = {"session_id": "s1", "at": "2026-01-05T12:00:00+00:00", "ask_key": "k",
-...        "last_told": "u1"}
+>>> ask = {"session_id": "s1", "name": "docs", "at": "2026-01-05T12:00:00+00:00",
+...        "ask_key": "k", "last_told": "u1"}
 >>> told.is_repeat(ask), told.is_repeat({**ask, "at": "2026-01-05T12:30:00+00:00"})
 (False, True)
 >>> told.is_repeat({**ask, "last_told": "u2"})
 False
+>>> told.take_held(), told.take_held()
+('docs 1', '')
 ```
 
 #### as_dict(`*`, now)
 
-What is still remembered at `now` (epoch seconds), as JSON-able values.
+What still counts at `now` (epoch seconds), as JSON-able values.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-#### is_repeat(record, `*`, shown=True)
+#### is_overdue(`*`, now)
 
-Is this ask (an `ask` line of the event log) nothing but the last one told of
-its session? One that is not is remembered as told now, unless the watcher’s own
-filters keep it from being `shown`.
+Were repeats held back of an ask told longer than the window before `now`
+(epoch seconds), with no line to say so? Whatever became of the ask since.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+#### is_repeat(record, `*`, shown=True)
+
+Is this ask (an `ask` line of the event log) nothing but the last one told of
+its session? Then it is counted as held back. One that is not is remembered as
+told now, unless the watcher’s own filters keep it from being `shown`.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### take_held()
+
+How many repeats of which session were held back since this was last asked
+(“docs 3, parser 1”), the most first and as many as a line shows; `""` when none
+was.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 #### turn_ended(record)
 
-Take in a `stop` line. Its turn’s `ask` line, if there is one, has the same
-time. A turn that ended without the ask may have said it is settled, so after one
-the ask is news.
+A turn ended (a `stop` line, which precedes the turn’s own `ask` line). One
+that ends without repeating what was told closes it: the ask was answered or
+dropped, and the same words later are a new one.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.repeats.ask_key(said)
+### crowsnest.repeats.ask_key(said, asks=None)
 
 What the final message `said` asks, as a hash of all that follows “The only thing
-waiting on you is”; `""` when it does not open with that sentence, names nothing, or
-holds more than the line of the ask shows: another paragraph, or a text cut short.
+waiting on you is” in its one ask; `""` when that ask does not open so, names
+nothing or is longer than the line the watch shows, or when the text around it may ask
+too or speaks of the thing named. `asks` is [`crowsnest.triage.asks_in()`](crowsnest.triage.html.md#crowsnest.triage.asks_in) of it.
 
 ```pycon
->>> bool(ask_key("**The only thing that needs you is the yes/no in acme/app#4.**"))
+>>> bool(ask_key("CI is green.\n\n**The only thing that needs you is the yes in acme/app#4.**"))
 True
 >>> ask_key("The only thing waiting on you is the review of #4."), ask_key("CI is red.")
 ('', '')
->>> ask_key("The only thing waiting on you is acme/app#4.\n\nShould I drop the table?")
+>>> ask_key("I rebased #4.\n\nThe only thing waiting on you is acme/app#4.")
 ''
 ```
 

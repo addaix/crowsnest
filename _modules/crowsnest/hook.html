@@ -572,7 +572,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="343">        <span class="k">return</span> <span class="p">[]</span>
 </span><span data-line="344">
 </span><span data-line="345">
-</span><span data-line="346"><span class="k">def</span><span class="w"> </span><span class="nf">_ask_marks</span><span class="p">(</span><span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">activity</span><span class="p">:</span> <span class="n">Activity</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="346"><span class="k">def</span><span class="w"> </span><span class="nf">_ask_marks</span><span class="p">(</span><span class="n">payload</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">activity</span><span class="p">:</span> <span class="n">Activity</span><span class="p">,</span> <span class="n">asks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
 </span><span data-line="347"><span class="w">    </span><span class="sd">"""What tells a watcher that an ask is one it told already</span>
 </span><span data-line="348"><span class="sd">    (:mod:`crowsnest.repeats`); nothing on any failure, and then the ask is news."""</span>
 </span><span data-line="349">    <span class="n">said</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"last_assistant_message"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">activity</span><span class="o">.</span><span class="n">last_assistant_text</span>
@@ -580,7 +580,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="351">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.repeats</span><span class="w"> </span><span class="kn">import</span> <span class="n">ask_key</span><span class="p">,</span> <span class="n">last_told</span>
 </span><span data-line="352">
 </span><span data-line="353">        <span class="n">said</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">said</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="354">        <span class="n">key</span> <span class="o">=</span> <span class="n">ask_key</span><span class="p">(</span><span class="n">said</span><span class="p">)</span>
+</span><span data-line="354">        <span class="n">key</span> <span class="o">=</span> <span class="n">ask_key</span><span class="p">(</span><span class="n">said</span><span class="p">,</span> <span class="n">asks</span><span class="p">)</span>
 </span><span data-line="355">        <span class="n">transcript</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"transcript_path"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
 </span><span data-line="356">        <span class="n">told</span> <span class="o">=</span> <span class="n">last_told</span><span class="p">(</span><span class="n">transcript</span><span class="p">,</span> <span class="n">before</span><span class="o">=</span><span class="n">said</span><span class="p">)</span> <span class="k">if</span> <span class="n">key</span> <span class="k">else</span> <span class="s2">""</span>
 </span><span data-line="357">        <span class="k">if</span> <span class="ow">not</span> <span class="n">told</span><span class="p">:</span>
@@ -733,7 +733,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="502">                    <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"ask"</span><span class="p">,</span>
 </span><span data-line="503">                    <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_one_line</span><span class="p">(</span><span class="n">asks</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
 </span><span data-line="504">                    <span class="s2">"asks"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">asks</span><span class="p">),</span>
-</span><span data-line="505">                    <span class="o">**</span><span class="n">_ask_marks</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="n">activity</span><span class="p">),</span>
+</span><span data-line="505">                    <span class="o">**</span><span class="n">_ask_marks</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="n">activity</span><span class="p">,</span> <span class="n">asks</span><span class="p">),</span>
 </span><span data-line="506">                <span class="p">},</span>
 </span><span data-line="507">                <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
 </span><span data-line="508">            <span class="p">)</span>
@@ -786,7 +786,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=28c2ef88"></script>
+      <script src="../../_static/documentation_options.js?v=8cba6b91"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

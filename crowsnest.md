@@ -1,4 +1,4 @@
-> built 2026-12-24 08:36 UTC from 37c01a6 (main) · crowsnest 0.0.470. Details: build_info.json
+> built 2026-12-24 09:07 UTC from a530c71 (main) · crowsnest 0.0.471. Details: build_info.json
 
 # index.html.md
 
@@ -621,7 +621,7 @@ It listens on `127.0.0.1` only, and answers only a request that names a loopback
 "Notification": [{"hooks": [{"type": "command", "command": "crowsnest hook notification", "async": true}]}]
 ```
 
-With those two lines, a turn ending becomes a `stopped` line in `crowsnest watch` carrying the session’s last words, and a permission prompt or a question becomes a `needs-you` line carrying the message — both a poll sooner than the registry could notice, and both with the reason rather than a guess at it. A turn that ends by asking you for something (“For the user: …”, read the way a ledger’s requests are) also becomes an `ask` line, which `--kinds loud` keeps, and a wait is announced once, by whichever of `waiting` and `needs-you` comes first. `crowsnest hook` prints nothing and exits 0 whatever happens; `async` means Claude Code does not wait for it either, so watching costs the watched sessions no wall-clock. Without the hooks installed, `crowsnest watch` is exactly the registry diff it always was. `crowsnest init --hooks` writes all of this for you.
+With those two lines, a turn ending becomes a `stopped` line in `crowsnest watch` carrying the session’s last words, and a permission prompt or a question becomes a `needs-you` line carrying the message — both a poll sooner than the registry could notice, and both with the reason rather than a guess at it. A turn that ends by asking you for something (“For the user: …”, read the way a ledger’s requests are) also becomes an `ask` line, which `--kinds loud` keeps, and a wait is announced once, by whichever of `waiting` and `needs-you` comes first. An ask a session only repeats (“The only thing waiting on you is …”, word for word, with nothing said to the session in between) is told once, and again after six hours; the next line the watch shows (or six hours without one) is followed by a `held` one that says how many repeats it kept back and of which sessions. `crowsnest hook` prints nothing and exits 0 whatever happens; `async` means Claude Code does not wait for it either, so watching costs the watched sessions no wall-clock. Without the hooks installed, `crowsnest watch` is exactly the registry diff it always was. `crowsnest init --hooks` writes all of this for you.
 
 The same hook can push to your phone when a session waits for you (off by default):
 
@@ -1138,7 +1138,10 @@ start. `tick_ends` yields a `TickEnd` after each tick’s events.
 
 An ask a session only repeats, told nothing in between, is told once
 ([`crowsnest.repeats.ToldAsks`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.ToldAsks), #810). `shows` says whether the caller shows an
-event: an ask its filters drop was not told, so it holds none back.
+event: an ask its filters drop was not told, so it holds none back. The next tick that
+has an event to show, whatever it is, ends with one of kind `HELD_KIND` that
+says how many repeats were held back and of which sessions; without any, it comes by
+itself once such an ask stood for [`crowsnest.repeats.REPEAT_WINDOW_S`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.REPEAT_WINDOW_S).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -6201,7 +6204,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_a16806a3-443d-4f1e-83ec-9523efc00c3c', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2418', 'RUNNER_NAME': 'GitHub Actions 1000034575', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_a16806a3-443d-4f1e-83ec-9523efc00c3c', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1843', 'GITHUB_SHA': '37c01a68ac0388a5f716473fbe6dac81f6092eba', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_e1fb9476-4f43-499e-b471-d1d4a573b85f', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_a16806a3-443d-4f1e-83ec-9523efc00c3c', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_a16806a3-443d-4f1e-83ec-9523efc00c3c', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '1e4f330fb477492585c3314e07d5d2cc', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '51545908473', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_a16806a3-443d-4f1e-83ec-9523efc00c3c', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '4bbd1a89-180d-85bf-852d-009ec46f3d49.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_a16806a3-443d-4f1e-83ec-9523efc00c3c', 'GITHUB_WORKFLOW_SHA': '37c01a68ac0388a5f716473fbe6dac81f6092eba', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:13915', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_a16806a3-443d-4f1e-83ec-9523efc00c3c', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-24T08:36:04Z", "package": {"name": "crowsnest", "version": "0.0.470", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "37c01a68ac0388a5f716473fbe6dac81f6092eba", "short_commit": "37c01a6", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/37c01a68ac0388a5f716473fbe6dac81f6092eba", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "37c01a68ac0388a5f716473fbe6dac81f6092eba", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "51545908473", "run_url": "https://github.com/addaix/crowsnest/actions/runs/51545908473", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.32", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.470", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 37c01a68ac0388a5f716473fbe6dac81f6092eba\\\\npip install \\\\"epythet==0.2.32\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_af9c0f93-51cb-4417-b453-4641082c3577', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2421', 'RUNNER_NAME': 'GitHub Actions 1000034660', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_af9c0f93-51cb-4417-b453-4641082c3577', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '2047', 'GITHUB_SHA': 'a530c7156e4363c26c2c09e8e8dffafc9c4016b1', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_ca4cf43a-7201-40a9-8f51-3d4ebb3097d5', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_af9c0f93-51cb-4417-b453-4641082c3577', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_af9c0f93-51cb-4417-b453-4641082c3577', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '06409fc647ea4fb8b61add148c8a16e5', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '51550812174', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_af9c0f93-51cb-4417-b453-4641082c3577', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '8be2d027-ad28-8106-a67b-3998818b939e.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_af9c0f93-51cb-4417-b453-4641082c3577', 'GITHUB_WORKFLOW_SHA': 'a530c7156e4363c26c2c09e8e8dffafc9c4016b1', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:13948', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_af9c0f93-51cb-4417-b453-4641082c3577', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-24T09:07:01Z", "package": {"name": "crowsnest", "version": "0.0.471", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "a530c7156e4363c26c2c09e8e8dffafc9c4016b1", "short_commit": "a530c71", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/a530c7156e4363c26c2c09e8e8dffafc9c4016b1", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "a530c7156e4363c26c2c09e8e8dffafc9c4016b1", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "51550812174", "run_url": "https://github.com/addaix/crowsnest/actions/runs/51550812174", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.32", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.472", "relation": "behind", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout a530c7156e4363c26c2c09e8e8dffafc9c4016b1\\\\npip install \\\\"epythet==0.2.32\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": false, "notes": ["The documented version (0.0.471) is behind the latest release on PyPI (0.0.472): \`pip install crowsnest\` gives newer code than these docs describe."]}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -18131,59 +18134,66 @@ An ask said again, with nothing said to the session in between, is not news (#81
 
 A session that waits on its person often ends every later turn with the same request, and
 each of those turns ends because a background task reported, not because anyone answered.
-The watch tells such an ask once.
+The watch tells such an ask once, and says with its next line, or by itself after
+[`REPEAT_WINDOW_S`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.REPEAT_WINDOW_S), how many repeats it held back and of which sessions.
 
-Only one message can be a repeat, or be what another repeats: one that is nothing but the
-sentence saying what the one thing is, and naming it by a link or an issue’s address:
+Only one sentence can be a repeat, or be what another repeats, whatever report stands
+around it: the one that says what the *only* thing is, and names it by a link or an
+issue’s address:
 
 ```default
 The only thing waiting on you is the yes for acme/app#12.
 ```
 
-It is held back when the last ask told of that session was the same sentence and every
-turn since ended with it. A message with a report above the sentence is told every time,
-since the report may ask or change something too and its line may be cut before the
-sentence, and so is any other wording: whether two free texts ask the same thing is a
-guess, and a wrong guess hides a question from the person.
+**What decides**, all of it needed: the sentence is word for word the last one told of
+that session ([`ask_key()`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.ask_key): “still” and the opening’s own variants aside, so a link, a
+number, a command or a file it did not name makes it new); the session was told nothing
+in between ([`last_told()`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.last_told)); every turn since ended with it; and the text around it
+asks nothing (`_MAY_ASK`) and says nothing of the thing the sentence names.
+Whatever is not known (no key, a line written by an older hook) counts as new.
 
-Two facts decide, written on the ask’s own line of the event log by the `Stop` hook,
-which holds the whole message and the transcript: `ask_key` ([`ask_key()`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.ask_key)) and
-`last_told`, the last thing the session was told before it said this
-([`last_told()`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.last_told)). [`ToldAsks`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.ToldAsks) is the watch’s side. The two errors do not cost the
-same: a repeat let through costs the watcher one turn, an ask held back is one the person
-may not hear of. So whatever is not known (no key, a line written by an older hook) counts
-as new.
+**What an error costs** is [`COSTS`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.COSTS), and it sets how alike two sentences must be:
+word for word.
 
 ```pycon
 >>> told = "The only thing waiting on you is the yes for acme/app#12."
 >>> again = "The only thing waiting on you is still the yes for acme/app#12."
->>> ask_key(told) == ask_key(again) != ask_key(again.replace("#12", "#13"))
+>>> ask_key(told) == ask_key("Merged two.\n\n" + again) != ask_key(again.replace("#12", "#13"))
 True
->>> ask_key("Merged two. " + told)
+>>> ask_key("Which port?\n\n" + told)
 ''
 ```
 
 ### Module Attributes
 
-| [`REPEAT_WINDOW_S`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.REPEAT_WINDOW_S)   | How long an ask that was told stays told.   |
-|--------------------------------------------------------------------|---------------------------------------------|
-| [`SHOWN_LIMIT`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.SHOWN_LIMIT)       | what was cut off was not told.              |
+| [`COSTS`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.COSTS)           | What each error costs, in lines a watcher reads for nothing.   |
+|------------------------------------------------------------------|----------------------------------------------------------------|
+| [`REPEAT_WINDOW_S`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.REPEAT_WINDOW_S) | How long an ask that was told stays told.                      |
+| [`SHOWN_LIMIT`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.SHOWN_LIMIT)     | what was cut off was not told.                                 |
 
 ### Functions
 
-| [`ask_key`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.ask_key)(said)                     | What the final message `said` asks, as a hash of all that follows "The only thing waiting on you is"; `""` when it does not open with that sentence, names nothing, or holds more than the line of the ask shows: another paragraph, or a text cut short.   |
-|------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`last_told`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.last_told)(transcript, \*, before) | The last thing the session of `transcript` was told, by its person or by another session, before it said `before` (its final message): that record's id, or its time.                                                                                       |
+| [`ask_key`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.ask_key)(said[, asks])             | What the final message `said` asks, as a hash of all that follows "The only thing waiting on you is" in its one ask; `""` when that ask does not open so, names nothing or is longer than the line the watch shows, or when the text around it may ask too or speaks of the thing named.   |
+|------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`last_told`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.last_told)(transcript, \*, before) | The last thing the session of `transcript` was told, by its person or by another session, before it said `before` (its final message): that record's id, or its time.                                                                                                                      |
 
 ### Classes
 
-| [`ToldAsks`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.ToldAsks)([state, window])   | The last ask a watch told of each session.   |
-|------------------------------------------------------------------------------|----------------------------------------------|
+| [`ToldAsks`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.ToldAsks)([state, window])   | The last ask a watch told of each session, and the repeats it held back since its last line.   |
+|------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
 
-### crowsnest.repeats.REPEAT_WINDOW_S *= 43200*
+### crowsnest.repeats.COSTS *= {'a new ask held back': 50, 'a repeat told again': 1}*
 
-How long an ask that was told stays told. Past it, one still standing is told again:
-a reminder a night later is worth a turn.
+What each error costs, in lines a watcher reads for nothing. An ask held back waits for
+the next line the watch prints, or for the window’s end, while its person hears
+nothing of it. So two sentences that are only alike are a repeat once as many judged pairs of
+that likeness hold no new ask. Over the 203 asks of three days, sentences that name
+nothing new and are less than word for word alike were 3 pairs: far too few to say.
+
+### crowsnest.repeats.REPEAT_WINDOW_S *= 21600*
+
+How long an ask that was told stays told. Past it, one said again is told again, and
+repeats held back that nothing else brought up get a line of their own.
 
 ### crowsnest.repeats.SHOWN_LIMIT *= 200*
 
@@ -18193,62 +18203,83 @@ off was not told.
 * **Type:**
   How much of an ask the watch’s line shows. A longer one is never a repeat
 
-### *class* crowsnest.repeats.ToldAsks(state=None, `*`, window=43200)
+### *class* crowsnest.repeats.ToldAsks(state=None, `*`, window=21600)
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
-The last ask a watch told of each session.
+The last ask a watch told of each session, and the repeats it held back since its
+last line.
 
-`state` is what [`as_dict()`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.ToldAsks.as_dict) gave, kept in the `--once` cursor; anything else
-is no memory at all.
+`state` is what [`as_dict()`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.ToldAsks.as_dict) gave, kept in the `--once` cursor; whatever of it
+does not read as that is no memory at all.
 
 ```pycon
 >>> told = ToldAsks()
->>> ask = {"session_id": "s1", "at": "2026-01-05T12:00:00+00:00", "ask_key": "k",
-...        "last_told": "u1"}
+>>> ask = {"session_id": "s1", "name": "docs", "at": "2026-01-05T12:00:00+00:00",
+...        "ask_key": "k", "last_told": "u1"}
 >>> told.is_repeat(ask), told.is_repeat({**ask, "at": "2026-01-05T12:30:00+00:00"})
 (False, True)
 >>> told.is_repeat({**ask, "last_told": "u2"})
 False
+>>> told.take_held(), told.take_held()
+('docs 1', '')
 ```
 
 #### as_dict(`*`, now)
 
-What is still remembered at `now` (epoch seconds), as JSON-able values.
+What still counts at `now` (epoch seconds), as JSON-able values.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-#### is_repeat(record, `*`, shown=True)
+#### is_overdue(`*`, now)
 
-Is this ask (an `ask` line of the event log) nothing but the last one told of
-its session? One that is not is remembered as told now, unless the watcher’s own
-filters keep it from being `shown`.
+Were repeats held back of an ask told longer than the window before `now`
+(epoch seconds), with no line to say so? Whatever became of the ask since.
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+#### is_repeat(record, `*`, shown=True)
+
+Is this ask (an `ask` line of the event log) nothing but the last one told of
+its session? Then it is counted as held back. One that is not is remembered as
+told now, unless the watcher’s own filters keep it from being `shown`.
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
+#### take_held()
+
+How many repeats of which session were held back since this was last asked
+(“docs 3, parser 1”), the most first and as many as a line shows; `""` when none
+was.
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 #### turn_ended(record)
 
-Take in a `stop` line. Its turn’s `ask` line, if there is one, has the same
-time. A turn that ended without the ask may have said it is settled, so after one
-the ask is news.
+A turn ended (a `stop` line, which precedes the turn’s own `ask` line). One
+that ends without repeating what was told closes it: the ask was answered or
+dropped, and the same words later are a new one.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
-### crowsnest.repeats.ask_key(said)
+### crowsnest.repeats.ask_key(said, asks=None)
 
 What the final message `said` asks, as a hash of all that follows “The only thing
-waiting on you is”; `""` when it does not open with that sentence, names nothing, or
-holds more than the line of the ask shows: another paragraph, or a text cut short.
+waiting on you is” in its one ask; `""` when that ask does not open so, names
+nothing or is longer than the line the watch shows, or when the text around it may ask
+too or speaks of the thing named. `asks` is [`crowsnest.triage.asks_in()`](_autosummary/crowsnest.triage.html.md#crowsnest.triage.asks_in) of it.
 
 ```pycon
->>> bool(ask_key("**The only thing that needs you is the yes/no in acme/app#4.**"))
+>>> bool(ask_key("CI is green.\n\n**The only thing that needs you is the yes in acme/app#4.**"))
 True
 >>> ask_key("The only thing waiting on you is the review of #4."), ask_key("CI is red.")
 ('', '')
->>> ask_key("The only thing waiting on you is acme/app#4.\n\nShould I drop the table?")
+>>> ask_key("I rebased #4.\n\nThe only thing waiting on you is acme/app#4.")
 ''
 ```
 
@@ -23041,7 +23072,10 @@ start. `tick_ends` yields a `TickEnd` after each tick’s events.
 
 An ask a session only repeats, told nothing in between, is told once
 ([`crowsnest.repeats.ToldAsks`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.ToldAsks), #810). `shows` says whether the caller shows an
-event: an ask its filters drop was not told, so it holds none back.
+event: an ask its filters drop was not told, so it holds none back. The next tick that
+has an event to show, whatever it is, ends with one of kind `HELD_KIND` that
+says how many repeats were held back and of which sessions; without any, it comes by
+itself once such an ask stood for [`crowsnest.repeats.REPEAT_WINDOW_S`](_autosummary/crowsnest.repeats.html.md#crowsnest.repeats.REPEAT_WINDOW_S).
 
 * **Return type:**
   [`Iterator`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -23338,16 +23372,18 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-24 08:36 UTC** from commit 37c01a6 on branch main, for **crowsnest 0.0.470** (from pyproject.toml).
+This documentation was built on **2026-12-24 09:07 UTC** from commit a530c71 on branch main, for **crowsnest 0.0.471** (from pyproject.toml).
 
-#### NOTE
-Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
+#### WARNING
+The documentation and the package may be misaligned:
+
+- The documented version (0.0.471) is behind the latest release on PyPI (0.0.472): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 37c01a68ac0388a5f716473fbe6dac81f6092eba |
+| Commit              | a530c7156e4363c26c2c09e8e8dffafc9c4016b1 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -23358,9 +23394,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/crowsnest                                                              |
-| Run          | 51545908473                                                                   |
+| Run          | 51550812174                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 37c01a68ac0388a5f716473fbe6dac81f6092eba (in the history of the built commit) |
+| Event commit | a530c7156e4363c26c2c09e8e8dffafc9c4016b1 (in the history of the built commit) |
 
 ## Tools
 
@@ -23385,13 +23421,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.470, the same as the documented version.
+Latest release: 0.0.472, newer than the documented version (0.0.471).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 37c01a68ac0388a5f716473fbe6dac81f6092eba
+git checkout a530c7156e4363c26c2c09e8e8dffafc9c4016b1
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
