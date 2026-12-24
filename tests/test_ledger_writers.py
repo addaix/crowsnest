@@ -1,4 +1,5 @@
-"""Two writers of one ledger page: a session's Stop hook and its own ``crowsnest ledger``."""
+"""Several writers of one ledger page: a session's Stop hook, its ``crowsnest archivable``,
+and the session itself, which edits the file."""
 
 from __future__ import annotations
 
@@ -58,6 +59,68 @@ def test_a_session_recorded_while_the_page_is_written_is_kept(tmp_path, meanwhil
     fields = read_ledger("w", ledger_dir=tmp_path)["fields"]
     assert "aaaa-1@main" in fields["sessions"]
     assert "ship on green" in fields["decisions"]
+
+
+def test_an_edit_by_hand_while_the_page_is_written_is_kept(tmp_path, monkeypatch):
+    update_ledger("w", state="working", ledger_dir=tmp_path)
+    page, split = tmp_path / "w.md", ledger._split
+
+    def edited_meanwhile(text):
+        monkeypatch.setattr(ledger, "_split", split)
+        page.write_text(text.replace("state: working", "state: done"), encoding="utf-8")
+        return split(text)
+
+    monkeypatch.setattr(ledger, "_split", edited_meanwhile)
+    update_ledger("w", last_said="hello", ledger_dir=tmp_path)
+    fields = read_ledger("w", ledger_dir=tmp_path)["fields"]
+    assert (fields["state"], fields["last_said"]) == ("done", "hello")
+
+
+def test_a_page_that_keeps_changing_is_written_all_the_same(tmp_path, monkeypatch):
+    update_ledger("w", state="working", ledger_dir=tmp_path)
+    page, split, reads = tmp_path / "w.md", ledger._split, []
+
+    def edited_each_time(text):
+        reads.append(text)
+        page.write_text(text + f"line {len(reads)}\n", encoding="utf-8")
+        return split(text)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(ledger, "_split", edited_each_time)
+        ledger._rewrite("w", {"last_said": "hello"}, ledger_dir=tmp_path)
+    assert len(reads) == ledger._MOST_READS
+    assert read_ledger("w", ledger_dir=tmp_path)["fields"]["last_said"] == "hello"
+
+
+@pytest.mark.parametrize("failing", [1, 2, 3])
+def test_a_page_not_read_once_keeps_the_sessions_it_names(tmp_path, monkeypatch, failing):
+    record_session("w", "aaaa-1", home="main", ledger_dir=tmp_path)
+    read_text, reads = Path.read_text, []
+
+    def refuses_once(self, *args, **kwargs):
+        if self.name == "w.md":
+            reads.append(self)
+            if len(reads) == failing:
+                raise PermissionError(13, "in use", str(self))
+        return read_text(self, *args, **kwargs)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "read_text", refuses_once)
+        try:
+            record_session("w", "bbbb-2", home="main", ledger_dir=tmp_path)
+        except PermissionError:
+            pass
+    assert len(reads) >= failing
+    record_session("w", "bbbb-2", home="main", ledger_dir=tmp_path)
+    sessions = read_ledger("w", ledger_dir=tmp_path)["fields"]["sessions"]
+    assert "aaaa-1@main" in sessions and "bbbb-2@main" in sessions
+
+
+@pytest.mark.skipif(os.name == "nt", reason="a whole path is no longer than that")
+def test_a_page_with_a_name_as_long_as_a_file_may_have(tmp_path):
+    name = "n" * 235
+    update_ledger(name, state="working", ledger_dir=tmp_path)
+    assert read_ledger(name, ledger_dir=tmp_path)["fields"]["state"] == "working"
 
 
 def test_each_write_moves_its_own_text_into_place(tmp_path, monkeypatch):

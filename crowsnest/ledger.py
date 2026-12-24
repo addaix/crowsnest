@@ -63,7 +63,7 @@ import os
 import re
 import time
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -277,18 +277,29 @@ def _template(name: str) -> str:
     return f"# {name}\n\n{body}\n\n{FREE_HEADING}\n"
 
 
-def _write(path: Path, text: str) -> None:
+def _write(path: Path, text: str, *, still: Callable[[], bool] = lambda: True) -> bool:
     """Replace the file in one step, so a hook killed mid-write leaves the old one intact.
-    The new text waits in a file of its own: another writer's is never the one moved."""
+    The new text waits in a file of its own: another writer's is never the one moved.
+    ``still`` is asked last: when it says no, nothing is written and this is ``False``."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    # hidden: readers and mirrors skip it
-    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex[:12]}.tmp")
+    # hidden: readers and mirrors skip it; and no longer than a page's own name may be
+    tmp = path.with_name(f".{uuid.uuid4().hex}.tmp")
     try:
         tmp.write_text(text, encoding="utf-8")
-        os.replace(tmp, path)
-    except BaseException:
+        if written := still():
+            os.replace(tmp, path)
+    finally:
         tmp.unlink(missing_ok=True)
-        raise
+    return written
+
+
+def _text_of(path: Path) -> str | None:
+    """The page as it is on disk, ``None`` when there is none. Any other failure to read
+    it raises: what is there must not be taken for nothing."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
 
 
 # --------------------------------------------------------------------------------------
@@ -401,7 +412,9 @@ def update_ledger(
     session just vouched for them, #393).
 
     The page is read and written under a lock (:func:`crowsnest.locks.waited`), since a
-    session's Stop hook and its own ``crowsnest ledger`` write the same one.
+    session's Stop hook and its ``crowsnest archivable`` write the same one. A session
+    that edits its page itself takes no lock: a page that changed since it was read is
+    read again.
 
     Raises ``ValueError`` on a name that is not one of :data:`FIELDS` -- a typo that
     silently wrote nothing would be worse than a stack trace -- and ``OSError`` when the
@@ -423,15 +436,25 @@ def _one_writer(ledger_dir: str | Path | None):
     return waited(_dir(ledger_dir) / ".lock")
 
 
+#: How often a page that changes under a rewrite is read again before it is written anyway.
+_MOST_READS = 5
+
+
 def _rewrite(
     name: str, wanted: dict, *, ledger_dir: str | Path | None, restamp: bool = False
 ) -> None:
     """:func:`update_ledger`'s read and write, for a caller that holds the lock."""
     path = ledger_path(name, ledger_dir=ledger_dir)
-    try:
-        text = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        text = _template(name)
+    for left in reversed(range(_MOST_READS)):
+        before = _text_of(path)
+        text = _template(name) if before is None else before
+        text = _with_fields(text, dict(wanted), restamp=restamp)
+        if _write(path, text, still=lambda: not left or _text_of(path) == before):
+            return
+
+
+def _with_fields(text: str, wanted: dict, *, restamp: bool) -> str:
+    """A page's ``text`` with its ``wanted`` fields rewritten."""
     preamble, parsed, free = _split(text)
     if "state" in wanted and "state_at" not in wanted:
         # The Stop hook rewrites the file every turn, so its mtime dates nothing: the
@@ -449,7 +472,7 @@ def _rewrite(
         if key in wanted and key not in {k for k, _ in parsed}:
             lines += _render(key.replace("_", " "), wanted[key])
     lines += free
-    _write(path, "\n".join(lines).rstrip("\n") + "\n")
+    return "\n".join(lines).rstrip("\n") + "\n"
 
 
 def list_ledgers(*, ledger_dir: str | Path | None = None) -> list[dict]:
@@ -601,7 +624,10 @@ def record_session(
     home = "-".join(str(home or "").split())  # one token, or the entry would never parse
 
     def read(page: str) -> dict:
-        return read_ledger(page, ledger_dir=ledger_dir)["fields"]
+        """A page's fields; one that is there and cannot be read raises, for the entries
+        it holds are written back with the new one."""
+        text = _text_of(ledger_path(page, ledger_dir=ledger_dir)) or ""
+        return dict.fromkeys(FIELDS, "") | {k: _value_of(v) for k, v in _split(text)[1]}
 
     def is_there(sessions: str) -> bool:
         entries = session_entries(sessions)

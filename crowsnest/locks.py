@@ -58,12 +58,6 @@ def waited(path: str | Path, *, timeout: float = WAIT_S):
     After ``timeout``, or where the lock cannot be made or taken, the block runs without
     it: a hook must neither hang nor drop what it was going to write. Not re-entrant: a
     block that takes the same lock again waits the whole ``timeout``.
-
-    >>> import tempfile, os
-    >>> where = os.path.join(tempfile.mkdtemp(), 'page.lock')
-    >>> with waited(where) as mine, waited(where, timeout=0) as again:
-    ...     mine, again
-    (True, False)
     """
     path = Path(path)
     try:

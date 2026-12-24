@@ -168,7 +168,7 @@ Not seams: rendering, the status vocabulary, tail size, the ledger's field names
 - Nothing in `tools.py` prints or exits. Every function takes and returns JSON-able values.
 - `lineage.jsonl` is append-only and **never rotated** — unlike `events.jsonl`, which rotates at
   4 MiB. Provenance that can age out is not provenance. Do not "tidy" it into the event log.
-- **A ledger page has two writers**: the session's Stop hook and its own `crowsnest ledger`. Every read-then-write goes through `ledger._rewrite` under `_one_writer` (`locks.waited`, one lock per ledger folder, held for milliseconds: read other pages before taking it, and never take it twice).
+- **A ledger page has several writers**: the session's Stop hook, its `crowsnest archivable`, and the session itself, which edits the file by hand and takes no lock. Every read-then-write of the package goes through `ledger._rewrite` under `_one_writer` (`locks.waited`, one lock per ledger folder, held for milliseconds: read other pages before taking it, and never take it twice), and a page that changed since it was read is read again before it is replaced.
 - Session names are not unique (across homes, or over time — #42). Anything keyed by a session
   addresses it as `label` / `label@home` (`lineage.address`, `tools._tag`), never by bare name.
 - Tests use synthetic fixtures only (`tests/fixtures.py`); never a real transcript or registry record.
