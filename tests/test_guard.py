@@ -2624,6 +2624,16 @@ def test_rewatch_a_healthy_watch_once_is_no_news_for_the_owner(
     assert pushed == []
 
 
+def test_rewatch_a_watch_seen_a_moment_ago_is_nudged_before_the_owner_is_told(
+    tmp_path, monkeypatch
+):
+    """Off since 0, seen at 7:24, off and idle at 7:35: over the owner's 7.5 hours."""
+    home, _ = _lookout(tmp_path), _down(monkeypatch)
+    messages, pushes = _seen(tmp_path, home, lambda s, t: 444 <= t < 455)
+    assert messages[:2] == [0.0, pytest.approx(455 / 60)]
+    assert pushes and pushes[0] >= 444 / 60 + 0.5
+
+
 def test_rewatch_a_clock_set_back_is_no_run(tmp_path, monkeypatch):
     home, table = _lookout(tmp_path), _down(monkeypatch)
     assert _days(tmp_path, home, table, ran=lambda now, sent: 9e9) == ([0.0], [7.5])

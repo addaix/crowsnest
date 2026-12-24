@@ -337,7 +337,15 @@ def test_a_word_that_only_looks_unfinished_takes_nothing_back(evidence):
         "#13 soon merged after the review",
         "released after the upcoming audit",
         "released after the planned review",
+        "goal: #13 merged after #12 landed",
+        "#12 merged, then #13 merged after CI passed",
+        "#13 merged after CI has passed",
+        "#13 merged after its gate passed, assuming the others agree",
+        "unclear whether #13 merged after its gate passed",
+        "please have #13 merged after its gate passed",
         # none of it, or a part
+        "one PR merged after its gate passed",
+        "most merged after the review",
         "none merged after the review",
         "nothing landed after the audit",
         "no PR merged after the review",
@@ -351,6 +359,7 @@ def test_a_word_that_only_looks_unfinished_takes_nothing_back(evidence):
         "#12 closed after the review, work lost",
         # a part, not a kind of access
         "main-thread-only part merged",
+        "main-thread-only path works",
         "the read-only half merged",
         "docs-only part merged",
         "read only the first half",

@@ -857,7 +857,10 @@ _DONE_AFTER = re.compile(
 _PLANNED = re.compile(
     r"(?i)\b(?:be|being|gets?|getting|is|are|to|can|could|may|might|shall|should|would"
     r"|will|must|if|when|once|unless|ready|soon|plan\w*|want\w*|wish\w*|hope\w*"
-    r"|expect\w*|none|neither|nor|half|some|rest|others?|first|part)\b"
+    r"|expect\w*|none|neither|nor|half|some|rest|others?|first|part"
+    r"|then|goal|target|aim|order|sequence|queue|propos\w*|suggest\w*|recommend\w*|idea"
+    r"|like|prefers?|please|let|has|have|assuming|provided|whether|unclear|probably"
+    r"|supposed|due|eventually|most|one|two|several|zero|0|nobody|hardly)\b"
     r"|\b(?:no|nothing)[ \t]+(?:[\w#/-]+[ \t]+){0,3}?(?:merged|landed|released|published"
     r"|deployed|shipped|made)\b"
     r"|n['\u2019]t\b|\[[ \t]*\]"
