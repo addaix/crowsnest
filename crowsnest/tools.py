@@ -4766,6 +4766,7 @@ def close(
 def archivable(
     evidence: str = "",
     *,
+    recorded: str | Iterable[str] = "",
     ledger_dir: str | Path | None = None,
     store: MutableMapping[str, Any] | None = None,
     session: Mapping | None = None,
@@ -4785,25 +4786,34 @@ def archivable(
     evidence takes the claim back ("not merged yet"), which triage would read as
     unfinished.
 
+    ``recorded`` names what is still open and is not this session's to finish: the issues
+    that hold a question for the person, the PR held with its ``Held:`` line (#826). Each
+    is a whole reference, checked for its form only, and written after the evidence as
+    ``[recorded: owner/repo#N]``. The evidence itself is read as strictly as without it.
+
+    The answer has ``asks`` when the ledger, read whole, still asks the person something:
+    triage then says ``needs_you``, not done, and the closing check keeps the session.
+
     It also releases every claim on GitHub the session still holds (:func:`release`,
     ADR 0002), listed under ``released`` when there were any.
     """
     from crowsnest import claims
-    from crowsnest.ledger import ledger_path, update_ledger
+    from crowsnest.ledger import ledger_path, read_ledger, update_ledger
     from crowsnest.lineage import current_session
-    from crowsnest.triage import _state_and_obstacle
+    from crowsnest.triage import _state_and_obstacle, from_ledger
 
     me = dict(current_session() if session is None else session)
     if not me.get("session_id"):
         raise ValueError("run it from inside the session that can be archived")
     label = str(me.get("name") or me["session_id"][:8])
-    state = claims.state_for(evidence)
+    state = claims.state_for(evidence, recorded)
     found, obstacle = _state_and_obstacle(state)
     if not found or obstacle:
         why = f" (it says {obstacle!r})" if obstacle else ""
         raise ValueError(
             f"{state!r} reads as unfinished{why}; say what remains in the ledger's "
-            "state with `working — ...` instead"
+            "state with `working — ...` instead. If it only waits in an issue or a held "
+            "PR, say here what you finished and name that one with --recorded owner/repo#N"
         )
     from crowsnest.ledger import ledger_dir as dflt_ledger_dir
 
@@ -4811,6 +4821,9 @@ def archivable(
     update_ledger(label, ledger_dir=folder, state=state, restamp=True)
     path = ledger_path(label, ledger_dir=folder).resolve()
     doc = claims.record({**me, "name": label}, ledger=path, state=state, store=store)
+    verdict = from_ledger(me, read_ledger(label, ledger_dir=folder))
+    if verdict is not None and verdict.group == "needs_you":
+        doc = {**doc, "asks": verdict.reason}
     # A finished session lets go of the issues it claimed (ADR 0002). Best effort and
     # bounded: the ledger and the archivable record above are already written.
     from crowsnest import ghclaims
