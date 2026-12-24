@@ -795,3 +795,16 @@ def test_two_keepers_whose_push_fails_answer_the_alarm_once_it_goes():
     assert len(sent) > 1 and "cn-mac is down" not in sent[1:]
     assert len(sent[1:]) == len(set(sent[1:]))
     assert sum(tried) < 12  # it backs off, whichever of the two tries
+
+
+def test_an_alarm_whose_answer_never_went_is_answered_after_the_next_outage():
+    f, sent = Fake(works=False), []
+    tick = _keeper(f, sent)
+    at = _down_and_heard(tick, sent)
+    for minute in range(14):
+        tick(at + timedelta(minutes=minute), up=True, heard=False)
+    tick(at + timedelta(minutes=14))  # down once more, too short for an alarm of its own
+    for minute in range(15, 300):
+        tick(at + timedelta(minutes=minute), up=True)
+    assert sent == ["cn-mac is down", "cn-mac is running again"]
+    assert not set(keep.ALARMS) & set(f.store["cn-mac"])
