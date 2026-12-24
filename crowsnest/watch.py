@@ -1000,6 +1000,21 @@ def owned(
     return {**state, "session": session_id, **mark}
 
 
+def last_ran(session: LiveSession, *, folder: str | Path | None = None) -> float:
+    """When a ``watch --once`` of that session last ran, by the cursor it writes or touches at
+    every tick; 0 when none did. A run can start and end between two looks at the process
+    table. The process is matched too: a ``/clear`` gives the session another id."""
+    process = (session.pid, session.proc_start)
+    times = [0.0]
+    for path in Path(folder or cursor_path("any").parent).glob("*.json"):
+        said = _said(path)
+        same = (said.get("session_pid"), said.get("session_start")) == process
+        if said.get("session") == session.session_id or (same and session.proc_start):
+            with contextlib.suppress(OSError):
+                times.append(path.stat().st_mtime)
+    return max(times)
+
+
 def _said(path: Path) -> dict:
     """A cursor document as it is, whatever its age; ``{}`` when it cannot be read."""
     try:
