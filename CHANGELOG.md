@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.467] - 2026-12-24
+
+- close --finished shows what a listed session may still have to do ([#813](https://github.com/addaix/crowsnest/pull/813))
+
 ## [0.0.466] - 2026-12-24
 
 - crowsnest after-comment: a comment on the issue a session waits on wakes it ([#812](https://github.com/addaix/crowsnest/pull/812))
