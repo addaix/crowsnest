@@ -49,10 +49,11 @@ from __future__ import annotations
 import html as _html
 import re
 import unicodedata
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from functools import lru_cache
+from itertools import pairwise
 
 from openloops.dashboard import Sanitizer as _Sanitizer
 
@@ -71,6 +72,7 @@ __all__ = [
     "publishable",
     "reads_in_flight",
     "recap_lines",
+    "shown_line",
     "uncut",
 ]
 
@@ -118,6 +120,9 @@ def publishable(value, *, limit: int | None = None) -> str:
         judged = read
     return _clipped(judged[0], limit)
 
+
+#: A name the sanitiser knows written as one word only.
+_SPACED_NAME = re.compile(r"(?i)\b(api|access|auth|secret|private)[ \t]+(keys?)\b")
 
 #: Characters no one sees that Unicode does not call format characters.
 _UNSEEN = re.compile(
@@ -169,6 +174,8 @@ def _judged(value) -> tuple[str, bool]:
     space in a key, a direction mark in its label) are judged as if they were not there,
     and shown as they are when nothing is withheld."""
     seen = _without_unseen(value)
+    if isinstance(seen, str):
+        seen = _SPACED_NAME.sub(r"\1_\2", seen)
     if seen != value and (judged := _judged(seen))[1]:
         return judged
     safe = _CutSafeSanitizer()
@@ -631,6 +638,9 @@ def _notes(lines: list[str], *, ahead: int = 0) -> list[str]:
         for marks in _marks_of(given):
             found = _notes_as_written(given, ahead=ahead, marks=marks)
             notes = [x or y for x, y in zip(notes, found)]
+    said = [at for at, line in enumerate(lines) if line.strip()]
+    if len(said) == 1:  # it may be several that were squeezed into one before this
+        notes[said[0]] = notes[said[0]] or squeezed_note(lines[said[0]])
     return notes
 
 
@@ -731,7 +741,72 @@ def squeezed_note(text: str) -> str:
         for judged in (_note, _glued_words):
             if note := next(filter(None, map(judged, ways)), ""):
                 return note
+        if note := _squeezed_table(given):
+            return note
     return ""
+
+
+#: The line under a table's header, on one line with the rest of the table.
+_SQUEEZED_RULE = re.compile(r"\|?(?:\s*:?-{2,}:?\s*\|)+(?:\s*:?-{2,}:?(?=\s|$))?")
+
+
+def _squeezed_table(text: str) -> str:
+    """The note of a secret in a table that was squeezed onto one line, else ``""``: each
+    cell is read after its column's head, and after the cell before it. Where the rows
+    cannot be told apart any more (no bar at their ends), after every column's head."""
+    text = " ".join(text.split())
+    rules = list(_SQUEEZED_RULE.finditer(text)) if "|" in text and "--" in text else []
+    for at, rule in enumerate(rules):
+        above = text[rules[at - 1].end() if at else 0 : rule.start()].rstrip(" |")
+        end = rules[at + 1].start() if at + 1 < len(rules) else len(text)
+        columns = len(re.findall(r"-{2,}", rule[0]))
+        heads = [_unmarked(cell) for cell in above.split("|")][-columns:]
+        cells = [_unmarked(cell) for cell in text[rule.end() : end].split("|")]
+        by_row = len(cells) > columns and not any(cells[:: columns + 1])
+        labels = [n for n, head in enumerate(heads) if head and _is_a_label(head)]
+        under = [cells[1 + n :: columns + 1] for n in labels] if by_row else [cells]
+        # any label will do to judge a value by, so each cell is read once
+        said = [
+            f"{heads[n]}: {x}" for n in labels[:1] for one in under for x in _values(one)
+        ]
+        beside = pairwise(cells)
+        said += [f"{one}: {two}" for one, two in beside if one and any(_values([two]))]
+        if note := next(filter(None, map(_note, said)), ""):
+            return note
+    return ""
+
+
+def _values(cells: Iterable[str]) -> Iterator[str]:
+    """What of ``cells`` may be a secret's value: each cell, and each of its words."""
+    for cell in cells:
+        for said in dict.fromkeys((cell, *cell.split())):
+            if len(said) >= _SHORTEST_CUT and re.search(r"\d", said):
+                yield said
+
+
+def _is_a_label(head: str) -> bool:
+    return bool(_note(f"{head}: {_LIKE_A_SECRET}"))
+
+
+#: What the sanitiser withholds after any label of a secret.
+_LIKE_A_SECRET = "a1b2c3d4" * 3
+
+
+def shown_line(value, *, limit: int | None = None) -> str:
+    """What a session said, as it came, for a place that shows one line of at most
+    ``limit`` characters: the one entry for it. Judged while its lines are together, then
+    as the one line it becomes, then cut where no secret is cut. A caller that splits,
+    squeezes or cuts a text before it is judged can hide what makes a secret one.
+
+    >>> shown_line("merge the first one\\nthen the second", limit=20)
+    'merge the first …'
+    >>> shown_line("one\\n  two"), shown_line(None)
+    ('one two', '')
+    """
+    one = " ".join(withhold_lines("" if value is None else value).split())
+    if note := squeezed_note(one):
+        return note
+    return publishable(one if limit is None else cut_short(one, limit))
 
 
 #: How far past a clip a text is read for a secret that the clip would cut.

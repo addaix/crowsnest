@@ -307,3 +307,141 @@ def test_a_key_in_an_ask_takes_no_other_lines_issue():
     key = "-----BEGIN PRIVATE " + "KEY-----\nabc\nabd\n-----END PRIVATE " + "KEY-----"
     found = _found(_row("a", f"merge o/r#3, the {LABEL} {PASSWORD}\n{key}"))
     assert len(found["by_ref"]) == 1 and PASSWORD not in digest.render(found)
+
+
+# A text judged as it came, not after it was split, squeezed or cut ---------------------
+
+TABLE = (
+    f"The logins:\n\n| who | {LABEL[:-1]} | note |\n|---|---|---|\n"
+    f"| ana | {PASSWORD} | old |\n| bo | none | - |",
+    (PASSWORD,),
+)
+SPACED = (f"| who | API key |\n| --- | --- |\n| ana | {PASSWORD} |", (PASSWORD,))
+LOOSE = (f"who | {LABEL[:-1]}\n--- | ---\nana | {PASSWORD}\nbo | none", (PASSWORD,))
+ROWS = (f"| what | value |\n|---|---|\n| {LABEL[:-1]} | {PASSWORD} |", (PASSWORD,))
+SHAPES = pytest.mark.parametrize(
+    "text, secret",
+    [CUT, FENCED, TABLE, SPACED, LOOSE, ROWS],
+    ids=["cut", "fenced", "table", "spaced", "loose", "rows"],
+)
+
+
+@SHAPES
+def test_the_relations_page_and_the_inbox_document(text, secret):
+    from crowsnest import inboxes
+    from crowsnest.relations import relations
+    from crowsnest.relations_page import inbox_answers
+
+    row = {
+        "question": text,
+        "answer": text,
+        "a_gist": text,
+        "unread": True,
+        "session_id": "a",
+        "label": "w",
+    }
+    ours = inbox_answers([row])
+    theirs = inboxes._answer({"q": text, "a": text, "gist": text, "id": ""})
+    read = inboxes._answer(ours["rows"][0])
+    for shown in (ours["rows"][0], theirs, read):
+        assert not any(s in str(shown) for s in secret), shown
+        assert all("withheld" in shown[k] for k in ("q", "a", "gist"))
+    squeezed = " ".join(text.split())
+    for ask in (text, squeezed):
+        verdict = {"group": "needs_you", "reason": squeezed, "asks": [{"text": ask}]}
+        page = relations([{"session_id": "a", "label": "w", "verdict": verdict}])
+        assert "withheld" in str(page) and not any(s in str(page) for s in secret)
+        sent = inboxes._ask({"session_id": "a", "verdict": verdict})
+        assert not any(s in str(sent) for s in secret)
+
+
+@SHAPES
+def test_a_text_on_one_line_everywhere(text, secret):
+    one = " ".join(text.split())
+    row = {"verdict": {"asks": [{"text": one}], "reason": one}}
+    said = recap_lines({"label": "f"}, {"last_assistant_text": one}, None)
+    from crowsnest import day
+
+    for shown in (
+        publishable_line(one),
+        publishable_lines(one, 4000),
+        withhold_lines(one),
+        actions.brief_of(row),
+        said,
+        day._line(one),
+        digest.render(_found(_row("a", one))),
+    ):
+        assert "withheld" in str(shown) and not any(s in str(shown) for s in secret)
+
+
+@SHAPES
+def test_the_days_page(text, secret):
+    from crowsnest import day
+
+    shown = [day._line(item) for item in day._items(text)]
+    assert "withheld" in str(shown) and not any(s in str(shown) for s in secret)
+
+
+@SHAPES
+def test_an_ask_that_is_not_waiting_any_more(text, secret):
+    found = _found()
+    found["not_waiting"] = [{"row": _row("a", text), "why": "done", "ask": text}]
+    assert not any(s in digest.render(found) for s in secret)
+
+
+def test_the_clip_of_an_ask_that_is_not_waiting_cuts_no_secret():
+    link = "https://ana:" + PASSWORD + "@example.org/x"
+    for secret in (TOKEN, link):
+        for n in range(90, 165):
+            ask = ("word " * 40)[:n].rstrip() + " " + secret + " and then more of it"
+            found = _found()
+            found["not_waiting"] = [{"row": _row("a", ask), "why": "done", "ask": ask}]
+            shown = digest.render(found)
+            assert TOKEN[:9] not in shown and PASSWORD[:7] not in shown, n
+
+
+def test_a_tile_cuts_no_secret():
+    from crowsnest.report import _first_clause, _tile_line
+
+    for n in range(60, 145):
+        text = ("word " * 40)[:n].rstrip() + f"\n{A}\n{B} and then more of it"
+        row = {"status": "idle", "activity": {"last_assistant_text": text}}
+        assert A[:9] not in _tile_line(row, "pair")[0], n
+    assert A[:9] not in _first_clause(f"Use this one {A} 2. {B} for the upload")
+    assert A[:9] not in _first_clause(f"Use this one {A}\n; {B} for the upload")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "| file | tokens | state |\n|---|---|---|\n| docs/ops/runbook-2026.md | 1200 | ok |",
+        "| token | expires |\n|---|---|\n| the npm one | 2026-12-30 |",
+        "| step | note |\n|---|---|\n| rotate the API key | tests/test_a.py |",
+        "| API key | where |\n|---|---|\n| the old one | docs/ops/runbook-2026.md |",
+    ],
+)
+def test_a_table_about_a_token_is_shown(text):
+    one = " ".join(text.split())
+    assert squeezed_note(one) == "" and withhold_lines(text) == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "| " * 20_000,
+        "|---" * 9_000,
+        "a | --- | " * 5_000,
+        "-" * 40_000 + "|",
+        ":-" * 20_000,
+    ]
+    + [f"| {LABEL[:-1]} |" * 200 + "---|" * 200 + "| x1 " * 3_000],
+    ids=range(6),
+)
+def test_a_long_squeezed_table_is_read_in_a_moment(text):
+    import time
+
+    from crowsnest.live import _squeezed_table
+
+    began = time.monotonic()
+    _squeezed_table(text)
+    assert time.monotonic() - began < 3

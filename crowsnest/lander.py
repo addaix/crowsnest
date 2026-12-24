@@ -69,6 +69,7 @@ the settings with :func:`mergeset.command_validation`), ``depends=`` (default
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -759,13 +760,25 @@ def parse_handoff(comments: Iterable[str]) -> dict:
     return found
 
 
+def _host_mark(host: str) -> str:
+    """What a comment says of a machine: enough for the machine itself to know it is meant.
+
+    >>> _host_mark("mac") == _host_mark("mac") != _host_mark("box"), "mac" in _host_mark("mac")
+    (True, False)
+    """
+    return "h-" + hashlib.sha256(host.encode()).hexdigest()[:12]
+
+
 def handoff_comment(*, session: Mapping, host: str, at: str) -> str:
     """The comment a hand-off leaves: one line for people, one marker for the lander."""
-    name = str(session.get("name") or "") or "a person"
+    sid = str(session.get("session_id") or "")
+    # the comment may be public: a name Claude Code made is a title of the conversation
+    name = str(session.get("public_name") or "") or sid[:8]
     mark = (
-        f"{HANDOFF_MARK} session={session.get('session_id') or '-'} "
-        f"name={str(session.get('name') or '-').replace(' ', '_')} host={host} at={at} -->"
+        f"{HANDOFF_MARK} session={sid or '-'} "
+        f"name={name.replace(' ', '_') or '-'} host={_host_mark(host)} at={at} -->"
     )
+    name = name or "a person"
     return (
         f"**{SENDER}**: handed off by {name}. The lander validates it with the other "
         "ready changes and replies here: **Landed**, or **Sent back** with the reason.\n\n"
@@ -2072,9 +2085,11 @@ _LOCAL_PATH = re.compile(
     r"|(?:(?<=[\s'\"`(\[]-[A-Za-z])|(?<=^-[A-Za-z])|(?<=-isystem))(?=/[^-]))"
     r"(?:…|~|[A-Za-z]:|\\)?/"
     r"|(?<![\w/.])(?:\.\./)+|(?<!\w)(?:[A-Za-z]:|\\)\\)"
-    r"[^\s/\\'\"`:(),]+(?:[/\\][^\s/\\'\"`:(),]+)+[/\\]?",
+    r"(?:(?<!:/)[/\\]+)?[^\s/\\'\"`:(),]+(?:[/\\]+[^\s/\\'\"`:(),]+)+[/\\]?",
     re.MULTILINE,
 )
+#: A terminal's colour or cursor code.
+_TERMINAL_CODE = re.compile(r"\x1b\[[0-9;?]{0,40}[A-Za-z]")
 
 
 def without_folders(text: str, *, home: str | Path | None = None) -> str:
@@ -2088,7 +2103,7 @@ def without_folders(text: str, *, home: str | Path | None = None) -> str:
     'src/a.ts(3,1): see https://example.com/a/b and tests/x/y.py'
     """
     home = str(home if home is not None else Path.home())
-    text = str(text)
+    text = _TERMINAL_CODE.sub("", str(text))  # a colour code hides where a path begins
     if len(home) > 1:
         text = re.sub(re.escape(home) + r"(?=[/\\])", "…", text)
 
@@ -2569,8 +2584,10 @@ def _tell_session(
         from crowsnest.registry import pid_alive
         from crowsnest.switchboard import tell
 
-        if handoff.get("host") and handoff["host"] != socket.gethostname():
-            return f"handed off on {handoff['host']}"
+        here = socket.gethostname()
+        # by its name, as an older crowsnest wrote it, or by its mark
+        if handoff.get("host") and handoff["host"] not in (here, _host_mark(here)):
+            return "handed off on another machine"
         sessions = _local_sessions(home=None, config=None, is_alive=pid_alive)
         wanted = handoff.get("session")
         if exclude:

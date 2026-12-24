@@ -543,7 +543,7 @@ def _answer(row: Mapping) -> dict:
         "rev": _field(row.get("rev"), _NAME_LIMIT),
         "q": _field(row.get("q"), QUESTION_LIMIT),
         "gist": _field(row.get("gist"), QUESTION_LIMIT),
-        "a": _text(str(row.get("a") or "")[: ANSWER_LIMIT * _RAW_FACTOR])[:ANSWER_LIMIT],
+        "a": _words(row.get("a"), ANSWER_LIMIT)[:ANSWER_LIMIT],
         "cut": bool(row.get("cut")),
         "state": state if state in _STATES else "",
         "who": _field(row.get("who"), _NAME_LIMIT),

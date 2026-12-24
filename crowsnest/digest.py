@@ -50,6 +50,9 @@ NO_ASK = re.compile(
 #: A reason longer than this many words is read as an ask, unless it is in brackets.
 REASON_WORDS = 6
 
+#: How much of an ask that is not waiting any more the digest quotes.
+NOT_WAITING_SHOWN = 160
+
 #: Words that make a reason a request: a person addressed, a need, a remainder, a
 #: question, or a verb that starts an order (``Nothing: send me the token``,
 #: ``None. Pay the invoice.``, ``none; should I squash``).
@@ -506,6 +509,8 @@ def render(
     given, each issue's card opens with what to do, the recommendation, the command and
     the browser steps it holds. ``None`` (the default) shows the asks alone.
     """
+    from crowsnest.live import shown_line
+
     lines = [f"# {title}", ""]
     n_cards = len(found["by_ref"]) + len(found["no_ref"])
     head = (
@@ -576,8 +581,9 @@ def render(
             "",
         ]
         for item in found["not_waiting"]:
-            first = (item["ask"].strip().splitlines() or [""])[0]
-            lines.append(f"- {_who(item['row'])}: {item['why']}. *{clean(first[:160])}*")
+            first = next((shown for shown, _ in _judged_lines(item["ask"])), "")
+            first = clean(shown_line(first, limit=NOT_WAITING_SHOWN))
+            lines.append(f"- {_who(item['row'])}: {item['why']}. *{first}*")
         lines += ["", "</details>", ""]
     return "\n".join(lines)
 

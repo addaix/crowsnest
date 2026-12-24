@@ -145,8 +145,10 @@ def _items(value: str) -> list[str]:
     >>> _items('1. squash?\\n2) rebase?\\nwhich key?')
     ['squash?', 'rebase?', 'which key?']
     """
+    from crowsnest.live import withhold_lines
+
     found = [""]
-    for line in (value or "").splitlines():
+    for line in withhold_lines(value or "").splitlines():  # judged before they part
         bullet = re.match(r"\s*(?:[-*]|\d+[.)])\s+", line)
         if bullet or not line[:1].isspace():
             found.append("")
@@ -444,12 +446,9 @@ def _line(text: str) -> str:
     digest's own cleaning."""
     from crowsnest.courier import printable
     from crowsnest.digest import clean
-    from crowsnest.live import squeezed_note
+    from crowsnest.live import shown_line
 
-    text = " ".join(printable(str(text)).split())
-    if note := squeezed_note(text):
-        return note
-    return clean(text if len(text) <= LINE_SHOWN else text[: LINE_SHOWN - 1] + "…")
+    return clean(shown_line(printable(str(text)), limit=LINE_SHOWN))
 
 
 def _plural(n: int, one: str) -> str:

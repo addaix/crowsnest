@@ -293,6 +293,7 @@ def current_session(
             ):
                 return {
                     "name": session.label,
+                    "public_name": session.public_label,
                     "session_id": session.session_id,
                     "pid": session.pid,
                 }

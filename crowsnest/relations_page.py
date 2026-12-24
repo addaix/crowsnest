@@ -341,6 +341,7 @@ def inbox_answers(
     The unread rows come first, the newest first; then the labelled ones.
     """
     from crowsnest import labels as _labels
+    from crowsnest.live import publishable_lines, shown_line
     from crowsnest.relations import _session_id_of, _text, _web
 
     def when(row) -> float:
@@ -377,9 +378,12 @@ def inbox_answers(
     def beginning(text) -> tuple[str, bool]:
         """Sanitised ``text`` with its line breaks, and whether it was cut to fit: at
         the end of a line or a sentence when that keeps half of it, else of a word."""
-        clean = _text(text)
+        text = str(text or "")
+        clean = publishable_lines(text, 2 * answer_limit)
         if len(clean) <= answer_limit:
-            return clean, False
+            return clean, clean.endswith("\u2026") and not text.rstrip().endswith(
+                "\u2026"
+            )
         window = clean[:answer_limit]
         stop = max(window.rfind("\n"), window.rfind(". ") + 1)
         if stop < answer_limit // 2:
@@ -399,11 +403,11 @@ def inbox_answers(
             {
                 "id": _text(row.get("item"), limit=80),
                 "rev": _text(row.get("rev"), limit=80),
-                "q": _text(
+                "q": shown_line(
                     row.get("q_gist") or row.get("question"), limit=question_limit
                 ),
                 "gist": (
-                    "" if refused else _text(row.get("a_gist"), limit=question_limit)
+                    "" if refused else shown_line(row.get("a_gist"), limit=question_limit)
                 ),
                 "a": words,
                 "cut": cut,
