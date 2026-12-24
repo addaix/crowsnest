@@ -88,6 +88,40 @@ def test_an_unfinished_state_does_not_withdraw_an_older_request():
         "all merged; deploying",
         "done — PR #12 merged, rebasing #14",
         "done — PR #12 merged; publishing.",
+        # an all-clear that is hedged is not mended by a second one, nor by a status word
+        "almost all merged; nothing else is open",
+        "if all merged, close me; nothing else is open",
+        "if CI is green, all merged",
+        "everything merged? nothing else is pending",
+        "two of three all landed; nothing else is left",
+        "done — almost all merged",
+        "done: all merged? no",
+        "done — if all merged, close me",
+        "done — two of three merged",
+        "done — 2 out of the 5 landed",
+        "when all merged, close me",
+        "assuming all merged, close me",
+        "hopefully all merged",
+        "all merged, if CI passes",
+        "goal: all merged",
+        # in conflict
+        "all merged; conflicts on #14",
+        "all merged; #14: conflicts",
+        "all merged; #14 is conflicted",
+        "all merged; the docs PR conflicts",
+        "done — resolved #14, conflicts on #15",
+        "done — not all conflicts resolved",
+        # in hand, wherever the clause names it
+        "all merged; rebasing lane B",
+        "all merged; testing whether it works",
+        "all merged; #14 rebasing",
+        "all merged; CI building",
+        "all merged - rebasing #14",
+        "all merged: rebasing #14",
+        "all merged\n- **rebasing** #14",
+        "all merged; lane B ongoing",
+        "all merged; deploy started",
+        "all merged; writing the docs",
     ],
 )
 def test_a_hedged_or_asked_all_clear_and_work_under_way_are_not_done(state):
@@ -107,7 +141,7 @@ def test_a_section_does_not_say_done_for_a_state_that_says_it_is_not(state):
     assert _verdict(state, "### 2026-01-05 lane A\nnothing outstanding\n") is None
 
 
-@pytest.mark.parametrize("state", ["", "lane A", "writing the docs"])
+@pytest.mark.parametrize("state", ["", "lane A", "notes on the parser"])
 def test_a_state_that_says_nothing_of_the_kind_leaves_the_section_read(state):
     verdict = _verdict(state, "### 2026-01-05 lane A\nnothing outstanding\n")
     assert (verdict.group, verdict.source) == ("safe_to_close", "ledger:last section")
@@ -122,6 +156,22 @@ def test_a_state_that_says_nothing_of_the_kind_leaves_the_section_read(state):
         "done — the test of the build passed, tested on staging",
         "all merged, see https://x.example/runs?id=4",
         "both lanes all merged",
+        "done — merged, no conflicts with main",
+        "done — conflicts with main resolved, #12 merged",
+        "done — resolved the conflicts with main and merged #12",
+        "all merged; #14 conflicts resolved",
+        "done — no PR in conflict",
+        "all merged; nothing underway",
+        "done — no deploy under way",
+        "done — finished deploying",
+        "done — testing #12 passed",
+        "done — migrating the store is finished",
+        "done — three of three merged",
+        "done — queue of 10 done, every PR merged",
+        "done — cap of 20 reached; every PR merged",
+        "done — #12 merged with its release run started; #13 merged",
+        "each of the three lanes all merged",
+        "checked whether it holds, all merged",
     ],
 )
 def test_words_of_finished_work_still_read_as_done(state):
@@ -137,6 +187,31 @@ def test_a_state_too_long_to_read_bears_nothing_out_and_costs_nothing():
     assert time.monotonic() - started < 2
 
 
+@pytest.mark.parametrize(
+    "line", ["state: all merged; lane B under way", "state: done; lane B running"]
+)
+def test_a_state_line_in_the_notes_is_read_as_the_field_is(line):
+    free = f"### 2026-01-05 lane A\n{line}\nnothing outstanding\n"
+    assert _verdict("", free) is None
+
+
+def test_a_hedged_state_does_not_withdraw_an_older_request():
+    free = "## For the user\npick a name\n\n### 2026-01-05 lane A\nran the tests\n"
+    fields = {
+        "state": "almost all merged; nothing else is open",
+        "open_questions": "none",
+    }
+    verdict = from_ledger({}, {"fields": fields, "free": free, "updated_at": 0})
+    assert (verdict.group, verdict.reason) == ("needs_you", "pick a name")
+
+
+def test_a_section_ends_above_the_blank_and_quote_lines_before_a_heading():
+    from crowsnest.triage import asks_in
+
+    free = "## For the user\npick a name\n>\n\n> # Notes\nran the tests\n"
+    assert asks_in(free) == ["pick a name"]
+
+
 def test_a_long_run_of_quote_marks_is_read_in_linear_time():
     import time
 
@@ -147,6 +222,8 @@ def test_a_long_run_of_quote_marks_is_read_in_linear_time():
     assert asks_in("> \n" * 20_000 + "\n**For the user:** pick a name.") == [
         "pick a name."
     ]
+    (ask,) = asks_in("**For the user:** pick a name.\n" + ">\n" * 20_000)
+    assert ask.startswith("pick a name.")
     assert time.monotonic() - started < 5
 
 

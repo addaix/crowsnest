@@ -304,18 +304,34 @@ _NOT_REALLY = re.compile(
     r")[^.!?\n]{0,40}$"
 )
 
+#: A share of a count, in figures or words: "two of three", "3 out of the 4". "Three of
+#: three" is the whole of it, and "a queue of 10" is a count.
+_COUNT = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a dozen)"
+_SHARE = (
+    rf"(?P<part>{_COUNT})[ \t]+(?:out[ \t]+)?of[ \t]+(?:the[ \t]+|its[ \t]+|my[ \t]+)?"
+    rf"(?!(?P=part)\b){_COUNT}\b"
+)
+
 #: What makes an all-clear a hope, a condition or a share when it opens the clause:
 #: "almost all merged", "if all merged, close me", "two of three all landed" (#819).
 #: Kept apart from :data:`_NOT_REALLY`, which also decides what is *not* a request.
 _HEDGED = re.compile(
-    r"(?i)\b(?:(?:almost|nearly|virtually|practically)[ \t]+(?:[\w-]+[ \t]+){0,2}"
-    r"|(?:if|unless|whether)\b[^.!?;:\n]{0,40}"
-    r"|(\d+|\w+)[ \t]+(?:out[ \t]+)?of[ \t]+(?:the[ \t]+)?(?!\1\b)"
-    r"(?:\d+|two|three|four|five|six|seven|eight|nine|ten)[ \t]+(?:[\w-]+[ \t]+){0,2})$"
+    r"(?i)(?:\b(?:almost|nearly|virtually|practically)[ \t]+(?:[\w-]+[ \t]+){0,2}"
+    r"|\b(?:if|unless|whether|when|once|as soon as|assuming|provided|hopefully|probably"
+    r"|presumably|should be|trying to)\b[^.!?;:,\n]{0,40}"
+    # "if CI is green, all merged": the condition opens the clause
+    r"|(?:^|[.!?;:])[ \t*_>-]*(?:if|unless|when|once|as soon as|assuming|provided)\b"
+    r"[^.!?;:\n]{0,40}"
+    r"|\b(?:goal|aim|plan|target|hope)[ \t]*:[ \t]*"
+    rf"|\b{_SHARE}[ \t]+(?:[\w-]+[ \t]+){{0,2}})$"
 )
 
-#: An all-clear that is asked, not told: "everything merged? no" (#819).
-_ASKED = re.compile(r"[^.!;?\n]*\?(?![\w=&/])")
+#: An all-clear that is asked ("everything merged? no") or waits for something ("all
+#: merged, if CI passes"), read right after it (#819).
+_ASKED = re.compile(
+    r"(?i)[^.!;?\n]{0,200}\?(?![\w=&/])"
+    r"|[ \t]*[,(\u2013\u2014-]?[ \t]*(?:if|once|when|unless|until|assuming|provided)\b"
+)
 
 #: Words that may follow an all-clear without qualifying it. Anything *else* that follows
 #: turns it into a claim about something narrower -- "nothing open **in the editor**",
@@ -488,6 +504,18 @@ def _just_before(text: str, pos: int) -> str:
     return before
 
 
+def _is_hedged(text: str, found: re.Match) -> bool:
+    """Is the all-clear ``found`` in ``text`` a hope, a share, a condition or a question?
+
+    >>> [_is_hedged(t, _ALL_CLEAR.search(t)) for t in ('nearly all merged', 'all merged?')]
+    [True, True]
+    >>> _is_hedged('all merged, see #12', _ALL_CLEAR.search('all merged, see #12'))
+    False
+    """
+    before = _just_before(text, found.start())
+    return bool(_HEDGED.search(before) or _ASKED.match(text, found.end()))
+
+
 def _is_a_real_all_clear(text: str) -> re.Match | None:
     """The first all-clear in ``text`` that is not negated, quoted, or partial.
 
@@ -511,7 +539,7 @@ def _is_a_real_all_clear(text: str) -> re.Match | None:
         after = text[found.end() :].split("\n", 1)[0]
         if _NOT_REALLY.search(before) or _ONLY_PARTLY.search(after):
             continue
-        if _HEDGED.search(before) or _ASKED.match(after):
+        if _is_hedged(text, found):
             continue
         # The phrase has to *end the clause*. A word continuing it makes the claim about
         # something narrower than the work: "nothing open in the editor" is about an
@@ -549,6 +577,18 @@ _BEHAVES = (
     r"|even)ing\b(?![ \t]+on[ \t]+(?:#|the\b|a\b))"
 )
 
+#: Work in hand, as the word that opens a clause: "deploying", "rebasing #14" (#819).
+_AT_WORK = (
+    r"(?:(?:re)?(?:deploy|publish|releas|bas|upload|migrat|build|test|push)|clean|writ"
+    r"|monitor|finish|resolv|land)ing\b"
+)
+#: ... unless the clause says that it is over: "testing #12 passed".
+_NOT_OVER = (
+    r"(?![ \t]+(?:(?!(?:that|if|whether|how|what|until)\b)[\w#./-]+[ \t]+){0,4}?"
+    r"(?:passed|finished|succeeded|worked"
+    r"|(?:is|are|was|were)[ \t]+(?:done|finished|fixed|green|complete|automated))\b)"
+)
+
 #: A later line or clause of the evidence that says the work goes on: "done\nworking on
 #: Y now", "done\n- now investigating Y" (#611). Only where it opens a line or clause,
 #: so "done — verified working on staging" still reads as done.
@@ -571,10 +611,14 @@ _GOES_ON = re.compile(
     r"|picking[ \t]+up|focus+ing[ \t]+on|switching[ \t]+to|on[ \t]+to|back[ \t]+to)"
     rf"(?={_TO_A_REF})"
     rf"|[,—–][ \t]*{_THEN}(?={_TO_A_REF})"
-    # a clause that is only what goes on, or what it goes on with: "all merged; deploying",
-    # "merged, rebasing #14" (#819)
-    r"|(?:^|[;.,—–])[ \t]*(?:deploy|publish|releas|rebas|upload|migrat|build|rebuild|test"
-    rf"|push)ing(?=[ \t]*(?:[.;,!)…]|$)|{_TO_A_REF})"
+    # a clause that opens with what goes on: "all merged; deploying to staging" (#819)
+    rf"|(?:^|[;.])[ \t]*(?:[-*+\u2022>][ \t]+)?[*_`]*{_AT_WORK}{_NOT_OVER}"
+    # after a comma, a dash or a colon only with what it goes on with, or nothing: "merged,
+    # rebasing #14", never "deployed — testing the parser was quick"
+    rf"|(?:[,—–:]|[ \t]-)[ \t]*{_AT_WORK}(?=[ \t]*(?:[.;!)…]|$)|[ \t]+now\b|{_TO_A_REF})"
+    rf"{_NOT_OVER}"
+    # what it is that goes on: "#14 rebasing", "CI building", "lane B testing"
+    rf"|(?:#\d+|\bci|\blane[ \t]+[\w-]+|\bprs?)[ \t]+(?:(?:is|are)[ \t]+)?{_AT_WORK}{_NOT_OVER}"
 )
 
 #: Evidence after a status token that takes the status back. A wrong ``safe_to_close``
@@ -622,10 +666,23 @@ _UNSAID = re.compile(
     r"|pull[ \t]+request)[ \t]+)?(?:[\w.-]+/[\w.-]+)?#\d|[ \t]+it\b"
     r"|[ \t]+(?:the[ \t]+)?(?:pr|pull[ \t]+request)\b)"
     # still under way, or in conflict (#819)
-    r"|under[ \t-]?way|deploying|conflicting"
-    r"|(?:has|have|got|hits?|in|is in)[ \t]+(?:(?:a|merge|new)[ \t]+){0,2}conflicts?"
-    r"|conflicts?[ \t]+with)\b"
-    r"|#\d+[ \t]+conflicts?\b"
+    r"|under[ \t-]?way|ongoing|(?<!finished )(?<!fixed )(?<!done )deploying"
+    r"|(?:deploy|rebase|migration)[ \t]+started|almost|nearly(?![ \t]+\d)"
+    r"|conflict(?:ed|ing)|(?:in|has|have|got|hits?)[ \t]+(?:(?:a|merge|new)[ \t]+){0,2}conflicts?"
+    r"|conflicts?(?=[ \t]+(?:with|on|in|remain)\b|[ \t]*(?:[.;,:!)…\n]|$)))\b"
+    rf"|\b{_SHARE}"
+)
+
+#: A conflict the evidence says is gone, or never was: "no conflicts with main", "resolved
+#: the conflicts", "#14 conflicts resolved" (#819).
+_CONFLICT_GONE = re.compile(
+    r"(?i)\b(?:no|without|zero)[ \t]+(?:(?:merge|new|more)[ \t]+)?conflicts?\b"
+    r"(?:[ \t]+(?:with|on|in)\b)?"
+    r"|\b(?:resolved|fixed|solved|settled)[ \t]+"
+    r"(?:(?:the|a|an|all|its|both|merge|#\d+)[ \t]+){0,3}conflicts?\b"
+    r"(?:[ \t]+(?:with|on|in)\b)?"
+    r"|\bconflicts?(?:[ \t]+(?:with|on|in)[ \t]+[\w./#-]+)?[ \t]+"
+    r"(?:(?:is|are|was|were|now|all|already)[ \t]+){0,3}(?:resolved|fixed|solved|gone)\b"
 )
 
 #: Work the evidence says is set aside (#781): a stash entry it names, a stash that holds
@@ -671,6 +728,7 @@ _ANSWERED = re.compile(
     r"(?i)\b(?:no|nothing|none|zero)[ \t]+(?:(?:is|are|else|further)[ \t]+)?"
     r"(?:open|pending|left|remaining|blocking|blocked|waits?|waiting|failing|red|unmerged"
     r"|unlanded|uncommitted|unpushed|draft|wip|manual|follow-?ups?|needs?|todo"
+    r"|under[ \t-]?way|ongoing|deploying|in conflict|conflict(?:ed|ing)"
     # the waits of #662 answered: "nothing stuck", "nothing scheduled", "no stash kept"
     r"|stuck|parked|deferred|shelved|postponed|scheduled|kept"
     r"|reopened(?![ \t]+(?:for|on|to)\b))\b"
@@ -707,7 +765,8 @@ _ITEM = r"(?!(?:yet|still|until|only|but|except|though)\b)[\w'#/-]+"
 _NOTHING_NOUN = (
     r"(?:(?:further|more)[ \t]+)?(?:open[ \t]+)?(?:prs?|pull[ \t]+requests?|branch(?:es)?|worktrees?|issues?"
     r"|changes?|commits?|stash(?:es)?|edits?|manual(?:[ \t-]+(?:steps?|tasks?))?"
-    r"|follow-?ups?|actions?|asks?|questions?|blockers?|tasks?|steps?|work)"
+    r"|follow-?ups?|actions?|asks?|questions?|blockers?|tasks?|steps?|work"
+    r"|deploys?|releases?|builds?)"
     r"(?:[ \t]+(?:of[ \t]+)?mine)?"
 )
 
@@ -731,7 +790,8 @@ _CLAUSE_ENDS = r"(?=[ \t]*(?:[.,;:)!—–…(]|[ \t]-[ \t]|$))"
 _ANSWERED_ALONE = re.compile(
     rf"(?im){_NEGATOR}[ \t]+{_NOTHING_LIST}[ \t]+(?:(?:is|are)[ \t]+)?"
     r"(?:left(?:[ \t]+behind)?|remain(?:s|ing)?|open|outstanding|pending|unmerged"
-    rf"|unlanded|uncommitted|unpushed|needed|required|kept|parked|reopened){_CLAUSE_ENDS}"
+    r"|unlanded|uncommitted|unpushed|needed|required|kept|parked|reopened|in conflict"
+    rf"|conflicted|conflicting|under[ \t-]?way|ongoing){_CLAUSE_ENDS}"
 )
 
 #: "Nothing owed to the owner", "no manual step for the user", "nothing needed from
@@ -879,9 +939,11 @@ def _obstacle(said: str) -> str:
     evidence = said
     for answered in (_ANSWERED_LIST, _ANSWERED_ALONE, _ANSWERED_FOR, _ANSWERED):
         evidence = answered.sub(" ", evidence)
-    evidence = _HANDED_OFF.sub(" ", evidence)
+    evidence = _CONFLICT_GONE.sub(" ", _HANDED_OFF.sub(" ", evidence))
+    hedged = (hit for hit in _ALL_CLEAR.finditer(said) if _is_hedged(said, hit))
     hit = (
-        _UNSAID.search(evidence)
+        next(hedged, None)
+        or _UNSAID.search(evidence)
         or _ONLY_PARTLY.search(evidence)
         or _SET_ASIDE.search(_STASH_GONE.sub(" ", said))
         or _BARE_NO.search(said)
@@ -977,7 +1039,7 @@ _HEADING, _RULE, _LIST_ITEM, _TABLE_ROW, _QUOTE = _OPENS_A_BLOCK
 #: code is blanked so a ``# comment`` in a fence is not one; or at two blank lines outside
 #: a fence, read where code is not, so a blanked fence is not two and the blank lines in
 #: a fence end nothing. A rule or another lead-in ends it as well (:func:`_section_ask`).
-_SECTION_HEADING_STOP = re.compile(r"\n[\s>*#_-]*#{1,6}\s")
+_HEADING_RUN = re.compile(r"\n[\s>*#_-]*")
 _SECTION_GAP_STOP = re.compile(r"\n\s*\n\s*\n")
 
 #: A request right after "no" or "without" is the absence of one: "no manual-task needed",
@@ -1131,6 +1193,19 @@ def _statement_ask(page: _Page, opened: re.Match) -> tuple[int, int]:
     return start + 1, _block_end(page, opened.start())
 
 
+def _heading_stop(text: str, start: int) -> re.Match | None:
+    """The line end before the first heading after ``start``, with the blank and quote
+    lines above it. Each run of them is read once: a heading that is not in the run from
+    its first line is not in what is left of it either.
+
+    >>> _heading_stop('ask\\n>\\n\\n## Next\\n', 0).start()
+    3
+    >>> _heading_stop('ask\\n- a list\\n#12 is a number\\n', 0)
+    """
+    runs = _HEADING_RUN.finditer(text, start)
+    return next((run for run in runs if re.search(r"#\s", run[0])), None)
+
+
 def _section_ask(page: _Page, opened: re.Match) -> tuple[int, int]:
     """A "for <person>" section's ask: what its lead-in opens, up to the next heading, rule
     or lead-in, or two blank lines.
@@ -1152,7 +1227,7 @@ def _section_ask(page: _Page, opened: re.Match) -> tuple[int, int]:
     end = len(shown)
     gaps = _SECTION_GAP_STOP.finditer(page.raw, start)
     for found in (
-        _SECTION_HEADING_STOP.search(shown, start),
+        _heading_stop(shown, start),
         next((gap for gap in gaps if not _in_fence(page, gap.start())), None),
     ):
         if found and found.start() < end:
@@ -1722,6 +1797,8 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
         # notes. Read it there only from the latest section (what is true now, as for
         # prose), only when the field itself is empty, and only by the token rule.
         lines = list(_STATE_LINE.finditer(latest))
+        if lines and _obstacle(_paragraph(lines[-1].group(1))):
+            return None
         token = lines and _stated_status(lines[-1].group(1))
         if token:
             at = len(free) - len(latest) + lines[-1].start()
