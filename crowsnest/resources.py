@@ -25,8 +25,10 @@ The reading (:func:`reading`), cheap enough for every tick (about a second)
 
 Thresholds (``[guard]``, see :class:`crowsnest.config.GuardSettings`)
     ``load_per_core_above``, ``pressure_below_percent`` (memory, the key the older pressure
-    check used), ``disk_free_below_percent`` / ``disk_free_below_gb`` (on ``free``) and
-    ``bin_above_gb``; ``0`` turns one off. A figure is pushed when it crosses, once, and
+    check used), ``disk_free_below_percent`` / ``disk_free_below_gb`` (on ``free``),
+    ``bin_stale_hours`` (the job that clears the agents' bin has not finished well for that
+    long) and ``bin_above_gb`` (the bin's size, off by default: the job sees to it);
+    ``0`` turns one off. A figure is pushed when it crosses, once, and
     again only after it has cleared and crossed anew, at most every
     ``alert_every_hours``: never one push per tick. A disk alert names its causes: the
     bin, the local snapshots, what is purgeable, and the largest folders under
@@ -37,12 +39,12 @@ What it may do on its own
     (``[guard] reap = "apply"``, at most ``max_closes``). The close pass reads git for
     every idle session (measured: six minutes of CPU for eighty-five sessions), so it runs
     at most every ``propose_every_hours``, put off while the load is over its threshold
-    (until twice that), and when memory, disk or the bin newly crosses. Everything else is one
-    **proposal**, a single command line for the person: closing the sessions the reaper
+    (until twice that), and when memory, swap or disk newly crosses. Everything else is one
+    **proposal**, a single command line for the person, closing the sessions the reaper
     may not close alone (finished ones over ``max_closes``, ones that said they can be
     archived, and ones idle for ``propose_idle_days`` whose ledger says nothing: ``crowsnest
-    close`` checks each again when it runs, and each can be resumed), and emptying what
-    has been in the bin for ``bin_keep_days``. Emptying the bin is always the person's.
+    close`` checks each again when it runs, and each can be resumed). It never proposes
+    emptying the agents' bin: ``agent-trash trim``, on a schedule, deletes what has expired.
 
 State is ``data_dir()/guard/resources.json``; ``crowsnest guard report`` renders it
 (:func:`render`). Seams: ``ps=``, ``load=``, ``memory=``, ``disk=``, ``bin_list=``,
@@ -90,7 +92,7 @@ PROPOSE_RETRY_HOURS = 1.0
 BIAS_UNKNOWN_HOURS = 1.0
 
 #: The figures, in the order a push and the page give them.
-FIGURES = ("load", "memory", "swap", "disk", "bin", "queues")
+FIGURES = ("load", "memory", "swap", "disk", "bin", "bin_errors", "queues")
 
 #: The crossed figures under which an outside memory hog is biased (#646).
 BIAS_ON = ("memory", "swap")
@@ -103,8 +105,11 @@ CLOSED_KEPT = 20
 HANDOVER_RETRY_MINUTES = 15.0
 
 #: The figures whose pushed crossing runs the close pass early: closing sessions frees
-#: memory (and, slowly, swap) and the bin's and the disk's space.
-EARLY_PASS = ("memory", "swap", "disk", "bin")
+#: memory (and, slowly, swap) and the disk's space.
+EARLY_PASS = ("memory", "swap", "disk")
+#: How long the bin's job must be seen overdue before it is said: a machine that wakes from
+#: a long sleep reads as overdue until the job's next hourly run.
+BIN_GRACE_HOURS = 2.0
 
 
 # --------------------------------------------------------------------------------------
@@ -596,6 +601,54 @@ def dflt_bin_list() -> list[dict] | None:
     return got if isinstance(got, list) else None
 
 
+def dflt_bin_cleared() -> dict | None:
+    """What the bin's own job (``agent-trash trim``) says of its runs (:func:`bin_cleared`);
+    ``None`` where it has never run, or there is no bin tool."""
+    exe = shutil.which("agent-trash")
+    if not exe:
+        return None
+    try:
+        done = subprocess.run(
+            [exe, "where"],
+            capture_output=True,
+            text=True,
+            timeout=READ_TIMEOUT_S,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    root = done.stdout.strip()
+    return bin_cleared(root) if done.returncode == 0 and root else None
+
+
+def bin_cleared(root: str | Path) -> dict | None:
+    """When the job of the bin at ``root`` last ran to its end (``finished``) and last did so
+    with no error (``good``), in epoch seconds: its ``trim-last.json``, else the time of its
+    first run (``trim-since``).
+
+    >>> import tempfile
+    >>> root = Path(tempfile.mkdtemp())
+    >>> bin_cleared(root) is None
+    True
+    >>> _ = (root / 'trim-since').write_text('100.0')
+    >>> bin_cleared(root)
+    {'finished': 100.0, 'good': 100.0}
+    >>> _ = (root / 'trim-last.json').write_text('{"finished": 200.0, "good": 150.0}')
+    >>> bin_cleared(root)
+    {'finished': 200.0, 'good': 150.0}
+    """
+    try:
+        last = json.loads((Path(root) / "trim-last.json").read_text())
+        return {name: float(last[name]) for name in ("finished", "good")}
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    try:
+        began = float((Path(root) / "trim-since").read_text())
+    except (OSError, ValueError):
+        return None
+    return {"finished": began, "good": began}
+
+
 def _epoch(stamp: str) -> float | None:
     from datetime import datetime
 
@@ -608,10 +661,14 @@ def _epoch(stamp: str) -> float | None:
 def bin_figure(
     *,
     bin_list: Callable[[], list[dict] | None] = dflt_bin_list,
+    cleared: Callable[[], Mapping | None] = lambda: None,
     keep_days: int = 7,
     now: float | None = None,
 ) -> dict | None:
-    """The bin's items, size and oldest item, and how much has been there ``keep_days``.
+    """The bin's items, size and oldest item, how much has been there ``keep_days``, and how
+    many hours ago its job last finished, and last did with no error (``cleared()``, as
+    :func:`bin_cleared`; ``None``: it never ran here).
+    When the items cannot be listed the job's figure is still given: it may be what is wrong.
 
     >>> day = 86400
     >>> got = bin_figure(bin_list=lambda: [{'size': 3 * GB, 'deleted': '2026-01-01T00:00:00'},
@@ -622,21 +679,25 @@ def bin_figure(
     >>> bin_figure(bin_list=lambda: None) is None
     True
     """
-    items = bin_list()
-    if items is None:
-        return None
+    items, at = bin_list(), cleared()
     now = time.time() if now is None else now
+    ago = {
+        name: None if at is None else round((now - at[key]) / 3600, 1)
+        for name, key in (("cleared_hours", "finished"), ("good_hours", "good"))
+    }
+    if items is None:
+        return None if at is None else ago
     size = older = 0
     oldest = None
     for item in items:
         n = item.get("size") if isinstance(item, Mapping) else None
         n = n if isinstance(n, int) and n > 0 else 0
         size += n
-        at = _epoch(item.get("deleted", "")) if isinstance(item, Mapping) else None
-        if at is None:
+        put = _epoch(item.get("deleted", "")) if isinstance(item, Mapping) else None
+        if put is None:
             continue
-        oldest = at if oldest is None else min(oldest, at)
-        if now - at >= keep_days * 86400:
+        oldest = put if oldest is None else min(oldest, put)
+        if now - put >= keep_days * 86400:
             older += n
     return {
         "items": len(items),
@@ -644,7 +705,51 @@ def bin_figure(
         "oldest_days": round((now - oldest) / 86400, 1) if oldest else None,
         "keep_days": keep_days,
         "older_gb": round(older / GB, 1),
+        **ago,
     }
+
+
+def _bin_overdue(state: dict, got: dict, settings: Any, *, now: float) -> None:
+    """Note in ``got``'s bin figure why and for how long the bin's job has been seen overdue:
+    :func:`crossed` says it once that has lasted ``overdue_wait`` hours.
+
+    Overdue: it last finished over ``bin_stale_hours`` ago (or, after a clock change, in the
+    future), it has never run and the bin holds something, or a bin seen before can no longer
+    be read. ``state`` keeps since when, so a reading that fails in between neither begins the
+    count again nor clears the alert.
+    """
+    from crowsnest import pressure
+
+    limit = getattr(settings, "bin_stale_hours", 0)
+    if limit <= 0:
+        state.pop("bin_overdue", None)
+        return
+    bin_, was = got.get("bin"), state.get("bin_overdue") or {}
+    if not isinstance(bin_, dict) or bin_.get("error"):
+        if not state.get("bin_seen"):
+            return
+        bin_ = got["bin"] = {**(state.get("bin_ran") or {}), **(bin_ or {})}
+        why, wait = was.get("why") or "cannot be read", was.get("wait") or limit
+    else:
+        state["bin_seen"] = True
+        state["bin_ran"] = {k: bin_.get(k) for k in ("cleared_hours", "good_hours")}
+        hours, wait = pressure.number(bin_.get("cleared_hours")), BIN_GRACE_HOURS
+        if hours is None:
+            why = "has never finished here" if bin_.get("items") else ""
+            wait = limit  # a new bin's job has a day to run first
+        elif hours > limit:
+            why = f"last finished {hours:g} h ago (> {limit:g} h)"
+        else:
+            why = "last finished at a time still to come" if hours < -1 else ""
+    if not why:
+        state.pop("bin_overdue", None)
+        return
+    since = pressure.number(was.get("since"))
+    since = now if since is None or since > now else since
+    state["bin_overdue"] = {"since": since, "why": why, "wait": wait}
+    bin_.update(
+        overdue=why, overdue_hours=round((now - since) / 3600, 2), overdue_wait=wait
+    )
 
 
 # --------------------------------------------------------------------------------------
@@ -736,6 +841,7 @@ def reading(
     memory: Callable[[], Mapping] | None = None,
     disk: Callable[[], dict] = disk_figure,
     bin_list: Callable[[], list[dict] | None] = dflt_bin_list,
+    bin_cleared: Callable[[], Mapping | None] = dflt_bin_cleared,
     queue_list: Callable[[], list[dict]] | None = None,
     writes: Callable[[Sequence[int]], Mapping] | None = None,
     swap: Callable[[], int | None] | None = None,
@@ -793,7 +899,10 @@ def reading(
         "disk": disk_now,
         "writes": safely("writes", counters),
         "bin": safely(
-            "bin", lambda: bin_figure(bin_list=bin_list, keep_days=keep_days, now=now)
+            "bin",
+            lambda: bin_figure(
+                bin_list=bin_list, cleared=bin_cleared, keep_days=keep_days, now=now
+            ),
         ),
         "queues": safely("queues", queue_list or (lambda: dflt_queues(config=config))),
         "claude": usage,
@@ -811,12 +920,13 @@ def crossed(got: Mapping, settings: Any) -> dict[str, str]:
     ...                'memory': {'available_percent': 72.0},
     ...                'disk': {'free_gb': 67.0, 'free_percent': 1.7,
     ...                         'free_with_purgeable_gb': 204.0},
-    ...                'bin': {'gb': 79.0}}, s)
+    ...                'bin': {'gb': 79.0, 'overdue': 'last finished 27 h ago (> 24 h)',
+    ...                        'overdue_hours': 3.0, 'overdue_wait': 2.0}}, s)
     >>> for why in got.values():
     ...     print(why)
     load 61 on 10 cores (6.1 per core > 4)
     disk 67 GB free (1.7% < 5%); 204 GB with purgeable space
-    the agents' bin holds 79 GB (> 20 GB)
+    the job that clears the agents' bin last finished 27 h ago (> 24 h)
     """
     from crowsnest import pressure
 
@@ -853,9 +963,23 @@ def crossed(got: Mapping, settings: Any) -> dict[str, str]:
         more = pressure.number(disk.get("free_with_purgeable_gb"))
         tail = f"; {more:g} GB with purgeable space" if more is not None else ""
         out["disk"] = f"disk {free:g} GB free ({', '.join(low)}){tail}"
-    gb = pressure.number((got.get("bin") or {}).get("gb"))
+    bin_ = got.get("bin") or {}
+    gb = pressure.number(bin_.get("gb"))
+    lasted = pressure.number(bin_.get("overdue_hours"))
+    said = []
+    if lasted is not None and lasted >= (pressure.number(bin_.get("overdue_wait")) or 0):
+        said.append(f"the job that clears the agents' bin {bin_.get('overdue')}")
     if settings.bin_above_gb > 0 and gb is not None and gb > settings.bin_above_gb:
-        out["bin"] = f"the agents' bin holds {gb:g} GB (> {settings.bin_above_gb:g} GB)"
+        said.append(f"the agents' bin holds {gb:g} GB (> {settings.bin_above_gb:g} GB)")
+    if said:
+        out["bin"] = "; ".join(said)
+    good, limit = pressure.number(bin_.get("good_hours")), settings.bin_stale_hours
+    ran = pressure.number(bin_.get("cleared_hours"))
+    if ran is not None and 0 < limit < (good or 0) and ran <= limit:
+        out["bin_errors"] = (
+            "the job that clears the agents' bin runs, but has met errors for "
+            f"{good:g} h: `agent-trash trim --yes` names them"
+        )
     stalled = stalled_queues(got.get("queues"))
     if getattr(settings, "watch_queues", True) and stalled:
         names = ", ".join(
@@ -969,31 +1093,11 @@ def causes(
 # The proposal
 
 
-def _bin_part(got: Mapping, settings: Any) -> dict | None:
-    """The bin's part of the proposal: proposed when the bin crossed ``bin_above_gb`` or
-    the disk is short, and something has been there ``bin_keep_days``."""
-    from crowsnest import pressure
-
-    bin_ = got.get("bin") or {}
-    gb, older = pressure.number(bin_.get("gb")), pressure.number(bin_.get("older_gb"))
-    bin_crossed = 0 < settings.bin_above_gb < (gb or 0)
-    if not ((bin_crossed or "disk" in crossed(got, settings)) and older):
-        return None
-    keep = settings.bin_keep_days
-    command = (
-        f"agent-trash empty --older-than {keep} --yes"
-        if keep
-        else "agent-trash empty --yes"
-    )
-    return {"command": command, "frees_gb": older}
-
-
 def command_of(prop: Mapping) -> str:
     """The proposal as the one line the person runs (its parts joined with ``; ``).
 
-    >>> command_of({'sessions': [{'session_id': 'a b'}], 'archivable': [],
-    ...             'bin': {'command': 'agent-trash empty --yes'}})
-    "crowsnest close --all-homes -- 'a b'; agent-trash empty --yes"
+    >>> command_of({'sessions': [{'session_id': 'a b'}], 'archivable': [{'session_id': 'c'}]})
+    "crowsnest close --all-homes -- 'a b'; crowsnest close --all-homes --archivable -- c"
     >>> command_of({})
     ''
     """
@@ -1010,8 +1114,6 @@ def command_of(prop: Mapping) -> str:
             "crowsnest close --all-homes --archivable -- "
             + " ".join(map(shlex.quote, archivable))
         )
-    if (prop.get("bin") or {}).get("command"):
-        parts.append(prop["bin"]["command"])
     return "; ".join(parts)
 
 
@@ -1028,8 +1130,8 @@ def proposal(
     sessions: Sequence[Any] = (),
     closed: Sequence[str] = (),
 ) -> dict:
-    """The proposal for the person: close the sessions the reaper did not, and empty what
-    has been in the bin ``bin_keep_days`` (:func:`command_of` makes it one line).
+    """The proposal for the person: close the sessions the reaper did not
+    (:func:`command_of` makes it one line).
 
     ``found`` is :func:`crowsnest.guard.finished`'s answer (``None``: not looked at this
     time). Proposed for closing: its finished sessions the reaper did not close, the ones
@@ -1046,10 +1148,9 @@ def proposal(
     ...         for i, n, h in (('a', 'x', 100), ('b', 'y', 10), ('c', 'z', 200))]
     >>> live = [S(session_id=i, status_since=1.0) for i in 'abc']
     >>> got = proposal({'finished': [], 'review': ['a', 'b', 'c'], 'archivable': [],
-    ...                 'plan': plan}, {'bin': {'gb': 79.0, 'older_gb': 60.0}}, s,
-    ...                sessions=live)
+    ...                 'plan': plan}, {}, s, sessions=live)
     >>> command_of(got)
-    'crowsnest close --all-homes -- c a; agent-trash empty --older-than 7 --yes'
+    'crowsnest close --all-homes -- c a'
     >>> [(e['name'], e['idle_days']) for e in got['sessions']]
     [('z', 8.3), ('x', 4.2)]
     """
@@ -1092,7 +1193,6 @@ def proposal(
     prop = {
         "sessions": picked,
         "archivable": [entry(i, "it said it can be archived") for i in archivable],
-        "bin": _bin_part(got, settings),
     }
     return {**prop, "command": command_of(prop)}
 
@@ -1100,7 +1200,7 @@ def proposal(
 def still_proposed(prop: Mapping, got: Mapping, settings: Any, *, sessions) -> dict:
     """A stored proposal brought up to date without a pass: a session is kept only while
     it is live with the registry status time it had at the pass (one that has done
-    anything since, or is gone, drops out), and the bin's part follows the figures.
+    anything since, or is gone, drops out).
 
     >>> from types import SimpleNamespace as S
     >>> from crowsnest.config import GuardSettings
@@ -1121,8 +1221,8 @@ def still_proposed(prop: Mapping, got: Mapping, settings: Any, *, sessions) -> d
         **prop,
         "sessions": [e for e in prop.get("sessions") or () if same(e)],
         "archivable": [e for e in prop.get("archivable") or () if same(e)],
-        "bin": _bin_part(got, settings),
     }
+    out.pop("bin", None)  # a state written before the bin cleared itself
     return {**out, "command": command_of(out)}
 
 
@@ -1277,7 +1377,9 @@ def _line(got: Mapping) -> list[str]:
         oldest = (
             f", oldest {_g(bin_['oldest_days'])} days" if bin_.get("oldest_days") else ""
         )
-        lines.append(f"Bin {_g(bin_['gb'])} GB in {bin_.get('items')} items{oldest}")
+        ran = bin_.get("cleared_hours")
+        ran = f", cleared {_g(ran)} h ago" if ran is not None else ""
+        lines.append(f"Bin {_g(bin_['gb'])} GB in {bin_.get('items')} items{oldest}{ran}")
     if _writers_line(got.get("writes")):
         lines.append(_writers_line(got.get("writes")))
     docs = got.get("queues")
@@ -1434,7 +1536,7 @@ def check(
     is due, push once per crossing, and keep the state the page renders.
 
     ``finished`` (``() -> crowsnest.guard.finished()``) is the close pass; ``None`` runs
-    none (``reap = "off"``), and only the bin is ever proposed. ``reap`` (``(session ids)
+    none (``reap = "off"``), and nothing is then proposed. ``reap`` (``(session ids)
     -> crowsnest.guard.reap()``), given only in ``reap = "apply"`` mode, closes what the
     reaper itself calls safe among the finished ones. ``notify(title, body) -> bool`` is
     the push. ``causes_of(reading)`` names a full disk's causes, once per crossing.
@@ -1463,8 +1565,8 @@ def check(
     the check is kept beside it as ``.damaged`` and begun again (``state_reset`` says why).
 
     The pass runs every ``propose_every_hours`` (``0``: never), waits while the load is
-    over its threshold until it is twice overdue, and runs early when a memory, swap, disk
-    or bin crossing is pushed (:data:`EARLY_PASS`), at most every quarter of that interval (and never within
+    over its threshold until it is twice overdue, and runs early when a memory, swap or disk
+    crossing is pushed (:data:`EARLY_PASS`), at most every quarter of that interval (and never within
     :data:`PROPOSE_RETRY_HOURS`), and not while the load waits it. Its time is saved
     before it starts, so a tick killed during it does not run it again at once.
     """
@@ -1482,6 +1584,7 @@ def check(
     got["writes"] = writers(
         state, got, now=now, hours=getattr(settings, "writers_window_hours", 3.0)
     )
+    _bin_overdue(state, got, settings, now=now)
     over = crossed(got, settings)
     unsaved = pressure.Unsaved(path)
     held = dict(state.get("alerts") or {})

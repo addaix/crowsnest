@@ -236,7 +236,7 @@ def test_no_interval_or_no_finder_means_no_pass(tmp_path):
     out = resources.check(
         _settings(), read=d.read, finished=None, state_path=d.state, now=d.now
     )
-    assert out["proposal"]["command"] == "agent-trash empty --older-than 7 --yes"
+    assert out["proposal"]["command"] == ""
 
 
 def test_the_pass_time_is_saved_before_the_pass_runs(tmp_path):
@@ -320,7 +320,7 @@ def _plan(*rows):
     ]
 
 
-def test_the_proposal_closes_quiet_old_sessions_and_empties_the_bin(tmp_path):
+def test_the_proposal_closes_quiet_old_sessions_and_leaves_the_bin(tmp_path):
     c = Clock(tmp_path)
     c.found = {
         "finished": ["done1"],
@@ -330,54 +330,170 @@ def test_the_proposal_closes_quiet_old_sessions_and_empties_the_bin(tmp_path):
             ("done1", "a", 30), ("old", "b", 100), ("fresh", "c", 30), ("arch", "d", 2)
         ),
     }
-    c.got = _reading(bin={"gb": 79.0, "older_gb": 60.0})
+    c.got = _reading(
+        bin={"gb": 79.0, "older_gb": 60.0}, disk={"free_gb": 9.0, "free_percent": 1.0}
+    )
     out = c.tick(_settings())
     command = out["proposal"]["command"]
     assert command == (
-        "crowsnest close --all-homes -- old done1; crowsnest close --all-homes --archivable -- arch; "
-        "agent-trash empty --older-than 7 --yes"
+        "crowsnest close --all-homes -- old done1; crowsnest close --all-homes --archivable -- arch"
     )
     assert [e["session_id"] for e in out["proposal"]["sessions"]] == ["old", "done1"]
     assert "fresh" not in out["proposal"]["command"]
-    assert "agent-trash empty" in c.pushes[0][1]
+    assert "9 GB free" in c.pushes[0][1], "a short disk is still said"
+    assert "agent-trash" not in c.pushes[0][1]
 
 
-def test_the_bin_is_proposed_only_when_it_or_the_disk_crossed(tmp_path):
-    s = _settings()
-    calm = resources.proposal(None, _reading(), s)
-    assert calm["command"] == ""
-    assert calm["command"] == ""
-    short = resources.proposal(
-        None, _reading(disk={"free_gb": 9.0, "free_percent": 1.0}), s
-    )
-    assert short["command"] == "agent-trash empty --older-than 7 --yes"
-    nothing_old = resources.proposal(None, _reading(bin={"gb": 79.0, "older_gb": 0.0}), s)
-    assert nothing_old["command"] == ""
-    everything = resources.proposal(
-        None, _reading(bin={"gb": 79.0}), _settings(bin_keep_days=0)
-    )
-    assert everything["command"] == "agent-trash empty --yes"
-
-
-def test_the_bin_part_follows_the_figures_between_passes(tmp_path):
-    c = Clock(tmp_path)
-    c.found = {
-        "finished": [],
-        "review": ["old"],
+def test_a_state_from_before_loses_its_bin_command(tmp_path):
+    old = {
+        "sessions": [],
         "archivable": [],
-        "plan": _plan(("old", "b", 100)),
+        "bin": {"command": "agent-trash empty --yes"},
     }
+    got = resources.still_proposed(old, _reading(), _settings(), sessions=[])
+    assert "bin" not in got and got["command"] == ""
+
+
+def test_the_bins_size_alerts_only_when_asked():
+    big = _reading(bin={"gb": 79.0})
+    assert resources.crossed(big, _settings()) == {}
+    assert "79 GB" in resources.crossed(big, _settings(bin_above_gb=20))["bin"]
+
+
+def test_the_bins_job_alerts_once_it_has_been_overdue_for_the_grace(tmp_path):
+    c = Clock(tmp_path)
+    c.got = _reading(bin={"cleared_hours": 23.0})
     c.tick(_settings())
-    c.got = _reading(bin={"gb": 79.0, "older_gb": 60.0})
-    out = c.tick(_settings())
-    assert c.passes == 1
-    assert out["proposal"]["command"] == (
-        "crowsnest close --all-homes -- old; agent-trash empty --older-than 7 --yes"
-    )
-    c.got = _reading()
-    assert (
-        c.tick(_settings())["proposal"]["command"] == "crowsnest close --all-homes -- old"
-    )
+    c.got = _reading(
+        bin={"cleared_hours": 60.0}
+    )  # woken from a long sleep: the job is due
+    c.tick(_settings())
+    assert c.pushes == []
+    c.now += HOUR
+    c.got = _reading(bin={"cleared_hours": 0.2})  # and it ran
+    c.tick(_settings())
+    c.got = _reading(bin={"cleared_hours": 25.0})
+    c.now += 24 * HOUR
+    c.tick(_settings())
+    assert c.pushes == []
+    c.now += 2 * HOUR
+    c.got = _reading(bin={"cleared_hours": 27.0})
+    c.tick(_settings())
+    assert len(c.pushes) == 1
+    assert "last finished 27 h ago" in c.pushes[0][1]
+    c.tick(_settings())
+    assert len(c.pushes) == 1
+
+
+def test_a_bins_job_that_never_ran_is_said_after_a_day(tmp_path):
+    c = Clock(tmp_path)
+    c.got = _reading(bin={"cleared_hours": None})
+    c.tick(_settings())
+    c.now += 23 * HOUR
+    c.tick(_settings())
+    assert c.pushes == []
+    c.now += 2 * HOUR
+    c.tick(_settings())
+    assert len(c.pushes) == 1 and "never finished" in c.pushes[0][1]
+
+
+def test_an_empty_bin_needs_no_job(tmp_path):
+    c = Clock(tmp_path)
+    c.got = _reading(bin={"items": 0, "cleared_hours": None})
+    for _ in range(4):
+        c.now += 24 * HOUR
+        c.tick(_settings())
+    assert c.pushes == []
+
+
+def test_a_failed_reading_does_not_restart_the_bins_count(tmp_path):
+    c = Clock(tmp_path)
+    for n in range(4):
+        c.now += HOUR
+        c.got = _reading(bin={"cleared_hours": 30.0 + n})
+        if n % 2:
+            c.got["bin"] = None if n == 1 else {"error": "bin: TimeoutError"}
+        c.tick(_settings())
+    assert len(c.pushes) == 1
+
+
+def test_a_bins_job_that_finished_in_the_future_is_overdue(tmp_path):
+    c = Clock(tmp_path)
+    for _ in range(4):
+        c.now += HOUR
+        c.got = _reading(bin={"cleared_hours": -500.0})
+        c.tick(_settings())
+    assert len(c.pushes) == 1
+
+
+def test_the_bins_job_is_read_when_the_items_cannot_be():
+    ran = {"finished": 0.0, "good": -3600.0}
+    got = resources.bin_figure(bin_list=lambda: None, cleared=lambda: ran, now=36000.0)
+    assert got == {"cleared_hours": 10.0, "good_hours": 11.0}
+
+
+def test_a_bin_that_can_no_longer_be_read_is_said_after_a_day(tmp_path):
+    c = Clock(tmp_path)
+    for n in range(40):
+        c.now += HOUR
+        c.got = _reading(bin={"cleared_hours": 0.5, "good_hours": 0.5})
+        if n > 4:
+            c.got["bin"] = None
+        c.tick(_settings())
+        assert len(c.pushes) == (1 if n >= 28 else 0), n  # a tick is 65 min
+    assert "cannot be read" in c.pushes[0][1]
+
+
+def test_a_machine_with_no_bin_is_never_alerted(tmp_path):
+    c = Clock(tmp_path)
+    for _ in range(60):
+        c.now += HOUR
+        c.got = {**_reading(), "bin": None}
+        c.tick(_settings())
+    assert c.pushes == []
+
+
+def test_a_failing_reading_does_not_repeat_the_alert(tmp_path):
+    c = Clock(tmp_path)
+    for n in range(96):
+        c.now += HOUR
+        c.got = _reading(bin={"cleared_hours": 30.0 + n})
+        if n % 2:
+            c.got["bin"] = None
+        c.tick(_settings())
+    assert len(c.pushes) == 1
+
+
+def test_a_failing_reading_does_not_repeat_the_errors_alert(tmp_path):
+    c = Clock(tmp_path)
+    for n in range(96):
+        c.now += HOUR
+        c.got = _reading(bin={"cleared_hours": 0.5, "good_hours": 30.0 + n})
+        if n % 2:
+            c.got["bin"] = None
+        c.tick(_settings())
+    assert len(c.pushes) == 1
+
+
+def test_a_bins_job_that_meets_errors_and_then_stops_is_said_twice(tmp_path):
+    c = Clock(tmp_path)
+    c.got = _reading(bin={"cleared_hours": 0.5, "good_hours": 30.0})
+    c.tick(_settings())
+    assert len(c.pushes) == 1 and "met errors" in c.pushes[0][1]
+    for n in range(30):
+        c.now += HOUR
+        c.got = _reading(bin={"cleared_hours": 0.5 + n, "good_hours": 30.0 + n})
+        c.tick(_settings())
+    assert len(c.pushes) == 2 and "last finished" in c.pushes[1][1]
+
+
+def test_the_bins_watch_can_be_turned_off(tmp_path):
+    c = Clock(tmp_path)
+    c.got = _reading(bin={"cleared_hours": 500.0})
+    for _ in range(3):
+        c.now += 24 * HOUR
+        c.tick(_settings(bin_stale_hours=0))
+    assert c.pushes == []
 
 
 def test_apply_mode_closes_through_the_reaper_and_proposes_the_rest(tmp_path):
@@ -584,11 +700,12 @@ def test_the_config_reads_the_resource_keys(tmp_path):
     path = tmp_path / "config.toml"
     path.write_text(
         "[guard]\nresources = true\nload_per_core_above = 3\nbin_above_gb = 50\n"
-        'scratch_roots = ["~/x"]\nbin_keep_days = 30\n'
+        'scratch_roots = ["~/x"]\nbin_keep_days = 30\nbin_stale_hours = 12\n'
     )
     got = guard_settings(path=path)
     assert (got.resources, got.load_per_core_above, got.bin_above_gb) == (True, 3, 50)
     assert got.scratch_roots == ("~/x",) and got.bin_keep_days == 30
+    assert got.bin_stale_hours == 12
     path.write_text("[guard]\ndisk_free_below_percent = 120\n")
     with pytest.raises(ValueError, match="disk_free_below_percent"):
         guard_settings(path=path)

@@ -2518,7 +2518,8 @@ class GuardSettings:
     load_per_core_above: float = 4.0
     disk_free_below_percent: float = 5.0
     disk_free_below_gb: float = 0.0
-    bin_above_gb: float = 20.0
+    bin_above_gb: float = 0.0
+    bin_stale_hours: float = 24.0
     swap_above_gb: float = 0.0
     alert_every_hours: float = 6.0
     propose_every_hours: float = 24.0
@@ -2594,6 +2595,7 @@ class GuardSettings:
             "disk_free_below_percent",
             "disk_free_below_gb",
             "bin_above_gb",
+            "bin_stale_hours",
             "swap_above_gb",
             "alert_every_hours",
             "propose_every_hours",
@@ -2844,12 +2846,13 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         load_per_core_above = 4    # 5-minute load average per core that alerts (0 = never)
         disk_free_below_percent = 5  # free space on the data volume that alerts (0 = never)
         disk_free_below_gb = 0     # the same in gigabytes (0 = never)
-        bin_above_gb = 20          # the agents' bin size that alerts (0 = never)
+        bin_stale_hours = 24       # the job that clears the agents' bin has not finished well for this long (0 = never)
+        bin_above_gb = 0           # the bin size that alerts (0, the default = never: the job sees to it)
         swap_above_gb = 8          # swap in use that alerts (0 = never); macOS counts compressed memory as available, swap does not lie
         alert_every_hours = 6      # at most one push per figure this often, and only on a crossing
         propose_every_hours = 24   # how often the close pass (git over every idle session) runs; 0 = never
         propose_idle_days = 3      # a session idle this long whose ledger says nothing is proposed
-        bin_keep_days = 7          # the proposal empties what has been in the bin this long
+        bin_keep_days = 7          # the report says how much of the bin is older than this
         scratch_roots = ["~/Library/Caches"]  # folders whose largest children a disk alert names
         watch_queues = true        # alert when a lander or cadence on this machine stops ticking
         writers_window_hours = 3   # the report's biggest writers and free-space change cover this long
@@ -2898,6 +2901,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         "disk_free_below_percent",
         "disk_free_below_gb",
         "bin_above_gb",
+        "bin_stale_hours",
         "swap_above_gb",
         "alert_every_hours",
         "propose_every_hours",
