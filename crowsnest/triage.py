@@ -638,7 +638,7 @@ _UNSAID = re.compile(
     r"|un(?:merged|landed|committed|pushed|reviewed|tested|finished|resolved)|draft|dirty"
     r"|wip|checkpoint(?:ed)?|in (?:progress|review|flight)|to ?do|todo|left|remains?"
     r"|remaining|yet|but|except|(?:re-?)?open(?:ed)?|running|will|to be|after|partial(?:ly)?"
-    r"|partly|mostly|only|phase \d+|\d+ of \d+|\d+/\d+|next|needs?|needed|for now|later"
+    r"|partly|mostly|(?<!read-)(?<!append-)only|phase \d+|\d+ of \d+|\d+/\d+|next|needs?|needed|for now|later"
     r"|tbd|follow-?up|fail(?:s|ed|ing|ures?)?|red|abandon(?:ed)?|revert(?:ed)?|gave up"
     r"|manual|sign-?here|the (?:user|owner)|for (?:you|thor)"
     # work still in a hand: "I'm fixing it now", "#13 is mine", "held", "blocks the merge" (#356)
@@ -793,9 +793,10 @@ _CLAUSE_ENDS = r"(?=[ \t]*(?:[.,;:)!—–…(]|[ \t]-[ \t]|$))"
 
 #: "No" in front of a list of :data:`_NOTHING_NOUN` that ends its clause on a state
 #: word answers the state: "no PRs open", "no open PRs/worktrees left", "no branch/
-#: worktree/open PR left", "no follow-up needed" (#656).
+#: worktree/open PR left", "no follow-up needed" (#656), "nothing of mine uncommitted"
+#: (#836).
 _ANSWERED_ALONE = re.compile(
-    rf"(?im){_NEGATOR}[ \t]+{_NOTHING_LIST}[ \t]+(?:(?:is|are)[ \t]+)?"
+    rf"(?im){_NEGATOR}[ \t]+(?:{_NOTHING_LIST}|of[ \t]+mine)[ \t]+(?:(?:is|are)[ \t]+)?"
     r"(?:left(?:[ \t]+behind)?|remain(?:s|ing)?|open|outstanding|pending|unmerged"
     r"|unlanded|uncommitted|unpushed|needed|required|kept|parked|reopened|in conflict"
     rf"|conflicted|conflicting|under[ \t-]?way|ongoing){_CLAUSE_ENDS}"
@@ -826,6 +827,47 @@ _ANSWERED_LIST = re.compile(
     rf"(?:(?:,[ \t]*{_ITEM}(?:[ \t]+{_ITEM})?)+,?[ \t]+(?:or|and|nor)|[ \t]+(?:or|nor))[ \t]+"
     rf"{_ITEM}(?:[ \t]+(?!(?:and|with|while)\b){_ITEM}){{0,4}}"
 )
+
+
+#: An "after" that tells what came first, not what is waited for (#836): something done,
+#: and what was over by then, at the end of the clause: "merged after their gates passed",
+#: "made public after a privacy review". Never "done after the review" (what is done may be
+#: all but that), nor "merged after CI passes".
+_DONE_AFTER = re.compile(
+    r"(?im)(?<![\w-])(?:merged|landed|released|published|deployed|shipped|closed|pushed"
+    r"|made[ \t]+public)[ \t]+(?P<after>after)"
+    r"(?:[ \t]+(?!(?:your|you|owner|user|thor|is|are|be|gets?|no|not|next|if|when)\b"
+    r"|(?:owner|user|thor)['\u2019])[\w#/'\u2019-]+){0,4}?[ \t]+"
+    r"(?:passed|landed|merged|finished|succeeded|(?:went|turned)[ \t]+green"
+    rf"|review|rebase|audit){_CLAUSE_ENDS}"
+)
+
+#: What makes such an "after" a plan, earlier in its sentence: "can be merged after a
+#: review", "ready, merged after the review".
+_PLANNED = re.compile(
+    r"(?i)\b(?:be|being|gets?|getting|is|are|to|can|could|may|might|shall|should|would"
+    r"|will|must|if|when|once|unless|ready|plan\w*|want\w*|wish\w*|hope\w*|expect\w*)\b"
+)
+
+
+def _without_past_afters(said: str) -> str:
+    """``said`` with each "after" that is over (:data:`_DONE_AFTER`) taken out; the words
+    around it are read like any others.
+
+    >>> _without_past_afters('#12 merged after its gate passed, CI green')
+    '#12 merged  its gate passed, CI green'
+    >>> _without_past_afters('#12 can be merged after a review')
+    '#12 can be merged after a review'
+    """
+
+    def past(hit: re.Match) -> str:
+        sentence = re.split(r"[.;\n](?=\s|$)|\n", said[: hit.start()])[-1]
+        if _PLANNED.search(sentence):
+            return hit.group(0)
+        start, end = hit.start(), hit.end()
+        return said[start : hit.start("after")] + said[hit.end("after") : end]
+
+    return _DONE_AFTER.sub(past, said)
 
 
 def _paragraph(text: str) -> str:
@@ -947,7 +989,7 @@ def _obstacle(said: str) -> str:
     """
     if len(said) > _MOST_EVIDENCE:
         return "too long to check"
-    evidence = said
+    evidence = _without_past_afters(said)
     for answered in (_ANSWERED_LIST, _ANSWERED_ALONE, _ANSWERED_FOR, _ANSWERED):
         evidence = answered.sub(" ", evidence)
     evidence = _CONFLICT_GONE.sub(" ", _HANDED_OFF.sub(" ", evidence))
