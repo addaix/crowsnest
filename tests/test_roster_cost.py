@@ -517,8 +517,8 @@ def test_a_command_line_is_read_once_however_many_files_are_asked_about(
     for n in range(40):  # each there, and changed long after the commands ran
         (tmp_path / "src" / f"f{n}.py").write_text("")
     for n in range(40):
-        assert work.wrote(f"{root}/src/f{n}.py", root=root) == (n < 30)
-        work.named_by_a_write(f"{root}/src/f{n}.py", root=root)
+        assert work.wrote(os.path.join(root, "src", f"f{n}.py"), root=root) == (n < 30)
+        work.named_by_a_write(os.path.join(root, "src", f"f{n}.py"), root=root)
     assert max(asked.values()) <= 2  # once for each of the two questions
 
 
