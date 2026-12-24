@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.487] - 2026-12-24
+
+- The unlanded check follows a command into the folder it reached ([#849](https://github.com/addaix/crowsnest/pull/849))
+
 ## [0.0.486] - 2026-12-24
 
 - A git call that fails is no conflict, and a red base tries every ready change once ([#853](https://github.com/addaix/crowsnest/pull/853))
