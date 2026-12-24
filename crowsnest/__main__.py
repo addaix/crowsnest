@@ -2271,7 +2271,6 @@ def watch(
 
     parent = os.getppid()
 
-
     def shown(event) -> str | None:
         """The line this run prints for ``event``; none when a filter drops it."""
         line = _json.dumps(event) if json else _watch.line(event, plain=plain)
