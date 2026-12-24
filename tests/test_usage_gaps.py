@@ -40,6 +40,26 @@ def test_hours_and_headroom_when_the_reset_is_known():
     assert r.headroom_per_day(now=NOW) == round(60 / (47.83 / 24), 1)
 
 
+def test_a_reading_whose_week_has_reset_claims_no_headroom():
+    """90 % of the week before says nothing of the new one: it read as 240 points a day."""
+    r = _reading(pct=90.0, resets_at=datetime(2026, 12, 5, 15, 0, 0))
+    assert r.hours_to_reset(now=NOW) < 0 and r.headroom_per_day(now=NOW) is None
+    assert r.line(now=NOW).endswith(
+        "  OUT OF DATE (this reading is of the week before)"
+    )
+
+
+def test_spawn_note_never_sends_work_to_an_account_with_an_old_reading():
+    old = _reading(profile="old", pct=90.0, resets_at=datetime(2026, 12, 5, 15, 0, 0))
+    here = _reading(profile="here", pct=80.0, resets_at=datetime(2026, 12, 9, 18, 0, 0))
+    line, warning = usage.spawn_note(
+        [r.to_dict(now=NOW) for r in (old, here)], target="here"
+    )
+    assert "more headroom" not in line and "old unknown (its week reset " in line
+    assert warning.startswith("here is at 80%") and "old" not in warning
+    assert usage.spawn_note([old.to_dict(now=NOW)], target="old") == ("", "")
+
+
 def test_a_reset_under_an_hour_away_counts_as_an_hour():
     r = _reading(pct=76.0, resets_at=datetime(2026, 12, 5, 18, 40, 0))
     assert r.headroom_per_day(now=NOW) == 576.0  # 24 points left over one hour, per day
