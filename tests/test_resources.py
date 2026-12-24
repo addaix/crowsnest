@@ -385,13 +385,50 @@ def test_the_bins_job_alerts_once_it_has_been_overdue_for_the_grace(tmp_path):
     assert len(c.pushes) == 1
 
 
-def test_no_alert_where_the_bins_job_never_ran(tmp_path):
+def test_a_bins_job_that_never_ran_is_said_after_a_day(tmp_path):
     c = Clock(tmp_path)
     c.got = _reading(bin={"cleared_hours": None})
-    for _ in range(3):
+    c.tick(_settings())
+    c.now += 23 * HOUR
+    c.tick(_settings())
+    assert c.pushes == []
+    c.now += 2 * HOUR
+    c.tick(_settings())
+    assert len(c.pushes) == 1 and "never finished" in c.pushes[0][1]
+
+
+def test_an_empty_bin_needs_no_job(tmp_path):
+    c = Clock(tmp_path)
+    c.got = _reading(bin={"items": 0, "cleared_hours": None})
+    for _ in range(4):
         c.now += 24 * HOUR
         c.tick(_settings())
     assert c.pushes == []
+
+
+def test_a_failed_reading_does_not_restart_the_bins_count(tmp_path):
+    c = Clock(tmp_path)
+    for n in range(4):
+        c.now += HOUR
+        c.got = _reading(bin={"cleared_hours": 30.0 + n})
+        if n % 2:
+            c.got["bin"] = None if n == 1 else {"error": "bin: TimeoutError"}
+        c.tick(_settings())
+    assert len(c.pushes) == 1
+
+
+def test_a_bins_job_that_finished_in_the_future_is_overdue(tmp_path):
+    c = Clock(tmp_path)
+    for _ in range(4):
+        c.now += HOUR
+        c.got = _reading(bin={"cleared_hours": -500.0})
+        c.tick(_settings())
+    assert len(c.pushes) == 1
+
+
+def test_the_bins_job_is_read_when_the_items_cannot_be():
+    got = resources.bin_figure(bin_list=lambda: None, cleared=lambda: 0.0, now=36000.0)
+    assert got == {"cleared_hours": 10.0}
 
 
 def test_the_bins_watch_can_be_turned_off(tmp_path):

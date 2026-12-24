@@ -665,6 +665,7 @@ def bin_figure(
 ) -> dict | None:
     """The bin's items, size and oldest item, how much has been there ``keep_days``, and how
     many hours ago its job last finished well (``cleared()``; ``None``: it never ran here).
+    When the items cannot be listed the job's figure is still given: it may be what is wrong.
 
     >>> day = 86400
     >>> got = bin_figure(bin_list=lambda: [{'size': 3 * GB, 'deleted': '2026-01-01T00:00:00'},
@@ -675,46 +676,66 @@ def bin_figure(
     >>> bin_figure(bin_list=lambda: None) is None
     True
     """
-    items = bin_list()
-    if items is None:
-        return None
+    items, at = bin_list(), cleared()
     now = time.time() if now is None else now
+    ago = {"cleared_hours": None if at is None else round((now - at) / 3600, 1)}
+    if items is None:
+        return None if at is None else ago
     size = older = 0
     oldest = None
     for item in items:
         n = item.get("size") if isinstance(item, Mapping) else None
         n = n if isinstance(n, int) and n > 0 else 0
         size += n
-        at = _epoch(item.get("deleted", "")) if isinstance(item, Mapping) else None
-        if at is None:
+        put = _epoch(item.get("deleted", "")) if isinstance(item, Mapping) else None
+        if put is None:
             continue
-        oldest = at if oldest is None else min(oldest, at)
-        if now - at >= keep_days * 86400:
+        oldest = put if oldest is None else min(oldest, put)
+        if now - put >= keep_days * 86400:
             older += n
-    at = cleared()
     return {
         "items": len(items),
         "gb": round(size / GB, 1),
         "oldest_days": round((now - oldest) / 86400, 1) if oldest else None,
         "keep_days": keep_days,
         "older_gb": round(older / GB, 1),
-        "cleared_hours": None if at is None else round((now - at) / 3600, 1),
+        **ago,
     }
 
 
-def _bin_overdue(state: Mapping, got: Mapping, settings: Any, *, now: float) -> None:
-    """Note in ``got``'s bin figure since when its job has been seen overdue, carried from
-    the reading before: :func:`crossed` says it once that has lasted the grace."""
+def _bin_overdue(state: dict, got: Mapping, settings: Any, *, now: float) -> None:
+    """Note in ``got``'s bin figure why and for how long the bin's job has been seen overdue:
+    :func:`crossed` says it once that has lasted long enough (``overdue_wait``).
+
+    Overdue: it last finished well over ``bin_stale_hours`` ago (or, after a clock change, in
+    the future), or it has never run and the bin holds something. Since when is kept in
+    ``state``, so a reading that fails in between does not begin the count again.
+    """
     from crowsnest import pressure
 
     bin_, limit = got.get("bin"), getattr(settings, "bin_stale_hours", 0)
-    hours = pressure.number(bin_.get("cleared_hours")) if isinstance(bin_, dict) else None
-    if hours is None or not 0 < limit < hours:
+    if limit <= 0:
+        state.pop("bin_overdue_since", None)
         return
-    before = (state.get("reading") or {}).get("bin") or {}
-    since = pressure.number(before.get("overdue_since"))
-    bin_["overdue_since"] = now if since is None or since > now else since
-    bin_["overdue_hours"] = round((now - bin_["overdue_since"]) / 3600, 2)
+    if not isinstance(bin_, dict) or bin_.get("error"):
+        return
+    hours, wait = pressure.number(bin_.get("cleared_hours")), BIN_GRACE_HOURS
+    if hours is None:
+        why = "has never finished here" if bin_.get("items") else ""
+        wait = limit  # a new bin's job has a day to run first
+    elif hours > limit:
+        why = f"last finished {hours:g} h ago (> {limit:g} h)"
+    else:
+        why = "last finished at a time still to come" if hours < -1 else ""
+    if not why:
+        state.pop("bin_overdue_since", None)
+        return
+    since = pressure.number(state.get("bin_overdue_since"))
+    since = now if since is None or since > now else since
+    state["bin_overdue_since"] = since
+    bin_.update(
+        overdue=why, overdue_hours=round((now - since) / 3600, 2), overdue_wait=wait
+    )
 
 
 # --------------------------------------------------------------------------------------
@@ -885,7 +906,8 @@ def crossed(got: Mapping, settings: Any) -> dict[str, str]:
     ...                'memory': {'available_percent': 72.0},
     ...                'disk': {'free_gb': 67.0, 'free_percent': 1.7,
     ...                         'free_with_purgeable_gb': 204.0},
-    ...                'bin': {'gb': 79.0, 'cleared_hours': 27.0, 'overdue_hours': 3.0}}, s)
+    ...                'bin': {'gb': 79.0, 'overdue': 'last finished 27 h ago (> 24 h)',
+    ...                        'overdue_hours': 3.0, 'overdue_wait': 2.0}}, s)
     >>> for why in got.values():
     ...     print(why)
     load 61 on 10 cores (6.1 per core > 4)
@@ -928,16 +950,11 @@ def crossed(got: Mapping, settings: Any) -> dict[str, str]:
         tail = f"; {more:g} GB with purgeable space" if more is not None else ""
         out["disk"] = f"disk {free:g} GB free ({', '.join(low)}){tail}"
     bin_ = got.get("bin") or {}
-    gb, overdue = (
-        pressure.number(bin_.get("gb")),
-        pressure.number(bin_.get("overdue_hours")),
-    )
+    gb = pressure.number(bin_.get("gb"))
+    lasted = pressure.number(bin_.get("overdue_hours"))
     said = []
-    if overdue is not None and overdue >= BIN_GRACE_HOURS:
-        said.append(
-            "the job that clears the agents' bin last finished "
-            f"{bin_.get('cleared_hours'):g} h ago (> {settings.bin_stale_hours:g} h)"
-        )
+    if lasted is not None and lasted >= (pressure.number(bin_.get("overdue_wait")) or 0):
+        said.append(f"the job that clears the agents' bin {bin_.get('overdue')}")
     if settings.bin_above_gb > 0 and gb is not None and gb > settings.bin_above_gb:
         said.append(f"the agents' bin holds {gb:g} GB (> {settings.bin_above_gb:g} GB)")
     if said:

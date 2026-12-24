@@ -53,8 +53,8 @@ REMEDIES = {
         "convenient."
     ),
     "disk": (
-        "See the guard's page for the disk's largest folders. The agents' bin clears itself, "
-        "sooner while the disk is short."
+        "See the guard's page for the disk's largest folders. Where `agent-trash trim` is "
+        "scheduled the agents' bin clears itself, sooner while the disk is short."
     ),
 }
 
