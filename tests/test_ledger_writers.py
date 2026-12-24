@@ -116,6 +116,15 @@ def test_a_page_not_read_once_keeps_the_sessions_it_names(tmp_path, monkeypatch,
     assert "aaaa-1@main" in sessions and "bbbb-2@main" in sessions
 
 
+def test_an_earlier_page_with_a_byte_that_is_no_text_stops_no_record(tmp_path):
+    (tmp_path / "old.md").write_bytes(
+        b"# old\n\nsessions:\n- aaaa-1@main as old\nrenamed to: new\nnext: caf\xe9\n"
+    )
+    record_session("new", "aaaa-1", home="main", ledger_dir=tmp_path)
+    fields = read_ledger("new", ledger_dir=tmp_path)["fields"]
+    assert "aaaa-1@main" in fields["sessions"] and fields["renamed_from"] == "old"
+
+
 @pytest.mark.skipif(os.name == "nt", reason="a whole path is no longer than that")
 def test_a_page_with_a_name_as_long_as_a_file_may_have(tmp_path):
     name = "n" * 235

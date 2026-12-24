@@ -65,6 +65,7 @@ import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 
 from crowsnest.locks import waited
@@ -293,11 +294,11 @@ def _write(path: Path, text: str, *, still: Callable[[], bool] = lambda: True) -
     return written
 
 
-def _text_of(path: Path) -> str | None:
+def _text_of(path: Path, *, errors: str = "strict") -> str | None:
     """The page as it is on disk, ``None`` when there is none. Any other failure to read
     it raises: what is there must not be taken for nothing."""
     try:
-        return path.read_text(encoding="utf-8")
+        return path.read_text(encoding="utf-8", errors=errors)
     except FileNotFoundError:
         return None
 
@@ -449,8 +450,13 @@ def _rewrite(
         before = _text_of(path)
         text = _template(name) if before is None else before
         text = _with_fields(text, dict(wanted), restamp=restamp)
-        if _write(path, text, still=lambda: not left or _text_of(path) == before):
+        same = partial(_is_still, path, before) if left else lambda: True
+        if _write(path, text, still=same):
             return
+
+
+def _is_still(path: Path, text: str | None) -> bool:
+    return _text_of(path) == text
 
 
 def _with_fields(text: str, wanted: dict, *, restamp: bool) -> str:
@@ -626,7 +632,9 @@ def record_session(
     def read(page: str) -> dict:
         """A page's fields; one that is there and cannot be read raises, for the entries
         it holds are written back with the new one."""
-        text = _text_of(ledger_path(page, ledger_dir=ledger_dir)) or ""
+        path = ledger_path(page, ledger_dir=ledger_dir)
+        # a byte that is no text is no reason to record nothing (`read_ledger`)
+        text = _text_of(path, errors="replace") or ""
         return dict.fromkeys(FIELDS, "") | {k: _value_of(v) for k, v in _split(text)[1]}
 
     def is_there(sessions: str) -> bool:
