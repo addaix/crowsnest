@@ -134,8 +134,10 @@ def in_transcript(session: LiveSession, comment_id: str) -> bool:
     prints it when it posts a comment, the API when it reads one, and a notice of ours holds
     it. Not every way does: ``gh issue view --comments`` shows none. Bytes are searched,
     nothing is parsed."""
-    needle, main = str(comment_id).encode(), Path(session.transcript)
-    for path in (main, *sorted((main.parent / main.stem / "subagents").rglob("*.jsonl"))):
+    from crowsnest.guard import _transcripts
+
+    needle = str(comment_id).encode()
+    for path in _transcripts(Path(session.transcript)):
         try:
             with (
                 open(path, "rb") as f,
