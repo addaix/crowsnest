@@ -62,7 +62,7 @@
 - [crowsnest.links](_autosummary/crowsnest.links.html.md): References in a session’s own words, turned into links you can click.
 - [crowsnest.live](_autosummary/crowsnest.live.html.md): What a published page may know about the sessions now: one small document, and a recap.
 - [crowsnest.local_app](_autosummary/crowsnest.local_app.html.md): One local web app for the fleet’s pages, live, installable as an app (#582).
-- [crowsnest.locks](_autosummary/crowsnest.locks.html.md): One process at a time: a non-blocking file lock for a tick (the lander, a cadence).
+- [crowsnest.locks](_autosummary/crowsnest.locks.html.md): One process at a time: a file lock for a tick (the lander, a cadence), and one that
 - [crowsnest.login](_autosummary/crowsnest.login.html.md): Is Claude Code logged in, as a session started from here would be? (#718)
 - [crowsnest.mdlite](_autosummary/crowsnest.mdlite.html.md): A small, safe markdown to HTML renderer for a session’s reply (#234).
 - [crowsnest.memlimit](_autosummary/crowsnest.memlimit.html.md): A hard memory limit for a whole session, held by the kernel (#723).
@@ -110,7 +110,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 16:29 UTC from commit 84dbf5a on branch main, for crowsne...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 16:47 UTC from commit c8af7bf on branch main, for crowsne...
 
 ## Optional
 

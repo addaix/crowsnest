@@ -60,7 +60,7 @@
 - [crowsnest.links](crowsnest.links.html.md): References in a session’s own words, turned into links you can click.
 - [crowsnest.live](crowsnest.live.html.md): What a published page may know about the sessions now: one small document, and a recap.
 - [crowsnest.local_app](crowsnest.local_app.html.md): One local web app for the fleet’s pages, live, installable as an app (#582).
-- [crowsnest.locks](crowsnest.locks.html.md): One process at a time: a non-blocking file lock for a tick (the lander, a cadence).
+- [crowsnest.locks](crowsnest.locks.html.md): One process at a time: a file lock for a tick (the lander, a cadence), and one that
 - [crowsnest.login](crowsnest.login.html.md): Is Claude Code logged in, as a session started from here would be? (#718)
 - [crowsnest.mdlite](crowsnest.mdlite.html.md): A small, safe markdown to HTML renderer for a session’s reply (#234).
 - [crowsnest.memlimit](crowsnest.memlimit.html.md): A hard memory limit for a whole session, held by the kernel (#723).

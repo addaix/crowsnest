@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-24T16:29:21Z",
+  "built_at": "2026-12-24T16:47:06Z",
   "package": {
     "name": "crowsnest",
     "version": "0.0.477",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "84dbf5a90e6d06180b053321194ed7d0879c6b11",
-    "short_commit": "84dbf5a",
+    "commit": "c8af7bffe8d29f8dddbd7c8ea1dc9a74c4d94689",
+    "short_commit": "c8af7bf",
     "branch": "main",
-    "tags": [
-      "0.0.477"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/crowsnest",
-    "commit_url": "https://github.com/addaix/crowsnest/commit/84dbf5a90e6d06180b053321194ed7d0879c6b11",
+    "commit_url": "https://github.com/addaix/crowsnest/commit/c8af7bffe8d29f8dddbd7c8ea1dc9a74c4d94689",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/crowsnest",
-    "sha": "7f3c82336aa70a8c1b3260d2dc1427055507471f",
+    "sha": "c8af7bffe8d29f8dddbd7c8ea1dc9a74c4d94689",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51623211874",
-    "run_url": "https://github.com/addaix/crowsnest/actions/runs/51623211874",
+    "run_id": "51625745669",
+    "run_url": "https://github.com/addaix/crowsnest/actions/runs/51625745669",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -58,7 +56,7 @@
   },
   "site": {
     "modules_documented": 103,
-    "objects_documented": 1413
+    "objects_documented": 1415
   },
   "pypi": {
     "checked": true,
@@ -66,7 +64,7 @@
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout 84dbf5a90e6d06180b053321194ed7d0879c6b11\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout c8af7bffe8d29f8dddbd7c8ea1dc9a74c4d94689\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

@@ -885,8 +885,13 @@ field the file does not yet have is appended after the ones it does, above the f
 part. The file is created from a template when it is missing.</p>
 <p><code class="docutils literal notranslate"><span class="pre">restamp</span></code> dates <code class="docutils literal notranslate"><span class="pre">state</span></code> now even when its words are unchanged (<code class="docutils literal notranslate"><span class="pre">archivable</span></code>: the
 session just vouched for them, #393).</p>
+<p>The page is read and written under a lock (<a class="reference internal" href="crowsnest.locks.html#crowsnest.locks.waited" title="crowsnest.locks.waited"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.locks.waited()</span></code></a>), since a
+session’s Stop hook and its <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">archivable</span></code> write the same one. A session
+that edits its page itself takes no lock: a page that changed since it was read is
+read again.</p>
 <p>Raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> on a name that is not one of <code class="xref py py-data docutils literal notranslate"><span class="pre">FIELDS</span></code> – a typo that
-silently wrote nothing would be worse than a stack trace.</p>
+silently wrote nothing would be worse than a stack trace – and <code class="docutils literal notranslate"><span class="pre">OSError</span></code> when the
+page is there and cannot be read: a new one would take its place.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -1064,7 +1069,7 @@ silently wrote nothing would be worse than a stack trace.</p>
 <td><p>One local web app for the fleet's pages, live, installable as an app (#582).</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="crowsnest.locks.html#module-crowsnest.locks" title="crowsnest.locks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">locks</span></code></a></p></td>
-<td><p>One process at a time: a non-blocking file lock for a tick (the lander, a cadence).</p></td>
+<td><p>One process at a time: a file lock for a tick (the lander, a cadence), and one that waits its turn, for a file two processes rewrite.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.login.html#module-crowsnest.login" title="crowsnest.login"><code class="xref py py-obj docutils literal notranslate"><span class="pre">login</span></code></a></p></td>
 <td><p>Is Claude Code logged in, as a session started from here would be? (#718)</p></td>

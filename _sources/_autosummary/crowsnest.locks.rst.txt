@@ -4,9 +4,16 @@ crowsnest.locks
 .. automodule:: crowsnest.locks
 
    
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      WAIT_S
+   
    .. rubric:: Functions
 
    .. autosummary::
    
       held
+      waited
    

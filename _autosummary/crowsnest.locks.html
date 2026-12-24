@@ -185,7 +185,9 @@ data-aria-dark="Switch to auto color mode">
       <i class="i-lucide close"></i>
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#crowsnest.locks.WAIT_S"><code class="docutils literal notranslate"><span class="pre">WAIT_S</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.locks.held"><code class="docutils literal notranslate"><span class="pre">held()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.locks.waited"><code class="docutils literal notranslate"><span class="pre">waited()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
   </aside>
@@ -226,11 +228,23 @@ data-aria-dark="Switch to auto color mode">
   <article class="yue dark-code" role="main">
           <section id="module-crowsnest.locks">
 <span id="crowsnest-locks"></span><h1>crowsnest.locks<a class="headerlink" href="#module-crowsnest.locks" title="Link to this heading">#</a></h1>
-<p>One process at a time: a non-blocking file lock for a tick (the lander, a cadence).</p>
+<p>One process at a time: a file lock for a tick (the lander, a cadence), and one that
+waits its turn, for a file two processes rewrite.</p>
 <p><code class="docutils literal notranslate"><span class="pre">held(path)</span></code> yields <code class="docutils literal notranslate"><span class="pre">True</span></code> when this process holds the lock at <code class="docutils literal notranslate"><span class="pre">path</span></code>, <code class="docutils literal notranslate"><span class="pre">False</span></code>
 when another does. Without <code class="docutils literal notranslate"><span class="pre">fcntl</span></code> (not POSIX) there is no lock to take and it yields
 <code class="docutils literal notranslate"><span class="pre">True</span></code>, as the courier’s lock does: a timer on such a machine runs one tick at a time
-anyway.</p>
+anyway. <code class="docutils literal notranslate"><span class="pre">waited(path)</span></code> is the same lock for a short read and write that must not be
+skipped: it waits for the other process, up to <code class="docutils literal notranslate"><span class="pre">timeout</span></code> seconds.</p>
+<p class="rubric">Module Attributes</p>
+<div class="table-wrapper autosummary longtable docutils container">
+<table class="autosummary longtable docutils align-default">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.locks.WAIT_S" title="crowsnest.locks.WAIT_S"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WAIT_S</span></code></a></p></td>
+<td><p>How long <a class="reference internal" href="#crowsnest.locks.waited" title="crowsnest.locks.waited"><code class="xref py py-func docutils literal notranslate"><span class="pre">waited()</span></code></a> waits, and how often it looks.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 <p class="rubric">Functions</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
@@ -238,9 +252,19 @@ anyway.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.locks.held" title="crowsnest.locks.held"><code class="xref py py-obj docutils literal notranslate"><span class="pre">held</span></code></a>(path)</p></td>
 <td><p>Yield whether this process holds the exclusive lock on <code class="docutils literal notranslate"><span class="pre">path</span></code> (made if absent).</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.locks.waited" title="crowsnest.locks.waited"><code class="xref py py-obj docutils literal notranslate"><span class="pre">waited</span></code></a>(path, *[, timeout])</p></td>
+<td><p>Hold the exclusive lock on <code class="docutils literal notranslate"><span class="pre">path</span></code> (made if absent) while the block runs, waiting for whoever has it; yield whether it is held.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.locks.WAIT_S">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.locks.</span></span><span class="sig-name descname"><span class="pre">WAIT_S</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">5.0</span></span><a class="headerlink" href="#crowsnest.locks.WAIT_S" title="Link to this definition">#</a></dt>
+<dd><p>How long <a class="reference internal" href="#crowsnest.locks.waited" title="crowsnest.locks.waited"><code class="xref py py-func docutils literal notranslate"><span class="pre">waited()</span></code></a> waits, and how often it looks. What it guards takes
+milliseconds, so a longer wait means that the other process hangs.</p>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.locks.held">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.locks.</span></span><span class="sig-name descname"><span class="pre">held</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/locks.html#held"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.locks.held" title="Link to this definition">#</a></dt>
@@ -252,6 +276,18 @@ anyway.</p>
 </span><span data-line="5"><span class="go">True</span>
 </span></pre></div>
 </div>
+<dl class="field-list simple">
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.locks.waited">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.locks.</span></span><span class="sig-name descname"><span class="pre">waited</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">5.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/locks.html#waited"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.locks.waited" title="Link to this definition">#</a></dt>
+<dd><p>Hold the exclusive lock on <code class="docutils literal notranslate"><span class="pre">path</span></code> (made if absent) while the block runs, waiting
+for whoever has it; yield whether it is held.</p>
+<p>After <code class="docutils literal notranslate"><span class="pre">timeout</span></code>, or where the lock cannot be made or taken, the block runs without
+it: a hook must neither hang nor drop what it was going to write. Not re-entrant: a
+block that takes the same lock again waits the whole <code class="docutils literal notranslate"><span class="pre">timeout</span></code>.</p>
 <dl class="field-list simple">
 </dl>
 </dd></dl>

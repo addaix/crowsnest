@@ -560,8 +560,14 @@ part. The file is created from a template when it is missing.
 `restamp` dates `state` now even when its words are unchanged (`archivable`: the
 session just vouched for them, #393).
 
+The page is read and written under a lock ([`crowsnest.locks.waited()`](crowsnest.locks.html.md#crowsnest.locks.waited)), since a
+session’s Stop hook and its `crowsnest archivable` write the same one. A session
+that edits its page itself takes no lock: a page that changed since it was read is
+read again.
+
 Raises `ValueError` on a name that is not one of `FIELDS` – a typo that
-silently wrote nothing would be worse than a stack trace.
+silently wrote nothing would be worse than a stack trace – and `OSError` when the
+page is there and cannot be read: a new one would take its place.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
@@ -624,7 +630,7 @@ silently wrote nothing would be worse than a stack trace.
 | [`links`](crowsnest.links.html.md#module-crowsnest.links)                   | References in a session's own words, turned into links you can click.                                                                                                           |
 | [`live`](crowsnest.live.html.md#module-crowsnest.live)                     | What a published page may know about the sessions *now*: one small document, and a recap.                                                                                       |
 | [`local_app`](crowsnest.local_app.html.md#module-crowsnest.local_app)           | One local web app for the fleet's pages, live, installable as an app (#582).                                                                                                    |
-| [`locks`](crowsnest.locks.html.md#module-crowsnest.locks)                   | One process at a time: a non-blocking file lock for a tick (the lander, a cadence).                                                                                             |
+| [`locks`](crowsnest.locks.html.md#module-crowsnest.locks)                   | One process at a time: a file lock for a tick (the lander, a cadence), and one that waits its turn, for a file two processes rewrite.                                           |
 | [`login`](crowsnest.login.html.md#module-crowsnest.login)                   | Is Claude Code logged in, as a session started from here would be? (#718)                                                                                                       |
 | [`mdlite`](crowsnest.mdlite.html.md#module-crowsnest.mdlite)                 | A small, safe markdown to HTML renderer for a session's reply (#234).                                                                                                           |
 | [`memlimit`](crowsnest.memlimit.html.md#module-crowsnest.memlimit)             | A hard memory limit for a whole session, held by the kernel (#723).                                                                                                             |

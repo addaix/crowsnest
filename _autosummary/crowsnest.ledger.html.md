@@ -291,8 +291,14 @@ part. The file is created from a template when it is missing.
 `restamp` dates `state` now even when its words are unchanged (`archivable`: the
 session just vouched for them, #393).
 
+The page is read and written under a lock ([`crowsnest.locks.waited()`](crowsnest.locks.html.md#crowsnest.locks.waited)), since a
+session’s Stop hook and its `crowsnest archivable` write the same one. A session
+that edits its page itself takes no lock: a page that changed since it was read is
+read again.
+
 Raises `ValueError` on a name that is not one of [`FIELDS`](#crowsnest.ledger.FIELDS) – a typo that
-silently wrote nothing would be worse than a stack trace.
+silently wrote nothing would be worse than a stack trace – and `OSError` when the
+page is there and cannot be read: a new one would take its place.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
