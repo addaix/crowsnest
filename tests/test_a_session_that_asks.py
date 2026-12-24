@@ -21,6 +21,7 @@ from test_guard import (  # noqa: F401 -- fixtures
 )
 
 from crowsnest import guard, tools
+from crowsnest.__main__ import _finished_page
 from crowsnest.config import GuardSettings
 from crowsnest.ledger import ledger_path, read_ledger, update_ledger
 from crowsnest.resources import proposal
@@ -184,43 +185,35 @@ def test_a_last_message_that_asks_is_not_even_for_review(asker):
     assert "its last message asks the owner: " in found["plan"][0]["keep_because"][0]
 
 
-def _archivable(asker):
-    return guard.archivable([asker.s], ctx=asker.ctx())[asker.s.session_id]
-
-
 @pytest.mark.parametrize(
     "said",
     [
         ASK,
-        "I filed the token rotation as a manual-task: acme/app#12.",
-        "The one thing that needs you is https://github.com/acme/app/pull/12.",
+        "## For Thor (acme/app#12)\n\nPick a name: atlas or orbit.",
+        "Waiting on you for acme/app#12:\n\n- pick a name",
+        "Waiting on you to delete the old bucket so acme/app#12 can go.",
+        "Waiting on you for acme/app#12 & #13.",
     ],
 )
-def test_an_ask_recorded_elsewhere_outlives_the_session(asker, said):
-    asker.says_archivable(recorded="acme/app#12")
-    asker.ends_with(said)
-    assert _archivable(asker) == {"archivable": True, "why": ""}
-
-
-@pytest.mark.parametrize(
-    "said",
-    [
-        "The only thing waiting on you is the yes for acme/app#13.",
-        "Waiting on you for acme/app#12. Which name do you prefer?",
-        "Waiting on you for acme/app#12 and the name.",
-        "Waiting on you for acme/app#12.\n\n**For you:** pick a name.",
-        "## For Thor\n\n- the yes for acme/app#12\n- pick a name",
-        "## For Thor\n\nThe yes for acme/app#12.\n\nPick a name.",
-    ],
-)
-def test_an_ask_beyond_what_was_recorded_keeps_it(asker, said):
+def test_an_ask_about_what_was_recorded_keeps_it_too(asker, said):
+    """Telling an ask that is all recorded from one that adds to it lost real asks."""
     asker.says_archivable(recorded="acme/app#12")
     asker.ends_with(said)
     assert "its last message asks the owner: " in asker.why_kept()
 
 
-def test_an_ask_the_person_answered_since_keeps_nothing(asker):
-    _append(asker.s, assistant(ASK, at="2026-01-01T00:02:00Z"))
-    _append(asker.s, user("yes", at="2026-01-01T00:03:00Z"))
-    asker.says_archivable()  # and it ends its turn without another word
-    assert _archivable(asker) == {"archivable": True, "why": ""}
+def test_a_claim_taken_back_by_a_prompt_and_then_an_ask_is_kept(asker):
+    asker.says_archivable(recorded="acme/app#12")
+    _append(asker.s, user("go on with #12", at="2026-01-01T00:05:30Z"))
+    asker.ends_with(ASK)
+    assert "it was prompted after it said it can be archived" in asker.why_kept()
+
+
+def test_the_page_a_person_reads_shows_who_asks(asker):
+    asker.writes(open_questions="none")
+    asker.ends_with(ASK)
+    found = guard.finished(sessions=[asker.s], ctx=asker.ctx(), words=lambda s: "words")
+    assert found["asking"] == [asker.s.session_id]
+    page = _finished_page(found)
+    assert "Asks you (kept until you answer):" in page
+    assert "The only thing waiting on you is the yes for acme/app#12" in page

@@ -36,14 +36,7 @@ from pathlib import Path
 
 from crowsnest.paths import data_dir
 
-__all__ = [
-    "ClaimStore",
-    "dflt_store",
-    "record",
-    "recorded_refs",
-    "state_for",
-    "without_recorded",
-]
+__all__ = ["ClaimStore", "dflt_store", "record", "recorded_refs", "state_for"]
 
 #: The status word a claim writes into the ledger's ``state`` field.
 DONE_WORD = "done"
@@ -149,48 +142,6 @@ def state_for(evidence: str = "", recorded: str | Iterable[str] = "") -> str:
     said = [evidence] if evidence else []
     said += [f"[recorded: {', '.join(refs)}]"] if refs else []
     return " — ".join([DONE_WORD, " ".join(said)]) if said else DONE_WORD
-
-
-#: The references a claim's state records (:func:`state_for`), at its end.
-_RECORDED = re.compile(r"\[recorded: (?P<refs>[^\[\]]+)\]\s*$")
-
-#: What a sentence about a recorded reference may not hold: a question, or a second thing.
-_MORE = re.compile(r"(?i)[?,;]|\b(?:and|also|then|plus|or|but|before|until|please)\b")
-
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+|\n")
-
-
-def without_recorded(text: str, state: str) -> str:
-    """``text`` less each paragraph that only names what the claim's ``state`` recorded.
-
-    Every sentence of such a paragraph names a recorded issue or pull request, no other,
-    and adds nothing to it. A paragraph with anything more stays whole.
-
-    >>> state = state_for('PR #3 merged', 'o/r#4')
-    >>> without_recorded('Merged.\\n\\nThe only thing waiting on you is o/r#4.', state)
-    'Merged.'
-    >>> without_recorded('Waiting on you for o/r#4. Which name?', state)
-    'Waiting on you for o/r#4. Which name?'
-    >>> without_recorded('Waiting on you for o/r#5.', state)
-    'Waiting on you for o/r#5.'
-    """
-    found = _RECORDED.search(state or "")
-    if not found:
-        return text
-    recorded = set(recorded_refs(found["refs"]))
-
-    def is_recorded(sentence: str) -> bool:
-        named = {
-            f"{ref['owner']}/{ref['repo']}#{ref['number']}"
-            for ref in _WHOLE_REF.finditer(sentence)
-        }
-        return bool(named) and named <= recorded and not _MORE.search(sentence)
-
-    def stays(paragraph: str) -> bool:
-        sentences = [s for s in _SENTENCE_END.split(paragraph) if s.strip()]
-        return not sentences or not all(map(is_recorded, sentences))
-
-    return "\n\n".join(p for p in re.split(r"\n[ \t]*\n", text) if stays(p))
 
 
 def _now() -> str:
