@@ -92,7 +92,6 @@ import stat
 import subprocess
 import threading
 import unicodedata
-from collections import Counter
 from collections.abc import (
     Callable,
     Collection,
@@ -194,90 +193,27 @@ def _landed_in(text: str, piece: str, *, joined: str | None = None) -> bool:
     return re.search(head + body + tail, text) is not None
 
 
-class _Edited:
-    """What a session's edit tools did to the lines of one file, one call at a time:
-    every line they added and removed, and which of their own they took out again."""
-
-    def __init__(self):
-        self.known = True
-        self.added: set[str] = set()
-        self.removed: set[str] = set()
-        #: How many copies of each line they added are still to be there.
-        self.held: Counter[str] = Counter()
-
-    def edit(self, tool: str, given: Mapping, *, failed: bool = False) -> None:
-        """One call of ``tool``. One that says no lines (an unknown tool, a deletion of
-        what they did not add, a reorder) makes the file's lines unknown for good; one
-        that ``failed`` took nothing out."""
-        if self.known:
-            self.known = tool in LINE_TOOLS and self._edit(tool, given, failed)
-
-    def _edit(self, tool: str, given: Mapping, failed: bool) -> bool:
-        new_key, old_key = LINE_TOOLS[tool]
-        pairs = given.get("edits") if tool == "MultiEdit" else [given]
-        if not isinstance(pairs, list) or not pairs:
-            return False
-        for pair in pairs:
-            if not isinstance(pair, dict) or not isinstance(pair.get(new_key), str):
-                return False
-            if not self._replace(pair[new_key], pair.get(old_key), pair, failed):
-                return False
-        return bool(self.added)
-
-    def _replace(self, given_new, given_old, pair: Mapping, failed: bool) -> bool:
+def _edit_lines(tool: str, given: Mapping) -> tuple[frozenset, frozenset] | None:
+    """``(lines added, lines removed)`` by one call of a :data:`LINE_TOOLS` tool, or
+    ``None`` when its input does not say (an unknown tool, an edit that adds no line)."""
+    if tool not in LINE_TOOLS:
+        return None
+    new_key, old_key = LINE_TOOLS[tool]
+    pairs = given.get("edits") if tool == "MultiEdit" else [given]
+    added: set[str] = set()
+    removed: set[str] = set()
+    for pair in pairs if isinstance(pairs, list) else ():
+        if not isinstance(pair, dict) or not isinstance(pair.get(new_key), str):
+            return None
+        given_new, given_old = pair[new_key], pair.get(old_key) if old_key else ""
         new, old = _lines(given_new), _lines(given_old)
-        came, went = (_counted(text) for text in (given_new, given_old))
-        gone = went - came
         if not new - old:
-            # a deletion or a reorder: its lines prove nothing, unless all it does is
-            # take out what these edits put in
-            only_cuts = _is_cut_of(given_new, given_old)
-            if not gone or not only_cuts or any(self.held[k] < gone[k] for k in gone):
-                return False
-            self.removed |= set(gone)
-        else:
-            # a line it re-indented is its change too, though its text is the same
-            moved = {ln.strip() for ln in _indented(given_new) - _indented(given_old)}
-            self.added |= (new - old) | moved
-            self.removed |= old - new
-            many = MANY if pair.get("replace_all") else 1
-            for line, count in (came - went).items():
-                self.held[line] += count * many
-            for line in moved:
-                self.held[line] = max(self.held[line], 1)
-        if not failed:
-            for line, count in gone.items():
-                self.held[line] = max(self.held[line] - count, 0)
-        return True
-
-    @property
-    def lines(self) -> tuple[frozenset, frozenset] | None:
-        """``(lines added, lines removed)``, ``None`` when they are not known."""
-        return (frozenset(self.added), frozenset(self.removed)) if self.known else None
-
-    @property
-    def undone(self) -> frozenset[str]:
-        """The lines they added and took out again, every copy."""
-        return frozenset(k for k in self.added if not self.held[k])
-
-
-#: Copies of a line that a ``replace_all`` may have made: more than any edit takes out.
-MANY = 1_000_000
-
-
-def _counted(text) -> Counter[str]:
-    """How often each non-blank line of ``text``, stripped, is there."""
-    return Counter(ln.strip() for ln in str(text or "").splitlines() if ln.strip())
-
-
-def _is_cut_of(new, old) -> bool:
-    """Is ``new`` what is left of ``old`` when some of its lines are taken out?
-
-    >>> _is_cut_of("a\\nc", "a\\nb\\nc"), _is_cut_of("c\\na", "a\\nb\\nc")
-    (True, False)
-    """
-    rest = iter(str(old or "").splitlines())
-    return all(line in rest for line in str(new or "").splitlines())
+            return None  # a deletion or a reorder: its lines prove nothing
+        # a line it re-indented is its change too, though its text is the same
+        moved = {line.strip() for line in _indented(given_new) - _indented(given_old)}
+        added |= (new - old) | moved
+        removed |= old - new
+    return (frozenset(added), frozenset(removed)) if added else None
 
 
 def _up_to(opener: str, *, within: str = r"[^\n]") -> str:
@@ -731,31 +667,20 @@ _GIT_IN = re.compile(r"\s*git\s+-C\s+([^\s;&|()]+)")
 #: What a shell says of a ``cd`` that did not move it, whatever the shell and its language.
 _CD_FAILED = re.compile(r"\bcd:")
 
-#: A ``cd`` whose place on a line leaves no doubt: a command of its own, to a folder
-#: spelled plainly, with nothing on it that may silence it.
-_PLAIN_CD = re.compile(
-    r"(?:(?P<if_so>&&)|\A|[;\n])[ \t]*cd[ \t]+(?!-)[\w./~+-]+[ \t]*(?=&&|[;\n]|\Z)"
+#: A folder, and an argument, spelled so plainly that no shell reads more into them.
+_PLAIN_DIR = r"(?:~/)?[\w./+][\w./+-]*"
+_PLAIN_ARG = r"(?:[\w./:@=,+%^-]+|'[^'\n]*'|\"[^\"$`\\\n!]*\")"
+#: One git command that runs no other repository's and no script's commits.
+_PLAIN_GIT = (
+    rf"git(?:[ \t]+-C[ \t]+{_PLAIN_DIR})?"
+    r"[ \t]+(?:add|commit|status|diff|log|show|push|fetch|rm|mv|restore|switch|checkout)"
+    rf"(?:[ \t]+{_PLAIN_ARG})*(?:[ \t]+2>&1)?(?:[ \t]*\|[ \t]*(?:tail|head)[ \t]+-n?[ \t]*\d+)?"
 )
-
-#: What a quote holds, or a heredoc's whole text: neither is the shape of a command.
-_QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"", re.DOTALL)
-
-#: What may run a part of a command somewhere else, not at all or in another repository
-#: than its folder's: a bracket, a brace, a job in the background, a shell's keywords, git's
-#: own variables.
-_SHAPED = re.compile(
-    r"[(){}`]|(?<![&>])&(?![&>])"
-    r"|(?<![\w-])(?:if|then|else|elif|for|while|until|case|do|function|eval|trap|alias"
-    r"|exec|source|env)(?![\w-])"
-)
-_POINTS_GIT = re.compile(
-    r"GIT_(?:DIR|WORK_TREE|COMMON_DIR|INDEX_FILE)|--(?:git-dir|work-tree)"
-)
-
-#: Commands that make no commit wherever they run, for what may stand beside a
-#: ``git -C <dir> commit``.
-_NO_COMMIT = re.compile(
-    r"\s*(?:(?:git|echo|printf|true|ls|cat|head|tail|grep|rg|sed|wc|sleep)(?![\w-])|$)"
+#: The only commands that surely ran where they say: one line of git commands, each of
+#: which ran only if all before it did, behind at most one ``cd``. Every longer list of
+#: shapes had a hole in it (the reviews of #781), and a wrong "elsewhere" lets go of work.
+_PLAIN_CHAIN = re.compile(
+    rf"(?:cd[ \t]+{_PLAIN_DIR}[ \t]*&&[ \t]*)?{_PLAIN_GIT}(?:[ \t]*&&[ \t]*{_PLAIN_GIT})*"
 )
 
 #: Any change of folder on a line.
@@ -1614,49 +1539,19 @@ class Command:
         return frozenset(map(_as_git_names, names))
 
     @functools.cached_property
-    def _moves_surely(self) -> bool:
-        """Is it sure where each part of it ran? Only for the plainest shapes: it opens
-        with ``cd <dir>``, or points each git at one (``git -C <dir>``), every ``cd`` in it
-        stands on its own, and nothing in it is a group, a condition, a job or a script.
-        A ``cd`` that did not move it is seen in its result; where there is none to read,
-        all of it has to hang on the ``cd`` (``&&``). Anything else is doubt, which keeps."""
-        text = self.text.strip()
-        shape = _QUOTED.sub("''", text)
-        if (
-            self.cd_failed
-            or self.moves_unseen
-            or _SHAPED.search(shape)
-            or _POINTS_GIT.search(text)
-        ):
-            return False
-        moves = list(_PLAIN_CD.finditer(text))
-        if len(moves) != len(_ANY_CD.findall(text)):
-            return False  # one of them is quoted, conditional, silenced or not plain
-        if not moves:
-            return all(map(_NO_COMMIT.match, split_parts(text)))
-        if moves[0].start() or ("<<" in text and len(moves) > 1):
-            return False
-        if not re.search(r"[;\n]|\|\|", shape):
-            return True
-        # some of it runs whether or not a `cd` did
-        return bool(self.ended and not self.background) and not any(
-            move["if_so"] for move in moves
-        )
-
-    @functools.cached_property
-    def commits_at(self) -> frozenset[str]:
-        """The folders it made commits in, and the paths it names. The folder it started
-        in is left out, with the words that would be paths only there, when every
-        commit-making part of it surely ran elsewhere (``cd ../wt && git commit``)."""
-        parts = [one for split in _SPLITS for one in self._committing(split)]
-        doubt = not self._commits_from or not self._moves_surely
-        if doubt or any(not _is_dir(at) or _same_dir(at, self.cwd) for _, at in parts):
-            return frozenset({self.cwd, *self.paths()})
-        full = [w for w in _TOKEN.findall(self.text) if os.path.isabs(_expanded(w))]
-        named = {p for w in full if (p := self._resolve(w))}
-        return frozenset(named).union(
-            *({at, *self.paths(part, at)} for part, at in parts)
-        )
+    def commits_only_at(self) -> frozenset[str] | None:
+        """The folders it made its commits in when that is sure, else ``None``: it is one
+        plain line of git commands (:data:`_PLAIN_CHAIN`), and each commit was made in a
+        checkout that is there and is not the one it started in under another spelling."""
+        if self.cd_failed or not _PLAIN_CHAIN.fullmatch(self.text.strip()):
+            return None
+        ran = {at for split in _SPLITS for _, at in self._committing(split)}
+        start = _checkout_of(self.cwd)
+        for at in ran:
+            top = _checkout_of(at)
+            if not top or (top != start and start and _same_dir(top, start)):
+                return None
+        return frozenset(ran) or None
 
     def reaches(self, root: str) -> bool:
         """Did it run in ``root``, or name a path in it?"""
@@ -1677,16 +1572,10 @@ class OwnWork:
     #: Per path its edit tools wrote: every line those calls added and removed, or
     #: ``None`` when one of them does not say (#641). See :meth:`owns_dirt`.
     lines: tuple[tuple[str, tuple[frozenset, frozenset] | None], ...] = ()
-    #: Per path, the lines among those that they added and took out again.
-    undone: tuple[tuple[str, frozenset], ...] = ()
 
     @functools.cached_property
     def _lines_of(self) -> dict:
         return dict(self.lines)
-
-    @functools.cached_property
-    def _undone_of(self) -> dict:
-        return dict(self.undone)
 
     def other_spellings(self, path: str) -> bool:
         """Did its edit tools write this very file, or a file in this very folder, under
@@ -1716,9 +1605,8 @@ class OwnWork:
         """Is any of ``path``'s uncommitted change (``plus``/``minus``: the lines ``git
         diff HEAD`` adds and removes) this session's? It is not only on proof that the
         session's own change landed (#641: a shared file keeps other sessions' lines
-        after this one's landed): every piece its edit tools added, and did not take out
-        again (:attr:`undone`), is in ``landed`` (the file at HEAD, or what gives it made
-        bare, asked for only when needed), none it took out again is, none it added is
+        after this one's landed): every piece its edit tools added is in ``landed`` (the
+        file at HEAD, or what gives it made bare, asked for only when needed), none is
         among ``plus``, and none it removed is among ``minus``. Anything else keeps, and
         so do lines it wrote that are not known, or wrote under another spelling of the
         path (:meth:`other_spellings`).
@@ -1748,19 +1636,8 @@ class OwnWork:
             return True
         # evidence it landed is read strictly: each piece at word boundaries in HEAD
         # ("retries=3" is not in "max_retries=3"), wrapped lines allowed
-        undone = self._undone_of.get(path, frozenset())
-        meant = {_bare(p) for p in mine[0] - undone} - {""}
-        gone = {_bare(p) for p in undone} - {""}
-        if not meant and not gone:
-            return False
         head = landed() if callable(landed) else BareText(landed)
-
-        def is_there(piece: str) -> bool:
-            return _landed_in(head.text, piece, joined=head.joined)
-
-        # a line it took out that HEAD holds may be HEAD's own, which it moved: git says
-        # then that the line beside it moved, and names neither copy
-        return not all(map(is_there, meant)) or any(map(is_there, gone))
+        return not all(_landed_in(head.text, p, joined=head.joined) for p in added)
 
     @functools.cached_property
     def text(self) -> str:
@@ -1990,8 +1867,16 @@ class OwnWork:
 
     @functools.cached_property
     def _committed(self) -> _Paths:
-        """Where its commit-making commands made commits (:attr:`Command.commits_at`)."""
-        return _Paths(frozenset().union(*(c.commits_at for c in self._making)))
+        """Where its commit-making commands ran and every path they name, of those that do
+        not surely say where they made commits (:attr:`Command.commits_only_at`)."""
+        named = ({c.cwd, *c.paths()} for c in self._making if c.commits_only_at is None)
+        return _Paths(frozenset().union(*named))
+
+    @functools.cached_property
+    def _committed_only(self) -> _Paths:
+        """Where the others made theirs."""
+        sure = (c.commits_only_at or () for c in self._making)
+        return _Paths(frozenset().union(*sure))
 
     @functools.cached_property
     def commits_in_gone(self) -> bool:
@@ -2004,10 +1889,12 @@ class OwnWork:
         return self._written.any_under(wt) or self._reached.any_under(wt)
 
     def committed_in(self, worktree: str, *, beside: Collection[str] = ()) -> bool:
-        """Did a commit-making command make its commit in this worktree, or name it?
-        ``beside``: the other worktrees, whose folders may lie inside it."""
+        """Did a commit-making command run in or name this worktree? One that surely made
+        its commits elsewhere does not count, nor one that did in a worktree of ``beside``
+        that lies inside this one."""
         wt = os.path.realpath(worktree)
-        return self._committed.any_under(wt, but=beside)
+        sure = self._committed_only.any_under(wt, but=beside)
+        return sure or self._committed.any_under(wt)
 
     def edited_in(self, worktree: str, *, beside: Collection[str] = ()) -> bool:
         """Did its edit tools write in this worktree, not in one of ``beside`` in it?"""
@@ -2163,8 +2050,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
     _is_dir.cache_clear()
     _real_folder.cache_clear()
     written: set[str] = set()
-    edits: list[tuple[str, str, Mapping, str]] = []  # (path, tool, its input, call id)
-    failed: set[str] = set()  # the calls whose result is an error
+    lines: dict[str, tuple[frozenset, frozenset] | None] = {}
     commands: list[Command] = []
     cwds: set[str] = set()
     names: list[str] = []
@@ -2210,10 +2096,8 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                     if not isinstance(c, dict):
                         continue
                     if c.get("type") == "tool_result":
-                        # its time, the id of the task it left running, and whether it
-                        # or a `cd` in it failed; never else what it says
-                        if c.get("is_error"):
-                            failed.add(str(c.get("tool_use_id")))
+                        # its time, the id of the task it left running, and whether a
+                        # `cd` in it failed; never else what it says
                         place = called.get(str(c.get("tool_use_id") or ""))
                         if place is not None and place not in ended:
                             ended[place] = _stamp(record.get("timestamp"))
@@ -2235,7 +2119,18 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                                 where = _resolve(given[key], cwd)
                                 if where:
                                     written.add(where)
-                                    edits.append((where, tool, given, str(c.get("id"))))
+                                    said = _edit_lines(tool, given)
+                                    known = lines.get(where, ())
+                                    lines[where] = (
+                                        None
+                                        if said is None or known is None
+                                        else (
+                                            said[0]
+                                            | (known[0] if known else frozenset()),
+                                            said[1]
+                                            | (known[1] if known else frozenset()),
+                                        )
+                                    )
                     if isinstance(given.get("command"), str):
                         # A record without a time (a copy some record types carry) ran
                         # when the one before it did: transcripts are in order.
@@ -2290,17 +2185,13 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
             commands[place] = replace(
                 cmd, until=max(cmd.until, when), background=True, ended=when
             )
-    files: dict[str, _Edited] = {}
-    for where, tool, given, call in edits:
-        files.setdefault(where, _Edited()).edit(tool, given, failed=call in failed)
     return OwnWork(
         frozenset(written),
         tuple(commands),
         frozenset(cwds),
         tuple(names),
         home,
-        tuple((path, files[path].lines) for path in sorted(files)),
-        tuple((path, files[path].undone) for path in sorted(files) if files[path].undone),
+        tuple(sorted(lines.items(), key=lambda kv: kv[0])),
     )
 
 
@@ -3123,6 +3014,18 @@ def _folders_named(made_as: str) -> frozenset[str]:
     return frozenset(filter(None, names))
 
 
+def _checkout_of(folder: str) -> str:
+    """The checkout ``folder`` is in, as git finds it; ``""`` when it is in none."""
+    while _is_dir(folder):
+        if os.path.lexists(os.path.join(folder, ".git")):
+            return folder
+        above = os.path.dirname(folder)
+        if above == folder:
+            break
+        folder = above
+    return ""
+
+
 def _same_dir(one: str, other: str) -> bool:
     """Are they one folder, under whatever spelling? Doubt says yes."""
     try:
@@ -3352,7 +3255,7 @@ def own_unlanded(
         )
         for branch in sorted(defaults & set(refs.split())):
             # commits it made on `main` and left there when it moved to another branch
-            if branch in here:
+            if branch in here and branch in judged:
                 continue
             commit = work.commit_on(repo, branch, roots=worked, run=run)
             # landed as the head of a pull request too: committed on `main`, then moved to

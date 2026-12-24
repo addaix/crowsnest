@@ -674,14 +674,14 @@ def test_another_sessions_worktree_moved_since_keeps_nothing(
 
 
 # --------------------------------------------------------------------------------------
-# What is not the session's: the checkout it started in, a line it took out again (#781)
+# What is not the session's: the checkout it started in (#781)
 
 
 @pytest.mark.parametrize(
     "where, command",
     [
         ("../wt", "cd {} && git add -A && git commit -m 'fix a.py'"),
-        ("../wt", "cd {}\ngit commit -am x"),
+        ("../wt", 'cd {} && git commit -qam "fix (a): b" && git push -q 2>&1 | tail -3'),
         ("../wt", "git -C {} commit -am x"),
         (".claude/worktrees/wt", "cd {} && git commit -am x"),
         ("{repo}/.claude/worktrees/wt", "cd {} && git commit -am x"),
@@ -728,6 +728,17 @@ def test_a_commit_made_elsewhere_is_none_where_it_started(repo, told, where, com
         ("./release.sh; cd ../wt && git commit -am x", "ok"),
         ("./release.sh; git -C ../wt commit -am x", "ok"),
         ("export GIT_DIR=$PWD/.git; cd ../wt; git commit -am x", "ok"),
+        ("cd ../wt\ngit commit -am x", "ok"),
+        ("cd ../wt && ls && \\\ncd ../work && git commit -am x", "ok"),
+        ("cd ln && ls && cd .. && git commit -am x", "ok"),
+        ("cd ln/../work && git commit -am x", "ok"),
+        ("cd docs\nbash -c '\ncd ../../wt\nls\n'\ngit commit -am x", "ok"),
+        ("cd ../wt && # it's slow\nsleep 0 &\ngit commit -am x # it's here", "ok"),
+        ("cd ../wt && git commit -qam a && cd ../work && ./release.sh", "ok"),
+        ("cd ../wt && git commit -qam a && ../work/release.sh", "ok"),
+        ("git -C ../wt commit -qam a && git ci -qam b", "ok"),
+        ('cd ../wt && git commit -m "$(cd ../work && git commit -am x)"', "ok"),
+        ("cd .. && git commit -am x", "ok"),
         # it did not move, in other words, or in none
         ("cd ../wt; git commit -am x", "sh: 1: cd: can't cd to ../wt"),
         ("cd ../wt; git commit -am x", "(eval):cd:1: operation not permitted: ../wt"),
@@ -739,6 +750,7 @@ def test_a_commit_it_may_have_made_where_it_started(repo, told, command, result)
     _git("worktree", "add", "-q", "-b", "mine", str(repo.parent / "wt"), cwd=repo)
     _git("switch", "-qc", "feat-computed", cwd=repo)
     _commit(repo, "a = 2\n")
+    (repo / "ln").symlink_to(repo.parent / "wt")
     # not `format`: a brace here may be the shell's
     told.sh(command.replace("{}", str(repo)), at=9 * TOOK, result=result)
     assert "feat-computed" in told.why()
@@ -782,10 +794,8 @@ def test_a_folder_that_was_a_worktree_is_the_checkouts_again(repo, told, tmp_pat
     assert "(main) is not landed" in told.why()
 
 
-def _edit(told, path, old, new, *, at, failed=False):  # noqa: F811
+def _edit(told, path, old, new, *, at):  # noqa: F811
     told.call("Edit", file_path=str(path), old_string=old, new_string=new, at=at)
-    if failed:
-        told.records[-1]["message"]["content"][0]["is_error"] = True
 
 
 def _others_line(repo, landed):  # noqa: F811
@@ -796,50 +806,13 @@ def _others_line(repo, landed):  # noqa: F811
     (repo / "a.py").write_text(landed + "theirs = 9\n")
 
 
-@pytest.mark.parametrize("anew", ["a = 1", "a = 1\nkept = 3"])
-def test_a_line_it_took_out_again_is_not_waited_for(repo, told, anew):  # noqa: F811
-    _others_line(repo, anew + "\n")
-    _edit(told, repo / "a.py", "a = 1", "a = 1\ntried = 2", at=-60)
-    _edit(told, repo / "a.py", "a = 1\ntried = 2", anew, at=-50)
-    assert told.why() is None
-
-
-def test_a_line_changed_twice_is_waited_for_as_it_ended(repo, told):  # noqa: F811
-    _others_line(repo, "a = 1\nmine = 3\n")
-    _edit(told, repo / "a.py", "a = 1", "a = 1\nmine = 2", at=-60)
-    _edit(told, repo / "a.py", "mine = 2", "mine = 3", at=-50)
-    assert told.why() is None
-    _edit(told, repo / "a.py", "mine = 3", "mine = 4", at=-40)  # and this never landed
-    assert "a.py" in told.why()
-
-
-@pytest.mark.parametrize(
-    "edits",
-    [
-        # it put the line in twice, and took it out once
-        [("a = 1", "a = 1\nx = 2"), ("a = 1", "x = 2\na = 1"), ("a = 1\nx = 2", "a = 1")],
-        # it came back
-        [("a = 1", "a = 1\nx = 2"), ("a = 1\nx = 2", "a = 1"), ("a = 1", "a = 1\nx = 2")],
-        # it took out a line that is not its own, which another line went with
-        [("a = 1", "a = 1\nx = 2"), ("a = 1\nx = 2\nb = 1", "a = 1")],
-        # it only changed the order
-        [("a = 1", "a = 1\nx = 2"), ("a = 1\nx = 2", "x = 2\na = 1")],
-    ],
-)
-def test_a_line_that_may_still_be_there_is_waited_for(repo, told, edits):  # noqa: F811
-    # `x = 2` is there, rewritten by a formatter: neither landed nor among the changes
-    _others_line(repo, "a = 1\n")
-    (repo / "a.py").write_text("a = 1\nx = int(2)\n")
-    for i, (old, new) in enumerate(edits):
-        _edit(told, repo / "a.py", old, new, at=i - 60)
-    assert "a.py" in told.why()
-
-
-def test_an_edit_that_failed_took_nothing_out(repo, told):  # noqa: F811
-    _others_line(repo, "a = 1\n")
-    (repo / "a.py").write_text("a = 1\nx = int(2)\n")
-    _edit(told, repo / "a.py", "a = 1", "a = 1\nx = 2", at=-60)
-    _edit(told, repo / "a.py", "a = 1\nx = 2", "a = 1", at=-50, failed=True)
+def test_lines_moved_beside_a_line_it_took_out_again_are_its_change(repo, told):  # noqa: F811
+    first = "migrate()\ncheck()"
+    _others_line(repo, f"{first}\nopen_db()\nserve()\n")
+    (repo / "a.py").write_text(f"open_db()\n{first}\nserve()\n")
+    _edit(told, repo / "a.py", first, "print(1)", at=-60)
+    _edit(told, repo / "a.py", "print(1)\n", "", at=-50)
+    _edit(told, repo / "a.py", "open_db()", f"open_db()\n{first}", at=-40)
     assert "a.py" in told.why()
 
 
@@ -850,3 +823,15 @@ def test_a_block_it_moved_is_its_change(repo, told):  # noqa: F811
     _edit(told, repo / "a.py", "end = 4", f"end = 4\n{first}", at=-60)
     _edit(told, repo / "a.py", f"{first}\n{last}", last, at=-50)
     assert "a.py" in told.why()
+
+
+def test_a_commit_on_main_it_left_there_is_looked_for_whatever_said_it(repo, told):  # noqa: F811
+    """From a worktree inside the checkout, by a command that does not say where."""
+    wt = repo / ".claude" / "worktrees" / "wt"
+    (repo / ".git" / "info" / "exclude").write_text(".claude\n")
+    _git("worktree", "add", "-q", "-b", "mine", str(wt), cwd=repo)
+    told.cwd = wt
+    told.sh("git status", at=-60)
+    _commit(repo, "a = 2\n")
+    told.sh('cd "$(git rev-parse --git-common-dir)/.." && git commit -am x', at=9 * TOOK)
+    assert "main" in told.why()
