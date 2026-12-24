@@ -4842,10 +4842,8 @@ def finished(
     See :func:`crowsnest.guard.finished`.
     """
     from crowsnest import closeout, guard
-    from crowsnest.config import closeout_settings
 
     derived = guard.derived_store()  # a proposal: `close` checks afresh (#808)
-    asked = closeout_settings(path=config)
     home, scope = guard.sweep_home(home, all_homes=all_homes)
     out = guard.finished(
         idle_hours=idle_hours,
@@ -4854,7 +4852,7 @@ def finished(
         progress=progress,
         peek=peek,
         derived=derived,
-        closeout=closeout.looker(asked, derived=derived) if asked.enabled else None,
+        closeout=closeout.configured(config=config, derived=derived),
     )
     acting = guard.managers_elsewhere(home, config=config)
     # its close lines carry the same scope (#181)

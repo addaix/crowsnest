@@ -10,6 +10,7 @@ import pytest
 
 from crowsnest import closeout, refstate
 from crowsnest.config import CloseoutSettings, closeout_settings
+from crowsnest.ownwork import Command
 
 URL = "https://github.com/o/app/issues/"
 
@@ -45,7 +46,7 @@ def app(tmp_path):
     def deployed(sha, at, name="app/app"):
         source = {"local_path": str(repo), "git_sha": sha}
         doc = {"deployed_at": at, "sources": {name: source}}
-        (tmp_path / f"{at}.lock").write_text(json.dumps(doc))
+        (tmp_path / f"{at[:10]}.lock").write_text(json.dumps(doc))
 
     deployed(sha, "2026-01-02")
     return SimpleNamespace(
@@ -54,7 +55,8 @@ def app(tmp_path):
 
 
 def _session(tmp_path, *blocks, name="s1"):
-    now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime())
+    began = time.time() - 60  # what its fixture commits comes after it began
+    now = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(began))
     lines = [
         {
             "type": "assistant",
@@ -76,7 +78,7 @@ def _session(tmp_path, *blocks, name="s1"):
         session_id=name,
         transcript=path,
         home="local",
-        started_at=time.time(),
+        started_at=began,
         status_since=time.time(),
         cwd=str(tmp_path),
     )
@@ -100,7 +102,9 @@ def _nexts(found):
 # --- issues --------------------------------------------------------------------------------
 
 
-def test_a_claimed_issue_still_open_is_a_step_and_a_closed_or_labelled_one_is_not(tmp_path):
+def test_a_claimed_issue_still_open_is_a_step_and_a_closed_or_labelled_one_is_not(
+    tmp_path,
+):
     claims = [{"session_id": "s1", "target": f"{URL}{n}"} for n in (1, 2, 3, 4)]
     claims.append({"session_id": "another", "target": f"{URL}5"})
     refs = _store(
@@ -198,8 +202,14 @@ def test_an_open_needs_deploy_issue_hands_the_deploy_over(app, tmp_path):
     assert steps(_store(n1={"state": "open", "title": "Needs-deploy: the page"})) == []
     assert steps(_store(n1={"state": "closed", "title": "needs-deploy: the page"}))
     assert steps(_store(n1={"state": "open", "title": "the page"}))
-    named = {"me/chores": _store(n1={"state": "open", "title": "[o/app] needs-deploy"})["o/app"]}
-    other = {"me/chores": _store(n1={"state": "open", "title": "[o/b] needs-deploy"})["o/app"]}
+    named = {
+        "me/chores": _store(n1={"state": "open", "title": "[o/app] needs-deploy"})[
+            "o/app"
+        ]
+    }
+    other = {
+        "me/chores": _store(n1={"state": "open", "title": "[o/b] needs-deploy"})["o/app"]
+    }
     assert steps(named)  # not a repository it was told to look in
     assert steps(named, trackers=("me/chores",)) == []
     assert steps(other, trackers=("me/chores",))
@@ -209,13 +219,16 @@ def test_an_app_that_cannot_be_read_is_unknown_never_deployed(app, tmp_path):
     app.deployed("f" * 40, "2026-01-05")  # a commit this checkout does not have
     file = str(app.repo / "web" / "a.ts")
     session = _session(tmp_path, ("Write", {"file_path": file, "content": "x"}))
-    assert _look(session, records=[app.records]) == {"steps": [], "unknown": ["app"]}
+    assert _look(session, records=[app.records]) == {
+        "steps": [],
+        "unknown": ["whether app is deployed: its checkout cannot be read"],
+    }
 
 
 def test_a_file_that_is_no_record_is_passed_over(app, tmp_path):
     (tmp_path / "x.lock").write_text("not json")
     (tmp_path / "y.lock").write_text('{"deployed_at": "2027", "sources": {"app/z": 3}}')
-    assert [a["sha"] for a in closeout.deploys([app.records]).values()] == [app.sha]
+    assert [a["sha"] for a in closeout.deploys([app.records])] == [app.sha]
 
 
 # --- one read per transcript, and nothing decided ------------------------------------------
@@ -242,13 +255,17 @@ def test_an_unchanged_transcript_is_read_once(tmp_path, monkeypatch):
 def test_the_table_turns_it_off_and_refuses_a_key_it_does_not_know(tmp_path):
     file = tmp_path / "c.toml"
     file.write_text("[closeout]\nenabled = false\ntrackers = ['o/r']\n")
-    assert closeout_settings(path=file) == CloseoutSettings(enabled=False, trackers=("o/r",))
+    assert closeout_settings(path=file) == CloseoutSettings(
+        enabled=False, trackers=("o/r",)
+    )
     file.write_text("[closeout]\nrecords = ['x']\n")
     with pytest.raises(ValueError, match="records"):
         closeout_settings(path=file)
 
 
-def test_an_open_issues_labels_are_kept_and_a_pull_request_is_not_asked_for_them(monkeypatch):
+def test_an_open_issues_labels_are_kept_and_a_pull_request_is_not_asked_for_them(
+    monkeypatch,
+):
     asked = []
 
     def run(argv, **_):
@@ -269,3 +286,296 @@ def test_an_open_issues_labels_are_kept_and_a_pull_request_is_not_asked_for_them
     store = _store(**{f"n{k}": v for k, v in items.items()})
     assert refstate.state_of(f"{URL}1", store=store)["labels"] == ["later"]
     assert "labels" not in refstate.state_of(f"{URL}3", store=store)
+
+
+# --- which repository, and which command ----------------------------------------------------
+
+
+def _cited(text, *, cwd="/w", at=0.0, repos=None):
+    cites = list(closeout._cites(Command(text, cwd, at=at)))
+    repos = {"/w": "o/here", "/a/b": "o/there"} if repos is None else repos
+    urls, unknown = closeout.cited_issues(cites, repo_of=lambda f: repos.get(f, ""))
+    return [u.removeprefix("https://github.com/") for u in urls], unknown
+
+
+@pytest.mark.parametrize(
+    ("text", "cited"),
+    [
+        ('cd /a/b && git commit -m "Fixes #1"', ["o/there/issues/1"]),
+        ('cd ~/repos/foo/bar; cd /a/b; git commit -m "Fixes #1"', ["o/there/issues/1"]),
+        ('git -C /a/b -c x=y commit -m "Fixes #1"', ["o/there/issues/1"]),
+        ('cp -R src/a dst/b && git commit -m "Fixes #3"', ["o/here/issues/3"]),
+        ('X=1 git commit -m "a; b\n\nCloses #3" && ls', ["o/here/issues/3"]),
+        ("git commit -F - <<'E'\nit's in\n\nFixes #4\nE\nls", ["o/here/issues/4"]),
+        ('git \\\n commit -m "Fixes #5"', ["o/here/issues/5"]),
+        ("# it's the one\ngit commit -m 'Fixes #5'", ["o/here/issues/5"]),
+        ('git commit -m "Fixes https://github.com/o/z/issues/9"', ["o/z/issues/9"]),
+        (
+            'gh pr create -R o/a -b "Closes #1" && gh pr create --repo=o/b -b "Closes #2"',
+            ["o/a/issues/1", "o/b/issues/2"],
+        ),
+        ('U=$(gh pr create -b "Closes #1" -R o/a)', ["o/a/issues/1"]),
+        ('gh pr create -R github.com/o/r -b "Closes #1"; ls', ["o/r/issues/1"]),
+        ('gh pr create --repo https://github.com/o/r -b "Closes #1"', ["o/r/issues/1"]),
+        ('gh pr edit https://github.com/o/r/pull/8 -b "Closes #1"', ["o/r/issues/1"]),
+        ("gh api repos/o/r/pulls/8 -X PATCH -f body='Closes #1'", ["o/r/issues/1"]),
+        (
+            'gh pr create -R o/r -b "$(cat <<\'EOF\'\na "b; c\nCloses #3\nEOF\n)"',
+            ["o/r/issues/3"],
+        ),
+        ('gh pr comment 5 --body "does not fix #3 yet"', []),
+        ("gh pr view 5 | rg 'closes #3'", []),
+        ("gh api repos/o/r/issues/5/comments -f body='fixes #3'", []),
+        ("gh api repos/o/r/pulls/8 --jq '.body' | rg 'fixes #3'", []),
+        ("echo 'git commit fixes #3'", []),
+        ("echo git commit fixes #3", []),
+        ("git log --grep 'fixes #3'; git commit -m x", []),
+        ("cat > notes.md <<'E'\ngit commit -m 'Fixes #3'\nE", []),
+    ],
+)
+def test_an_issue_is_cited_by_the_command_that_writes_a_commit_or_a_pull_request(
+    text, cited
+):
+    assert _cited(text) == (cited, [])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'cd /gone && git commit -m "Fixes #1"',
+        'cd "$X" && git commit -m "Fixes #1"',
+        "cd - && git commit -m 'Fixes #1'",
+        'git -C /gone commit -m "Fixes #1"',
+        'gh pr create -R "$REPO" -b "Fixes #1"',
+        'gh pr create -R corp.example/o/r -b "Fixes #1"',
+    ],
+)
+def test_an_issue_whose_repository_cannot_be_told_is_unknown_never_left_out(text):
+    urls, unknown = _cited(text)
+    assert urls == [] and len(unknown) == 1 and unknown[0].startswith("#1, in ")
+
+
+def test_a_text_file_counts_while_it_is_the_one_that_was_sent(tmp_path):
+    body = tmp_path / "body.md"
+    body.write_text("Closes #3")
+    then = time.time()
+    for given in ("--body-file body.md", '-b "$(cat body.md)"', f"-F {body}"):
+        text = f"gh pr create -R o/r {given}"
+        assert _cited(text, cwd=str(tmp_path), at=then) == (["o/r/issues/3"], [])
+    text = f"gh pr create -R o/r -F {body}"
+    changed_since = _cited(text, at=then - 3600)
+    body.unlink()
+    assert (
+        changed_since
+        == _cited(text, at=then)
+        == ([], [f"what the text in {body} closes"])
+    )
+
+
+def test_a_worktree_that_is_gone_is_said_and_asked_again_when_it_is_back(tmp_path):
+    """What a folder is a checkout of is never kept with what the transcript says."""
+    there = tmp_path / "wt"
+    session = _session(
+        tmp_path, ("Bash", {"command": f"cd {there} && git commit -m 'Fixes #1'"})
+    )
+    refs, kept = _store(n1={"state": "open"}), {}
+    found = _look(session, refs=refs, derived=kept)
+    assert found["steps"] == [] and "#1" in found["unknown"][0]
+    there.mkdir()
+    _git("init", "-q", cwd=there)
+    _git("remote", "add", "origin", "https://github.com/o/app.git", cwd=there)
+    assert _nexts(_look(session, refs=refs, derived=kept)) == [f"close or label {URL}1"]
+
+
+# --- which app ------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def two_apps(app, tmp_path):
+    """One checkout with an app in each of two folders, both changed since their deploy."""
+    sha = _commit(app.repo, "apps/foo/index.html", "1")
+    sha = _commit(app.repo, "apps/bar/index.html", "1")
+    sources = {
+        f"app/{n}": {"local_path": str(app.repo / "apps" / n), "git_sha": sha}
+        for n in ("foo", "bar")
+    }
+    doc = {"deployed_at": "2026-01-02", "sources": sources}
+    (tmp_path / "two.lock").write_text(json.dumps(doc))
+    _commit(app.repo, "apps/foo/index.html", "2")
+    _commit(app.repo, "apps/bar/index.html", "2")
+    _commit(app.repo, "README.md", "2")
+    return SimpleNamespace(repo=app.repo, records=str(tmp_path / "two.lock"))
+
+
+@pytest.mark.parametrize("there", [True, False])
+def test_a_file_is_one_apps_however_many_have_one_of_that_name(two_apps, tmp_path, there):
+    at = two_apps.repo if there else tmp_path / "worktrees" / "app" / "fix"
+    file = at / "apps" / "bar" / "index.html"
+    session = _session(tmp_path, ("Write", {"file_path": str(file), "content": "x"}))
+    found = _look(session, records=[two_apps.records])
+    assert _nexts(found) == ["deploy bar, or file a needs-deploy issue for it"]
+
+
+@pytest.mark.parametrize("file", ["docs/README.md", "apps/README.md"])
+def test_a_file_of_the_same_name_in_another_folder_is_not_it(app, tmp_path, file):
+    _commit(app.repo, "README.md", "2")
+    for at in (app.repo, tmp_path / "worktrees" / "app" / "fix"):
+        given = {"file_path": str(at / file), "content": "x"}
+        found = _look(_session(tmp_path, ("Write", given)), records=[app.records])
+        assert found == {"steps": [], "unknown": []}
+
+
+def test_another_repository_with_a_folder_of_that_name_is_not_it(app, tmp_path):
+    _commit(app.repo, "README.md", "2")
+    other = tmp_path / "else" / "app"
+    other.mkdir(parents=True)
+    _git("init", "-q", cwd=other)
+    _git("remote", "add", "origin", "https://github.com/o/else.git", cwd=other)
+    given = {"file_path": str(other / "README.md"), "content": "x"}
+    found = _look(_session(tmp_path, ("Write", given)), records=[app.records])
+    assert found == {"steps": [], "unknown": []}
+
+
+def test_a_worktree_of_any_name_that_is_there_is_told_by_its_repository(app, tmp_path):
+    _commit(app.repo, "web/a.ts", "two")
+    clone = tmp_path / "elsewhere"
+    _git("clone", "-q", str(app.repo), str(clone), cwd=tmp_path)
+    _git("remote", "set-url", "origin", "git@github.com:O/app.git", cwd=clone)
+    given = {"file_path": str(clone / "web" / "a.ts"), "content": "x"}
+    found = _look(_session(tmp_path, ("Write", given)), records=[app.records])
+    assert _nexts(found) == ["deploy app, or file a needs-deploy issue for it"]
+
+
+def test_a_gone_file_whose_place_cannot_be_told_is_unknown(app, tmp_path):
+    _commit(app.repo, "README.md", "2")
+    given = {"file_path": "/zzz/src/app/README.md", "content": "x"}
+    found = _look(_session(tmp_path, ("Write", given)), records=[app.records])
+    assert found == {"steps": [], "unknown": ["whether app has a change of it to deploy"]}
+
+
+def test_a_name_git_would_quote_is_found(app, tmp_path):
+    _commit(app.repo, "web/café.ts", "two")
+    given = {"file_path": str(app.repo / "web" / "café.ts"), "content": "x"}
+    assert _look(_session(tmp_path, ("Write", given)), records=[app.records])["steps"]
+
+
+def test_deploys_are_ordered_by_the_moment_and_one_app_has_one(app):
+    app.deployed("a" * 40, "2026-01-05T09:00:00Z")
+    app.deployed("b" * 40, "2026-01-06T00:30:00+02:00")  # 22:30 the day before, later
+    app.deployed("c" * 40, "2026-01-04T23:59:00Z")
+    assert [d["sha"] for d in closeout.deploys([app.records])] == ["b" * 40]
+
+
+def test_a_deploy_with_uncommitted_changes_is_not_told_by_its_commit(app, tmp_path):
+    _commit(app.repo, "web/a.ts", "two")
+    source = {"local_path": str(app.repo), "git_sha": app.sha, "dirty": True}
+    doc = {"deployed_at": "2026-02-01", "sources": {"app/app": source}}
+    (tmp_path / "d.lock").write_text(json.dumps(doc))
+    given = {"file_path": str(app.repo / "web" / "a.ts"), "content": "x"}
+    found = _look(_session(tmp_path, ("Write", given)), records=[app.records])
+    assert (
+        found["steps"] == [] and "its last deploy was not a commit" in found["unknown"][0]
+    )
+
+
+def test_a_tracker_listed_long_ago_or_never_hands_nothing_over_and_is_said(app, tmp_path):
+    _commit(app.repo, "web/a.ts", "two")
+    given = {"file_path": str(app.repo / "web" / "a.ts"), "content": "x"}
+    session = _session(tmp_path, ("Write", given))
+    old = _store(n1={"state": "open", "labels": ["needs-deploy"]})
+    old["o/app"]["fetched_at"] = "2025-01-01T00:00:00+00:00"
+    for refs in (old, {}, {"o/app": {**_store()["o/app"], "items": None}}):
+        found = _look(session, records=[app.records], refs=refs)
+        assert len(found["steps"]) == 1
+        said = ["whether an issue in o/app hands on the deploy of app"]
+        assert found["unknown"] == ([] if refs and refs is not old else said)
+
+
+def test_an_issue_about_an_app_whose_name_starts_the_same_hands_nothing_over(
+    app, tmp_path
+):
+    _commit(app.repo, "web/a.ts", "two")
+    given = {"file_path": str(app.repo / "web" / "a.ts"), "content": "x"}
+    session = _session(tmp_path, ("Write", given))
+
+    def steps(title):
+        doc = _store(n1={"state": "open", "title": title})["o/app"]
+        refs = {"me/chores": doc, "o/app": _store()["o/app"]}
+        found = _look(session, records=[app.records], refs=refs, trackers=("me/chores",))
+        return found["steps"]
+
+    for title in (
+        "[o/app-two] needs-deploy",
+        "[o/app.js] needs-deploy",
+        "foo/app needs-deploy",
+    ):
+        assert steps(title), title
+    for title in ("[O/App] Needs-Deploy", "needs-deploy: o/app."):
+        assert steps(title) == [], title
+
+
+@pytest.mark.parametrize(("ago", "steps"), [(0, 1), (-25 * 3600, 0), (-23 * 3600, 1)])
+def test_a_commit_long_after_the_session_ended_is_not_its_step(app, tmp_path, ago, steps):
+    _commit(app.repo, "web/a.ts", "two")
+    given = {"file_path": str(app.repo / "web" / "a.ts"), "content": "x"}
+    session = _session(tmp_path, ("Write", given))
+    text = session.transcript.read_text()
+    stamp = json.loads(text)["timestamp"]
+    then = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - 60 + ago))
+    session.transcript.write_text(text.replace(stamp, then))
+    session.status_since = session.started_at = time.time() - 60 + ago
+    os.utime(session.transcript, (session.started_at, session.started_at))
+    assert len(_look(session, records=[app.records])["steps"]) == steps
+
+
+def test_a_checkout_with_no_remote_branch_is_unknown(app, tmp_path):
+    _commit(app.repo, "web/a.ts", "two")
+    _git("update-ref", "-d", "refs/remotes/origin/main", cwd=app.repo)
+    given = {"file_path": str(app.repo / "web" / "a.ts"), "content": "x"}
+    found = _look(_session(tmp_path, ("Write", given)), records=[app.records])
+    assert found["steps"] == [] and "cannot be read" in found["unknown"][0]
+
+
+# --- shown only: it stops nothing -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "table", ['deploy_records = "x.lock"', "nonsense = 1", "enabled = 3"]
+)
+def test_a_table_it_cannot_read_fails_each_look_and_not_the_list(tmp_path, table):
+    file = tmp_path / "c.toml"
+    file.write_text(f"[closeout]\n{table}\n")
+    look = closeout.configured(config=file, derived={})
+    with pytest.raises(RuntimeError, match="closeout"):
+        look(_session(tmp_path))
+
+
+def test_a_store_that_raises_fails_each_look_and_off_is_no_look(tmp_path, monkeypatch):
+    file = tmp_path / "c.toml"
+    file.write_text("[closeout]\nenabled = false\n")
+    assert closeout.configured(config=file) is None
+    file.write_text("")
+
+    def broken():
+        raise OSError("no store")
+
+    monkeypatch.setattr("crowsnest.ghclaims.local_claims", broken)
+    with pytest.raises(RuntimeError, match="no store"):
+        closeout.configured(config=file)(_session(tmp_path))
+
+
+def test_a_record_naming_no_folder_that_can_be_is_passed_over(app, tmp_path):
+    for k, bad in enumerate(["a\0b", "", 3, None]):
+        source = {"local_path": bad, "git_sha": "a" * 40}
+        doc = {"deployed_at": "2026-03-01", "sources": {"app/z": source}}
+        (tmp_path / f"bad{k}.lock").write_text(json.dumps(doc))
+    assert [d["name"] for d in closeout.deploys([app.records])] == ["app"]
+
+
+def test_the_looks_of_one_run_end(tmp_path, monkeypatch):
+    look = closeout.looker(CloseoutSettings(), refs={}, claims=())
+    session = _session(tmp_path)
+    assert look(session) == {"steps": [], "unknown": []}
+    monkeypatch.setattr(closeout.time, "monotonic", lambda: float("inf"))
+    with pytest.raises(RuntimeError, match="not looked at"):
+        look(session)

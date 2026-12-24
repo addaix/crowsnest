@@ -3990,7 +3990,8 @@ _STEPS_SHOWN = 5
 
 def _closeout_lines(rows: dict, listed: list[str]) -> list[str]:
     """The steps the listed sessions may still have to take, for a person to read."""
-    out = []
+    out: list[str] = []
+    failed: dict[str, list[str]] = {}
     for sid in listed:
         found = rows[sid].get("closeout") or {}
         steps = [s["next"] for s in found.get("steps") or ()]
@@ -3998,11 +3999,12 @@ def _closeout_lines(rows: dict, listed: list[str]) -> list[str]:
         if more := len(steps) - len(said):
             said.append(f"      and {more} more (--json)")
         if unknown := len(found.get("unknown") or ()):
-            said.append(f"      {unknown} not known here: is it closed, or deployed?")
+            said.append(f"      {unknown} that could not be told (--json)")
         if found.get("error"):
-            said.append(f"      could not be read: {found['error']}")
+            failed.setdefault(found["error"], []).append(sid)
         if said:
             out += [f"  {rows[sid]['session']['name']}  {sid}", *said]
+    out += [f"  not read for {len(ids)} of them: {why}" for why, ids in failed.items()]
     if not out:
         return []
     return ["", "Maybe still to do (shown only: no list or command here uses it):", *out]

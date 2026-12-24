@@ -2018,7 +2018,7 @@ def test_what_a_session_may_still_have_to_do_is_shown_and_decides_nothing(repo, 
     assert rows["quiet"]["error"] == "OSError: no store"
 
     page = _finished_page(finished(closeout=look))
-    assert "close or label U" in page and "1 not known here" in page and "no store" in page
+    assert "close or label U" in page and "1 that could not be told" in page and "no store" in page
     assert "Maybe still to do" not in _finished_page(plain)
 
 
