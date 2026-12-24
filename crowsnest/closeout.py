@@ -244,13 +244,14 @@ def _writer(words: list[str], folder: str) -> tuple[str, str, str] | None:
 
 
 def _folder(word: str, here: str) -> str:
-    """Where ``cd word`` leads from ``here``; ``""`` when that cannot be read."""
+    """Where ``cd word`` leads from ``here``, with ``/`` as a shell writes it on every
+    system; ``""`` when that cannot be read."""
     word = os.path.expanduser(re.sub(r"^\$(?:HOME|\{HOME\})(?=/|$)", "~", word))
     if word.startswith("-") or re.search(r"[$`]", word):
         return ""
-    if os.path.isabs(word):
-        return os.path.normpath(word)
-    return os.path.normpath(os.path.join(here, word)) if here else ""
+    if not (here or word.startswith("/") or os.path.isabs(word)):
+        return ""
+    return os.path.normpath(os.path.join(here, word)).replace(os.sep, "/")
 
 
 def _cites(command: Command) -> Iterator[tuple[str, str, str]]:

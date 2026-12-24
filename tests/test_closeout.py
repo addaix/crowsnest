@@ -137,7 +137,8 @@ def test_an_issue_its_pull_request_said_it_closes_counts_and_one_it_searched_for
 
 def test_a_bare_number_is_read_in_the_repository_the_commit_was_made_in(app, tmp_path):
     session = _session(
-        tmp_path, ("Bash", {"command": f"cd {app.repo} && git commit -m 'Fixes #1'"})
+        tmp_path,
+        ("Bash", {"command": f"cd {app.repo.as_posix()} && git commit -m 'Fixes #1'"}),
     )
     session.cwd = str(app.repo)
     text = session.transcript.read_text().replace(
@@ -399,27 +400,23 @@ def test_an_issue_whose_repository_cannot_be_told_is_unknown_never_left_out(text
 def test_a_text_file_counts_while_it_is_the_one_that_was_sent(tmp_path):
     body = tmp_path / "body.md"
     body.write_text("Closes #3")
-    then = time.time()
+    then, at = time.time(), body.as_posix()
     for given in (
         "--body-file body.md",
         '-b "$(cat body.md)"',
-        f"-F {body}",
-        f"-F{body}",
+        f"-F {at}",
+        f"-F{at}",
     ):
         text = f"gh pr create -R o/r {given}"
         assert _cited(text, cwd=str(tmp_path), at=then) == (["o/r/issues/3"], [])
-    text = f"gh pr create -R o/r -F {body}"
-    itself = Command(
-        f"make {body}; {text}", at=then - 60, ended=then
-    )  # it wrote the file
+    text = f"gh pr create -R o/r -F {at}"
+    itself = Command(f"make {at}; {text}", at=then - 60, ended=then)  # it wrote the file
     assert list(closeout._cites(itself)) == [("o/r", "3", "")]
-    assert _cited(f"git commit -aF {body}", at=then) == (["o/here/issues/3"], [])
+    assert _cited(f"git commit -aF {at}", at=then) == (["o/here/issues/3"], [])
     changed_since = _cited(text, at=then - 3600)
     body.unlink()
     assert (
-        changed_since
-        == _cited(text, at=then)
-        == ([], [f"what the text in {body} closes"])
+        changed_since == _cited(text, at=then) == ([], [f"what the text in {at} closes"])
     )
 
 
@@ -427,7 +424,8 @@ def test_a_worktree_that_is_gone_is_said_and_asked_again_when_it_is_back(tmp_pat
     """What a folder is a checkout of is never kept with what the transcript says."""
     there = tmp_path / "wt"
     session = _session(
-        tmp_path, ("Bash", {"command": f"cd {there} && git commit -m 'Fixes #1'"})
+        tmp_path,
+        ("Bash", {"command": f"cd {there.as_posix()} && git commit -m 'Fixes #1'"}),
     )
     refs, kept = _store(n1={"state": "open"}), {}
     found = _look(session, refs=refs, derived=kept)
@@ -732,8 +730,8 @@ def test_the_looks_of_one_run_end(tmp_path, monkeypatch):
 
 def test_no_git_call_starts_once_the_time_is_over(app, tmp_path, monkeypatch):
     look = closeout.looker(CloseoutSettings(), refs={}, claims=())
-    text = f"cd {app.repo} && git commit -m 'Fixes #1'"
+    text = f"cd {app.repo.as_posix()} && git commit -m 'Fixes #1'"
     clock = iter([0.0, 0.0])  # the look starts in time, and what comes after is late
     monkeypatch.setattr(closeout.time, "monotonic", lambda: next(clock, float("inf")))
     found = look(_session(tmp_path, ("Bash", {"command": text})))
-    assert found["unknown"] == [f"#1, in the repository of {app.repo}"]
+    assert found["unknown"] == [f"#1, in the repository of {app.repo.as_posix()}"]
