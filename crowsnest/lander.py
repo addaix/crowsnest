@@ -164,7 +164,11 @@ KEEP_BRANCHES = frozenset({"main", "master", "develop", "dev", "trunk"})
 
 
 class LanderError(RuntimeError):
-    """A forge or git call failed in a way the tick must not paper over."""
+    """A forge or git call failed in a way the tick must not paper over;
+    ``exit_status`` and ``out`` (its stdout) are the program's, when it ran to its end."""
+
+    exit_status: int | None = None
+    out: str = ""
 
 
 class Unreproducible(LanderError):
@@ -336,7 +340,9 @@ def _run(argv: Sequence[str], *, cwd: str | None = None, input: str | None = Non
     if done.returncode:
         said = (done.stderr or done.stdout).strip()
         kind = Unanswered if _unanswered(argv, said) else LanderError
-        raise kind(f"{' '.join(argv[:4])} failed: {said[:400]}")
+        error = kind(f"{' '.join(argv[:4])} failed: {said[:400]}")
+        error.exit_status, error.out = done.returncode, done.stdout
+        raise error
     return done.stdout
 
 
@@ -711,13 +717,23 @@ def tree_of(checkout: str, ref: str) -> str:
     return git(checkout, "rev-parse", f"{ref}^{{tree}}")
 
 
+#: The id of a git object, on a line of its own.
+_OBJECT_ID = re.compile(r"[0-9a-f]{40,64}\s")
+
+
 def merge_tree(checkout: str, ours: str, theirs: str) -> str | None:
     """The tree of merging ``theirs`` into ``ours`` (what a squash merge commits), or
-    ``None`` when they conflict. No checkout, no working tree."""
+    ``None`` when they conflict. No checkout, no working tree.
+
+    Only exit status 1 with a tree printed is git's word for a conflict (a missing
+    object gives 1 too, and no tree). Any other failure, a timeout or a kill, says
+    nothing about the changes, and is raised."""
     try:
         out = git(checkout, "merge-tree", "--write-tree", "--no-messages", ours, theirs)
-    except LanderError:
-        return None
+    except LanderError as exc:
+        if exc.exit_status == 1 and _OBJECT_ID.match(exc.out):
+            return None
+        raise
     return out.splitlines()[0].strip() if out else None
 
 
@@ -727,7 +743,8 @@ def expected_trees(
     """The tree after each ``(id, head)`` lands in turn as one squash commit.
 
     Raises :class:`Unreproducible` naming the change when one would conflict: then
-    the order does not reproduce on the forge, and nothing may land.
+    the order does not reproduce on the forge, and nothing may land. A git call that
+    fails is a plain :class:`LanderError`, which blames no change.
     """
     trees: list[str] = []
     current = base
@@ -3471,8 +3488,8 @@ def _tick_locked(
     if analysis.pre_existing:
         # A red default branch blames no change, but it must not hold back the change
         # that fixes it. Try the batch whole, then each ready change alone (newest
-        # first, at most `batch` of them); each run has its own log, since in the shared
-        # one the failed base marks every set bad unseen.
+        # first, at most `batch` of them, 0 for all); each run has its own log, since in
+        # the shared one the failed base marks every set bad unseen.
         alone = [
             [c] for c in sorted(ready, key=_sort_key, reverse=True) if c.base == default
         ]
@@ -3484,15 +3501,33 @@ def _tick_locked(
         mend = None
         # with a likely fix going first, the batch that stepped aside is tried whole too
         whole_ones = [batch] + ([aside] if aside else [])
-        others = [g for g in alone if g not in whole_ones][: settings.batch]
+        others = [g for g in alone if g not in whole_ones][: settings.batch or None]
+        # what a tick cut short tried on this base is not tried again by the next one
+        before = state.get("red_tries")
+        tries: list = []
+        if isinstance(before, dict) and before.get("base") == base_sha:
+            heads = before.get("heads")
+            tries = heads if isinstance(heads, list) else []
         for group in whole_ones + others:
+            tried = " ".join(f"{c.id}@{c.head}" for c in group)
+            if tried in tries:
+                continue
             fixed = analyze(
                 checkout,
                 [change_of(c) for c in group],
                 check_base=False,
                 max_evaluations=1,
                 log=EvaluationLog(MemoryLines()),
-                **{**common, "validate": once},
+                # whole or not at all, in one run: its parts are tried by themselves
+                # below, and which of them fails says nothing on a red base
+                **{
+                    **common,
+                    "validate": once,
+                    "decompose": False,
+                    "narrow_to_failing": False,
+                    "confirm_conflicts": False,
+                    "shrink": lambda evaluate, failed: frozenset(failed),
+                },
             )
             if deadline is not None:
                 deadline.check()
@@ -3506,7 +3541,10 @@ def _tick_locked(
             if verified:
                 mend = (fixed, verified[0], group)
                 break
+            tries.append(tried)
+            _remember(folder, red_tries={"base": base_sha, "heads": tries})
         if mend is None:
+            _remember(folder, red_tries={})  # the next round tries each of them again
             red = {
                 "base": base_sha,
                 "tried": sorted(c.id for c in ready),
