@@ -580,14 +580,15 @@ _BEHAVES = (
 
 #: Work in hand, as the word that opens a clause: "deploying", "rebasing #14" (#819).
 _AT_WORK = (
-    r"(?:(?:re)?(?:deploy|publish|releas|bas|upload|migrat|build|test|push)|clean|writ"
-    r"|monitor|finish|resolv)ing\b"
+    r"(?:(?:(?:re)?(?:deploy|publish|releas|bas|upload|migrat|build|test|push)|clean"
+    rf"|writ|monitor|finish|resolv)ing\b|landing\b(?={_TO_A_REF}))"
 )
 #: ... unless the clause says that it is over: "testing #12 passed", "testing: green",
 #: "#12 testing guide landed". Not "uploading the finished video".
 _NOT_OVER = (
     r"(?!:?[ \t]+(?:showed|confirmed|covered|added)\b)"
-    r"(?!:?[ \t]+(?:(?!(?:that|if|whether|how|what|until)\b)[\w#./-]+[ \t]+){0,4}?"
+    r"(?!:?[ \t]+(?:(?!(?:that|if|whether|how|what|until|now|since|as|before|after|once"
+    r"|my)\b)[\w#./-]+[ \t]+){0,4}?"
     r"(?:passed|succeeded"
     r"|(?<!\bthe )(?<!\ba )(?:finished|worked)"
     r"|(?:done|complete|green|merged|landed)(?=[ \t]*(?:[.,;)\n]|$))"
@@ -687,7 +688,7 @@ _CONFLICT_GONE = re.compile(
     r"(?:(?:the|a|an|all|its|both|merge|#?\d+|one|two|three|four|five)[ \t]+){0,3}"
     r"conflicts?\b(?:[ \t]+(?:with|on|in)\b)?"
     r"|\bconflicts?(?:[ \t]+(?:with|on|in)[ \t]+[\w./#-]+"
-    r"(?:(?:,|[ \t]+and)[ \t]+[\w./#-]+){0,4})?[ \t]+"
+    r"(?:(?:,|[ \t]+and)[ \t]+(?=[\w-]*[./#])[\w./#-]+){0,4})?[ \t]+"
     r"(?:(?:is|are|was|were|now|all|already)[ \t]+){0,3}(?:resolved|fixed|solved|handled|gone)\b"
 )
 
@@ -732,8 +733,7 @@ _BARE_NO = re.compile(
 _ANSWERED = re.compile(
     # the head stays on its line too: "PRs: none\nleft to do: rebase #46" is a wait
     r"(?i)\b(?:no|nothing|none|zero)[ \t]+"
-    # one of these before the word, never one of a list: "no deploy, release pending"
-    r"(?:(?:is|are|else|further|deploys?|releases?|builds?)[ \t]+)?"
+    r"(?:(?:is|are|else|further)[ \t]+)?"
     r"(?:open|pending|left|remaining|blocking|blocked|waits?|waiting|failing|red|unmerged"
     r"|unlanded|uncommitted|unpushed|draft|wip|manual|follow-?ups?|needs?|todo"
     r"|under[ \t-]?way|ongoing|deploying|in conflict|conflict(?:ed|ing)"
@@ -799,6 +799,10 @@ _ANSWERED_ALONE = re.compile(
     r"(?:left(?:[ \t]+behind)?|remain(?:s|ing)?|open|outstanding|pending|unmerged"
     r"|unlanded|uncommitted|unpushed|needed|required|kept|parked|reopened|in conflict"
     rf"|conflicted|conflicting|under[ \t-]?way|ongoing){_CLAUSE_ENDS}"
+    # one of these by itself, never one of a list ("no deploy, release pending"), and only
+    # with a word that says none is owed: not "scheduled", not "pending approval"
+    rf"|{_NEGATOR}[ \t]+(?:deploys?|releases?|builds?|migrations?)[ \t]+"
+    rf"(?:(?:is|are)[ \t]+)?(?:pending|left|waiting|ongoing|under[ \t-]?way){_CLAUSE_ENDS}"
 )
 
 #: "Nothing owed to the owner", "no manual step for the user", "nothing needed from
