@@ -219,3 +219,7 @@ def test_a_second_token_past_the_clip_hides_no_part_of_the_first(clip, room, gap
     shown, _ = clip(f"{before} {' '.join(parts)} {after} {other} and more")
     page = publishable_line(shown)
     assert not any(part[:6] in page for part in parts)
+
+
+def test_a_text_on_one_line_is_read_with_its_words_openings_left_in():
+    assert squeezed_note("to" + "ken: 'wLiLiiqrzKzlNfo' 12: Fa 12: lHuGP")

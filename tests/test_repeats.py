@@ -749,3 +749,24 @@ def test_the_command_says_which_asks_its_own_filters_show(monkeypatch, tmp_path)
     assert not shows({"kind": "ask", "name": "quiet"})  # a dropped line
     assert not shows({"kind": "idle", "name": "loud"})  # a kind not picked
     assert shows({"kind": _watch.HELD_KIND, "name": "x"})  # its count is given once
+
+
+@pytest.mark.parametrize("spoilt", [{"position": None}, {"before": {"s1": {"no": 1}}}])
+def test_a_run_that_starts_fresh_holds_no_ask_back(session, spoilt):
+    """It read nothing of what was said since, another ask among it."""
+    session.stop(ASK)
+    assert session.look()
+    session.cursor |= spoilt
+    ticks = iter([lambda: session.stop(ASK)])
+    kinds = [
+        event["kind"]
+        for event in _watch.events(
+            home=session.home,
+            is_alive=alive,
+            ticks=1,
+            sleep=lambda s: next(ticks)(),
+            events_path=session.log,
+            resume=session.cursor,
+        )
+    ]
+    assert "ask" in kinds

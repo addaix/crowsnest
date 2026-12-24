@@ -743,3 +743,55 @@ def test_a_store_that_cannot_be_written_means_no_push_and_the_same_error(tmp_pat
         tools.keep(
             "lookout", config=cfg, store=Full(), notify=lambda t, b: pytest.fail(b)
         )
+
+
+def _keeper(f, sent):
+    def tick(at, *, up=False, away="", heard=True):
+        f.up = up
+        return keep.tick(
+            "cn-mac",
+            live=f.live,
+            restart=f.restart,
+            notify=lambda title, body: heard and (sent.append(title) or True),
+            elsewhere=lambda name: away,
+            store=f.store,
+            now=at,
+        )
+
+    return tick
+
+
+def _down_and_heard(tick, sent):
+    at = T0
+    while not sent:
+        tick(at)
+        at += timedelta(minutes=1)
+    assert sent == ["cn-mac is down"]
+    return at + timedelta(seconds=keep.DFLT_STABLE_AFTER_S + 60)
+
+
+def test_that_it_runs_again_is_said_until_it_is_heard():
+    f, sent = Fake(works=False), []
+    tick = _keeper(f, sent)
+    at = _down_and_heard(tick, sent)
+    for minute in range(10):
+        tick(at + timedelta(minutes=minute), up=True, heard=False)
+    for minute in range(10, 120):
+        tick(at + timedelta(minutes=minute), up=True)
+    assert sent == ["cn-mac is down", "cn-mac is running again"]
+
+
+def test_two_keepers_whose_push_fails_answer_the_alarm_once_it_goes():
+    """One finds it in the other's account, the other finds it running."""
+    f, sent, tried = Fake(works=False), [], []
+    tick = _keeper(f, sent)
+    at = _down_and_heard(tick, sent)
+    for minute in range(150):
+        now, heard = at + timedelta(minutes=minute), minute >= 30
+        for given in ({"away": "It runs in work."}, {"up": True}):
+            before = f.store["cn-mac"].get("unsent", 0)
+            tick(now, heard=heard, **given)
+            tried.append(f.store["cn-mac"].get("unsent", 0) > before)
+    assert len(sent) > 1 and "cn-mac is down" not in sent[1:]
+    assert len(sent[1:]) == len(set(sent[1:]))
+    assert sum(tried) < 12  # it backs off, whichever of the two tries

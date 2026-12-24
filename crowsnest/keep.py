@@ -249,19 +249,21 @@ def tick(
             now + timedelta(seconds=wait_after(tries, first=first_wait, most=max_wait))
         )
 
-    def push(title: str, body: str) -> bool:
+    def push(title: str, body: str, *, waits_as: str = "") -> bool:
         """Whether the person is told now. One that failed is tried again, less and less
-        often: it may have reached them all the same."""
-        due = _at(doc.get("next_push")) if doc.get("unsent_title") == title else None
+        often: it may have reached them all the same. ``waits_as``: the title of another
+        one that failed, whose times it keeps to."""
+        key = waits_as or title
+        due = _at(doc.get("next_push")) if doc.get("unsent_title") == key else None
         if due is not None and now < due <= now + timedelta(seconds=max_wait):
             return False
         if notify(title, body) is not False:
             for key in UNSENT:
                 doc.pop(key, None)
             return True
-        again = doc.get("unsent_title") == title
+        again = doc.get("unsent_title") == key
         doc["unsent"] = int(doc.get("unsent") or 0) * again + 1
-        doc["unsent_title"] = title
+        doc["unsent_title"] = key
         doc["next_push"] = wait(doc["unsent"])
         return False
 
@@ -316,26 +318,31 @@ def tick(
             session_url=getattr(session, "session_url", "") or "",
         )
         last = _at(doc.get("last_try"))
-        # an alarm may outlast its outage: a stay in another account ended that one, and
-        # the push to say so failed (:func:`away`)
+        # an alarm may outlast its outage: that one is over, and the push to say so
+        # failed, here or in :func:`away`
         alarm = bool(doc.get("alerted") or doc.get("told_login"))
         if (doc.get("down_since") or alarm) and (
             last is None or (now - last).total_seconds() >= stable_after
         ):
+            # the other account's keeper may still have to say its own (:func:`away`)
+            theirs = doc.get("unsent_title") == ELSEWHERE_TITLE.format(name)
+            answered = True
             if alarm:
                 since = doc.get("down_since")
-                notify(
+                answered = push(
                     f"{name} is running again",
                     f"{name} is back (pid {doc['pid']}) after {doc.get('tries', 0)} "
                     f"restart(s); it was down from {_hhmm(since)}."
                     if since
                     else f"{name} is back (pid {doc['pid']}).",
+                    waits_as=ELSEWHERE_TITLE.format(name) if theirs else "",
                 )
-            # the other account's keeper still has to say its own (:func:`away`)
-            theirs = doc.get("unsent_title") == ELSEWHERE_TITLE.format(name)
             for key in OUTAGE:
-                if not (theirs and key in UNSENT):
-                    doc.pop(key, None)
+                if key in UNSENT and (theirs or not answered):
+                    continue
+                if key in ("alerted", "told_login") and not answered:
+                    continue  # the last they heard is that it is down: said again
+                doc.pop(key, None)
             doc["up_since"] = stamp
         doc.setdefault("up_since", stamp)
         return done("alive")
