@@ -4,7 +4,7 @@
 
 A machine running many Claude Code sessions has a question nobody answers: *what are they all doing, and which of them needs me?* Each session knows only itself, the terminal tabs are silent until you click them, and the answer lives in forty scrollbacks.
 
-`crowsnest` reads what Claude Code already writes, the registry it keeps for every running session and the transcript each one appends to, and answers in three tiers, cheapest first. It can start a new named session (`crowsnest spawn`), but it never sends into, kills, or otherwise writes into a session that already exists.
+`crowsnest` reads what Claude Code already writes, the registry it keeps for every running session and the transcript each one appends to, and answers in three tiers, cheapest first. It can also act, by a command you run, a timer you set or a hook you turn on: start a new named session (`crowsnest spawn`), send a message to one that is running (`crowsnest tell`, among others), and end one that is finished (`crowsnest close`, `crowsnest reap --apply`), which can be resumed after. It never writes into another session's files.
 
 ## Start here
 

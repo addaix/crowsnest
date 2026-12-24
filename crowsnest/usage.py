@@ -120,10 +120,11 @@ class Reading:
     def headroom_per_day(self, *, now: datetime | None = None) -> float | None:
         """Points left under 100 per remaining day: the account with more takes the work (#298).
 
-        ``None`` when the reset time is unknown; a reset under an hour away counts as an hour.
+        ``None`` when the reset time is unknown, or past: the reading is then of the week
+        before, and says nothing of this one. A reset under an hour away counts as an hour.
         """
         hours = self.hours_to_reset(now=now)
-        if hours is None:
+        if hours is None or hours <= 0:
             return None
         return round((100 - self.pct) / (max(hours, 1.0) / 24), 1)
 
@@ -163,6 +164,8 @@ def format_line(d: dict) -> str:
         if d.get("reset_suspected")
         else ""
     )
+    if hours is not None and hours <= 0:
+        flag += "  OUT OF DATE (this reading is of the week before)"
     return (
         f"{d['profile']}  seven_day={d['pct']:g}%  five_hour={five}  {reset}{age}{flag}"
     )
@@ -380,7 +383,9 @@ def spawn_note(
     ``line`` is ``usage: tw 46% (55h to reset), iq 29% (77h to reset; more headroom)``, the
     account with more headroom per remaining day marked. ``warning`` is non-empty when
     ``target`` is past ``warn_pct`` with more than ``warn_hours`` left, and says which
-    account has room. Both are ``''`` when there is nothing to compare.
+    account has room. An account whose week has reset since its reading is named as such,
+    and is never the one with more headroom: nothing says how much of the new week is
+    used. Both are ``''`` when there is nothing to compare.
 
     >>> a = dict(profile='tw', pct=85, hours_to_reset=60.0, headroom_per_day=6.0)
     >>> b = dict(profile='iq', pct=9, hours_to_reset=60.0, headroom_per_day=36.4)
@@ -389,10 +394,16 @@ def spawn_note(
     'usage: tw 85% (60h to reset), iq 9% (60h to reset; more headroom)'
     >>> warning.startswith('tw is at 85%')
     True
+    >>> old = dict(profile='iq', pct=90, hours_to_reset=-3.0, headroom_per_day=None)
+    >>> spawn_note([a, old], target='tw')[0]
+    'usage: tw 85% (60h to reset), iq unknown (its week reset 3h ago, no reading of the new one)'
     """
+    readings = list(readings)
     rows = [r for r in readings if r.get("headroom_per_day") is not None]
     if not rows:
         return "", ""
+    left = [(r, r.get("hours_to_reset")) for r in readings]
+    outdated = [r for r, hours in left if hours is not None and hours <= 0]
     best = max(rows, key=lambda r: r["headroom_per_day"])
     parts = []
     for r in sorted(rows, key=lambda r: r["profile"] != target):
@@ -400,6 +411,11 @@ def spawn_note(
         parts.append(
             f"{r['profile']} {r['pct']:g}% ({r['hours_to_reset']:g}h to reset{more})"
         )
+    for r in outdated:
+        ago = (
+            f"its week reset {abs(r['hours_to_reset']):g}h ago, no reading of the new one"
+        )
+        parts.append(f"{r['profile']} unknown ({ago})")
     warning = ""
     mine = next((r for r in rows if r["profile"] == target), None)
     if mine and mine["pct"] >= warn_pct and mine["hours_to_reset"] > warn_hours:
