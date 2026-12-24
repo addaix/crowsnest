@@ -1866,6 +1866,41 @@ def depends_on_settings(*, path: str | Path | None = None) -> DependsOnSettings:
     return _typed_table(path, DEPENDS_ON_KEY, DependsOnSettings)
 
 
+#: The config file's table for what a finished session may still owe (:mod:`crowsnest.closeout`).
+CLOSEOUT_KEY = "closeout"
+
+
+@dataclass(frozen=True)
+class CloseoutSettings:
+    """The ``[closeout]`` table: the steps ``close --finished`` shows beside a session.
+
+    ``handoff_labels`` are the labels that hand an open issue to someone, so it is not the
+    session's to close; ``deploy_records`` the files saying what each app's last deploy
+    held (none: deploys are not looked at); ``trackers`` the repositories, besides the
+    app's own, whose ``needs-deploy`` issues count. False in ``enabled`` shows nothing.
+
+    >>> CloseoutSettings().enabled, CloseoutSettings().deploy_records
+    (True, ())
+    """
+
+    enabled: bool = True
+    handoff_labels: tuple[str, ...] = ("manual-task", "needs-deploy", "icebox")
+    deploy_records: tuple[str, ...] = ()
+    trackers: tuple[str, ...] = ()
+
+
+def closeout_settings(*, path: str | Path | None = None) -> CloseoutSettings:
+    """The config file's ``[closeout]`` table, or the defaults.
+
+    .. code-block:: toml
+
+        [closeout]
+        deploy_records = ["~/platform/deploy.lock", "~/platform/deploy_locks/*.lock"]
+        trackers = ["me/chores"]
+    """
+    return _typed_table(path, CLOSEOUT_KEY, CloseoutSettings)
+
+
 #: The config file's table for the standing lander (:mod:`crowsnest.lander`, #304).
 LANDER_KEY = "lander"
 

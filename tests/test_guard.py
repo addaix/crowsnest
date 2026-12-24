@@ -1991,6 +1991,37 @@ def test_finished_sorts_what_passes_by_what_the_ledger_says(repo, tmp_path):
     assert [n for n, r in rows.items() if r["close"]] == ["done"]
 
 
+def test_what_a_session_may_still_have_to_do_is_shown_and_decides_nothing(repo, tmp_path):
+    from crowsnest.__main__ import _finished_page
+
+    done = _worker(repo, tmp_path, 1, name="done")
+    quiet = _worker(repo, tmp_path, 2, name="quiet", said="Merged.")
+    busy = _worker(repo, tmp_path, 3, name="busy", status="busy")
+
+    def finished(**given):
+        return guard.finished(
+            sessions=[done, quiet, busy],
+            settings=GuardSettings(),
+            ctx=_ctx(verdicts=_done(done), touched_cache=tmp_path / "c"),
+            **given,
+        )
+
+    def look(session):
+        if session is quiet:
+            raise OSError("no store")
+        return {"steps": [{"rule": "issues", "next": "close or label U"}], "unknown": ["V"]}
+
+    plain, shown = finished(), finished(closeout=look)
+    rows = {r["session"]["name"]: r.pop("closeout", None) for r in shown["plan"]}
+    assert shown == plain and shown["finished"] == [done.session_id]
+    assert rows["done"] == look(done) and rows["busy"] is None
+    assert rows["quiet"]["error"] == "OSError: no store"
+
+    page = _finished_page(finished(closeout=look))
+    assert "close or label U" in page and "1 that could not be told" in page and "no store" in page
+    assert "Maybe still to do" not in _finished_page(plain)
+
+
 def test_finished_takes_its_idle_window_from_the_caller(repo, tmp_path):
     s = _worker(repo, tmp_path)
     ctx = _ctx(verdicts=_done(s), touched_cache=tmp_path / "c")

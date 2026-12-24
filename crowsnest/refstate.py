@@ -7,7 +7,7 @@ the page only reads it. A state older than ``stale_after`` reads as unknown, and
 claims nothing it does not know.
 
 The store maps ``"owner/repo"`` to ``{"fetched_at", "items": {number: {"state", "title",
-"closed_at"}}}``; by default one JSON file per repository under ``<data dir>/refs/``.
+"closed_at"}}}`` (and ``"labels"``, for an open issue that has some); by default one JSON file per repository under ``<data dir>/refs/``.
 ``fetch=`` is how a repository's issues and pull requests are listed, ``(owner, repo) ->
 {number: item}``; by default the ``gh`` CLI, twice per repository (issues, then pull
 requests). :func:`refresh` asks only for repositories whose state is older than
@@ -128,7 +128,7 @@ def _when(text) -> datetime | None:
 
 
 def _gh_list(kind: str, owner: str, repo: str) -> list[dict]:
-    fields = "number,title,state,closedAt"
+    fields = "number,title,state,closedAt" + (",labels" if kind == "issue" else "")
     argv = [
         "gh", kind, "list", "--repo", f"{owner}/{repo}", "--state", "all",
         "--limit", str(LIST_LIMIT), "--json", fields,
@@ -158,6 +158,9 @@ def gh_fetch(owner: str, repo: str) -> dict[str, dict]:
                 "title": str(got.get("title") or ""),
                 "closed_at": str(got.get("closedAt") or ""),
             }
+            labels = [str(x.get("name") or "") for x in got.get("labels") or ()]
+            if labels and items[number]["state"] == "open":
+                items[number]["labels"] = labels
     return items
 
 
@@ -253,8 +256,8 @@ def state_of(
     now: datetime | None = None,
     stale_after: timedelta = DFLT_STALE_AFTER,
 ) -> dict | None:
-    """``{"state", "title", "closed_at"}`` for an issue or pull request URL, or ``None`` when
-    it is not one, the store has not seen it, or what it knows is older than ``stale_after``.
+    """``{"state", "title", "closed_at"}`` for an issue or pull request URL (and ``"labels"``
+    when the store has some), or ``None`` when it is not one, the store has not seen it, or what it knows is older than ``stale_after``.
 
     >>> store = {'o/r': {'fetched_at': '2026-02-01T12:00:00+00:00',
     ...                  'items': {'3': {'state': 'closed', 'title': 'Fix it', 'closed_at': ''}}}}
@@ -287,4 +290,5 @@ def state_of(
         "state": item["state"],
         "title": str(item.get("title") or ""),
         "closed_at": str(item.get("closed_at") or ""),
+        **({"labels": list(item["labels"])} if item.get("labels") else {}),
     }

@@ -3631,6 +3631,7 @@ def finished(
     progress: Callable[[int, int], None] | None = None,
     peek: Callable[[LiveSession], str | None] | None = None,
     derived: MutableMapping[str, Any] | None = None,
+    closeout: Callable[[LiveSession], Mapping] | None = None,
 ) -> dict:
     """Propose what to close: the sessions that pass every check but the ledger's, sorted.
 
@@ -3644,6 +3645,11 @@ def finished(
     checkouts gave a moment ago, as the roster's marks do: this proposes, and ``close``
     checks each session again, afresh. ``None`` reads afresh here too, which a caller
     that closes on this answer needs.
+
+    ``closeout`` (:func:`crowsnest.closeout.looker`; default none) says what a listed
+    session may still have to do. It is asked once the sessions are sorted and its answer
+    is only shown, as ``closeout`` in the session's ``plan`` row: no list and no command
+    here depends on it.
 
     Closes nothing. A session that is resting, idle for ``idle_hours`` (default
     ``[guard] idle_hours``), not protected and with nothing unlanded is
@@ -3734,6 +3740,13 @@ def finished(
     ids = [r["session"]["session_id"] for r in done if not r["archivable"]]
     archive_ids = [r["session"]["session_id"] for r in archived]
     scope = close_scope(home)
+    if closeout is not None:
+        for row in {r["session"]["pid"]: r for r in (*archived, *done, *review)}.values():
+            try:
+                row["closeout"] = dict(closeout(by_pid[row["session"]["pid"]]))
+            except Exception as exc:  # noqa: BLE001 -- shown only: it never fails the list
+                said = f"{type(exc).__name__}: {exc}"
+                row["closeout"] = {"steps": [], "unknown": [], "error": said}
     return {
         "idle_hours": ctx.settings.idle_hours,
         "archivable": archive_ids,
