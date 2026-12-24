@@ -4819,6 +4819,7 @@ def finished(
         config=config,
         progress=progress,
         peek=peek,
+        derived=guard.derived_store(),  # a proposal: `close` checks afresh (#808)
     )
     acting = guard.managers_elsewhere(home, config=config)
     # its close lines carry the same scope (#181)
