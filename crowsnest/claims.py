@@ -30,13 +30,13 @@ from __future__ import annotations
 import json
 import os
 import re
-from collections.abc import Iterator, Mapping, MutableMapping
+from collections.abc import Iterable, Iterator, Mapping, MutableMapping
 from datetime import datetime, timezone
 from pathlib import Path
 
 from crowsnest.paths import data_dir
 
-__all__ = ["ClaimStore", "dflt_store", "record", "state_for"]
+__all__ = ["ClaimStore", "dflt_store", "record", "recorded_refs", "state_for"]
 
 #: The status word a claim writes into the ledger's ``state`` field.
 DONE_WORD = "done"
@@ -94,14 +94,54 @@ def dflt_store() -> ClaimStore:
     return ClaimStore(data_dir() / "claims")
 
 
-def state_for(evidence: str = "") -> str:
-    """The ledger ``state`` a claim writes: ``done``, or ``done — <evidence>``.
+#: A whole reference to a GitHub issue or pull request: its URL or ``owner/repo#N``.
+_WHOLE_REF = re.compile(
+    r"(?:https://github\.com/)?(?P<owner>[A-Za-z0-9-]+)/(?P<repo>[\w.-]+)"
+    r"(?:#|/(?:issues|pull)/)(?P<number>[1-9]\d*)"
+)
+
+
+def recorded_refs(refs: str | Iterable[str] = "") -> tuple[str, ...]:
+    """The issues and pull requests in ``refs`` as ``owner/repo#N``, each once.
+
+    ``refs`` is one string (commas or spaces between them) or several. Anything that is
+    not a whole reference raises ``ValueError``: "the owner will look" records nothing.
+
+    >>> recorded_refs('o/r#3, https://github.com/o/r/pull/4 o/r#3')
+    ('o/r#3', 'o/r#4')
+    >>> recorded_refs('#3')
+    Traceback (most recent call last):
+    ...
+    ValueError: '#3' is not a whole issue or PR reference (owner/repo#N, or its URL)
+    """
+    given = [refs] if isinstance(refs, str) else list(refs)
+    found: dict[str, None] = {}
+    for item in re.split(r"[\s,]+", " ".join(map(str, given)).strip()):
+        if not item:
+            continue
+        ref = _WHOLE_REF.fullmatch(item)
+        if not ref:
+            raise ValueError(
+                f"{item!r} is not a whole issue or PR reference (owner/repo#N, or its URL)"
+            )
+        found[f"{ref['owner']}/{ref['repo']}#{ref['number']}"] = None
+    return tuple(found)
+
+
+def state_for(evidence: str = "", recorded: str | Iterable[str] = "") -> str:
+    """The ledger ``state`` a claim writes: ``done``, or ``done — <evidence>``, and the
+    issues and PRs that hold what remains (:func:`recorded_refs`), in brackets.
 
     >>> state_for(), state_for('  PR #3 merged  ')
     ('done', 'done — PR #3 merged')
+    >>> state_for('PR #3 merged', 'o/r#4')
+    'done — PR #3 merged [recorded: o/r#4]'
     """
     evidence = " ".join(str(evidence or "").split())
-    return f"{DONE_WORD} — {evidence}" if evidence else DONE_WORD
+    refs = recorded_refs(recorded)
+    said = [evidence] if evidence else []
+    said += [f"[recorded: {', '.join(refs)}]"] if refs else []
+    return " — ".join([DONE_WORD, " ".join(said)]) if said else DONE_WORD
 
 
 def _now() -> str:
