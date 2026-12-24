@@ -316,14 +316,20 @@ def tick(
             session_url=getattr(session, "session_url", "") or "",
         )
         last = _at(doc.get("last_try"))
-        if doc.get("down_since") and (
+        # an alarm may outlast its outage: a stay in another account ended that one, and
+        # the push to say so failed (:func:`away`)
+        alarm = bool(doc.get("alerted") or doc.get("told_login"))
+        if (doc.get("down_since") or alarm) and (
             last is None or (now - last).total_seconds() >= stable_after
         ):
-            if doc.get("alerted") or doc.get("told_login"):
+            if alarm:
+                since = doc.get("down_since")
                 notify(
                     f"{name} is running again",
                     f"{name} is back (pid {doc['pid']}) after {doc.get('tries', 0)} "
-                    f"restart(s); it was down from {_hhmm(doc['down_since'])}.",
+                    f"restart(s); it was down from {_hhmm(since)}."
+                    if since
+                    else f"{name} is back (pid {doc['pid']}).",
                 )
             # the other account's keeper still has to say its own (:func:`away`)
             theirs = doc.get("unsent_title") == ELSEWHERE_TITLE.format(name)

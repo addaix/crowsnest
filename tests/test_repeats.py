@@ -601,6 +601,46 @@ def test_held_repeats_are_overdue_whatever_became_of_the_ask():
         assert not again.is_overdue(now=past_the_first)
 
 
+def test_a_repeat_said_late_does_not_put_off_the_held_line():
+    """The window runs from when the ask was told, not from its last repeat."""
+    told = repeats.ToldAsks()
+    for at in ("12:00", "12:30", "17:50"):
+        told.is_repeat(_line(at=f"2026-01-05T{at}:00+00:00"))
+    assert told.is_overdue(now=repeats._seconds("2026-01-05T18:01:00+00:00"))
+
+
+def test_a_run_long_after_the_last_one_still_says_what_was_held(
+    session, lines, tmp_path, monkeypatch
+):
+    loud = ("ask", _watch.HELD_KIND)
+    session.stop(ASK)
+    lines(loud)
+    session.stop(ASK)
+    assert lines(loud) == []
+    kept = tmp_path / "cursor.json"
+    _watch.write_cursor(kept, session.cursor)
+    later = _watch.time.time() + _watch.CURSOR_MAX_AGE_S + 60
+    monkeypatch.setattr(_watch.time, "time", lambda: later)
+    scope = session.cursor["scope"]
+    assert _watch.read_cursor(kept, scope=scope) is None
+    over = _watch.held_over(kept, scope=scope)
+    assert "position" not in over  # it starts fresh, and is told nothing old
+    got = list(
+        _watch.events(
+            home=session.home,
+            is_alive=alive,
+            ticks=1,
+            sleep=lambda s: None,
+            events_path=session.log,
+            resume=over,
+        )
+    )
+    assert [event["kind"] for event in got] == [_watch.HELD_KIND]
+    assert got[0]["detail"].endswith(" 1")
+    assert _watch.held_over(kept, scope="another") is None
+    assert _watch.held_over(tmp_path / "none.json") is None
+
+
 def test_one_session_too_many_is_named_as_one():
     told = _held(*((f"s{n}", 0) for n in range(repeats._SESSIONS_SHOWN + 1)))
     assert told.take_held().endswith(", 1 other 2")
@@ -633,7 +673,12 @@ def test_in_one_stream_a_line_not_shown_brings_no_held_line(session):
     "named, around",
     [
         ("https://x.example/plans/abc#step-2", "https://x.example/plans/abc"),
-        ("https://x.example/plans/abc", "http://x.example/plans/abc?v=2"),
+        ("https://x.example/plans/abc?v=2", "http://x.example/plans/abc"),
+        ("https://x.example/plans/abc!", "https://x.example/plans/abc"),
+        ("https://x.example/plans/abc\u2026", "https://x.example/plans/abc"),
+        ("https://x.example/plans/abc|", "https://x.example/plans/abc"),
+        ("https://x.example/plans/abc", "https://X.Example/plans/abc"),
+        ("https://X.Example/plans/abc", "https://x.example/plans/abc"),
         ("https://x.example/plans/abc/", "https://x.example/plans/abc"),
         ('"https://x.example/plans/abc"', "“https://x.example/plans/abc”"),
     ],
@@ -646,7 +691,7 @@ def test_a_page_is_known_by_its_address(named, around):
 
 def test_another_issue_s_number_is_not_the_one_named():
     assert repeats.ask_key(f"Merged acme/app#123.\n\n{ASK}") == repeats.ask_key(ASK)
-    assert not repeats.ask_key(f"CI is green.\n> Sign the DPA too.\n\n{ASK}")
+    assert not repeats.ask_key(f"CI is green.\n> run the import\n\n{ASK}")
     assert not repeats.ask_key(f"CI is green.\n- run the import\n\n{ASK}")
 
 

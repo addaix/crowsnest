@@ -109,6 +109,35 @@ def test_back_after_an_alert_says_so_once_it_has_held():
     assert keep.down(f.store) == []
 
 
+def test_back_here_after_a_stay_elsewhere_nobody_was_told_of_says_so_once():
+    f, sent = Fake(works=False), []
+
+    def tick(at, *, up=False, away="", heard=True):
+        f.up = up
+        return keep.tick(
+            "cn-mac",
+            live=f.live,
+            restart=f.restart,
+            notify=lambda title, body: heard and (sent.append((title, body)) or True),
+            elsewhere=lambda name: away,
+            store=f.store,
+            now=at,
+        )
+
+    at = T0
+    while not sent:
+        tick(at)
+        at += timedelta(minutes=1)
+    assert sent[0][0] == "cn-mac is down"
+    at += timedelta(seconds=keep.DFLT_STABLE_AFTER_S + 60)
+    assert tick(at, away="It runs in work.", heard=False)["action"] == "elsewhere"
+    assert "down_since" not in f.store["cn-mac"]
+    for minute in range(1, 4):
+        assert tick(at + timedelta(minutes=minute), up=True)["action"] == "alive"
+    assert [title for title, _ in sent[1:]] == ["cn-mac is running again"]
+    assert "down from" not in sent[1][1]
+
+
 def test_reset_tries_again_and_off_stops_keeping():
     f = Fake(works=False)
     at = T0
