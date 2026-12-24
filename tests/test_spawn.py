@@ -2077,6 +2077,10 @@ def test_spawn_starts_a_folder_whose_own_settings_approved_the_server(
         (["--tools", "", "--", "--permission-mode=plan"], ""),
         (["--max-turns", "3", "--permission-mode", "plan"], "plan"),
         (["--model=opus", "--permission-mode=plan"], "plan"),
+        (["-pn", "--permission-mode=plan"], ""),
+        (["-cn", "x", "--permission-mode=plan"], "plan"),
+        (["-rn", "--permission-mode=plan"], "plan"),  # resumes a session called "n"
+        (["--agent-color", "--permission-mode=plan"], ""),
     ],
 )
 def test_what_an_option_takes_as_its_value_is_no_option(argv, mode):
@@ -2087,7 +2091,7 @@ def test_what_an_option_takes_as_its_value_is_no_option(argv, mode):
 
 
 def test_a_model_is_read_from_an_option_and_not_from_a_value():
-    argv = ["claude", "-n", "--model", "x", "--model", "opus"]
+    argv = ["claude", "-n", "--model", "--model", "haiku", "--model", "opus"]
     assert spawn_module.session_model(7, home="/none", argv_of=lambda pid: argv) == (
         "opus",
         "flag",
@@ -2100,10 +2104,12 @@ def test_a_model_is_read_from_an_option_and_not_from_a_value():
         ("claude --permission-mode plan", "plan"),
         ("claude -n my session --dangerously-skip-permissions", ""),
         ("claude --permission-mode bypassPermissions", ""),
+        ("claude --permission-mode acceptEdits", ""),
+        ("claude --permission-mode auto", ""),
         ("claude --permission-mode is what it says", ""),
     ],
 )
-def test_a_line_whose_arguments_are_a_guess_never_skips_permissions(line, mode):
+def test_a_line_whose_arguments_are_a_guess_gives_no_wider_mode(line, mode):
     joined = spawn_module._Joined(line.split())
     found = spawn_module.spawner_permission_mode(
         {"CLAUDE_PID": "7"}, argv_of=lambda pid: joined

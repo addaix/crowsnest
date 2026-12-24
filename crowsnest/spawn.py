@@ -330,12 +330,21 @@ _TAKES_A_VALUE = frozenset(
     " --plugin-url --remote-control-session-name-prefix --session-id --setting-sources"
     " --settings --system-prompt --system-prompt-file --system-prompt-snapshot"
     " --tools"
-    " --advisor --agent-id --agent-name --append-subagent-system-prompt"
-    " --append-subagent-system-prompt-file --channels --managed-settings --max-cost"
-    " --max-turns --parent-session-id --plan-mode-instructions --plugin-dir-no-mcp"
-    " --prefill --resume-session-at --rewind-files --sdk-url --task-budget --team-name"
-    " --teammate-mode --thinking --thinking-display".split()
+    " --advisor --agent-color --agent-id --agent-name --agent-type"
+    " --append-subagent-system-prompt --append-subagent-system-prompt-file --channels"
+    " --client-data-url --dangerously-load-development-channels --fast-mode"
+    " --inherit-permission-mode --initialize-fields --instruction-dirs"
+    " --managed-settings --max-thinking-tokens --max-turns --messaging-socket-path"
+    " --metadata --on-branch --parent-session-id --plan-mode-instructions"
+    " --plugin-dir-no-mcp --prefill --prefill-b64 --proactivity --project-config-root"
+    " --ref --resume-drops-turn --resume-session-at --rewind-files --sdk-url"
+    " --task-budget --team-name --teammate-mode --thinking --thinking-display"
+    " --tree-ready-file --watch-artifact --workload".split()
 )
+
+#: Several one-letter options in one word, the last of them ``-n``, which takes the next
+#: argument; behind another that takes a value, the rest of the word is that value.
+_ENDS_IN_NAME = re.compile(r"-[^-=nrdw]+n")
 
 
 def _options(argv: Sequence[str]) -> Iterator[tuple[str, str]]:
@@ -354,7 +363,7 @@ def _options(argv: Sequence[str]) -> Iterator[tuple[str, str]]:
         if arg == "--":
             return
         name, given, value = arg.partition("=")
-        if arg in _TAKES_A_VALUE:
+        if arg in _TAKES_A_VALUE or _ENDS_IN_NAME.fullmatch(arg):
             yield arg, next(args, "")
         elif arg.startswith("--") and given:
             yield name, value
@@ -371,6 +380,11 @@ def _mode_in(argv: Sequence[str]) -> str:
         if option == _MODE_FLAG:
             mode = value
     return mode
+
+
+#: The modes a line whose arguments are a guess is taken at its word for: none of them lets
+#: a session do more than the account's own setting.
+_NEVER_WIDER = frozenset({"default", "dontAsk", "manual", "plan"})
 
 
 class _Joined(list):
@@ -505,8 +519,8 @@ def spawner_permission_mode(
     if not argv:
         return None
     mode = _mode_in(argv)
-    if isinstance(argv, _Joined) and mode not in KNOWN_MODES - BYPASS_MODES:
-        return ""  # the word may stand in a prompt: too little to skip permissions on
+    if isinstance(argv, _Joined) and mode not in _NEVER_WIDER:
+        return ""  # the word may stand in a prompt
     return mode
 
 
@@ -599,9 +613,10 @@ def session_model(
     >>> session_model(7, home='/no/such/home', argv_of=lambda pid: ['claude', '--model', 'opus'])
     ('opus', 'flag')
     """
-    for option, value in _options((argv_of or _process_argv)(pid) or []):
-        if option == _MODEL_FLAG and value:
-            return value, "flag"
+    options = _options((argv_of or _process_argv)(pid) or [])
+    named = [value for option, value in options if option == _MODEL_FLAG and value]
+    if named:
+        return named[-1], "flag"  # the last one counts, as in claude
     configured = _settings_model(home)
     return (configured, "settings") if configured else ("", "")
 
