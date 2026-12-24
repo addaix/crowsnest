@@ -2,6 +2,12 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.475] - 2026-12-24
+
+### Added
+
+- feat(rewatch): a watch that stays off is said once per incident ([#832](https://github.com/addaix/crowsnest/pull/832))
+
 ## [0.0.474] - 2026-12-24
 
 - guard: the agents' bin clears itself; alert when its job stops ([#828](https://github.com/addaix/crowsnest/pull/828))
