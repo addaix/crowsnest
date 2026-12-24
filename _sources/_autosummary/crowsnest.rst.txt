@@ -127,6 +127,7 @@
    said
    schedule
    skills
+   spellings
    standing
    switchboard
    synopsis

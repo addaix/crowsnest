@@ -97,6 +97,7 @@
 - [crowsnest.said](_autosummary/crowsnest.said.html.md): When the thing an item quotes was said: its own time, taken from its own source.
 - [crowsnest.schedule](_autosummary/crowsnest.schedule.html.md): Scheduled sessions: a named session started on a calendar, by whenthen (#225).
 - [crowsnest.skills](_autosummary/crowsnest.skills.html.md): The agent-facing surface: the skills, the subagent, and the command that installs them.
+- [crowsnest.spellings](_autosummary/crowsnest.spellings.html.md): The same shell command, spelled so that the folders it reached can be read off it.
 - [crowsnest.standing](_autosummary/crowsnest.standing.html.md): Standing watches: a session’s recurring prompt, kept by whenthen instead of the session.
 - [crowsnest.switchboard](_autosummary/crowsnest.switchboard.html.md): The switchboard: any session or plain process messages a live session, with no model turn.
 - [crowsnest.synopsis](_autosummary/crowsnest.synopsis.html.md): A group’s synopsis: a few lines on what needs the person, what is working, what finished.
@@ -110,7 +111,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 23:35 UTC from commit e5892cb on branch main, for crowsne...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 23:46 UTC from commit b8c1888 on branch main, for crowsne...
 
 ## Optional
 

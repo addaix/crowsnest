@@ -156,6 +156,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.schedule.html">crowsnest.schedule</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.spellings.html">crowsnest.spellings</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.standing.html">crowsnest.standing</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
@@ -333,6 +334,12 @@ compared, never diff text): closing loses nothing. A checkout under an app’s d
 (<code class="docutils literal notranslate"><span class="pre">~/.local/share</span></code>) holds the app’s runtime state, not a session’s work, and the
 uncommitted state of one a package manager keeps (<code class="xref py py-data docutils literal notranslate"><span class="pre">TOOL_HOMES</span></code>: Homebrew, pyenv)
 is the tool’s; a commit there is still checked.</p>
+<p>A command is read as it was written and in its other spellings
+(<a class="reference internal" href="crowsnest.spellings.html#module-crowsnest.spellings" title="crowsnest.spellings"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.spellings</span></code></a>): a variable or a loop’s name put in, <code class="docutils literal notranslate"><span class="pre">(cd</span> <span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">pushd</span> <span class="pre">x</span></code>
+and <code class="docutils literal notranslate"><span class="pre">cd</span> <span class="pre">x</span> <span class="pre">#</span> <span class="pre">why</span></code> as the <code class="docutils literal notranslate"><span class="pre">cd</span></code> they are, a glob as the files it names. Where it moved to
+a folder that no spelling shows (<code class="docutils literal notranslate"><span class="pre">cd</span> <span class="pre">&quot;$(...)&quot;</span></code>), a change made in a checkout the session
+touched, in the seconds that command ran, is taken for its own. A checkout the session
+renamed since (<code class="docutils literal notranslate"><span class="pre">mv</span></code>, <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">worktree</span> <span class="pre">move</span></code>) is looked at under its new name.</p>
 <p>Every doubt keeps: a git call that fails raises (the reaper keeps the session), and a
 pull-request lookup that fails reads as “no pull request”, so nothing is credited.</p>
 <p class="rubric">Module Attributes</p>
@@ -449,7 +456,8 @@ branches it wrote <em>about</em>. A heredoc fed to a shell or an interpreter (<c
 <dd><p>The newest commit of the local <code class="docutils literal notranslate"><span class="pre">branch</span></code> that no remote holds and that was made
 while a commit-making command of its own, one that ran in or named a path in one
 of <code class="docutils literal notranslate"><span class="pre">roots</span></code>, was running; <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> for none. A shared checkout’s <code class="docutils literal notranslate"><span class="pre">main</span></code> keeps
-other sessions’ commits too.</p>
+other sessions’ commits too. One that moved to a folder that cannot be read counts
+where it holds that folder’s name, as in <a class="reference internal" href="#crowsnest.ownwork.OwnWork.committing_in" title="crowsnest.ownwork.OwnWork.committing_in"><code class="xref py py-meth docutils literal notranslate"><span class="pre">committing_in()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
@@ -673,7 +681,9 @@ commands that is not a read (<code class="xref py py-data docutils literal notra
 <p>Yes when its edits wrote it (or a file inside it, for an untracked folder), when a
 writing command names it, or when a writing command ran in or named a folder
 holding it and the path changed while that command ran (a script, a formatter, a
-<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">stash</span> <span class="pre">pop</span></code>). A path that no longer exists counts under such a folder.
+<code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">stash</span> <span class="pre">pop</span></code>). A path that no longer exists counts under such a folder. So
+does one that changed while a command ran in a folder nothing can tell
+(<code class="xref py py-meth docutils literal notranslate"><span class="pre">Command.unread()</span></code>): doubt keeps.
 <code class="docutils literal notranslate"><span class="pre">tools=False</span></code> asks only of the shell, and whether it may have changed what the
 path <em>holds</em>: staging and committing a file its edit tools wrote does not.
 <code class="docutils literal notranslate"><span class="pre">came</span></code>: git has the path as untracked or added. A file moved, copied or unpacked

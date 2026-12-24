@@ -76,6 +76,13 @@ compared, never diff text): closing loses nothing. A checkout under an app’s d
 uncommitted state of one a package manager keeps (`TOOL_HOMES`: Homebrew, pyenv)
 is the tool’s; a commit there is still checked.
 
+A command is read as it was written and in its other spellings
+([`crowsnest.spellings`](crowsnest.spellings.html.md#module-crowsnest.spellings)): a variable or a loop’s name put in, `(cd x`, `pushd x`
+and `cd x # why` as the `cd` they are, a glob as the files it names. Where it moved to
+a folder that no spelling shows (`cd "$(...)"`), a change made in a checkout the session
+touched, in the seconds that command ran, is taken for its own. A checkout the session
+renamed since (`mv`, `git worktree move`) is looked at under its new name.
+
 Every doubt keeps: a git call that fails raises (the reaper keeps the session), and a
 pull-request lookup that fails reads as “no pull request”, so nothing is credited.
 
@@ -149,7 +156,8 @@ Its edit tools wrote `path` and no writing shell command could have
 The newest commit of the local `branch` that no remote holds and that was made
 while a commit-making command of its own, one that ran in or named a path in one
 of `roots`, was running; `""` for none. A shared checkout’s `main` keeps
-other sessions’ commits too.
+other sessions’ commits too. One that moved to a folder that cannot be read counts
+where it holds that folder’s name, as in [`committing_in()`](#crowsnest.ownwork.OwnWork.committing_in).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
@@ -307,7 +315,9 @@ Did the session write `path` (absolute, real), in a checkout at `root`?
 Yes when its edits wrote it (or a file inside it, for an untracked folder), when a
 writing command names it, or when a writing command ran in or named a folder
 holding it and the path changed while that command ran (a script, a formatter, a
-`git stash pop`). A path that no longer exists counts under such a folder.
+`git stash pop`). A path that no longer exists counts under such a folder. So
+does one that changed while a command ran in a folder nothing can tell
+(`Command.unread()`): doubt keeps.
 `tools=False` asks only of the shell, and whether it may have changed what the
 path *holds*: staging and committing a file its edit tools wrote does not.
 `came`: git has the path as untracked or added. A file moved, copied or unpacked

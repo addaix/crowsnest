@@ -1,0 +1,19 @@
+crowsnest.spellings
+===================
+
+.. automodule:: crowsnest.spellings
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      MAX_SPELLINGS
+      HIDDEN_SPACE
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      spellings
+   
