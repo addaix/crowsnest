@@ -142,9 +142,9 @@ for it is the registry’s `working`, which outranks the ledger, so `close
 `derived` (#638, `None` by default) keeps answers read from a session’s
 transcripts while those are unchanged (`derived_store()`): the claim’s own turn
 for `check_claimed()`, and `check_nothing_unlanded()`’s verdict while its
-checkouts are unchanged too, for at most `_reuse_window()`. Only the roster’s
-archive marks pass one (a decoration, re-checked by `close --archivable`): the
-reaper and `close` always read afresh.
+checkouts are unchanged too, for at most `_reuse_window()`. Only what shows or
+proposes passes one, the roster’s archive marks and [`crowsnest.tools.finished()`](crowsnest.tools.html.md#crowsnest.tools.finished),
+since `close` checks each session again: the reaper and `close` always read afresh.
 
 ### crowsnest.guard.SELECT_CHECKS *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[LiveSession](crowsnest.registry.html.md#crowsnest.registry.LiveSession), [ReapContext](#crowsnest.guard.ReapContext)], [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)], ...]* *= (<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_prompt_empty>, <function check_nothing_unlanded>)*
 
@@ -166,7 +166,9 @@ gave no reason to run there; the spawn was not started.
 
 [`archive_state()`](#crowsnest.guard.archive_state) of every session in `sessions` that made a claim, by id.
 
-Only claims are verified, so git runs for those few sessions alone.
+Only claims are verified, so git runs for those few sessions alone, several at a time
+and each for a bounded time, as [`plan()`](#crowsnest.guard.plan) checks them (`_reasons_each()`): the
+longer one of a named session, since a check cut short leaves nothing for the next run.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -254,7 +256,7 @@ the triage group, for the person to see what they are overriding.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.finished(\*, idle_hours=None, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_prompt_empty>, <function check_nothing_unlanded>), claimed_checks=(<function check_protected>, <function check_resting>, <function check_prompt_empty>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>), words=<function last_words>, workers=8, timeout=120.0, progress=None, peek=None)
+### crowsnest.guard.finished(\*, idle_hours=None, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_prompt_empty>, <function check_nothing_unlanded>), claimed_checks=(<function check_protected>, <function check_resting>, <function check_prompt_empty>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>), words=<function last_words>, workers=8, timeout=120.0, progress=None, peek=None, derived=None)
 
 Propose what to close: the sessions that pass every check but the ledger’s, sorted.
 
@@ -263,6 +265,11 @@ tmux); another host’s pane reader goes here.
 
 The sessions are checked `workers` at a time, one whose checks outlast `timeout`
 seconds is kept, and `progress(done, total)` reports each finished (#228).
+
+`derived` (`derived_store()`, #808) reuses what unchanged transcripts and
+checkouts gave a moment ago, as the roster’s marks do: this proposes, and `close`
+checks each session again, afresh. `None` reads afresh here too, which a caller
+that closes on this answer needs.
 
 Closes nothing. A session that is resting, idle for `idle_hours` (default
 `[guard] idle_hours`), not protected and with nothing unlanded is
