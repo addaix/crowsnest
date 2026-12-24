@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.482] - 2026-12-24
+
+- archivable reads more finished evidence; rewatch counts a dying watch as one incident ([#843](https://github.com/addaix/crowsnest/pull/843))
+
 ## [0.0.481] - 2026-12-24
 
 - The reaper: two more places to look for a commit, a second look at who is a parent ([#842](https://github.com/addaix/crowsnest/pull/842))
