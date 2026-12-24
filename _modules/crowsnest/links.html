@@ -67,6 +67,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.actions.html">crowsnest.actions</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.activity.html">crowsnest.activity</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.afterclose.html">crowsnest.afterclose</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.aftercomment.html">crowsnest.aftercomment</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.agents.html">crowsnest.agents</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.assistant.html">crowsnest.assistant</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.attention.html">crowsnest.attention</a></li>
@@ -532,7 +533,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="297"><span class="c1">#: brackets of a link -- because a ledger is markdown and this project's own style is to</span>
 </span><span data-line="298"><span class="c1">#: bold URLs and wrap them in backticks. Getting this wrong does not produce a wrong</span>
 </span><span data-line="299"><span class="c1">#: link, it produces a dead one, on the reference most likely to be clicked.</span>
-</span><span data-line="300"><span class="n">_BARE_URL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;![\(\]])\bhttps?://[^\s&lt;&gt;</span><span class="se">\"</span><span class="s2">'`*\[\]]+"</span><span class="p">)</span>
+</span><span data-line="300"><span class="n">_BARE_URL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;!\]\()(?&lt;!\])\bhttps?://[^\s&lt;&gt;</span><span class="se">\"</span><span class="s2">'`*\[\]]+"</span><span class="p">)</span>
 </span><span data-line="301">
 </span><span data-line="302"><span class="c1">#: Trailing characters that end a sentence rather than a URL.</span>
 </span><span data-line="303"><span class="n">_URL_TAIL</span> <span class="o">=</span> <span class="s2">".,;:!?'</span><span class="se">\"</span><span class="s2">`*_)]}&gt;"</span>
@@ -998,7 +999,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=b07c256b"></script>
+      <script src="../../_static/documentation_options.js?v=1404a172"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

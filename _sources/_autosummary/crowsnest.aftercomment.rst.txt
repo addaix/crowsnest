@@ -1,0 +1,16 @@
+crowsnest.aftercomment
+======================
+
+.. automodule:: crowsnest.aftercomment
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      dflt_store
+      gh_comments
+      in_transcript
+      notice
+      tick
+   

@@ -45,7 +45,7 @@ and `store=` (a `MutableMapping` by session id, by default one JSON file each un
 | [`notice`](#crowsnest.afterclose.notice)(due)                                     | The message for one session: `due` rows are `{url, state, closed_at, line}`.                                                                               |
 | [`repos_named`](#crowsnest.afterclose.repos_named)(sessions, \*[, ledger_of, repo_of]) | Every `owner/repo` the sessions wait on something in, to refresh before a tick.                                                                            |
 | [`tick`](#crowsnest.afterclose.tick)(sessions, \*, ref_state[, tell_them, ...]) | One look at what every session waits on; `{"waiting", "due"}`.                                                                                             |
-| [`waits_of`](#crowsnest.afterclose.waits_of)(fields, \*[, repo_url])                | `{url: the ledger line that names it}` for what a ledger's fields say is waited on.                                                                        |
+| [`waits_of`](#crowsnest.afterclose.waits_of)(fields, \*[, repo_url, loosely])       | `{url: the ledger line that names it}` for what a ledger's fields say is waited on; `loosely`, also for what only reads as if it is (`_ASKS`).             |
 
 ### crowsnest.afterclose.dflt_store(root=None)
 
@@ -109,9 +109,10 @@ that cannot be recorded is not posted, and one session’s failure never stops t
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.afterclose.waits_of(fields, `*`, repo_url='')
+### crowsnest.afterclose.waits_of(fields, `*`, repo_url='', loosely=False)
 
-`{url: the ledger line that names it}` for what a ledger’s fields say is waited on.
+`{url: the ledger line that names it}` for what a ledger’s fields say is waited on;
+`loosely`, also for what only reads as if it is (`_ASKS`).
 
 ```pycon
 >>> fields = {'state': 'working on o/r#9', 'open_questions':
@@ -120,6 +121,8 @@ that cannot be recorded is not posted, and one session’s failure never stops t
 {'https://github.com/o/r/issues/1': 'squash o/r#1 or rebase?'}
 >>> list(waits_of({'state': 'blocked: #7 needs a key'}, repo_url='https://github.com/o/r'))
 ['https://github.com/o/r/issues/7']
+>>> list(waits_of({'state': 'idle, waiting on o/r#1'}, loosely=True))
+['https://github.com/o/r/issues/1']
 ```
 
 * **Return type:**

@@ -41,6 +41,7 @@
    actions
    activity
    afterclose
+   aftercomment
    agents
    assistant
    attention
