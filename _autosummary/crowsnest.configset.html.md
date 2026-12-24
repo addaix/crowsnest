@@ -92,8 +92,8 @@ A protected key, and no person confirmed it (the CLI exits 77 for it).
 their worst effect is an alert, a schedule or
 a display here. Everything else needs one, including a key added later (#581 review):
 the spawn gate (`max_sessions`, `min_available`, `reserve`, `session_mb`), what
-decides the close pass (`resources`, `propose_every_hours`), the bin’s age in the
-proposed `agent-trash empty`, `spawn_model` (every spawn’s spend), `beacon` (whose
+decides the close pass (`resources`, `propose_every_hours`), the watch on the
+bin’s own job (`bin_stale_hours`), `spawn_model` (every spawn’s spend), `beacon` (whose
 history a copy writes into), `recent_days` (how long closed sessions can be found),
 and `propose_idle_days` (which sessions the close proposal names). The two budgets
 once read unbounded (`dispatch_overlap.budget`, `questions.keep_days`) are back now

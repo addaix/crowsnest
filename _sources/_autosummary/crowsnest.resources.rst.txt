@@ -20,6 +20,7 @@ crowsnest.resources
       CLOSED_KEPT
       HANDOVER_RETRY_MINUTES
       EARLY_PASS
+      BIN_GRACE_HOURS
       INTERPRETERS
    
    .. rubric:: Functions
@@ -27,6 +28,7 @@ crowsnest.resources
    .. autosummary::
    
       beacon_line
+      bin_cleared
       bin_figure
       carried_queues
       causes
@@ -38,6 +40,7 @@ crowsnest.resources
       count_snapshots
       crossed
       data_volume
+      dflt_bin_cleared
       dflt_bin_list
       dflt_du
       dflt_important

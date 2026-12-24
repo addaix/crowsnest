@@ -361,8 +361,8 @@ refuses), <code class="docutils literal notranslate"><span class="pre">safe=</sp
 <dd><p>their worst effect is an alert, a schedule or
 a display here. Everything else needs one, including a key added later (#581 review):
 the spawn gate (<code class="docutils literal notranslate"><span class="pre">max_sessions</span></code>, <code class="docutils literal notranslate"><span class="pre">min_available</span></code>, <code class="docutils literal notranslate"><span class="pre">reserve</span></code>, <code class="docutils literal notranslate"><span class="pre">session_mb</span></code>), what
-decides the close pass (<code class="docutils literal notranslate"><span class="pre">resources</span></code>, <code class="docutils literal notranslate"><span class="pre">propose_every_hours</span></code>), the bin’s age in the
-proposed <code class="docutils literal notranslate"><span class="pre">agent-trash</span> <span class="pre">empty</span></code>, <code class="docutils literal notranslate"><span class="pre">spawn_model</span></code> (every spawn’s spend), <code class="docutils literal notranslate"><span class="pre">beacon</span></code> (whose
+decides the close pass (<code class="docutils literal notranslate"><span class="pre">resources</span></code>, <code class="docutils literal notranslate"><span class="pre">propose_every_hours</span></code>), the watch on the
+bin’s own job (<code class="docutils literal notranslate"><span class="pre">bin_stale_hours</span></code>), <code class="docutils literal notranslate"><span class="pre">spawn_model</span></code> (every spawn’s spend), <code class="docutils literal notranslate"><span class="pre">beacon</span></code> (whose
 history a copy writes into), <code class="docutils literal notranslate"><span class="pre">recent_days</span></code> (how long closed sessions can be found),
 and <code class="docutils literal notranslate"><span class="pre">propose_idle_days</span></code> (which sessions the close proposal names). The two budgets
 once read unbounded (<code class="docutils literal notranslate"><span class="pre">dispatch_overlap.budget</span></code>, <code class="docutils literal notranslate"><span class="pre">questions.keep_days</span></code>) are back now
@@ -502,7 +502,7 @@ DEL, which JSON leaves alone and TOML refuses, escaped by hand).</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=bb42e1fb"></script>
+      <script src="../_static/documentation_options.js?v=1f3a65e2"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
