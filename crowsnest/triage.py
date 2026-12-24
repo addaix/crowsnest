@@ -940,7 +940,7 @@ def _paragraph(text: str) -> str:
     return re.split(r"(?:\A|\n)[ \t]*\n", text or "", maxsplit=1)[0]
 
 
-def _stated_status(text: str) -> re.Match | None:
+def _stated_status(text: str, *, asks: bool = True) -> re.Match | None:
     """The status token the ``state`` field opens with, unless its evidence takes it back.
 
     >>> _stated_status('done — PR #19 merged, CI green').group('token')
@@ -1001,11 +1001,11 @@ def _stated_status(text: str) -> re.Match | None:
     >>> bool(_stated_status('done — failures tracked in #12'))
     True
     """
-    found, obstacle = _state_and_obstacle(text)
+    found, obstacle = _state_and_obstacle(text, asks=asks)
     return None if obstacle else found
 
 
-def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
+def _state_and_obstacle(text: str, *, asks: bool = True) -> tuple[re.Match | None, str]:
     """``(token match, obstacle)``: the status token the field opens with, and the first
     word or phrase of its evidence that takes it back (``''`` when none does).
 
@@ -1025,7 +1025,7 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
     found = _STATE_TOKEN.match(text or "")
     if not found:
         return None, ""
-    return found, _obstacle(_paragraph(text[found.end() :]))
+    return found, _obstacle(_paragraph(text[found.end() :]), asks=asks)
 
 
 #: The longest evidence that is read. The rules cost the square of a list's length, and
@@ -1033,9 +1033,9 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
 _MOST_EVIDENCE = 8_000
 
 
-def _obstacle(said: str) -> str:
+def _obstacle(said: str, *, asks: bool = True) -> str:
     """The first word or phrase of ``said``, a state's evidence, that takes back what the
-    state says (``''`` when none does).
+    state says (``''`` when none does). ``asks=False``: an ask of a person is none.
 
     >>> _obstacle('PR #12 merged; #13 still open'), _obstacle('merged, no open PRs')
     ('still', '')
@@ -1058,8 +1058,7 @@ def _obstacle(said: str) -> str:
         or _ONLY_PARTLY.search(evidence)
         or _SET_ASIDE.search(_STASH_GONE.sub(" ", said))
         or _BARE_NO.search(said)
-        or _ASKS_A_PERSON.search(said)
-        or next(filter(None, map(_AN_ORDER.match, _SENTENCE_END.split(said))), None)
+        or (asks and _asks_a_person(said))
     )
     if hit:
         return hit.group(0).strip()
@@ -1067,7 +1066,12 @@ def _obstacle(said: str) -> str:
     return going.group(0).strip(" \t;.-*") if going else ""
 
 
-def _borne_out(state: str) -> re.Match | None:
+def _asks_a_person(said: str) -> re.Match | None:
+    orders = map(_AN_ORDER.match, _SENTENCE_END.split(said))
+    return _ASKS_A_PERSON.search(said) or next(filter(None, orders), None)
+
+
+def _borne_out(state: str, *, asks: bool = True) -> re.Match | None:
     """The all-clear a ``state`` written as a sentence holds, unless the rest of the field
     takes it back: it needs the evidence a status word needs.
 
@@ -1080,7 +1084,7 @@ def _borne_out(state: str) -> re.Match | None:
     if not found:
         return None
     rest = f"{state[: found.start()]}; {state[found.end() :]}"
-    return None if _obstacle(rest) else found
+    return None if _obstacle(rest, asks=asks) else found
 
 
 #: Words that make a request a *decision* rather than an errand -- a choice between named
@@ -1722,7 +1726,9 @@ def _requests(page: _Page, owner: str) -> list[_Request]:
             if _NOT_SAID.search(before) or _NO_SUCH.search(before):
                 continue  # "so no manual-task issue" is the absence of one
             plain = form not in _NOT_PLAIN and not _NOT_REALLY.search(before)
-            plain = plain and "your" not in opened.group(0).lower()
+            # a lead-in's words before "for <person>" say nothing of how it asks
+            polite = form != _LEAD_IN and "your" in opened.group(0).lower()
+            plain = plain and not polite
             line_start = free.rfind("\n", 0, opened.start()) + 1
             if free[line_start : opened.start()].lstrip().startswith("|"):
                 continue  # a table row names a person as data, it asks nothing
@@ -2090,9 +2096,13 @@ def _from_ledger(ledger: Mapping, fields: Mapping, owner: str) -> Verdict | None
     # Trade-off, accepted: an older "For Thor" section the session never answered is
     # withdrawn too, guarded only by the state's evidence (which refuses "needs", "the
     # user", "manual" and the like).
-    if requests and raw_asked and not asked and not filed and stated:
+    # A state that says done and asks beside it withdraws none, but puts them after the
+    # latest section's.
+    done = stated or _borne_out(state, asks=False) or _stated_status(state, asks=False)
+    if requests and raw_asked and not asked and not filed and done:
         newest = _latest_with_content(free)
-        requests = [r for r in requests if r.at >= newest]
+        older = [] if stated else [r for r in requests if r.at < newest]
+        requests = [r for r in requests if r.at >= newest] + older
     if requests:
         first = requests[0]
         return Verdict(

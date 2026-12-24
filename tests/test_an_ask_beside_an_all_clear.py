@@ -284,3 +284,31 @@ def test_a_line_that_may_ask_in_french_makes_the_message_new(beside):
 
     ask = "The only thing waiting on you is acme/app#12."
     assert ask_key(f"Rebased.\n\n{ask}") and not ask_key(f"{beside}\n\n{ask}")
+
+
+def _told(state, *, free="", questions="none"):
+    fields = {"state": state, "open_questions": questions}
+    row = {"label": "w", "status": "idle"}
+    return classify_row(row, ledger={"fields": fields, "free": free})
+
+
+def test_the_words_before_a_name_do_not_make_an_ask_a_lesser_one():
+    left = "none\n\nLeft on your side for Thor: rotate the staging key."
+    said = _told("done, PR #3 merged", questions=left)
+    assert said["group"] == "needs_you" and "rotate the staging key" in said["reason"]
+    free = "## Left after your review, for Thor\n\nRotate the key.\n\n"
+    free += "## Log\n\nIt needs a human to sign in."
+    assert "Rotate the key" in _told("", free=free, questions="")["reason"]
+
+
+@pytest.mark.parametrize(
+    "state, older",
+    [("done: PR #14 merged", False), ("done: PR #14 ready for review", True)],
+)
+def test_a_done_state_that_asks_puts_the_latest_ask_first(state, older):
+    """One that asks nothing withdraws the older ask; one that asks keeps it, after."""
+    free = "## 2026-12-21\n\n**For Thor:** rotate the staging key.\n\n"
+    free += "## 2026-12-23\n\nBlocked on Thor for the lease."
+    said = _told(state, free=free)
+    assert said["group"] == "needs_you" and "the lease" in said["reason"]
+    assert any("staging key" in ask["text"] for ask in said["asks"]) is older
