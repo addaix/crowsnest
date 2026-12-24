@@ -67,7 +67,7 @@ from crowsnest.activity import Activity, read_activity
 from crowsnest.cloudevent import unwrap
 from crowsnest.hook import events_path as _events_path
 from crowsnest.registry import LiveSession, live_sessions, pid_alive, shown_status
-from crowsnest.repeats import ToldAsks
+from crowsnest.repeats import SHOWN_LIMIT, ToldAsks
 
 __all__ = [
     "DFLT_INTERVAL",
@@ -94,7 +94,7 @@ __all__ = [
 DFLT_INTERVAL = 5.0
 
 #: How much of a session's last words an event carries. One line; the roster has the rest.
-DETAIL_LIMIT = 200
+DETAIL_LIMIT = SHOWN_LIMIT
 
 #: What a hook event is called in the stream. ``needs-you`` and ``stopped`` are named for
 #: what the human should do about them, which is what the registry statuses are not.

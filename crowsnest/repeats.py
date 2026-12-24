@@ -42,11 +42,15 @@ from typing import Any
 
 from crowsnest.activity import tail_records
 
-__all__ = ["REPEAT_WINDOW_S", "ToldAsks", "ask_key", "last_told"]
+__all__ = ["REPEAT_WINDOW_S", "SHOWN_LIMIT", "ToldAsks", "ask_key", "last_told"]
 
 #: How long an ask that was told stays told. Past it, one still standing is told again:
 #: a reminder a night later is worth a turn.
 REPEAT_WINDOW_S = 12 * 3600
+
+#: How much of an ask the watch's line shows. A longer one is never a repeat: what was cut
+#: off was not told.
+SHOWN_LIMIT = 200
 
 #: The sentence that says what the one thing is, up to the thing itself.
 _THE_ONLY_THING = re.compile(
@@ -64,15 +68,21 @@ _MAX_LOOKS = 8
 
 def ask_key(said: str) -> str:
     """What the final message ``said`` asks, as a hash of all that follows "The only thing
-    waiting on you is"; ``""`` when it does not open with that sentence or names nothing.
+    waiting on you is"; ``""`` when it does not open with that sentence, names nothing, or
+    holds more than the line of the ask shows: another paragraph, or a text cut short.
 
     >>> bool(ask_key("**The only thing that needs you is the yes/no in acme/app#4.**"))
     True
     >>> ask_key("The only thing waiting on you is the review of #4."), ask_key("CI is red.")
     ('', '')
+    >>> ask_key("The only thing waiting on you is acme/app#4.\\n\\nShould I drop the table?")
+    ''
     """
-    found = _THE_ONLY_THING.match(said.lstrip(" \t\r\n*_>"))
-    meant = " ".join(found.string[found.end() :].split()) if found else ""
+    bare = said.strip(" \t\r\n*_>")
+    found = _THE_ONLY_THING.match(bare)
+    if not found or len(bare) > SHOWN_LIMIT or len(bare.splitlines()) > 1:
+        return ""
+    meant = " ".join(bare[found.end() :].split())
     if not _NAMED.search(meant):
         return ""
     return hashlib.sha256(meant.removesuffix(".").encode()).hexdigest()[:16]
@@ -213,8 +223,10 @@ class ToldAsks:
 
     def __init__(self, state: Any = None, *, window: float = REPEAT_WINDOW_S) -> None:
         self.window = window
+        self._ended: dict[str, str] = {}  # when each session's last turn ended
         self._told: dict[str, dict] = {
-            sid: {name: kept[name] for name in _KEPT} | {"ended": bool(kept.get("ended"))}
+            sid: {name: kept[name] for name in _KEPT}
+            | {"ended": str(kept.get("ended") or "")}
             for sid, kept in (state.items() if isinstance(state, Mapping) else ())
             if isinstance(kept, Mapping)
             and all(isinstance(kept.get(name), str) for name in _KEPT)
@@ -222,15 +234,16 @@ class ToldAsks:
         }
 
     def turn_ended(self, record: Mapping[str, Any]) -> None:
-        """Take in a ``stop`` line, which comes before its turn's ``ask`` line if there is
-        one. A turn that ended without the ask may have said it is settled, so after one
+        """Take in a ``stop`` line. Its turn's ``ask`` line, if there is one, has the same
+        time. A turn that ended without the ask may have said it is settled, so after one
         the ask is news."""
-        sid = str(record.get("session_id") or "")
+        sid, at = str(record.get("session_id") or ""), str(record.get("at") or "")
+        self._ended[sid] = max(self._ended.get(sid, ""), at)
         kept = self._told.get(sid)
         if kept and kept["ended"]:
             del self._told[sid]
         elif kept:
-            kept["ended"] = True
+            kept["ended"] = at or "?"
 
     def is_repeat(self, record: Mapping[str, Any], *, shown: bool = True) -> bool:
         """Is this ask (an ``ask`` line of the event log) nothing but the last one told of
@@ -249,11 +262,15 @@ class ToldAsks:
         if (
             kept
             and (kept["key"], kept["last_told"]) == (key, last_told)
+            and kept["ended"] in ("", at)
             and 0 <= now - _seconds(kept["at"]) <= self.window
         ):
-            kept["ended"] = False
+            kept["ended"] = ""
             return True
-        self._told[sid] = {"last_told": last_told, "key": key, "at": at, "ended": False}
+        if self._ended.get(sid, "") > at:  # late: a turn after this one ended already
+            self._told.pop(sid, None)
+            return False
+        self._told[sid] = {"last_told": last_told, "key": key, "at": at, "ended": ""}
         return False
 
     def as_dict(self, *, now: float) -> dict[str, dict]:

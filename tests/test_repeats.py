@@ -147,6 +147,15 @@ OTHER = "I need you to run the command on Hetzner."
         # the first line is cut before the thing it names
         (f"{'CI is green and the docs build. ' * 8}{ASK}", ASK),
         (f"Should I delete the bucket or keep it?\n\n{ASK}", ASK),
+        # the line shows the sentence, not what stands after it
+        *(
+            (f"{ASK}{more}",) * 2
+            for more in (
+                "\n\nShould I delete the bucket or keep it?",
+                "\nI will delete the bucket at 18:00 unless told otherwise.",
+                f" {'It has been open for a while. ' * 6}See https://x.example/a.",
+            )
+        ),
     ],
 )
 def test_an_ask_that_changed_or_may_have_is_told(session, first, then):
@@ -185,6 +194,20 @@ def test_an_ask_after_a_turn_that_ended_without_it_is_told():
     assert [turn(0), turn(1), turn(2)] == [False, True, True]
     turn(3, asks=False)  # "acme/app#12 was approved. Nothing is pending."
     assert [turn(4), turn(5)] == [False, True]
+
+
+def test_an_ask_whose_line_lands_after_a_later_turn_ended_stands_for_nothing():
+    """The hook is asynchronous, so a turn's lines may land after the next turn's."""
+    told = repeats.ToldAsks()
+    first, settled, third = (_stop_line(n) for n in (1, 2, 3))
+    told.turn_ended(first)
+    told.turn_ended(settled)
+    assert not told.is_repeat(_line(at=first["at"]))
+    told.turn_ended(third)
+    assert not told.is_repeat(_line(at=third["at"]))
+    # and one whose own stop line has not landed yet is not taken for it
+    told.turn_ended(_stop_line(4))
+    assert not told.is_repeat(_line(at=_stop_line(5)["at"]))
 
 
 def test_the_watch_hears_of_a_turn_that_ended_without_the_ask(session):
