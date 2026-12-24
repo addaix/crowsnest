@@ -298,12 +298,16 @@ what it asks for changes. <code class="docutils literal notranslate"><span class
 crowsnest’s own and live outside any repository – the ledgers, the hook event log, the
 spawn records, the attention records (all four under <a class="reference internal" href="crowsnest.paths.html#crowsnest.paths.data_dir" title="crowsnest.paths.data_dir"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.paths.data_dir()</span></code></a>),
 and the symlinks the skill installer makes.
-crowsnest never sends into or writes into a session that already exists. It ends one in
-exactly one place, <a class="reference internal" href="crowsnest.guard.html#module-crowsnest.guard" title="crowsnest.guard"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.guard</span></code></a>’s reaper (#171): only a resting session whose
-ledger says it is done and whose work is all landed, only when a person or the guard’s
-timer runs it with <code class="docutils literal notranslate"><span class="pre">apply</span></code>, and with SIGTERM – the session can be resumed after. The
-guard also sets each session’s <code class="docutils literal notranslate"><span class="pre">oom_score_adj</span></code> on Linux, and refuses a spawn when the
-machine is out of room.</p>
+crowsnest never writes into another session’s files. It sends a message to a session that
+already exists only through <a class="reference internal" href="crowsnest.switchboard.html#module-crowsnest.switchboard" title="crowsnest.switchboard"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.switchboard</span></code></a> (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">tell</span></code>, what the
+courier delivers, a lander’s reply, a conflict warning, among others), and ends one in
+exactly one place, <a class="reference internal" href="crowsnest.guard.html#module-crowsnest.guard" title="crowsnest.guard"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.guard</span></code></a> (#171), with SIGTERM, so the session can be
+resumed after. The reaper there ends only a resting session whose ledger says it is done
+and whose work is all landed, when a person or the guard’s timer runs it with <code class="docutils literal notranslate"><span class="pre">apply</span></code>;
+<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">close</span> <span class="pre">&lt;name&gt;</span></code> ends one a person named, which stands in for the ledger’s word
+but not for the landed work, unless <code class="docutils literal notranslate"><span class="pre">--verified</span></code> says why that is safe. The guard also
+sets each session’s <code class="docutils literal notranslate"><span class="pre">oom_score_adj</span></code> on Linux, and refuses a spawn when the machine is
+out of room.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">live_sessions</span><span class="p">,</span> <span class="n">roster</span>
 </span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">live_sessions</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="s1">'/nonexistent-dir-for-doctest'</span><span class="p">)</span>
 </span><span data-line="3"><span class="go">[]</span>
@@ -1256,7 +1260,7 @@ page is there and cannot be read: a new one would take its place.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=cec058c4"></script>
+      <script src="../_static/documentation_options.js?v=6ab8dcdd"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

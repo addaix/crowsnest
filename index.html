@@ -259,7 +259,7 @@ data-aria-dark="Switch to auto color mode">
 <h1>crowsnest<a class="headerlink" href="#crowsnest" title="Link to this heading">#</a></h1>
 <p><strong>One session that watches your other Claude Code sessions.</strong></p>
 <p>A machine running many Claude Code sessions has a question nobody answers: <em>what are they all doing, and which of them needs me?</em> Each session knows only itself, the terminal tabs are silent until you click them, and the answer lives in forty scrollbacks.</p>
-<p><code class="docutils literal notranslate"><span class="pre">crowsnest</span></code> reads what Claude Code already writes, the registry it keeps for every running session and the transcript each one appends to, and answers in three tiers, cheapest first. It can start a new named session (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">spawn</span></code>), but it never sends into, kills, or otherwise writes into a session that already exists.</p>
+<p><code class="docutils literal notranslate"><span class="pre">crowsnest</span></code> reads what Claude Code already writes, the registry it keeps for every running session and the transcript each one appends to, and answers in three tiers, cheapest first. It can also act, by a command you run, a timer you set or a hook you turn on: start a new named session (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">spawn</span></code>), send a message to one that is running (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">tell</span></code>, among others), and end one that is finished (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">close</span></code>, <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">reap</span> <span class="pre">--apply</span></code>), which can be resumed after. It never writes into another session’s files.</p>
 <section id="start-here">
 <h2>Start here<a class="headerlink" href="#start-here" title="Link to this heading">#</a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">pip<span class="w"> </span>install<span class="w"> </span>crowsnest<span class="w">          </span><span class="c1"># Python 3.10+. Puts a `crowsnest` command on your PATH.</span>
@@ -1020,7 +1020,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 20:51 UTC from <a href="https://github.com/addaix/crowsnest/commit/72707916174baa45e824a137bbc3b8c7fc70dbf4">7270791</a> (main) · crowsnest 0.0.482 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-24 22:36 UTC from <a href="https://github.com/addaix/crowsnest/commit/debbc4170deb6c88ad04e9b364c202ff618eb6fb">debbc41</a> (main) · crowsnest 0.0.483 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -1055,7 +1055,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=cec058c4"></script>
+      <script src="_static/documentation_options.js?v=6ab8dcdd"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

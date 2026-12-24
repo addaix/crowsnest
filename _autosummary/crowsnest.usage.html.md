@@ -135,7 +135,8 @@ The current weekly usage of one account, with how fresh and how trustworthy it i
 
 Points left under 100 per remaining day: the account with more takes the work (#298).
 
-`None` when the reset time is unknown; a reset under an hour away counts as an hour.
+`None` when the reset time is unknown, or past: the reading is then of the week
+before, and says nothing of this one. A reset under an hour away counts as an hour.
 
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
@@ -284,7 +285,9 @@ rendered the status line on this machine, or the logger is not installed
 `line` is `usage: tw 46% (55h to reset), iq 29% (77h to reset; more headroom)`, the
 account with more headroom per remaining day marked. `warning` is non-empty when
 `target` is past `warn_pct` with more than `warn_hours` left, and says which
-account has room. Both are `''` when there is nothing to compare.
+account has room. An account whose week has reset since its reading is named as such,
+and is never the one with more headroom: nothing says how much of the new week is
+used. Both are `''` when there is nothing to compare.
 
 ```pycon
 >>> a = dict(profile='tw', pct=85, hours_to_reset=60.0, headroom_per_day=6.0)
@@ -294,6 +297,9 @@ account has room. Both are `''` when there is nothing to compare.
 'usage: tw 85% (60h to reset), iq 9% (60h to reset; more headroom)'
 >>> warning.startswith('tw is at 85%')
 True
+>>> old = dict(profile='iq', pct=90, hours_to_reset=-3.0, headroom_per_day=None)
+>>> spawn_note([a, old], target='tw')[0]
+'usage: tw 85% (60h to reset), iq unknown (its week reset 3h ago, no reading of the new one)'
 ```
 
 * **Return type:**

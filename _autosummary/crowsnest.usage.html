@@ -464,7 +464,8 @@ status-line script’s own input) and <code class="docutils literal notranslate"
 <dt class="sig sig-object py" id="crowsnest.usage.Reading.headroom_per_day">
 <span class="sig-name descname"><span class="pre">headroom_per_day</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/usage.html#Reading.headroom_per_day"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.usage.Reading.headroom_per_day" title="Link to this definition">#</a></dt>
 <dd><p>Points left under 100 per remaining day: the account with more takes the work (#298).</p>
-<p><code class="docutils literal notranslate"><span class="pre">None</span></code> when the reset time is unknown; a reset under an hour away counts as an hour.</p>
+<p><code class="docutils literal notranslate"><span class="pre">None</span></code> when the reset time is unknown, or past: the reading is then of the week
+before, and says nothing of this one. A reset under an hour away counts as an hour.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
@@ -656,7 +657,9 @@ rendered the status line on this machine, or the logger is not installed
 <p><code class="docutils literal notranslate"><span class="pre">line</span></code> is <code class="docutils literal notranslate"><span class="pre">usage:</span> <span class="pre">tw</span> <span class="pre">46%</span> <span class="pre">(55h</span> <span class="pre">to</span> <span class="pre">reset),</span> <span class="pre">iq</span> <span class="pre">29%</span> <span class="pre">(77h</span> <span class="pre">to</span> <span class="pre">reset;</span> <span class="pre">more</span> <span class="pre">headroom)</span></code>, the
 account with more headroom per remaining day marked. <code class="docutils literal notranslate"><span class="pre">warning</span></code> is non-empty when
 <code class="docutils literal notranslate"><span class="pre">target</span></code> is past <code class="docutils literal notranslate"><span class="pre">warn_pct</span></code> with more than <code class="docutils literal notranslate"><span class="pre">warn_hours</span></code> left, and says which
-account has room. Both are <code class="docutils literal notranslate"><span class="pre">''</span></code> when there is nothing to compare.</p>
+account has room. An account whose week has reset since its reading is named as such,
+and is never the one with more headroom: nothing says how much of the new week is
+used. Both are <code class="docutils literal notranslate"><span class="pre">''</span></code> when there is nothing to compare.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">a</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">profile</span><span class="o">=</span><span class="s1">'tw'</span><span class="p">,</span> <span class="n">pct</span><span class="o">=</span><span class="mi">85</span><span class="p">,</span> <span class="n">hours_to_reset</span><span class="o">=</span><span class="mf">60.0</span><span class="p">,</span> <span class="n">headroom_per_day</span><span class="o">=</span><span class="mf">6.0</span><span class="p">)</span>
 </span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">b</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">profile</span><span class="o">=</span><span class="s1">'iq'</span><span class="p">,</span> <span class="n">pct</span><span class="o">=</span><span class="mi">9</span><span class="p">,</span> <span class="n">hours_to_reset</span><span class="o">=</span><span class="mf">60.0</span><span class="p">,</span> <span class="n">headroom_per_day</span><span class="o">=</span><span class="mf">36.4</span><span class="p">)</span>
 </span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">line</span><span class="p">,</span> <span class="n">warning</span> <span class="o">=</span> <span class="n">spawn_note</span><span class="p">([</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">],</span> <span class="n">target</span><span class="o">=</span><span class="s1">'tw'</span><span class="p">)</span>
@@ -664,6 +667,9 @@ account has room. Both are <code class="docutils literal notranslate"><span clas
 </span><span data-line="5"><span class="go">'usage: tw 85% (60h to reset), iq 9% (60h to reset; more headroom)'</span>
 </span><span data-line="6"><span class="gp">&gt;&gt;&gt; </span><span class="n">warning</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s1">'tw is at 85%'</span><span class="p">)</span>
 </span><span data-line="7"><span class="go">True</span>
+</span><span data-line="8"><span class="gp">&gt;&gt;&gt; </span><span class="n">old</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">profile</span><span class="o">=</span><span class="s1">'iq'</span><span class="p">,</span> <span class="n">pct</span><span class="o">=</span><span class="mi">90</span><span class="p">,</span> <span class="n">hours_to_reset</span><span class="o">=-</span><span class="mf">3.0</span><span class="p">,</span> <span class="n">headroom_per_day</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="9"><span class="gp">&gt;&gt;&gt; </span><span class="n">spawn_note</span><span class="p">([</span><span class="n">a</span><span class="p">,</span> <span class="n">old</span><span class="p">],</span> <span class="n">target</span><span class="o">=</span><span class="s1">'tw'</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="10"><span class="go">'usage: tw 85% (60h to reset), iq unknown (its week reset 3h ago, no reading of the new one)'</span>
 </span></pre></div>
 </div>
 <dl class="field-list simple">
@@ -726,7 +732,7 @@ account has room. Both are <code class="docutils literal notranslate"><span clas
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=cec058c4"></script>
+      <script src="../_static/documentation_options.js?v=6ab8dcdd"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

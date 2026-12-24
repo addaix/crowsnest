@@ -58,12 +58,16 @@ Those are the writes, and they are all of them: a session started, and files tha
 crowsnest’s own and live outside any repository – the ledgers, the hook event log, the
 spawn records, the attention records (all four under [`crowsnest.paths.data_dir()`](crowsnest.paths.html.md#crowsnest.paths.data_dir)),
 and the symlinks the skill installer makes.
-crowsnest never sends into or writes into a session that already exists. It ends one in
-exactly one place, [`crowsnest.guard`](crowsnest.guard.html.md#module-crowsnest.guard)’s reaper (#171): only a resting session whose
-ledger says it is done and whose work is all landed, only when a person or the guard’s
-timer runs it with `apply`, and with SIGTERM – the session can be resumed after. The
-guard also sets each session’s `oom_score_adj` on Linux, and refuses a spawn when the
-machine is out of room.
+crowsnest never writes into another session’s files. It sends a message to a session that
+already exists only through [`crowsnest.switchboard`](crowsnest.switchboard.html.md#module-crowsnest.switchboard) (`crowsnest tell`, what the
+courier delivers, a lander’s reply, a conflict warning, among others), and ends one in
+exactly one place, [`crowsnest.guard`](crowsnest.guard.html.md#module-crowsnest.guard) (#171), with SIGTERM, so the session can be
+resumed after. The reaper there ends only a resting session whose ledger says it is done
+and whose work is all landed, when a person or the guard’s timer runs it with `apply`;
+`crowsnest close <name>` ends one a person named, which stands in for the ledger’s word
+but not for the landed work, unless `--verified` says why that is safe. The guard also
+sets each session’s `oom_score_adj` on Linux, and refuses a spawn when the machine is
+out of room.
 
 ```pycon
 >>> from crowsnest import live_sessions, roster
