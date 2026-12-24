@@ -8,7 +8,7 @@ from fixtures import alive, demo_home
 from crowsnest import hook, repeats
 from crowsnest import watch as _watch
 
-ASK = "I still need you to send the signed form to Marta."
+ASK = "The only thing waiting on you is the yes for acme/app#12."
 
 
 def _record(kind, at, text="", **more):
@@ -40,12 +40,18 @@ def session(tmp_path):
 
     class Session:
         cursor = None
+        clock = 0
 
         def say(self, record):
             with transcript.open("a") as out:
                 out.write(json.dumps(record) + "\n")
 
-        def stop(self, said, *, session="s1"):
+        def stop(self, said, *, session="s1", then=None):
+            """``then`` reaches the transcript before the hook reads it."""
+            self.clock += 1
+            self.say(_record("assistant", f"2026-01-05T12:{self.clock:02}:00.000Z", said))
+            if then:
+                self.say(then)
             payload = {
                 "session_id": session,
                 "cwd": "/w/demo",
@@ -96,32 +102,66 @@ def test_an_ask_repeated_after_background_notices_is_told_once(session):
 
 def test_repeats_within_one_tick_are_told_once(session):
     session.stop(ASK)
-    session.stop(ASK.replace("still ", ""))
+    session.stop(ASK.replace("is the", "is still the"))
     assert len(session.look()) == 1
+
+
+OTHER = "I need you to run the command on Hetzner."
 
 
 @pytest.mark.parametrize(
-    "changed",
+    "first, then",
     [
-        "I still need you to send the signed form to Marta and Ivo.",
-        "I still need you to send the unsigned form to Marta.",
-        "I need you not to send the signed form to Marta.",
-        f"{ASK}\n\nAlso blocked on the user: the bank code.",
+        (ASK, ASK.replace("#12", "#13")),
+        (ASK, ASK.replace("the yes", "the yes or no")),
+        (ASK, ASK[:-1] + ", again: the last one expired."),
+        (ASK, f"{ASK}\n\nAlso blocked on the user: the bank code."),
+        (ASK, f"{ASK}\n\n| what | who |\n|---|---|\n| pay the invoice | needs you |"),
+        (ASK, f"Should I delete the bucket or keep it?\n\n{ASK}"),
+        (ASK, f"Please rotate the Stripe key today.\n\n{ASK}"),
+        (ASK, f"Your yes is needed to drop the old table.\n\n{ASK}"),
+        (ASK, f"**For the user:** the name of the package.\n\n{ASK}"),
+        # what the closing sentence does not name is told each time
+        (f"{OTHER}\n\n```\nls /srv\n```", f"{OTHER}\n\n```\nrm -r /srv\n```"),
+        (OTHER, OTHER),
+        ("1. Which port?\n\nI need you to answer it.",) * 2,
+        ("The only thing waiting on you is the amount.",) * 2,
     ],
 )
-def test_a_changed_ask_is_told(session, changed):
+def test_an_ask_that_changed_or_may_have_is_told(session, first, then):
+    session.stop(first)
+    assert len(session.look()) == 1
+    session.stop(then)
+    assert len(session.look()) == 1
+
+
+def test_an_ask_that_comes_back_after_another_is_told(session):
+    for said in (ASK, OTHER, ASK):
+        session.stop(said)
+        assert len(session.look()) == 1
+
+
+def test_an_answer_that_came_while_the_hook_ran_counts(session):
+    session.stop(ASK, then=_record("user", "2026-01-05T12:01:01.000Z", "done, look"))
+    assert len(session.look()) == 1
     session.stop(ASK)
     assert len(session.look()) == 1
-    session.stop(changed)
-    assert len(session.look()) == 1
+    session.stop(ASK)
+    assert session.look() == []
 
 
-def test_the_same_words_about_another_thing_are_told(session):
-    ask = "**For the user:** please confirm it."
-    session.stop(f"The March invoice is ready.\n\n{ask}")
-    assert len(session.look()) == 1
-    session.stop(f"The April invoice is ready.\n\n{ask}")
-    assert len(session.look()) == 1
+def test_a_final_message_not_yet_in_the_transcript_is_told(tmp_path):
+    path = tmp_path / "t.jsonl"
+    rows = [
+        _record("user", "2026-01-05T10:00:00.000Z", "go"),
+        _record("assistant", "2026-01-05T10:01:00.000Z", ASK),
+    ]
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    assert repeats.last_told_at(path, before=ASK) == "2026-01-05T10:00:00.000Z"
+    assert repeats.last_told_at(path, before="Something else.") == ""
+    answer = _record("user", "2026-01-05T10:02:00.000Z", "yes")
+    path.write_text("".join(json.dumps(r) + "\n" for r in [*rows, answer]))
+    assert repeats.last_told_at(path, before=ASK) == ""
 
 
 @pytest.mark.parametrize(
@@ -146,8 +186,21 @@ def test_the_same_words_about_another_thing_are_told(session):
             "message": {"content": [{"type": "tool_result", "content": "Sent"}]},
             "toolUseResult": {"answers": {"Sent?": "yes"}},
         },
+        {
+            "type": "user",
+            "timestamp": "2026-01-05T11:00:00.000Z",
+            "message": {
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "is_error": True,
+                        "content": "The user doesn't want to proceed: it was sent",
+                    }
+                ]
+            },
+        },
     ],
-    ids=["prompt", "peer", "queued", "answer"],
+    ids=["prompt", "peer", "queued", "answer", "refused"],
 )
 def test_the_same_ask_after_the_session_was_told_something_is_told(session, told):
     session.stop(ASK)
@@ -209,7 +262,7 @@ def test_an_ask_still_standing_after_the_window_is_told_again():
 
 
 @pytest.mark.parametrize("field", ["ask_key", "told_at", "session_id", "at"])
-@pytest.mark.parametrize("value", [None, ""])
+@pytest.mark.parametrize("value", [None, "", [], {}])
 def test_a_line_that_does_not_say_enough_is_always_told(field, value):
     told = repeats.ToldAsks()
     assert not told.is_repeat(_line(**{field: value}))
@@ -223,8 +276,9 @@ def test_a_line_that_does_not_say_enough_is_always_told(field, value):
         [],
         "x",
         {"s1": 3},
-        {"s1": {"keys": []}},
-        {"s1": {"told_at": "2026-01-05T11:00:00Z", "keys": {"k": 5}}},
+        {"s1": {"key": "k"}},
+        {"s1": {"told_at": "2026-01-05T11:00:00Z", "key": "k", "at": 5}},
+        {"s1": {"told_at": "2026-01-05T11:00:00Z", "key": "k", "at": "soon"}},
     ],
 )
 def test_a_memory_that_does_not_read_as_one_is_none(state):

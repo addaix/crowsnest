@@ -350,8 +350,11 @@ def _ask_marks(payload: dict, activity: Activity) -> dict:
     try:
         from crowsnest.repeats import ask_key, last_told_at
 
-        told_at = last_told_at(str(payload.get("transcript_path") or ""))
-        return {"ask_key": ask_key(str(said or "")), "told_at": told_at}
+        said = str(said or "")
+        key = ask_key(said)
+        transcript = str(payload.get("transcript_path") or "")
+        told_at = last_told_at(transcript, before=said) if key else ""
+        return {"ask_key": key, "told_at": told_at} if told_at else {}
     except Exception as exc:  # noqa: BLE001 -- the ask line still lands, unmarked
         _log(f"ask marks: {exc!r}")
         return {}

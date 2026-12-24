@@ -188,7 +188,7 @@ stays the bare `crowsnest watch`. Patterns on the printed line go in the same ta
 (`drop = [...]`, `keep = [...]`, regular expressions) or in pattern files given as
 `--drop FILE` / `--keep FILE`, one pattern a line. `loud` is waiting, error, needs-you, woke, intent, ask
 and stale (the published page is old). An **ask** is a turn that ended asking the person for something ("For the user: ..."),
-promoted from its stop line by the hook, so filtering out `stopped` does not lose it; one a session repeats, told nothing in between, comes once in 12 hours. A
+promoted from its stop line by the hook, so filtering out `stopped` does not lose it; one that closes turn after turn as "The only thing waiting on you is ..." with the same link or number, the session told nothing in between, comes once in 12 hours. A
 wait is announced once, by whichever of `waiting` and `needs-you` comes first.
 
 Each printed line becomes a notification here: a session started **waiting** (with what

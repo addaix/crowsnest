@@ -1392,33 +1392,12 @@ def asks_in(text: str, *, owner: str = "") -> list[str]:
     >>> asks_in('Merged. Nothing is pending.')
     []
     """
-    page, requests = _read_requests(text, owner)
+    owner = owner or DFLT_OWNER
+    page = _page_of(text, owner)
+    requests = _requests(page, owner)
     if not requests:
         return []
     return [ask.text for ask in _asks(page, requests, {})]
-
-
-def requests_in(text: str, *, owner: str = "") -> list[str]:
-    """Every request of a person in free ``text``, the statements :func:`asks_in` leaves
-    out included, each with the sentence it stands in: what must not have changed for two
-    messages to ask the same (#810). A request that runs into another repeats it.
-
-    >>> requests_in('**For the user:** pick a name.\\n\\nBlocked on the user: a key.')[1:]
-    ['Blocked on the user: a key.']
-    """
-    page, requests = _read_requests(text, owner)
-    said = (f"{page.raw[slice(*r.span)]}\n{r.wanted}" for r in requests)
-    return list(dict.fromkeys(_distinct_lines(s) for s in said))
-
-
-def _distinct_lines(text: str) -> str:
-    return "\n".join(dict.fromkeys(x.strip() for x in text.splitlines() if x.strip()))
-
-
-def _read_requests(text: str, owner: str) -> tuple[_Page, list[_Request]]:
-    owner = owner or DFLT_OWNER
-    page = _page_of(text, owner)
-    return page, _requests(page, owner)
 
 
 def _why(text: str) -> str:
