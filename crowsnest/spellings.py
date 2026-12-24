@@ -14,7 +14,7 @@ wrong (a value taken too late, a ``cd`` whose subshell has ended) can only add a
 
 from __future__ import annotations
 
-import glob
+import fnmatch
 import itertools
 import os
 import re
@@ -29,6 +29,9 @@ MAX_SPELLINGS = 64
 
 #: The most files a glob is put in as; past it only its folder is.
 MAX_GLOBBED = 64
+
+#: The most folders one step of a glob is followed into.
+_MOST_LISTED = 4_096
 
 #: Stands for a space inside a path, so that the path stays one word: a private-use
 #: character no path holds. Whoever makes a path of a word puts the space back.
@@ -56,6 +59,8 @@ _CD_SAID = re.compile(
     r"((?:\"[^\"\n]*\"|'[^'\n]*'|\\.|[^\s;&|()\"'\\#])+)"
     r"((?:[ \t]*(?:\d|&)?>{1,2}[ \t]*(?:&\d|/dev/null))*)([ \t]+\#[^\n]*)?"
 )
+#: A word that a command moves to, or points git at.
+_FOLDER_SAID = re.compile(r"(?:(?<![\w-])(?:cd|pushd)|\s-C)[ \t]+[^\s;&|()]+")
 _POPD = re.compile(r"(?<![\w-])popd(?![\w-])")
 
 #: A quoted or escaped path with a space in it.
@@ -111,8 +116,8 @@ def _cds_alone(text: str) -> str:
 
     def plain(found: re.Match) -> str:
         to = found.group(1)
-        if " " in to and to[0] in "\"'" and to[0] == to[-1] and "$" not in to:
-            to = _hidden(to[1:-1])
+        if ("'" in to or '"' in to) and "$(" not in to and "`" not in to:
+            to = _hidden(_unquoted(to))  # `"$B"/b` is one word
         return f"cd {to}"
 
     return _POPD.sub("cd -", _CD_SAID.sub(plain, text))
@@ -176,7 +181,32 @@ def _with_values(text: str, cwd: str, may_look) -> Iterator[str]:
         if fuller == given:
             break
         given = fuller
+    for name, values in given.items():
+        if len(values) > MAX_SPELLINGS:
+            given[name] = _that_matter(name, values, text, cwd)
     yield from _filled(text, given)
+
+
+def _that_matter(name: str, values: list[str], text: str, cwd: str) -> list[str]:
+    """The values of a long loop that change which folder is read: all of them where the
+    name stands in a ``cd``, else those that make a word a path in a folder that is there
+    (``repos/o/r/issues/$n`` and ``echo $n`` are no such words)."""
+    word = re.compile(rf"[^\s;&|()<>\"'`]*\$(?:{name}\b|\{{{name}\}})[^\s;&|()<>\"'`]*")
+    if any(word.search(m.group(0)) for m in _FOLDER_SAID.finditer(text)):
+        return values
+    said = [m.group(1) for m in _CD_SAID.finditer(text) if "$" not in m.group(1)]
+    bases = [cwd, *(os.path.join(cwd, _unquoted(to)) for to in said)]
+    paths = [w for w in dict.fromkeys(word.findall(text)) if "/" in w and "://" not in w]
+
+    def matters(value: str) -> bool:
+        for one in paths:
+            path = os.path.expanduser(_put_in(one, {name: value}))
+            above = os.path.dirname(path)
+            if "$" in path or any(os.path.isdir(os.path.join(b, above)) for b in bases):
+                return True
+        return False
+
+    return [value for value in values if matters(value)] or values[:1]
 
 
 def _filled(text: str, given: dict[str, list[str]]) -> Iterator[str]:
@@ -218,14 +248,26 @@ def _braced(word: str) -> list[str]:
 def _looked_up(word: str, cwd: str, may_look) -> list[str] | None:
     """The paths the glob ``word`` names now; ``None`` when that is not asked."""
     path = os.path.join(cwd, os.path.expanduser(word))
-    folder = path[: _IS_GLOB.search(path).start()].rpartition("/")[0] or "/"
-    if "**" in word or not os.path.isabs(path) or not may_look(folder):
+    if "**" in word or not os.path.isabs(path):
         return None
-    try:
-        found = list(itertools.islice(glob.iglob(path), MAX_GLOBBED + 1))
-    except (OSError, ValueError, re.error):
-        return None
-    return sorted(found) if len(found) <= MAX_GLOBBED else None
+    found = [""]
+    for step in path.split("/")[1:]:  # each folder is asked about before it is listed
+        if not _IS_GLOB.search(step):
+            found = [f"{folder}/{step}" for folder in found]
+            continue
+        inside: list[str] = []
+        for folder in filter(may_look, (f or "/" for f in found)):
+            try:
+                names = fnmatch.filter(os.listdir(folder), step)
+            except (OSError, ValueError, re.error):
+                continue
+            shown = [n for n in names if step[0] == "." or n[0] != "."]
+            inside += [f"{folder.rstrip('/')}/{n}" for n in shown]
+        if len(inside) > _MOST_LISTED:
+            return None
+        found = inside
+    there = [p for p in found if may_look(os.path.dirname(p)) and os.path.lexists(p)]
+    return sorted(there) if len(there) <= MAX_GLOBBED else None
 
 
 def _globs_named(text: str, cwd: str, may_look) -> str:

@@ -34,6 +34,8 @@ REACHED = {
     "a comment": "cd {other}  # the other one\n{work}",
     "a quiet cd": "cd {other} >/dev/null 2>&1\n{work}",
     "pushd": "pushd {other} >/dev/null\n{work}\npopd",
+    "half in quotes": 'cd "{base}"/other && {work}',
+    "a quoted variable and the rest": 'B={base}\ncd "$B"/other\n{work}',
 }
 
 
@@ -155,11 +157,180 @@ def test_a_commit_in_a_worktree_whose_path_was_used_again(again, tmp_path, repo,
         took=5,
     )
     told.sh("git status", at=1)
+    ownwork._worktree_since(str(wt))  # asked before, by the last read of this process
     if again:
         _git("worktree", "add", "-q", "--detach", str(wt), cwd=repo)
         later = time.time() + 60
         os.utime(wt / ".git", (later, later))
     assert "fix-9134" in told.why()
+
+
+def test_the_lines_of_a_file_are_known_under_both_its_names(tmp_path, repo, told):
+    """What it wrote before the rename is pushed; what it wrote after is not."""
+    other, new = _checkout(tmp_path, "other"), tmp_path / "renamed"
+    how = {"old_string": "a = 1\n", "new_string": "a = 1\nb = 1\n"}
+    told.call("Edit", file_path=str(other / "a.py"), at=-900, **how)
+    (other / "a.py").write_text("a = 1\nb = 1\n")
+    _git("commit", "-qam", "b", cwd=other)
+    _git("push", "-q", cwd=other)
+    other.rename(new)
+    told.sh(f"mv {other} {new}", at=-600)
+    how = {"old_string": "b = 1\n", "new_string": "b = 1\nc = 1\n"}
+    told.call("Edit", file_path=str(new / "a.py"), at=-300, **how)
+    (new / "a.py").write_text("a = 1\nb = 1\nc = 1\n")
+    assert f"its own uncommitted change in {new}" in told.why()
+
+
+def test_what_is_known_of_a_folder_goes_with_it_when_it_is_renamed(tmp_path, repo, told):
+    old, new = tmp_path / "w1", tmp_path / "w2"
+    new.mkdir()
+    told.cwd = old  # where it started
+    told.records[0]["cwd"] = str(old)
+    for at, folder, line in ((-9, old, "b = 1"), (-3, new, "c = 1")):
+        how = {"old_string": "x\n", "new_string": line + "\n"}
+        (new / "a.py").write_text(line + "\n")
+        told.call("Edit", file_path=str(folder / "a.py"), at=at, **how)
+    told.sh(f"mv {old} {new}", at=-6)
+    work = ownwork.own_work([told.transcript])
+    assert {"b = 1", "c = 1"} <= set(dict(work.lines)[str(new / "a.py")][0])
+    assert work.home == str(new)
+
+
+def test_a_folder_that_is_still_there_is_not_gone(tmp_path, repo, told):
+    told.sh("cd docs && git status", at=-9)
+    told.sh("cd nowhere && git status", at=-6)
+    here, gone = ownwork.own_work([told.transcript]).commands
+    assert not here.moves_to_gone and gone.moves_to_gone
+
+
+def test_a_folder_apart_is_never_listed(tmp_path, repo, told, monkeypatch):
+    for name in ("Mail", "Docs"):
+        (tmp_path / "home" / name).mkdir(parents=True)
+    seen, real = [], os.listdir
+    monkeypatch.setattr(ownwork, "_apart", lambda p: "Mail" in str(p))
+    monkeypatch.setattr(os, "listdir", lambda f: seen.append(str(f)) or real(f))
+    told.sh(f"ls {tmp_path}/home/*/*")
+    ownwork.own_work([told.transcript])
+    assert str(tmp_path / "home" / "Docs") in seen
+    assert not any("Mail" in f for f in seen)
+
+
+def test_a_file_renamed_there_and_back_has_two_names(tmp_path, repo, told):
+    for n in range(40):
+        told.sh("mv a.py a.off && make; mv a.off a.py", at=n - 50)
+    began = time.monotonic()
+    work = ownwork.own_work([told.transcript])
+    assert time.monotonic() - began < 2 and len(work.commands) < 200
+
+
+def _in_the_background(told, line, *, ended):
+    told.call("Bash", command=line, run_in_background=True, at=-600, result=STARTED)
+    text = f"<task-notification><task-id>b1</task-id><status>{ended}</status></task-notification>"
+    told._add(0, type="user", message={"role": "user", "content": text})
+
+
+STARTED = "Command running in background with ID: b1."
+#: Commands that move to a folder no word of theirs shows, or seem to.
+UNREAD = {
+    "a folder nothing can tell": ('cd "$(cat where.txt)" && make', True),
+    "back from a folder of its own": ("cd docs && make && cd -", False),
+    "pushd and popd": ("pushd docs >/dev/null\nmake\npopd", False),
+    "a variable it gives": ("R={repo}/docs\ncd $R\nmake", False),
+    "a script it writes": (
+        'cat > run.sh <<\'EOF\'\ncd "$(dirname "$0")"\nmake\nEOF\nmake',
+        False,
+    ),
+}
+
+
+@pytest.mark.parametrize("line, doubt", UNREAD.values(), ids=UNREAD)
+def test_only_a_folder_nothing_can_tell_takes_another_change(
+    line, doubt, tmp_path, repo, told
+):
+    """Somebody else's change, in a checkout it looked at, while the command ran."""
+    other = _checkout(tmp_path, "other")
+    told.sh(f"git -C {other} status", at=-900)
+    told.sh(line.format(repo=repo), at=-60, took=2 * TOOK)
+    (other / "a.py").write_text("a = 2\n")
+    assert (f"its own uncommitted change in {other}" in (told.why() or "")) is doubt
+
+
+def test_what_ran_on_in_the_background_must_name_the_folder(tmp_path, repo, told):
+    other = _checkout(tmp_path, "other")
+    told.sh(f"git -C {other} status", at=-900)
+    _in_the_background(told, 'cd "$(cat where.txt)" && make', ended="completed")
+    (other / "a.py").write_text("a = 2\n")
+    assert told.why() is None
+
+
+@pytest.mark.parametrize("seen", ["for w in m; do\n  git -C {base}/$w log -1\ndone", ""])
+def test_a_commit_on_main_is_found_beside_a_worktree_only_read(
+    seen, tmp_path, repo, told
+):
+    """It commits on ``main``, moves to another branch, then looks at the worktree that
+    has ``main`` now."""
+    (repo / "a.py").write_text("a = 2\n")
+    _git("commit", "-qam", "two", cwd=repo)
+    told.sh("git commit -qam two", took=TOOK)
+    _git("switch", "-qc", "later", "origin/main", cwd=repo)
+    told.sh("git switch -c later origin/main", at=TOOK)
+    _git("worktree", "add", "-q", str(tmp_path / "m"), "main", cwd=repo)
+    if seen:
+        told.sh(seen.format(base=tmp_path), at=2 * TOOK)
+    assert "commits it made on main of work are not landed" in told.why()
+
+
+def test_a_commit_in_a_folder_nothing_can_tell_that_it_names(tmp_path, repo, told):
+    other = _checkout(tmp_path, "other")
+    told.sh(f"git -C {other} status", at=-900)
+    (other / "a.py").write_text("a = 2\n")
+    _git("commit", "-qam", "two", cwd=other)
+    told.sh('cd "$(cat base.txt)/other" && git commit -qam two', took=TOOK)
+    assert "commits it made on main of other are not landed" in told.why()
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'for w in {wts}/*/; do echo "== $w"; git -C $w status -sb; done',
+        "for w in {wts}/*/; do\n  cd $w && git log -1\ndone",
+        "for w in {wts}/*; do (cd $w && git status -sb); done",
+        "for w in {wts}/*; do [ -d $w ] && git -C $w log -1; done",
+        'for w in w1; do\n  b=$(git -C {wts}/$w branch --show-current)\n  echo "$w $b"\ndone',
+        "for n in {many}; do echo $n; gh api repos/o/r/issues/$n; done",
+    ],
+)
+def test_a_survey_of_worktrees_claims_none(line, tmp_path, repo, told):
+    wts = tmp_path / "wts"
+    _git("worktree", "add", "-q", "-b", "theirs", str(wts / "w1"), cwd=repo)
+    (wts / "w1" / "a.py").write_text("a = 2\n")
+    _git("commit", "-qam", "theirs", cwd=wts / "w1")
+    many = " ".join(map(str, range(700, 700 + 2 * MAX_SPELLINGS)))
+    told.sh(line.format(wts=wts, many=many))
+    assert told.why() is None
+
+
+def test_a_loop_that_works_in_a_worktree_claims_it(tmp_path, repo, told):
+    wts = tmp_path / "wts"
+    _git("worktree", "add", "-q", "-b", "own", str(wts / "w1"), cwd=repo)
+    (wts / "w1" / "a.py").write_text("a = 2\n")
+    _git("commit", "-qam", "own", cwd=wts / "w1")
+    told.sh(f"for w in {wts}/*/; do echo $w; (cd $w && make); done")
+    assert "HEAD (own) is not landed" in told.why()
+
+
+def test_a_worktree_it_started_in_is_its_own_after_a_move(tmp_path, repo, told):
+    old, new = tmp_path / "w1", tmp_path / "w2"
+    _git("worktree", "add", "-q", "-b", "own", str(old), cwd=repo)
+    (old / "a.py").write_text("a = 2\n")
+    _git("commit", "-qam", "own", cwd=old)
+    told.cwd = old
+    told.records[0]["cwd"] = str(old)
+    told.sh("git status", at=-9)
+    _git("worktree", "move", str(old), str(new), cwd=repo)
+    told.cwd = repo
+    told.sh(f"git worktree move {old} {new}")
+    assert "HEAD (own) is not landed" in told.why()
 
 
 # The spellings themselves --------------------------------------------------------------
@@ -175,6 +346,29 @@ def test_too_many_values_are_never_left_out_in_silence():
     many = " ".join(f"d{i}" for i in range(MAX_SPELLINGS + 1))
     with pytest.raises(RuntimeError, match="more than 64 values"):
         spellings(f"for r in {many}; do cd /x/$r && make; done")
+
+
+def test_a_long_loop_counts_only_where_it_names_a_folder(tmp_path):
+    many = " ".join(f"{i}" for i in range(2 * MAX_SPELLINGS))
+    (tmp_path / "d").mkdir()
+    for line in ("echo $n", "gh api repos/o/r/issues/$n", "curl https://x.org/d/$n"):
+        said = spellings(f"for n in {many}; do {line}; done", cwd=str(tmp_path))
+        assert len(said) == 1
+    for line in ("rm d/$n", "cd $n", "git -C /x/$n pull", 'pushd "$n"'):
+        with pytest.raises(RuntimeError, match="more than 64 values"):
+            spellings(f"for n in {many}; do {line}; done", cwd=str(tmp_path))
+
+
+def test_a_glob_lists_no_folder_that_may_not_be_looked_in(tmp_path, monkeypatch):
+    for name in ("Mail", "Docs"):
+        (tmp_path / name / "in").mkdir(parents=True)
+    seen, real = [], os.listdir
+    monkeypatch.setattr(os, "listdir", lambda f: seen.append(str(f)) or real(f))
+    said = spellings(
+        f"ls {tmp_path}/*/i*", may_look=lambda f: os.path.basename(f) != "Mail"
+    )
+    assert str(tmp_path / "Docs" / "in") in said[0] and "Mail" not in said[0]
+    assert str(tmp_path / "Mail") not in seen and str(tmp_path / "Docs") in seen
 
 
 def test_a_value_taken_from_another_command_is_left_as_it_is():

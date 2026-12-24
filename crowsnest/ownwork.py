@@ -1249,6 +1249,8 @@ class Command:
     #: Its variables are put in, in other spellings of it judged beside it
     #: (:func:`_spelled`): what it cannot read, they may.
     spelled: bool = False
+    #: It is one of those other spellings, not what the session wrote.
+    respelled: bool = False
     #: Words already resolved, ``(word, cwd) -> real path or None``: one dict that
     #: :func:`own_work` shares across a session's commands, so a word is resolved once a
     #: read, however many checkouts and paths ask about it.
@@ -1494,12 +1496,26 @@ class Command:
             for word in _MOVES_TO.findall(line)
         )
 
+    @functools.cached_property
+    def _moves_unread(self) -> bool:
+        """:attr:`moves_unseen`, but not for a text it only writes, nor for a ``cd -``
+        back from a folder it moved to itself."""
+        moved = False
+        for (line, here, _), held in zip(self.line_cwds, self._held):
+            for word in () if held else _MOVES_TO.findall(line):
+                back = moved and word == "-"
+                if not back and self._resolve(word.strip("'\""), here) is None:
+                    return True
+                moved = True
+            moved = moved or here != self.cwd
+        return False
+
     def unread(self, root: str) -> bool:
         """May it have written in ``root`` although nothing it says shows it: it moved to
         a folder that cannot be read, in no spelling of it either? One that ran on in the
         background must name the folder: its window holds other sessions' changes."""
         return (
-            self.moves_unseen
+            self._moves_unread
             and not self.spelled
             and (not self.background or os.path.basename(root) in self.text)
         )
@@ -1847,6 +1863,8 @@ class OwnWork:
             # a part acting under either split counts, as in acting_text
             for split in _SPLITS:
                 for part, here in cmd.part_cwds(split):
+                    if cmd.respelled:  # a survey's loop now names what it only looks at
+                        part = _looped(part)
                     if part.strip() and not _READS.match(_QUIET.sub("", part)):
                         out.add(here)
                         out |= cmd.paths(part, here)
@@ -2070,6 +2088,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
     # what was not there at the last read may be now, or be a link
     _is_dir.cache_clear()
     _real_folder.cache_clear()
+    _worktree_since.cache_clear()
     written: set[str] = set()
     lines: dict[str, tuple[frozenset, frozenset] | None] = {}
     commands: list[Command] = []
@@ -2141,17 +2160,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                                 if where:
                                     written.add(where)
                                     said = _edit_lines(tool, given)
-                                    known = lines.get(where, ())
-                                    lines[where] = (
-                                        None
-                                        if said is None or known is None
-                                        else (
-                                            said[0]
-                                            | (known[0] if known else frozenset()),
-                                            said[1]
-                                            | (known[1] if known else frozenset()),
-                                        )
-                                    )
+                                    lines[where] = _both(said, lines.get(where, said))
                     if isinstance(given.get("command"), str):
                         # A record without a time (a copy some record types carry) ran
                         # when the one before it did: transcripts are in order.
@@ -2212,7 +2221,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
         for new in now_at(path):
             written.add(new)
             if path in lines:
-                lines[new] = lines[path]
+                lines[new] = _both(lines[path], lines.get(new, lines[path]))
     cwds |= {new for cwd in cwds for new in now_at(cwd)}
     if home and not _is_dir(home):
         home = next(filter(_is_dir, now_at(home)), home)
@@ -2226,6 +2235,13 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
     )
 
 
+def _both(one: tuple | None, other: tuple | None) -> tuple | None:
+    """The lines two edits of one file took and gave; ``None`` when one is not known."""
+    if one is None or other is None:
+        return None
+    return one[0] | other[0], one[1] | other[1]
+
+
 def _spelled(cmd: Command) -> list[Command]:
     """``cmd`` and its other spellings (:mod:`crowsnest.spellings`), which ran when and
     where it did. Every question of :class:`OwnWork` asks whether *any* command did
@@ -2236,8 +2252,40 @@ def _spelled(cmd: Command) -> list[Command]:
     put_in = not any(_USED_NAME.search(text) for text in others)
     return [
         replace(cmd, spelled=put_in and bool(_USED_NAME.search(cmd.text))),
-        *(replace(cmd, text=text) for text in others),
+        *(replace(cmd, text=text, respelled=True) for text in others),
     ]
+
+
+#: What opens a part and only says when it runs: ``do``, ``then``, ``if``.
+_RUNS_WHEN = re.compile(
+    r"(?:\s*(?:[({!]|(?:do|then|else|elif|if|while|until)(?![\w-])))+"
+)
+
+#: A part that does nothing in a folder it names: a loop's list, a test, a text printed.
+_ONLY_SAYS = re.compile(
+    r"\s*(?:for\s+\w+\s+in\b.*|(?:done|fi|esac|continue|break|true|:|[)}])\W*"
+    r"|(?:\[{1,2}|test|echo|printf)(?![\w-])[^>`$]*)",
+    re.DOTALL,
+)
+#: A value taken from a command, which is judged as the command it is.
+_TAKEN = re.compile(r"\s*\w+=[\"']?\$\(([^()]*)\)[\"']?\s*")
+
+
+def _looped(part: str) -> str:
+    """What ``part`` of a spelled out loop does; ``""`` when it only says or asks.
+
+    >>> _looped(' do git -C /x/b status'), _looped('b=$(git -C /x/b log -1)')
+    (' git -C /x/b status', 'git -C /x/b log -1')
+    >>> _looped('for w in /x/a /x/b'), _looped('do echo "== /x/b"'), _looped(' done')
+    ('', '', '')
+    >>> _looped('do echo "$(make)"'), _looped('echo hi > /x/b/f')
+    (' echo "$(make)"', 'echo hi > /x/b/f')
+    """
+    if opened := _RUNS_WHEN.match(part):
+        part = part[opened.end() :]
+    if taken := _TAKEN.fullmatch(part):
+        part = taken.group(1)
+    return "" if _ONLY_SAYS.fullmatch(_QUIET.sub("", part)) else part
 
 
 #: A variable in a command, but for the two :func:`_expanded` reads.
@@ -2256,7 +2304,7 @@ def _where_moved(
     """The commands, those that ran in or named a folder the session renamed since once
     more as if it had its new name then; and ``now_at(path)``, the other names a path has
     had since (the last one is where it is)."""
-    moves: list[tuple[float, str, str]] = []
+    said: list[tuple[float, str, str, bool]] = []
     for cmd in commands:
         if not _RENAMING.search(cmd.text):
             continue
@@ -2265,34 +2313,51 @@ def _where_moved(
                 continue
             at, old, new = (w and w.strip("'\"") for w in found.groups())
             here = (at and cmd._resolve(at, here)) or here
+            into = new.endswith("/")
             old, new = cmd._resolve(old, here), cmd._resolve(new, here)
-            if not old or not new or _is_dir(old):
-                continue  # nothing moved, or a folder is there again
-            # into a folder that was there, or to the name itself: both, where that is so
-            for to in (new, os.path.join(new, os.path.basename(old))):
-                moves.append((cmd.at, old, to))
+            if old and new and old != new and not _is_dir(old):  # else it is there again
+                said.append((cmd.at, old, new, into))
+    if not said:
+        return list(commands), lambda path: []
+    # `mv x y` puts x inside y where y is a folder: is one now, or was when it moved on
+    folders = {old for _, old, new, into in said if into or _is_dir(new)}
+    moves: dict[tuple[float, str, str], None] = {}
+    for at, old, new, into in said:
+        moves[at, old, new] = None
+        if into or new in folders or _is_dir(new):
+            moves[at, old, os.path.join(new, os.path.basename(old))] = None
 
     def now_at(path: str, *, since: float = 0.0) -> list[str]:
         names = {path: None}
         for at, old, new in moves:
             if at >= since:
                 names |= {new + p[len(old) :]: None for p in names if _under(p, old)}
+            if len(names) > MAX_FOLDERS:
+                raise RuntimeError(f"{path} may be in over {MAX_FOLDERS} places since")
         return [p for p in names if p != path and os.path.lexists(p)]
 
-    if not moves:
-        return list(commands), now_at
+    last: dict[str, float] = {}
+    for at, old, _ in moves:
+        last[old] = max(at, last.get(old, 0.0))
+    named_in = re.compile("|".join(map(re.escape, sorted(last, reverse=True))))
     out = []
     for cmd in commands:
         out.append(cmd)
-        folders = {old for at, old, _ in moves if at >= cmd.at}
-        named = {f for f in folders if f in cmd.text or cmd.reaches(f)}
-        for old in sorted(named):
+        near = {*named_in.findall(cmd.text), cmd.cwd, *cmd._commits_from, *cmd.paths()}
+        above = {os.sep.join(steps) for p in near for steps in _steps(p)}
+        for old in sorted(f for f in above & last.keys() if last[f] >= cmd.at):
             for new in now_at(old, since=cmd.at):
                 cwd = new + cmd.cwd[len(old) :] if _under(cmd.cwd, old) else cmd.cwd
                 text = cmd.text.replace(old, new.replace(" ", HIDDEN_SPACE))
                 if (text, cwd) != (cmd.text, cmd.cwd):
                     out.append(replace(cmd, text=text, cwd=cwd))
     return out, now_at
+
+
+def _steps(path: str) -> Iterator[list[str]]:
+    """``path`` and each folder above it, as their names."""
+    names = path.split(os.sep)
+    return (names[:n] for n in range(2, len(names) + 1))
 
 
 #: What a command that holds a :data:`_RENAMES` part has in it.
@@ -3295,7 +3360,7 @@ def own_unlanded(
             if branch in defaults:
                 # Commits on main not pushed: the session's when it made commits or
                 # edits here (a shared checkout's other users' commits are not).
-                ours = made or bool(work.commit_on(repo, branch, roots=[wt], run=run))
+                ours = made
             elif wt == main_wt:
                 # A shared main checkout is left on its last user's branch: the HEAD is
                 # this session's when it named the branch or made commits here.
@@ -3310,7 +3375,10 @@ def own_unlanded(
                 if run.standing(repo, head, "" if branch in defaults else branch) is None:
                     reasons.append(f"{wt}'s HEAD ({branch or 'detached'}) is not landed")
         worked = {os.path.realpath(t) for t in touched}
-        here = {branch_of.get(wt, "") for wt in worked if Path(wt).is_dir()}
+        # looked at above, or an app's data: a worktree the session only read is neither
+        here = judged | {
+            branch_of.get(wt, "") for wt in worked if any(_under(wt, r) for r in roots)
+        }
         for path, head, branch, prunable in entries:
             # A worktree whose folder is gone is what `git worktree prune` drops -- unless
             # this session worked there and its HEAD is the only pointer to its commits.
