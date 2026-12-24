@@ -80,7 +80,7 @@ _OVER = f"not looked at: the {LOOK_FOR_S:.0f} s for it were over"
 _SAME_FILE_S = 2.0
 
 #: Bump when what :func:`_acts` keeps changes, so a kept answer is read again.
-ACTS_VERSION = 2
+ACTS_VERSION = 3
 
 #: A record's source is an app's when its name starts with this.
 _APP = "app/"
