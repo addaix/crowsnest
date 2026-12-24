@@ -2135,7 +2135,8 @@ def watch(
     Plus `needs-you` and `stopped`, pushed by Claude Code's own hooks the moment they
     happen, when `crowsnest hook` is installed on them, and `ask` when a turn ended
     asking you for something; one that only says again "The only thing waiting on you
-    is ..." comes once in 12 hours, until something is said to that session. A wait gets one line, `waiting` or `needs-you`, whichever
+    is ..." comes once in 6 hours, until something is said to that session, and a
+    `held` line says how many repeats were kept back. A wait gets one line, `waiting` or `needs-you`, whichever
     comes first.
 
     Plus `woke`: an item a `later` put off whose time passed, or that changed while
@@ -2274,7 +2275,8 @@ def watch(
     def shown(event) -> str | None:
         """The line this run prints for ``event``; none when a filter drops it."""
         line = _json.dumps(event) if json else _watch.line(event, plain=plain)
-        return line if passes(line) else None
+        held = event.get("kind") == _watch.HELD_KIND
+        return line if held or passes(line) else None
 
     def picks(events):
         return _watch.selected(
