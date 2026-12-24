@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.478] - 2026-12-24
+
+- Several writers of one ledger page keep each other's lines ([#837](https://github.com/addaix/crowsnest/pull/837))
+
 ## [0.0.477] - 2026-12-24
 
 - spawn: a session's options are read argument by argument; a resume keeps its own model ([#835](https://github.com/addaix/crowsnest/pull/835))
