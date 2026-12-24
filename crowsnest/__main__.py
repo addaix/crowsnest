@@ -3669,6 +3669,32 @@ def after_close(*, tell: bool = False, json: bool = False) -> str:
     return "\n".join(lines) or "no live session's ledger names an issue it waits on."
 
 
+def after_comment(*, tell: bool = False, json: bool = False) -> str:
+    """Wake the sessions that wait for an answer on an issue somebody commented on (#628).
+
+    Reads what each live session's ledger names under `open questions` (or in a `state`
+    that says it is blocked or waiting), and the comments made there since it asked.
+    Alone it only lists them, and changes nothing. With `--tell`, each idle session is told
+    once, in one message with links; a busy one is told by a later run. A comment wakes and
+    never authorises: it does not show who wrote it, and the message says so. A session's
+    own comments, claims, and strangers' comments wake nobody. Nothing runs this on a
+    schedule unless you add it to one.
+    """
+    result = tools.after_comment(tell_them=tell)
+    if json:
+        return _json.dumps(result, indent=2)
+    lines = [
+        f"comment  {row['session']:<20} {', '.join(row['refs'])}  ({row['result']})"
+        for row in result["due"]
+    ]
+    for row in result["waiting"]:
+        held = f"  ({row['held']})" if row.get("held") else ""
+        lines.append(f"nothing  {row['session']:<20} {row['url']}{held}")
+    for repo, why in result["failed"].items():
+        lines.append(f"could not read {repo}: {why}")
+    return "\n".join(lines) or "no live session's ledger names an issue it waits on."
+
+
 def archivable(*evidence: str, json: bool = False):
     """Say that this session can be archived: run it from inside the session (#303).
 
@@ -5028,6 +5054,7 @@ _commands = [
     find,
     recent,
     after_close,
+    after_comment,
     trust,
     close,
     archivable,

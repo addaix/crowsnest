@@ -201,6 +201,12 @@ def dflt_tell(session: LiveSession, text: str) -> dict:
     return switchboard.tell(session, text, sender=SENDER, require_accept=True)
 
 
+def _quoted(line: str) -> str:
+    """A ledger line as a notice shows it: cleaned of credentials, on one line, cut."""
+    text = " ".join(clean(line).split())
+    return text if len(text) <= MAX_LINE else text[:MAX_LINE].rstrip() + "…"
+
+
 def notice(due: Iterable[Mapping]) -> str:
     """The message for one session: ``due`` rows are ``{url, state, closed_at, line}``.
 
@@ -215,10 +221,7 @@ def notice(due: Iterable[Mapping]) -> str:
     for row in due:
         when = f" {row['closed_at']}" if row.get("closed_at") else ""
         lines.append(f"- {_label(row['url'])}: {row['state']}{when}. {row['url']}")
-        quoted = " ".join(clean(row["line"]).split())
-        if len(quoted) > MAX_LINE:
-            quoted = quoted[:MAX_LINE].rstrip() + "…"
-        lines.append(f'  Your line: "{quoted}"')
+        lines.append(f'  Your line: "{_quoted(row["line"])}"')
     lines.append(
         "Closed does not say how it ended: read it first. If it frees your work, carry on "
         "within what you were already asked to do. Then update your ledger's open questions."

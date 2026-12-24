@@ -4642,6 +4642,34 @@ def after_close(
     return {**found, "refresh": refreshed}
 
 
+def after_comment(
+    *,
+    tell_them: bool = False,
+    config: str | Path | None = None,
+    sessions: Callable[[], Iterable[LiveSession]] | None = None,
+    **seams,
+) -> dict:
+    """Which of this machine's sessions wait for an answer on an issue somebody commented on
+    since (#628): :func:`crowsnest.aftercomment.tick`'s ``{"waiting", "due", "failed"}``.
+
+    Only ``tell_them`` tells the idle sessions, and remembers it. GitHub is asked once per
+    repository named. ``sessions`` lists every live session of the local homes by default;
+    ``seams`` go to the tick.
+    """
+    from crowsnest import aftercomment, guard
+    from crowsnest.paths import data_dir
+
+    def listed() -> list[LiveSession]:
+        return guard._local_sessions(
+            home=None, config=config, is_alive=guard.claude_alive
+        )
+
+    lock = data_dir() / "after-comment" / ".lock"
+    # two ticks at once would tell twice; one that only looks leaves no file behind
+    with guard._held(lock) if tell_them else contextlib.nullcontext():
+        return aftercomment.tick(sessions or listed, tell_them=tell_them, **seams)
+
+
 def recent(
     query: str = "",
     *,
