@@ -4917,8 +4917,9 @@ def finished(
     peek: Callable[..., Any] | None = None,
     all_homes: bool = False,
 ) -> dict:
-    """Which sessions look finished (ledger says done) and which to review (it says
-    nothing), with the ``crowsnest close`` line for the finished. Closes nothing.
+    """Which sessions look finished (ledger says done), which to review (it says nothing)
+    and which ask the person something in their last message (kept), with the ``crowsnest
+    close`` line for the finished. Closes nothing.
 
     The home it covers is :func:`reap`'s (``scope`` in the answer, #181).
 

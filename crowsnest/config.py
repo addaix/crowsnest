@@ -2835,6 +2835,7 @@ def guard_settings(*, path: str | Path | None = None) -> GuardSettings:
         idle_hours = 24            # the reaper's idle threshold
         archive_quiet_minutes = 15 # a session that said it can be archived, quiet this long
         require_done = true        # the reaper closes only a session whose ledger says done
+                                   # and whose last message asks nothing; false drops both
         reap = "report"            # what `crowsnest guard tick` does: off, report, apply
         max_closes = 3             # at most this many closes per run
         notify = "https://ntfy.sh/<topic>"   # where closes and new lookout links are pushed

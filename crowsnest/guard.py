@@ -3791,7 +3791,7 @@ def finished(
     stands in for the idle age. They are listed longest idle first, and no archivable
     session is also listed for review.
 
-    ``archivable``, ``finished`` and ``review`` are session ids. ``command`` is the
+    ``archivable``, ``finished``, ``review`` and ``asking`` are session ids. ``command`` is the
     ``crowsnest close`` line for the finished ones that are not archivable; ``archive_command`` is the ``crowsnest
     close --archivable`` line for the archivable ones, which re-verifies each claim when
     it runs, since the answer can come after the session was given new work. Both name
