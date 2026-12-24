@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.469] - 2026-12-24
+
+- A session's workflow transcripts count as its own work ([#814](https://github.com/addaix/crowsnest/issues/814)) ([#818](https://github.com/addaix/crowsnest/pull/818))
+
 ## [0.0.468] - 2026-12-24
 
 - The watch tells once an ask that closes turn after turn as the only thing waiting ([#815](https://github.com/addaix/crowsnest/pull/815))
