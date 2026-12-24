@@ -2274,7 +2274,8 @@ def watch(
     def shown(event) -> str | None:
         """The line this run prints for ``event``; none when a filter drops it."""
         line = _json.dumps(event) if json else _watch.line(event, plain=plain)
-        return line if passes(line) else None
+        held = event.get("kind") == _watch.HELD_KIND
+        return line if held or passes(line) else None
 
     def picks(events):
         return _watch.selected(

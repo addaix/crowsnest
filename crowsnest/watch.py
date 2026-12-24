@@ -141,6 +141,10 @@ KINDS = frozenset(
 #: something: muting a lookout never drops these.
 ADDRESSED_KINDS = frozenset({"intent", "ask"})
 
+#: The kind of the line that says how many repeated asks were held back (#810). It comes
+#: only beside a line the watcher shows, and no filter drops it: its count is given once.
+HELD_KIND = "held"
+
 #: The names a kind selection may use for a set of kinds. ``all`` selects nothing out.
 KIND_GROUPS = {"loud": LOUD_KINDS, "all": KINDS}
 
@@ -211,6 +215,9 @@ def selected(
     for event in stream:
         if isinstance(event, TickEnd):
             yield event  # not an event: where the stream stands
+            continue
+        if event.get("kind") == HELD_KIND:
+            yield event
             continue
         if kinds is not None and event.get("kind") not in kinds:
             continue
@@ -529,6 +536,20 @@ def hook_event(record: dict) -> dict | None:
         "status": "",
         "waiting_for": str(record.get("notification_type") or ""),
         "detail": _one_line(str(record.get("detail") or "")),
+    }
+
+
+def _held_event(held: str) -> dict:
+    """The event that says which repeated asks were not told (``held``: "docs 3")."""
+    return {
+        "at": _now(),
+        "kind": HELD_KIND,
+        "session_id": "",
+        "name": "crowsnest",
+        "project": "repeated asks",
+        "status": "",
+        "waiting_for": "",
+        "detail": _one_line(f"said again, told once already: {held}"),
     }
 
 
@@ -1157,7 +1178,9 @@ def events(
 
     An ask a session only repeats, told nothing in between, is told once
     (:class:`crowsnest.repeats.ToldAsks`, #810). ``shows`` says whether the caller shows an
-    event: an ask its filters drop was not told, so it holds none back.
+    event: an ask its filters drop was not told, so it holds none back. The next tick that
+    has an event to show, whatever it is, ends with one of kind :data:`HELD_KIND` that
+    says how many repeats were held back and of which sessions.
     """
     from crowsnest.rows import dflt_row_context
 
@@ -1176,9 +1199,17 @@ def events(
         position = tail_position(log)
     else:
         position, before, announced, woken, asked = found
+    woke = False
+
+    def told(event: dict) -> dict:
+        nonlocal woke
+        woke = woke or shows(event)
+        return event
+
     taken = 0
     while ticks is None or taken < ticks:
         sleep(interval)
+        woke = False
         records, position = tail_events(log, position)
         pushed = []
         for record in records:
@@ -1200,7 +1231,7 @@ def events(
                     continue
                 this_tick.add(event["session_id"])
                 announced.add(event["session_id"])
-            yield event
+            yield told(event)
         stopped = {e["session_id"] for e in pushed if e["kind"] == "stopped"}
         was = {**before, **{sid: replace(before[sid], status="") for sid in again}}
         for event in diff(was, after):
@@ -1211,7 +1242,7 @@ def events(
                 if event["session_id"] in announced:
                     continue
                 announced.add(event["session_id"])
-            yield event
+            yield told(event)
         # A wait ends when the registry leaves `waiting`; a hook's line keeps its mark
         # for one tick, so the registry can catch up with it.
         announced = {
@@ -1219,14 +1250,18 @@ def events(
             for sid in announced
             if sid in this_tick or (sid in after and after[sid].status == "waiting")
         }
-        yield from attention_wakes(
+        for event in attention_wakes(
             store=attention_store,
             home=home,
             all_homes=all_homes,
             config=config,
             announced=woken,
             row_context=ctx,
-        )
+        ):
+            yield told(event)
+        held = asked.take_held() if woke else ""
+        if held:
+            yield _held_event(held)
         before = after
         taken += 1
         if tick_ends:

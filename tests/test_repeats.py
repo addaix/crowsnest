@@ -87,6 +87,7 @@ def session(tmp_path):
             return got
 
     made = Session()
+    made.home, made.log = home, log
     made.look()  # the baseline
     made.say(_record("user", "2026-01-05T10:00:00.000Z", "do the filing"))
     return made
@@ -94,14 +95,14 @@ def session(tmp_path):
 
 def test_an_ask_repeated_after_background_notices_is_told_once(session):
     session.stop(f"Filed two.\n\n{ASK}")
-    session.stop(ASK)  # told too: the line of the first may be cut before the ask
-    assert len(session.look()) == 2
+    session.stop(ASK)
+    assert len(session.look()) == 1
     for minute in range(1, 4):
         session.say(_note(f"2026-01-05T10:0{minute}:00.000Z"))
         session.stop(ASK)
         assert session.look() == []
-    session.stop(f"Filed four more.\n\n{ASK}")
-    assert len(session.look()) == 1  # a report is told, whatever it closes with
+    session.stop(f"Filed four more, see acme/docs#9.\n\n{ASK}")
+    assert session.look() == []  # whatever report stands above it, when it asks nothing
 
 
 def test_repeats_within_one_tick_are_told_once(session):
@@ -144,8 +145,13 @@ OTHER = "I need you to run the command on Hetzner."
         ("The only thing waiting on you is the amount.",) * 2,
         # "#12" may be another repository's by now
         ("The only thing waiting on you is the yes for #12.",) * 2,
-        # the first line is cut before the thing it names
-        (f"{'CI is green and the docs build. ' * 8}{ASK}", ASK),
+        # news of the thing itself
+        (ASK, f"I rebased #12 and its diff is larger now.\n\n{ASK}"),
+        (ASK, f"See https://github.com/acme/app/pull/12/files.\n\n{ASK}"),
+        # a request that does not say it is the only one
+        ("Waiting on you: the yes for acme/app#12.",) * 2,
+        # longer than the line shows
+        (ASK[:-1] + ", " + "which is long overdue, " * 8 + "as said.",) * 2,
         (f"Should I delete the bucket or keep it?\n\n{ASK}", ASK),
         # the line shows the sentence, not what stands after it
         *(
@@ -406,9 +412,9 @@ def _line(**more):
 def test_an_ask_still_standing_after_the_window_is_told_again():
     told = repeats.ToldAsks()
     assert not told.is_repeat(_line())
-    assert told.is_repeat(_line(at="2026-01-05T23:59:00+00:00"))
+    assert told.is_repeat(_line(at="2026-01-05T17:59:00+00:00"))
     # the window runs from when it was told, not from its last repeat
-    assert not told.is_repeat(_line(at="2026-01-06T00:01:00+00:00"))
+    assert not told.is_repeat(_line(at="2026-01-05T18:01:00+00:00"))
 
 
 @pytest.mark.parametrize("field", ["ask_key", "last_told", "session_id", "at"])
@@ -425,14 +431,18 @@ def test_a_line_that_does_not_say_enough_is_always_told(field, value):
         None,
         [],
         "x",
-        {"s1": 3},
-        {"s1": {"key": "k"}},
-        {"s1": {"last_told": "u1", "key": "k", "at": 5}},
-        {"s1": {"last_told": "u1", "key": "k", "at": "soon"}},
+        {"s1": {"last_told": "u1", "key": "k", "at": "2026-01-05T12:00:00+00:00"}},
+        {"told": 3, "ended": [], "held": "x"},
+        {"told": {"s1": 3}, "ended": {"s1": 3}, "held": {"s1": 3}},
+        {"told": {"s1": {"key": "k"}}, "held": {"s1": ["docs", "many"]}},
+        {"told": {"s1": {"last_told": "u1", "key": "k", "at": 5}}},
+        {"told": {"s1": {"last_told": "u1", "key": "k", "at": "soon"}}},
     ],
 )
 def test_a_memory_that_does_not_read_as_one_is_none(state):
-    assert not repeats.ToldAsks(state).is_repeat(_line())
+    told = repeats.ToldAsks(state)
+    assert not told.is_repeat(_line())
+    assert told.take_held() == ""
 
 
 def test_the_memory_keeps_only_what_can_still_hold_an_ask_back():
@@ -440,7 +450,77 @@ def test_the_memory_keeps_only_what_can_still_hold_an_ask_back():
     told.is_repeat(_line())
     at = repeats._seconds("2026-01-05T13:00:00+00:00")
     assert repeats.ToldAsks(told.as_dict(now=at)).is_repeat(_line())
-    assert told.as_dict(now=at + repeats.REPEAT_WINDOW_S) == {}
+    told.turn_ended(_stop_line(5))
+    assert told.as_dict(now=at)["ended"] == {}  # no line can still be that late
+    later = told.as_dict(now=at + repeats.REPEAT_WINDOW_S)
+    assert later == {"told": {}, "ended": {}, "held": {}}
+
+
+def test_a_late_line_is_known_for_one_across_two_runs():
+    told = repeats.ToldAsks()
+    first, settled = _stop_line(1), _stop_line(2)
+    told.turn_ended(first)
+    told.turn_ended(settled)
+    now = repeats._seconds("2026-01-05T12:02:30+00:00")
+    told = repeats.ToldAsks(json.loads(json.dumps(told.as_dict(now=now))))
+    assert not told.is_repeat(_line(at=first["at"]))
+    assert not told.is_repeat(_line(at=_stop_line(3)["at"]))
+    # and the line of an earlier turn's end does not count against a later ask
+    told.turn_ended(settled)
+    told.turn_ended(_stop_line(4))
+    assert told.is_repeat(_line(at=_stop_line(4)["at"]))
+
+
+@pytest.fixture
+def lines(session):
+    """``lines()``: what the next ``--once`` run shows, as ``(kind, detail)``."""
+
+    def look(kinds=("ask", "stopped", _watch.HELD_KIND), **more):
+        got = []
+        for item in _watch.events(
+            home=session.home,
+            is_alive=alive,
+            ticks=1,
+            sleep=lambda s: None,
+            events_path=session.log,
+            resume=session.cursor,
+            tick_ends=True,
+            shows=lambda event: event["kind"] in kinds,
+            **more,
+        ):
+            if isinstance(item, _watch.TickEnd):
+                session.cursor = json.loads(json.dumps(item.state))
+            elif item["kind"] in kinds:
+                got.append((item["kind"], item["detail"]))
+        return got
+
+    return look
+
+
+def test_the_next_line_says_which_repeats_were_held(session, lines):
+    loud = ("ask", _watch.HELD_KIND)
+    session.stop(ASK)
+    assert lines(loud) == [("ask", ASK)]
+    for _ in range(3):
+        session.stop(ASK)
+        assert lines(loud) == []  # held, and nothing else to wake for
+    session.stop("I need you to run the import.", session="s2")
+    shown = lines(loud)
+    assert [kind for kind, _ in shown] == ["ask", _watch.HELD_KIND]
+    name = json.loads(session.log.read_text().splitlines()[-1])["name"]
+    assert shown[1][1].endswith(" 3") and name not in shown[1][1].split(":")[1]
+    session.stop("I need you to run the import now.", session="s2")
+    assert [kind for kind, _ in lines(loud)] == ["ask"]  # said once
+
+
+def test_a_held_line_passes_every_filter():
+    note = {"kind": _watch.HELD_KIND, "name": "crowsnest", "session_id": "", "home": ""}
+    kept = _watch.selected(
+        [note], kinds=frozenset({"ask"}), mute=["crowsnest"], skip_ids=[""]
+    )
+    assert list(kept) == [note]
+    said = _watch.line(_watch._held_event("docs 3, parser 1"), plain=True)
+    assert said.endswith("said again, told once already: docs 3, parser 1")
 
 
 def test_the_command_says_which_asks_its_own_filters_show(monkeypatch, tmp_path):
@@ -454,7 +534,7 @@ def test_the_command_says_which_asks_its_own_filters_show(monkeypatch, tmp_path)
         yield _watch.TickEnd({"v": _watch.CURSOR_VERSION, "at": 0})
 
     drop = tmp_path / "drop.txt"
-    drop.write_text("quiet\n")
+    drop.write_text("quiet\nheld\n")
     monkeypatch.setattr(_watch, "events", events)
     monkeypatch.setattr(
         _watch, "line", lambda event, plain=False: f"{event['kind']} {event['name']}"
@@ -466,3 +546,4 @@ def test_the_command_says_which_asks_its_own_filters_show(monkeypatch, tmp_path)
     assert shows({"kind": "ask", "name": "loud"})
     assert not shows({"kind": "ask", "name": "quiet"})  # a dropped line
     assert not shows({"kind": "idle", "name": "loud"})  # a kind not picked
+    assert shows({"kind": _watch.HELD_KIND, "name": "x"})  # its count is given once

@@ -2,32 +2,30 @@
 
 A session that waits on its person often ends every later turn with the same request, and
 each of those turns ends because a background task reported, not because anyone answered.
-The watch tells such an ask once.
+The watch tells such an ask once, and says with its next line how many repeats it held
+back and of which sessions.
 
-Only one message can be a repeat, or be what another repeats: one that is nothing but the
-sentence saying what the one thing is, and naming it by a link or an issue's address::
+Only one sentence can be a repeat, or be what another repeats, whatever report stands
+around it: the one that says what the *only* thing is, and names it by a link or an
+issue's address::
 
     The only thing waiting on you is the yes for acme/app#12.
 
-It is held back when the last ask told of that session was the same sentence and every
-turn since ended with it. A message with a report above the sentence is told every time,
-since the report may ask or change something too and its line may be cut before the
-sentence, and so is any other wording: whether two free texts ask the same thing is a
-guess, and a wrong guess hides a question from the person.
+**What decides**, all of it needed: the sentence is word for word the last one told of
+that session (:func:`ask_key`: "still" and the opening's own variants aside, so a link, a
+number, a command or a file it did not name makes it new); the session was told nothing
+in between (:func:`last_told`); every turn since ended with it; and the text around it
+asks nothing (:data:`_MAY_ASK`) and says nothing of the thing the sentence names.
+Whatever is not known (no key, a line written by an older hook) counts as new.
 
-Two facts decide, written on the ask's own line of the event log by the ``Stop`` hook,
-which holds the whole message and the transcript: ``ask_key`` (:func:`ask_key`) and
-``last_told``, the last thing the session was told before it said this
-(:func:`last_told`). :class:`ToldAsks` is the watch's side. The two errors do not cost the
-same: a repeat let through costs the watcher one turn, an ask held back is one the person
-may not hear of. So whatever is not known (no key, a line written by an older hook) counts
-as new.
+**What an error costs** is :data:`COSTS`, and it sets how alike two sentences must be:
+word for word.
 
 >>> told = "The only thing waiting on you is the yes for acme/app#12."
 >>> again = "The only thing waiting on you is still the yes for acme/app#12."
->>> ask_key(told) == ask_key(again) != ask_key(again.replace("#12", "#13"))
+>>> ask_key(told) == ask_key("Merged two.\\n\\n" + again) != ask_key(again.replace("#12", "#13"))
 True
->>> ask_key("Merged two. " + told)
+>>> ask_key("Which port?\\n\\n" + told)
 ''
 """
 
@@ -35,55 +33,93 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from crowsnest.activity import tail_records
 
-__all__ = ["REPEAT_WINDOW_S", "SHOWN_LIMIT", "ToldAsks", "ask_key", "last_told"]
+__all__ = [
+    "COSTS",
+    "REPEAT_WINDOW_S",
+    "SHOWN_LIMIT",
+    "ToldAsks",
+    "ask_key",
+    "last_told",
+]
 
-#: How long an ask that was told stays told. Past it, one still standing is told again:
-#: a reminder a night later is worth a turn.
-REPEAT_WINDOW_S = 12 * 3600
+#: What each error costs, in lines a watcher reads for nothing. An ask held back waits for
+#: the next line the watch prints, or for the window's end, while its person hears
+#: nothing. So two sentences that are only alike are a repeat once as many judged pairs of
+#: that likeness hold no new ask. Over the 203 asks of three days, sentences that name
+#: nothing new and are less than word for word alike were 4 pairs: far too few to say.
+COSTS = {"a repeat told again": 1, "a new ask held back": 50}
+
+#: How long an ask that was told stays told. Past it, one still standing is told again.
+REPEAT_WINDOW_S = 6 * 3600
 
 #: How much of an ask the watch's line shows. A longer one is never a repeat: what was cut
 #: off was not told.
 SHOWN_LIMIT = 200
 
-#: The sentence that says what the one thing is, up to the thing itself.
+#: The sentence that says what the one thing is, up to the thing itself. "Waiting on
+#: you: ..." does not claim to be the only one, and what stood around it did ask twice in
+#: the 46 pairs a second reader judged.
 _THE_ONLY_THING = re.compile(
-    r"the only thing (?:still )?(?:waiting on you|that (?:still )?needs you)"
-    r"(?: now)? is (?:still )?",
+    r"(?:\W*recap\W+)?the (?:only|one) thing (?:still )?"
+    r"(?:waiting on you|that (?:still )?needs you)(?: now)? is (?:still )?",
     re.IGNORECASE,
 )
 #: What names the thing: a link, or an issue's address. A bare ``#12`` may be another
 #: repository's by the next turn.
 _NAMED = re.compile(r"https?://\S|[\w.-]+/[\w.-]+#\d")
+#: The number of an issue the sentence names, in its address or its link.
+_ISSUE = re.compile(r"(?:#|/(?:issues|pull|discussions)/)(\d+)")
+#: Words around the sentence that may ask, offer a choice, set a time or hand something
+#: over. Wide on purpose (:data:`COSTS`), and no proof: the sentence's own "only" is.
+_MAY_ASK = re.compile(
+    r"(?i)\?|\b(?:tell me|let me know|decid\w*|decisions?|choose|choice|options?"
+    r"|pick|urgent\w*|unless|please|asap|deadline|expir\w+|by hand|manual\w*|approv\w+"
+    r"|the user|(?:the )?owner|thor|yours?\s+(?:yes|no|word|call|ok|okay|answer|say|turn|go)"
+    r"|(?:needs?|needed|wants?|asks?|asked|requires?|awaits?|waits?|waiting)\s+"
+    r"(?:(?:for|on|from|by|of)\s+)?you\w*"
+    r"|you(?:'ll)?\s+(?:can|could|should|must|need|have|may|might|want|will|would|to|run"
+    r"|open|press|set|say|give|choose|decide|check|look|sign|send|pay)"
+    r"|(?:for|to|on|from) you)\b"
+)
 #: How often the window on a transcript may double (from 256 KB) while looking for what
 #: the session was last told: a hook that reads a whole long transcript may be killed.
 _MAX_LOOKS = 8
 
 
-def ask_key(said: str) -> str:
+def ask_key(said: str, asks: Sequence[str] | None = None) -> str:
     """What the final message ``said`` asks, as a hash of all that follows "The only thing
-    waiting on you is"; ``""`` when it does not open with that sentence, names nothing, or
-    holds more than the line of the ask shows: another paragraph, or a text cut short.
+    waiting on you is" in its one ask; ``""`` when that ask does not open so, names
+    nothing or is longer than the line the watch shows, or when the text around it may ask
+    too or speaks of the thing named. ``asks`` is :func:`crowsnest.triage.asks_in` of it.
 
-    >>> bool(ask_key("**The only thing that needs you is the yes/no in acme/app#4.**"))
+    >>> bool(ask_key("CI is green.\\n\\n**The only thing that needs you is the yes in acme/app#4.**"))
     True
     >>> ask_key("The only thing waiting on you is the review of #4."), ask_key("CI is red.")
     ('', '')
-    >>> ask_key("The only thing waiting on you is acme/app#4.\\n\\nShould I drop the table?")
+    >>> ask_key("I rebased #4.\\n\\nThe only thing waiting on you is acme/app#4.")
     ''
     """
-    bare = said.strip(" \t\r\n*_>")
-    found = _THE_ONLY_THING.match(bare)
-    if not found or len(bare) > SHOWN_LIMIT or len(bare.splitlines()) > 1:
+    from crowsnest.triage import asks_in
+
+    asks = asks_in(said) if asks is None else asks
+    ask = asks[0].strip() if len(asks) == 1 else ""
+    found = _THE_ONLY_THING.match(ask.lstrip(" \t*_>"))
+    if not found or ask not in said or len(ask.splitlines()) > 1:
         return ""
-    meant = " ".join(bare[found.end() :].split())
-    if not _NAMED.search(meant):
+    if len(" ".join(ask.split())) > SHOWN_LIMIT:
+        return ""
+    meant = " ".join(found.string[found.end() :].split()).rstrip("*_ ")
+    around = said.replace(ask, "\n\n")
+    if not _NAMED.search(meant) or _MAY_ASK.search(around) or asks_in(around):
+        return ""
+    if any(re.search(rf"(?:#|/){n}\b", around) for n in _ISSUE.findall(meant)):
         return ""
     return hashlib.sha256(meant.removesuffix(".").encode()).hexdigest()[:16]
 
@@ -204,51 +240,72 @@ def _seconds(stamp: Any) -> float | None:
 
 
 _KEPT = ("last_told", "key", "at")
+#: How late a turn's lines may land in the event log: its hook runs beside the session.
+_LATE_S = 15 * 60
 
 
 class ToldAsks:
-    """The last ask a watch told of each session.
+    """The last ask a watch told of each session, and the repeats it held back since its
+    last line.
 
-    ``state`` is what :meth:`as_dict` gave, kept in the ``--once`` cursor; anything else
-    is no memory at all.
+    ``state`` is what :meth:`as_dict` gave, kept in the ``--once`` cursor; whatever of it
+    does not read as that is no memory at all.
 
     >>> told = ToldAsks()
-    >>> ask = {"session_id": "s1", "at": "2026-01-05T12:00:00+00:00", "ask_key": "k",
-    ...        "last_told": "u1"}
+    >>> ask = {"session_id": "s1", "name": "docs", "at": "2026-01-05T12:00:00+00:00",
+    ...        "ask_key": "k", "last_told": "u1"}
     >>> told.is_repeat(ask), told.is_repeat({**ask, "at": "2026-01-05T12:30:00+00:00"})
     (False, True)
     >>> told.is_repeat({**ask, "last_told": "u2"})
     False
+    >>> told.take_held(), told.take_held()
+    ('docs 1', '')
     """
 
     def __init__(self, state: Any = None, *, window: float = REPEAT_WINDOW_S) -> None:
         self.window = window
-        self._ended: dict[str, str] = {}  # when each session's last turn ended
+
+        def part(name: str) -> Mapping:
+            found = state.get(name) if isinstance(state, Mapping) else None
+            return found if isinstance(found, Mapping) else {}
+
         self._told: dict[str, dict] = {
             sid: {name: kept[name] for name in _KEPT}
             | {"ended": str(kept.get("ended") or "")}
-            for sid, kept in (state.items() if isinstance(state, Mapping) else ())
+            for sid, kept in part("told").items()
             if isinstance(kept, Mapping)
             and all(isinstance(kept.get(name), str) for name in _KEPT)
             and _seconds(kept["at"]) is not None
         }
+        # when each session's last turn ended
+        self._ended: dict[str, str] = {
+            sid: at for sid, at in part("ended").items() if _seconds(at) is not None
+        }
+        # session id -> [name, repeats held back since the last line]
+        self._held: dict[str, list] = {
+            sid: [str(kept[0]), kept[1]]
+            for sid, kept in part("held").items()
+            if isinstance(kept, list) and len(kept) == 2 and type(kept[1]) is int
+        }
 
     def turn_ended(self, record: Mapping[str, Any]) -> None:
-        """Take in a ``stop`` line. Its turn's ``ask`` line, if there is one, has the same
-        time. A turn that ended without the ask may have said it is settled, so after one
-        the ask is news."""
+        """A turn ended (a ``stop`` line, which precedes the turn's own ``ask`` line). One
+        that ends without repeating what was told closes it: the ask was answered or
+        dropped, and the same words later are a new one."""
         sid, at = str(record.get("session_id") or ""), str(record.get("at") or "")
         self._ended[sid] = max(self._ended.get(sid, ""), at)
         kept = self._told.get(sid)
-        if kept and kept["ended"]:
+        if not kept or (at and at < kept["at"]):  # an earlier turn's line, landing late
+            return
+        if kept["ended"]:
             del self._told[sid]
-        elif kept:
+        else:
             kept["ended"] = at or "?"
 
     def is_repeat(self, record: Mapping[str, Any], *, shown: bool = True) -> bool:
         """Is this ask (an ``ask`` line of the event log) nothing but the last one told of
-        its session? One that is not is remembered as told now, unless the watcher's own
-        filters keep it from being ``shown``."""
+        its session? Then it is counted as held back. One that is not is remembered as
+        told now, unless the watcher's own filters keep it from being ``shown``."""
         sid, key = record.get("session_id"), record.get("ask_key")
         last_told, at = record.get("last_told"), record.get("at")
         if not (sid and isinstance(sid, str)):
@@ -266,6 +323,8 @@ class ToldAsks:
             and 0 <= now - _seconds(kept["at"]) <= self.window
         ):
             kept["ended"] = ""
+            count = self._held.get(sid, ["", 0])[1]
+            self._held[sid] = [str(record.get("name") or sid[:8]), count + 1]
             return True
         if self._ended.get(sid, "") > at:  # late: a turn after this one ended already
             self._told.pop(sid, None)
@@ -273,10 +332,25 @@ class ToldAsks:
         self._told[sid] = {"last_told": last_told, "key": key, "at": at, "ended": ""}
         return False
 
+    def take_held(self) -> str:
+        """How many repeats of which session were held back since this was last asked
+        ("docs 3, parser 1"); ``""`` when none was."""
+        held, self._held = self._held, {}
+        most_first = sorted(held.values(), key=lambda kept: (-kept[1], kept[0]))
+        return ", ".join(f"{name} {count}" for name, count in most_first)
+
     def as_dict(self, *, now: float) -> dict[str, dict]:
-        """What is still remembered at ``now`` (epoch seconds), as JSON-able values."""
+        """What still counts at ``now`` (epoch seconds), as JSON-able values."""
         return {
-            sid: kept
-            for sid, kept in self._told.items()
-            if now - _seconds(kept["at"]) <= self.window
+            "told": {
+                sid: kept
+                for sid, kept in self._told.items()
+                if now - _seconds(kept["at"]) <= self.window
+            },
+            "ended": {
+                sid: at
+                for sid, at in self._ended.items()
+                if now - (_seconds(at) or 0) <= _LATE_S
+            },
+            "held": self._held,
         }
