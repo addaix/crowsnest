@@ -50,7 +50,7 @@ import subprocess
 import sys
 import time
 import warnings
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -319,25 +319,145 @@ def _mode_args(mode: str) -> list[str]:
     return [_MODE_FLAG, mode]
 
 
+#: The options of ``claude`` that always take the next argument, whatever it is: those that
+#: ``claude --help`` shows with ``<...>``, then those it has and does not show.
+_VALUED = """
+--add-dir --agent --agents --allowed-tools --allowedTools --append-system-prompt
+--append-system-prompt-file --autocompact --betas --debug-file --disallowed-tools
+--disallowedTools --effort --environment --fallback-model --file --input-format
+--json-schema --max-budget-usd --mcp-config --model --name -n --output-format
+--permission-mode --permission-prompt-tool --permission-prompts --plugin-dir
+--plugin-url --remote-control-session-name-prefix --session-id --setting-sources
+--settings --system-prompt --system-prompt-file --system-prompt-snapshot --tools
+--advisor --agent-color --agent-id --agent-name --agent-type
+--append-subagent-system-prompt --append-subagent-system-prompt-file --channels
+--client-data-url --dangerously-load-development-channels --fast-mode
+--inherit-permission-mode --initialize-fields --instruction-dirs --managed-settings
+--max-thinking-tokens --max-turns --messaging-socket-path --metadata --on-branch
+--parent-session-id --plan-mode-instructions --plugin-dir-no-mcp --prefill --prefill-b64
+--proactivity --project-config-root --ref --resume-drops-turn --resume-session-at
+--rewind-files --sdk-url --task-budget --team-name --teammate-mode --thinking
+--thinking-display --tree-ready-file --watch-artifact --workload
+"""
+_TAKES_A_VALUE = frozenset(_VALUED.split())
+
+#: Several one-letter options in one word, the last of them ``-n``, which takes the next
+#: argument; behind another that takes a value, the rest of the word is that value.
+_ENDS_IN_NAME = re.compile(r"-[^-=nrdw]+n")
+
+
+def _options(argv: Sequence[str]) -> Iterator[tuple[str, str]]:
+    """``(option, value)`` for each option of a command line, in order, up to the ``--``
+    that ends them (``''`` for an option that takes no value). What an option takes as its
+    value is never an option itself, whatever it says.
+
+    >>> list(_options(['claude', '--model', 'opus', '--', 'compare --model a and b']))
+    [('--model', 'opus')]
+    >>> list(_options(['claude', '-n', '--', '--model=opus', '-n', '--model']))
+    [('-n', '--'), ('--model', 'opus'), ('-n', '--model')]
+    """
+    args = iter(argv)
+    next(args, None)  # what was run
+    for arg in args:
+        if arg == "--":
+            return
+        name, given, value = arg.partition("=")
+        if arg in _TAKES_A_VALUE or _ENDS_IN_NAME.fullmatch(arg):
+            yield arg, next(args, "")
+        elif arg.startswith("--") and given:
+            yield name, value
+        elif arg.startswith("-"):
+            yield arg, ""
+
+
 def _mode_in(argv: Sequence[str]) -> str:
     """The permission mode a ``claude`` command line asks for (``''``: none stated)."""
     mode = ""
-    for i, arg in enumerate(argv):
-        if arg == _BYPASS_FLAG:
+    for option, value in _options(argv):
+        if option == _BYPASS_FLAG:
             return "bypassPermissions"  # wins over any --permission-mode, as in claude
-        if arg == _MODE_FLAG and i + 1 < len(argv):
-            mode = argv[i + 1]
-        elif arg.startswith(_MODE_FLAG + "="):
-            mode = arg.split("=", 1)[1]
+        if option == _MODE_FLAG:
+            mode = value
     return mode
 
 
-def _process_argv(pid: int) -> list[str] | None:
-    """The command line of process ``pid``, exactly, or ``None`` when it cannot be read.
+#: The modes a line whose arguments are a guess is taken at its word for: none of them lets
+#: a session do more than the account's own setting.
+_NEVER_WIDER = frozenset({"default", "dontAsk", "manual", "plan"})
 
-    ``/proc`` keeps each argument whole. ``ps`` (macOS) only gives the line joined with
-    spaces, so an argument with a space in it -- the prompt -- splits; only flag tokens
-    are looked for in it, and a prompt spelling a flag is the one way to fool it.
+
+class _Joined(list):
+    """A command line that was one text, split at its spaces: where an argument ends, and
+    so what is an option, is a guess."""
+
+
+#: ``sysctl``'s name for a process's arguments, from ``<sys/sysctl.h>``: ``CTL_KERN``,
+#: ``KERN_PROCARGS2``; and for the most bytes they may take, ``KERN_ARGMAX``.
+_CTL_KERN, _KERN_ARGMAX, _KERN_PROCARGS2 = 1, 8, 49
+
+
+def _args_in(raw: bytes) -> list[str] | None:
+    """The arguments in what ``KERN_PROCARGS2`` answers: how many there are, the path that
+    was run, NULs, then each argument and each variable of the environment, NUL-ended.
+    ``None`` for an answer that is cut short. A process whose own name (its first
+    argument) is empty reads one argument off, since NULs pad the path too.
+
+    >>> _args_in((2).to_bytes(4, sys.byteorder) + b'/bin/x\\0\\0\\0x\\0a b\\0KEY=1\\0')
+    ['x', 'a b']
+    >>> _args_in(b'') is None
+    True
+    """
+    count = int.from_bytes(raw[:4], sys.byteorder)
+    args = raw[4:].partition(b"\0")[2].lstrip(b"\0").split(b"\0", count)
+    if not 0 < count < len(args):
+        return None
+    return [a.decode(errors="replace") for a in args[:count]]
+
+
+def _darwin_argv(pid: int) -> list[str] | None:
+    """The arguments of process ``pid`` as macOS keeps them, each whole; ``None`` for a
+    process this user may not read, and where they cannot be asked for at all."""
+    if not 0 < pid < 1 << 31:
+        return None  # it would wrap round to another process's number
+    try:
+        return _asked_of_sysctl(pid)
+    except Exception:  # noqa: BLE001 -- no `ctypes` here, say: `ps` is asked instead
+        return None
+
+
+def _asked_of_sysctl(pid: int) -> list[str] | None:
+    import ctypes
+
+    libc = ctypes.CDLL(None)
+    sizes = ctypes.POINTER(ctypes.c_size_t)
+    libc.sysctl.argtypes = [
+        ctypes.POINTER(ctypes.c_int), ctypes.c_uint, ctypes.c_void_p, sizes,
+        ctypes.c_void_p, ctypes.c_size_t,
+    ]  # fmt: skip
+    libc.sysctl.restype = ctypes.c_int
+
+    def ask(*name: int, into) -> int | None:
+        size = ctypes.c_size_t(ctypes.sizeof(into))
+        mib = (ctypes.c_int * len(name))(*name)
+        failed = libc.sysctl(
+            mib, len(name), ctypes.byref(into), ctypes.byref(size), None, 0
+        )
+        return None if failed else size.value
+
+    most = ctypes.c_int()
+    if ask(_CTL_KERN, _KERN_ARGMAX, into=most) is None or most.value <= 0:
+        return None
+    raw = ctypes.create_string_buffer(most.value)
+    size = ask(_CTL_KERN, _KERN_PROCARGS2, pid, into=raw)
+    return None if size is None else _args_in(raw.raw[:size])
+
+
+def _process_argv(pid: int) -> list[str] | None:
+    """The command line of process ``pid``, or ``None`` when it cannot be read.
+
+    ``/proc`` (Linux) and ``sysctl`` (macOS, :func:`_darwin_argv`) keep each argument
+    whole, an empty one too. ``ps``, asked when neither answers, gives the line joined
+    with spaces: a :class:`_Joined`.
     """
     proc = Path(f"/proc/{pid}/cmdline")
     try:
@@ -345,7 +465,10 @@ def _process_argv(pid: int) -> list[str] | None:
     except OSError:
         raw = None
     if raw:
-        return [a.decode(errors="replace") for a in raw.split(b"\0") if a]
+        args = raw.removesuffix(b"\0").split(b"\0")
+        return [a.decode(errors="replace") for a in args]
+    if sys.platform == "darwin" and (argv := _darwin_argv(pid)):
+        return argv
     try:
         out = subprocess.run(
             ["ps", "-ww", "-o", "args=", "-p", str(pid)],
@@ -356,7 +479,7 @@ def _process_argv(pid: int) -> list[str] | None:
         ).stdout
     except (OSError, subprocess.SubprocessError):
         return None
-    return out.split() or None
+    return _Joined(out.split()) or None
 
 
 def spawner_permission_mode(
@@ -392,7 +515,12 @@ def spawner_permission_mode(
     if pid <= 0:
         return None
     argv = (argv_of or _process_argv)(pid)
-    return _mode_in(argv) if argv else None
+    if not argv:
+        return None
+    mode = _mode_in(argv)
+    if isinstance(argv, _Joined) and mode not in _NEVER_WIDER:
+        return ""  # the word may stand in a prompt
+    return mode
 
 
 def pick_model(model: str | None = None, *, config: str | Path | None = None) -> str:
@@ -484,20 +612,54 @@ def session_model(
     >>> session_model(7, home='/no/such/home', argv_of=lambda pid: ['claude', '--model', 'opus'])
     ('opus', 'flag')
     """
-    argv = (argv_of or _process_argv)(pid) or []
-    for i, arg in enumerate(argv):
-        if arg == _MODEL_FLAG and i + 1 < len(argv):
-            return argv[i + 1], "flag"
-        if arg.startswith(_MODEL_FLAG + "="):
-            return arg.split("=", 1)[1], "flag"
+    options = _options((argv_of or _process_argv)(pid) or [])
+    named = [value for option, value in options if option == _MODEL_FLAG and value]
+    if named:
+        return named[-1], "flag"  # the last one counts, as in claude
+    configured = _settings_model(home)
+    return (configured, "settings") if configured else ("", "")
+
+
+def _settings_model(home: str | Path | None) -> str:
+    """The ``model`` in the account's ``settings.json``; ``""`` for none."""
     settings = claude_home(home) / "settings.json"
     try:
         configured = json.loads(settings.read_text()).get("model", "")
     except (OSError, ValueError, AttributeError):
-        configured = ""
-    if isinstance(configured, str) and configured:
-        return configured, "settings"
-    return "", ""
+        return ""
+    return configured if isinstance(configured, str) else ""
+
+
+def _in_its_variant(model: str, chosen: str) -> str:
+    """``model``, as a reply names it, with the ``[1m]`` that no reply holds when what was
+    ``chosen`` for the session is that variant of it: its alias, or its id with or without
+    a date.
+
+    >>> _in_its_variant('claude-opus-5-5', 'opus[1m]')
+    'claude-opus-5-5[1m]'
+    >>> _in_its_variant('claude-opus-5-5', 'claude-opus-5[1m]')
+    'claude-opus-5-5'
+    """
+    plain = chosen.removesuffix("[1m]")
+    if plain == chosen:
+        return model
+    alias = plain.isalpha() and plain in model.split("-")[1:]
+    dated = re.fullmatch(re.escape(plain) + r"(-\d{8})?", model)
+    return f"{model}[1m]" if alias or dated else model
+
+
+def _chosen_model(
+    session_id: str, *, home: str | Path | None, lineage_path: str | Path | None
+) -> str:
+    """The model session ``session_id`` was last started with, as its newest ``spawn``
+    line that names one says; else the one its account is set to."""
+    from crowsnest.lineage import spawn_records
+
+    for rec in reversed(spawn_records(lineage_path=lineage_path)):
+        model = rec.get("model")
+        if rec.get("session_id") == session_id and model and isinstance(model, str):
+            return model
+    return _settings_model(home)
 
 
 def pick_permission_mode(
@@ -597,6 +759,11 @@ def _when(stamp) -> datetime | None:
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
+def _dict(value) -> dict:
+    """``value`` when it is a dict, else an empty one: a record may hold anything."""
+    return value if isinstance(value, dict) else {}
+
+
 def _is_1m(params: dict) -> bool:
     """A request made on the 1M-context variant: its model id is the plain one, the beta says so.
 
@@ -627,7 +794,9 @@ def original_record(
     newest of the main thread (``querySource`` ``repl_main_thread``) wins, since a side
     request (a title, an SDK call) may use another model; with none, the newest of any
     kind. A transcript with no request at all falls back to the newest assistant message's
-    ``message.model`` (no effort is recorded there).
+    ``message.model`` (no effort is recorded there, nor the 1M-context variant: it is
+    kept when the session was started with that variant, or, where no ``spawn`` line says,
+    when the account's ``settings.json`` names it). So does one whose requests name none.
 
     A resume that recorded no model (``lineage.jsonl``'s ``spawn`` line has none: every
     revive before the model was recorded) made the session run on the resumer's default,
@@ -650,56 +819,53 @@ def original_record(
     except OSError:
         return none
     requests = []
-    assistant = ""
+    replies = []
     for line in lines:
-        head = line[:40]
-        is_request = b'"api-request"' in head
-        if not is_request and b'"assistant"' not in head:
+        # The key order is Claude Code's to choose: ``type`` may stand after the message.
+        if b'"api-request"' not in line and b'"assistant"' not in line:
             continue
         try:
             rec = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
-        if is_request:
-            requests.append(
-                (
-                    _when(rec.get("timestamp")),
-                    rec.get("params") or {},
-                    rec.get("querySource") == "repl_main_thread",
-                )
-            )
+        if not isinstance(rec, dict):
             continue
-        m = (rec.get("message") or {}).get("model")
+        if rec.get("type") == "api-request":
+            params = _dict(rec.get("params"))
+            if isinstance(params.get("model"), str) and params["model"]:
+                main = rec.get("querySource") == "repl_main_thread"
+                requests.append((_when(rec.get("timestamp")), params, main))
+            continue
+        if rec.get("type") != "assistant" or rec.get("isSidechain"):
+            continue
+        m = _dict(rec.get("message")).get("model")
         if isinstance(m, str) and m and not m.startswith("<"):
-            assistant = m
-    if not requests:
-        if assistant:
-            return {"model": assistant, "effort": "", "source": "assistant"}
-        return none
-    first = next((r[0] for r in requests if r[0] is not None), None)
+            replies.append((_when(rec.get("timestamp")), m))
+    times = [r[0] for r in (*requests, *replies) if r[0] is not None]
     from crowsnest.lineage import unrecorded_since
 
     marks = [
         t
         for t in map(_when, unrecorded_since(session_id, lineage_path=lineage_path))
-        if t is not None and first is not None and t - first > _START_SLACK
+        if t is not None and times and t - min(times) > _START_SLACK
     ]
     if marks:
-        cut = (
-            max(marks) - _START_SLACK / 5
-        )  # a resume's first request can precede its line
+        # a resume's first request can precede its line
+        cut = max(marks) - _START_SLACK / 5
         requests = [r for r in requests if r[0] is not None and r[0] < cut]
-    main = [r for r in requests if r[2]]
-    for _, params, _main in reversed(main or requests):
-        model = params.get("model")
-        effort = (params.get("output_config") or {}).get("effort")
-        if isinstance(model, str) and model and _is_1m(params) and "[1m]" not in model:
+        replies = [r for r in replies if r[0] is not None and r[0] < cut]
+    if requests:
+        _, params, _ = ([r for r in requests if r[2]] or requests)[-1]
+        model = params["model"]
+        if _is_1m(params) and "[1m]" not in model:
             model += "[1m]"  # the request's model id drops the variant; its beta keeps it
-        return {
-            "model": model if isinstance(model, str) else "",
-            "effort": effort if isinstance(effort, str) else "",
-            "source": "api-request",
-        }
+        effort = _dict(params.get("output_config")).get("effort")
+        effort = effort if isinstance(effort, str) else ""
+        return {"model": model, "effort": effort, "source": "api-request"}
+    if replies:
+        chosen = _chosen_model(session_id, home=home, lineage_path=lineage_path)
+        model = _in_its_variant(replies[-1][1], chosen)
+        return {"model": model, "effort": "", "source": "assistant"}
     return none
 
 

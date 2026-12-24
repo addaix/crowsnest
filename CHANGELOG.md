@@ -2,6 +2,18 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.479] - 2026-12-24
+
+- A state says finished only where all of it says so ([#838](https://github.com/addaix/crowsnest/pull/838))
+
+## [0.0.478] - 2026-12-24
+
+- Several writers of one ledger page keep each other's lines ([#837](https://github.com/addaix/crowsnest/pull/837))
+
+## [0.0.477] - 2026-12-24
+
+- spawn: a session's options are read argument by argument; a resume keeps its own model ([#835](https://github.com/addaix/crowsnest/pull/835))
+
 ## [0.0.476] - 2026-12-24
 
 - archivable: --recorded names what waits in an issue or a held PR ([#826](https://github.com/addaix/crowsnest/issues/826)) ([#834](https://github.com/addaix/crowsnest/pull/834))

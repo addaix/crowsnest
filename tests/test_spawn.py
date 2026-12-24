@@ -1134,6 +1134,69 @@ def test_spawner_permission_mode_reads_this_process_for_real():
     assert spawner_permission_mode({"CLAUDE_PID": str(os.getpid())}) == ""
 
 
+def test_the_options_of_a_session_end_before_its_prompt(tmp_path):
+    """Read as ``ps`` gives a line, every word an argument: the prompt's are not options."""
+    from crowsnest.spawn import session_model, spawner_permission_mode
+
+    def mode(line):
+        return spawner_permission_mode(
+            {"CLAUDE_PID": "7"}, argv_of=lambda pid: line.split()
+        )
+
+    asked = "say what --dangerously-skip-permissions and --permission-mode plan do"
+    assert mode(f"claude -n x -- {asked}") == ""
+    assert mode(f"claude --permission-mode acceptEdits -n x -- {asked}") == "acceptEdits"
+    assert mode("claude --dangerously-skip-permissions -- hi") == "bypassPermissions"
+    line = "claude -n x -- compare --model opus and --model=haiku"
+    read = session_model(7, home=tmp_path, argv_of=lambda pid: line.split())
+    assert read == ("", "")
+
+
+@pytest.mark.parametrize("option", ["-n", "--name", "--append-system-prompt"])
+def test_an_option_may_take_two_dashes_as_its_value(tmp_path, option):
+    from crowsnest.spawn import session_model, spawner_permission_mode
+
+    argv = ["claude", option, "--", "--permission-mode", "plan", "--model", "opus"]
+    read = {"argv_of": lambda pid: [*argv, "--", "--model haiku"]}
+    assert spawner_permission_mode({"CLAUDE_PID": "7"}, **read) == "plan"
+    assert session_model(7, home=tmp_path, **read) == ("opus", "flag")
+
+
+@pytest.mark.parametrize("pid", [-1, 0, 2**32 + 1, 2**64 + 1])
+def test_a_number_no_process_has_is_not_asked_of_the_kernel(monkeypatch, pid):
+    monkeypatch.setattr(spawn_module, "_asked_of_sysctl", lambda pid: ["claude"])
+    assert spawn_module._darwin_argv(pid) is None
+    assert spawn_module._darwin_argv(77) == ["claude"]
+
+
+def test_where_the_kernel_cannot_be_asked_ps_answers(monkeypatch):
+    def broken(pid):
+        raise ModuleNotFoundError("ctypes")
+
+    said = SimpleNamespace(stdout="claude --model opus\n")
+    monkeypatch.setattr(spawn_module, "_asked_of_sysctl", broken)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: said)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    # a number too large for any `/proc` to hold
+    assert spawn_module._process_argv(2**30) == ["claude", "--model", "opus"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no /proc and no sysctl on Windows")
+def test_each_argument_of_a_process_is_read_whole():
+    from crowsnest.spawn import _process_argv, spawner_permission_mode
+
+    prompt = "explain  --dangerously-skip-permissions\nand --permission-mode plan"
+    code = "import sys; print('up', flush=True); sys.stdin.read()"
+    argv = [sys.executable, "-c", code, "--tools", "", "--add-dir", "/a b/ç", prompt]
+    with subprocess.Popen(
+        argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    ) as child:
+        assert child.stdout.readline() == "up\n"
+        assert _process_argv(child.pid)[1:] == argv[1:]
+        assert spawner_permission_mode({"CLAUDE_PID": str(child.pid)}) == ""
+        child.stdin.close()
+
+
 def test_pick_permission_mode_order(tmp_path):
     from crowsnest.spawn import pick_permission_mode
 
@@ -1999,3 +2062,56 @@ def test_spawn_starts_a_folder_whose_own_settings_approved_the_server(
     monkeypatch.setattr(spawn_module, "trusted", lambda *a, **k: True)
     spawn("demo", cwd=str(proj), home=home, wait=0.1)
     assert started
+
+
+@pytest.mark.parametrize(
+    "argv, mode",
+    [
+        (["-n", "--dangerously-skip-permissions"], ""),
+        (
+            ["-n", "--permission-mode=plan", "--permission-mode", "acceptEdits"],
+            "acceptEdits",
+        ),
+        (["--append-system-prompt", "--permission-mode", "plan"], ""),
+        (["-n", "--model", "--", "--permission-mode", "plan"], ""),
+        (["--tools", "", "--", "--permission-mode=plan"], ""),
+        (["--max-turns", "3", "--permission-mode", "plan"], "plan"),
+        (["--model=opus", "--permission-mode=plan"], "plan"),
+        (["-pn", "--permission-mode=plan"], ""),
+        (["-cn", "x", "--permission-mode=plan"], "plan"),
+        (["-rn", "--permission-mode=plan"], "plan"),  # resumes a session called "n"
+        (["--agent-color", "--permission-mode=plan"], ""),
+    ],
+)
+def test_what_an_option_takes_as_its_value_is_no_option(argv, mode):
+    found = spawn_module.spawner_permission_mode(
+        {"CLAUDE_PID": "7"}, argv_of=lambda pid: ["claude", *argv]
+    )
+    assert found == mode
+
+
+def test_a_model_is_read_from_an_option_and_not_from_a_value():
+    argv = ["claude", "-n", "--model", "--model", "haiku", "--model", "opus"]
+    assert spawn_module.session_model(7, home="/none", argv_of=lambda pid: argv) == (
+        "opus",
+        "flag",
+    )
+
+
+@pytest.mark.parametrize(
+    "line, mode",
+    [
+        ("claude --permission-mode plan", "plan"),
+        ("claude -n my session --dangerously-skip-permissions", ""),
+        ("claude --permission-mode bypassPermissions", ""),
+        ("claude --permission-mode acceptEdits", ""),
+        ("claude --permission-mode auto", ""),
+        ("claude --permission-mode is what it says", ""),
+    ],
+)
+def test_a_line_whose_arguments_are_a_guess_gives_no_wider_mode(line, mode):
+    joined = spawn_module._Joined(line.split())
+    found = spawn_module.spawner_permission_mode(
+        {"CLAUDE_PID": "7"}, argv_of=lambda pid: joined
+    )
+    assert found == mode

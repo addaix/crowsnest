@@ -2246,6 +2246,7 @@ def watch(
             if holding is not None or picked_cursor.busy is not None:
                 break
         kept, resume = picked_cursor.path, picked_cursor.resume
+        resume = resume or _watch.held_over(kept, scope=scope)
         if holding is None:
             pid = _watch.cursor_holder(kept)
             wait = (

@@ -245,7 +245,9 @@ def _person_patterns(owner: str) -> tuple[re.Pattern, ...]:
         # A heading or lead-in that opens a section: "## Open, for Thor",
         # "**Decisions for the user (nothing done):**", "Outstanding for Thor:"
         re.compile(
-            rf"(?im)^[\s>*#_-]*{_LEADING_DATE}(?:(?:{_OPENERS})[^\n:]{{0,40}})?"
+            # `[^\S\n]`: from each line of a run of blank or quote lines, a `\s` here would
+            # read the rest of the run again
+            rf"(?im)^(?:[^\S\n]|[>*#_-])*{_LEADING_DATE}(?:(?:{_OPENERS})[^\n:]{{0,40}})?"
             rf"\bfor\s+{person}\b(?![\w-])"
         ),
         # A statement anywhere: "needs Thor", "blocked on the user", "only you can"
@@ -300,6 +302,35 @@ _NOT_REALLY = re.compile(
     r"|\b(?:review|verdict|audit|lint|ci|tests?|suite|scan|diff)\b"  # about the code, not the work
     r"|\b\w+-wise\b"  # "unmerged-branch-wise nothing outstanding"
     r")[^.!?\n]{0,40}$"
+)
+
+#: A share of a count, in figures or words: "two of three", "3 out of the 4". "Three of
+#: three" is the whole of it, and "a queue of 10" is a count.
+_COUNT = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a dozen)"
+_SHARE = (
+    rf"(?P<part>{_COUNT})[ \t]+(?:out[ \t]+)?of[ \t]+(?:the[ \t]+|its[ \t]+|my[ \t]+)?"
+    rf"(?!(?P=part)\b){_COUNT}\b"
+)
+
+#: What makes an all-clear a hope, a condition or a share when it opens the clause:
+#: "almost all merged", "if all merged, close me", "two of three all landed" (#819).
+#: Kept apart from :data:`_NOT_REALLY`, which also decides what is *not* a request.
+_HEDGED = re.compile(
+    r"(?i)(?:\b(?:almost|nearly|virtually|practically)[ \t]+(?:[\w-]+[ \t]+){0,2}"
+    r"|\b(?:if|unless|whether|when|once|as soon as|assuming|provided|hopefully|probably"
+    r"|presumably|should be|trying to)\b[^.!?;:,\n]{0,40}"
+    # "if CI is green, all merged": the condition opens the clause
+    r"|(?:^|[.!?;:])[ \t*_>-]*(?:if|unless|when|once|as soon as|assuming|provided)\b"
+    r"[^.!?;:\n]{0,40}"
+    r"|\b(?:goal|aim|plan|target|hope)[ \t]*:[ \t]*"
+    rf"|\b{_SHARE}[ \t]+(?:[\w-]+[ \t]+){{0,2}})$"
+)
+
+#: An all-clear that is asked ("everything merged? no") or waits for something ("all
+#: merged, if CI passes"), read right after it (#819).
+_ASKED = re.compile(
+    r"(?i)[^.!;?\n]{0,200}\?(?![\w=&/])"
+    r"|[ \t]*[,(\u2013\u2014-]?[ \t]*(?:if|once|when|unless|until|assuming|provided)\b"
 )
 
 #: Words that may follow an all-clear without qualifying it. Anything *else* that follows
@@ -473,8 +504,21 @@ def _just_before(text: str, pos: int) -> str:
     return before
 
 
-def _is_a_real_all_clear(text: str) -> re.Match | None:
-    """The first all-clear in ``text`` that is not negated, quoted, or partial.
+def _is_hedged(text: str, found: re.Match) -> bool:
+    """Is the all-clear ``found`` in ``text`` a hope, a share, a condition or a question?
+
+    >>> [_is_hedged(t, _ALL_CLEAR.search(t)) for t in ('nearly all merged', 'all merged?')]
+    [True, True]
+    >>> _is_hedged('all merged, see #12', _ALL_CLEAR.search('all merged, see #12'))
+    False
+    """
+    before = _just_before(text, found.start())
+    return bool(_HEDGED.search(before) or _ASKED.match(text, found.end()))
+
+
+def _is_a_real_all_clear(text: str, *, hedges: bool = True) -> re.Match | None:
+    """The first all-clear in ``text`` that is not negated, quoted, or partial, nor, with
+    ``hedges``, a hope, a condition or a question.
 
     >>> bool(_is_a_real_all_clear('Nothing outstanding.'))
     True
@@ -486,11 +530,17 @@ def _is_a_real_all_clear(text: str) -> re.Match | None:
     False
     >>> bool(_is_a_real_all_clear('the review said no blockers'))
     False
+    >>> bool(_is_a_real_all_clear('almost all merged'))
+    False
+    >>> bool(_is_a_real_all_clear('Everything merged? No.'))
+    False
     """
     for found in _ALL_CLEAR.finditer(text or ""):
         before = _just_before(text, found.start())
         after = text[found.end() :].split("\n", 1)[0]
         if _NOT_REALLY.search(before) or _ONLY_PARTLY.search(after):
+            continue
+        if hedges and _is_hedged(text, found):
             continue
         # The phrase has to *end the clause*. A word continuing it makes the claim about
         # something narrower than the work: "nothing open in the editor" is about an
@@ -528,6 +578,23 @@ _BEHAVES = (
     r"|even)ing\b(?![ \t]+on[ \t]+(?:#|the\b|a\b))"
 )
 
+#: Work in hand, as the word that opens a clause: "deploying", "rebasing #14" (#819).
+_AT_WORK = (
+    r"(?:(?:(?:re)?(?:deploy|publish|releas|bas|upload|migrat|build|test|push)|clean"
+    rf"|writ|monitor|finish|resolv)ing\b|landing\b(?={_TO_A_REF}))"
+)
+#: ... unless the clause says that it is over: "testing #12 passed", "testing: green",
+#: "#12 testing guide landed". Not "uploading the finished video".
+_NOT_OVER = (
+    r"(?!:?[ \t]+(?:showed|confirmed|covered|added)\b)"
+    r"(?!:?[ \t]+(?:(?!(?:that|if|whether|how|what|until|now|since|as|before|after|once"
+    r"|my)\b)[\w#./-]+[ \t]+){0,4}?"
+    r"(?:passed|succeeded"
+    r"|(?<!\bthe )(?<!\ba )(?:finished|worked)"
+    r"|(?:done|complete|green|merged|landed)(?=[ \t]*(?:[.,;)\n]|$))"
+    r"|(?:is|are|was|were)[ \t]+(?:done|finished|fixed|green|complete|automated))\b)"
+)
+
 #: A later line or clause of the evidence that says the work goes on: "done\nworking on
 #: Y now", "done\n- now investigating Y" (#611). Only where it opens a line or clause,
 #: so "done — verified working on staging" still reads as done.
@@ -550,6 +617,14 @@ _GOES_ON = re.compile(
     r"|picking[ \t]+up|focus+ing[ \t]+on|switching[ \t]+to|on[ \t]+to|back[ \t]+to)"
     rf"(?={_TO_A_REF})"
     rf"|[,—–][ \t]*{_THEN}(?={_TO_A_REF})"
+    # a clause that opens with what goes on: "all merged; deploying to staging" (#819)
+    rf"|(?:^|[;.])[ \t]*(?:[-*+\u2022>][ \t]+)?[*_`]*{_AT_WORK}{_NOT_OVER}"
+    # after a comma, a dash or a colon only with what it goes on with, or nothing: "merged,
+    # rebasing #14", never "deployed — testing the parser was quick"
+    rf"|(?:[,—–:]|[ \t]-)[ \t]*{_AT_WORK}(?=[ \t]*(?:[.;!)…]|$)|[ \t]+now\b|{_TO_A_REF})"
+    rf"{_NOT_OVER}"
+    # what it is that goes on: "#14 rebasing", "CI building", "lane B testing"
+    rf"|(?:#\d+|\bci|\blane[ \t]+[\w-]+|\bprs?)[ \t]+(?:(?:is|are)[ \t]+)?{_AT_WORK}{_NOT_OVER}"
 )
 
 #: Evidence after a status token that takes the status back. A wrong ``safe_to_close``
@@ -595,7 +670,26 @@ _UNSAID = re.compile(
     r"|kept[ \t]+(?:(?:a|one|the|my|its)[ \t]+)?(?:stash|branch|worktree)"
     r"|(?:reviews|merges|lands|deploys|holds)(?=[ \t]+(?:the[ \t]+)?(?:(?:pr|issue"
     r"|pull[ \t]+request)[ \t]+)?(?:[\w.-]+/[\w.-]+)?#\d|[ \t]+it\b"
-    r"|[ \t]+(?:the[ \t]+)?(?:pr|pull[ \t]+request)\b))\b"
+    r"|[ \t]+(?:the[ \t]+)?(?:pr|pull[ \t]+request)\b)"
+    # still under way, or in conflict (#819)
+    r"|under[ \t-]?way|ongoing|(?<!finished )(?<!fixed )(?<!done )deploying"
+    r"|(?:deploy|rebase|migration)[ \t]+started|almost|nearly(?![ \t]+\d)"
+    r"|conflict(?:ed|ing)|(?:in|has|have|got|hits?)[ \t]+(?:(?:a|merge|new)[ \t]+){0,2}conflicts?"
+    r"|conflicts?(?=[ \t]+(?:with|on|in|remain)\b|[ \t]*(?:[.;,:!)…\n]|$)))\b"
+    rf"|\b{_SHARE}"
+)
+
+#: A conflict the evidence says is gone, or never was: "no conflicts with main", "resolved
+#: the conflicts", "#14 conflicts resolved" (#819).
+_CONFLICT_GONE = re.compile(
+    r"(?i)\b(?:no|without|zero)[ \t]+(?:(?:merge|new|more)[ \t]+)?conflicts?\b"
+    r"(?:[ \t]+(?:with|on|in)\b)?"
+    r"|\b(?:resolved|fixed|solved|settled|handled)[ \t]+"
+    r"(?:(?:the|a|an|all|its|both|merge|#?\d+|one|two|three|four|five)[ \t]+){0,3}"
+    r"conflicts?\b(?:[ \t]+(?:with|on|in)\b)?"
+    r"|\bconflicts?(?:[ \t]+(?:with|on|in)[ \t]+[\w./#-]+"
+    r"(?:(?:,|[ \t]+and)[ \t]+(?=[\w-]*[./#])[\w./#-]+){0,4})?[ \t]+"
+    r"(?:(?:is|are|was|were|now|all|already)[ \t]+){0,3}(?:resolved|fixed|solved|handled|gone)\b"
 )
 
 #: Work the evidence says is set aside (#781): a stash entry it names, a stash that holds
@@ -638,9 +732,11 @@ _BARE_NO = re.compile(
 #: never removed: "not blocking this session" still names something.
 _ANSWERED = re.compile(
     # the head stays on its line too: "PRs: none\nleft to do: rebase #46" is a wait
-    r"(?i)\b(?:no|nothing|none|zero)[ \t]+(?:(?:is|are|else|further)[ \t]+)?"
+    r"(?i)\b(?:no|nothing|none|zero)[ \t]+"
+    r"(?:(?:is|are|else|further)[ \t]+)?"
     r"(?:open|pending|left|remaining|blocking|blocked|waits?|waiting|failing|red|unmerged"
     r"|unlanded|uncommitted|unpushed|draft|wip|manual|follow-?ups?|needs?|todo"
+    r"|under[ \t-]?way|ongoing|deploying|in conflict|conflict(?:ed|ing)"
     # the waits of #662 answered: "nothing stuck", "nothing scheduled", "no stash kept"
     r"|stuck|parked|deferred|shelved|postponed|scheduled|kept"
     r"|reopened(?![ \t]+(?:for|on|to)\b))\b"
@@ -701,7 +797,12 @@ _CLAUSE_ENDS = r"(?=[ \t]*(?:[.,;:)!—–…(]|[ \t]-[ \t]|$))"
 _ANSWERED_ALONE = re.compile(
     rf"(?im){_NEGATOR}[ \t]+{_NOTHING_LIST}[ \t]+(?:(?:is|are)[ \t]+)?"
     r"(?:left(?:[ \t]+behind)?|remain(?:s|ing)?|open|outstanding|pending|unmerged"
-    rf"|unlanded|uncommitted|unpushed|needed|required|kept|parked|reopened){_CLAUSE_ENDS}"
+    r"|unlanded|uncommitted|unpushed|needed|required|kept|parked|reopened|in conflict"
+    rf"|conflicted|conflicting|under[ \t-]?way|ongoing){_CLAUSE_ENDS}"
+    # one of these by itself, never one of a list ("no deploy, release pending"), and only
+    # with a word that says none is owed: not "scheduled", not "pending approval"
+    rf"|{_NEGATOR}[ \t]+(?:deploys?|releases?|builds?|migrations?)[ \t]+"
+    rf"(?:(?:is|are)[ \t]+)?(?:pending|left|waiting|ongoing|under[ \t-]?way){_CLAUSE_ENDS}"
 )
 
 #: "Nothing owed to the owner", "no manual step for the user", "nothing needed from
@@ -827,19 +928,33 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
     return found, _obstacle(_paragraph(text[found.end() :]))
 
 
+#: The longest evidence that is read. The rules cost the square of a list's length, and
+#: no real ``state`` of 1,900 is past 2,500 characters.
+_MOST_EVIDENCE = 8_000
+
+
 def _obstacle(said: str) -> str:
     """The first word or phrase of ``said``, a state's evidence, that takes back what the
     state says (``''`` when none does).
 
     >>> _obstacle('PR #12 merged; #13 still open'), _obstacle('merged, no open PRs')
     ('still', '')
+
+    Evidence too long to read bears nothing out:
+
+    >>> _obstacle('merged. ' * 5_000)
+    'too long to check'
     """
+    if len(said) > _MOST_EVIDENCE:
+        return "too long to check"
     evidence = said
     for answered in (_ANSWERED_LIST, _ANSWERED_ALONE, _ANSWERED_FOR, _ANSWERED):
         evidence = answered.sub(" ", evidence)
-    evidence = _HANDED_OFF.sub(" ", evidence)
+    evidence = _CONFLICT_GONE.sub(" ", _HANDED_OFF.sub(" ", evidence))
+    hedged = (hit for hit in _ALL_CLEAR.finditer(said) if _is_hedged(said, hit))
     hit = (
-        _UNSAID.search(evidence)
+        next(hedged, None)
+        or _UNSAID.search(evidence)
         or _ONLY_PARTLY.search(evidence)
         or _SET_ASIDE.search(_STASH_GONE.sub(" ", said))
         or _BARE_NO.search(said)
@@ -935,7 +1050,7 @@ _HEADING, _RULE, _LIST_ITEM, _TABLE_ROW, _QUOTE = _OPENS_A_BLOCK
 #: code is blanked so a ``# comment`` in a fence is not one; or at two blank lines outside
 #: a fence, read where code is not, so a blanked fence is not two and the blank lines in
 #: a fence end nothing. A rule or another lead-in ends it as well (:func:`_section_ask`).
-_SECTION_HEADING_STOP = re.compile(r"\n[\s>*#_-]*#{1,6}\s")
+_HEADING_RUN = re.compile(r"\n[\s>*#_-]*")
 _SECTION_GAP_STOP = re.compile(r"\n\s*\n\s*\n")
 
 #: A request right after "no" or "without" is the absence of one: "no manual-task needed",
@@ -1089,6 +1204,19 @@ def _statement_ask(page: _Page, opened: re.Match) -> tuple[int, int]:
     return start + 1, _block_end(page, opened.start())
 
 
+def _heading_stop(text: str, start: int) -> re.Match | None:
+    """The line end before the first heading after ``start``, with the blank and quote
+    lines above it. Each run of them is read once: a heading that is not in the run from
+    its first line is not in what is left of it either.
+
+    >>> _heading_stop('ask\\n>\\n\\n## Next\\n', 0).start()
+    3
+    >>> _heading_stop('ask\\n- a list\\n#12 is a number\\n', 0)
+    """
+    runs = _HEADING_RUN.finditer(text, start)
+    return next((run for run in runs if re.search(r"#\s", run[0])), None)
+
+
 def _section_ask(page: _Page, opened: re.Match) -> tuple[int, int]:
     """A "for <person>" section's ask: what its lead-in opens, up to the next heading, rule
     or lead-in, or two blank lines.
@@ -1110,7 +1238,7 @@ def _section_ask(page: _Page, opened: re.Match) -> tuple[int, int]:
     end = len(shown)
     gaps = _SECTION_GAP_STOP.finditer(page.raw, start)
     for found in (
-        _SECTION_HEADING_STOP.search(shown, start),
+        _heading_stop(shown, start),
         next((gap for gap in gaps if not _in_fence(page, gap.start())), None),
     ):
         if found and found.start() < end:
@@ -1324,7 +1452,8 @@ def _requests(page: _Page, owner: str) -> list[_Request]:
             judged[wanted] = bool(
                 _substantive(wanted)
                 and not _opens_with_nothing(wanted)
-                and not _is_a_real_all_clear(wanted)
+                # not `hedges`: whether a text is an ask is stored, and does not move
+                and not _is_a_real_all_clear(wanted, hedges=False)
             )
         return judged[wanted]
 
@@ -1669,9 +1798,10 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
 
     if stated:
         return closed_by_state()
-    if claimed:
-        # The state takes its own all-clear back: a section below does not give it again,
-        # with another date (the file's last write) than the state's.
+    if _ALL_CLEAR.search(state) or _obstacle(state):
+        # The state takes its own all-clear back, or says that something is unfinished: a
+        # section below does not say the opposite, with another date (the file's last
+        # write) than the state's.
         return None
     latest = latest_section(free)
     if not state.strip():
@@ -1679,6 +1809,8 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
         # notes. Read it there only from the latest section (what is true now, as for
         # prose), only when the field itself is empty, and only by the token rule.
         lines = list(_STATE_LINE.finditer(latest))
+        if lines and _obstacle(_paragraph(lines[-1].group(1))):
+            return None
         token = lines and _stated_status(lines[-1].group(1))
         if token:
             at = len(free) - len(latest) + lines[-1].start()

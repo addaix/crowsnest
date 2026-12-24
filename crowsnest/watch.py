@@ -774,6 +774,22 @@ def read_cursor(
     return state
 
 
+def held_over(path: str | Path, *, scope: str | None = None) -> dict | None:
+    """What a cursor too old to go on from still has to say: the repeats it held back
+    (``asked``), for :func:`events`, which then starts fresh and tells how many there were
+    (#823). ``None`` where there is no such cursor, or it held none."""
+    held = _only_held(read_cursor(path, scope=scope, max_age=float("inf")))
+    return {"asked": held} if held else None
+
+
+def _only_held(state) -> dict:
+    """Of a cursor's ``asked`` only the repeats held back, not the asks told: those hold a
+    repeat back only where every turn since was read."""
+    asked = state.get("asked") if isinstance(state, Mapping) else None
+    held = asked.get("held") if isinstance(asked, Mapping) else None
+    return {"held": held} if held else {}
+
+
 def hold_cursor(path: str | Path, *, session_pid: int = 0, scope: str = ""):
     """Hold the cursor at ``path`` for this process: an open file locked for writing,
     holding this process's pid, that of the session it watches for and what it watches
@@ -1189,7 +1205,9 @@ def events(
     an earlier stream stopped instead (#627): its snapshot is the baseline and the hook
     log is read from its position, so what changed in between is told, and an item it
     already woke for is not woken again. One that does not read as a cursor is a fresh
-    start. ``tick_ends`` yields a :class:`TickEnd` after each tick's events.
+    start, which still says how many repeats its ``asked`` held back (:func:`held_over`)
+    and holds none back for them: what was said since is not read. ``tick_ends`` yields a
+    :class:`TickEnd` after each tick's events.
 
     An ask a session only repeats, told nothing in between, is told once
     (:class:`crowsnest.repeats.ToldAsks`, #810). ``shows`` says whether the caller shows an
@@ -1206,7 +1224,7 @@ def events(
     # hook's `needs-you` describe one episode, seconds apart, and one line is enough (#141).
     announced: set[str] = set()
     woken: set[str] = set()
-    asked = ToldAsks()
+    asked = ToldAsks(_only_held(resume))
     found = _resumed(resume) if resume else None
     if found is None:
         before = snapshot(

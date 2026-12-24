@@ -50,6 +50,7 @@ import html as _html
 import re
 import unicodedata
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from functools import lru_cache
 
@@ -222,11 +223,21 @@ _INLINE_MARKS = re.compile(
 )
 
 #: What a line may open with before its words: a bullet, a box to tick, a number or a
-#: letter, a quote, a heading, a comment's mark, a listing's line number.
-_LEAD_MARKS = re.compile(
-    r"^(?:\s*(?:[-+*\u2022>]|\[[ xX]\]|(?:\d{1,3}|[a-zA-Z])[.)]|[%;]+"
-    r"|\d{1,6}(?:[:|]|(?=\t))|(#+))\s+)+"
-)
+#: letter, a quote, a heading; and a comment's mark, a listing's line number.
+_LIST_MARKS = r"[-+*\u2022>]|\[[ xX]\]|(?:\d{1,3}|[a-zA-Z])[.)]"
+_NUMBER_MARKS = r"[%;]+|\d{1,6}(?:[:|]|(?=\t))"
+_LEAD_MARKS = re.compile(rf"^(?:\s*(?:{_LIST_MARKS}|{_NUMBER_MARKS}|(#+))\s+)+")
+
+
+@dataclass(frozen=True)
+class _Marks:
+    """What a line (``lead``), a part of a secret on it (``opens``) and a word of a
+    squeezed line (``word``) may open with, for one way to read a text."""
+
+    lead: re.Pattern
+    opens: re.Pattern
+    word: re.Pattern
+
 
 #: A code fence, and what stands on its line: a language, or text.
 _FENCE = re.compile(r"\s*(?:`{3,}|~{3,})\s*(.*)")
@@ -239,7 +250,7 @@ _UNDERLINE = re.compile(r"\s*(?:={3,}|-{3,})\s*")
 _LOOK_BACK = 3
 
 
-def _unmarked(line: str) -> str:
+def _unmarked(line: str, marks: _Marks | None = None) -> str:
     """``line`` without its markdown, to be judged and never shown; a heading reads as a
     label. A line of marks alone (a code fence, a rule) is ``""``.
 
@@ -252,7 +263,7 @@ def _unmarked(line: str) -> str:
         if re.fullmatch(r"[\w+.#-]*", fence[1]) and not _is_opaque(fence[1]):
             return ""  # its language
         line = fence[1]
-    lead = _LEAD_MARKS.match(line)
+    lead = (marks or _MARKS).lead.match(line)
     text = line[lead.end() :] if lead else line
     text = " ".join(_INLINE_MARKS.sub(" ", text).split())
     text = re.sub(r"(?<=:) ?>?[-+]?$", "", text)  # YAML's block marks
@@ -261,14 +272,14 @@ def _unmarked(line: str) -> str:
     return f"{text}:" if lead and lead[1] and text[-1] not in ":=" else text
 
 
-def _squeezed(line: str) -> str:
+def _squeezed(line: str, marks: _Marks | None = None) -> str:
     """:func:`_unmarked`, for a line made of several: the marks that opened each go too.
 
     >>> _squeezed("the key: - `abc` 2) then this")
     'the key: abc then this'
     """
     inner = r"(?<=\s)(?:[-+>\u2022]|#+|\d{1,3}[.)])(?=\s)"
-    return _unmarked(re.sub(inner, " ", line))
+    return _unmarked(re.sub(inner, " ", line), marks)
 
 
 def _is_opaque(text: str) -> bool:
@@ -308,7 +319,8 @@ class _LineJudge:
     """Says of each line of a text, in order, whether it shows a secret: by itself, without
     its markdown, or read with the lines before it."""
 
-    def __init__(self) -> None:
+    def __init__(self, marks: _Marks) -> None:
+        self.marks = marks
         self.raw = ""  # the line above, as written
         self.before: list[str] = []  # the bare words of the lines above, the nearest last
         self.held = ""  # the note of the line just above, when it was withheld
@@ -324,7 +336,7 @@ class _LineJudge:
 
     def note(self, line: str) -> str:
         """The sanitiser's note for ``line`` when it must be withheld, else ``""``."""
-        bare = _unmarked(line)
+        bare = _unmarked(line, self.marks)
         self.with_above = 0
         found = _note(line)
         if bare:
@@ -339,7 +351,7 @@ class _LineJudge:
         between them (#749). A blank line between the two parts them."""
         firsts = {
             text.split(maxsplit=1)[0]
-            for text in _ways_to_read(line, bare)
+            for text in _ways_to_read(line, bare, self.marks)
             if text and not _note(text.split(maxsplit=1)[0])
         }
         for tail, lines in self.tails:
@@ -362,10 +374,10 @@ class _LineJudge:
 
     def _beside(self, line: str, bare: str) -> str:
         opaque = _is_opaque(bare) or _is_opaque(line.strip())
-        if self.held and opaque and not _LEAD_MARKS.match(line):
+        if self.held and opaque and not self.marks.lead.match(line):
             return self.held
         cells = _cells(line)
-        alone = [bare, _squeezed(line), ": ".join(cells)]
+        alone = [bare, _squeezed(line, self.marks), ": ".join(cells)]
         alone += [f"{name}: {cell}" for name, cell in zip(self.header, cells) if cell]
         for text in alone:
             if text != line.strip() and (found := _note(text)):
@@ -402,7 +414,7 @@ class _LineJudge:
         if not bare:
             self.tails = []
             return
-        texts = _ways_to_read(line, bare)
+        texts = _ways_to_read(line, bare, self.marks)
         tails = [(" ".join(text.split()[-_TAIL_WORDS:]), 1) for text in texts]
         if len(bare.split()) == 1:
             tails += [
@@ -425,6 +437,16 @@ _CLOSING_MARKS = "\"'`,;\\ "
 #: What a word may open with when lines were squeezed into one.
 _OPENS_A_WORD = re.compile(rf"^(?:\d{{1,6}}[:|])?[*|>#+%;-]*{_STRING_KIND}[\"'`*|>#+-]*")
 
+#: A text is read twice: without all these marks, and with the comments' marks, the line
+#: numbers and the letters of a string's kind left in. One of those may be a part of a
+#: secret, and what is withheld in either reading is withheld (#801).
+_MARKS = _Marks(lead=_LEAD_MARKS, opens=_OPENS, word=_OPENS_A_WORD)
+_FEWER_MARKS = _Marks(
+    lead=re.compile(rf"^(?:\s*(?:{_LIST_MARKS}|(#+))\s+)+"),
+    opens=re.compile(r"^(?:(?://+|--?|[+#>])\s*(?=\S))?[\"'`]*"),
+    word=re.compile(r"^[\"'`*|>#+-]*"),
+)
+
 #: How many kinds of mark in a row may close a line.
 _MOST_CLOSINGS = 4
 
@@ -445,7 +467,7 @@ def _without_closing(text: str) -> str:
     return text.rstrip()
 
 
-def _ways_to_read(line: str, bare: str) -> list[str]:
+def _ways_to_read(line: str, bare: str, marks: _Marks = _MARKS) -> list[str]:
     """``line`` as it may continue the line above or go on in the next: without what
     opens it (a bullet, a quote) or breaks a shell line, but with its own marks, since
     one may be a part of a secret; ``bare``; and without the marks that hold a string.
@@ -453,10 +475,10 @@ def _ways_to_read(line: str, bare: str) -> list[str]:
     >>> _ways_to_read("> - ghp_ \\\\", "ghp_"), _ways_to_read('// "ab" +', '// "ab" +')
     (['ghp_'], ['// "ab" +', 'ab'])
     """
-    lead = _LEAD_MARKS.match(line)
+    lead = marks.lead.match(line)
     plain = line[lead.end() :] if lead else line
     plain = plain.strip().removesuffix("\\").rstrip()
-    core = _without_closing(_OPENS.sub("", plain, count=1))
+    core = _without_closing(marks.opens.sub("", plain, count=1))
     return [t for t in dict.fromkeys((plain, bare.removesuffix("\\"), core)) if t]
 
 
@@ -524,8 +546,11 @@ def _glued_words(text: str) -> str:
     """The note of a secret that spaces cut in ``text``, else ``""``: what line breaks
     leave of one when the lines are squeezed into one, each with its own marks or none."""
     raw = text.split()
-    bare = [w for w in (_without_closing(_OPENS_A_WORD.sub("", w)) for w in raw) if w]
-    for words in (raw, bare) if bare != raw else (raw,):
+    bare, fewer = (
+        [w for w in (_without_closing(marks.word.sub("", w)) for w in raw) if w]
+        for marks in (_MARKS, _FEWER_MARKS)
+    )
+    for words in dict.fromkeys(map(tuple, (raw, bare, fewer))):
         ports = [_ends_in_a_port(w) for w in words]
         for i in range(len(words) - 1):
             for n in range(2, _LOOK_BACK + 2):
@@ -538,7 +563,10 @@ def _glued_words(text: str) -> str:
                     and _is_a_cut_value(found, words[i : i + n])
                 ):
                     return found
-    return next(iter(_wrapped_runs(bare).values()), "")
+    for words in (bare, fewer) if fewer != bare else (bare,):
+        for note in _wrapped_runs(words).values():
+            return note
+    return ""
 
 
 #: The least a full line of a wrapped secret holds, and the most lines of one read together.
@@ -597,15 +625,27 @@ def _notes(lines: list[str], *, ahead: int = 0) -> list[str]:
     be shown: judged by itself, without its markdown, and with the lines around it. The
     last ``ahead`` are only read for a wrapped secret that began above them."""
     read = [_as_read(line) for line in lines]
-    if read != lines:  # a colour may cut a secret, and may mark one: judged both ways
-        both = _notes_as_written(lines, ahead=ahead), _notes_as_written(read, ahead=ahead)
-        return [x or y for x, y in zip(*both)]
-    return _notes_as_written(lines, ahead=ahead)
+    notes = [""] * len(lines)
+    # a colour may cut a secret, and may mark one: judged both ways; so may a line's number
+    for given in (lines, read) if read != lines else (lines,):
+        for marks in _marks_of(given):
+            found = _notes_as_written(given, ahead=ahead, marks=marks)
+            notes = [x or y for x, y in zip(notes, found)]
+    return notes
 
 
-def _notes_as_written(lines: list[str], *, ahead: int) -> list[str]:
-    """:func:`_notes` of lines as they stand."""
-    notes, judge = [], _LineJudge()
+def _marks_of(lines: list[str]) -> tuple[_Marks, ...]:
+    """The ways to read ``lines`` that differ."""
+
+    def read(marks: _Marks) -> list[list[str]]:
+        return [_ways_to_read(x, _unmarked(x, marks), marks) for x in lines]
+
+    return (_MARKS, _FEWER_MARKS) if read(_MARKS) != read(_FEWER_MARKS) else (_MARKS,)
+
+
+def _notes_as_written(lines: list[str], *, ahead: int, marks: _Marks) -> list[str]:
+    """:func:`_notes` of lines as they stand, their marks read one way."""
+    notes, judge = [], _LineJudge(marks)
     for line in lines[: len(lines) - ahead]:
         note = judge.note(line)
         if note and judge.with_above:
@@ -613,7 +653,8 @@ def _notes_as_written(lines: list[str], *, ahead: int) -> list[str]:
         notes.append(note)
     notes += [""] * ahead
     bare = [
-        min(_ways_to_read(x, b), key=len) if (b := _unmarked(x)) else "" for x in lines
+        min(_ways_to_read(x, b, marks), key=len) if (b := _unmarked(x, marks)) else ""
+        for x in lines
     ]
     for at, note in _wrapped_runs(bare).items():
         notes[at] = notes[at] or note
@@ -685,11 +726,11 @@ def squeezed_note(text: str) -> str:
     ''
     """
     for given in dict.fromkeys((_as_read(text), text)):  # both, as in _notes
-        bare = _squeezed(given)
-        if note := (
-            _note(given) or _note(bare) or _glued_words(given) or _glued_words(bare)
-        ):
-            return note
+        bare = [_squeezed(given, marks) for marks in (_MARKS, _FEWER_MARKS)]
+        ways = list(dict.fromkeys((given, *bare)))
+        for judged in (_note, _glued_words):
+            if note := next(filter(None, map(judged, ways)), ""):
+                return note
     return ""
 
 
@@ -713,6 +754,10 @@ def cut_short(text: str, limit: int) -> str:
     shown = text[: limit - 1].rstrip()
     window = text[: limit + _PAST_A_CLIP]
     if squeezed_note(window) and not squeezed_note(shown.rpartition(" ")[0]):
+        # no further than the first secret there: behind a second one, where the first
+        # begins would not be seen (#801)
+        ends = (at.end() for at in re.finditer(r"\S+", window) if at.end() >= limit - 1)
+        window = next((w for n in ends if squeezed_note(w := window[:n])), window)
         words = shown.split(" ")
         keep = len(words) - 1
         while keep and not squeezed_note(window[len(" ".join(words[:keep])) :].strip()):
