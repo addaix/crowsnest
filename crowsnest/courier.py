@@ -4563,6 +4563,24 @@ def _accepts(target, far: frozenset[str]) -> bool:
     return switchboard.inbound_of(target) == "accept"
 
 
+def _said_name(target, *asked: str) -> str:
+    """What an answer calls the session ``target`` of a message sent to one of ``asked``
+    (or a watcher the settings name so): the name it was asked for by, else the one that
+    may leave the machine (:attr:`~crowsnest.registry.LiveSession.public_label`), since a
+    session's name may be a title made from its conversation.
+
+    >>> from crowsnest.registry import LiveSession
+    >>> s = LiveSession(1, 'abcdef0123', 'Rotate the bank key', '/w/demo', '', '', '',
+    ...                 0, 0, False, '', '')
+    >>> _said_name(s, 'abcdef0123'), _said_name(s, 'rotate the bank key')
+    ('demo abcdef01', 'Rotate the bank key')
+    """
+    label = target.label
+    names = (label.casefold(), f"{label}@{target.home}".casefold())
+    named = any(name.strip().casefold() in names for name in asked)
+    return label if named else target.public_label
+
+
 def _route(
     intent: str,
     doc: Mapping,
@@ -4684,14 +4702,15 @@ def _route(
         told = why  # the reason the brief carries: kept for a retry of a far hop (#452)
         far_failed = False
 
-        def attempt(target, who: str):
+        def attempt(target, asked: str = ""):
             """Post to ``target`` if it can take it; the handed outcome, else ``None``."""
             nonlocal lasting, far_failed
+            who = _said_name(target, asked)
             if not _accepts(target, far):
-                missed.append(f"{target.label} would hold it for approval")
+                missed.append(f"{who} would hold it for approval")
                 lasting += 1
                 return None
-            if reason := switchboard.deliverable(target, busy_ok=True):
+            if reason := switchboard.deliverable(replace(target, name=who), busy_ok=True):
                 missed.append(reason)
                 return None
             try:
@@ -4708,16 +4727,20 @@ def _route(
                     extra={"intent": intent},
                 )
             except switchboard.Refused as exc:
-                # Another machine's words are not published (they may name its address).
+                # The refusal's own words are not published: they name the session by its
+                # label, or another machine's address. They stay in this machine's log.
+                from crowsnest.hook import log_failure
+
+                log_failure(f"courier: intent {intent}: {target.label}: {exc}")
                 far_failed = far_failed or _is_far(target, far)
                 missed.append(
-                    f"{target.label}, on another machine, did not take it"
+                    f"{who}, on another machine, did not take it"
                     if _is_far(target, far)
-                    else f"{target.label}'s inbox did not take it: {exc}"
+                    else f"{who}'s inbox did not take it"
                 )
                 return None
             out = handed(
-                f"handed to {target.label}, the watching session, at {stamp[11:16]} UTC; "
+                f"handed to {who}, the watching session, at {stamp[11:16]} UTC; "
                 "no answer yet",
                 delivery=WATCHER,
             )
@@ -4728,8 +4751,14 @@ def _route(
             try:
                 target = find(who)
             except KeyError as exc:  # gone, or a name that matches several
-                missed.append(_one_line(str(exc.args[0] if exc.args else exc)))
-                lasting += is_ambiguous(exc)
+                # not the resolver's words: they offer the names of other sessions
+                several = is_ambiguous(exc)
+                missed.append(
+                    f"'{who}' is ambiguous: more than one live session has that name"
+                    if several
+                    else f"no live session matches '{who}'"
+                )
+                lasting += several
                 continue
             except Exception as exc:  # noqa: BLE001 -- the roster could not be read
                 missed.append(f"the roster could not be read for {who}")
@@ -4752,7 +4781,7 @@ def _route(
                 log_failure(f"courier: intent {intent}: finding the lookout: {exc!r}")
             total += len(found)
             for target in found:
-                if out := attempt(target, target.label):
+                if out := attempt(target):
                     return out
         why = ""  # the misses say it now
         from crowsnest.hook import log_failure
@@ -4866,8 +4895,10 @@ def _route(
 
         log_failure(f"courier: intent {intent}: the roster could not be read: {exc!r}")
         return miss("the roster could not be read")
+    # as the message named it: the answer goes to who wrote it, and into a push (#795)
+    who = _said_name(target, name, *(watcher if alias else ()))
     if not _accepts(target, far):
-        return miss(f"{target.label} would hold a message for approval")
+        return miss(f"{who} would hold a message for approval")
     # The owner's own message (proven, or approved on the page) goes between a busy
     # session's tool calls, as the owner's own typing does: holding it protected nothing
     # and an hour later it went anyway, demoted (#561). It waits only for a session
@@ -4902,7 +4933,7 @@ def _route(
             )
         except switchboard.Refused as exc:
             if not _is_far(target, far):
-                return miss(f"{target.label}'s inbox did not take it")
+                return miss(f"{who}'s inbox did not take it")
             # Another machine's refusal or a failed hop holds the message, as a busy
             # session does: the far side posts a repeat once, so a retry is safe. Its
             # words stay in this machine's log, never in the store the page reads.
@@ -4912,13 +4943,13 @@ def _route(
             lost = isinstance(exc, switchboard.Unanswered)
             if now - held_since >= (2 * hold if lost else hold):
                 return expire(
-                    f"{target.label}, on another machine, gave no answer, so it may "
+                    f"{who}, on another machine, gave no answer, so it may "
                     "or may not have arrived"
                     if lost
-                    else f"{target.label}, on another machine, did not take it"
+                    else f"{who}, on another machine, did not take it"
                 )
             reply = (
-                f"held for {target.label}, on another machine, which did not take it; "
+                f"held for {who}, on another machine, which did not take it; "
                 f"tried at {stamp[11:16]} UTC"
             )
             return {
@@ -4927,9 +4958,7 @@ def _route(
                 "hop_failed": True,
             }
         called = " (the lookout)" if alias else ""
-        reply = (
-            f"delivered to {target.label}{called} at {stamp[11:16]} UTC{NO_ANSWER_YET}"
-        )
+        reply = f"delivered to {who}{called} at {stamp[11:16]} UTC{NO_ANSWER_YET}"
         return {
             "doc": answered(
                 reply,
@@ -4941,8 +4970,8 @@ def _route(
         }
     shown = shown_status(target.status)
     if now - held_since >= hold:
-        return expire(f"{target.label} stayed {shown} for {_minutes(hold)}")
-    reply = f"held for {target.label}, which is {shown}; tried at {stamp[11:16]} UTC"
+        return expire(f"{who} stayed {shown} for {_minutes(hold)}")
+    reply = f"held for {who}, which is {shown}; tried at {stamp[11:16]} UTC"
     return {
         "doc": answered(reply, delivery=PENDING, held_since=_iso(held_since)),
         "counted": "held",

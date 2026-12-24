@@ -10,6 +10,7 @@ or stale tap, a document that carries its own ``approved`` state) sends nothing.
 # ruff: noqa: F811  (the fixtures are imported by name, as pytest finds them)
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import timedelta
 
 import pytest
@@ -1443,3 +1444,112 @@ def test_a_message_the_owner_approves_late_still_counts_for_the_session_rule(
     sent = tick(late, _board({"fixer": _session("fixer")}))
     assert len(sent) == 1 and "git push" in sent[0][1]
     assert read(remote, "intents", "m1")["status"] != "answered"
+
+
+TITLED = "0a1b2c3d-1111-4222-8333-444455556666"
+
+
+def _titled(**fields):
+    """A session Claude Code named from what was asked in it."""
+    made = replace(
+        _session("Rotate the bank key"),
+        session_id=TITLED,
+        cwd="/w/demo",
+        name_source="auto",
+    )
+    return replace(made, **fields)
+
+
+def _refuse(session, text):
+    from crowsnest import switchboard
+
+    raise switchboard.Refused(f"{session.label}'s inbox is gone")
+
+
+#: Each way a session does not take a message: how it looks, and what delivering does.
+NOT_TAKEN = {
+    "inbox": ({}, _refuse),
+    "waiting": ({"status": "waiting"}, None),
+    "hold": ({"transcript": ""}, None),
+}
+
+
+@pytest.mark.parametrize("why", NOT_TAKEN)
+@pytest.mark.parametrize("late", [False, True])
+@pytest.mark.parametrize("path", ["target", "watcher by id", "found lookout"])
+def test_no_answer_says_a_title_when_a_session_does_not_take_it(
+    remote, tmp_path, why, late, path
+):
+    fields, deliver = NOT_TAKEN[why]
+    there = _titled(**fields)
+    asked = TITLED if path == "target" else "gone"
+    _tell(remote, "v1", source="console", session=asked)
+    find, _, plain = _board({TITLED: there} if path != "found lookout" else {})
+    sent, announce = _pushes()
+    for hours in (0, 3)[: 1 + late]:
+        courier.tick(
+            str(remote),
+            mirror=tmp_path / "mirror",
+            copy=courier.dir_copy,
+            recap=lambda *a, **k: {"lines": []},
+            live=lambda **k: {},
+            events_path=tmp_path / "events.jsonl",
+            now=NOW + timedelta(hours=hours),
+            deliver_intents=True,
+            find=find,
+            deliver=deliver or plain,
+            announce=announce,
+            approve_reveal=True,
+            watcher=(TITLED,) if path == "watcher by id" else ("cn",),
+            lookouts=lambda: [there] if path == "found lookout" else [],
+        )
+    said = read(remote, "intents", "v1")["answer"]
+    assert "bank key" not in said + str(sent)
+    if path != "target" and why == "inbox":
+        assert "demo 0a1b2c3d's inbox did not take it" in said
+
+
+@pytest.mark.parametrize(
+    "error, said",
+    [("match", "no live session matches 'cn'"), ("several", "'cn' is ambiguous")],
+)
+def test_a_watcher_not_found_offers_no_other_session_s_name(
+    remote, tmp_path, error, said
+):
+    from crowsnest.tools import AmbiguousSession
+
+    def find(name):
+        words = f"no live session matches {name!r}; did you mean cn rotate the bank key?"
+        raise (KeyError if error == "match" else AmbiguousSession)(words)
+
+    _tell(remote, "v1", source="console", session="gone")
+    run(remote, tmp_path, deliver_intents=True, find=find, watcher=("cn",))
+    answer = read(remote, "intents", "v1")["answer"]
+    assert said in answer and "bank key" not in answer
+
+
+@pytest.mark.parametrize("status", ["idle", "waiting"])
+def test_an_answer_names_a_session_as_the_message_did(remote, tmp_path, status):
+    """Asked for by its id, a session is not named by a title Claude Code gave it (#795)."""
+    sid = "0a1b2c3d-1111-4222-8333-444455556666"
+    for doc_id, asked in (("v1", sid), ("v2", "Rotate the bank key")):
+        titled = replace(
+            _session("Rotate the bank key"),
+            session_id=sid,
+            cwd="/w/demo",
+            name_source="auto",
+            status=status,
+        )
+        _tell(remote, doc_id, source="claude-ai", session=asked, text="ship it")
+        find, delivered, deliver = _board({asked: titled})
+        sent, announce = _pushes()
+        options = dict(HELD, approve_reveal=True, find=find, deliver=deliver)
+        run(remote, tmp_path, announce=announce, **options)
+        _tap(remote, f"tap-{doc_id}", doc_id, session=asked)
+        run(remote, tmp_path, announce=announce, **options)
+        answer = read(remote, "intents", doc_id)["answer"]
+        said = "demo 0a1b2c3d" if asked == sid else asked
+        assert said in answer
+        assert len(delivered) == (status == "idle")
+        pushed = str(sent)
+        assert ("bank key" in pushed) == (asked != sid)
