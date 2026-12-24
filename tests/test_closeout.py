@@ -230,10 +230,21 @@ def test_an_app_that_cannot_be_read_is_unknown_never_deployed(app, tmp_path):
     }
 
 
-def test_a_file_that_is_no_record_is_passed_over(app, tmp_path):
+def test_a_record_that_cannot_be_read_is_said_and_so_is_a_pattern_that_matches_none(
+    app, tmp_path
+):
     (tmp_path / "x.lock").write_text("not json")
-    (tmp_path / "y.lock").write_text('{"deployed_at": "2027", "sources": {"app/z": 3}}')
-    assert [a["sha"] for a in closeout.deploys([app.records])] == [app.sha]
+    (tmp_path / "y.lock").write_text(
+        '{"deployed_at": "2027-01-01", "sources": {"app/z": 3}}'
+    )
+    none = str(tmp_path / "none" / "*.lock")
+    apps, unread = closeout.deploys([app.records, none])
+    assert [a["sha"] for a in apps] == [app.sha]
+    assert unread == [str(tmp_path / "x.lock"), none]
+    given = {"file_path": str(tmp_path / "f"), "content": "x"}
+    said = _look(_session(tmp_path, ("Write", given)), records=[none])["unknown"]
+    assert said == [f"what is deployed, by {none}"]
+    assert _look(_session(tmp_path), records=[none])["unknown"] == []  # it wrote nothing
 
 
 # --- one read per transcript, and nothing decided ------------------------------------------
@@ -341,6 +352,22 @@ def _cited(text, *, cwd="/w", at=0.0, repos=None):
         ("gh api repos/o/r/issues/5/comments -f body='fixes #3'", []),
         ("gh api repos/o/r/pulls/8 --jq '.body' | rg 'fixes #3'", []),
         ("gh api repos/o/r/pulls/8 --jq 'test(\"fixes #3\")'", []),
+        ("U=\"$(gh pr create -R o/r --body 'Closes #3')\"", ["o/r/issues/3"]),
+        ("X=$(cat <<'E'\nCloses #3\nE\n)\ngh pr new -R o/r -b \"$X\"", ["o/r/issues/3"]),
+        ('X="$(cat <<\'E\'\nCloses #3\nE\n)"\ngh pr create -b "$X"', ["o/here/issues/3"]),
+        ("wc <<< 'foo'\ngit commit -m 'Closes #3'", ["o/here/issues/3"]),
+        ("echo $((1 << 4))\ngit commit -m 'Closes #3'", ["o/here/issues/3"]),
+        ("(cd /a/b && ls); git commit -m 'Closes #3'", ["o/here/issues/3"]),
+        ("(cd /a/b && git commit -m 'Closes #3')", ["o/there/issues/3"]),
+        ("pushd /a/b; git commit -m 'Closes #3'", ["o/there/issues/3"]),
+        ("git merge --no-ff x -m 'Closes #3'", ["o/here/issues/3"]),
+        ("git --git-dir /g commit -m 'Closes #3'", ["o/here/issues/3"]),
+        ("gh pr create -Ro/r -b 'Closes #3'", ["o/r/issues/3"]),
+        ("gh pr create -R=o/r -b 'Closes #3'", ["o/r/issues/3"]),
+        ("gh -R o/r pr create -b 'Closes #3'", ["o/r/issues/3"]),
+        ("gh api repos/{owner}/{repo}/pulls -f body='Closes #3'", ["o/here/issues/3"]),
+        ("gh api repos/o/r/pulls -X GET -f head='closes #3'", []),
+        ("# git commit -m 'Closes #3'", []),
         ("echo 'git commit fixes #3'", []),
         ("echo git commit fixes #3", []),
         ("git log --grep 'fixes #3'; git commit -m x", []),
@@ -373,7 +400,12 @@ def test_a_text_file_counts_while_it_is_the_one_that_was_sent(tmp_path):
     body = tmp_path / "body.md"
     body.write_text("Closes #3")
     then = time.time()
-    for given in ("--body-file body.md", '-b "$(cat body.md)"', f"-F {body}"):
+    for given in (
+        "--body-file body.md",
+        '-b "$(cat body.md)"',
+        f"-F {body}",
+        f"-F{body}",
+    ):
         text = f"gh pr create -R o/r {given}"
         assert _cited(text, cwd=str(tmp_path), at=then) == (["o/r/issues/3"], [])
     text = f"gh pr create -R o/r -F {body}"
@@ -381,6 +413,7 @@ def test_a_text_file_counts_while_it_is_the_one_that_was_sent(tmp_path):
         f"make {body}; {text}", at=then - 60, ended=then
     )  # it wrote the file
     assert list(closeout._cites(itself)) == [("o/r", "3", "")]
+    assert _cited(f"git commit -aF {body}", at=then) == (["o/here/issues/3"], [])
     changed_since = _cited(text, at=then - 3600)
     body.unlink()
     assert (
@@ -403,6 +436,38 @@ def test_a_worktree_that_is_gone_is_said_and_asked_again_when_it_is_back(tmp_pat
     _git("init", "-q", cwd=there)
     _git("remote", "add", "origin", "https://github.com/o/app.git", cwd=there)
     assert _nexts(_look(session, refs=refs, derived=kept)) == [f"close or label {URL}1"]
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="no pipes here")
+def test_a_text_file_that_is_a_pipe_is_not_waited_on(tmp_path):
+    pipe = tmp_path / "pipe"
+    os.mkfifo(pipe)
+    cited = _cited(f"git commit -F {pipe}", at=time.time())
+    assert cited == ([], [f"what the text in {pipe} closes"])
+
+
+def test_what_its_subagents_said_is_its_own(tmp_path):
+    session = _session(tmp_path)
+    helper = _session(
+        tmp_path, ("Bash", {"command": 'gh pr create -R o/app -b "Closes #1"'}), name="a"
+    )
+    folder = tmp_path / "s1" / "subagents"
+    folder.mkdir(parents=True)
+    helper.transcript.rename(folder / "agent-a.jsonl")
+    assert _nexts(_look(session, refs=_store(n1={"state": "open"}))) == [
+        f"close or label {URL}1"
+    ]
+
+
+def test_an_issue_another_session_holds_now_is_not_its_step(tmp_path):
+    claims = [
+        {"session_id": "s1", "target": f"{URL}1"},
+        {"session_id": "s2", "target": f"{URL}1", "live": True},
+    ]
+    refs = _store(n1={"state": "open"})
+    assert _look(_session(tmp_path), refs=refs, claims=claims)["steps"] == []
+    claims[1]["live"] = False
+    assert _look(_session(tmp_path), refs=refs, claims=claims)["steps"]
 
 
 # --- which app ------------------------------------------------------------------------------
@@ -440,7 +505,18 @@ def test_a_file_of_the_same_name_in_another_folder_is_not_it(app, tmp_path, file
     for at in (app.repo, tmp_path / "worktrees" / "app" / "fix"):
         given = {"file_path": str(at / file), "content": "x"}
         found = _look(_session(tmp_path, ("Write", given)), records=[app.records])
-        assert found == {"steps": [], "unknown": []}
+        # of a checkout that is gone, the place of the file cannot be told for sure
+        doubt = ["whether app has a change of it to deploy"] if at != app.repo else []
+        assert found == {"steps": [], "unknown": doubt}
+
+
+def test_a_checkout_whose_repository_cannot_be_told_is_unknown(app, tmp_path):
+    _commit(app.repo, "web/a.ts", "two")
+    clone = tmp_path / "clones" / "app"
+    _git("clone", "-q", str(app.repo), str(clone), cwd=tmp_path)  # its origin is a folder
+    given = {"file_path": str(clone / "web" / "a.ts"), "content": "x"}
+    found = _look(_session(tmp_path, ("Write", given)), records=[app.records])
+    assert found == {"steps": [], "unknown": ["whether app has a change of it to deploy"]}
 
 
 def test_another_repository_with_a_folder_of_that_name_is_not_it(app, tmp_path):
@@ -505,7 +581,7 @@ def test_deploys_are_ordered_by_the_moment_and_one_app_has_one(app):
     app.deployed("a" * 40, "2026-01-05T09:00:00Z")
     app.deployed("b" * 40, "2026-01-06T00:30:00+02:00")  # 22:30 the day before, later
     app.deployed("c" * 40, "2026-01-04T23:59:00Z")
-    assert [d["sha"] for d in closeout.deploys([app.records])] == ["b" * 40]
+    assert [d["sha"] for d in closeout.deploys([app.records])[0]] == ["b" * 40]
 
 
 def test_a_deploy_with_uncommitted_changes_is_not_told_by_its_commit(app, tmp_path):
@@ -591,6 +667,21 @@ def test_a_deploy_that_cannot_be_looked_at_costs_none_of_the_issues(
     assert found["unknown"] == ["whether what it changed is deployed"]
 
 
+def test_a_repository_is_asked_once_a_run(app, tmp_path, monkeypatch):
+    from crowsnest import guard
+
+    _commit(app.repo, "web/a.ts", "two")
+    given = {"file_path": str(app.repo / "web" / "a.ts"), "content": "x"}
+    asked, real = [], guard._git
+    monkeypatch.setattr(guard, "_git", lambda a, **k: asked.append(a) or real(a, **k))
+    settings = CloseoutSettings(deploy_records=(app.records,))
+    look = closeout.looker(settings, refs={}, claims=())
+    assert look(_session(tmp_path, ("Write", given)))["steps"]
+    first = len(asked)
+    assert look(_session(tmp_path, ("Write", given), name="s2"))["steps"]
+    assert first and len(asked) == first
+
+
 # --- shown only: it stops nothing -----------------------------------------------------------
 
 
@@ -627,7 +718,7 @@ def test_a_record_naming_no_folder_that_can_be_is_passed_over(app, tmp_path):
         }
         doc = {"deployed_at": "2026-03-01", "sources": sources}
         (tmp_path / f"bad{k}.lock").write_text(json.dumps(doc))
-    assert [d["name"] for d in closeout.deploys([app.records])] == ["app"]
+    assert [d["name"] for d in closeout.deploys([app.records])[0]] == ["app"]
 
 
 def test_the_looks_of_one_run_end(tmp_path, monkeypatch):
@@ -637,3 +728,12 @@ def test_the_looks_of_one_run_end(tmp_path, monkeypatch):
     monkeypatch.setattr(closeout.time, "monotonic", lambda: float("inf"))
     with pytest.raises(RuntimeError, match="not looked at"):
         look(session)
+
+
+def test_no_git_call_starts_once_the_time_is_over(app, tmp_path, monkeypatch):
+    look = closeout.looker(CloseoutSettings(), refs={}, claims=())
+    text = f"cd {app.repo} && git commit -m 'Fixes #1'"
+    clock = iter([0.0, 0.0])  # the look starts in time, and what comes after is late
+    monkeypatch.setattr(closeout.time, "monotonic", lambda: next(clock, float("inf")))
+    found = look(_session(tmp_path, ("Bash", {"command": text})))
+    assert found["unknown"] == [f"#1, in the repository of {app.repo}"]
