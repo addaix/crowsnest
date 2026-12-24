@@ -197,10 +197,10 @@ def test_an_answer_owed_outlives_a_ledger_that_names_nothing_for_a_while():
     w.comment(at=NOW + 60)
     w.now, w.busy = NOW + 90, "worker is busy"
     w.tick()
-    w.questions, w.now = "", NOW + 400
+    w.questions, w.now = "", NOW + 86400
     w.tick()
-    w.questions, w.busy, w.now = "A or B (o/r#1)?", "", NOW + 700
-    w.session = dataclasses.replace(w.session, status_since=NOW + 500)
+    w.questions, w.busy, w.now = "A or B (o/r#1)?", "", NOW + 87000
+    w.session = dataclasses.replace(w.session, status_since=NOW + 86500)
     assert w.tick()["due"][0]["result"] == "told"
 
 
@@ -330,7 +330,9 @@ def test_an_answer_owed_is_kept_when_the_first_listing_misses_the_session(how):
     w.busy = "busy"
     w.tick(late, w.session, ledger_of=ledger)
     w.busy, w.now = "", NOW + 60
-    lists = [[late], [late, w.session]] if how == "not listed" else [[late, w.session]] * 2
+    lists = (
+        [[late], [late, w.session]] if how == "not listed" else [[late, w.session]] * 2
+    )
     failing = [how != "not listed"]
 
     def read(name):
@@ -375,6 +377,7 @@ def test_a_repository_that_fails_keeps_the_time_it_is_asked_from():
     [
         "Not sure which: decide on o/r#1",
         "No answer yet on o/r#1",
+        "Nobody has answered o/r#1",
         "Filed o/r#1 for your decision",
         "Merged a; approve o/r#1?",
         "A or B (https://github.com/o/r/issues/1)?",
@@ -386,7 +389,16 @@ def test_a_line_that_asks_is_a_wait_however_it_opens(line):
     assert w.tick()["due"]
 
 
-@pytest.mark.parametrize("line", ["none", "closed o/r#1", "- [x] key for o/r#1", "Follow-up: o/r#1"])
+@pytest.mark.parametrize(
+    "line",
+    [
+        "none",
+        "closed o/r#1",
+        "Answered: o/r#1",
+        "- [x] key for o/r#1",
+        "Follow-up: o/r#1",
+    ],
+)
 def test_a_line_that_asks_nothing_is_no_wait(line):
     w = World(questions=line)
     assert w.tick()["waiting"] == []

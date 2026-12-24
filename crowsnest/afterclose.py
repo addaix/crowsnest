@@ -90,7 +90,7 @@ _NO_WAIT = re.compile(
 #: Words that ask, wherever they stand. Where missing an answer is the expensive error
 #: (:mod:`crowsnest.aftercomment`), a line or a ``state`` with one of them waits.
 _ASKS = re.compile(
-    r"\b(a?wait(s|ing)?|blocked|needs?|decide|decision|approv(e|al)|answer|your|yes)\b|\?",
+    r"\b(a?wait(s|ing)?|blocked|needs?|decide|decision|approv(e|al)|answer|unanswered|nobody|your|yes)\b|\?",
     re.IGNORECASE,
 )
 
