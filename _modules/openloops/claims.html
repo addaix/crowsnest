@@ -245,287 +245,289 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="28"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timedelta</span><span class="p">,</span> <span class="n">timezone</span>
 </span><span data-line="29"><span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
 </span><span data-line="30">
-</span><span data-line="31"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Claim"</span><span class="p">,</span> <span class="s2">"claims_in"</span><span class="p">,</span> <span class="s2">"holders"</span><span class="p">,</span> <span class="s2">"in_flight"</span><span class="p">,</span> <span class="s2">"parse_body"</span><span class="p">]</span>
+</span><span data-line="31"><span class="kn">from</span><span class="w"> </span><span class="nn">openloops.base</span><span class="w"> </span><span class="kn">import</span> <span class="n">record_lines</span>
 </span><span data-line="32">
-</span><span data-line="33"><span class="c1">#: The marker every claim comment ends with (crowsnest's comment format, version 1).</span>
-</span><span data-line="34"><span class="n">MARKER</span> <span class="o">=</span> <span class="s2">"crowsnest-claim"</span>
-</span><span data-line="35"><span class="n">_MARK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;!--\s*"</span> <span class="o">+</span> <span class="n">MARKER</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"\s+(\{.*\})\s*--&gt;"</span><span class="p">)</span>
-</span><span data-line="36">
-</span><span data-line="37"><span class="c1">#: GitHub's category for In progress and In review: someone has the issue.</span>
-</span><span data-line="38"><span class="n">HELD_CATEGORY</span> <span class="o">=</span> <span class="s2">"started"</span>
-</span><span data-line="39"><span class="n">HELD_STATUSES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"In progress"</span><span class="p">,</span> <span class="s2">"In review"</span><span class="p">)</span>
-</span><span data-line="40"><span class="n">IN_PROGRESS</span> <span class="o">=</span> <span class="s2">"In progress"</span>
-</span><span data-line="41">
-</span><span data-line="42"><span class="c1">#: How long a claim lasts unless renewed, and how long a status with no live claim and no</span>
-</span><span data-line="43"><span class="c1">#: activity stays "in flight" before it is called stale.</span>
-</span><span data-line="44"><span class="n">DFLT_HOURS</span> <span class="o">=</span> <span class="mf">24.0</span>
-</span><span data-line="45"><span class="n">DFLT_STALE_DAYS</span> <span class="o">=</span> <span class="mi">14</span>
-</span><span data-line="46"><span class="c1">#: Comments read per issue (the newest), and how long one ``gh`` call may take.</span>
-</span><span data-line="47"><span class="n">DFLT_COMMENTS</span> <span class="o">=</span> <span class="mi">30</span>
-</span><span data-line="48"><span class="n">DFLT_TIMEOUT</span> <span class="o">=</span> <span class="mi">60</span>
-</span><span data-line="49">
-</span><span data-line="50">
+</span><span data-line="33"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Claim"</span><span class="p">,</span> <span class="s2">"claims_in"</span><span class="p">,</span> <span class="s2">"holders"</span><span class="p">,</span> <span class="s2">"in_flight"</span><span class="p">,</span> <span class="s2">"parse_body"</span><span class="p">]</span>
+</span><span data-line="34">
+</span><span data-line="35"><span class="c1">#: The marker every claim comment ends with (crowsnest's comment format, version 1).</span>
+</span><span data-line="36"><span class="n">MARKER</span> <span class="o">=</span> <span class="s2">"crowsnest-claim"</span>
+</span><span data-line="37"><span class="n">_MARK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;!--\s*"</span> <span class="o">+</span> <span class="n">MARKER</span> <span class="o">+</span> <span class="sa">r</span><span class="s2">"\s+(\{.*\})\s*--&gt;"</span><span class="p">)</span>
+</span><span data-line="38">
+</span><span data-line="39"><span class="c1">#: GitHub's category for In progress and In review: someone has the issue.</span>
+</span><span data-line="40"><span class="n">HELD_CATEGORY</span> <span class="o">=</span> <span class="s2">"started"</span>
+</span><span data-line="41"><span class="n">HELD_STATUSES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"In progress"</span><span class="p">,</span> <span class="s2">"In review"</span><span class="p">)</span>
+</span><span data-line="42"><span class="n">IN_PROGRESS</span> <span class="o">=</span> <span class="s2">"In progress"</span>
+</span><span data-line="43">
+</span><span data-line="44"><span class="c1">#: How long a claim lasts unless renewed, and how long a status with no live claim and no</span>
+</span><span data-line="45"><span class="c1">#: activity stays "in flight" before it is called stale.</span>
+</span><span data-line="46"><span class="n">DFLT_HOURS</span> <span class="o">=</span> <span class="mf">24.0</span>
+</span><span data-line="47"><span class="n">DFLT_STALE_DAYS</span> <span class="o">=</span> <span class="mi">14</span>
+</span><span data-line="48"><span class="c1">#: Comments read per issue (the newest), and how long one ``gh`` call may take.</span>
+</span><span data-line="49"><span class="n">DFLT_COMMENTS</span> <span class="o">=</span> <span class="mi">30</span>
+</span><span data-line="50"><span class="n">DFLT_TIMEOUT</span> <span class="o">=</span> <span class="mi">60</span>
+</span><span data-line="51">
+</span><span data-line="52">
 <div class="viewcode-block" id="Claim">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ghclaims.html#crowsnest.ghclaims.Claim">[docs]</a>
-</span><span data-line="51"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="52"><span class="k">class</span><span class="w"> </span><span class="nc">Claim</span><span class="p">:</span>
-</span><span data-line="53"><span class="w">    </span><span class="sd">"""One session's claim, as its comment says it."""</span>
-</span><span data-line="54">
-</span><span data-line="55">    <span class="n">session</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="56">    <span class="n">state</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="57">    <span class="n">at</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="58">    <span class="n">until</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="59">    <span class="n">comment_id</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="60">    <span class="n">comment_url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="61">
+</span><span data-line="53"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="54"><span class="k">class</span><span class="w"> </span><span class="nc">Claim</span><span class="p">:</span>
+</span><span data-line="55"><span class="w">    </span><span class="sd">"""One session's claim, as its comment says it."""</span>
+</span><span data-line="56">
+</span><span data-line="57">    <span class="n">session</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="58">    <span class="n">state</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="59">    <span class="n">at</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="60">    <span class="n">until</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="61">    <span class="n">comment_id</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="62">    <span class="n">comment_url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="63">
 <div class="viewcode-block" id="Claim.live">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ghclaims.html#crowsnest.ghclaims.Claim.live">[docs]</a>
-</span><span data-line="62">    <span class="k">def</span><span class="w"> </span><span class="nf">live</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="63"><span class="w">        </span><span class="sd">"""Whether the claim is still held at ``now``: claimed, and its ``until`` has not passed."""</span>
-</span><span data-line="64">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"claimed"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">_when</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">until</span><span class="p">)</span> <span class="ow">or</span> <span class="n">now</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">now</span></div>
+</span><span data-line="64">    <span class="k">def</span><span class="w"> </span><span class="nf">live</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="65"><span class="w">        </span><span class="sd">"""Whether the claim is still held at ``now``: claimed, and its ``until`` has not passed."""</span>
+</span><span data-line="66">        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"claimed"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">_when</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">until</span><span class="p">)</span> <span class="ow">or</span> <span class="n">now</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">now</span></div>
 
-</span><span data-line="65">
+</span><span data-line="67">
 <div class="viewcode-block" id="Claim.as_dict">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ghclaims.html#crowsnest.ghclaims.Claim.as_dict">[docs]</a>
-</span><span data-line="66">    <span class="k">def</span><span class="w"> </span><span class="nf">as_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span data-line="67"><span class="w">        </span><span class="sd">"""The claim as a plain dict."""</span>
-</span><span data-line="68">        <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span></div>
+</span><span data-line="68">    <span class="k">def</span><span class="w"> </span><span class="nf">as_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="69"><span class="w">        </span><span class="sd">"""The claim as a plain dict."""</span>
+</span><span data-line="70">        <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span></div>
 </div>
 
-</span><span data-line="69">
-</span><span data-line="70">
+</span><span data-line="71">
+</span><span data-line="72">
 <div class="viewcode-block" id="parse_body">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ghclaims.html#crowsnest.ghclaims.parse_body">[docs]</a>
-</span><span data-line="71"><span class="k">def</span><span class="w"> </span><span class="nf">parse_body</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="72"><span class="w">    </span><span class="sd">"""The claim a comment's body carries, or ``None``: the marker must be its last line,</span>
-</span><span data-line="73"><span class="sd">    so a comment that quotes or discusses one is not a claim.</span>
-</span><span data-line="74">
-</span><span data-line="75"><span class="sd">    &gt;&gt;&gt; parse_body('nothing here') is None</span>
-</span><span data-line="76"><span class="sd">    True</span>
-</span><span data-line="77"><span class="sd">    &gt;&gt;&gt; parse_body('&lt;!-- crowsnest-claim {"v": 1, "session": "x", "state": "claimed"} --&gt;')['state']</span>
-</span><span data-line="78"><span class="sd">    'claimed'</span>
-</span><span data-line="79"><span class="sd">    &gt;&gt;&gt; parse_body('```\\n&lt;!-- crowsnest-claim {"session": "x"} --&gt;\\n```') is None</span>
-</span><span data-line="80"><span class="sd">    True</span>
-</span><span data-line="81"><span class="sd">    """</span>
-</span><span data-line="82">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
-</span><span data-line="83">    <span class="n">found</span> <span class="o">=</span> <span class="n">_MARK</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">if</span> <span class="n">lines</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="84">    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
-</span><span data-line="85">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="86">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="87">        <span class="n">doc</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
-</span><span data-line="88">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="89">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="90">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">):</span>
+</span><span data-line="73"><span class="k">def</span><span class="w"> </span><span class="nf">parse_body</span><span class="p">(</span><span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="74"><span class="w">    </span><span class="sd">"""The claim a comment's body carries, or ``None``: the marker must be its last line,</span>
+</span><span data-line="75"><span class="sd">    so a comment that quotes or discusses one is not a claim.</span>
+</span><span data-line="76">
+</span><span data-line="77"><span class="sd">    &gt;&gt;&gt; parse_body('nothing here') is None</span>
+</span><span data-line="78"><span class="sd">    True</span>
+</span><span data-line="79"><span class="sd">    &gt;&gt;&gt; parse_body('&lt;!-- crowsnest-claim {"v": 1, "session": "x", "state": "claimed"} --&gt;')['state']</span>
+</span><span data-line="80"><span class="sd">    'claimed'</span>
+</span><span data-line="81"><span class="sd">    &gt;&gt;&gt; parse_body('```\\n&lt;!-- crowsnest-claim {"session": "x"} --&gt;\\n```') is None</span>
+</span><span data-line="82"><span class="sd">    True</span>
+</span><span data-line="83"><span class="sd">    """</span>
+</span><span data-line="84">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">body</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+</span><span data-line="85">    <span class="n">found</span> <span class="o">=</span> <span class="n">_MARK</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">if</span> <span class="n">lines</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="86">    <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+</span><span data-line="87">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="88">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="89">        <span class="n">doc</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+</span><span data-line="90">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
 </span><span data-line="91">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="92">    <span class="k">return</span> <span class="n">doc</span></div>
+</span><span data-line="92">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session"</span><span class="p">):</span>
+</span><span data-line="93">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="94">    <span class="k">return</span> <span class="n">doc</span></div>
 
-</span><span data-line="93">
-</span><span data-line="94">
+</span><span data-line="95">
+</span><span data-line="96">
 <div class="viewcode-block" id="claims_in">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ghclaims.html#crowsnest.ghclaims.claims_in">[docs]</a>
-</span><span data-line="95"><span class="k">def</span><span class="w"> </span><span class="nf">claims_in</span><span class="p">(</span>
-</span><span data-line="96">    <span class="n">comments</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="o">*</span><span class="p">,</span> <span class="n">author</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="97"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Claim</span><span class="p">]:</span>
-</span><span data-line="98"><span class="w">    </span><span class="sd">"""Each session's latest claim among ``comments`` (GitHub's issue-comment dicts),</span>
-</span><span data-line="99"><span class="sd">    oldest comment first. With ``author``, only that login's comments count."""</span>
-</span><span data-line="100">    <span class="n">latest</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Claim</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="101">    <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">comments</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)):</span>
-</span><span data-line="102">        <span class="n">login</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(((</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"user"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">))</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="103">        <span class="k">if</span> <span class="n">author</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">login</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="n">author</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
-</span><span data-line="104">            <span class="k">continue</span>
-</span><span data-line="105">        <span class="n">doc</span> <span class="o">=</span> <span class="n">parse_body</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="106">        <span class="k">if</span> <span class="n">doc</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="107">            <span class="k">continue</span>
-</span><span data-line="108">        <span class="n">found</span> <span class="o">=</span> <span class="n">Claim</span><span class="p">(</span>
-</span><span data-line="109">            <span class="n">session</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="p">[</span><span class="s2">"session"</span><span class="p">]),</span>
-</span><span data-line="110">            <span class="n">state</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="111">            <span class="n">at</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="112">            <span class="n">until</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"until"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="113">            <span class="n">comment_id</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">),</span>
-</span><span data-line="114">            <span class="n">comment_url</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"html_url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="115">        <span class="p">)</span>
-</span><span data-line="116">        <span class="n">latest</span><span class="p">[</span><span class="n">found</span><span class="o">.</span><span class="n">session</span><span class="p">]</span> <span class="o">=</span> <span class="n">found</span>
-</span><span data-line="117">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">latest</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">comment_id</span><span class="p">)</span></div>
+</span><span data-line="97"><span class="k">def</span><span class="w"> </span><span class="nf">claims_in</span><span class="p">(</span>
+</span><span data-line="98">    <span class="n">comments</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="o">*</span><span class="p">,</span> <span class="n">author</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="99"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Claim</span><span class="p">]:</span>
+</span><span data-line="100"><span class="w">    </span><span class="sd">"""Each session's latest claim among ``comments`` (GitHub's issue-comment dicts),</span>
+</span><span data-line="101"><span class="sd">    oldest comment first. With ``author``, only that login's comments count."""</span>
+</span><span data-line="102">    <span class="n">latest</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Claim</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="103">    <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">comments</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">)):</span>
+</span><span data-line="104">        <span class="n">login</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(((</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"user"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">))</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="105">        <span class="k">if</span> <span class="n">author</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">login</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="n">author</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+</span><span data-line="106">            <span class="k">continue</span>
+</span><span data-line="107">        <span class="n">doc</span> <span class="o">=</span> <span class="n">parse_body</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="108">        <span class="k">if</span> <span class="n">doc</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="109">            <span class="k">continue</span>
+</span><span data-line="110">        <span class="n">found</span> <span class="o">=</span> <span class="n">Claim</span><span class="p">(</span>
+</span><span data-line="111">            <span class="n">session</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="p">[</span><span class="s2">"session"</span><span class="p">]),</span>
+</span><span data-line="112">            <span class="n">state</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="113">            <span class="n">at</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="114">            <span class="n">until</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"until"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="115">            <span class="n">comment_id</span><span class="o">=</span><span class="nb">int</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">),</span>
+</span><span data-line="116">            <span class="n">comment_url</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"html_url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="117">        <span class="p">)</span>
+</span><span data-line="118">        <span class="n">latest</span><span class="p">[</span><span class="n">found</span><span class="o">.</span><span class="n">session</span><span class="p">]</span> <span class="o">=</span> <span class="n">found</span>
+</span><span data-line="119">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">latest</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">comment_id</span><span class="p">)</span></div>
 
-</span><span data-line="118">
-</span><span data-line="119">
+</span><span data-line="120">
+</span><span data-line="121">
 <div class="viewcode-block" id="holders">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.ghclaims.html#crowsnest.ghclaims.holders">[docs]</a>
-</span><span data-line="120"><span class="k">def</span><span class="w"> </span><span class="nf">holders</span><span class="p">(</span>
-</span><span data-line="121">    <span class="n">claims</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Claim</span><span class="p">],</span>
-</span><span data-line="122">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="123">    <span class="n">status</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="124">    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="125">    <span class="n">state</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"open"</span><span class="p">,</span>
-</span><span data-line="126">    <span class="n">updated_at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="127">    <span class="n">stale_after</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_HOURS</span><span class="p">,</span>
-</span><span data-line="128">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="129"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
-</span><span data-line="130"><span class="w">    </span><span class="sd">"""Who holds the issue, first-come first: each live claim; else, when the status</span>
-</span><span data-line="131"><span class="sd">    says someone has it (``category`` ``started``, or by name), no claim still marked</span>
-</span><span data-line="132"><span class="sd">    claimed explains it, and the issue changed within ``stale_after`` hours, one</span>
-</span><span data-line="133"><span class="sd">    ``{'session': '', 'why': ...}``. A closed issue is held by nobody.</span>
-</span><span data-line="134">
-</span><span data-line="135"><span class="sd">    &gt;&gt;&gt; t = datetime(2026, 12, 4, tzinfo=timezone.utc)</span>
-</span><span data-line="136"><span class="sd">    &gt;&gt;&gt; c = Claim('a', 'claimed', '2026-12-04T00:00:00Z', '2026-12-05T00:00:00Z', 1)</span>
-</span><span data-line="137"><span class="sd">    &gt;&gt;&gt; [h['session'] for h in holders([c], now=t)]</span>
-</span><span data-line="138"><span class="sd">    ['a']</span>
-</span><span data-line="139"><span class="sd">    &gt;&gt;&gt; holders([], status='In progress', now=t)[0]['why']</span>
-</span><span data-line="140"><span class="sd">    'status In progress, no claim says who'</span>
-</span><span data-line="141"><span class="sd">    &gt;&gt;&gt; holders([c], state='closed', now=t)</span>
-</span><span data-line="142"><span class="sd">    []</span>
-</span><span data-line="143"><span class="sd">    &gt;&gt;&gt; holders([], status='In progress', updated_at='2026-11-01T00:00:00Z', now=t)</span>
+</span><span data-line="122"><span class="k">def</span><span class="w"> </span><span class="nf">holders</span><span class="p">(</span>
+</span><span data-line="123">    <span class="n">claims</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Claim</span><span class="p">],</span>
+</span><span data-line="124">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="125">    <span class="n">status</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="126">    <span class="n">category</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="127">    <span class="n">state</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"open"</span><span class="p">,</span>
+</span><span data-line="128">    <span class="n">updated_at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="129">    <span class="n">stale_after</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">DFLT_HOURS</span><span class="p">,</span>
+</span><span data-line="130">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="131"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+</span><span data-line="132"><span class="w">    </span><span class="sd">"""Who holds the issue, first-come first: each live claim; else, when the status</span>
+</span><span data-line="133"><span class="sd">    says someone has it (``category`` ``started``, or by name), no claim still marked</span>
+</span><span data-line="134"><span class="sd">    claimed explains it, and the issue changed within ``stale_after`` hours, one</span>
+</span><span data-line="135"><span class="sd">    ``{'session': '', 'why': ...}``. A closed issue is held by nobody.</span>
+</span><span data-line="136">
+</span><span data-line="137"><span class="sd">    &gt;&gt;&gt; t = datetime(2026, 12, 4, tzinfo=timezone.utc)</span>
+</span><span data-line="138"><span class="sd">    &gt;&gt;&gt; c = Claim('a', 'claimed', '2026-12-04T00:00:00Z', '2026-12-05T00:00:00Z', 1)</span>
+</span><span data-line="139"><span class="sd">    &gt;&gt;&gt; [h['session'] for h in holders([c], now=t)]</span>
+</span><span data-line="140"><span class="sd">    ['a']</span>
+</span><span data-line="141"><span class="sd">    &gt;&gt;&gt; holders([], status='In progress', now=t)[0]['why']</span>
+</span><span data-line="142"><span class="sd">    'status In progress, no claim says who'</span>
+</span><span data-line="143"><span class="sd">    &gt;&gt;&gt; holders([c], state='closed', now=t)</span>
 </span><span data-line="144"><span class="sd">    []</span>
-</span><span data-line="145"><span class="sd">    """</span>
-</span><span data-line="146">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="147">    <span class="k">if</span> <span class="n">state</span> <span class="o">!=</span> <span class="s2">"open"</span><span class="p">:</span>
-</span><span data-line="148">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="149">    <span class="n">claims</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">claims</span><span class="p">)</span>
-</span><span data-line="150">    <span class="n">live</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">as_dict</span><span class="p">(),</span> <span class="n">why</span><span class="o">=</span><span class="s2">"claimed"</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">claims</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">live</span><span class="p">(</span><span class="n">now</span><span class="p">)]</span>
-</span><span data-line="151">    <span class="k">if</span> <span class="n">live</span><span class="p">:</span>
-</span><span data-line="152">        <span class="k">return</span> <span class="n">live</span>
-</span><span data-line="153">    <span class="n">held</span> <span class="o">=</span> <span class="n">category</span> <span class="o">==</span> <span class="n">HELD_CATEGORY</span> <span class="k">if</span> <span class="n">category</span> <span class="k">else</span> <span class="n">status</span> <span class="ow">in</span> <span class="n">HELD_STATUSES</span>
-</span><span data-line="154">    <span class="n">explained</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"claimed"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">claims</span><span class="p">)</span>
-</span><span data-line="155">    <span class="n">changed</span> <span class="o">=</span> <span class="n">_when</span><span class="p">(</span><span class="n">updated_at</span><span class="p">)</span>
-</span><span data-line="156">    <span class="n">recent</span> <span class="o">=</span> <span class="n">changed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">now</span> <span class="o">-</span> <span class="n">changed</span> <span class="o">&lt;</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="n">stale_after</span><span class="p">)</span>
-</span><span data-line="157">    <span class="k">if</span> <span class="n">held</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">explained</span> <span class="ow">and</span> <span class="n">recent</span><span class="p">:</span>
-</span><span data-line="158">        <span class="k">return</span> <span class="p">[{</span><span class="s2">"session"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"status </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">, no claim says who"</span><span class="p">}]</span>
-</span><span data-line="159">    <span class="k">return</span> <span class="p">[]</span></div>
+</span><span data-line="145"><span class="sd">    &gt;&gt;&gt; holders([], status='In progress', updated_at='2026-11-01T00:00:00Z', now=t)</span>
+</span><span data-line="146"><span class="sd">    []</span>
+</span><span data-line="147"><span class="sd">    """</span>
+</span><span data-line="148">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="149">    <span class="k">if</span> <span class="n">state</span> <span class="o">!=</span> <span class="s2">"open"</span><span class="p">:</span>
+</span><span data-line="150">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="151">    <span class="n">claims</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">claims</span><span class="p">)</span>
+</span><span data-line="152">    <span class="n">live</span> <span class="o">=</span> <span class="p">[</span><span class="nb">dict</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">as_dict</span><span class="p">(),</span> <span class="n">why</span><span class="o">=</span><span class="s2">"claimed"</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">claims</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">live</span><span class="p">(</span><span class="n">now</span><span class="p">)]</span>
+</span><span data-line="153">    <span class="k">if</span> <span class="n">live</span><span class="p">:</span>
+</span><span data-line="154">        <span class="k">return</span> <span class="n">live</span>
+</span><span data-line="155">    <span class="n">held</span> <span class="o">=</span> <span class="n">category</span> <span class="o">==</span> <span class="n">HELD_CATEGORY</span> <span class="k">if</span> <span class="n">category</span> <span class="k">else</span> <span class="n">status</span> <span class="ow">in</span> <span class="n">HELD_STATUSES</span>
+</span><span data-line="156">    <span class="n">explained</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">state</span> <span class="o">==</span> <span class="s2">"claimed"</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">claims</span><span class="p">)</span>
+</span><span data-line="157">    <span class="n">changed</span> <span class="o">=</span> <span class="n">_when</span><span class="p">(</span><span class="n">updated_at</span><span class="p">)</span>
+</span><span data-line="158">    <span class="n">recent</span> <span class="o">=</span> <span class="n">changed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">now</span> <span class="o">-</span> <span class="n">changed</span> <span class="o">&lt;</span> <span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="n">stale_after</span><span class="p">)</span>
+</span><span data-line="159">    <span class="k">if</span> <span class="n">held</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">explained</span> <span class="ow">and</span> <span class="n">recent</span><span class="p">:</span>
+</span><span data-line="160">        <span class="k">return</span> <span class="p">[{</span><span class="s2">"session"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"status </span><span class="si">{</span><span class="n">status</span><span class="si">}</span><span class="s2">, no claim says who"</span><span class="p">}]</span>
+</span><span data-line="161">    <span class="k">return</span> <span class="p">[]</span></div>
 
-</span><span data-line="160">
-</span><span data-line="161">
-</span><span data-line="162"><span class="k">def</span><span class="w"> </span><span class="nf">_when</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="163">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="164">        <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
-</span><span data-line="165">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="166">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="167">    <span class="k">return</span> <span class="n">moment</span> <span class="k">if</span> <span class="n">moment</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">else</span> <span class="n">moment</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="168">
-</span><span data-line="169">
-</span><span data-line="170"><span class="c1"># --------------------------------------------------------------------------------</span>
-</span><span data-line="171"><span class="c1"># The issues in flight, from GitHub</span>
-</span><span data-line="172">
-</span><span data-line="173"><span class="n">_QUERY</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="174"><span class="w">    </span><span class="sd">"""</span>
-</span><span data-line="175"><span class="sd">query($q: String!, $endCursor: String) {</span>
-</span><span data-line="176"><span class="sd">  search(query: $q, type: ISSUE, first: 50, after: $endCursor) {</span>
-</span><span data-line="177"><span class="sd">    nodes { ... on Issue {</span>
-</span><span data-line="178"><span class="sd">      number title url updatedAt repository { nameWithOwner isPrivate }</span>
-</span><span data-line="179"><span class="sd">      comments(last: %d) { nodes { databaseId url body author { login } } }</span>
-</span><span data-line="180"><span class="sd">    } }</span>
-</span><span data-line="181"><span class="sd">    pageInfo { hasNextPage endCursor }</span>
-</span><span data-line="182"><span class="sd">  }</span>
-</span><span data-line="183"><span class="sd">}</span>
-</span><span data-line="184"><span class="sd">"""</span>
-</span><span data-line="185">    <span class="o">%</span> <span class="n">DFLT_COMMENTS</span>
-</span><span data-line="186"><span class="p">)</span>
-</span><span data-line="187">
-</span><span data-line="188">
-</span><span data-line="189"><span class="k">def</span><span class="w"> </span><span class="nf">_gh</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="190">    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">_gh</span> <span class="k">as</span> <span class="n">gh</span>
-</span><span data-line="191">
-</span><span data-line="192">    <span class="k">return</span> <span class="n">gh</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">args</span><span class="p">),</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
+</span><span data-line="162">
+</span><span data-line="163">
+</span><span data-line="164"><span class="k">def</span><span class="w"> </span><span class="nf">_when</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="165">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="166">        <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
+</span><span data-line="167">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="168">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="169">    <span class="k">return</span> <span class="n">moment</span> <span class="k">if</span> <span class="n">moment</span><span class="o">.</span><span class="n">tzinfo</span> <span class="k">else</span> <span class="n">moment</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="170">
+</span><span data-line="171">
+</span><span data-line="172"><span class="c1"># --------------------------------------------------------------------------------</span>
+</span><span data-line="173"><span class="c1"># The issues in flight, from GitHub</span>
+</span><span data-line="174">
+</span><span data-line="175"><span class="n">_QUERY</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="176"><span class="w">    </span><span class="sd">"""</span>
+</span><span data-line="177"><span class="sd">query($q: String!, $endCursor: String) {</span>
+</span><span data-line="178"><span class="sd">  search(query: $q, type: ISSUE, first: 50, after: $endCursor) {</span>
+</span><span data-line="179"><span class="sd">    nodes { ... on Issue {</span>
+</span><span data-line="180"><span class="sd">      number title url updatedAt repository { nameWithOwner isPrivate }</span>
+</span><span data-line="181"><span class="sd">      comments(last: %d) { nodes { databaseId url body author { login } } }</span>
+</span><span data-line="182"><span class="sd">    } }</span>
+</span><span data-line="183"><span class="sd">    pageInfo { hasNextPage endCursor }</span>
+</span><span data-line="184"><span class="sd">  }</span>
+</span><span data-line="185"><span class="sd">}</span>
+</span><span data-line="186"><span class="sd">"""</span>
+</span><span data-line="187">    <span class="o">%</span> <span class="n">DFLT_COMMENTS</span>
+</span><span data-line="188"><span class="p">)</span>
+</span><span data-line="189">
+</span><span data-line="190">
+</span><span data-line="191"><span class="k">def</span><span class="w"> </span><span class="nf">_gh</span><span class="p">(</span><span class="n">args</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="192">    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">_gh</span> <span class="k">as</span> <span class="n">gh</span>
 </span><span data-line="193">
-</span><span data-line="194">
-</span><span data-line="195"><span class="k">def</span><span class="w"> </span><span class="nf">in_flight</span><span class="p">(</span>
-</span><span data-line="196">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="197">    <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="198">    <span class="n">stale_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_STALE_DAYS</span><span class="p">,</span>
-</span><span data-line="199">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="200">    <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="201">    <span class="n">login</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="202"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span data-line="203"><span class="w">    </span><span class="sd">"""The open issues whose native status is ``In progress``, across ``owners``, each with</span>
-</span><span data-line="204"><span class="sd">    who holds it, and the stale ones named. Reads only.</span>
-</span><span data-line="205">
-</span><span data-line="206"><span class="sd">    One GraphQL search per owner returns the issues and their newest comments together,</span>
-</span><span data-line="207"><span class="sd">    so an issue in flight costs no second read. A claim is a comment by the authenticated</span>
-</span><span data-line="208"><span class="sd">    login whose last line is the marker. Each row is ``{ref, title, url, updated, age_days,</span>
-</span><span data-line="209"><span class="sd">    holders: [{session, why, until}], state}``, where ``state`` is ``claimed`` (a live</span>
-</span><span data-line="210"><span class="sd">    claim), ``unexplained`` (the status says someone has it and no claim says who, and the</span>
-</span><span data-line="211"><span class="sd">    issue changed lately) or ``stale`` (no live claim and no activity for ``stale_days``).</span>
-</span><span data-line="212">
-</span><span data-line="213"><span class="sd">    Returns ``{listed, owners, rows, counts, errors}``; ``listed`` is ``False`` when no</span>
-</span><span data-line="214"><span class="sd">    owner could be read at all, so "nothing in flight" is never read off a failure.</span>
-</span><span data-line="215"><span class="sd">    """</span>
-</span><span data-line="216">    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">GhUnavailable</span><span class="p">,</span> <span class="n">configured_owners</span>
-</span><span data-line="217">
-</span><span data-line="218">    <span class="n">run</span> <span class="o">=</span> <span class="n">run_gh</span> <span class="ow">or</span> <span class="n">_gh</span>
-</span><span data-line="219">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="220">    <span class="n">errors</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="221">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="222">        <span class="n">owners</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">owners</span><span class="p">)</span> <span class="k">if</span> <span class="n">owners</span> <span class="k">else</span> <span class="n">configured_owners</span><span class="p">()</span>
-</span><span data-line="223">        <span class="n">me</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="224">            <span class="n">login</span>
-</span><span data-line="225">            <span class="k">if</span> <span class="n">login</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
-</span><span data-line="226">            <span class="k">else</span> <span class="n">run</span><span class="p">([</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".login"</span><span class="p">],</span> <span class="n">timeout</span><span class="o">=</span><span class="n">DFLT_TIMEOUT</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="227">        <span class="p">)</span>
-</span><span data-line="228">    <span class="k">except</span> <span class="n">GhUnavailable</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="229">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="230">            <span class="s2">"listed"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="231">            <span class="s2">"owners"</span><span class="p">:</span> <span class="p">[],</span>
-</span><span data-line="232">            <span class="s2">"rows"</span><span class="p">:</span> <span class="p">[],</span>
-</span><span data-line="233">            <span class="s2">"counts"</span><span class="p">:</span> <span class="p">{},</span>
-</span><span data-line="234">            <span class="s2">"errors"</span><span class="p">:</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)],</span>
-</span><span data-line="235">        <span class="p">}</span>
-</span><span data-line="236">    <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="237">    <span class="n">listed</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="238">    <span class="k">for</span> <span class="n">owner</span> <span class="ow">in</span> <span class="n">owners</span><span class="p">:</span>
-</span><span data-line="239">        <span class="n">q</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'user:</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s1"> is:issue is:open status:"</span><span class="si">{</span><span class="n">IN_PROGRESS</span><span class="si">}</span><span class="s1">"'</span>
-</span><span data-line="240">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="241">            <span class="n">out</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
-</span><span data-line="242">                <span class="p">[</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"graphql"</span><span class="p">,</span> <span class="s2">"--paginate"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"query=</span><span class="si">{</span><span class="n">_QUERY</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"-F"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"q=</span><span class="si">{</span><span class="n">q</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="243">                 <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".data.search.nodes[]"</span><span class="p">],</span>
-</span><span data-line="244">                <span class="n">timeout</span><span class="o">=</span><span class="n">DFLT_TIMEOUT</span><span class="p">,</span>
-</span><span data-line="245">            <span class="p">)</span>  <span class="c1"># fmt: skip</span>
-</span><span data-line="246">        <span class="k">except</span> <span class="n">GhUnavailable</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="247">            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="248">            <span class="k">continue</span>
-</span><span data-line="249">        <span class="n">listed</span> <span class="o">=</span> <span class="kc">True</span>
-</span><span data-line="250">        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="p">(</span><span class="n">out</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">splitlines</span><span class="p">():</span>
-</span><span data-line="251">            <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span data-line="252">                <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="253">                    <span class="n">_row</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">),</span> <span class="n">me</span><span class="o">=</span><span class="n">me</span><span class="p">,</span> <span class="n">stale_days</span><span class="o">=</span><span class="n">stale_days</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
-</span><span data-line="254">                <span class="p">)</span>
-</span><span data-line="255">    <span class="n">rows</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"claimed"</span><span class="p">,</span> <span class="o">-</span><span class="n">r</span><span class="p">[</span><span class="s2">"age_days"</span><span class="p">]))</span>
-</span><span data-line="256">    <span class="n">counts</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"in_flight"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)}</span>
-</span><span data-line="257">    <span class="k">for</span> <span class="n">state</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"claimed"</span><span class="p">,</span> <span class="s2">"unexplained"</span><span class="p">,</span> <span class="s2">"stale"</span><span class="p">):</span>
-</span><span data-line="258">        <span class="n">counts</span><span class="p">[</span><span class="n">state</span><span class="p">]</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="n">state</span><span class="p">)</span>
-</span><span data-line="259">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="260">        <span class="s2">"listed"</span><span class="p">:</span> <span class="n">listed</span><span class="p">,</span> <span class="s2">"owners"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">owners</span><span class="p">),</span> <span class="s2">"rows"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span> <span class="s2">"counts"</span><span class="p">:</span> <span class="n">counts</span><span class="p">,</span> <span class="s2">"errors"</span><span class="p">:</span> <span class="n">errors</span><span class="p">,</span>
-</span><span data-line="261">    <span class="p">}</span>  <span class="c1"># fmt: skip</span>
-</span><span data-line="262">
-</span><span data-line="263">
-</span><span data-line="264"><span class="k">def</span><span class="w"> </span><span class="nf">_row</span><span class="p">(</span>
-</span><span data-line="265">    <span class="n">node</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">me</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">stale_days</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span>
-</span><span data-line="266"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
-</span><span data-line="267">    <span class="n">comments</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="268">        <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"databaseId"</span><span class="p">),</span> <span class="s2">"html_url"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">),</span> <span class="s2">"body"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">),</span>
-</span><span data-line="269">         <span class="s2">"user"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"login"</span><span class="p">:</span> <span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"author"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">)}}</span>
-</span><span data-line="270">        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="p">((</span><span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"comments"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
-</span><span data-line="271">    <span class="p">]</span>  <span class="c1"># fmt: skip</span>
-</span><span data-line="272">    <span class="n">claims</span> <span class="o">=</span> <span class="n">claims_in</span><span class="p">(</span><span class="n">comments</span><span class="p">,</span> <span class="n">author</span><span class="o">=</span><span class="n">me</span><span class="p">)</span>
-</span><span data-line="273">    <span class="n">updated</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updatedAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="274">    <span class="n">changed</span> <span class="o">=</span> <span class="n">_when</span><span class="p">(</span><span class="n">updated</span><span class="p">)</span>
-</span><span data-line="275">    <span class="n">age</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">changed</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">86400</span> <span class="k">if</span> <span class="n">changed</span> <span class="k">else</span> <span class="mf">0.0</span>
-</span><span data-line="276">    <span class="n">live</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">claims</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">live</span><span class="p">(</span><span class="n">now</span><span class="p">)]</span>
-</span><span data-line="277">    <span class="k">if</span> <span class="n">live</span><span class="p">:</span>
-</span><span data-line="278">        <span class="n">state</span> <span class="o">=</span> <span class="s2">"claimed"</span>
-</span><span data-line="279">    <span class="k">elif</span> <span class="n">age</span> <span class="o">&gt;=</span> <span class="n">stale_days</span><span class="p">:</span>
-</span><span data-line="280">        <span class="n">state</span> <span class="o">=</span> <span class="s2">"stale"</span>
-</span><span data-line="281">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="282">        <span class="n">state</span> <span class="o">=</span> <span class="s2">"unexplained"</span>
-</span><span data-line="283">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="284">        <span class="s2">"ref"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'repository'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'nameWithOwner'</span><span class="p">)</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
-</span><span data-line="285">        <span class="s2">"title"</span><span class="p">:</span> <span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="286">        <span class="s2">"url"</span><span class="p">:</span> <span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="287">        <span class="s2">"updated"</span><span class="p">:</span> <span class="n">updated</span><span class="p">,</span>
-</span><span data-line="288">        <span class="s2">"age_days"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">age</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
-</span><span data-line="289">        <span class="s2">"state"</span><span class="p">:</span> <span class="n">state</span><span class="p">,</span>
-</span><span data-line="290">        <span class="s2">"holders"</span><span class="p">:</span> <span class="p">[</span>
-</span><span data-line="291">            <span class="p">{</span><span class="s2">"session"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">session</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"claimed"</span><span class="p">,</span> <span class="s2">"until"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">until</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">at</span><span class="p">}</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">live</span>
-</span><span data-line="292">        <span class="p">],</span>
-</span><span data-line="293">    <span class="p">}</span>  <span class="c1"># fmt: skip</span>
+</span><span data-line="194">    <span class="k">return</span> <span class="n">gh</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">args</span><span class="p">),</span> <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">)</span>
+</span><span data-line="195">
+</span><span data-line="196">
+</span><span data-line="197"><span class="k">def</span><span class="w"> </span><span class="nf">in_flight</span><span class="p">(</span>
+</span><span data-line="198">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="199">    <span class="n">owners</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="200">    <span class="n">stale_days</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_STALE_DAYS</span><span class="p">,</span>
+</span><span data-line="201">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="202">    <span class="n">run_gh</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="203">    <span class="n">login</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="204"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="205"><span class="w">    </span><span class="sd">"""The open issues whose native status is ``In progress``, across ``owners``, each with</span>
+</span><span data-line="206"><span class="sd">    who holds it, and the stale ones named. Reads only.</span>
+</span><span data-line="207">
+</span><span data-line="208"><span class="sd">    One GraphQL search per owner returns the issues and their newest comments together,</span>
+</span><span data-line="209"><span class="sd">    so an issue in flight costs no second read. A claim is a comment by the authenticated</span>
+</span><span data-line="210"><span class="sd">    login whose last line is the marker. Each row is ``{ref, title, url, updated, age_days,</span>
+</span><span data-line="211"><span class="sd">    holders: [{session, why, until}], state}``, where ``state`` is ``claimed`` (a live</span>
+</span><span data-line="212"><span class="sd">    claim), ``unexplained`` (the status says someone has it and no claim says who, and the</span>
+</span><span data-line="213"><span class="sd">    issue changed lately) or ``stale`` (no live claim and no activity for ``stale_days``).</span>
+</span><span data-line="214">
+</span><span data-line="215"><span class="sd">    Returns ``{listed, owners, rows, counts, errors}``; ``listed`` is ``False`` when no</span>
+</span><span data-line="216"><span class="sd">    owner could be read at all, so "nothing in flight" is never read off a failure.</span>
+</span><span data-line="217"><span class="sd">    """</span>
+</span><span data-line="218">    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops.obligations</span><span class="w"> </span><span class="kn">import</span> <span class="n">GhUnavailable</span><span class="p">,</span> <span class="n">configured_owners</span>
+</span><span data-line="219">
+</span><span data-line="220">    <span class="n">run</span> <span class="o">=</span> <span class="n">run_gh</span> <span class="ow">or</span> <span class="n">_gh</span>
+</span><span data-line="221">    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="222">    <span class="n">errors</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="223">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="224">        <span class="n">owners</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">owners</span><span class="p">)</span> <span class="k">if</span> <span class="n">owners</span> <span class="k">else</span> <span class="n">configured_owners</span><span class="p">()</span>
+</span><span data-line="225">        <span class="n">me</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="226">            <span class="n">login</span>
+</span><span data-line="227">            <span class="k">if</span> <span class="n">login</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+</span><span data-line="228">            <span class="k">else</span> <span class="n">run</span><span class="p">([</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">,</span> <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".login"</span><span class="p">],</span> <span class="n">timeout</span><span class="o">=</span><span class="n">DFLT_TIMEOUT</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="229">        <span class="p">)</span>
+</span><span data-line="230">    <span class="k">except</span> <span class="n">GhUnavailable</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="231">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="232">            <span class="s2">"listed"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="233">            <span class="s2">"owners"</span><span class="p">:</span> <span class="p">[],</span>
+</span><span data-line="234">            <span class="s2">"rows"</span><span class="p">:</span> <span class="p">[],</span>
+</span><span data-line="235">            <span class="s2">"counts"</span><span class="p">:</span> <span class="p">{},</span>
+</span><span data-line="236">            <span class="s2">"errors"</span><span class="p">:</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)],</span>
+</span><span data-line="237">        <span class="p">}</span>
+</span><span data-line="238">    <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="239">    <span class="n">listed</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="240">    <span class="k">for</span> <span class="n">owner</span> <span class="ow">in</span> <span class="n">owners</span><span class="p">:</span>
+</span><span data-line="241">        <span class="n">q</span> <span class="o">=</span> <span class="sa">f</span><span class="s1">'user:</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s1"> is:issue is:open status:"</span><span class="si">{</span><span class="n">IN_PROGRESS</span><span class="si">}</span><span class="s1">"'</span>
+</span><span data-line="242">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="243">            <span class="n">out</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
+</span><span data-line="244">                <span class="p">[</span><span class="s2">"api"</span><span class="p">,</span> <span class="s2">"graphql"</span><span class="p">,</span> <span class="s2">"--paginate"</span><span class="p">,</span> <span class="s2">"-f"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"query=</span><span class="si">{</span><span class="n">_QUERY</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"-F"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"q=</span><span class="si">{</span><span class="n">q</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="245">                 <span class="s2">"--jq"</span><span class="p">,</span> <span class="s2">".data.search.nodes[]"</span><span class="p">],</span>
+</span><span data-line="246">                <span class="n">timeout</span><span class="o">=</span><span class="n">DFLT_TIMEOUT</span><span class="p">,</span>
+</span><span data-line="247">            <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+</span><span data-line="248">        <span class="k">except</span> <span class="n">GhUnavailable</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="249">            <span class="n">errors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="250">            <span class="k">continue</span>
+</span><span data-line="251">        <span class="n">listed</span> <span class="o">=</span> <span class="kc">True</span>
+</span><span data-line="252">        <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">record_lines</span><span class="p">(</span><span class="n">out</span><span class="p">):</span>
+</span><span data-line="253">            <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="254">                <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="255">                    <span class="n">_row</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">line</span><span class="p">),</span> <span class="n">me</span><span class="o">=</span><span class="n">me</span><span class="p">,</span> <span class="n">stale_days</span><span class="o">=</span><span class="n">stale_days</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span><span class="p">)</span>
+</span><span data-line="256">                <span class="p">)</span>
+</span><span data-line="257">    <span class="n">rows</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span><span class="n">r</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"claimed"</span><span class="p">,</span> <span class="o">-</span><span class="n">r</span><span class="p">[</span><span class="s2">"age_days"</span><span class="p">]))</span>
+</span><span data-line="258">    <span class="n">counts</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"in_flight"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">rows</span><span class="p">)}</span>
+</span><span data-line="259">    <span class="k">for</span> <span class="n">state</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"claimed"</span><span class="p">,</span> <span class="s2">"unexplained"</span><span class="p">,</span> <span class="s2">"stale"</span><span class="p">):</span>
+</span><span data-line="260">        <span class="n">counts</span><span class="p">[</span><span class="n">state</span><span class="p">]</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="n">state</span><span class="p">)</span>
+</span><span data-line="261">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="262">        <span class="s2">"listed"</span><span class="p">:</span> <span class="n">listed</span><span class="p">,</span> <span class="s2">"owners"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">owners</span><span class="p">),</span> <span class="s2">"rows"</span><span class="p">:</span> <span class="n">rows</span><span class="p">,</span> <span class="s2">"counts"</span><span class="p">:</span> <span class="n">counts</span><span class="p">,</span> <span class="s2">"errors"</span><span class="p">:</span> <span class="n">errors</span><span class="p">,</span>
+</span><span data-line="263">    <span class="p">}</span>  <span class="c1"># fmt: skip</span>
+</span><span data-line="264">
+</span><span data-line="265">
+</span><span data-line="266"><span class="k">def</span><span class="w"> </span><span class="nf">_row</span><span class="p">(</span>
+</span><span data-line="267">    <span class="n">node</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">me</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">stale_days</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span>
+</span><span data-line="268"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+</span><span data-line="269">    <span class="n">comments</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="270">        <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"databaseId"</span><span class="p">),</span> <span class="s2">"html_url"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">),</span> <span class="s2">"body"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"body"</span><span class="p">),</span>
+</span><span data-line="271">         <span class="s2">"user"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"login"</span><span class="p">:</span> <span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"author"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"login"</span><span class="p">)}}</span>
+</span><span data-line="272">        <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="p">((</span><span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"comments"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"nodes"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">())</span>
+</span><span data-line="273">    <span class="p">]</span>  <span class="c1"># fmt: skip</span>
+</span><span data-line="274">    <span class="n">claims</span> <span class="o">=</span> <span class="n">claims_in</span><span class="p">(</span><span class="n">comments</span><span class="p">,</span> <span class="n">author</span><span class="o">=</span><span class="n">me</span><span class="p">)</span>
+</span><span data-line="275">    <span class="n">updated</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"updatedAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="276">    <span class="n">changed</span> <span class="o">=</span> <span class="n">_when</span><span class="p">(</span><span class="n">updated</span><span class="p">)</span>
+</span><span data-line="277">    <span class="n">age</span> <span class="o">=</span> <span class="p">(</span><span class="n">now</span> <span class="o">-</span> <span class="n">changed</span><span class="p">)</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span> <span class="o">/</span> <span class="mi">86400</span> <span class="k">if</span> <span class="n">changed</span> <span class="k">else</span> <span class="mf">0.0</span>
+</span><span data-line="278">    <span class="n">live</span> <span class="o">=</span> <span class="p">[</span><span class="n">c</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">claims</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">live</span><span class="p">(</span><span class="n">now</span><span class="p">)]</span>
+</span><span data-line="279">    <span class="k">if</span> <span class="n">live</span><span class="p">:</span>
+</span><span data-line="280">        <span class="n">state</span> <span class="o">=</span> <span class="s2">"claimed"</span>
+</span><span data-line="281">    <span class="k">elif</span> <span class="n">age</span> <span class="o">&gt;=</span> <span class="n">stale_days</span><span class="p">:</span>
+</span><span data-line="282">        <span class="n">state</span> <span class="o">=</span> <span class="s2">"stale"</span>
+</span><span data-line="283">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="284">        <span class="n">state</span> <span class="o">=</span> <span class="s2">"unexplained"</span>
+</span><span data-line="285">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="286">        <span class="s2">"ref"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="p">(</span><span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'repository'</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'nameWithOwner'</span><span class="p">)</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'number'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="287">        <span class="s2">"title"</span><span class="p">:</span> <span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="288">        <span class="s2">"url"</span><span class="p">:</span> <span class="n">node</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="289">        <span class="s2">"updated"</span><span class="p">:</span> <span class="n">updated</span><span class="p">,</span>
+</span><span data-line="290">        <span class="s2">"age_days"</span><span class="p">:</span> <span class="nb">round</span><span class="p">(</span><span class="n">age</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+</span><span data-line="291">        <span class="s2">"state"</span><span class="p">:</span> <span class="n">state</span><span class="p">,</span>
+</span><span data-line="292">        <span class="s2">"holders"</span><span class="p">:</span> <span class="p">[</span>
+</span><span data-line="293">            <span class="p">{</span><span class="s2">"session"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">session</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"claimed"</span><span class="p">,</span> <span class="s2">"until"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">until</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">at</span><span class="p">}</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">live</span>
+</span><span data-line="294">        <span class="p">],</span>
+</span><span data-line="295">    <span class="p">}</span>  <span class="c1"># fmt: skip</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -553,7 +555,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=5d4056b7"></script>
+      <script src="../../_static/documentation_options.js?v=f938d2ae"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
