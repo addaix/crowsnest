@@ -319,13 +319,33 @@ def _mode_args(mode: str) -> list[str]:
     return [_MODE_FLAG, mode]
 
 
+#: The options of ``claude`` that always take the next argument, a ``--`` too (``claude
+#: --help``, those it shows with ``<...>``).
+_TAKES_A_VALUE = frozenset(
+    "--add-dir --agent --agents --allowed-tools --allowedTools --append-system-prompt"
+    " --append-system-prompt-file --autocompact --betas --debug-file --disallowed-tools"
+    " --disallowedTools --effort --environment --fallback-model --file --input-format"
+    " --json-schema --max-budget-usd --mcp-config --model --name -n --output-format"
+    " --permission-mode --permission-prompt-tool --permission-prompts --plugin-dir"
+    " --plugin-url --remote-control-session-name-prefix --session-id --setting-sources"
+    " --settings --system-prompt --system-prompt-file --system-prompt-snapshot"
+    " --tools".split()
+)
+
+
 def _options(argv: Sequence[str]) -> Sequence[str]:
-    """The part of a command line that holds its options: what stands before ``--``.
+    """The part of a command line that holds its options: what stands before the ``--``
+    that ends them, which is not one that an option takes as its value.
 
     >>> _options(['claude', '--model', 'opus', '--', 'compare --model a and b'])
     ['claude', '--model', 'opus']
+    >>> _options(['claude', '-n', '--', '--model', 'opus'])
+    ['claude', '-n', '--', '--model', 'opus']
     """
-    return argv[: argv.index("--")] if "--" in argv else argv
+    for i, arg in enumerate(argv):
+        if arg == "--" and not (i and argv[i - 1] in _TAKES_A_VALUE):
+            return argv[:i]
+    return argv
 
 
 def _mode_in(argv: Sequence[str]) -> str:
@@ -350,7 +370,8 @@ _CTL_KERN, _KERN_ARGMAX, _KERN_PROCARGS2 = 1, 8, 49
 def _args_in(raw: bytes) -> list[str] | None:
     """The arguments in what ``KERN_PROCARGS2`` answers: how many there are, the path that
     was run, NULs, then each argument and each variable of the environment, NUL-ended.
-    The environment is never returned; ``None`` for an answer that is cut short.
+    ``None`` for an answer that is cut short. A process whose own name (its first
+    argument) is empty reads one argument off, since NULs pad the path too.
 
     >>> _args_in((2).to_bytes(4, sys.byteorder) + b'/bin/x\\0\\0\\0x\\0a b\\0KEY=1\\0')
     ['x', 'a b']
@@ -366,10 +387,25 @@ def _args_in(raw: bytes) -> list[str] | None:
 
 def _darwin_argv(pid: int) -> list[str] | None:
     """The arguments of process ``pid`` as macOS keeps them, each whole; ``None`` for a
-    process this user may not read."""
+    process this user may not read, and where they cannot be asked for at all."""
+    if not 0 < pid < 1 << 31:
+        return None  # it would wrap round to another process's number
+    try:
+        return _asked_of_sysctl(pid)
+    except Exception:  # noqa: BLE001 -- no `ctypes` here, say: `ps` is asked instead
+        return None
+
+
+def _asked_of_sysctl(pid: int) -> list[str] | None:
     import ctypes
 
     libc = ctypes.CDLL(None)
+    sizes = ctypes.POINTER(ctypes.c_size_t)
+    libc.sysctl.argtypes = [
+        ctypes.POINTER(ctypes.c_int), ctypes.c_uint, ctypes.c_void_p, sizes,
+        ctypes.c_void_p, ctypes.c_size_t,
+    ]  # fmt: skip
+    libc.sysctl.restype = ctypes.c_int
 
     def ask(*name: int, into) -> int | None:
         size = ctypes.c_size_t(ctypes.sizeof(into))
@@ -547,14 +583,31 @@ def session_model(
             return argv[i + 1], "flag"
         if arg.startswith(_MODEL_FLAG + "="):
             return arg.split("=", 1)[1], "flag"
+    configured = _settings_model(home)
+    return (configured, "settings") if configured else ("", "")
+
+
+def _settings_model(home: str | Path | None) -> str:
+    """The ``model`` in the account's ``settings.json``; ``""`` for none."""
     settings = claude_home(home) / "settings.json"
     try:
         configured = json.loads(settings.read_text()).get("model", "")
     except (OSError, ValueError, AttributeError):
-        configured = ""
-    if isinstance(configured, str) and configured:
-        return configured, "settings"
-    return "", ""
+        return ""
+    return configured if isinstance(configured, str) else ""
+
+
+def _in_its_variant(model: str, configured: str) -> str:
+    """``model``, as a reply names it, with the ``[1m]`` that no reply holds when the
+    account's own ``configured`` model is that variant of it.
+
+    >>> _in_its_variant('claude-opus-5-5', 'opus[1m]')
+    'claude-opus-5-5[1m]'
+    >>> _in_its_variant('claude-haiku-5-5', 'opus[1m]')
+    'claude-haiku-5-5'
+    """
+    plain = configured.removesuffix("[1m]")
+    return f"{model}[1m]" if plain != configured and plain and plain in model else model
 
 
 def pick_permission_mode(
@@ -654,6 +707,11 @@ def _when(stamp) -> datetime | None:
     return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
 
 
+def _dict(value) -> dict:
+    """``value`` when it is a dict, else an empty one: a record may hold anything."""
+    return value if isinstance(value, dict) else {}
+
+
 def _is_1m(params: dict) -> bool:
     """A request made on the 1M-context variant: its model id is the plain one, the beta says so.
 
@@ -684,7 +742,8 @@ def original_record(
     newest of the main thread (``querySource`` ``repl_main_thread``) wins, since a side
     request (a title, an SDK call) may use another model; with none, the newest of any
     kind. A transcript with no request at all falls back to the newest assistant message's
-    ``message.model`` (no effort is recorded there).
+    ``message.model`` (no effort is recorded there, nor the 1M-context variant: it is
+    kept when the account's ``settings.json`` names that variant of the model).
 
     A resume that recorded no model (``lineage.jsonl``'s ``spawn`` line has none: every
     revive before the model was recorded) made the session run on the resumer's default,
@@ -714,7 +773,7 @@ def original_record(
             continue
         try:
             rec = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if not isinstance(rec, dict):
             continue
@@ -722,14 +781,14 @@ def original_record(
             requests.append(
                 (
                     _when(rec.get("timestamp")),
-                    rec.get("params") or {},
+                    _dict(rec.get("params")),
                     rec.get("querySource") == "repl_main_thread",
                 )
             )
             continue
         if rec.get("type") != "assistant" or rec.get("isSidechain"):
             continue
-        m = (rec.get("message") or {}).get("model")
+        m = _dict(rec.get("message")).get("model")
         if isinstance(m, str) and m and not m.startswith("<"):
             replies.append((_when(rec.get("timestamp")), m))
     ran = requests or replies
@@ -749,12 +808,15 @@ def original_record(
         )  # a resume's first request can precede its line
         ran = [r for r in ran if r[0] is not None and r[0] < cut]
     if not requests:
-        return {"model": ran[-1][1], "effort": "", "source": "assistant"} if ran else none
+        if not ran:
+            return none
+        model = _in_its_variant(ran[-1][1], _settings_model(home))
+        return {"model": model, "effort": "", "source": "assistant"}
     requests = ran
     main = [r for r in requests if r[2]]
     for _, params, _main in reversed(main or requests):
         model = params.get("model")
-        effort = (params.get("output_config") or {}).get("effort")
+        effort = _dict(params.get("output_config")).get("effort")
         if isinstance(model, str) and model and _is_1m(params) and "[1m]" not in model:
             model += "[1m]"  # the request's model id drops the variant; its beta keeps it
         return {

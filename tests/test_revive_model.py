@@ -482,3 +482,33 @@ def test_a_reply_after_a_resume_that_recorded_no_model_does_not_count(tmp_path):
     ledger.write_text(json.dumps(line) + "\n")
     r = original_record("s1", cwd=CWD, home=tmp_path, lineage_path=ledger)
     assert (r["model"], r["source"]) == ("claude-opus-5-5", "assistant")
+
+
+@pytest.mark.parametrize(
+    "configured, kept",
+    [
+        ("opus[1m]", "claude-opus-5-5[1m]"),
+        ("claude-opus-5-5[1m]", "claude-opus-5-5[1m]"),
+        ("opus", "claude-opus-5-5"),
+        ("sonnet[1m]", "claude-opus-5-5"),
+    ],
+)
+def test_a_reply_keeps_the_variant_its_account_is_set_to(tmp_path, configured, kept):
+    _transcript(tmp_path, "s1", _reply("claude-opus-5-5"))
+    (tmp_path / "settings.json").write_text(json.dumps({"model": configured}))
+    assert original_record("s1", cwd=CWD, home=tmp_path)["model"] == kept
+
+
+def test_a_record_of_another_shape_is_passed_over(tmp_path):
+    odd = [
+        {"parentUuid": "p", "message": "hi", "type": "assistant"},
+        {"type": "assistant", "message": ["hi"]},
+        {"type": "assistant", "message": {"model": 5}},
+    ]
+    path = _transcript(tmp_path, "s1", _reply("claude-opus-5-5"), *odd)
+    deep = "[" * 100_000 + "]" * 100_000
+    with path.open("a") as f:
+        f.write('{"type": "user", "of": "assistant", "deep": ' + deep + "}\n")
+    assert original_record("s1", cwd=CWD, home=tmp_path)["model"] == "claude-opus-5-5"
+    _transcript(tmp_path, "s2", {"type": "api-request", "params": "none"})
+    assert original_record("s2", cwd=CWD, home=tmp_path)["model"] == ""

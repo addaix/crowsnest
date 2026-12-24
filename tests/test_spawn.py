@@ -1152,10 +1152,37 @@ def test_the_options_of_a_session_end_before_its_prompt(tmp_path):
     assert read == ("", "")
 
 
+@pytest.mark.parametrize("option", ["-n", "--name", "--append-system-prompt"])
+def test_an_option_may_take_two_dashes_as_its_value(tmp_path, option):
+    from crowsnest.spawn import session_model, spawner_permission_mode
+
+    argv = ["claude", option, "--", "--permission-mode", "plan", "--model", "opus"]
+    read = {"argv_of": lambda pid: [*argv, "--", "--model haiku"]}
+    assert spawner_permission_mode({"CLAUDE_PID": "7"}, **read) == "plan"
+    assert session_model(7, home=tmp_path, **read) == ("opus", "flag")
+
+
+@pytest.mark.parametrize("pid", [-1, 0, 2**32 + 1, 2**64 + 1])
+def test_a_number_no_process_has_is_not_asked_of_the_kernel(monkeypatch, pid):
+    monkeypatch.setattr(spawn_module, "_asked_of_sysctl", lambda pid: ["claude"])
+    assert spawn_module._darwin_argv(pid) is None
+    assert spawn_module._darwin_argv(77) == ["claude"]
+
+
+def test_where_the_kernel_cannot_be_asked_ps_answers(monkeypatch):
+    def broken(pid):
+        raise ModuleNotFoundError("ctypes")
+
+    said = SimpleNamespace(stdout="claude --model opus\n")
+    monkeypatch.setattr(spawn_module, "_asked_of_sysctl", broken)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: said)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    # a number too large for any `/proc` to hold
+    assert spawn_module._process_argv(2**30) == ["claude", "--model", "opus"]
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="no /proc and no sysctl on Windows")
 def test_each_argument_of_a_process_is_read_whole():
-    import subprocess
-
     from crowsnest.spawn import _process_argv, spawner_permission_mode
 
     prompt = "explain  --dangerously-skip-permissions\nand --permission-mode plan"
