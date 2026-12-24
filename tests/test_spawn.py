@@ -1134,6 +1134,42 @@ def test_spawner_permission_mode_reads_this_process_for_real():
     assert spawner_permission_mode({"CLAUDE_PID": str(os.getpid())}) == ""
 
 
+def test_the_options_of_a_session_end_before_its_prompt(tmp_path):
+    """Read as ``ps`` gives a line, every word an argument: the prompt's are not options."""
+    from crowsnest.spawn import session_model, spawner_permission_mode
+
+    def mode(line):
+        return spawner_permission_mode(
+            {"CLAUDE_PID": "7"}, argv_of=lambda pid: line.split()
+        )
+
+    asked = "say what --dangerously-skip-permissions and --permission-mode plan do"
+    assert mode(f"claude -n x -- {asked}") == ""
+    assert mode(f"claude --permission-mode acceptEdits -n x -- {asked}") == "acceptEdits"
+    assert mode("claude --dangerously-skip-permissions -- hi") == "bypassPermissions"
+    line = "claude -n x -- compare --model opus and --model=haiku"
+    read = session_model(7, home=tmp_path, argv_of=lambda pid: line.split())
+    assert read == ("", "")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no /proc and no sysctl on Windows")
+def test_each_argument_of_a_process_is_read_whole():
+    import subprocess
+
+    from crowsnest.spawn import _process_argv, spawner_permission_mode
+
+    prompt = "explain  --dangerously-skip-permissions\nand --permission-mode plan"
+    code = "import sys; print('up', flush=True); sys.stdin.read()"
+    argv = [sys.executable, "-c", code, "--add-dir", "/a b/ç", prompt]
+    with subprocess.Popen(
+        argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    ) as child:
+        assert child.stdout.readline() == "up\n"
+        assert _process_argv(child.pid)[1:] == argv[1:]
+        assert spawner_permission_mode({"CLAUDE_PID": str(child.pid)}) == ""
+        child.stdin.close()
+
+
 def test_pick_permission_mode_order(tmp_path):
     from crowsnest.spawn import pick_permission_mode
 

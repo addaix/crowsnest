@@ -319,8 +319,18 @@ def _mode_args(mode: str) -> list[str]:
     return [_MODE_FLAG, mode]
 
 
+def _options(argv: Sequence[str]) -> Sequence[str]:
+    """The part of a command line that holds its options: what stands before ``--``.
+
+    >>> _options(['claude', '--model', 'opus', '--', 'compare --model a and b'])
+    ['claude', '--model', 'opus']
+    """
+    return argv[: argv.index("--")] if "--" in argv else argv
+
+
 def _mode_in(argv: Sequence[str]) -> str:
     """The permission mode a ``claude`` command line asks for (``''``: none stated)."""
+    argv = _options(argv)
     mode = ""
     for i, arg in enumerate(argv):
         if arg == _BYPASS_FLAG:
@@ -332,12 +342,57 @@ def _mode_in(argv: Sequence[str]) -> str:
     return mode
 
 
-def _process_argv(pid: int) -> list[str] | None:
-    """The command line of process ``pid``, exactly, or ``None`` when it cannot be read.
+#: ``sysctl``'s name for a process's arguments, from ``<sys/sysctl.h>``: ``CTL_KERN``,
+#: ``KERN_PROCARGS2``; and for the most bytes they may take, ``KERN_ARGMAX``.
+_CTL_KERN, _KERN_ARGMAX, _KERN_PROCARGS2 = 1, 8, 49
 
-    ``/proc`` keeps each argument whole. ``ps`` (macOS) only gives the line joined with
-    spaces, so an argument with a space in it -- the prompt -- splits; only flag tokens
-    are looked for in it, and a prompt spelling a flag is the one way to fool it.
+
+def _args_in(raw: bytes) -> list[str] | None:
+    """The arguments in what ``KERN_PROCARGS2`` answers: how many there are, the path that
+    was run, NULs, then each argument and each variable of the environment, NUL-ended.
+    The environment is never returned; ``None`` for an answer that is cut short.
+
+    >>> _args_in((2).to_bytes(4, sys.byteorder) + b'/bin/x\\0\\0\\0x\\0a b\\0KEY=1\\0')
+    ['x', 'a b']
+    >>> _args_in(b'') is None
+    True
+    """
+    count = int.from_bytes(raw[:4], sys.byteorder)
+    args = raw[4:].partition(b"\0")[2].lstrip(b"\0").split(b"\0", count)
+    if not 0 < count < len(args):
+        return None
+    return [a.decode(errors="replace") for a in args[:count]]
+
+
+def _darwin_argv(pid: int) -> list[str] | None:
+    """The arguments of process ``pid`` as macOS keeps them, each whole; ``None`` for a
+    process this user may not read."""
+    import ctypes
+
+    libc = ctypes.CDLL(None)
+
+    def ask(*name: int, into) -> int | None:
+        size = ctypes.c_size_t(ctypes.sizeof(into))
+        mib = (ctypes.c_int * len(name))(*name)
+        failed = libc.sysctl(
+            mib, len(name), ctypes.byref(into), ctypes.byref(size), None, 0
+        )
+        return None if failed else size.value
+
+    most = ctypes.c_int()
+    if ask(_CTL_KERN, _KERN_ARGMAX, into=most) is None or most.value <= 0:
+        return None
+    raw = ctypes.create_string_buffer(most.value)
+    size = ask(_CTL_KERN, _KERN_PROCARGS2, pid, into=raw)
+    return None if size is None else _args_in(raw.raw[:size])
+
+
+def _process_argv(pid: int) -> list[str] | None:
+    """The command line of process ``pid``, or ``None`` when it cannot be read.
+
+    ``/proc`` (Linux) and ``sysctl`` (macOS, :func:`_darwin_argv`) keep each argument
+    whole. ``ps``, asked when neither answers, gives the line joined with spaces, so an
+    argument with a space in it splits: read flags up to ``--`` only (:func:`_options`).
     """
     proc = Path(f"/proc/{pid}/cmdline")
     try:
@@ -346,6 +401,8 @@ def _process_argv(pid: int) -> list[str] | None:
         raw = None
     if raw:
         return [a.decode(errors="replace") for a in raw.split(b"\0") if a]
+    if sys.platform == "darwin" and (argv := _darwin_argv(pid)):
+        return argv
     try:
         out = subprocess.run(
             ["ps", "-ww", "-o", "args=", "-p", str(pid)],
@@ -484,7 +541,7 @@ def session_model(
     >>> session_model(7, home='/no/such/home', argv_of=lambda pid: ['claude', '--model', 'opus'])
     ('opus', 'flag')
     """
-    argv = (argv_of or _process_argv)(pid) or []
+    argv = _options((argv_of or _process_argv)(pid) or [])
     for i, arg in enumerate(argv):
         if arg == _MODEL_FLAG and i + 1 < len(argv):
             return argv[i + 1], "flag"
@@ -650,17 +707,18 @@ def original_record(
     except OSError:
         return none
     requests = []
-    assistant = ""
+    replies = []
     for line in lines:
-        head = line[:40]
-        is_request = b'"api-request"' in head
-        if not is_request and b'"assistant"' not in head:
+        # The key order is Claude Code's to choose: ``type`` may stand after the message.
+        if b'"api-request"' not in line and b'"assistant"' not in line:
             continue
         try:
             rec = json.loads(line)
         except ValueError:
             continue
-        if is_request:
+        if not isinstance(rec, dict):
+            continue
+        if rec.get("type") == "api-request":
             requests.append(
                 (
                     _when(rec.get("timestamp")),
@@ -669,14 +727,15 @@ def original_record(
                 )
             )
             continue
+        if rec.get("type") != "assistant" or rec.get("isSidechain"):
+            continue
         m = (rec.get("message") or {}).get("model")
         if isinstance(m, str) and m and not m.startswith("<"):
-            assistant = m
-    if not requests:
-        if assistant:
-            return {"model": assistant, "effort": "", "source": "assistant"}
+            replies.append((_when(rec.get("timestamp")), m))
+    ran = requests or replies
+    if not ran:
         return none
-    first = next((r[0] for r in requests if r[0] is not None), None)
+    first = next((r[0] for r in ran if r[0] is not None), None)
     from crowsnest.lineage import unrecorded_since
 
     marks = [
@@ -688,7 +747,10 @@ def original_record(
         cut = (
             max(marks) - _START_SLACK / 5
         )  # a resume's first request can precede its line
-        requests = [r for r in requests if r[0] is not None and r[0] < cut]
+        ran = [r for r in ran if r[0] is not None and r[0] < cut]
+    if not requests:
+        return {"model": ran[-1][1], "effort": "", "source": "assistant"} if ran else none
+    requests = ran
     main = [r for r in requests if r[2]]
     for _, params, _main in reversed(main or requests):
         model = params.get("model")

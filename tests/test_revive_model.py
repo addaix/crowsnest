@@ -439,3 +439,46 @@ def test_the_default_relative_window_still_floors_a_close(tmp_path):
     from crowsnest.tools import _epoch_of
 
     assert _epoch_of("3d") > 1.7e9 and _epoch_of(None) == 0.0
+
+
+def _reply(model, at="", **extra):
+    """An assistant record as Claude Code writes it: ``type`` after the whole message."""
+    message = {"model": model, "content": [{"type": "text", "text": "x" * 80}]}
+    return {
+        "parentUuid": "p1",
+        "message": message,
+        "type": "assistant",
+        "timestamp": at,
+        **extra,
+    }
+
+
+def test_a_reply_is_found_wherever_its_type_stands_in_the_line(tmp_path):
+    _transcript(tmp_path, "s1", _reply("claude-opus-5-5"), {"type": "user"})
+    r = original_record("s1", cwd=CWD, home=tmp_path)
+    assert r == {"model": "claude-opus-5-5", "effort": "", "source": "assistant"}
+
+
+def test_only_a_reply_of_the_main_thread_names_the_model(tmp_path):
+    _transcript(
+        tmp_path,
+        "s1",
+        _reply("claude-opus-5-5"),
+        _reply("claude-haiku-5-5", isSidechain=True),
+        _reply("<synthetic>"),
+        {"type": "user", "message": {"model": "not-a-reply", "role": "assistant"}},
+    )
+    assert original_record("s1", cwd=CWD, home=tmp_path)["model"] == "claude-opus-5-5"
+
+
+def test_a_reply_after_a_resume_that_recorded_no_model_does_not_count(tmp_path):
+    rows = [
+        _reply("claude-opus-5-5", at="2026-01-01T09:00:00Z"),
+        _reply("claude-haiku-5-5", at="2026-01-03T09:00:00Z"),
+    ]
+    _transcript(tmp_path, "s1", *rows)
+    ledger = tmp_path / "lineage.jsonl"
+    line = {"event": "spawn", "session_id": "s1", "at": "2026-01-03T08:59:00Z"}
+    ledger.write_text(json.dumps(line) + "\n")
+    r = original_record("s1", cwd=CWD, home=tmp_path, lineage_path=ledger)
+    assert (r["model"], r["source"]) == ("claude-opus-5-5", "assistant")
