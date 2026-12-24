@@ -284,7 +284,9 @@ Closes nothing. A session that is resting, idle for `idle_hours` (default
 * **for review** when its ledger says nothing (`unclassified`) or its all-clear is
   stale. Its last words come with it, for a person to read and decide: triage never
   guesses, so a quiet ledger is never taken for a finished one;
-* **kept** when its ledger says anything else (it needs the person, or is working).
+* **kept** when its ledger says anything else (it needs the person, or is working),
+  or its last message asks the person something (listed under `asking`, to be
+  answered, and never proposed for closing).
 
 **Archivable** (#303) are the sessions that said they can be archived
 (`crowsnest archivable`, [`crowsnest.claims`](crowsnest.claims.html.md#module-crowsnest.claims)) and that `claimed_checks`

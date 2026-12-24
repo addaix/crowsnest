@@ -100,6 +100,7 @@ whose own store is already a seam) is the reader this exists to make room for.
 | [`from_ledger`](#crowsnest.triage.from_ledger)(row, ledger, \*[, owner])            | What the session wrote down for a person to read.                                                                                                                  |
 | [`from_registry`](#crowsnest.triage.from_registry)(row, ledger)                       | What the registry says *right now*, which outranks anything written earlier.                                                                                       |
 | [`latest_section`](#crowsnest.triage.latest_section)(text)                             | The last section of a ledger's free part -- the most recent thing it appended.                                                                                     |
+| [`ledger_asks`](#crowsnest.triage.ledger_asks)(ledger, \*[, owner])                 | What a ledger, read whole, still asks of its person, as one line; `''` when it asks nothing.                                                                       |
 | [`without_code`](#crowsnest.triage.without_code)(text)                               | `text` with fenced code blocks blanked, lengths preserved.                                                                                                         |
 
 ### Classes
@@ -317,6 +318,22 @@ short ledger and harmless for a long one that never structured itself.
 ```pycon
 >>> latest_section('## Mon\n\nall landed\n\n## Wed\n\nblocked on the key').strip()
 '## Wed\n\nblocked on the key'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.triage.ledger_asks(ledger, `*`, owner='')
+
+What a ledger, read whole, still asks of its person, as one line; `''` when it
+asks nothing. What `crowsnest archivable` answers as `asks`, and what then keeps
+the session from being closed.
+
+```pycon
+>>> ledger_asks({'fields': {'state': 'done', 'open_questions': 'squash or rebase?'}})
+'squash or rebase?'
+>>> ledger_asks({'fields': {'state': 'done', 'open_questions': 'none'}})
+''
 ```
 
 * **Return type:**

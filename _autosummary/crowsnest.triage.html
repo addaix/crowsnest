@@ -202,6 +202,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.triage.from_ledger"><code class="docutils literal notranslate"><span class="pre">from_ledger()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.triage.from_registry"><code class="docutils literal notranslate"><span class="pre">from_registry()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.triage.latest_section"><code class="docutils literal notranslate"><span class="pre">latest_section()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.triage.ledger_asks"><code class="docutils literal notranslate"><span class="pre">ledger_asks()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.triage.without_code"><code class="docutils literal notranslate"><span class="pre">without_code()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
@@ -378,7 +379,10 @@ whose own store is already a seam) is the reader this exists to make room for.</
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.triage.latest_section" title="crowsnest.triage.latest_section"><code class="xref py py-obj docutils literal notranslate"><span class="pre">latest_section</span></code></a>(text)</p></td>
 <td><p>The last section of a ledger's free part -- the most recent thing it appended.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.triage.without_code" title="crowsnest.triage.without_code"><code class="xref py py-obj docutils literal notranslate"><span class="pre">without_code</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.triage.ledger_asks" title="crowsnest.triage.ledger_asks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ledger_asks</span></code></a>(ledger, *[, owner])</p></td>
+<td><p>What a ledger, read whole, still asks of its person, as one line; <code class="docutils literal notranslate"><span class="pre">''</span></code> when it asks nothing.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.triage.without_code" title="crowsnest.triage.without_code"><code class="xref py py-obj docutils literal notranslate"><span class="pre">without_code</span></code></a>(text)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">text</span></code> with fenced code blocks blanked, lengths preserved.</p></td>
 </tr>
 </tbody>
@@ -637,6 +641,25 @@ short ledger and harmless for a long one that never structured itself.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.triage.ledger_asks">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.triage.</span></span><span class="sig-name descname"><span class="pre">ledger_asks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ledger</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">owner</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/triage.html#ledger_asks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.triage.ledger_asks" title="Link to this definition">#</a></dt>
+<dd><p>What a ledger, read whole, still asks of its person, as one line; <code class="docutils literal notranslate"><span class="pre">''</span></code> when it
+asks nothing. What <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">archivable</span></code> answers as <code class="docutils literal notranslate"><span class="pre">asks</span></code>, and what then keeps
+the session from being closed.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">ledger_asks</span><span class="p">({</span><span class="s1">'fields'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'state'</span><span class="p">:</span> <span class="s1">'done'</span><span class="p">,</span> <span class="s1">'open_questions'</span><span class="p">:</span> <span class="s1">'squash or rebase?'</span><span class="p">}})</span>
+</span><span data-line="2"><span class="go">'squash or rebase?'</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">ledger_asks</span><span class="p">({</span><span class="s1">'fields'</span><span class="p">:</span> <span class="p">{</span><span class="s1">'state'</span><span class="p">:</span> <span class="s1">'done'</span><span class="p">,</span> <span class="s1">'open_questions'</span><span class="p">:</span> <span class="s1">'none'</span><span class="p">}})</span>
+</span><span data-line="4"><span class="go">''</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.triage.without_code">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.triage.</span></span><span class="sig-name descname"><span class="pre">without_code</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/triage.html#without_code"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.triage.without_code" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">text</span></code> with fenced code blocks blanked, lengths preserved.</p>
@@ -694,7 +717,7 @@ short ledger and harmless for a long one that never structured itself.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=f938d2ae"></script>
+      <script src="../_static/documentation_options.js?v=cec058c4"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
