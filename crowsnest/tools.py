@@ -4283,7 +4283,8 @@ def rewatch(
 
     A ``watch --once`` can start and end between two ticks. One that ran since the last nudge
     or decline (``last_ran``, by default :func:`crowsnest.watch.last_ran`) allows one more
-    nudge, but the gap goes on growing and the owner is still told, as no tick saw it run:
+    nudge until the owner's time has come, and the owner is told all the same, as no tick
+    saw it run; the gap goes on growing:
     a watch killed after each nudge gives a few messages and one push. ``state_path`` holds
     the record per name, in
     ``data_dir()/rewatch.json`` by default (#177); ``{name}`` in ``text`` is the name.
