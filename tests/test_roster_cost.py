@@ -393,6 +393,80 @@ def test_a_shared_answer_rests_on_a_stamp_from_before_it(tmp_path, monkeypatch):
     assert "feat" in guard.check_nothing_unlanded(b, after)
 
 
+def test_a_change_during_a_run_never_leaves_a_pass_behind(tmp_path, monkeypatch):
+    """The reason is gone at the look where it was, and back before the look everywhere,
+    which is handed the same `git status`: what that says holds for this run alone."""
+    mine, theirs = _clone(tmp_path, "mine"), _clone(tmp_path, "theirs")
+    wip, aside = mine / "wip.py", tmp_path / "aside"
+    wip.write_text("x")
+    calls = (_edit(wip), _call(f"ls {theirs}", 1))
+    s = _session(1, _transcript(tmp_path / "t", "s", mine, *calls), mine)
+    store: dict = {}
+    assert guard.check_nothing_unlanded(s, _ctx(tmp_path, derived=store))
+    wip.rename(aside)
+    real = guard._nothing_unlanded
+
+    def noted(*a, **k):
+        got = real(*a, **k)
+        if aside.exists():
+            aside.rename(wip)
+        return got
+
+    monkeypatch.setattr(guard, "_nothing_unlanded", noted)
+    ctx = _ctx(tmp_path, derived=store)
+    ctx.now += 2 * guard.UNLANDED_REUSE_S + 1
+    guard.check_nothing_unlanded(s, ctx)
+    after = _ctx(tmp_path, derived=store)
+    after.now = ctx.now + 60
+    assert "wip.py" in guard.check_nothing_unlanded(s, after)
+
+
+def test_a_sessions_pass_never_rests_on_what_anothers_look_read(tmp_path):
+    work = _clone(tmp_path, "work")
+    (work / "a.py").write_text("x")
+    a, b = (
+        _session(n, _transcript(tmp_path / "t", f, work, _edit(work / f"{f}.py")), work)
+        for n, f in ((1, "a"), (2, "b"))
+    )
+    store: dict = {}
+    assert guard.check_nothing_unlanded(a, _ctx(tmp_path, derived=store))
+    ctx = _ctx(tmp_path, derived=store)
+    ctx.now += 2 * guard.UNLANDED_REUSE_S + 1
+    assert guard.check_nothing_unlanded(a, ctx)
+    (work / "b.py").write_text("x")
+    guard.check_nothing_unlanded(b, ctx)
+    after = _ctx(tmp_path, derived=store)
+    after.now = ctx.now + 60
+    assert "b.py" in guard.check_nothing_unlanded(b, after)
+
+
+def test_a_root_that_could_not_be_stamped_has_no_stamp_all_run(tmp_path, monkeypatch):
+    work, memo = _clone(tmp_path, "work"), {}
+    checkouts = guard._checkouts([str(work)])
+    with monkeypatch.context() as m:
+        m.setattr(guard, "_git", lambda *a, **k: 1 / 0)
+        assert guard._tree_stamp(checkouts, memo=memo) is None
+    assert guard._tree_stamp(checkouts, memo=memo) is None
+    assert guard._tree_stamp(checkouts, memo={})
+
+
+def test_a_reason_that_landed_is_not_said_again(tmp_path):
+    aa, bb = _clone(tmp_path, "aa"), _clone(tmp_path, "bb")
+    (aa / "wip.py").write_text("x")
+    (bb / "note.py").write_text("x")
+    calls = (_edit(aa / "wip.py"), _edit(bb / "note.py"))
+    s = _session(1, _transcript(tmp_path / "t", "s", aa, *calls), aa)
+    store: dict = {}
+    assert "note.py" in guard.check_nothing_unlanded(s, _ctx(tmp_path, derived=store))
+    _commit(bb, "note.py")
+    _git("push", "-q", cwd=bb)
+    ctx = _ctx(tmp_path, derived=store)
+    ctx.now += 2 * guard.UNLANDED_REUSE_S + 1
+    fresh = guard.check_nothing_unlanded(s, _ctx(tmp_path))
+    assert "note.py" not in fresh
+    assert guard.check_nothing_unlanded(s, ctx) == fresh
+
+
 def test_finished_reuses_what_the_last_run_read_and_close_never_does(
     tmp_path, spread, readings, monkeypatch
 ):
@@ -439,13 +513,30 @@ def test_a_command_line_is_read_once_however_many_files_are_asked_about(
 
     monkeypatch.setattr(ownwork, "writes", noted)
     root = os.path.realpath(tmp_path)
+    (tmp_path / "src").mkdir()
+    for n in range(40):  # each there, and changed long after the commands ran
+        (tmp_path / "src" / f"f{n}.py").write_text("")
     for n in range(40):
-        assert work.wrote(f"{root}/src/f{n}.py", root=root) == (n < 30) or n >= 30
+        assert work.wrote(f"{root}/src/f{n}.py", root=root) == (n < 30)
         work.named_by_a_write(f"{root}/src/f{n}.py", root=root)
     assert max(asked.values()) <= 2  # once for each of the two questions
 
 
 # The same answers ------------------------------------------------------------------------
+
+
+def _one_by_one(path, paths):
+    """What `_Paths.holds` answers, asked of each path in turn."""
+    if any(ownwork._under(p, path) for p in paths):
+        return True
+    path = path.rstrip(os.sep) or os.sep
+    folded, depth = ownwork._folded(path), path.count(os.sep) + 1
+    alike = {
+        os.sep.join(p.split(os.sep)[:depth])
+        for p in paths
+        if ownwork._under(ownwork._folded(p), folded)
+    }
+    return bool(alike) and ownwork._spells(path, alike)
 
 
 def test_many_paths_answer_as_each_of_them_would():
@@ -458,8 +549,8 @@ def test_many_paths_answer_as_each_of_them_would():
         for root in (some(), some() + os.sep, os.sep, *paths):
             each = any(ownwork._under(p, root) for p in paths)
             assert index.any_under(root) == each, (paths, root)
-        path = some()
-        assert index.holds(path) == ownwork._holds_one_of(path, paths), (paths, path)
+        for path in (some(), some() + os.sep):
+            assert index.holds(path) == _one_by_one(path, paths), (paths, path)
 
 
 @pytest.mark.skipif(os.name == "nt", reason="posix links")

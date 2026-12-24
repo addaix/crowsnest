@@ -896,6 +896,7 @@ class _Paths:
 
     def other_spelling(self, path: str) -> bool:
         """... under another spelling of it than ``path`` (:func:`_spells`)."""
+        path = path.rstrip(os.sep) or os.sep
         return _spells(path, self.by_fold.get(_folded(path), ()))
 
 
@@ -2460,14 +2461,7 @@ def _spells(path: str, others: Iterable[str]) -> bool:
 def _holds_one_of(path: str, named: Iterable[str]) -> bool:
     """Is one of ``named`` the file ``path``, or in the folder ``path``, under any
     spelling the disk takes for it (#743)?"""
-    named = list(named)
-    if any(_under(p, path) for p in named):
-        return True
-    folded, depth = _folded(path), path.count(os.sep) + 1
-    alike = {
-        os.sep.join(p.split(os.sep)[:depth]) for p in named if _under(_folded(p), folded)
-    }
-    return bool(alike) and _spells(path, alike)
+    return _Paths(frozenset(named)).holds(path)
 
 
 @functools.lru_cache(maxsize=65536)

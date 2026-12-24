@@ -1517,18 +1517,20 @@ def _tree_stamp(
 ) -> str | None:
     """A digest of every root's ``git status`` (untracked files listed one by one): what
     the git metadata does not show, an edit in the working tree. Each root is asked once
-    per run (``memo``). ``None`` on a failure."""
+    per run (``memo``), before the first reading of it, since that one is shared too: a
+    root that could not be asked then has no stamp for the rest of the run. ``None`` when
+    any has none."""
     out = []
-    try:
-        for root in sorted(r for roots in checkouts.values() for r in roots):
-            key = ("tree stamp", root)
-            if key not in memo:
+    for root in sorted(r for roots in checkouts.values() for r in roots):
+        key = ("tree stamp", root)
+        if key not in memo:
+            stamp = None
+            with contextlib.suppress(Exception):  # no stamp, no reuse
                 said = _git(["status", "--porcelain=v1", "-z", "-uall"], cwd=root)
-                memo.setdefault(key, _digest(said))
-            out.append([root, memo[key]])
-        return _digest(out)
-    except Exception:  # noqa: BLE001 -- no stamp, no reuse
-        return None
+                stamp = _digest(said)
+            memo.setdefault(key, stamp)
+        out.append([root, memo[key]])
+    return None if any(stamp is None for _, stamp in out) else _digest(out)
 
 
 def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None:
@@ -1558,17 +1560,16 @@ def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None
     touched = _digest(sorted(dirs))
 
     def judged(
-        checkouts: Mapping[str, Collection[str]], *, before: str = ""
+        checkouts: Mapping[str, Collection[str]], *, partial: bool = False
     ) -> str | None:
-        """The verdict over ``checkouts``, kept in ``store``. ``before`` is what an earlier
-        look said and these are only the checkouts it named: no verdict but a keep holds."""
+        """The verdict over ``checkouts``, kept in ``store``; over only some of them
+        (``partial``), no verdict but a keep holds."""
         stamps = _git_stamps(checkouts, memo=ctx.memo)
-        tree = None if before else _tree_stamp(checkouts, memo=ctx.memo)
+        tree = _tree_stamp(checkouts, memo=ctx.memo)
         why, rests_on = _nothing_unlanded(session, ctx, transcript, checkouts)
-        if before and why and before.startswith(why):
-            why = before  # the same reasons: it still says how many more there were
         stamps = {common: stamps[common] for common in rests_on}
-        if None not in (files, *stamps.values()) and (why or tree is not None):
+        kept = why or (tree is not None and not partial)
+        if kept and None not in (files, *stamps.values()):
             with contextlib.suppress(Exception):  # a cache never fails its reader
                 store[key] = {
                     "files": files,
@@ -1581,7 +1582,7 @@ def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None
                 }
         return why
 
-    before, named = "", {}
+    named: dict[str, set[str]] = {}
     with contextlib.suppress(KeyError, TypeError, ValueError, OSError):
         kept = store[key]
         why, rests_on = kept["why"], kept["checkouts"]
@@ -1593,12 +1594,12 @@ def check_nothing_unlanded(session: LiveSession, ctx: ReapContext) -> str | None
             ):
                 return why
             if why and rests_on:
-                before, named = str(why), {c: set(r) for c, r in rests_on.items()}
+                named = {c: set(r) for c, r in rests_on.items()}
     # What kept it most often keeps it still: look there first, and everywhere only when
     # there is nothing left (#808).
     if named:
         with contextlib.suppress(Exception):  # one of them is gone, say: look everywhere
-            if why := judged(named, before=before):
+            if why := judged(named, partial=True):
                 return why
     at_stage("finding the checkouts it touched")
     return judged(_checkouts(dirs, memo=ctx.memo))
@@ -3216,14 +3217,18 @@ def archivable(
     """:func:`archive_state` of every session in ``sessions`` that made a claim, by id.
 
     Only claims are verified, so git runs for those few sessions alone, several at a time
-    and each for a bounded time, as :func:`plan` checks them (:func:`_reasons_each`).
+    and each for a bounded time, as :func:`plan` checks them (:func:`_reasons_each`): the
+    longer one of a named session, since a check cut short leaves nothing for the next run.
     """
     claims = _claims(ctx)
     claimed = [s for s in sessions if s.session_id in claims]
     return {
         s.session_id: _archive_verdict(reasons)
         for s, reasons in zip(
-            claimed, _reasons_each(claimed, ctx, checks, workers=MARK_WORKERS)
+            claimed,
+            _reasons_each(
+                claimed, ctx, checks, workers=MARK_WORKERS, timeout=NAMED_TIMEOUT_S
+            ),
         )
     }
 
