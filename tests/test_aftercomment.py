@@ -186,7 +186,8 @@ def test_every_new_comment_is_linked_not_only_the_last():
         w.comment(at=NOW - 600 + n)
     assert len(w.tick()["due"][0]["refs"]) == aftercomment.MAX_LINKS + 2
     ((_, text),) = w.sent
-    assert "issuecomment-100" in text and "and 2 later ones there" in text
+    assert "2 earlier ones there" in text and "issuecomment-101" not in text
+    assert f"issuecomment-{101 + aftercomment.MAX_LINKS}" in text  # the newest is linked
     assert w.tick()["due"] == []
 
 
@@ -279,6 +280,131 @@ def test_one_issue_never_wakes_a_session_without_end():
         got = w.tick()
     assert len(w.sent) == aftercomment.MAX_IN_ALL
     assert "not told again" in got["waiting"][0]["held"]
+    asked = len(w.asked)
+    w.tick()
+    assert len(w.asked) == asked  # and nothing is asked for it any more
+
+
+def test_the_daily_limit_is_a_day_long():
+    w = World()
+    for n in range(aftercomment.MAX_A_DAY + 1):
+        w.now = NOW + 60 * n
+        w.comment(at=w.now - 30)
+        w.tick()
+    w.now = NOW + 86400 - 60
+    assert w.tick()["due"] == [] and len(w.sent) == aftercomment.MAX_A_DAY
+    w.now = NOW + 86400 + 60
+    assert len(w.tick()["due"]) == 1
+
+
+def test_what_can_never_be_told_does_not_have_a_repository_read_from_ever_further_back():
+    w = World()
+    w.busy = "its home does not accept messages"
+    w.comment(at=NOW - 60)
+    w.tick()
+    w.now = NOW + 90 * 86400
+    w.session = dataclasses.replace(w.session, status_since=w.now - 60)
+    assert w.tick()["due"] == []
+    assert w.asked[-1][1] == stamp(w.now - aftercomment.OWED_DAYS * 86400)
+
+
+def _two(w, late_line="B (o/r#1)?"):
+    """A second session, ``late``, that has just asked, and the ledgers of both."""
+    late = _session(202, name="late", status_since=NOW - 60)
+
+    def ledger(name):
+        if name != "late":
+            return w.ledger(name)
+        entry = "- sid-202@main as late · first seen 2026-01-01T00:00Z"
+        return {**w.ledger(name), "open_questions": late_line, "sessions": entry}
+
+    return late, ledger
+
+
+@pytest.mark.parametrize("how", ["not listed", "ledger unreadable"])
+def test_an_answer_owed_is_kept_when_the_first_listing_misses_the_session(how):
+    w = World()
+    late, ledger = _two(w)
+    w.comment(at=NOW - 1800)
+    w.comment(at=NOW - 10, issue="9")  # something newer in the repository
+    w.busy = "busy"
+    w.tick(late, w.session, ledger_of=ledger)
+    w.busy, w.now = "", NOW + 60
+    lists = [[late], [late, w.session]] if how == "not listed" else [[late, w.session]] * 2
+    failing = [how != "not listed"]
+
+    def read(name):
+        if name == "worker" and failing[0]:
+            failing[0] = False
+            raise OSError("half written")
+        return ledger(name)
+
+    aftercomment.tick(
+        lambda: lists.pop(0),
+        tell_them=True,
+        fetch=w.fetch,
+        known=lambda s, i: False,
+        ledger_of=read,
+        repo_of=lambda cwd: "",
+        not_now=lambda s: "",
+        tell=lambda s, text: w.sent.append((s.session_id, text)),
+        store=w.store,
+        now=w.now,
+    )
+    w.now = NOW + 120
+    w.tick(late, w.session, ledger_of=ledger)
+    assert "sid-101" in [sid for sid, _ in w.sent]
+
+
+def test_a_repository_that_fails_keeps_the_time_it_is_asked_from():
+    w = World()
+    w.comment(at=NOW - 60)
+
+    def offline(*_):
+        raise ValueError("offline")
+
+    got = w.tick(fetch=offline)
+    assert got["waiting"][0]["unread"] == "offline"
+    w.now = NOW + 60
+    assert w.tick()["due"][0]["result"] == "told"
+    assert w.asked == [("o/r", stamp(ASKED))]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Not sure which: decide on o/r#1",
+        "No answer yet on o/r#1",
+        "Filed o/r#1 for your decision",
+        "Merged a; approve o/r#1?",
+        "A or B (https://github.com/o/r/issues/1)?",
+    ],
+)
+def test_a_line_that_asks_is_a_wait_however_it_opens(line):
+    w = World(questions=line)
+    w.comment(at=NOW - 60)
+    assert w.tick()["due"]
+
+
+@pytest.mark.parametrize("line", ["none", "closed o/r#1", "- [x] key for o/r#1", "Follow-up: o/r#1"])
+def test_a_line_that_asks_nothing_is_no_wait(line):
+    w = World(questions=line)
+    assert w.tick()["waiting"] == []
+
+
+@pytest.mark.parametrize(
+    ("state", "waits"),
+    [
+        ("awaiting your decision on o/r#1", True),
+        ("idle, waiting on o/r#1", True),
+        ("working on o/r#1", False),
+        ("done, o/r#1 merged", False),
+    ],
+)
+def test_a_state_that_says_it_waits_is_a_wait(state, waits):
+    w = World(questions="none")
+    got = w.tick(ledger_of=lambda name: {**w.ledger(name), "state": state})
+    assert bool(got["waiting"]) is waits
 
 
 def test_an_issue_spelled_another_way_is_the_same_issue():
@@ -342,7 +468,7 @@ def test_without_tell_nothing_is_told_or_remembered():
     assert w.sent == [] and w.store == {}
 
 
-def test_a_repository_is_asked_once_and_one_that_fails_changes_nothing():
+def test_a_repository_is_asked_once_and_one_that_fails_stops_no_other():
     w = World(questions="- A or B (o/r#1)?\n- C (o/r#2)?\n- D (o/x#1)?")
     w.comment(at=NOW - 60, issue="2")
 
@@ -367,7 +493,9 @@ def test_one_session_that_cannot_be_read_stops_nobody_else():
             raise OSError("no")
         return w.ledger(name)
 
-    assert w.tick(other, w.session, ledger_of=ledger)["due"][0]["session"] == "worker"
+    got = w.tick(other, w.session, ledger_of=ledger)
+    assert got["due"][0]["session"] == "worker"
+    assert got["failed"] == {"the ledger of broken": "no"}
 
 
 def test_ids_are_found_in_the_sessions_transcripts(tmp_path):

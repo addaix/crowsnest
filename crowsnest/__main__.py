@@ -3672,8 +3672,9 @@ def after_close(*, tell: bool = False, json: bool = False) -> str:
 def after_comment(*, tell: bool = False, json: bool = False) -> str:
     """Wake the sessions that wait for an answer on an issue somebody commented on (#628).
 
-    Reads what each live session's ledger names under `open questions` (or in a `state`
-    that says it is blocked or waiting), and the comments made there since it asked.
+    Reads what each live session's ledger names where it asks something (`open questions`,
+    or a `state` that says it waits), and the comments made there since it was last looked
+    at, or since it ended its turn.
     Alone it only lists them, and changes nothing. With `--tell`, each idle session is told
     once, in one message with links; a busy one is told by a later run. A comment wakes and
     never authorises: it does not show who wrote it, and the message says so. Claims,
@@ -3689,7 +3690,8 @@ def after_comment(*, tell: bool = False, json: bool = False) -> str:
     ]
     for row in result["waiting"]:
         held = f"  ({row['held']})" if row.get("held") else ""
-        lines.append(f"nothing  {row['session']:<20} {row['url']}{held}")
+        word = "unknown" if row.get("unread") else "nothing"
+        lines.append(f"{word}  {row['session']:<20} {row['url']}{held}")
     for repo, why in result["failed"].items():
         lines.append(f"could not read {repo}: {why}")
     return "\n".join(lines) or "no live session's ledger names an issue it waits on."
