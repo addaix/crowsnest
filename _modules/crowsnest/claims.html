@@ -247,13 +247,13 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="30"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 </span><span data-line="31"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 </span><span data-line="32"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-</span><span data-line="33"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
+</span><span data-line="33"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span>
 </span><span data-line="34"><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
 </span><span data-line="35"><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 </span><span data-line="36">
 </span><span data-line="37"><span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.paths</span><span class="w"> </span><span class="kn">import</span> <span class="n">data_dir</span>
 </span><span data-line="38">
-</span><span data-line="39"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ClaimStore"</span><span class="p">,</span> <span class="s2">"dflt_store"</span><span class="p">,</span> <span class="s2">"record"</span><span class="p">,</span> <span class="s2">"state_for"</span><span class="p">]</span>
+</span><span data-line="39"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ClaimStore"</span><span class="p">,</span> <span class="s2">"dflt_store"</span><span class="p">,</span> <span class="s2">"record"</span><span class="p">,</span> <span class="s2">"recorded_refs"</span><span class="p">,</span> <span class="s2">"state_for"</span><span class="p">]</span>
 </span><span data-line="40">
 </span><span data-line="41"><span class="c1">#: The status word a claim writes into the ledger's ``state`` field.</span>
 </span><span data-line="42"><span class="n">DONE_WORD</span> <span class="o">=</span> <span class="s2">"done"</span>
@@ -317,46 +317,89 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="95">
 </span><span data-line="96">
+</span><span data-line="97"><span class="c1">#: A whole reference to a GitHub issue or pull request: its URL or ``owner/repo#N``.</span>
+</span><span data-line="98"><span class="n">_WHOLE_REF</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="99">    <span class="sa">r</span><span class="s2">"(?:https://github\.com/)?(?P&lt;owner&gt;[A-Za-z0-9-]+)/(?P&lt;repo&gt;[\w.-]+)"</span>
+</span><span data-line="100">    <span class="sa">r</span><span class="s2">"(?:#|/(?:issues|pull)/)(?P&lt;number&gt;[1-9]\d*)"</span>
+</span><span data-line="101"><span class="p">)</span>
+</span><span data-line="102">
+</span><span data-line="103">
+<div class="viewcode-block" id="recorded_refs">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.claims.html#crowsnest.claims.recorded_refs">[docs]</a>
+</span><span data-line="104"><span class="k">def</span><span class="w"> </span><span class="nf">recorded_refs</span><span class="p">(</span><span class="n">refs</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+</span><span data-line="105"><span class="w">    </span><span class="sd">"""The issues and pull requests in ``refs`` as ``owner/repo#N``, each once.</span>
+</span><span data-line="106">
+</span><span data-line="107"><span class="sd">    ``refs`` is one string (commas or spaces between them) or several. Anything that is</span>
+</span><span data-line="108"><span class="sd">    not a whole reference raises ``ValueError``: "the owner will look" records nothing.</span>
+</span><span data-line="109">
+</span><span data-line="110"><span class="sd">    &gt;&gt;&gt; recorded_refs('o/r#3, https://github.com/o/r/pull/4 o/r#3')</span>
+</span><span data-line="111"><span class="sd">    ('o/r#3', 'o/r#4')</span>
+</span><span data-line="112"><span class="sd">    &gt;&gt;&gt; recorded_refs('#3')</span>
+</span><span data-line="113"><span class="sd">    Traceback (most recent call last):</span>
+</span><span data-line="114"><span class="sd">    ...</span>
+</span><span data-line="115"><span class="sd">    ValueError: '#3' is not a whole issue or PR reference (owner/repo#N, or its URL)</span>
+</span><span data-line="116"><span class="sd">    """</span>
+</span><span data-line="117">    <span class="n">given</span> <span class="o">=</span> <span class="p">[</span><span class="n">refs</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">refs</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">refs</span><span class="p">)</span>
+</span><span data-line="118">    <span class="n">found</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="119">    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\s,]+"</span><span class="p">,</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">given</span><span class="p">))</span><span class="o">.</span><span class="n">strip</span><span class="p">()):</span>
+</span><span data-line="120">        <span class="k">if</span> <span class="ow">not</span> <span class="n">item</span><span class="p">:</span>
+</span><span data-line="121">            <span class="k">continue</span>
+</span><span data-line="122">        <span class="n">ref</span> <span class="o">=</span> <span class="n">_WHOLE_REF</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+</span><span data-line="123">        <span class="k">if</span> <span class="ow">not</span> <span class="n">ref</span><span class="p">:</span>
+</span><span data-line="124">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="125">                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">item</span><span class="si">!r}</span><span class="s2"> is not a whole issue or PR reference (owner/repo#N, or its URL)"</span>
+</span><span data-line="126">            <span class="p">)</span>
+</span><span data-line="127">        <span class="n">found</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">ref</span><span class="p">[</span><span class="s1">'owner'</span><span class="p">]</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">ref</span><span class="p">[</span><span class="s1">'repo'</span><span class="p">]</span><span class="si">}</span><span class="s2">#</span><span class="si">{</span><span class="n">ref</span><span class="p">[</span><span class="s1">'number'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="128">    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">found</span><span class="p">)</span></div>
+
+</span><span data-line="129">
+</span><span data-line="130">
 <div class="viewcode-block" id="state_for">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.claims.html#crowsnest.claims.state_for">[docs]</a>
-</span><span data-line="97"><span class="k">def</span><span class="w"> </span><span class="nf">state_for</span><span class="p">(</span><span class="n">evidence</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="98"><span class="w">    </span><span class="sd">"""The ledger ``state`` a claim writes: ``done``, or ``done — &lt;evidence&gt;``.</span>
-</span><span data-line="99">
-</span><span data-line="100"><span class="sd">    &gt;&gt;&gt; state_for(), state_for('  PR #3 merged  ')</span>
-</span><span data-line="101"><span class="sd">    ('done', 'done — PR #3 merged')</span>
-</span><span data-line="102"><span class="sd">    """</span>
-</span><span data-line="103">    <span class="n">evidence</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">evidence</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
-</span><span data-line="104">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">DONE_WORD</span><span class="si">}</span><span class="s2"> — </span><span class="si">{</span><span class="n">evidence</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">evidence</span> <span class="k">else</span> <span class="n">DONE_WORD</span></div>
+</span><span data-line="131"><span class="k">def</span><span class="w"> </span><span class="nf">state_for</span><span class="p">(</span><span class="n">evidence</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="n">recorded</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">""</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="132"><span class="w">    </span><span class="sd">"""The ledger ``state`` a claim writes: ``done``, or ``done — &lt;evidence&gt;``, and the</span>
+</span><span data-line="133"><span class="sd">    issues and PRs that hold what remains (:func:`recorded_refs`), in brackets.</span>
+</span><span data-line="134">
+</span><span data-line="135"><span class="sd">    &gt;&gt;&gt; state_for(), state_for('  PR #3 merged  ')</span>
+</span><span data-line="136"><span class="sd">    ('done', 'done — PR #3 merged')</span>
+</span><span data-line="137"><span class="sd">    &gt;&gt;&gt; state_for('PR #3 merged', 'o/r#4')</span>
+</span><span data-line="138"><span class="sd">    'done — PR #3 merged [recorded: o/r#4]'</span>
+</span><span data-line="139"><span class="sd">    """</span>
+</span><span data-line="140">    <span class="n">evidence</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">evidence</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+</span><span data-line="141">    <span class="n">refs</span> <span class="o">=</span> <span class="n">recorded_refs</span><span class="p">(</span><span class="n">recorded</span><span class="p">)</span>
+</span><span data-line="142">    <span class="n">said</span> <span class="o">=</span> <span class="p">[</span><span class="n">evidence</span><span class="p">]</span> <span class="k">if</span> <span class="n">evidence</span> <span class="k">else</span> <span class="p">[]</span>
+</span><span data-line="143">    <span class="n">said</span> <span class="o">+=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"[recorded: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">refs</span><span class="p">)</span><span class="si">}</span><span class="s2">]"</span><span class="p">]</span> <span class="k">if</span> <span class="n">refs</span> <span class="k">else</span> <span class="p">[]</span>
+</span><span data-line="144">    <span class="k">return</span> <span class="s2">" — "</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="n">DONE_WORD</span><span class="p">,</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">said</span><span class="p">)])</span> <span class="k">if</span> <span class="n">said</span> <span class="k">else</span> <span class="n">DONE_WORD</span></div>
 
-</span><span data-line="105">
-</span><span data-line="106">
-</span><span data-line="107"><span class="k">def</span><span class="w"> </span><span class="nf">_now</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="108">    <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"+00:00"</span><span class="p">,</span> <span class="s2">"Z"</span><span class="p">)</span>
-</span><span data-line="109">
-</span><span data-line="110">
+</span><span data-line="145">
+</span><span data-line="146">
+</span><span data-line="147"><span class="k">def</span><span class="w"> </span><span class="nf">_now</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="148">    <span class="k">return</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"+00:00"</span><span class="p">,</span> <span class="s2">"Z"</span><span class="p">)</span>
+</span><span data-line="149">
+</span><span data-line="150">
 <div class="viewcode-block" id="record">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.claims.html#crowsnest.claims.record">[docs]</a>
-</span><span data-line="111"><span class="k">def</span><span class="w"> </span><span class="nf">record</span><span class="p">(</span>
-</span><span data-line="112">    <span class="n">session</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span data-line="113">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="114">    <span class="n">ledger</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
-</span><span data-line="115">    <span class="n">state</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="116">    <span class="n">at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="117">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="118"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="119"><span class="w">    </span><span class="sd">"""Keep ``session``'s claim (``session_id`` and ``name``) and return it."""</span>
-</span><span data-line="120">    <span class="n">sid</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="121">    <span class="k">if</span> <span class="ow">not</span> <span class="n">sid</span><span class="p">:</span>
-</span><span data-line="122">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a claim needs the session's id"</span><span class="p">)</span>
-</span><span data-line="123">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="124">        <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span>
-</span><span data-line="125">        <span class="s2">"name"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="126">        <span class="s2">"ledger"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">ledger</span><span class="p">),</span>
-</span><span data-line="127">        <span class="s2">"state"</span><span class="p">:</span> <span class="n">state</span><span class="p">,</span>
-</span><span data-line="128">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span> <span class="ow">or</span> <span class="n">_now</span><span class="p">(),</span>
-</span><span data-line="129">    <span class="p">}</span>
-</span><span data-line="130">    <span class="p">(</span><span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span><span class="p">)[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="n">doc</span>
-</span><span data-line="131">    <span class="k">return</span> <span class="n">doc</span></div>
+</span><span data-line="151"><span class="k">def</span><span class="w"> </span><span class="nf">record</span><span class="p">(</span>
+</span><span data-line="152">    <span class="n">session</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="153">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="154">    <span class="n">ledger</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span data-line="155">    <span class="n">state</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="156">    <span class="n">at</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="157">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="158"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="159"><span class="w">    </span><span class="sd">"""Keep ``session``'s claim (``session_id`` and ``name``) and return it."""</span>
+</span><span data-line="160">    <span class="n">sid</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"session_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="161">    <span class="k">if</span> <span class="ow">not</span> <span class="n">sid</span><span class="p">:</span>
+</span><span data-line="162">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a claim needs the session's id"</span><span class="p">)</span>
+</span><span data-line="163">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="164">        <span class="s2">"session_id"</span><span class="p">:</span> <span class="n">sid</span><span class="p">,</span>
+</span><span data-line="165">        <span class="s2">"name"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">session</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="166">        <span class="s2">"ledger"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">ledger</span><span class="p">),</span>
+</span><span data-line="167">        <span class="s2">"state"</span><span class="p">:</span> <span class="n">state</span><span class="p">,</span>
+</span><span data-line="168">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span> <span class="ow">or</span> <span class="n">_now</span><span class="p">(),</span>
+</span><span data-line="169">    <span class="p">}</span>
+</span><span data-line="170">    <span class="p">(</span><span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span><span class="p">)[</span><span class="n">sid</span><span class="p">]</span> <span class="o">=</span> <span class="n">doc</span>
+</span><span data-line="171">    <span class="k">return</span> <span class="n">doc</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -385,7 +428,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=d4b3f52f"></script>
+      <script src="../../_static/documentation_options.js?v=70cb7136"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

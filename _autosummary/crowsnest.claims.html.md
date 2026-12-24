@@ -30,10 +30,11 @@ which runs the closing checks and keeps a session with unlanded work of its own.
 
 ### Functions
 
-| [`dflt_store`](#crowsnest.claims.dflt_store)()                                    | The claims under `data_dir()/claims/`.                             |
-|--------------------------------------------------------------------------------------------------|--------------------------------------------------------------------|
-| [`record`](#crowsnest.claims.record)(session, \*, ledger, state[, at, store]) | Keep `session`'s claim (`session_id` and `name`) and return it.    |
-| [`state_for`](#crowsnest.claims.state_for)([evidence])                           | The ledger `state` a claim writes: `done`, or `done — <evidence>`. |
+| [`dflt_store`](#crowsnest.claims.dflt_store)()                                    | The claims under `data_dir()/claims/`.                                                                                                                                                            |
+|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`record`](#crowsnest.claims.record)(session, \*, ledger, state[, at, store]) | Keep `session`'s claim (`session_id` and `name`) and return it.                                                                                                                                   |
+| [`recorded_refs`](#crowsnest.claims.recorded_refs)([refs])                           | The issues and pull requests in `refs` as `owner/repo#N`, each once.                                                                                                                              |
+| [`state_for`](#crowsnest.claims.state_for)([evidence, recorded])                 | The ledger `state` a claim writes: `done`, or `done — <evidence>`, and the issues and PRs that hold what remains ([`recorded_refs()`](#crowsnest.claims.recorded_refs)), in brackets. |
 
 ### Classes
 
@@ -60,13 +61,35 @@ Keep `session`’s claim (`session_id` and `name`) and return it.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.claims.state_for(evidence='')
+### crowsnest.claims.recorded_refs(refs='')
 
-The ledger `state` a claim writes: `done`, or `done — <evidence>`.
+The issues and pull requests in `refs` as `owner/repo#N`, each once.
+
+`refs` is one string (commas or spaces between them) or several. Anything that is
+not a whole reference raises `ValueError`: “the owner will look” records nothing.
+
+```pycon
+>>> recorded_refs('o/r#3, https://github.com/o/r/pull/4 o/r#3')
+('o/r#3', 'o/r#4')
+>>> recorded_refs('#3')
+Traceback (most recent call last):
+...
+ValueError: '#3' is not a whole issue or PR reference (owner/repo#N, or its URL)
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### crowsnest.claims.state_for(evidence='', recorded='')
+
+The ledger `state` a claim writes: `done`, or `done — <evidence>`, and the
+issues and PRs that hold what remains ([`recorded_refs()`](#crowsnest.claims.recorded_refs)), in brackets.
 
 ```pycon
 >>> state_for(), state_for('  PR #3 merged  ')
 ('done', 'done — PR #3 merged')
+>>> state_for('PR #3 merged', 'o/r#4')
+'done — PR #3 merged [recorded: o/r#4]'
 ```
 
 * **Return type:**

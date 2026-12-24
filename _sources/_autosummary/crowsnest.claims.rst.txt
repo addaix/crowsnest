@@ -10,6 +10,7 @@ crowsnest.claims
    
       dflt_store
       record
+      recorded_refs
       state_for
    
    .. rubric:: Classes
