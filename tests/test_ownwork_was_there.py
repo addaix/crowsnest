@@ -85,7 +85,9 @@ def test_an_old_link_is_judged_as_the_link_not_where_it_leads(
     assert _found(work, repo, since=began)  # a link made since is its own
 
 
-def test_a_tracked_file_changed_before_it_began_is_not_let_go(repo, tmp_path, monkeypatch):  # noqa: F811
+def test_a_tracked_file_changed_before_it_began_is_not_let_go(
+    repo, tmp_path, monkeypatch
+):  # noqa: F811
     monkeypatch.setattr(ownwork, "BEFORE_SLACK_S", 0.0)
     (repo / "a.txt").write_text("changed\n")
     time.sleep(0.05)
