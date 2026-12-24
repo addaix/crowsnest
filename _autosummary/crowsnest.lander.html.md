@@ -170,7 +170,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 
 | [`GateDeferred`](#crowsnest.lander.GateDeferred)(why, waiting_on)   | A gate run the tick will not start: the machine is loaded or its disk full, or the tick's time is spent.                                                   |
 |----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`LanderError`](#crowsnest.lander.LanderError)                     | A forge or git call failed in a way the tick must not paper over.                                                                                          |
+| [`LanderError`](#crowsnest.lander.LanderError)                     | A forge or git call failed in a way the tick must not paper over; `exit_status` and `out` (its stdout) are the program's, when it ran to its end.          |
 | [`Unanswered`](#crowsnest.lander.Unanswered)                      | A forge call that got no answer about what it asked: the network, a timeout, the forge's own trouble (5xx), or this machine's credentials (401, 403, 429). |
 | [`Unreproducible`](#crowsnest.lander.Unreproducible)(change_id, why)  | Landing the tips one squash at a time would not give the validated tree; `change_id` is the change at which it goes wrong.                                 |
 
@@ -434,7 +434,8 @@ through a stop, and a stop must end before the tick does.
 
 Bases: [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
 
-A forge or git call failed in a way the tick must not paper over.
+A forge or git call failed in a way the tick must not paper over;
+`exit_status` and `out` (its stdout) are the program’s, when it ran to its end.
 
 ### crowsnest.lander.MACHINE_FAILURE_HOURS *= 24*
 
@@ -663,7 +664,8 @@ Whether `repo`’s switch is on ([`SWITCH_VARIABLE`](#crowsnest.lander.SWITCH_VA
 The tree after each `(id, head)` lands in turn as one squash commit.
 
 Raises [`Unreproducible`](#crowsnest.lander.Unreproducible) naming the change when one would conflict: then
-the order does not reproduce on the forge, and nothing may land.
+the order does not reproduce on the forge, and nothing may land. A git call that
+fails is a plain [`LanderError`](#crowsnest.lander.LanderError), which blames no change.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
@@ -828,6 +830,10 @@ the repository’s variables cannot. One read of the forge when it has `variable
 
 The tree of merging `theirs` into `ours` (what a squash merge commits), or
 `None` when they conflict. No checkout, no working tree.
+
+Only exit status 1 with a tree printed is git’s word for a conflict (a missing
+object gives 1 too, and no tree). Any other failure, a timeout or a kill, says
+nothing about the changes, and is raised.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)

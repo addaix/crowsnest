@@ -685,7 +685,7 @@ the settings with <code class="xref py py-func docutils literal notranslate"><sp
 <td><p>A gate run the tick will not start: the machine is loaded or its disk full, or the tick's time is spent.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.lander.LanderError" title="crowsnest.lander.LanderError"><code class="xref py py-obj docutils literal notranslate"><span class="pre">LanderError</span></code></a></p></td>
-<td><p>A forge or git call failed in a way the tick must not paper over.</p></td>
+<td><p>A forge or git call failed in a way the tick must not paper over; <code class="docutils literal notranslate"><span class="pre">exit_status</span></code> and <code class="docutils literal notranslate"><span class="pre">out</span></code> (its stdout) are the program's, when it ran to its end.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.lander.Unanswered" title="crowsnest.lander.Unanswered"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Unanswered</span></code></a></p></td>
 <td><p>A forge call that got no answer about what it asked: the network, a timeout, the forge's own trouble (5xx), or this machine's credentials (401, 403, 429).</p></td>
@@ -1082,7 +1082,8 @@ through a stop, and a stop must end before the tick does.</p>
 <dt class="sig sig-object py" id="crowsnest.lander.LanderError">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">LanderError</span></span><a class="reference internal" href="../_modules/crowsnest/lander.html#LanderError"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.LanderError" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">RuntimeError</span></code></a></p>
-<p>A forge or git call failed in a way the tick must not paper over.</p>
+<p>A forge or git call failed in a way the tick must not paper over;
+<code class="docutils literal notranslate"><span class="pre">exit_status</span></code> and <code class="docutils literal notranslate"><span class="pre">out</span></code> (its stdout) are the program’s, when it ran to its end.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -1406,7 +1407,8 @@ call left running at a deadline still outlives its caller).</p>
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">expected_trees</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">checkout</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">base</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">heads</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#expected_trees"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.expected_trees" title="Link to this definition">#</a></dt>
 <dd><p>The tree after each <code class="docutils literal notranslate"><span class="pre">(id,</span> <span class="pre">head)</span></code> lands in turn as one squash commit.</p>
 <p>Raises <a class="reference internal" href="#crowsnest.lander.Unreproducible" title="crowsnest.lander.Unreproducible"><code class="xref py py-class docutils literal notranslate"><span class="pre">Unreproducible</span></code></a> naming the change when one would conflict: then
-the order does not reproduce on the forge, and nothing may land.</p>
+the order does not reproduce on the forge, and nothing may land. A git call that
+fails is a plain <a class="reference internal" href="#crowsnest.lander.LanderError" title="crowsnest.lander.LanderError"><code class="xref py py-class docutils literal notranslate"><span class="pre">LanderError</span></code></a>, which blames no change.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span></p>
@@ -1605,6 +1607,9 @@ the repository’s variables cannot. One read of the forge when it has <code cla
 <span class="sig-prename descclassname"><span class="pre">crowsnest.lander.</span></span><span class="sig-name descname"><span class="pre">merge_tree</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">checkout</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ours</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">theirs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/lander.html#merge_tree"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.lander.merge_tree" title="Link to this definition">#</a></dt>
 <dd><p>The tree of merging <code class="docutils literal notranslate"><span class="pre">theirs</span></code> into <code class="docutils literal notranslate"><span class="pre">ours</span></code> (what a squash merge commits), or
 <code class="docutils literal notranslate"><span class="pre">None</span></code> when they conflict. No checkout, no working tree.</p>
+<p>Only exit status 1 with a tree printed is git’s word for a conflict (a missing
+object gives 1 too, and no tree). Any other failure, a timeout or a kill, says
+nothing about the changes, and is raised.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
@@ -2062,7 +2067,7 @@ child can fail alone and be sent back for it.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=a1314c10"></script>
+      <script src="../_static/documentation_options.js?v=32b14263"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
