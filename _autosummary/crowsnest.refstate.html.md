@@ -9,7 +9,7 @@ the page only reads it. A state older than `stale_after` reads as unknown, and t
 claims nothing it does not know.
 
 The store maps `"owner/repo"` to `{"fetched_at", "items": {number: {"state", "title",
-"closed_at"}}}`; by default one JSON file per repository under `<data dir>/refs/`.
+"closed_at"}}}` (and `"labels"`, for an open issue that has some); by default one JSON file per repository under `<data dir>/refs/`.
 `fetch=` is how a repository’s issues and pull requests are listed, `(owner, repo) ->
 {number: item}`; by default the `gh` CLI, twice per repository (issues, then pull
 requests). [`refresh()`](#crowsnest.refstate.refresh) asks only for repositories whose state is older than
@@ -24,12 +24,12 @@ requests). [`refresh()`](#crowsnest.refstate.refresh) asks only for repositories
 
 ### Functions
 
-| [`dflt_store`](#crowsnest.refstate.dflt_store)([root])                           | One JSON file per repository under `root` (default `<data dir>/refs`).                                                                                                     |
-|-----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`gh_fetch`](#crowsnest.refstate.gh_fetch)(owner, repo)                        | A repository's issues and pull requests by number, from the `gh` CLI.                                                                                                      |
-| [`refresh`](#crowsnest.refstate.refresh)(repos, \*[, store, fetch, now, ...]) | Ask again about the repositories whose state is older than `every`, oldest first, at most `limit` of them.                                                                 |
-| [`repos_of`](#crowsnest.refstate.repos_of)(rows)                               | Every `"owner/repo"` a row's references point into, issues and pull requests only.                                                                                         |
-| [`state_of`](#crowsnest.refstate.state_of)(url, \*[, store, now, stale_after]) | `{"state", "title", "closed_at"}` for an issue or pull request URL, or `None` when it is not one, the store has not seen it, or what it knows is older than `stale_after`. |
+| [`dflt_store`](#crowsnest.refstate.dflt_store)([root])                           | One JSON file per repository under `root` (default `<data dir>/refs`).                                                                                                                                              |
+|-----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`gh_fetch`](#crowsnest.refstate.gh_fetch)(owner, repo)                        | A repository's issues and pull requests by number, from the `gh` CLI.                                                                                                                                               |
+| [`refresh`](#crowsnest.refstate.refresh)(repos, \*[, store, fetch, now, ...]) | Ask again about the repositories whose state is older than `every`, oldest first, at most `limit` of them.                                                                                                          |
+| [`repos_of`](#crowsnest.refstate.repos_of)(rows)                               | Every `"owner/repo"` a row's references point into, issues and pull requests only.                                                                                                                                  |
+| [`state_of`](#crowsnest.refstate.state_of)(url, \*[, store, now, stale_after]) | `{"state", "title", "closed_at"}` for an issue or pull request URL (and `"labels"` when the store has some), or `None` when it is not one, the store has not seen it, or what it knows is older than `stale_after`. |
 
 ### crowsnest.refstate.DFLT_EVERY *= datetime.timedelta(seconds=1800)*
 
@@ -90,8 +90,8 @@ Every `"owner/repo"` a row’s references point into, issues and pull requests o
 
 ### crowsnest.refstate.state_of(url, `*`, store=None, now=None, stale_after=datetime.timedelta(seconds=21600))
 
-`{"state", "title", "closed_at"}` for an issue or pull request URL, or `None` when
-it is not one, the store has not seen it, or what it knows is older than `stale_after`.
+`{"state", "title", "closed_at"}` for an issue or pull request URL (and `"labels"`
+when the store has some), or `None` when it is not one, the store has not seen it, or what it knows is older than `stale_after`.
 
 ```pycon
 >>> store = {'o/r': {'fetched_at': '2026-02-01T12:00:00+00:00',

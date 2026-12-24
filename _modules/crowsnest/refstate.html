@@ -79,6 +79,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cards.html">crowsnest.cards</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.changeset.html">crowsnest.changeset</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.closeout.html">crowsnest.closeout</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cloudevent.html">crowsnest.cloudevent</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.config.html">crowsnest.config</a></li>
 <li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.configget.html">crowsnest.configget</a></li>
@@ -222,7 +223,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="7"><span class="sd">claims nothing it does not know.</span>
 </span><span data-line="8">
 </span><span data-line="9"><span class="sd">The store maps ``"owner/repo"`` to ``{"fetched_at", "items": {number: {"state", "title",</span>
-</span><span data-line="10"><span class="sd">"closed_at"}}}``; by default one JSON file per repository under ``&lt;data dir&gt;/refs/``.</span>
+</span><span data-line="10"><span class="sd">"closed_at"}}}`` (and ``"labels"``, for an open issue that has some); by default one JSON file per repository under ``&lt;data dir&gt;/refs/``.</span>
 </span><span data-line="11"><span class="sd">``fetch=`` is how a repository's issues and pull requests are listed, ``(owner, repo) -&gt;</span>
 </span><span data-line="12"><span class="sd">{number: item}``; by default the ``gh`` CLI, twice per repository (issues, then pull</span>
 </span><span data-line="13"><span class="sd">requests). :func:`refresh` asks only for repositories whose state is older than</span>
@@ -346,7 +347,7 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="128">
 </span><span data-line="129">
 </span><span data-line="130"><span class="k">def</span><span class="w"> </span><span class="nf">_gh_list</span><span class="p">(</span><span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">repo</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="131">    <span class="n">fields</span> <span class="o">=</span> <span class="s2">"number,title,state,closedAt"</span>
+</span><span data-line="131">    <span class="n">fields</span> <span class="o">=</span> <span class="s2">"number,title,state,closedAt"</span> <span class="o">+</span> <span class="p">(</span><span class="s2">",labels"</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"issue"</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
 </span><span data-line="132">    <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span>
 </span><span data-line="133">        <span class="s2">"gh"</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="s2">"list"</span><span class="p">,</span> <span class="s2">"--repo"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"--state"</span><span class="p">,</span> <span class="s2">"all"</span><span class="p">,</span>
 </span><span data-line="134">        <span class="s2">"--limit"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">LIST_LIMIT</span><span class="p">),</span> <span class="s2">"--json"</span><span class="p">,</span> <span class="n">fields</span><span class="p">,</span>
@@ -378,145 +379,149 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="158">                <span class="s2">"title"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
 </span><span data-line="159">                <span class="s2">"closed_at"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"closedAt"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
 </span><span data-line="160">            <span class="p">}</span>
-</span><span data-line="161">    <span class="k">return</span> <span class="n">items</span></div>
+</span><span data-line="161">            <span class="n">labels</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">got</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">()]</span>
+</span><span data-line="162">            <span class="k">if</span> <span class="n">labels</span> <span class="ow">and</span> <span class="n">items</span><span class="p">[</span><span class="n">number</span><span class="p">][</span><span class="s2">"state"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"open"</span><span class="p">:</span>
+</span><span data-line="163">                <span class="n">items</span><span class="p">[</span><span class="n">number</span><span class="p">][</span><span class="s2">"labels"</span><span class="p">]</span> <span class="o">=</span> <span class="n">labels</span>
+</span><span data-line="164">    <span class="k">return</span> <span class="n">items</span></div>
 
-</span><span data-line="162">
-</span><span data-line="163">
-</span><span data-line="164"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="165"><span class="c1"># Refreshing and reading</span>
+</span><span data-line="165">
 </span><span data-line="166">
-</span><span data-line="167">
+</span><span data-line="167"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="168"><span class="c1"># Refreshing and reading</span>
+</span><span data-line="169">
+</span><span data-line="170">
 <div class="viewcode-block" id="repos_of">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.refstate.html#crowsnest.refstate.repos_of">[docs]</a>
-</span><span data-line="168"><span class="k">def</span><span class="w"> </span><span class="nf">repos_of</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="169"><span class="w">    </span><span class="sd">"""Every ``"owner/repo"`` a row's references point into, issues and pull requests only.</span>
-</span><span data-line="170">
-</span><span data-line="171"><span class="sd">    &gt;&gt;&gt; repos_of([{'links': [{'url': 'https://github.com/o/r/issues/3'},</span>
-</span><span data-line="172"><span class="sd">    ...                      {'url': 'https://github.com/o/r/pull/4'},</span>
-</span><span data-line="173"><span class="sd">    ...                      {'url': 'https://github.com/o/s/commit/abc'}]}])</span>
-</span><span data-line="174"><span class="sd">    ['o/r']</span>
-</span><span data-line="175"><span class="sd">    """</span>
-</span><span data-line="176">    <span class="n">found</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-</span><span data-line="177">    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
-</span><span data-line="178">        <span class="k">for</span> <span class="n">link</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"links"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">():</span>
-</span><span data-line="179">            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">link</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
-</span><span data-line="180">                <span class="k">continue</span>
-</span><span data-line="181">            <span class="n">kind</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">github_ref</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">link</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="182">            <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">KINDS</span> <span class="ow">and</span> <span class="n">number</span><span class="p">:</span>
-</span><span data-line="183">                <span class="n">found</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="184">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">)</span></div>
+</span><span data-line="171"><span class="k">def</span><span class="w"> </span><span class="nf">repos_of</span><span class="p">(</span><span class="n">rows</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="172"><span class="w">    </span><span class="sd">"""Every ``"owner/repo"`` a row's references point into, issues and pull requests only.</span>
+</span><span data-line="173">
+</span><span data-line="174"><span class="sd">    &gt;&gt;&gt; repos_of([{'links': [{'url': 'https://github.com/o/r/issues/3'},</span>
+</span><span data-line="175"><span class="sd">    ...                      {'url': 'https://github.com/o/r/pull/4'},</span>
+</span><span data-line="176"><span class="sd">    ...                      {'url': 'https://github.com/o/s/commit/abc'}]}])</span>
+</span><span data-line="177"><span class="sd">    ['o/r']</span>
+</span><span data-line="178"><span class="sd">    """</span>
+</span><span data-line="179">    <span class="n">found</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+</span><span data-line="180">    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="181">        <span class="k">for</span> <span class="n">link</span> <span class="ow">in</span> <span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"links"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">():</span>
+</span><span data-line="182">            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">link</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+</span><span data-line="183">                <span class="k">continue</span>
+</span><span data-line="184">            <span class="n">kind</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">github_ref</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">link</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="185">            <span class="k">if</span> <span class="n">kind</span> <span class="ow">in</span> <span class="n">KINDS</span> <span class="ow">and</span> <span class="n">number</span><span class="p">:</span>
+</span><span data-line="186">                <span class="n">found</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="187">    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">)</span></div>
 
-</span><span data-line="185">
-</span><span data-line="186">
+</span><span data-line="188">
+</span><span data-line="189">
 <div class="viewcode-block" id="refresh">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.refstate.html#crowsnest.refstate.refresh">[docs]</a>
-</span><span data-line="187"><span class="k">def</span><span class="w"> </span><span class="nf">refresh</span><span class="p">(</span>
-</span><span data-line="188">    <span class="n">repos</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
-</span><span data-line="189">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="190">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="191">    <span class="n">fetch</span><span class="p">:</span> <span class="n">Fetch</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="192">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="193">    <span class="n">every</span><span class="p">:</span> <span class="n">timedelta</span> <span class="o">=</span> <span class="n">DFLT_EVERY</span><span class="p">,</span>
-</span><span data-line="194">    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_LIMIT</span><span class="p">,</span>
-</span><span data-line="195">    <span class="n">wait_after_failure</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="196"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="197"><span class="w">    </span><span class="sd">"""Ask again about the repositories whose state is older than ``every``, oldest first,</span>
-</span><span data-line="198"><span class="sd">    at most ``limit`` of them. One that cannot be listed keeps what the store had.</span>
-</span><span data-line="199">
-</span><span data-line="200"><span class="sd">    With ``wait_after_failure`` such a one is asked again only after ``every``</span>
-</span><span data-line="201"><span class="sd">    (``failed_at`` in its document), so in a run repeated every few minutes it never takes</span>
-</span><span data-line="202"><span class="sd">    the others' turns; until then it stays in ``failed`` with the reason it gave.</span>
-</span><span data-line="203">
-</span><span data-line="204"><span class="sd">    Returns ``{"refreshed": [...], "failed": {repo: reason}, "fresh": n}``.</span>
-</span><span data-line="205"><span class="sd">    """</span>
-</span><span data-line="206">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
-</span><span data-line="207">    <span class="n">fetch</span> <span class="o">=</span> <span class="n">gh_fetch</span> <span class="k">if</span> <span class="n">fetch</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">fetch</span>
-</span><span data-line="208">    <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
-</span><span data-line="209">    <span class="n">due</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="210">    <span class="n">failed</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="211">    <span class="n">fresh</span> <span class="o">=</span> <span class="mi">0</span>
-</span><span data-line="212">    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">repos</span><span class="p">)):</span>
-</span><span data-line="213">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="214">            <span class="n">doc</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
-</span><span data-line="215">        <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-</span><span data-line="216">            <span class="n">doc</span> <span class="o">=</span> <span class="p">{}</span>
-</span><span data-line="217">        <span class="n">then</span> <span class="o">=</span> <span class="n">_when</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fetched_at"</span><span class="p">))</span>
-</span><span data-line="218">        <span class="k">if</span> <span class="n">then</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">-</span> <span class="n">then</span> <span class="o">&lt;</span> <span class="n">every</span><span class="p">:</span>
-</span><span data-line="219">            <span class="n">fresh</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="220">            <span class="k">continue</span>
-</span><span data-line="221">        <span class="n">gone</span> <span class="o">=</span> <span class="n">_when</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"failed_at"</span><span class="p">))</span> <span class="k">if</span> <span class="n">wait_after_failure</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="222">        <span class="k">if</span> <span class="n">gone</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">-</span> <span class="n">gone</span> <span class="o">&lt;</span> <span class="n">every</span><span class="p">:</span>
-</span><span data-line="223">            <span class="n">failed</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"failure"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"it could not be listed lately"</span><span class="p">)</span>
-</span><span data-line="224">            <span class="k">continue</span>
-</span><span data-line="225">        <span class="n">last</span> <span class="o">=</span> <span class="nb">max</span><span class="p">((</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span><span class="n">then</span><span class="p">,</span> <span class="n">gone</span><span class="p">)</span> <span class="k">if</span> <span class="n">t</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">),</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-</span><span data-line="226">        <span class="n">due</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">last</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">min</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">),</span> <span class="n">key</span><span class="p">))</span>
-</span><span data-line="227">    <span class="n">refreshed</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="228">    <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">due</span><span class="p">)[:</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">limit</span><span class="p">)]:</span>
-</span><span data-line="229">        <span class="n">owner</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">repo</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
-</span><span data-line="230">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="231">            <span class="n">items</span> <span class="o">=</span> <span class="n">fetch</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">)</span>
-</span><span data-line="232">        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="233">            <span class="n">failed</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
-</span><span data-line="234">            <span class="k">if</span> <span class="n">wait_after_failure</span><span class="p">:</span>
-</span><span data-line="235">                <span class="n">noted</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"failed_at"</span><span class="p">:</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">now</span><span class="p">),</span> <span class="s2">"failure"</span><span class="p">:</span> <span class="n">failed</span><span class="p">[</span><span class="n">key</span><span class="p">]}</span>
-</span><span data-line="236">                <span class="c1"># not a repository name, or a store that cannot be written: not noted</span>
-</span><span data-line="237">                <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>
-</span><span data-line="238">                    <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">{}),</span> <span class="o">**</span><span class="n">noted</span><span class="p">}</span>
-</span><span data-line="239">            <span class="k">continue</span>
-</span><span data-line="240">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="241">            <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"fetched_at"</span><span class="p">:</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">now</span><span class="p">),</span> <span class="s2">"items"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">items</span><span class="p">)}</span>
-</span><span data-line="242">        <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-</span><span data-line="243">            <span class="n">failed</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"not a repository name"</span>
-</span><span data-line="244">            <span class="k">continue</span>
-</span><span data-line="245">        <span class="n">refreshed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-</span><span data-line="246">    <span class="k">return</span> <span class="p">{</span><span class="s2">"refreshed"</span><span class="p">:</span> <span class="n">refreshed</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">:</span> <span class="n">failed</span><span class="p">,</span> <span class="s2">"fresh"</span><span class="p">:</span> <span class="n">fresh</span><span class="p">}</span></div>
+</span><span data-line="190"><span class="k">def</span><span class="w"> </span><span class="nf">refresh</span><span class="p">(</span>
+</span><span data-line="191">    <span class="n">repos</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+</span><span data-line="192">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="193">    <span class="n">store</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="194">    <span class="n">fetch</span><span class="p">:</span> <span class="n">Fetch</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="195">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="196">    <span class="n">every</span><span class="p">:</span> <span class="n">timedelta</span> <span class="o">=</span> <span class="n">DFLT_EVERY</span><span class="p">,</span>
+</span><span data-line="197">    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_LIMIT</span><span class="p">,</span>
+</span><span data-line="198">    <span class="n">wait_after_failure</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="199"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="200"><span class="w">    </span><span class="sd">"""Ask again about the repositories whose state is older than ``every``, oldest first,</span>
+</span><span data-line="201"><span class="sd">    at most ``limit`` of them. One that cannot be listed keeps what the store had.</span>
+</span><span data-line="202">
+</span><span data-line="203"><span class="sd">    With ``wait_after_failure`` such a one is asked again only after ``every``</span>
+</span><span data-line="204"><span class="sd">    (``failed_at`` in its document), so in a run repeated every few minutes it never takes</span>
+</span><span data-line="205"><span class="sd">    the others' turns; until then it stays in ``failed`` with the reason it gave.</span>
+</span><span data-line="206">
+</span><span data-line="207"><span class="sd">    Returns ``{"refreshed": [...], "failed": {repo: reason}, "fresh": n}``.</span>
+</span><span data-line="208"><span class="sd">    """</span>
+</span><span data-line="209">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+</span><span data-line="210">    <span class="n">fetch</span> <span class="o">=</span> <span class="n">gh_fetch</span> <span class="k">if</span> <span class="n">fetch</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">fetch</span>
+</span><span data-line="211">    <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span data-line="212">    <span class="n">due</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">datetime</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="213">    <span class="n">failed</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="214">    <span class="n">fresh</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="215">    <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">repos</span><span class="p">)):</span>
+</span><span data-line="216">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="217">            <span class="n">doc</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+</span><span data-line="218">        <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span data-line="219">            <span class="n">doc</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="220">        <span class="n">then</span> <span class="o">=</span> <span class="n">_when</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fetched_at"</span><span class="p">))</span>
+</span><span data-line="221">        <span class="k">if</span> <span class="n">then</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">-</span> <span class="n">then</span> <span class="o">&lt;</span> <span class="n">every</span><span class="p">:</span>
+</span><span data-line="222">            <span class="n">fresh</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="223">            <span class="k">continue</span>
+</span><span data-line="224">        <span class="n">gone</span> <span class="o">=</span> <span class="n">_when</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"failed_at"</span><span class="p">))</span> <span class="k">if</span> <span class="n">wait_after_failure</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="225">        <span class="k">if</span> <span class="n">gone</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">now</span> <span class="o">-</span> <span class="n">gone</span> <span class="o">&lt;</span> <span class="n">every</span><span class="p">:</span>
+</span><span data-line="226">            <span class="n">failed</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"failure"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"it could not be listed lately"</span><span class="p">)</span>
+</span><span data-line="227">            <span class="k">continue</span>
+</span><span data-line="228">        <span class="n">last</span> <span class="o">=</span> <span class="nb">max</span><span class="p">((</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="p">(</span><span class="n">then</span><span class="p">,</span> <span class="n">gone</span><span class="p">)</span> <span class="k">if</span> <span class="n">t</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">),</span> <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="229">        <span class="n">due</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">last</span> <span class="ow">or</span> <span class="n">datetime</span><span class="o">.</span><span class="n">min</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">),</span> <span class="n">key</span><span class="p">))</span>
+</span><span data-line="230">    <span class="n">refreshed</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="231">    <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">due</span><span class="p">)[:</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">limit</span><span class="p">)]:</span>
+</span><span data-line="232">        <span class="n">owner</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">repo</span> <span class="o">=</span> <span class="n">key</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)</span>
+</span><span data-line="233">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="234">            <span class="n">items</span> <span class="o">=</span> <span class="n">fetch</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">)</span>
+</span><span data-line="235">        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="236">            <span class="n">failed</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+</span><span data-line="237">            <span class="k">if</span> <span class="n">wait_after_failure</span><span class="p">:</span>
+</span><span data-line="238">                <span class="n">noted</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"failed_at"</span><span class="p">:</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">now</span><span class="p">),</span> <span class="s2">"failure"</span><span class="p">:</span> <span class="n">failed</span><span class="p">[</span><span class="n">key</span><span class="p">]}</span>
+</span><span data-line="239">                <span class="c1"># not a repository name, or a store that cannot be written: not noted</span>
+</span><span data-line="240">                <span class="k">with</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">suppress</span><span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">):</span>
+</span><span data-line="241">                    <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">store</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">{}),</span> <span class="o">**</span><span class="n">noted</span><span class="p">}</span>
+</span><span data-line="242">            <span class="k">continue</span>
+</span><span data-line="243">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="244">            <span class="n">store</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"fetched_at"</span><span class="p">:</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">now</span><span class="p">),</span> <span class="s2">"items"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">items</span><span class="p">)}</span>
+</span><span data-line="245">        <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span data-line="246">            <span class="n">failed</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="s2">"not a repository name"</span>
+</span><span data-line="247">            <span class="k">continue</span>
+</span><span data-line="248">        <span class="n">refreshed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+</span><span data-line="249">    <span class="k">return</span> <span class="p">{</span><span class="s2">"refreshed"</span><span class="p">:</span> <span class="n">refreshed</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">:</span> <span class="n">failed</span><span class="p">,</span> <span class="s2">"fresh"</span><span class="p">:</span> <span class="n">fresh</span><span class="p">}</span></div>
 
-</span><span data-line="247">
-</span><span data-line="248">
+</span><span data-line="250">
+</span><span data-line="251">
 <div class="viewcode-block" id="state_of">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.refstate.html#crowsnest.refstate.state_of">[docs]</a>
-</span><span data-line="249"><span class="k">def</span><span class="w"> </span><span class="nf">state_of</span><span class="p">(</span>
-</span><span data-line="250">    <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="251">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="252">    <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="253">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="254">    <span class="n">stale_after</span><span class="p">:</span> <span class="n">timedelta</span> <span class="o">=</span> <span class="n">DFLT_STALE_AFTER</span><span class="p">,</span>
-</span><span data-line="255"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="256"><span class="w">    </span><span class="sd">"""``{"state", "title", "closed_at"}`` for an issue or pull request URL, or ``None`` when</span>
-</span><span data-line="257"><span class="sd">    it is not one, the store has not seen it, or what it knows is older than ``stale_after``.</span>
-</span><span data-line="258">
-</span><span data-line="259"><span class="sd">    &gt;&gt;&gt; store = {'o/r': {'fetched_at': '2026-02-01T12:00:00+00:00',</span>
-</span><span data-line="260"><span class="sd">    ...                  'items': {'3': {'state': 'closed', 'title': 'Fix it', 'closed_at': ''}}}}</span>
-</span><span data-line="261"><span class="sd">    &gt;&gt;&gt; at = datetime(2026, 2, 1, 13, tzinfo=timezone.utc)</span>
-</span><span data-line="262"><span class="sd">    &gt;&gt;&gt; state_of('https://github.com/o/r/issues/3', store=store, now=at)['state']</span>
-</span><span data-line="263"><span class="sd">    'closed'</span>
-</span><span data-line="264"><span class="sd">    &gt;&gt;&gt; state_of('https://github.com/o/r/issues/3', store=store, now=at + timedelta(days=1)) is None</span>
-</span><span data-line="265"><span class="sd">    True</span>
-</span><span data-line="266"><span class="sd">    """</span>
-</span><span data-line="267">    <span class="n">kind</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">github_ref</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
-</span><span data-line="268">    <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">KINDS</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">number</span><span class="p">:</span>
-</span><span data-line="269">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="270">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
-</span><span data-line="271">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="272">        <span class="n">doc</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
-</span><span data-line="273">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
-</span><span data-line="274">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="275">    <span class="n">then</span> <span class="o">=</span> <span class="n">_when</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fetched_at"</span><span class="p">))</span>
-</span><span data-line="276">    <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
-</span><span data-line="277">    <span class="k">if</span> <span class="n">then</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">now</span> <span class="o">-</span> <span class="n">then</span> <span class="o">&gt;</span> <span class="n">stale_after</span><span class="p">:</span>
-</span><span data-line="278">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="279">    <span class="n">item</span> <span class="o">=</span> <span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"items"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">number</span><span class="p">)</span>
-</span><span data-line="280">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span>
-</span><span data-line="281">        <span class="s2">"open"</span><span class="p">,</span>
-</span><span data-line="282">        <span class="s2">"closed"</span><span class="p">,</span>
-</span><span data-line="283">        <span class="s2">"merged"</span><span class="p">,</span>
-</span><span data-line="284">    <span class="p">):</span>
-</span><span data-line="285">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="286">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="287">        <span class="s2">"state"</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="s2">"state"</span><span class="p">],</span>
-</span><span data-line="288">        <span class="s2">"title"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="289">        <span class="s2">"closed_at"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"closed_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
-</span><span data-line="290">    <span class="p">}</span></div>
+</span><span data-line="252"><span class="k">def</span><span class="w"> </span><span class="nf">state_of</span><span class="p">(</span>
+</span><span data-line="253">    <span class="n">url</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="254">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="255">    <span class="n">store</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="256">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="257">    <span class="n">stale_after</span><span class="p">:</span> <span class="n">timedelta</span> <span class="o">=</span> <span class="n">DFLT_STALE_AFTER</span><span class="p">,</span>
+</span><span data-line="258"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="259"><span class="w">    </span><span class="sd">"""``{"state", "title", "closed_at"}`` for an issue or pull request URL (and ``"labels"``</span>
+</span><span data-line="260"><span class="sd">    when the store has some), or ``None`` when it is not one, the store has not seen it, or what it knows is older than ``stale_after``.</span>
+</span><span data-line="261">
+</span><span data-line="262"><span class="sd">    &gt;&gt;&gt; store = {'o/r': {'fetched_at': '2026-02-01T12:00:00+00:00',</span>
+</span><span data-line="263"><span class="sd">    ...                  'items': {'3': {'state': 'closed', 'title': 'Fix it', 'closed_at': ''}}}}</span>
+</span><span data-line="264"><span class="sd">    &gt;&gt;&gt; at = datetime(2026, 2, 1, 13, tzinfo=timezone.utc)</span>
+</span><span data-line="265"><span class="sd">    &gt;&gt;&gt; state_of('https://github.com/o/r/issues/3', store=store, now=at)['state']</span>
+</span><span data-line="266"><span class="sd">    'closed'</span>
+</span><span data-line="267"><span class="sd">    &gt;&gt;&gt; state_of('https://github.com/o/r/issues/3', store=store, now=at + timedelta(days=1)) is None</span>
+</span><span data-line="268"><span class="sd">    True</span>
+</span><span data-line="269"><span class="sd">    """</span>
+</span><span data-line="270">    <span class="n">kind</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">repo</span><span class="p">,</span> <span class="n">number</span> <span class="o">=</span> <span class="n">github_ref</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
+</span><span data-line="271">    <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">KINDS</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">number</span><span class="p">:</span>
+</span><span data-line="272">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="273">    <span class="n">store</span> <span class="o">=</span> <span class="n">dflt_store</span><span class="p">()</span> <span class="k">if</span> <span class="n">store</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">store</span>
+</span><span data-line="274">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="275">        <span class="n">doc</span> <span class="o">=</span> <span class="n">store</span><span class="p">[</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">owner</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">repo</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span>
+</span><span data-line="276">    <span class="k">except</span> <span class="ne">KeyError</span><span class="p">:</span>
+</span><span data-line="277">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="278">    <span class="n">then</span> <span class="o">=</span> <span class="n">_when</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"fetched_at"</span><span class="p">))</span>
+</span><span data-line="279">    <span class="n">now</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span data-line="280">    <span class="k">if</span> <span class="n">then</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">now</span> <span class="o">-</span> <span class="n">then</span> <span class="o">&gt;</span> <span class="n">stale_after</span><span class="p">:</span>
+</span><span data-line="281">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="282">    <span class="n">item</span> <span class="o">=</span> <span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"items"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">number</span><span class="p">)</span>
+</span><span data-line="283">    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span>
+</span><span data-line="284">        <span class="s2">"open"</span><span class="p">,</span>
+</span><span data-line="285">        <span class="s2">"closed"</span><span class="p">,</span>
+</span><span data-line="286">        <span class="s2">"merged"</span><span class="p">,</span>
+</span><span data-line="287">    <span class="p">):</span>
+</span><span data-line="288">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="289">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="290">        <span class="s2">"state"</span><span class="p">:</span> <span class="n">item</span><span class="p">[</span><span class="s2">"state"</span><span class="p">],</span>
+</span><span data-line="291">        <span class="s2">"title"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"title"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="292">        <span class="s2">"closed_at"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"closed_at"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">),</span>
+</span><span data-line="293">        <span class="o">**</span><span class="p">({</span><span class="s2">"labels"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="s2">"labels"</span><span class="p">])}</span> <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"labels"</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}),</span>
+</span><span data-line="294">    <span class="p">}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -545,7 +550,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=1404a172"></script>
+      <script src="../../_static/documentation_options.js?v=23fc2b18"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

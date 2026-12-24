@@ -53,6 +53,7 @@
    cards
    changeset
    claims
+   closeout
    cloudevent
    config
    configget

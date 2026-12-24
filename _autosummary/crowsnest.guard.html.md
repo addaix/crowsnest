@@ -256,7 +256,7 @@ the triage group, for the person to see what they are overriding.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.finished(\*, idle_hours=None, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_prompt_empty>, <function check_nothing_unlanded>), claimed_checks=(<function check_protected>, <function check_resting>, <function check_prompt_empty>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>), words=<function last_words>, workers=8, timeout=120.0, progress=None, peek=None, derived=None)
+### crowsnest.guard.finished(\*, idle_hours=None, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_prompt_empty>, <function check_nothing_unlanded>), claimed_checks=(<function check_protected>, <function check_resting>, <function check_prompt_empty>, <function check_claimed>, <function check_quiet>, <function check_nothing_unlanded>), words=<function last_words>, workers=8, timeout=120.0, progress=None, peek=None, derived=None, closeout=None)
 
 Propose what to close: the sessions that pass every check but the ledger’s, sorted.
 
@@ -270,6 +270,11 @@ seconds is kept, and `progress(done, total)` reports each finished (#228).
 checkouts gave a moment ago, as the roster’s marks do: this proposes, and `close`
 checks each session again, afresh. `None` reads afresh here too, which a caller
 that closes on this answer needs.
+
+`closeout` ([`crowsnest.closeout.looker()`](crowsnest.closeout.html.md#crowsnest.closeout.looker); default none) says what a listed
+session may still have to do. It is asked once the sessions are sorted and its answer
+is only shown, as `closeout` in the session’s `plan` row: no list and no command
+here depends on it.
 
 Closes nothing. A session that is resting, idle for `idle_hours` (default
 `[guard] idle_hours`), not protected and with nothing unlanded is

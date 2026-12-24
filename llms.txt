@@ -23,6 +23,7 @@
 - [crowsnest.cards](_autosummary/crowsnest.cards.html.md): A card per issue in the digest: what to do, the recommendation, the command (#379).
 - [crowsnest.changeset](_autosummary/crowsnest.changeset.html.md): Cross-repository change sets: validate the set together before any of it lands (#314).
 - [crowsnest.claims](_autosummary/crowsnest.claims.html.md): A session’s own “I can be archived” signal, kept by session id (#303).
+- [crowsnest.closeout](_autosummary/crowsnest.closeout.html.md): What a session that looks finished may still have to do: shown, never acted on.
 - [crowsnest.cloudevent](_autosummary/crowsnest.cloudevent.html.md): An event line as a CloudEvent, and back (#180).
 - [crowsnest.config](_autosummary/crowsnest.config.html.md): The homes a roster covers, and the claude a spawn starts – what a config file says.
 - [crowsnest.configget](_autosummary/crowsnest.configget.html.md): Read one value from the config file, from a shell, read-only (#526).
@@ -108,7 +109,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 04:07 UTC from commit 9cafc98 on branch main, for crowsne...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-24 05:47 UTC from commit 8d8ccf5 on branch main, for crowsne...
 
 ## Optional
 

@@ -1,0 +1,17 @@
+crowsnest.closeout
+==================
+
+.. automodule:: crowsnest.closeout
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      cited_issues
+      configured
+      deploy_steps
+      deploys
+      issue_steps
+      looker
+   

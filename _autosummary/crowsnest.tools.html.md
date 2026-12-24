@@ -143,6 +143,9 @@ The home it covers is [`reap()`](#crowsnest.tools.reap)’s (`scope` in the answ
 
 `peek` (#381): the pane reader, as for [`reap()`](#crowsnest.tools.reap).
 
+Each listed session’s `plan` row has `closeout`: what it may still have to do
+([`crowsnest.closeout`](crowsnest.closeout.html.md#module-crowsnest.closeout), `[closeout]`), shown and never decided by.
+
 See [`crowsnest.guard.finished()`](crowsnest.guard.html.md#crowsnest.guard.finished).
 
 * **Return type:**
