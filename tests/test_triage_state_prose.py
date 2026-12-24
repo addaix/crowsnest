@@ -20,10 +20,30 @@ def _verdict(state, free="", **fields):
         "everything done; the deploy needs the user",
         "work is done; the fix is in stash@{0}",
         "all merged\n\nlane B is still running",
+        "lane B pending; lane A all merged",
     ],
 )
 def test_a_state_that_mixes_done_and_unfinished_work_is_not_safe_to_close(state):
     assert _verdict(state) is None
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        "in progress: lane A all merged; lane B still running",
+        "lane B pending; lane A all merged",
+        "all merged\n\nlane B is still running",
+    ],
+)
+def test_an_all_clear_the_state_takes_back_is_not_given_again_by_a_section(state):
+    """The section's date is the file's last write, which would make it look fresh."""
+    assert _verdict(state, "### 2026-01-05 lane A\nnothing outstanding\n") is None
+
+
+def test_a_status_word_with_an_all_clear_keeps_its_verdict_and_reason():
+    """A blank line ends a status word's evidence, as it did."""
+    verdict = _verdict("done: all merged\n\nlane B still running")
+    assert (verdict.group, verdict.reason) == ("safe_to_close", "all merged")
 
 
 @pytest.mark.parametrize(

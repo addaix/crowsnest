@@ -1613,14 +1613,14 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
     # The old rule first, so a verdict it already made keeps its reason, and with it the
     # attention revision (a changed reason would resurface the item). A status token's
     # reason is the whole field: the evidence is the point.
-    prose = _borne_out(state)
-    stated = prose or _stated_status(state)
+    claimed = _is_a_real_all_clear(state)
+    stated = _borne_out(state) or _stated_status(state)
 
     def closed_by_state() -> Verdict:
         said_at, basis = _state_written(ledger)
         return Verdict(
             "safe_to_close",
-            reason=_one_line(stated.group(0) if prose else _paragraph(state)),
+            reason=_one_line(claimed.group(0) if claimed else _paragraph(state)),
             source="ledger:state",
             said_at=said_at,
             said_at_basis=basis,
@@ -1669,6 +1669,10 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
 
     if stated:
         return closed_by_state()
+    if claimed:
+        # The state takes its own all-clear back: a section below does not give it again,
+        # with another date (the file's last write) than the state's.
+        return None
     latest = latest_section(free)
     if not state.strip():
         # A session that wrote its `state:` line below a heading put the field in its
