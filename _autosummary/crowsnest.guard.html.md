@@ -403,7 +403,7 @@ inherited when the lookout’s tree started it, and passed to every pane opened 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.guard.plan(\*, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_prompt_empty>, <function check_nothing_unlanded>), is_alive=None, workers=8, timeout=120.0, git_timeout=20.0, progress=None, peek=None)
+### crowsnest.guard.plan(\*, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_prompt_empty>, <function check_nothing_unlanded>), is_alive=None, workers=8, timeout=120.0, git_timeout=20.0, again_timeout=None, progress=None, peek=None)
 
 Every live session, each `{"session": row, "close": bool, "keep_because": [...]}`.
 
@@ -417,10 +417,15 @@ and one whose checks outlast `timeout` seconds is kept (#228: with ~150 live
 sessions the sequential walk took over twenty minutes); `git_timeout` bounds each
 git command they run. `progress(done, total)` reports each one finished.
 
+`again_timeout` (off by default) checks the ones that outlasted it once more, with
+that many seconds each: on a loaded machine the long sessions run out of time beside
+each other at every run, and were kept for good. One round of the workers, so it adds
+at most that long; the ones past `PLAN_WORKERS` stay kept.
+
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
-### crowsnest.guard.reap(\*, apply=False, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_prompt_empty>, <function check_nothing_unlanded>), closer=None, log_path=None, why='', recent_store=None, peek=None)
+### crowsnest.guard.reap(\*, apply=False, home=None, config=None, settings=None, sessions=None, ctx=None, checks=(<function check_protected>, <function check_resting>, <function check_idle_for>, <function check_ledger_done>, <function check_prompt_empty>, <function check_nothing_unlanded>), closer=None, log_path=None, why='', recent_store=None, peek=None, again_timeout=None)
 
 The plan, and – only with `apply=True` – the closes, at most `max_closes`.
 
@@ -429,6 +434,11 @@ too (#381).
 
 `why` names what started the run (a timer’s `nightly`, mem-guard’s `memory`);
 it is recorded with each close.
+
+`again_timeout` is [`plan()`](#crowsnest.guard.plan)’s: `crowsnest reap` passes
+`NAMED_TIMEOUT_S`, but not in a run that memory running short started
+(nothing closes before the second try is done), and the guard’s tick, which has
+alerts to send, does not.
 
 `closer` is the seam that ends a session (`sigterm_closer()` by default). Every
 close appends `{name, session_id, cwd, resume, result}` to
