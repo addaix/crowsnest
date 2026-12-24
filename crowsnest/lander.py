@@ -2083,17 +2083,28 @@ def _quotable(text: str) -> str:
     'FAILED tests/test_a.py - open …/a.js'
     """
     from crowsnest.egress import drop_cut_words
-    from crowsnest.live import publishable_line
+    from crowsnest.live import publishable_line, squeezed_note
 
-    # first the colours, which may stand in the middle of a word
-    plain = drop_cut_words(_TERMINAL_CODE.sub("", str(text)))
-    return without_folders(publishable_line(plain))
+    # first the colours, which may stand in the middle of a word; and what is cut is
+    # judged before it goes
+    plain = _TERMINAL_CODE.sub("", str(text))
+    return squeezed_note(plain) or without_folders(
+        publishable_line(drop_cut_words(plain))
+    )
 
 
-#: The end of a private key whose beginning a log's tail left out.
-_KEY_ENDS = re.compile(
-    r"\A(?:(?!-{4,5} ?BEGIN ).)*?-{4,5} ?END [^-\n]{0,80}KEY[^-\n]{0,40}-{4,5}", re.DOTALL
-)
+_KEY_ENDS = re.compile(r"-{4,5} ?END [^-\n]{0,80}KEY[^-\n]{0,40}-{4,5}")
+_KEY_BODY = re.compile(r"\s*[A-Za-z0-9+/]{40,}\s*")
+
+
+def _without_key_end(tail: str) -> str:
+    """``tail`` without the end of a private key whose beginning it left out: told by a
+    line of its body right above, not by a line that only names such an end."""
+    end = _KEY_ENDS.search(tail)
+    if not end or re.search(r"-{4,5} ?BEGIN ", tail[: end.start()]):
+        return tail
+    above = tail[: end.start()].splitlines()[-3:]
+    return tail[end.end() :] if any(map(_KEY_BODY.fullmatch, above)) else tail
 
 
 #: What :func:`without_folders` looks at: the URLs, ``git@`` addresses, web routes and
@@ -2164,7 +2175,7 @@ def failure_line(tail: str) -> str:
     from crowsnest.live import cut_short, withhold_lines
 
     # judged while its lines are together: what gives a secret away may stand on another
-    tail = withhold_lines(_KEY_ENDS.sub("", _TERMINAL_CODE.sub("", tail)))
+    tail = withhold_lines(_without_key_end(_TERMINAL_CODE.sub("", tail)))
     lines = [x.strip() for x in tail.splitlines() if x.strip()]
     for line in lines:
         if line.split()[0] in {"FAIL", "FAILED", "×", "✗"}:

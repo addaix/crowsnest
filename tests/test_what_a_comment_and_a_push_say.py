@@ -195,3 +195,25 @@ def test_a_forge_message_that_is_cut_loses_the_cut_word():
         lander._run(["sh"], input=f"echo '{said}' >&2; exit 1")
     shown = lander._quotable(str(failed.value))
     assert "x x" in shown and TOKEN[:9] not in shown
+
+
+def test_a_cut_token_is_judged_before_its_cut_end_goes():
+    first = "gh" + "p_" + "abcdefghijkl"
+    for rest in (f"{TOKEN[4:20]} {TOKEN[4:12]}", TOKEN[4:20]):  # whole, and cut
+        said = f"Error: {first} {rest} a1b2c3d4e5\u2026"
+        assert first not in lander._quotable(said)
+
+
+def test_a_log_that_only_names_a_keys_end_keeps_its_line():
+    end = "-----END " + "PRIVATE KEY-----"
+    tail = f"FAIL test_a reads a key\nexpected {end}\n1 failed"
+    assert lander.failure_line(tail) == "FAIL test_a reads a key"
+
+
+def test_a_log_of_one_long_word_is_read_in_a_moment():
+    import time
+
+    began = time.process_time()
+    lander.failure_line("aB" * 15_000 + "\n")
+    lander.failure_line("aB aB " * 5_000 + "\n")
+    assert time.process_time() - began < 12

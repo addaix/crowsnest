@@ -430,13 +430,14 @@ class _LineJudge:
             return
         texts = _ways_to_read(line, bare, self.marks)
         tails = [(" ".join(text.split()[-_TAIL_WORDS:]), 1) for text in texts]
-        if len(bare.split()) == 1:
-            tails += [
-                (tail + text, lines + 1)
-                for tail, lines in self.tails
-                for text in texts
-                if lines < _LOOK_BACK
-            ][:_MOST_TAILS]
+        # a part of a string (`"ab" +`) is one word too, once its marks are off
+        middles = [text for text in texts if len(text.split()) == 1]
+        tails += [
+            (tail + text, lines + 1)
+            for tail, lines in self.tails
+            for text in middles
+            if lines < _LOOK_BACK
+        ][:_MOST_TAILS]
         self.tails = tails
 
 
@@ -773,7 +774,7 @@ def _squeezed_heading(text: str) -> str:
             named = " ".join(label)
             if named and _is_a_label(named) and (note := _note(f"{named}: {word}")):
                 return note
-            break
+            label.append(word)
     return ""
 
 
@@ -876,10 +877,13 @@ def shown_line(value, *, limit: int | None = None) -> str:
     # without the word the cut fell in, unless that is most of it and no secret
     shown = publishable(cut)
     last = cut.rsplit(None, 1)[-1]
-    if len(shown) > limit // 2 or not ("://" in last or last.rstrip("\u2026").isalpha()):
+    if len(shown) > limit // 2 or not _LONG_NAME.fullmatch(last):
         return shown
     return _html.unescape(_Sanitizer().text(cut))
 
+
+#: A long word that is cut and still shown: a link, letters alone, a branch's name.
+_LONG_NAME = re.compile(r"\S*://\S*|[^\W\d_]+\u2026?|[a-z]+(?:[-_/][a-z]*)*\u2026?")
 
 #: How far past what a line shows of a text the text is judged.
 _READ_ON = 2000

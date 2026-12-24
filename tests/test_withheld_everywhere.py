@@ -657,6 +657,8 @@ def test_a_web_token_longer_than_what_is_read():
         f"## {LABEL[:-1]} - {PASSWORD}",
         f"## The new {LABEL[:-1]} ``` {PASSWORD} ```",
         f"# the token ab12cd ## {LABEL[:-1]} {PASSWORD}",
+        f"## auth0-prod {LABEL[:-1]} {PASSWORD}",
+        f"## issue-1234 the {LABEL[:-1]} {PASSWORD}",
         f"| a | b | |---|---| | 1 | 2 | | who | {LABEL[:-1]} | | - | - | | x | {PASSWORD} |",
         f"who | {LABEL[:-1]} - | - ana | {PASSWORD}",
     ],
@@ -674,3 +676,31 @@ def test_many_cut_words_are_read_in_a_moment(unit):
     publishable_line(text)
     publishable_lines(text, 6000)
     assert time.process_time() - began < 12
+
+
+def test_a_clip_soon_after_a_web_tokens_dot():
+    from crowsnest.egress import drop_cut_words
+
+    rng = random.Random(11)
+    for _ in range(20):
+        token = web_token(rng, 33, 60, 43)
+        a, b, c = token[:30], token[30:60], token[60:]
+        for n in range(1, len(c)):
+            said = drop_cut_words(f"use {a} {b} {c[:n]}\u2026")
+            assert a not in said, n
+
+
+def test_a_key_in_three_strings():
+    key = "sk-" + "ant-" + "a1B2c3D4" * 5
+    size = -(-len(key) // 3)
+    parts = [key[i : i + size] for i in range(0, len(key), size)]
+    text = "Set it so:\n" + "\n".join(f'"{x}" +' for x in parts)
+    for shown in (withhold_lines(text), publishable_lines(text, 500)):
+        assert not any(x in shown for x in parts), shown
+
+
+def test_the_beginning_of_a_long_branch_is_shown():
+    from crowsnest.live import shown_line
+
+    branch = "a-session-that-asks-its-owner-something-is-kept"
+    assert shown_line(branch, limit=20).startswith("a-session-that")
