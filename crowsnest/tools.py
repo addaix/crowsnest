@@ -4280,7 +4280,11 @@ def rewatch(
     after the k-th is ``min_minutes * 2**(k-1)``, capped at ``max_minutes``
     (#629: a lookout that cannot restart its watch was nudged every 30 minutes for days).
     The incident is over when the session's pid changes (a restart), or when the watch lasts:
-    ticks at least ``min_minutes`` apart saw a watcher, with no nudge in between (#833).
+    ticks at least ``min_minutes`` apart saw a watcher, with no nudge in between (#833). A
+    shorter sighting ends a decline or a give-up: the owner's time then runs from it, and
+    the count and the gap go on. Nor is the owner told while a watch was seen less than
+    ``min_minutes`` ago, or was seen and the lookout is busy: a ``watch --once`` that
+    printed ends, and is started again when its lookout has read it.
 
     A watch that ran since the last nudge or decline, but did not last, ends the decline and
     allows one more nudge until the owner's time has come, and the owner is told all the
@@ -4321,7 +4325,17 @@ def rewatch(
                 del state[name]
                 _rewatch_save(path, state)
         elif entry.get("seen") != seen:
-            _rewatch_update(path, name, lambda e: {**e, "seen": seen})
+            again = entry.get("escalated") or entry.get("declined") is not None
+            over = ("declined", "declined_at", "escalated") if again else ()
+            _rewatch_update(
+                path,
+                name,
+                lambda e: {
+                    **{key: value for key, value in e.items() if key not in over},
+                    **({"first": when} if again else {}),
+                    "seen": seen,
+                },
+            )
         return {"action": "watching", "name": name, "pid": target.pid, "watchers": pids}
     ran = "seen" in entry or (
         bool(said) and said < (last_ran or _watch_last_ran)(target) <= when
@@ -4337,9 +4351,15 @@ def rewatch(
     first = _num(entry.get("first"), float) or last
     gap = min(min_minutes * 2 ** max(count - 1, 0), max_minutes) * 60
     waiting = entry.get("last") is not None and when - last < gap
+    taken = target.status not in switchboard.TAKES  # not idle, nor in a background task
+    # it may only have ended to be read, and be started again: nothing to tell the owner yet
+    between = "seen" in entry and (
+        taken or 0 <= when - _num(entry["seen"], float) < min_minutes * 60
+    )
     if count >= max(max_nudges, 1):
         # the last nudge gets its full gap to be answered first
-        if not waiting and when - first >= owner_minutes * 60 or entry.get("escalated"):
+        due = not (waiting or between) and when - first >= owner_minutes * 60
+        if due or entry.get("escalated"):
             if not entry.get("escalated"):
                 push = notify or _rewatch_notifier(config)
                 body = (
@@ -4358,7 +4378,7 @@ def rewatch(
             }
         if not ran:
             return {"action": "waited", "name": name, "pid": target.pid}
-    if target.status not in switchboard.TAKES:  # idle, or busy with a background task
+    if taken:
         return {"action": "busy", "name": name, "pid": target.pid}
     if waiting:
         return {"action": "waited", "name": name, "pid": target.pid}

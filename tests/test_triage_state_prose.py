@@ -288,6 +288,7 @@ def test_a_request_under_blank_lines_and_a_dated_heading_is_dated_by_it():
         "merged after their gates passed",
         "all landed after CI went green, nothing pending",
         "the repo was made public after a privacy review",
+        "released after its last audit",
         "made public after a privacy review",
         "#12 merged after #11 landed; released",
         "the token has read-only access",
@@ -326,13 +327,39 @@ def test_a_word_that_only_looks_unfinished_takes_nothing_back(evidence):
         "#12 merged after its gate passed, #13 after the review",
         "merged after the draft landed",
         "closed after #11 landed, reopened",
+        # a plan said elsewhere in the evidence
+        "#12 should get\n  merged after the review",
+        "#12 can be\nmerged after the review",
+        "#12 is ready for review; merged after the review",
+        "#12 is ready. Merged after the review",
+        "merged after the review, if it goes well",
+        "- [ ] #13 merged after the review",
+        "#13 soon merged after the review",
+        "released after the upcoming audit",
+        "released after the planned review",
+        # none of it, or a part
+        "none merged after the review",
+        "nothing landed after the audit",
+        "no PR merged after the review",
+        "#12 and #13 weren't merged after the review",
+        "it wasn\u2019t merged after the review",
+        "#12 merged, the rest merged after the review",
+        "half merged after the review",
+        # an open PR is pushed to, and may be closed with its work lost
+        "#12: fixes pushed after the review",
+        "#12 pushed after the rebase",
+        "#12 closed after the review, work lost",
         # a part, not a kind of access
+        "main-thread-only part merged",
+        "the read-only half merged",
         "docs-only part merged",
         "read only the first half",
         "backend-only",
         # something of mine is left
         "nothing of mine uncommitted but the notes",
         "nothing of mine merged",
+        "nothing of mine kept",
+        "no of mine open",
         "#13 is mine",
         "nothing lost, mine uncommitted",
         "nothing of mine left to merge",
@@ -352,3 +379,7 @@ def test_a_long_run_of_afters_is_read_in_a_moment():
     _obstacle(("merged after a b c d " * 400)[:8_000])
     _obstacle(("merged after a b passed, " * 400)[:8_000])
     assert time.monotonic() - started < 2
+
+
+def test_a_plan_beside_an_all_clear_written_as_a_sentence_is_read_too():
+    assert _verdict("ready, nothing outstanding, merged after the review") is None

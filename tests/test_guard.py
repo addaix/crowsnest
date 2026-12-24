@@ -2461,7 +2461,7 @@ def test_rewatch_an_unchanged_incident_gives_one_message(tmp_path, monkeypatch):
 
     ticks(down, 72)
     assert len(sent) == 1 and pushed == [7.5 * 3600]
-    ticks(up, 1)  # the watch came back for an hour, and went off again: another incident
+    ticks(up, 0.1)  # the watch came back, and went off again: another incident
     ticks(down, 72)
     assert len(sent) == 2 and len(pushed) == 2
 
@@ -2568,12 +2568,60 @@ def test_rewatch_a_sighting_ends_a_decline_but_not_the_streak(tmp_path, monkeypa
     assert act(down, 9600.0 + 1800) == "waited"
 
 
-def test_rewatch_after_the_push_a_short_sighting_tells_nobody_again(
+def test_rewatch_after_the_push_a_short_sighting_starts_the_owners_time_again(
     tmp_path, monkeypatch
 ):
+    """Told at 7.5 hours; the watch is back at 20 for 25 minutes, and off for good."""
     home, _ = _lookout(tmp_path), _down(monkeypatch)
-    messages, pushes = _seen(tmp_path, home, lambda s, t: 600 < t < 620, hours=48)
-    assert messages == [0.0] and pushes == [7.5]
+    messages, pushes = _seen(tmp_path, home, lambda s, t: 1200 <= t < 1225)
+    assert messages == [0.0, pytest.approx(20 + 25 / 60)]
+    assert pushes == [7.5, 27.5]
+
+
+def test_rewatch_a_sighting_too_short_to_last_keeps_the_record(tmp_path, monkeypatch):
+    import json
+
+    home, down = _lookout(tmp_path), _down(monkeypatch)
+    up = [*down, (51, os.getpid(), "crowsnest watch")]
+    _rewatch(tmp_path, home, down, [], now=300.0)
+    for now, kept in ((600.0, True), (600.0 + 29 * 60, True), (600.0 + 30 * 60, False)):
+        assert _rewatch(tmp_path, home, up, [], now=now)["action"] == "watching"
+        assert ("cn-tw" in json.loads((tmp_path / "rewatch.json").read_text())) is kept
+
+
+@pytest.mark.parametrize("story", ["declined", "a long turn", "asleep"])
+def test_rewatch_a_healthy_watch_once_is_no_news_for_the_owner(
+    tmp_path, monkeypatch, story
+):
+    """It ends to be read and is started again while its lookout is busy: long after the
+    first nudge, the first such gap is no reason to push."""
+    down = _down(monkeypatch)
+    up = [*down, (51, os.getpid(), "crowsnest watch --once")]
+    idle, busy = _lookout(tmp_path / "idle"), _lookout(tmp_path / "busy", status="busy")
+    state, pushed = tmp_path / "rewatch.json", []
+
+    def tick(home, table, minutes):
+        return _rewatch(
+            tmp_path,
+            home,
+            table,
+            [],
+            now=300.0 + minutes * 60,
+            last_ran=lambda s: 0.0,
+            notify=lambda t, b: pushed.append(minutes) or True,
+        )["action"]
+
+    assert tick(idle, down, 0) == "woken"
+    if story == "declined":
+        tools.rewatch_decline("cn-tw", "no", home=idle, state_path=state, now=900.0)
+        assert tick(idle, down, 600) == "declined"
+    back = {"declined": 1440, "a long turn": 440, "asleep": 5}[story]
+    assert tick(idle, up, back) == "watching"
+    if story == "asleep":
+        back = 605  # ten hours later the machine wakes
+    assert tick(busy, down, back + 10) == "busy"
+    assert tick(idle, up, back + 12) == "watching"
+    assert pushed == []
 
 
 def test_rewatch_a_clock_set_back_is_no_run(tmp_path, monkeypatch):
@@ -2805,8 +2853,7 @@ def test_rewatch_decline_silences_until_the_watch_state_changes(tmp_path, monkey
     assert len(sent) == 1
     me = os.getpid()  # the watch comes back: the record is cleared
     up = [(me, 1, "claude"), (51, me, "crowsnest watch")]
-    for t in (90_300.0, 92_400.0):  # and lasts
-        assert _rewatch(tmp_path, home, up, sent, now=t)["action"] == "watching"
+    assert _rewatch(tmp_path, home, up, sent)["action"] == "watching"
     assert _rewatch(tmp_path, home, table, sent, now=100_000.0)["action"] == "woken"
 
 
