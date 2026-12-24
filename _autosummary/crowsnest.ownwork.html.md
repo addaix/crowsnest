@@ -154,6 +154,10 @@ other sessions’ commits too.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
+#### *property* commits_in_gone *: [bool](https://docs.python.org/3/builtins/functions.html#bool)*
+
+Did it make a commit in a folder that is not there any more?
+
 #### committed_in(worktree)
 
 Did a commit-making command run in or name this worktree?
@@ -168,13 +172,14 @@ Its commit-making commands that may have run in a worktree that is gone.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`Command`]
 
-#### committing_in(root, `*`, beside=())
+#### committing_in(root, `*`, beside=(), made_as='')
 
 Its commit-making commands that may have committed in this worktree: one that
 ran in it or named a path there (not in a worktree of `beside` that lies inside
 it); or that moved to a folder that cannot be read (`cd "$W/fix"`) and holds its
 folder’s name, since on a busy machine another session commits in the same
-seconds.
+seconds; or that made one in a folder that is gone and had the name this worktree
+was made with (`made_as`, git’s own name for it): it was moved since.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[`Command`]

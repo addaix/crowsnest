@@ -191,6 +191,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.branches_made"><code class="docutils literal notranslate"><span class="pre">OwnWork.branches_made</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.by_tools_only"><code class="docutils literal notranslate"><span class="pre">OwnWork.by_tools_only()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.commit_on"><code class="docutils literal notranslate"><span class="pre">OwnWork.commit_on()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.commits_in_gone"><code class="docutils literal notranslate"><span class="pre">OwnWork.commits_in_gone</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.committed_in"><code class="docutils literal notranslate"><span class="pre">OwnWork.committed_in()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.committing_away"><code class="docutils literal notranslate"><span class="pre">OwnWork.committing_away()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.ownwork.OwnWork.committing_in"><code class="docutils literal notranslate"><span class="pre">OwnWork.committing_in()</span></code></a></li>
@@ -456,6 +457,12 @@ other sessions’ commits too.</p>
 </dl>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.commits_in_gone">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">commits_in_gone</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><a class="headerlink" href="#crowsnest.ownwork.OwnWork.commits_in_gone" title="Link to this definition">#</a></dt>
+<dd><p>Did it make a commit in a folder that is not there any more?</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.committed_in">
 <span class="sig-name descname"><span class="pre">committed_in</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">worktree</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.committed_in"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.committed_in" title="Link to this definition">#</a></dt>
@@ -480,12 +487,13 @@ other sessions’ commits too.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="crowsnest.ownwork.OwnWork.committing_in">
-<span class="sig-name descname"><span class="pre">committing_in</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">beside</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.committing_in"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.committing_in" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">committing_in</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">root</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">beside</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">made_as</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/ownwork.html#OwnWork.committing_in"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.ownwork.OwnWork.committing_in" title="Link to this definition">#</a></dt>
 <dd><p>Its commit-making commands that may have committed in this worktree: one that
 ran in it or named a path there (not in a worktree of <code class="docutils literal notranslate"><span class="pre">beside</span></code> that lies inside
 it); or that moved to a folder that cannot be read (<code class="docutils literal notranslate"><span class="pre">cd</span> <span class="pre">&quot;$W/fix&quot;</span></code>) and holds its
 folder’s name, since on a busy machine another session commits in the same
-seconds.</p>
+seconds; or that made one in a folder that is gone and had the name this worktree
+was made with (<code class="docutils literal notranslate"><span class="pre">made_as</span></code>, git’s own name for it): it was moved since.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<code class="xref py py-class docutils literal notranslate"><span class="pre">Command</span></code>]</span></p>
@@ -861,7 +869,7 @@ records) with no time and no recorded file, and a copy must never stand for the 
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=af29589e"></script>
+      <script src="../_static/documentation_options.js?v=5d4056b7"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
