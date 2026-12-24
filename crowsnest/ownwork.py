@@ -2320,20 +2320,35 @@ def _where_moved(
     if not said:
         return list(commands), lambda path: []
     # `mv x y` puts x inside y where y is a folder: is one now, or was when it moved on
-    folders = {old for _, old, new, into in said if into or _is_dir(new)}
-    moves: dict[tuple[float, str, str], None] = {}
+    folders: set[str] = set()
+    for _ in said:  # and what was moved to such a one may have been one too
+        found = {o for _, o, new, into in said if into or new in folders or _is_dir(new)}
+        if found == folders:
+            break
+        folders = found
+    moves: dict[tuple[float, str, tuple[str, ...]], None] = {}
     for at, old, new, into in said:
-        moves[at, old, new] = None
-        if into or new in folders or _is_dir(new):
-            moves[at, old, os.path.join(new, os.path.basename(old))] = None
+        inside = into or new in folders or _is_dir(new)
+        within = (os.path.join(new, os.path.basename(old)),) if inside else ()
+        moves[at, old, (new, *within)] = None
+
+    def followed(path: str, since: float, *, once: bool) -> dict[str, None]:
+        names = {path: None}
+        for at, old, news in moves:
+            gone = [p for p in names if at >= since and _under(p, old)]
+            names |= {new + p[len(old) :]: None for p in gone for new in news}
+            if once:  # it is there no more: a later move is of another one
+                names = {p: None for p in names if p not in gone}
+            if len(names) > MAX_FOLDERS:
+                break
+        return names
 
     def now_at(path: str, *, since: float = 0.0) -> list[str]:
-        names = {path: None}
-        for at, old, new in moves:
-            if at >= since:
-                names |= {new + p[len(old) :]: None for p in names if _under(p, old)}
-            if len(names) > MAX_FOLDERS:
-                raise RuntimeError(f"{path} may be in over {MAX_FOLDERS} places since")
+        names = followed(path, since, once=False)
+        if len(names) > MAX_FOLDERS:  # one temporary file, moved to many places in turn
+            names = followed(path, since, once=True)
+        if len(names) > MAX_FOLDERS:
+            raise RuntimeError(f"{path} may be in over {MAX_FOLDERS} places since")
         return [p for p in names if p != path and os.path.lexists(p)]
 
     last: dict[str, float] = {}

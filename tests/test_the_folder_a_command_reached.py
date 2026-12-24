@@ -175,10 +175,90 @@ def test_the_lines_of_a_file_are_known_under_both_its_names(tmp_path, repo, told
     _git("push", "-q", cwd=other)
     other.rename(new)
     told.sh(f"mv {other} {new}", at=-600)
+    told.sh("true", at=-450)
     how = {"old_string": "b = 1\n", "new_string": "b = 1\nc = 1\n"}
     told.call("Edit", file_path=str(new / "a.py"), at=-300, **how)
     (new / "a.py").write_text("a = 1\nb = 1\nc = 1\n")
     assert f"its own uncommitted change in {new}" in told.why()
+
+
+@pytest.mark.parametrize(
+    "moves",
+    [
+        ("mv b store", "mv store s2", "mv s2 s3"),
+        ("mkdir old", "mv b old/", "mv old s3"),
+        ("mv b s3",),
+    ],
+)
+def test_a_folder_moved_into_another_that_moved_on(moves, tmp_path, repo, told):
+    """``mv b store`` puts it in ``store`` where that is a folder."""
+    other = _checkout(tmp_path, "b")
+    told.sh(f"cd {other} && sed -i s/1/2/ a.py", at=-900)
+    (other / "a.py").write_text("a = 2\n")
+    (tmp_path / "s3").mkdir()
+    other.rename(tmp_path / "s3" / "b")
+    for n, move in enumerate(moves):
+        told.sh(f"cd {tmp_path} && {move}", at=n - 600)
+    told.sh("true", at=-300)
+    assert f"its own uncommitted change in {tmp_path / 's3' / 'b'}" in told.why()
+
+
+def test_one_temporary_file_moved_to_many_places_has_not_that_many_names(repo, told):
+    for n in range(MAX_SPELLINGS + 40):
+        (repo / f"m{n}.py").write_text("a = 1\n")
+        told.sh(f"sed s/1/2/ m{n}.py > t && mv t m{n}.py", at=n - 900)
+    _git("add", ".", cwd=repo)
+    _git("commit", "-qm", "all", cwd=repo)
+    _git("push", "-q", cwd=repo)
+    told.sh("git push", at=0)
+    assert told.why() is None
+
+
+MANY = range(2 * MAX_SPELLINGS)
+LONG = {
+    "whole paths, a line each": "for f in \\\n{files}\ndo sed -i s/1/2/ $f\ndone",
+    "whole paths": "for f in {files}; do sed -i s/1/2/ $f; done",
+    "from the folder above": "cd {base}; for f in {near}; do sed -i s/1/2/ $f; done",
+    "folders": "cd {base}; for r in {names} b; do cp new.yml $r; done",
+    "a cd with an option": "cd {base}; for r in {names} b; do (cd -- $r && make); done",
+    "a cd in quotes": 'for r in {names} b; do (cd "{base}/$r" && make); done',
+    "through a second name": 'for r in {names} b; do t="{base}/$r"; cp x $t/a.py; done',
+}
+
+
+@pytest.mark.parametrize("line", LONG.values(), ids=LONG)
+def test_a_long_loop_that_reaches_a_checkout_keeps_the_session(
+    line, tmp_path, repo, told
+):
+    other = _checkout(tmp_path, "b")
+    files = [f"{other}/m{n}.py" for n in MANY] + [f"{other}/a.py"]
+    names = " ".join(f"r{n}" for n in MANY)
+    near = " ".join(f"b/m{n}.py" for n in MANY)
+    told.sh(f"git -C {other} status", at=-900)
+    told.sh(line.format(files=" ".join(files), near=near, names=names, base=tmp_path))
+    (other / "a.py").write_text("a = 2\n")
+    try:
+        assert f"its own uncommitted change in {other}" in told.why()
+    except RuntimeError as exc:  # a check that raises keeps
+        assert "more than" in str(exc)
+
+
+def test_a_command_run_after_the_rename_is_not_one_in_the_new_place(tmp_path, repo, told):
+    old, new = _checkout(tmp_path, "b"), tmp_path / "c"
+    old.rename(new)
+    told.sh(f"git -C {old} log -1", at=-9)
+    told.sh(f"mv {old} {new}", at=-6)
+    told.sh(f"git -C {old} status", at=-3)
+    said = [c.text for c in ownwork.own_work([told.transcript]).commands]
+    assert f"git -C {new} log -1" in said and f"git -C {new} status" not in said
+
+
+def test_a_glob_is_followed_into_so_many_folders_only(tmp_path, monkeypatch):
+    for n in range(4):
+        (tmp_path / f"d{n}" / "x").mkdir(parents=True)
+    assert "d3/x" in spellings(f"ls {tmp_path}/*/x*")[0]
+    monkeypatch.setattr("crowsnest.spellings._MOST_LISTED", 3)
+    assert "d3/x" not in " ".join(spellings(f"ls {tmp_path}/*/x*"))
 
 
 def test_what_is_known_of_a_folder_goes_with_it_when_it_is_renamed(tmp_path, repo, told):
@@ -351,9 +431,16 @@ def test_too_many_values_are_never_left_out_in_silence():
 def test_a_long_loop_counts_only_where_it_names_a_folder(tmp_path):
     many = " ".join(f"{i}" for i in range(2 * MAX_SPELLINGS))
     (tmp_path / "d").mkdir()
-    for line in ("echo $n", "gh api repos/o/r/issues/$n", "curl https://x.org/d/$n"):
+    lines = ["echo $n", "gh api repos/o/r/issues/$n", "curl https://x.org/d/$n"]
+    lines += [
+        't="issue $n"; echo "$t"',
+        "gh api x > /tmp/$n.json",
+        "echo $n " + "aB3" * 40_000,
+    ]
+    for line in lines:
         said = spellings(f"for n in {many}; do {line}; done", cwd=str(tmp_path))
         assert len(said) == 1
+    (tmp_path / ".git").mkdir()
     for line in ("rm d/$n", "cd $n", "git -C /x/$n pull", 'pushd "$n"'):
         with pytest.raises(RuntimeError, match="more than 64 values"):
             spellings(f"for n in {many}; do {line}; done", cwd=str(tmp_path))

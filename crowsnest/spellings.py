@@ -60,7 +60,10 @@ _CD_SAID = re.compile(
     r"((?:[ \t]*(?:\d|&)?>{1,2}[ \t]*(?:&\d|/dev/null))*)([ \t]+\#[^\n]*)?"
 )
 #: A word that a command moves to, or points git at.
-_FOLDER_SAID = re.compile(r"(?:(?<![\w-])(?:cd|pushd)|\s-C)[ \t]+[^\s;&|()]+")
+_FOLDER_SAID = re.compile(
+    r"(?:(?<![\w-])(?:cd|pushd)(?:[ \t]+-[-\w]*(?=[ \t]))*[ \t]|\s-C)[ \t]*"
+    r"(?:\"[^\"\n]*\"|'[^'\n]*'|\\.|[^\s;&|()\"'\\])+"
+)
 _POPD = re.compile(r"(?<![\w-])popd(?![\w-])")
 
 #: A quoted or escaped path with a space in it.
@@ -164,49 +167,120 @@ def _given(text: str, cwd: str, may_look) -> dict[str, list[str]]:
 def _with_values(text: str, cwd: str, may_look) -> Iterator[str]:
     """``text`` once per way to put in the values its variables are given in it."""
     given = _given(text, cwd, may_look) if "$" in text else {}
+    long = {name: values for name, values in given.items() if len(values) > MAX_SPELLINGS}
+    given = {name: values for name, values in given.items() if name not in long}
     # a value that holds a name itself: `BASE=/x`, then `R=$BASE/b`
     for _ in range(len(given)):
-        fuller = {
-            name: list(
-                dict.fromkeys(
-                    said
-                    for value in values
-                    for said in _filled(
-                        value, {k: v for k, v in given.items() if k != name}
-                    )
-                )
-            )
-            for name, values in given.items()
-        }
+        fuller = {name: _full(given[name], given, name) for name in given}
         if fuller == given:
             break
         given = fuller
-    for name, values in given.items():
-        if len(values) > MAX_SPELLINGS:
-            given[name] = _that_matter(name, values, text, cwd)
-    yield from _filled(text, given)
+    if not long:
+        yield from _filled(text, given)
+        return
+    long = {name: _full(values, given, name) for name, values in long.items()}
+    ways = 0
+    # the others first, so that each word a long list is used in stands there in full
+    for said in _filled(text, given):
+        kept = {n: _that_matter(n, v, said, cwd, may_look) for n, v in long.items()}
+        for one in _filled(said, kept):
+            ways += 1
+            if ways > MAX_SPELLINGS:
+                raise RuntimeError(f"one command says more than {MAX_SPELLINGS} things")
+            yield one
 
 
-def _that_matter(name: str, values: list[str], text: str, cwd: str) -> list[str]:
+def _full(values: list[str], given: dict[str, list[str]], name: str) -> list[str]:
+    others = {k: v for k, v in given.items() if k != name}
+    return list(
+        dict.fromkeys(said for value in values for said in _filled(value, others))
+    )
+
+
+#: What ends a word, and how far around a name its word is looked for.
+_WORD_END = frozenset(" \t\n;&|()<>`=")
+_WORD_REACH = 1_000
+
+
+def _words_with(name: str, text: str) -> list[str]:
+    """The words of ``text`` that ``$name`` is a part of, and the quoted texts it is in,
+    without their quotes.
+
+    >>> _words_with("r", 'cp a "my dir/$r" && ls /x/${r}/"b c"')
+    ['dir/$r', 'my dir/$r', '/x/${r}/b']
+    """
+    out: dict[str, None] = {}
+    for used in re.finditer(rf"\$(?:{name}\b|\{{{name}\}})", text):
+        low, high = max(0, used.start() - _WORD_REACH), used.end() + _WORD_REACH
+        start, end = used.span()
+        while start > low and text[start - 1] not in _WORD_END:
+            start -= 1
+        while end < min(high, len(text)) and text[end] not in _WORD_END:
+            end += 1
+        out[_unquoted(text[start:end]).replace('"', "").replace("'", "")] = None
+        line = text.rfind("\n", 0, used.start()) + 1
+        for quote in "\"'":
+            if text.count(quote, line, used.start()) % 2 == 0:
+                continue  # none is open here
+            opened = text.rfind(quote, low, used.start())
+            closed = text.find(quote, used.end(), high)
+            if -1 not in (opened, closed) and "\n" not in text[opened:closed]:
+                out[text[opened + 1 : closed]] = None
+    return list(out)
+
+
+def _that_matter(
+    name: str, values: list[str], text: str, cwd: str, may_look
+) -> list[str]:
     """The values of a long loop that change which folder is read: all of them where the
-    name stands in a ``cd``, else those that make a word a path in a folder that is there
-    (``repos/o/r/issues/$n`` and ``echo $n`` are no such words)."""
-    word = re.compile(rf"[^\s;&|()<>\"'`]*\$(?:{name}\b|\{{{name}\}})[^\s;&|()<>\"'`]*")
-    if any(word.search(m.group(0)) for m in _FOLDER_SAID.finditer(text)):
+    name stands in a ``cd``, else those that make a word a folder, or a path in a checkout
+    or in a folder that is gone (``repos/o/r/issues/$n``, ``echo $n`` and
+    ``> /tmp/$n.json`` are no such words)."""
+    used = re.compile(rf"\$(?:{name}\b|\{{{name}\}})")
+    if any(used.search(m.group(0)) for m in _FOLDER_SAID.finditer(text)):
         return values
-    said = [m.group(1) for m in _CD_SAID.finditer(text) if "$" not in m.group(1)]
-    bases = [cwd, *(os.path.join(cwd, _unquoted(to)) for to in said)]
-    paths = [w for w in dict.fromkeys(word.findall(text)) if "/" in w and "://" not in w]
+    bases, here, lost = [cwd], cwd, False
+    for said in _CD_SAID.finditer(text):
+        to = _unquoted(said.group(1))
+        lost = lost or "$" in to or "`" in to
+        bases += [os.path.join(cwd, to), here := os.path.join(here, to)]
+    bases = list(dict.fromkeys(bases))
+    words = [w for w in _words_with(name, text) if "://" not in w]
+    known: dict[str, bool] = {}
+
+    def is_reached(folder: str) -> bool:
+        """Is it, or was it, in a checkout?"""
+        if folder not in known:
+            known[folder] = may_look(folder) and (
+                not os.path.isdir(folder) or _in_a_checkout(folder)
+            )
+        return known[folder]
 
     def matters(value: str) -> bool:
-        for one in paths:
-            path = os.path.expanduser(_put_in(one, {name: value}))
-            above = os.path.dirname(path)
-            if "$" in path or any(os.path.isdir(os.path.join(b, above)) for b in bases):
+        for word in words:
+            said = os.path.expanduser(_put_in(word, {name: value}))
+            if "/" in said and ("$" in said or (lost and not os.path.isabs(said))):
                 return True
+            if os.path.isabs(said) and is_reached(os.path.dirname(said)):
+                return True
+            for base in bases:
+                path = os.path.join(base, said)
+                above = os.path.dirname(path)
+                if not may_look(above) or not os.path.isdir(above):
+                    continue
+                if ("/" in said and is_reached(above)) or os.path.isdir(path):
+                    return True
         return False
 
     return [value for value in values if matters(value)] or values[:1]
+
+
+def _in_a_checkout(folder: str) -> bool:
+    here = os.path.abspath(folder)
+    while not os.path.lexists(os.path.join(here, ".git")):
+        if here == (here := os.path.dirname(here)):
+            return False
+    return True
 
 
 def _filled(text: str, given: dict[str, list[str]]) -> Iterator[str]:
