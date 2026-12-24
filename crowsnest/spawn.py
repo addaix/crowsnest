@@ -321,26 +321,25 @@ def _mode_args(mode: str) -> list[str]:
 
 #: The options of ``claude`` that always take the next argument, whatever it is: those that
 #: ``claude --help`` shows with ``<...>``, then those it has and does not show.
-_TAKES_A_VALUE = frozenset(
-    "--add-dir --agent --agents --allowed-tools --allowedTools --append-system-prompt"
-    " --append-system-prompt-file --autocompact --betas --debug-file --disallowed-tools"
-    " --disallowedTools --effort --environment --fallback-model --file --input-format"
-    " --json-schema --max-budget-usd --mcp-config --model --name -n --output-format"
-    " --permission-mode --permission-prompt-tool --permission-prompts --plugin-dir"
-    " --plugin-url --remote-control-session-name-prefix --session-id --setting-sources"
-    " --settings --system-prompt --system-prompt-file --system-prompt-snapshot"
-    " --tools"
-    " --advisor --agent-color --agent-id --agent-name --agent-type"
-    " --append-subagent-system-prompt --append-subagent-system-prompt-file --channels"
-    " --client-data-url --dangerously-load-development-channels --fast-mode"
-    " --inherit-permission-mode --initialize-fields --instruction-dirs"
-    " --managed-settings --max-thinking-tokens --max-turns --messaging-socket-path"
-    " --metadata --on-branch --parent-session-id --plan-mode-instructions"
-    " --plugin-dir-no-mcp --prefill --prefill-b64 --proactivity --project-config-root"
-    " --ref --resume-drops-turn --resume-session-at --rewind-files --sdk-url"
-    " --task-budget --team-name --teammate-mode --thinking --thinking-display"
-    " --tree-ready-file --watch-artifact --workload".split()
-)
+_VALUED = """
+--add-dir --agent --agents --allowed-tools --allowedTools --append-system-prompt
+--append-system-prompt-file --autocompact --betas --debug-file --disallowed-tools
+--disallowedTools --effort --environment --fallback-model --file --input-format
+--json-schema --max-budget-usd --mcp-config --model --name -n --output-format
+--permission-mode --permission-prompt-tool --permission-prompts --plugin-dir
+--plugin-url --remote-control-session-name-prefix --session-id --setting-sources
+--settings --system-prompt --system-prompt-file --system-prompt-snapshot --tools
+--advisor --agent-color --agent-id --agent-name --agent-type
+--append-subagent-system-prompt --append-subagent-system-prompt-file --channels
+--client-data-url --dangerously-load-development-channels --fast-mode
+--inherit-permission-mode --initialize-fields --instruction-dirs --managed-settings
+--max-thinking-tokens --max-turns --messaging-socket-path --metadata --on-branch
+--parent-session-id --plan-mode-instructions --plugin-dir-no-mcp --prefill --prefill-b64
+--proactivity --project-config-root --ref --resume-drops-turn --resume-session-at
+--rewind-files --sdk-url --task-budget --team-name --teammate-mode --thinking
+--thinking-display --tree-ready-file --watch-artifact --workload
+"""
+_TAKES_A_VALUE = frozenset(_VALUED.split())
 
 #: Several one-letter options in one word, the last of them ``-n``, which takes the next
 #: argument; behind another that takes a value, the rest of the word is that value.
