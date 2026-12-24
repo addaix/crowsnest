@@ -3676,9 +3676,9 @@ def after_comment(*, tell: bool = False, json: bool = False) -> str:
     that says it is blocked or waiting), and the comments made there since it asked.
     Alone it only lists them, and changes nothing. With `--tell`, each idle session is told
     once, in one message with links; a busy one is told by a later run. A comment wakes and
-    never authorises: it does not show who wrote it, and the message says so. A session's
-    own comments, claims, and strangers' comments wake nobody. Nothing runs this on a
-    schedule unless you add it to one.
+    never authorises: it does not show who wrote it, and the message says so. Claims,
+    comments by bots and by people outside the repository, and those whose id the session's
+    transcript holds wake nobody. Nothing runs this on a schedule unless you add it to one.
     """
     result = tools.after_comment(tell_them=tell)
     if json:
