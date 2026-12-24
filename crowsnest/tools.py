@@ -4583,7 +4583,14 @@ def reap(
 
     home, scope = guard.sweep_home(home, all_homes=all_homes)
     acting = guard.managers_elsewhere(home, config=config)
-    out = guard.reap(apply=apply, home=home, config=config, why=why, peek=peek)
+    out = guard.reap(
+        apply=apply,
+        home=home,
+        config=config,
+        why=why,
+        peek=peek,
+        again_timeout=guard.NAMED_TIMEOUT_S,
+    )
     return {**out, "scope": scope, **({"managers": acting} if acting else {})}
 
 
