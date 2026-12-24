@@ -2134,7 +2134,8 @@ def watch(
 
     Plus `needs-you` and `stopped`, pushed by Claude Code's own hooks the moment they
     happen, when `crowsnest hook` is installed on them, and `ask` when a turn ended
-    asking you for something. A wait gets one line, `waiting` or `needs-you`, whichever
+    asking you for something; one that only says again "The only thing waiting on you
+    is ..." comes once in 12 hours, until something is said to that session. A wait gets one line, `waiting` or `needs-you`, whichever
     comes first.
 
     Plus `woke`: an item a `later` put off whose time passed, or that changed while
@@ -2269,6 +2270,18 @@ def watch(
     import os
 
     parent = os.getppid()
+
+
+    def shown(event) -> str | None:
+        """The line this run prints for ``event``; none when a filter drops it."""
+        line = _json.dumps(event) if json else _watch.line(event, plain=plain)
+        return line if passes(line) else None
+
+    def picks(events):
+        return _watch.selected(
+            events, kinds=picked, mute=muted, skip_ids=[own], mute_lookouts=lookouts
+        )
+
     stream = _watch.events(
         interval=interval,
         home=home,
@@ -2276,14 +2289,12 @@ def watch(
         row_context=_row_context(ledger_dir),
         resume=resume,
         tick_ends=once,
-    )
-    picked_events = _watch.selected(
-        stream, kinds=picked, mute=muted, skip_ids=[own], mute_lookouts=lookouts
+        shows=lambda event: any(shown(e) is not None for e in picks([event])),
     )
     try:
         printed = unsaved = False
         last: dict = {}
-        for event in picked_events:
+        for event in picks(stream):
             if isinstance(event, _watch.TickEnd):
                 if _watch.orphaned(parent=parent, session_pid=caller["pid"]):
                     return  # the session it watched for is gone: its next life re-arms
@@ -2309,8 +2320,8 @@ def watch(
                 if printed:
                     return
                 continue
-            line = _json.dumps(event) if json else _watch.line(event, plain=plain)
-            if passes(line):
+            line = shown(event)
+            if line is not None:
                 print(line, flush=True)
                 printed = True
     except KeyboardInterrupt:

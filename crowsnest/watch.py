@@ -21,6 +21,10 @@ a guess at it -- so when a hook ``stopped`` and a polled ``idle`` describe the s
 ending, the polled one is dropped and the hook's line is the one that is yielded. With no
 hooks installed the file never appears and the stream is exactly the registry diff.
 
+A session that waits on its person often ends each later turn with the same request. Such
+an ``ask`` is told once: :mod:`crowsnest.repeats` says which, and when it is news again
+(#810).
+
 **The attention store.** A person can put an item off (:mod:`crowsnest.attention`'s
 ``later``) until a time, or until it changes. Nobody schedules that wake -- discussion
 #51 is explicit that there is no cron for a snooze -- so :func:`attention_wakes` asks
@@ -63,6 +67,7 @@ from crowsnest.activity import Activity, read_activity
 from crowsnest.cloudevent import unwrap
 from crowsnest.hook import events_path as _events_path
 from crowsnest.registry import LiveSession, live_sessions, pid_alive, shown_status
+from crowsnest.repeats import SHOWN_LIMIT, ToldAsks
 
 __all__ = [
     "DFLT_INTERVAL",
@@ -89,7 +94,7 @@ __all__ = [
 DFLT_INTERVAL = 5.0
 
 #: How much of a session's last words an event carries. One line; the roster has the rest.
-DETAIL_LIMIT = 200
+DETAIL_LIMIT = SHOWN_LIMIT
 
 #: What a hook event is called in the stream. ``needs-you`` and ``stopped`` are named for
 #: what the human should do about them, which is what the registry statuses are not.
@@ -1064,7 +1069,13 @@ def write_cursor(path: str | Path, state: Mapping) -> None:
 
 
 def _cursor_state(
-    *, position: Position, before: Mapping[str, LiveSession], announced, woken, scope
+    *,
+    position: Position,
+    before: Mapping[str, LiveSession],
+    announced,
+    woken,
+    asked,
+    scope,
 ) -> dict:
     return {
         "v": CURSOR_VERSION,
@@ -1074,11 +1085,12 @@ def _cursor_state(
         "before": {sid: asdict(s) for sid, s in before.items()},
         "announced": sorted(announced),
         "woken": sorted(woken),
+        "asked": asked,
     }
 
 
-def _resumed(state: Mapping) -> tuple[Position, dict, set, set] | None:
-    """``(position, before, announced, woken)`` from a cursor, ``None`` when it does not
+def _resumed(state: Mapping) -> tuple[Position, dict, set, set, ToldAsks] | None:
+    """``(position, before, announced, woken, asked)`` from a cursor, ``None`` when it does not
     read as one."""
     try:
         ino, offset = state["position"]
@@ -1088,6 +1100,7 @@ def _resumed(state: Mapping) -> tuple[Position, dict, set, set] | None:
             before,
             {str(x) for x in state.get("announced", ())},
             {str(x) for x in state.get("woken", ())},
+            ToldAsks(state.get("asked")),
         )
     except (KeyError, TypeError, ValueError, AttributeError):
         return None
@@ -1121,6 +1134,7 @@ def events(
     row_context=None,
     resume: Mapping | None = None,
     tick_ends: bool = False,
+    shows: Callable[[dict], bool] = lambda event: True,
 ) -> Iterator[dict]:
     """Yield one dict per change, forever -- or for ``ticks`` snapshots when given.
 
@@ -1140,6 +1154,10 @@ def events(
     log is read from its position, so what changed in between is told, and an item it
     already woke for is not woken again. One that does not read as a cursor is a fresh
     start. ``tick_ends`` yields a :class:`TickEnd` after each tick's events.
+
+    An ask a session only repeats, told nothing in between, is told once
+    (:class:`crowsnest.repeats.ToldAsks`, #810). ``shows`` says whether the caller shows an
+    event: an ask its filters drop was not told, so it holds none back.
     """
     from crowsnest.rows import dflt_row_context
 
@@ -1149,6 +1167,7 @@ def events(
     # hook's `needs-you` describe one episode, seconds apart, and one line is enough (#141).
     announced: set[str] = set()
     woken: set[str] = set()
+    asked = ToldAsks()
     found = _resumed(resume) if resume else None
     if found is None:
         before = snapshot(
@@ -1156,12 +1175,21 @@ def events(
         )
         position = tail_position(log)
     else:
-        position, before, announced, woken = found
+        position, before, announced, woken, asked = found
     taken = 0
     while ticks is None or taken < ticks:
         sleep(interval)
         records, position = tail_events(log, position)
-        pushed = [event for event in map(hook_event, records) if event]
+        pushed = []
+        for record in records:
+            if record.get("event") == "stop":
+                asked.turn_ended(record)
+            event = hook_event(record)
+            if not event:
+                continue
+            if event["kind"] == "ask" and asked.is_repeat(record, shown=shows(event)):
+                continue
+            pushed.append(event)
         this_tick: set[str] = set()
         after = snapshot(home=home, is_alive=is_alive, all_homes=all_homes, config=config)
         again = _waiting_again(before, after)
@@ -1208,6 +1236,7 @@ def events(
                     before=before,
                     announced=announced,
                     woken=woken,
+                    asked=asked.as_dict(now=time.time()),
                     scope=cursor_scope(home, all_homes),
                 )
             )

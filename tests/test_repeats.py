@@ -1,0 +1,468 @@
+"""An ask a session repeats wakes the watcher once (#810)."""
+
+import json
+
+import pytest
+from fixtures import alive, demo_home
+
+from crowsnest import hook, repeats
+from crowsnest import watch as _watch
+
+ASK = "The only thing waiting on you is the yes for acme/app#12."
+
+
+def _record(kind, at, text="", **more):
+    return {
+        "type": kind,
+        "timestamp": at,
+        "message": {"content": [{"type": "text", "text": text}]},
+        **more,
+    }
+
+
+def _note(at):
+    return _record(
+        "user",
+        at,
+        "<task-notification>done</task-notification>",
+        origin={"kind": "task-notification"},
+    )
+
+
+@pytest.fixture
+def session(tmp_path):
+    """One session of the demo home: ``say(record)`` appends to its transcript, ``stop``
+    ends a turn, ``look`` is the next ``--once`` run and gives the asks it told."""
+    home, log = demo_home(tmp_path), tmp_path / "events.jsonl"
+    log.write_text("")
+    transcript = tmp_path / "s1.jsonl"
+    transcript.write_text("")
+
+    class Session:
+        cursor = None
+        clock = 0
+
+        def say(self, record):
+            with transcript.open("a") as out:
+                out.write(json.dumps(record) + "\n")
+
+        def stop(self, said, *, session="s1", then=None, asks=1):
+            """``then`` reaches the transcript before the hook reads it."""
+            self.clock += 1
+            self.say(_record("assistant", f"2026-01-05T12:{self.clock:02}:00.000Z", said))
+            if then:
+                self.say(then)
+            payload = {
+                "session_id": session,
+                "cwd": "/w/demo",
+                "transcript_path": str(transcript),
+                "last_assistant_message": said,
+            }
+            done = hook.handle(
+                "stop",
+                payload,
+                home=home,
+                events_path=log,
+                ledger_dir=tmp_path / "ledgers",
+            )
+            assert done["ok"] and done["asks"] == asks
+
+        def look(self, **more):
+            got = []
+            for item in _watch.events(
+                home=home,
+                is_alive=alive,
+                ticks=1,
+                sleep=lambda s: None,
+                events_path=log,
+                resume=self.cursor,
+                tick_ends=True,
+                **more,
+            ):
+                if isinstance(item, _watch.TickEnd):
+                    # through JSON, as the cursor file keeps it
+                    self.cursor = json.loads(json.dumps(item.state))
+                elif item["kind"] == "ask":
+                    got.append(item["detail"])
+            return got
+
+    made = Session()
+    made.look()  # the baseline
+    made.say(_record("user", "2026-01-05T10:00:00.000Z", "do the filing"))
+    return made
+
+
+def test_an_ask_repeated_after_background_notices_is_told_once(session):
+    session.stop(f"Filed two.\n\n{ASK}")
+    session.stop(ASK)  # told too: the line of the first may be cut before the ask
+    assert len(session.look()) == 2
+    for minute in range(1, 4):
+        session.say(_note(f"2026-01-05T10:0{minute}:00.000Z"))
+        session.stop(ASK)
+        assert session.look() == []
+    session.stop(f"Filed four more.\n\n{ASK}")
+    assert len(session.look()) == 1  # a report is told, whatever it closes with
+
+
+def test_repeats_within_one_tick_are_told_once(session):
+    session.stop(ASK)
+    session.stop(ASK.replace("is the", "is still the"))
+    assert len(session.look()) == 1
+
+
+OTHER = "I need you to run the command on Hetzner."
+
+
+@pytest.mark.parametrize(
+    "first, then",
+    [
+        (ASK, ASK.replace("#12", "#13")),
+        (ASK, ASK.replace("the yes", "the yes or no")),
+        (ASK, ASK[:-1] + ", again: the last one expired."),
+        (ASK, f"{ASK}\n\nAlso blocked on the user: the bank code."),
+        (ASK, f"{ASK}\n\n| what | who |\n|---|---|\n| pay the invoice | needs you |"),
+        (ASK, f"Should I delete the bucket or keep it?\n\n{ASK}"),
+        (ASK, f"Please rotate the Stripe key today.\n\n{ASK}"),
+        (ASK, f"Your yes is needed to drop the old table.\n\n{ASK}"),
+        (ASK, f"**For the user:** the name of the package.\n\n{ASK}"),
+        # asked above the same sentence, in words no list of words would catch
+        *(
+            (ASK, f"{report}\n\n{ASK}")
+            for report in (
+                "You approved acme/app#12, but the rebase dismissed the approval.",
+                "Tell me which port to use for staging.",
+                "Decision needed: squash or rebase.",
+                "URGENT: the production key leaked, revoke it now.",
+                "I will delete the bucket at 18:00 unless told otherwise.",
+            )
+        ),
+        (f"Option A drops the table.\n\n{ASK}", f"Option A drops the base.\n\n{ASK}"),
+        # any other wording is told each time
+        (f"{OTHER}\n\n```\nls /srv\n```", f"{OTHER}\n\n```\nrm -r /srv\n```"),
+        (OTHER, OTHER),
+        ("1. Which port?\n\nI need you to answer it.",) * 2,
+        ("The only thing waiting on you is the amount.",) * 2,
+        # "#12" may be another repository's by now
+        ("The only thing waiting on you is the yes for #12.",) * 2,
+        # the first line is cut before the thing it names
+        (f"{'CI is green and the docs build. ' * 8}{ASK}", ASK),
+        (f"Should I delete the bucket or keep it?\n\n{ASK}", ASK),
+        # the line shows the sentence, not what stands after it
+        *(
+            (f"{ASK}{more}",) * 2
+            for more in (
+                "\n\nShould I delete the bucket or keep it?",
+                "\nI will delete the bucket at 18:00 unless told otherwise.",
+                f" {'It has been open for a while. ' * 6}See https://x.example/a.",
+            )
+        ),
+    ],
+)
+def test_an_ask_that_changed_or_may_have_is_told(session, first, then):
+    session.stop(first)
+    assert len(session.look()) == 1
+    session.stop(then)
+    assert len(session.look()) == 1
+
+
+def test_an_ask_that_comes_back_after_another_is_told(session):
+    for said in (ASK, OTHER, ASK):
+        session.stop(said)
+        assert len(session.look()) == 1
+
+
+def _stop_line(minute):
+    return {
+        "event": "stop",
+        "session_id": "s1",
+        "at": f"2026-01-05T12:{minute:02}:00+00:00",
+    }
+
+
+def test_an_ask_after_a_turn_that_ended_without_it_is_told():
+    told = repeats.ToldAsks()
+
+    def turn(minute, asks=True):
+        """One turn, with the memory through JSON as between two --once runs."""
+        nonlocal told
+        told.turn_ended(_stop_line(minute))
+        held = asks and told.is_repeat(_line(at=_stop_line(minute)["at"]))
+        now = repeats._seconds("2026-01-05T12:30:00+00:00")
+        told = repeats.ToldAsks(json.loads(json.dumps(told.as_dict(now=now))))
+        return held
+
+    assert [turn(0), turn(1), turn(2)] == [False, True, True]
+    turn(3, asks=False)  # "acme/app#12 was approved. Nothing is pending."
+    assert [turn(4), turn(5)] == [False, True]
+
+
+def test_an_ask_whose_line_lands_after_a_later_turn_ended_stands_for_nothing():
+    """The hook is asynchronous, so a turn's lines may land after the next turn's."""
+    told = repeats.ToldAsks()
+    first, settled, third = (_stop_line(n) for n in (1, 2, 3))
+    told.turn_ended(first)
+    told.turn_ended(settled)
+    assert not told.is_repeat(_line(at=first["at"]))
+    told.turn_ended(third)
+    assert not told.is_repeat(_line(at=third["at"]))
+    # and one whose own stop line has not landed yet is not taken for it
+    told.turn_ended(_stop_line(4))
+    assert not told.is_repeat(_line(at=_stop_line(5)["at"]))
+
+
+def test_the_watch_hears_of_a_turn_that_ended_without_the_ask(session):
+    session.stop(ASK)
+    assert len(session.look()) == 1
+    session.stop("acme/app#12 was approved and is merged.", asks=0)
+    assert session.look() == []
+    session.stop(ASK)
+    assert len(session.look()) == 1
+
+
+def test_an_answer_that_came_while_the_hook_ran_counts(session):
+    session.stop(ASK, then=_record("user", "2026-01-05T12:01:01.000Z", "done, look"))
+    assert len(session.look()) == 1
+    session.stop(ASK)
+    assert len(session.look()) == 1
+    session.stop(ASK)
+    assert session.look() == []
+
+
+def _write(path, *rows):
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    return path
+
+
+GO = _record("user", "2026-01-05T10:00:00.000Z", "go")
+ASKED = _record("assistant", "2026-01-05T10:01:00.000Z", ASK)
+
+
+def test_a_final_message_not_yet_in_the_transcript_is_told(tmp_path):
+    path = _write(tmp_path / "t.jsonl", GO, ASKED)
+    assert repeats.last_told(path, before=ASK) == GO["timestamp"]
+    assert repeats.last_told(path, before="Something else.") == ""
+    _write(path, GO, ASKED, _record("user", "2026-01-05T10:02:00.000Z", "yes"))
+    assert repeats.last_told(path, before=ASK) == ""
+
+
+def test_what_was_said_last_is_known_by_its_place_not_its_clock(tmp_path):
+    late = _record("user", "2026-01-05T09:00:00.000Z", "yes", uuid="u2")
+    path = _write(tmp_path / "t.jsonl", {**GO, "uuid": "u1"}, late, ASKED)
+    assert repeats.last_told(path, before=ASK) == "u2"
+
+
+@pytest.mark.parametrize("found", ["soon", "answered", "far"])
+def test_a_long_transcript_is_not_read_whole(tmp_path, monkeypatch, found):
+    from crowsnest import activity
+
+    noise = [_record("assistant", "2026-01-05T10:00:30.000Z", "x" * 500)] * 1000
+    rows = {
+        "soon": [*noise, GO, ASKED],
+        "answered": [*noise, ASKED, GO],
+        "far": [GO, *noise, ASKED],
+    }[found]
+    path = _write(tmp_path / "t.jsonl", *rows)
+    read = []
+    parse = activity._parse_lines
+    monkeypatch.setattr(
+        activity, "_parse_lines", lambda d, **k: read.append(len(d)) or parse(d, **k)
+    )
+    monkeypatch.setattr(repeats, "_MAX_LOOKS", 1)
+    told = repeats.last_told(path, before=ASK)
+    assert len(read) == 1 and told == (GO["timestamp"] if found == "soon" else "")
+
+
+def test_an_ask_is_written_although_its_marks_cannot_be_read(session, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("unreadable")
+
+    monkeypatch.setattr(repeats, "last_told", broken)
+    for _ in range(2):
+        session.stop(ASK)
+        assert len(session.look()) == 1
+
+
+def test_an_ask_the_filters_dropped_was_not_told(session):
+    session.stop(ASK)
+    session.look(shows=lambda event: False)
+    session.stop(ASK)
+    assert len(session.look()) == 1
+    session.stop(ASK)
+    assert session.look() == []
+
+
+@pytest.mark.parametrize(
+    "told",
+    [
+        _record("user", "2026-01-05T11:00:00.000Z", "yes, I sent it"),
+        _record(
+            "user",
+            "2026-01-05T11:00:00.000Z",
+            '<cross-session-message from="x">it was sent</cross-session-message>',
+            isMeta=True,
+            origin={"kind": "peer"},
+        ),
+        {
+            "type": "attachment",
+            "timestamp": "2026-01-05T11:00:00.000Z",
+            "attachment": {"type": "queued_command", "prompt": "yes, I sent it"},
+        },
+        {
+            "type": "user",
+            "timestamp": "2026-01-05T11:00:00.000Z",
+            "message": {"content": [{"type": "tool_result", "content": "Sent"}]},
+            "toolUseResult": {"answers": {"Sent?": "yes"}},
+        },
+        {
+            "type": "user",
+            "timestamp": "2026-01-05T11:00:00.000Z",
+            "message": {
+                "content": [
+                    {
+                        "type": "tool_result",
+                        "is_error": True,
+                        "content": "The user doesn't want to proceed: it was sent",
+                    }
+                ]
+            },
+        },
+        {
+            "type": "user",
+            "timestamp": "2026-01-05T11:00:00.000Z",
+            "message": {"content": [{"type": "tool_result", "content": "Approved"}]},
+            "toolUseResult": {"plan": "Send it"},
+        },
+        _record(
+            "user",
+            "2026-01-05T11:00:00.000Z",
+            "it was sent",
+            isMeta=True,
+            origin={"kind": "channel"},
+        ),
+        {
+            "type": "user",
+            "timestamp": "2026-01-05T11:00:00.000Z",
+            "message": {
+                "content": [
+                    {"type": "tool_result", "content": "ok"},
+                    {"type": "text", "text": "yes, I sent it"},
+                ]
+            },
+        },
+    ],
+    ids=["prompt", "peer", "queued", "answer", "refused", "plan", "channel", "beside"],
+)
+def test_the_same_ask_after_the_session_was_told_something_is_told(session, told):
+    session.stop(ASK)
+    assert len(session.look()) == 1
+    session.say(told)
+    session.stop(ASK)
+    assert len(session.look()) == 1
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        _record("user", "2026-01-05T11:00:00.000Z", "a summary", isCompactSummary=True),
+        _record("user", "2026-01-05T11:00:00.000Z", "Stop hook feedback", isMeta=True),
+        _record("user", "2026-01-05T11:00:00.000Z", "look at x", isSidechain=True),
+        {
+            "type": "attachment",
+            "timestamp": "2026-01-05T11:00:00.000Z",
+            "attachment": {"type": "queued_command", "commandMode": "task-notification"},
+        },
+        {
+            "type": "user",
+            "timestamp": "2026-01-05T11:00:00.000Z",
+            "message": {"content": [{"type": "tool_result", "content": "ok"}]},
+        },
+    ],
+    ids=["compaction", "hook", "sidechain", "queued-notice", "tool-result"],
+)
+def test_what_nobody_told_the_session_does_not_make_an_ask_new(session, record):
+    session.stop(ASK)
+    assert len(session.look()) == 1
+    session.say(record)
+    session.stop(ASK)
+    assert session.look() == []
+
+
+def test_two_sessions_with_one_ask_are_both_told(session):
+    session.stop(ASK)
+    session.stop(ASK, session="s2")
+    assert len(session.look()) == 2
+
+
+def _line(**more):
+    return {
+        "session_id": "s1",
+        "at": "2026-01-05T12:00:00+00:00",
+        "ask_key": "k",
+        "last_told": "u1",
+        **more,
+    }
+
+
+def test_an_ask_still_standing_after_the_window_is_told_again():
+    told = repeats.ToldAsks()
+    assert not told.is_repeat(_line())
+    assert told.is_repeat(_line(at="2026-01-05T23:59:00+00:00"))
+    # the window runs from when it was told, not from its last repeat
+    assert not told.is_repeat(_line(at="2026-01-06T00:01:00+00:00"))
+
+
+@pytest.mark.parametrize("field", ["ask_key", "last_told", "session_id", "at"])
+@pytest.mark.parametrize("value", [None, "", [], {}])
+def test_a_line_that_does_not_say_enough_is_always_told(field, value):
+    told = repeats.ToldAsks()
+    assert not told.is_repeat(_line(**{field: value}))
+    assert not told.is_repeat(_line(**{field: value}))
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        None,
+        [],
+        "x",
+        {"s1": 3},
+        {"s1": {"key": "k"}},
+        {"s1": {"last_told": "u1", "key": "k", "at": 5}},
+        {"s1": {"last_told": "u1", "key": "k", "at": "soon"}},
+    ],
+)
+def test_a_memory_that_does_not_read_as_one_is_none(state):
+    assert not repeats.ToldAsks(state).is_repeat(_line())
+
+
+def test_the_memory_keeps_only_what_can_still_hold_an_ask_back():
+    told = repeats.ToldAsks()
+    told.is_repeat(_line())
+    at = repeats._seconds("2026-01-05T13:00:00+00:00")
+    assert repeats.ToldAsks(told.as_dict(now=at)).is_repeat(_line())
+    assert told.as_dict(now=at + repeats.REPEAT_WINDOW_S) == {}
+
+
+def test_the_command_says_which_asks_its_own_filters_show(monkeypatch, tmp_path):
+    from crowsnest import __main__ as cli
+
+    seen = {}
+
+    def events(**kw):
+        seen.update(kw)
+        yield {"kind": "waiting", "name": "b"}
+        yield _watch.TickEnd({"v": _watch.CURSOR_VERSION, "at": 0})
+
+    drop = tmp_path / "drop.txt"
+    drop.write_text("quiet\n")
+    monkeypatch.setattr(_watch, "events", events)
+    monkeypatch.setattr(
+        _watch, "line", lambda event, plain=False: f"{event['kind']} {event['name']}"
+    )
+    cli.watch(
+        once=True, include_self=True, cursor="t", drop=str(drop), kinds="waiting,ask"
+    )
+    shows = seen["shows"]
+    assert shows({"kind": "ask", "name": "loud"})
+    assert not shows({"kind": "ask", "name": "quiet"})  # a dropped line
+    assert not shows({"kind": "idle", "name": "loud"})  # a kind not picked
