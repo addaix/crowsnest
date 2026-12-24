@@ -824,7 +824,17 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
     found = _STATE_TOKEN.match(text or "")
     if not found:
         return None, ""
-    evidence = said = _paragraph(text[found.end() :])
+    return found, _obstacle(_paragraph(text[found.end() :]))
+
+
+def _obstacle(said: str) -> str:
+    """The first word or phrase of ``said``, a state's evidence, that takes back what the
+    state says (``''`` when none does).
+
+    >>> _obstacle('PR #12 merged; #13 still open'), _obstacle('merged, no open PRs')
+    ('still', '')
+    """
+    evidence = said
     for answered in (_ANSWERED_LIST, _ANSWERED_ALONE, _ANSWERED_FOR, _ANSWERED):
         evidence = answered.sub(" ", evidence)
     evidence = _HANDED_OFF.sub(" ", evidence)
@@ -835,9 +845,25 @@ def _state_and_obstacle(text: str) -> tuple[re.Match | None, str]:
         or _BARE_NO.search(said)
     )
     if hit:
-        return found, hit.group(0).strip()
+        return hit.group(0).strip()
     going = _GOES_ON.search(evidence)
-    return found, going.group(0).strip(" \t;.-*") if going else ""
+    return going.group(0).strip(" \t;.-*") if going else ""
+
+
+def _borne_out(state: str) -> re.Match | None:
+    """The all-clear a ``state`` written as a sentence holds, unless the rest of the field
+    takes it back: it needs the evidence a status word needs.
+
+    >>> bool(_borne_out('all merged, nothing outstanding'))
+    True
+    >>> bool(_borne_out('in progress: lane A all merged; lane B still running'))
+    False
+    """
+    found = _is_a_real_all_clear(state)
+    if not found:
+        return None
+    rest = f"{state[: found.start()]}; {state[found.end() :]}"
+    return None if _obstacle(rest) else found
 
 
 #: Words that make a request a *decision* rather than an errand -- a choice between named
@@ -1587,7 +1613,7 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
     # The old rule first, so a verdict it already made keeps its reason, and with it the
     # attention revision (a changed reason would resurface the item). A status token's
     # reason is the whole field: the evidence is the point.
-    prose = _is_a_real_all_clear(state)
+    prose = _borne_out(state)
     stated = prose or _stated_status(state)
 
     def closed_by_state() -> Verdict:
