@@ -4154,10 +4154,14 @@ DFLT_REWATCH_TEXT = (
     "not to (or cannot), do not answer at length: run `crowsnest rewatch-decline {name} "
     '--reason "<why>"` and the watchdog stops asking until your watch state changes.'
 )
-#: Nudges sent before the watchdog gives up and tells the owner instead; the gap doubles
-#: from ``min_minutes`` up to ``MAX_NUDGE_GAP_MIN`` (#629).
-DFLT_MAX_NUDGES = 4
+#: Nudges per incident: a watch that stays off is said once, and again only when its state
+#: changed in between. With more, the gap doubles from ``min_minutes`` up to
+#: ``MAX_NUDGE_GAP_MIN`` (#629).
+DFLT_MAX_NUDGES = 1
 MAX_NUDGE_GAP_MIN = 12 * 60.0
+#: How long after the first nudge the owner is told, at the earliest: a lookout can be in the
+#: middle of a long turn.
+DFLT_OWNER_MINUTES = 7.5 * 60
 _WATCH_COMMAND = re.compile(r"(?:^|[\s/])(?:crowsnest|cw)(?:\s+\S+)*?\s+watch(?:\s|$)")
 
 
@@ -4242,6 +4246,7 @@ def rewatch(
     min_minutes: float = 30.0,
     max_nudges: int = DFLT_MAX_NUDGES,
     max_minutes: float = MAX_NUDGE_GAP_MIN,
+    owner_minutes: float = DFLT_OWNER_MINUTES,
     home: str | Path | None = None,
     config: str | Path | None = None,
     table: Sequence[tuple[int, int, str]] | None = None,
@@ -4259,10 +4264,12 @@ def rewatch(
     working or waiting on its human; the next tick asks again), ``"waited"`` (inside the
     backoff gap), ``"declined"`` (the lookout ran :func:`rewatch_decline`), ``"gave_up"``
     (``max_nudges`` went unanswered; the owner is told once through ``notify``, default
-    ``[guard] notify``, and nobody is woken again) or ``"woken"`` (``text`` was sent
+    ``[guard] notify``, ``owner_minutes`` after the first nudge at the earliest, and nobody
+    is woken again) or ``"woken"`` (``text`` was sent
     through :func:`tell`; a refusal comes back as ``"refused"`` with the ``reason``).
 
-    The gap after the k-th nudge is ``min_minutes * 2**(k-1)``, capped at ``max_minutes``
+    An incident, a watch that is off and stays off, gets one nudge (``max_nudges``). The gap
+    after the k-th is ``min_minutes * 2**(k-1)``, capped at ``max_minutes``
     (#629: a lookout that cannot restart its watch was nudged every 30 minutes for days).
     A decline or a give-up lasts until the watch state changes: a watcher reappears, or
     the session's pid changes (a restart). ``state_path`` holds the record per name, in
@@ -4303,12 +4310,14 @@ def rewatch(
     gap = min(min_minutes * 2 ** max(count - 1, 0), max_minutes) * 60
     waiting = bool(count) and when - _num(entry.get("last"), float) < gap
     if count >= max(max_nudges, 1):
-        if waiting:  # the last nudge gets its full gap to be answered first
+        first = _num(entry.get("first", entry.get("last")), float)
+        # the last nudge gets its full gap to be answered first
+        if waiting or when - first < owner_minutes * 60:
             return {"action": "waited", "name": name, "pid": target.pid}
         if not entry.get("escalated"):
             push = notify or _rewatch_notifier(config)
             body = (
-                f"{name}'s `crowsnest watch` has been down through {count} nudges with no "
+                f"{name}'s `crowsnest watch` has been down through {count} nudge(s) with no "
                 "answer; the watchdog has stopped nudging. Intents reach it only when "
                 "someone looks. Restart its watch, or run `crowsnest rewatch-decline`."
             )
@@ -4338,7 +4347,12 @@ def rewatch(
         lambda e: (
             e
             if e.get("declined") is not None
-            else {"last": when, "count": count + 1, "pid": target.pid}
+            else {
+                "first": entry.get("first", entry.get("last", when)) if count else when,
+                "last": when,
+                "count": count + 1,
+                "pid": target.pid,
+            }
         ),
     )
     return {"action": "woken", "name": name, "pid": target.pid, "nudges": count + 1}

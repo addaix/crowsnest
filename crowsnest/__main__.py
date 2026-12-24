@@ -4238,9 +4238,10 @@ def rewatch(
 ) -> str:
     """Wake the lookout NAME when no `crowsnest watch` runs under it (#177).
 
-    The gap doubles from `--min-minutes` (cap 12 h); after `--max-nudges` unanswered, the
-    owner is told once through `[guard] notify` and nobody is woken again until the watch
-    state changes. A lookout can end the nudges with `rewatch-decline` (#629).
+    A watch that stays off is said once. With a higher `--max-nudges` the gap doubles from
+    `--min-minutes` (cap 12 h). When none is answered, the owner is told once through
+    `[guard] notify`, seven and a half hours after the first at the earliest, and nobody is
+    woken again until the watch state changes. A lookout can end the nudges with `rewatch-decline` (#629).
 
     For a watchdog, beside `revive`. Without a watcher an `ask`, `tell` or `start` intent
     waits unread. A live, idle lookout with none is sent `--text` through its inbox, at most
