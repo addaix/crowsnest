@@ -22,7 +22,8 @@ ending, the polled one is dropped and the hook's line is the one that is yielded
 hooks installed the file never appears and the stream is exactly the registry diff.
 
 A session that waits on its person often ends each later turn with the same request. Such
-an ``ask`` is told once: :mod:`crowsnest.repeats` says when one is news again (#810).
+an ``ask`` is told once: :mod:`crowsnest.repeats` says which, and when it is news again
+(#810).
 
 **The attention store.** A person can put an item off (:mod:`crowsnest.attention`'s
 ``later``) until a time, or until it changes. Nobody schedules that wake -- discussion
@@ -1133,6 +1134,7 @@ def events(
     row_context=None,
     resume: Mapping | None = None,
     tick_ends: bool = False,
+    shows: Callable[[dict], bool] = lambda event: True,
 ) -> Iterator[dict]:
     """Yield one dict per change, forever -- or for ``ticks`` snapshots when given.
 
@@ -1151,8 +1153,11 @@ def events(
     an earlier stream stopped instead (#627): its snapshot is the baseline and the hook
     log is read from its position, so what changed in between is told, and an item it
     already woke for is not woken again. One that does not read as a cursor is a fresh
-    start. An ask a session repeats, told nothing in between, is told once
-    (:class:`crowsnest.repeats.ToldAsks`, #810). ``tick_ends`` yields a :class:`TickEnd` after each tick's events.
+    start. ``tick_ends`` yields a :class:`TickEnd` after each tick's events.
+
+    An ask a session only repeats, told nothing in between, is told once
+    (:class:`crowsnest.repeats.ToldAsks`, #810). ``shows`` says whether the caller shows an
+    event: an ask its filters drop was not told, so it holds none back.
     """
     from crowsnest.rows import dflt_row_context
 
@@ -1179,7 +1184,7 @@ def events(
             event
             for record in records
             if (event := hook_event(record))
-            and not (event["kind"] == "ask" and asked.is_repeat(record))
+            and not (event["kind"] == "ask" and asked.is_repeat(record, shown=shows(event)))
         ]
         this_tick: set[str] = set()
         after = snapshot(home=home, is_alive=is_alive, all_homes=all_homes, config=config)

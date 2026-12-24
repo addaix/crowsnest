@@ -4,27 +4,29 @@ A session that waits on its person often ends every later turn with the same req
 each of those turns ends because a background task reported, not because anyone answered.
 The watch tells such an ask once.
 
-Only one form of ask can be a repeat: a message that *ends* with the session saying what
-the one thing is, and naming it by a link or an issue number::
+Only one message can be a repeat: one that is nothing but the sentence saying what the one
+thing is, and naming it by a link or an issue number::
 
     The only thing waiting on you is the yes for acme/app#12.
 
-That sentence says for itself that nothing else is asked, so the report above it may
-change from turn to turn. Any other ask is told every time: whether two free sentences ask
-the same thing is a guess, and a wrong guess hides a question from the person.
+It is held back when the last ask told of that session ended with the same sentence. A
+message with a report above the sentence is told every time, since the report may ask or
+change something too, and so is any other wording: whether two free texts ask the same
+thing is a guess, and a wrong guess hides a question from the person.
 
-Two facts decide, both written on the ask's own line of the event log by the ``Stop``
-hook, which holds the whole message and the transcript: ``ask_key`` (:func:`ask_key`) and
-``told_at``, when the session was last told something before it said this
-(:func:`last_told_at`). :class:`ToldAsks` is the watch's side. The two errors do not cost
-the same: a repeat let through costs the watcher one turn, an ask held back is one the
-person may not hear of. So whatever is not known (no key, no time, a line written by an
-older hook) counts as new.
+Three facts decide, written on the ask's own line of the event log by the ``Stop`` hook,
+which holds the whole message and the transcript: ``ask_key`` (:func:`ask_key`),
+``ask_alone`` (:func:`is_alone`) and ``last_told``, the last thing the session was told
+before it said this (:func:`last_told`). :class:`ToldAsks` is the watch's side. The two
+errors do not cost the same: a repeat let through costs the watcher one turn, an ask held
+back is one the person may not hear of. So whatever is not known (no key, a line written
+by an older hook) counts as new.
 
->>> once = ask_key("Merged two. The only thing waiting on you is the yes for acme/app#12.")
->>> once == ask_key("CI is green. The only thing waiting on you is still the yes for acme/app#12.")
-True
->>> once == ask_key("CI is green. The only thing waiting on you is the yes for acme/app#13.")
+>>> told = "Merged two. The only thing waiting on you is the yes for acme/app#12."
+>>> again = "The only thing waiting on you is still the yes for acme/app#12."
+>>> ask_key(told) == ask_key(again), is_alone(told), is_alone(again)
+(True, False, True)
+>>> ask_key(again) == ask_key(again.replace("#12", "#13"))
 False
 """
 
@@ -40,7 +42,7 @@ from typing import Any
 from crowsnest.activity import tail_records
 from crowsnest.triage import asks_in
 
-__all__ = ["REPEAT_WINDOW_S", "ToldAsks", "ask_key", "last_told_at"]
+__all__ = ["REPEAT_WINDOW_S", "ToldAsks", "ask_key", "is_alone", "last_told"]
 
 #: How long an ask that was told stays told. Past it, one still standing is told again:
 #: a reminder a night later is worth a turn.
@@ -48,50 +50,53 @@ REPEAT_WINDOW_S = 12 * 3600
 
 #: The sentence that says what the one thing is, up to the thing itself.
 _THE_ONLY_THING = re.compile(
-    r"\bthe only thing (?:still )?"
-    r"(?:waiting (?:on|for) you|that (?:still )?(?:needs|waits (?:on|for)) you)"
+    r"\bthe only thing (?:still )?(?:waiting on you|that (?:still )?needs you)"
     r"(?: now)? is (?:still )?",
     re.IGNORECASE,
 )
 #: What names the thing: a link, or an issue number.
 _NAMED = re.compile(r"https?://\S|#\d")
-#: Words of the report above that may put a second thing to the person.
-_MAY_ASK = re.compile(
-    r"\?|\bplease\b|\b(?:can|could|would|will|should|may|do|did|have) (?:you|i)\b"
-    r"|\byou(?:'ll|\u2019ll)? (?:need|must|should|can|could|decide|choose|pick)\b"
-    r"|\byour (?:yes|no|ok|okay|call|approval|decision|choice|answer|go|word)\b"
-    r"|\b(?:needs|need|on|for|from) you\b",
-    re.IGNORECASE,
-)
-_LINK = re.compile(r"https?://[^\s)>\]]+")
+#: How often the window on a transcript may double (from 256 KB) while looking for what
+#: the session was last told: a hook that reads a whole long transcript may be killed.
+_MAX_LOOKS = 8
 
 
 def ask_key(said: str) -> str:
-    """What the final message ``said`` ends by asking, as a hash; ``""`` when it does not
-    end by naming the one thing it waits for, or when the rest of it may ask something too.
+    """What the final message ``said`` ends by asking, as a hash of all that follows "The
+    only thing waiting on you is"; ``""`` when it does not end so, names no link or number,
+    or asks something before it (the event line would show that ask, not this one).
 
     >>> closing = "The only thing that needs you is the yes/no in acme/app#4."
-    >>> bool(ask_key(closing)), ask_key("Should I drop the old table? " + closing)
+    >>> bool(ask_key(closing)), ask_key("I need you to pick a port. " + closing)
     (True, '')
     >>> ask_key("The only thing waiting on you is the review."), ask_key("I need you to run it.")
     ('', '')
     """
     found = _THE_ONLY_THING.search(said)
-    if not found:
+    if (
+        not found
+        or not _NAMED.search(said, found.end())
+        or asks_in(said[: found.start()])
+    ):
         return ""
-    report, thing = said[: found.start()], said[found.end() :]
-    if not _NAMED.search(thing):
-        return ""
-    if _MAY_ASK.search(_LINK.sub(" ", report)) or asks_in(report):
-        return ""
-    meant = " ".join(thing.split()).removesuffix(".")
+    meant = " ".join(said[found.end() :].split()).removesuffix(".")
     return hashlib.sha256(meant.encode()).hexdigest()[:16]
+
+
+def is_alone(said: str) -> bool:
+    """Is ``said`` nothing but that sentence, and what follows it, which the key covers?
+
+    >>> is_alone("**The only thing waiting on you is acme/app#4.**"), is_alone("CI is red.")
+    (True, False)
+    """
+    return bool(_THE_ONLY_THING.match(said.lstrip(" \t\r\n*_>")))
 
 
 def _is_told(record: Mapping[str, Any]) -> bool:
     """Is this transcript record something told to the session: a prompt, a message from
-    another session, an answer to its question, a refused tool call? Not a tool's result, a background task's
-    notice, a hook's words or a compaction's summary.
+    another session, an answer to its question, a yes to its plan, a refused tool call?
+    Not a tool's result, a background task's notice, a hook's words or a compaction's
+    summary.
 
     >>> _is_told({"type": "user", "message": {"content": "yes, merge it"}})
     True
@@ -114,15 +119,22 @@ def _is_told(record: Mapping[str, Any]) -> bool:
     blocks = (
         [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
     )
+    beside = " ".join(str(b.get("text") or "") for b in blocks).strip()
     if any(b.get("type") == "tool_result" for b in blocks):
         result = record.get("toolUseResult")
-        # an answer to its question, or a tool call the person refused, with their words
-        return (isinstance(result, Mapping) and "answers" in result) or any(
-            b.get("is_error") and _REFUSED in str(b.get("content")) for b in blocks
+        # an answer to its question, a plan the person said yes to, words put beside a
+        # result, or a tool call they refused
+        return (
+            (isinstance(result, Mapping) and bool({"answers", "plan"} & result.keys()))
+            or bool(beside and not beside.startswith("<system-reminder"))
+            or any(
+                b.get("is_error") and _REFUSED in str(b.get("content")) for b in blocks
+            )
         )
-    said = " ".join(str(b.get("text") or "") for b in blocks) or content
-    if record.get("isMeta"):
-        return _kind(record) == "peer" or "<cross-session-message" in str(said)
+    said = beside or content
+    if record.get("isMeta"):  # what somebody sent says where it comes from
+        sent = _kind(record) not in ("", "task-notification")
+        return sent or "<cross-session-message" in str(said)
     return not _is_notice(record, said)
 
 
@@ -154,31 +166,37 @@ def _text(record: Mapping[str, Any]) -> str:
     ).strip()
 
 
-def last_told_at(transcript: str | Path, *, before: str) -> str:
-    """When the session of ``transcript`` was last told something, by its person or by
-    another session, before it said ``before`` (its final message).
+def last_told(transcript: str | Path, *, before: str) -> str:
+    """The last thing the session of ``transcript`` was told, by its person or by another
+    session, before it said ``before`` (its final message): that record's id, or its time.
 
-    ``""`` when no such record is found, when the message is not in the transcript, or when
-    something was told after it: an answer that came while the hook ran must not read as
-    known, and neither may the same words of an earlier turn stand for a message not
-    written yet.
+    ``""`` when no such record is found near enough, when the message is not in the
+    transcript, or when something was told after it: an answer that came while the hook ran
+    must not read as known, and neither may the same words of an earlier turn stand for a
+    message not written yet.
 
-    >>> last_told_at("/nonexistent-file-for-doctest", before="Done.")
+    >>> last_told("/nonexistent-file-for-doctest", before="Done.")
     ''
     """
+    looks = 0
 
-    def told(records: list[Any]) -> str:
-        for at in range(len(records) - 1, -1, -1):
-            text = _text(records[at])
-            if _is_told(records[at]):
-                return ""
-            if text and before.strip().endswith(text):
-                stamps = (r.get("timestamp") for r in records[:at] if _is_told(r))
-                return max((str(t or "") for t in stamps), default="")
-        return ""
+    def told(records: list[Any]) -> str | None:
+        """``None``: a longer window may still say."""
+        said = False
+        for record in reversed(records):
+            if _is_told(record):
+                return str(record.get("uuid") or record.get("timestamp") or "") * said
+            text = _text(record)
+            said = said or bool(text and before.strip().endswith(text))
+        return None
 
-    records, _ = tail_records(transcript, enough=lambda rs: bool(told(rs)))
-    return told(records)
+    def enough(records: list[Any]) -> bool:
+        nonlocal looks
+        looks += 1
+        return looks >= _MAX_LOOKS or told(records) is not None
+
+    records, _ = tail_records(transcript, enough=enough)
+    return told(records) or ""
 
 
 def _seconds(stamp: Any) -> float | None:
@@ -189,7 +207,7 @@ def _seconds(stamp: Any) -> float | None:
     return then.timestamp() if then.tzinfo else None
 
 
-_KEPT = ("told_at", "key", "at")
+_KEPT = ("last_told", "key", "at")
 
 
 class ToldAsks:
@@ -200,10 +218,10 @@ class ToldAsks:
 
     >>> told = ToldAsks()
     >>> ask = {"session_id": "s1", "at": "2026-01-05T12:00:00+00:00", "ask_key": "k",
-    ...        "told_at": "2026-01-05T11:00:00Z"}
+    ...        "ask_alone": True, "last_told": "u1"}
     >>> told.is_repeat(ask), told.is_repeat({**ask, "at": "2026-01-05T12:30:00+00:00"})
     (False, True)
-    >>> told.is_repeat({**ask, "told_at": "2026-01-05T12:40:00Z"})
+    >>> told.is_repeat({**ask, "last_told": "u2"})
     False
     """
 
@@ -217,26 +235,28 @@ class ToldAsks:
             and _seconds(kept["at"]) is not None
         }
 
-    def is_repeat(self, record: Mapping[str, Any]) -> bool:
-        """Was this ask (an ``ask`` line of the event log) the last one told of its
-        session? One that was not is remembered as told now."""
+    def is_repeat(self, record: Mapping[str, Any], *, shown: bool = True) -> bool:
+        """Is this ask (an ``ask`` line of the event log) nothing but the last one told of
+        its session? One that is not is remembered as told now, unless the watcher's own
+        filters keep it from being ``shown``."""
         sid, key = record.get("session_id"), record.get("ask_key")
-        told_at, at = record.get("told_at"), record.get("at")
+        last_told, at = record.get("last_told"), record.get("at")
         if not (sid and isinstance(sid, str)):
             return False
         now = _seconds(at)
-        known = all(isinstance(x, str) and x for x in (key, told_at, at))
-        if not known or now is None:
+        known = all(isinstance(x, str) and x for x in (key, last_told, at))
+        if not (known and shown) or now is None:
             self._told.pop(sid, None)  # another ask came between
             return False
         kept = self._told.get(sid)
         if (
             kept
-            and (kept["key"], kept["told_at"]) == (key, told_at)
+            and record.get("ask_alone") is True
+            and (kept["key"], kept["last_told"]) == (key, last_told)
             and 0 <= now - _seconds(kept["at"]) <= self.window
         ):
             return True
-        self._told[sid] = {"told_at": told_at, "key": key, "at": at}
+        self._told[sid] = {"last_told": last_told, "key": key, "at": at}
         return False
 
     def as_dict(self, *, now: float) -> dict[str, dict]:

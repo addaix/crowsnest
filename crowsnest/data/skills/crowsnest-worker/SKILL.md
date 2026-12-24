@@ -61,7 +61,7 @@ When you are told to keep something running "until I say otherwise" (a scan ever
 
 ## Asking the user for something
 
-Ask once. Put a request that stands in your ledger's `open questions` (and on the page, when you have one), and end a turn with it again only when it is new, has changed, or the user's answer did not settle it. When one thing waits and your turns go on ending meanwhile, close each with the same sentence, the thing named by its link or issue number: "The only thing waiting on you is the yes for acme/app#12." The watching session is woken by that once; any other wording wakes it at every turn. Never write it when something else waits too.
+Ask once. Put a request that stands in your ledger's `open questions` (and on the page, when you have one), and end a turn with it again only when it is new, has changed, or the user's answer did not settle it. When one thing waits, end the turn that asks for it with this sentence, the thing named by its link or issue number: "The only thing waiting on you is the yes for acme/app#12." When later turns end with nothing new for the user (a background task reported, a check passed), answer with that same sentence and nothing else, and put the news in your ledger: the watching session is then woken once, not at every turn. A turn with more to say says it, and wakes the watcher. Never write the sentence when something else waits too.
 
 ## Your ledger
 
