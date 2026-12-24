@@ -2086,6 +2086,7 @@ def plan(
     workers: int = PLAN_WORKERS,
     timeout: float | None = PLAN_TIMEOUT_S,
     git_timeout: float = GIT_TIMEOUT,
+    again_timeout: float | None = None,
     progress: Callable[[int, int], None] | None = None,
     peek: Callable[[LiveSession], str | None] | None = None,
 ) -> list[dict]:
@@ -2100,6 +2101,11 @@ def plan(
     and one whose checks outlast ``timeout`` seconds is kept (#228: with ~150 live
     sessions the sequential walk took over twenty minutes); ``git_timeout`` bounds each
     git command they run. ``progress(done, total)`` reports each one finished.
+
+    ``again_timeout`` (off by default) checks the ones that outlasted it once more, with
+    that many seconds each: on a loaded machine the long sessions run out of time beside
+    each other at every run, and were kept for good. One round of the workers, so it adds
+    at most that long; the ones past :data:`PLAN_WORKERS` stay kept.
     """
     settings = guard_settings(path=config) if settings is None else settings
     if sessions is None:
@@ -2111,19 +2117,35 @@ def plan(
             settings=settings, home=home, config=config, sessions=sessions, peek=peek
         )
     ctx = _with_peek(ctx, peek)
-    out = []
-    for s, reasons in zip(
+    found = _reasons_each(
         sessions,
-        _reasons_each(
-            sessions,
+        ctx,
+        checks,
+        workers=workers,
+        timeout=timeout,
+        git_timeout=git_timeout,
+        progress=progress,
+    )
+    late = [i for i, why in enumerate(found) if why and why[0].startswith(TIMED_OUT)]
+    late = late[:PLAN_WORKERS] if again_timeout else []
+    if late:
+        from crowsnest import ownwork
+
+        # What the first try asked of git and GitHub is in ``ctx.memo``; a scan that ran
+        # out of time is asked again.
+        ownwork.forget_timeouts(ctx.memo)
+        second = _reasons_each(
+            [sessions[i] for i in late],
             ctx,
             checks,
-            workers=workers,
-            timeout=timeout,
-            git_timeout=git_timeout,
-            progress=progress,
-        ),
-    ):
+            workers=len(late),
+            timeout=again_timeout,
+            git_timeout=NAMED_GIT_TIMEOUT,
+        )
+        for i, why in zip(late, second):
+            found[i] = why
+    out = []
+    for s, reasons in zip(sessions, found):
         out.append(
             {
                 "session": {
@@ -2832,6 +2854,7 @@ def reap(
     why: str = "",
     recent_store: MutableMapping[str, dict] | None = None,
     peek: Callable[[LiveSession], str | None] | None = None,
+    again_timeout: float | None = None,
 ) -> dict:
     """The plan, and -- only with ``apply=True`` -- the closes, at most ``max_closes``.
 
@@ -2840,6 +2863,11 @@ def reap(
 
     ``why`` names what started the run (a timer's ``nightly``, mem-guard's ``memory``);
     it is recorded with each close.
+
+    ``again_timeout`` is :func:`plan`'s: ``crowsnest reap`` passes
+    :data:`NAMED_TIMEOUT_S`, but not in a run that memory running short started
+    (nothing closes before the second try is done), and the guard's tick, which has
+    alerts to send, does not.
 
     ``closer`` is the seam that ends a session (:func:`sigterm_closer` by default). Every
     close appends ``{name, session_id, cwd, resume, result}`` to
@@ -2858,6 +2886,7 @@ def reap(
         home=home,
         config=config,
         peek=peek,
+        again_timeout=again_timeout,
     )
     by_pid = {s.pid: s for s in sessions}
     closes = [r for r in rows if r["close"]]

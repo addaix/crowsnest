@@ -2427,9 +2427,9 @@ def _same_change(
 _CAME = frozenset("?ARC")
 
 
-def _porcelain_codes(status: str, root: str) -> Iterable[tuple[str, str]]:
+def _porcelain_entries(status: str, root: str) -> Iterable[tuple[str, str]]:
     """``(path, two-letter status)`` of ``git status --porcelain -z`` (a rename's old
-    path skipped)."""
+    path skipped), the path as git names it: a link is itself, not where it leads."""
     entries = status.split("\0")
     i = 0
     while i < len(entries):
@@ -2439,7 +2439,67 @@ def _porcelain_codes(status: str, root: str) -> Iterable[tuple[str, str]]:
             continue
         if entry[0] in "RC":
             i += 1  # the next entry is the path it came from
-        yield os.path.realpath(os.path.join(root, entry[3:])), entry[:2]
+        yield os.path.join(root, entry[3:]), entry[:2]
+
+
+#: How many files :func:`_newest_change` looks at before it gives up (doubt keeps): a
+#: folder with a ``node_modules`` in it holds tens of thousands.
+MAX_LOOKED = 100_000
+#: How long before the session began the last change must be: a disk may keep whole
+#: seconds, and its clock may lag the one a transcript is dated by.
+BEFORE_SLACK_S = 2.0
+
+
+def _newest_change(path: str) -> float:
+    """When ``path``, or anything in the folder it is, last changed by its ctime;
+    infinity when that cannot be told.
+
+    The ctime and not the mtime: writing, moving, copying, unpacking, linking, a
+    ``chmod`` and ``touch -t`` all set it to the present, and nothing sets it back. A
+    file moved out of a folder, or deleted in it, sets the folder's."""
+    newest, looked = 0.0, 0
+    stack = [path]
+    try:
+        while stack:
+            here = stack.pop()
+            seen = os.lstat(here)
+            newest = max(newest, seen.st_ctime)
+            looked += 1
+            if looked > MAX_LOOKED:
+                return math.inf
+            if stat.S_ISDIR(seen.st_mode):
+                stack += [os.path.join(here, name) for name in os.listdir(here)]
+    except OSError:
+        return math.inf
+    return newest
+
+
+def _was_there(run, at: str, code: str, since: float, *, root: str) -> bool:
+    """Was the untracked path ``at`` there, just as it is, before the session began
+    (``since``)? Then nothing in it is the session's, whatever its commands name: a line
+    that makes a folder and lists another one names both, and a folder of old build
+    output in a shared checkout kept every session that had listed it. Only for ``??``:
+    a tracked file's change is also a change of what HEAD and the index hold. A path that
+    cannot be read, or holds too much to look through, was not (doubt keeps).
+
+    A folder moved into the checkout takes its files along with their old ctimes, and
+    once some of it is committed git lists the rest file by file: so the folders between
+    ``root`` and ``at`` must be as old too. A file the session only made untracked again
+    (``git reset`` over a commit from before it) is let go: its content is not its own."""
+    if code != "??" or os.name == "nt":  # Windows: st_ctime is the time of creation
+        return False
+    key = ("newest-change", at)  # once per run: every session that named it asks
+    if key not in run.memo:
+        newest = _newest_change(at)
+        above = os.path.dirname(os.path.normpath(at))
+        while newest < math.inf and above != root and _under(above, root):
+            try:
+                newest = max(newest, os.lstat(above).st_ctime)
+            except OSError:
+                newest = math.inf
+            above = os.path.dirname(above)
+        run.memo[key] = newest
+    return run.memo[key] < since - BEFORE_SLACK_S
 
 
 def _spells(path: str, others: Iterable[str]) -> bool:
@@ -2595,6 +2655,13 @@ class _TimedOut:
 
     after: float
     what: Any
+
+
+def forget_timeouts(memo: MutableMapping) -> None:
+    """Drop the scans that ran out of time from a run's ``memo``, so that a second try
+    with a longer limit asks git again."""
+    for key in [k for k, v in list(memo.items()) if isinstance(v, _TimedOut)]:
+        memo.pop(key, None)
 
 
 @dataclass
@@ -2979,9 +3046,14 @@ def own_unlanded(
                 status = run.ask(["status", "--porcelain", "-z"], cwd=wt)
                 mine = [
                     p
-                    for p, code in _porcelain_codes(status, wt)
-                    if work.wrote(p, root=wt, came=not _CAME.isdisjoint(code))
+                    for at, code in _porcelain_entries(status, wt)
+                    if work.wrote(
+                        p := os.path.realpath(at),
+                        root=wt,
+                        came=not _CAME.isdisjoint(code),
+                    )
                     and _its_dirt(run, work, p, code, wt)
+                    and not _was_there(run, at, code, since, root=wt)
                 ]
                 if mine:
                     reasons.append(f"its own uncommitted change in {wt}: {mine[0]}")

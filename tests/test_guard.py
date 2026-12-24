@@ -680,6 +680,54 @@ def test_a_session_whose_checks_outlast_the_timeout_is_kept_not_closed():
     assert rows[1]["keep_because"][0].startswith(guard.TIMED_OUT)
 
 
+def test_a_session_that_ran_out_of_time_is_checked_once_more_when_asked():
+    """A long session run beside others on a loaded machine timed out at every run."""
+    import time as _time
+
+    tries: dict[int, int] = {}
+
+    def slow_at_first(session, ctx):
+        tries[session.pid] = tries.get(session.pid, 0) + 1
+        if session.pid == 2 and tries[2] == 1:
+            _time.sleep(1.5)
+        if session.pid == 3:
+            _time.sleep(1.5)
+        return "it is busy" if session.pid == 4 else None
+
+    def rows(**kw):
+        tries.clear()
+        sessions = [_session(pid) for pid in (1, 2, 3, 4)]
+        return guard.plan(
+            sessions=sessions, ctx=_ctx(), checks=(slow_at_first,), timeout=0.4, **kw
+        )
+
+    assert [r["close"] for r in rows()] == [True, False, False, False]
+    assert tries == {1: 1, 2: 1, 3: 1, 4: 1}
+    again = rows(again_timeout=0.4)
+    assert [r["close"] for r in again] == [True, True, False, False]
+    assert again[2]["keep_because"][0].startswith(guard.TIMED_OUT)  # late twice: kept
+    assert again[3]["keep_because"] == ["it is busy"]
+    assert tries == {1: 1, 2: 2, 3: 2, 4: 1}  # only the late ones, and only once more
+
+
+def test_a_second_try_asks_git_again_for_what_ran_out_of_time():
+    from crowsnest import ownwork
+
+    memo = {"slow": ownwork._TimedOut(20.0, "git status"), "known": "clean"}
+    ownwork.forget_timeouts(memo)
+    assert memo == {"known": "clean"}
+
+
+@pytest.mark.parametrize(
+    "why, patient", [("nightly", True), ("", True), ("memory", False)]
+)
+def test_a_reap_for_memory_does_not_wait_for_a_second_try(monkeypatch, why, patient):
+    asked = {}
+    monkeypatch.setattr(guard, "reap", lambda **kw: asked.update(kw) or {"plan": []})
+    tools.reap(why=why)
+    assert bool(asked["again_timeout"]) is patient
+
+
 def test_a_timed_out_session_says_where_its_checks_were():
     """#558: "checks timed out" named nothing, so the slow checkout could not be found."""
     import threading
