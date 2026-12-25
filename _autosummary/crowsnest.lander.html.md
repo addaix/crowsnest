@@ -45,7 +45,9 @@ Replies
   if that passes; otherwise each change gets one `Still queued` comment per head
   (no session is woken: there is nothing to do). After a landing on a moved base,
   nothing dropped is sent back that tick, since mergeset’s evidence was against the
-  old base (#592).
+  old base (#592). A reply is written down before its first step, as a merge is
+  before it is asked for, and what the forge did not take, or a run did not get to, the
+  next tick finishes, once (#848).
 
 The switch, and the heartbeat
 : Whether a repository lands through the lander is a variable on the repository
@@ -106,6 +108,7 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 | [`SQUASH_RETRIES`](#crowsnest.lander.SQUASH_RETRIES)        | How many more times a stack's child the forge refused right after its parent's squash is tried, and how far apart (#649's review: GitHub answers 405 "Base branch was modified" for a moment after a merge moved it).                             |
 | [`MERGE_TICKS`](#crowsnest.lander.MERGE_TICKS)           | How many ticks in a row a change's merge may go without an answer from the forge before the change is sent back, so the ones behind it land.                                                                                                      |
 | [`UNREAD_DAYS`](#crowsnest.lander.UNREAD_DAYS)           | How long a merge that was never seen to finish is asked about, when every read of it fails, before it is forgotten.                                                                                                                               |
+| [`STALE_LOCK_S`](#crowsnest.lander.STALE_LOCK_S)          | only the tick that holds the lander's lock works there, and it has not begun to yet.                                                                                                                                                              |
 | [`REBASES`](#crowsnest.lander.REBASES)               | How many times one run rebases its validated batch onto a default branch that moved under it (a person's merge in the web UI, a tool that does not ask the hook) and runs the gate once more, before it leaves the batch to the next tick (#592). |
 | [`CONFLICTS_NOW`](#crowsnest.lander.CONFLICTS_NOW)         | The reason [`rebased_tree()`](#crowsnest.lander.rebased_tree) gives when the batch conflicts with the moved base: the one case where the next tick will likely send a change back.                                                   |
 | [`DEFERRED_KEEP_DAYS`](#crowsnest.lander.DEFERRED_KEEP_DAYS)    | How long a deferral already said on a PR is remembered, so the same head is not told again on every tick the machine stays loaded.                                                                                                                |
@@ -160,11 +163,11 @@ the settings with `mergeset.command_validation()`), `depends=` (default
 
 ### Classes
 
-| [`DryForge`](#crowsnest.lander.DryForge)(forge, \*[, only])   | A forge that reads through `forge` and records every write instead of doing it.                                                                                                                                           |
-|--------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`GhForge`](#crowsnest.lander.GhForge)(repo[, run])          | The forge through the `gh` CLI, for one repository `owner/name`.                                                                                                                                                          |
-| [`Groups`](#crowsnest.lander.Groups)()                      | The process groups of calls still running, for a caller that returns before they are done and must end them itself (`crowsnest queue`, #664: a daemon thread is frozen at exit before its own timeout can end its child). |
-| [`Queued`](#crowsnest.lander.Queued)(pr[, handoff])         | One open PR carrying the label, with what the tick learned about it.                                                                                                                                                      |
+| [`DryForge`](#crowsnest.lander.DryForge)(forge, \*[, only])     | A forge that reads through `forge` and records every write instead of doing it.                                                                                                                                           |
+|----------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`GhForge`](#crowsnest.lander.GhForge)(repo[, run])            | The forge through the `gh` CLI, for one repository `owner/name`.                                                                                                                                                          |
+| [`Groups`](#crowsnest.lander.Groups)()                        | The process groups of calls still running, for a caller that returns before they are done and must end them itself (`crowsnest queue`, #664: a daemon thread is frozen at exit before its own timeout can end its child). |
+| [`Queued`](#crowsnest.lander.Queued)(pr[, handoff, comments]) | One open PR carrying the label, with what the tick learned about it.                                                                                                                                                      |
 
 ### Exceptions
 
@@ -310,6 +313,9 @@ The pull request `number` as `gh` JSON.
 #### queued(label)
 
 The open pull requests carrying `label`, as `gh` JSON (at most 200).
+
+GitHub finds them in its search index, which may lag behind a close or a label
+taken off a moment ago: what each one says of itself is what counts.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
@@ -469,7 +475,7 @@ them (#645): a test runner may want a moment to end its own workers.
 
 The PR fields the lander reads.
 
-### *class* crowsnest.lander.Queued(pr, handoff=dict())
+### *class* crowsnest.lander.Queued(pr, handoff=dict(), comments=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
@@ -482,6 +488,13 @@ The base branch name.
 #### *property* branch *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 The head branch name.
+
+#### comments *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+a reply given since is told from those.
+
+* **Type:**
+  What was said on it when it was read
 
 #### *property* handed_at *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
@@ -498,6 +511,13 @@ The number as `#N`.
 #### *property* number *: [int](https://docs.python.org/3/builtins/functions.html#int)*
 
 The pull request’s number.
+
+#### *classmethod* read(forge, pr)
+
+`pr` with its latest hand-off.
+
+* **Return type:**
+  [`Queued`](#crowsnest.lander.Queued)
 
 #### *property* title *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
@@ -542,6 +562,14 @@ was modified” for a moment after a merge moved it).
 ### crowsnest.lander.STALE_AFTER_HOURS *= 3.0*
 
 A lander whose last tick is older than this is treated as absent.
+
+### crowsnest.lander.STALE_LOCK_S *= 600*
+
+only the
+tick that holds the lander’s lock works there, and it has not begun to yet.
+
+* **Type:**
+  How old an `index.lock` in the gate’s checkout is before it is a dead git’s
 
 ### crowsnest.lander.SWITCH_VARIABLE *= 'CROWSNEST_LANDER'*
 
@@ -756,7 +784,7 @@ with, so a heartbeat some other writer stamped is told apart.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.lander.land_in_order(checkout, forge, \*, default, base_sha, tips, gated_tree, landing='squash', still_ok=None, fetch=None, sleep=<built-in function sleep>)
+### crowsnest.lander.land_in_order(checkout, forge, \*, default, base_sha, tips, gated_tree, landing='squash', still_ok=None, about_to=None, fetch=None, sleep=<built-in function sleep>)
 
 Land `tips` one at a time onto `default`, each as one squash commit.
 
@@ -765,14 +793,17 @@ Before each merge the default branch must still be the previous tip and
 `still_ok(tip)` must say nothing; after it, the default branch must have moved by
 exactly one commit to exactly the expected tree. Anything else stops there, and so
 does a merge the forge refuses (its message is in `refused`, keyed by id).
+`about_to(tip, base)` is called before the first write for each, so that the caller
+can write down what a run that ends there leaves undone.
 
 A stack’s child the forge refuses right after its parent landed in this run is
 tried [`SQUASH_RETRIES`](#crowsnest.lander.SQUASH_RETRIES) more times, `SQUASH_RETRY_S` apart, and then
 `held` (`{id: message}`), never `refused`: the forge may only be catching up
 with the moved base, and the next tick lands it (#649). So is any change whose merge
-the forge did not answer ([`Unanswered`](#crowsnest.lander.Unanswered)). After every such refusal it reads
-the default branch and the change again: one that a timed-out try merged counts as
-landed, and a base that moved otherwise, or cannot be read, holds it at once.
+the forge did not answer ([`Unanswered`](#crowsnest.lander.Unanswered)). After every refusal it reads
+the default branch and the change again: one that is merged (by a timed-out try, or
+one of an earlier run) counts as landed, and a base that moved otherwise, or cannot
+be read, holds it at once.
 
 Returns `{"landed": [(id, sha)], "halted": str, "refused": {id: message},
 "unreproducible": id, "moved_to": sha, "unread": True}` (`unreproducible` only
@@ -978,9 +1009,15 @@ there, and refused once they are closed.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.lander.send_back(forge, change, why, `*`, tell, repo)
+### crowsnest.lander.send_back(forge, change, why, `*`, tell, repo, folder=None)
 
 Take `change` out of the queue, and say why on the PR and to its session.
+
+The label’s removal may be done though its answer was lost, so the change is read
+again: one that is out of the queue is told why, whatever was answered. With the
+lander’s state `folder`, a reply that fails is owed, and the next tick gives it.
+
+There, one handed off again since it was read stays queued: `why` is of the other.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

@@ -39,6 +39,7 @@ crowsnest.lander
       SQUASH_RETRIES
       MERGE_TICKS
       UNREAD_DAYS
+      STALE_LOCK_S
       REBASES
       CONFLICTS_NOW
       DEFERRED_KEEP_DAYS
