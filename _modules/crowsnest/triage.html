@@ -2291,387 +2291,432 @@ data-aria-dark="Switch to auto color mode">
 
 </span><span data-line="2044">
 </span><span data-line="2045">
-</span><span data-line="2046"><span class="k">def</span><span class="w"> </span><span class="nf">_from_ledger</span><span class="p">(</span><span class="n">ledger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">fields</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Verdict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="2047"><span class="w">    </span><span class="sd">""":func:`from_ledger`, but for a "none" that asks after all."""</span>
-</span><span data-line="2048">    <span class="n">page</span> <span class="o">=</span> <span class="n">_page_of</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"free"</span><span class="p">),</span> <span class="n">owner</span><span class="p">)</span>
-</span><span data-line="2049">    <span class="n">free</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">shown</span>
-</span><span data-line="2050">
-</span><span data-line="2051">    <span class="c1"># The field's paragraphs. One that opens with a ``Label:`` line (``Brief: ...``,</span>
-</span><span data-line="2052">    <span class="c1"># ``For Thor: ...``) is the session's own prose that landed under the field: it is read</span>
-</span><span data-line="2053">    <span class="c1"># for requests as free text is. Every other paragraph is the field's answer, so</span>
-</span><span data-line="2054">    <span class="c1"># ``- none`` + ``Brief: ...`` is not one long question, and ``- none yet`` + a real</span>
-</span><span data-line="2055">    <span class="c1"># question below it still asks.</span>
-</span><span data-line="2056">    <span class="n">raw_asked</span><span class="p">,</span> <span class="o">*</span><span class="n">rest</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="2057">        <span class="n">part</span>
-</span><span data-line="2058">        <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\n[ \t]*\n"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"open_questions"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="2059">        <span class="k">if</span> <span class="n">part</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="2060">    <span class="p">]</span> <span class="ow">or</span> <span class="p">[</span><span class="s2">""</span><span class="p">]</span>
-</span><span data-line="2061">    <span class="n">stray</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">part</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">rest</span> <span class="k">if</span> <span class="n">_LABEL_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">part</span><span class="p">))</span>
-</span><span data-line="2062">    <span class="n">more</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">part</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">rest</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">_LABEL_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">part</span><span class="p">))</span>
-</span><span data-line="2063">    <span class="n">asked</span> <span class="o">=</span> <span class="n">_substantive</span><span class="p">(</span><span class="n">raw_asked</span><span class="p">)</span>
-</span><span data-line="2064">    <span class="k">if</span> <span class="n">asked</span> <span class="ow">and</span> <span class="n">_says_nothing_first</span><span class="p">(</span><span class="n">asked</span><span class="p">):</span>
-</span><span data-line="2065">        <span class="n">asked</span> <span class="o">=</span> <span class="s2">""</span>  <span class="c1"># "- none for the user yet; ..." answers the field with nothing</span>
-</span><span data-line="2066">    <span class="c1"># Every question filed as an issue, which tracks it (#616). Not a "none": it does not</span>
-</span><span data-line="2067">    <span class="c1"># withdraw older free-text requests below.</span>
-</span><span data-line="2068">    <span class="n">filed</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">asked</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_all_filed</span><span class="p">(</span><span class="n">asked</span><span class="p">)</span>
-</span><span data-line="2069">    <span class="k">if</span> <span class="n">filed</span><span class="p">:</span>
-</span><span data-line="2070">        <span class="n">asked</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="2071">        <span class="k">if</span> <span class="n">stray</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_all_filed</span><span class="p">(</span><span class="n">stray</span><span class="p">):</span>
-</span><span data-line="2072">            <span class="n">asked</span> <span class="o">=</span> <span class="n">stray</span>  <span class="c1"># "Thor: wipe prod today" after the filed ones still asks</span>
-</span><span data-line="2073">    <span class="k">if</span> <span class="ow">not</span> <span class="n">asked</span> <span class="ow">and</span> <span class="n">more</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_says_nothing_first</span><span class="p">(</span><span class="n">more</span><span class="p">):</span>
-</span><span data-line="2074">        <span class="n">asked</span> <span class="o">=</span> <span class="n">_substantive</span><span class="p">(</span><span class="n">more</span><span class="p">)</span>
-</span><span data-line="2075">        <span class="k">if</span> <span class="n">asked</span> <span class="ow">and</span> <span class="n">_all_filed</span><span class="p">(</span><span class="n">asked</span><span class="p">):</span>
-</span><span data-line="2076">            <span class="n">asked</span><span class="p">,</span> <span class="n">filed</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">True</span>
-</span><span data-line="2077">    <span class="k">if</span> <span class="n">asked</span><span class="p">:</span>
-</span><span data-line="2078">        <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span> <span class="o">=</span> <span class="n">_written</span><span class="p">(</span><span class="n">ledger</span><span class="p">)</span>
-</span><span data-line="2079">        <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
-</span><span data-line="2080">            <span class="s2">"needs_you"</span><span class="p">,</span>
-</span><span data-line="2081">            <span class="n">_why</span><span class="p">(</span><span class="n">asked</span><span class="p">),</span>
-</span><span data-line="2082">            <span class="n">_one_line</span><span class="p">(</span><span class="n">asked</span><span class="p">),</span>
-</span><span data-line="2083">            <span class="s2">"ledger:open questions"</span><span class="p">,</span>
-</span><span data-line="2084">            <span class="n">said_at</span><span class="p">,</span>
-</span><span data-line="2085">            <span class="n">basis</span><span class="p">,</span>
-</span><span data-line="2086">            <span class="n">asks</span><span class="o">=</span><span class="p">(</span><span class="n">Ask</span><span class="p">(</span><span class="n">asked</span><span class="p">,</span> <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span><span class="p">),),</span>
-</span><span data-line="2087">        <span class="p">)</span>
-</span><span data-line="2088">
-</span><span data-line="2089">    <span class="c1"># Being finished is read only from what the session said LAST. See the module</span>
-</span><span data-line="2090">    <span class="c1"># docstring: an all-clear in the middle of an append-only file is a report about</span>
-</span><span data-line="2091">    <span class="c1"># Monday, and today is not Monday.</span>
-</span><span data-line="2092">    <span class="n">state</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="2093">    <span class="c1"># The old rule first, so a verdict it already made keeps its reason, and with it the</span>
-</span><span data-line="2094">    <span class="c1"># attention revision (a changed reason would resurface the item). A status token's</span>
-</span><span data-line="2095">    <span class="c1"># reason is the whole field: the evidence is the point.</span>
-</span><span data-line="2096">    <span class="n">claimed</span> <span class="o">=</span> <span class="n">_is_a_real_all_clear</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
-</span><span data-line="2097">    <span class="n">stated</span> <span class="o">=</span> <span class="n">_borne_out</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_stated_status</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
-</span><span data-line="2098">
-</span><span data-line="2099">    <span class="k">def</span><span class="w"> </span><span class="nf">closed_by_state</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Verdict</span><span class="p">:</span>
-</span><span data-line="2100">        <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span> <span class="o">=</span> <span class="n">_state_written</span><span class="p">(</span><span class="n">ledger</span><span class="p">)</span>
-</span><span data-line="2101">        <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
-</span><span data-line="2102">            <span class="s2">"safe_to_close"</span><span class="p">,</span>
-</span><span data-line="2103">            <span class="n">reason</span><span class="o">=</span><span class="n">_one_line</span><span class="p">(</span><span class="n">claimed</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">claimed</span> <span class="k">else</span> <span class="n">_paragraph</span><span class="p">(</span><span class="n">state</span><span class="p">)),</span>
-</span><span data-line="2104">            <span class="n">source</span><span class="o">=</span><span class="s2">"ledger:state"</span><span class="p">,</span>
-</span><span data-line="2105">            <span class="n">said_at</span><span class="o">=</span><span class="n">said_at</span><span class="p">,</span>
-</span><span data-line="2106">            <span class="n">said_at_basis</span><span class="o">=</span><span class="n">basis</span><span class="p">,</span>
-</span><span data-line="2107">        <span class="p">)</span>
-</span><span data-line="2108">
-</span><span data-line="2109">    <span class="n">stray_asks</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="2110">        <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">wanted</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">_requests</span><span class="p">(</span><span class="n">_page_of</span><span class="p">(</span><span class="n">stray</span><span class="p">,</span> <span class="n">owner</span><span class="p">),</span> <span class="n">owner</span><span class="p">)</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">plain</span><span class="p">]</span>
-</span><span data-line="2111">        <span class="ow">or</span> <span class="n">_addressed_to</span><span class="p">(</span><span class="n">stray</span><span class="p">,</span> <span class="n">owner</span><span class="p">)</span>
-</span><span data-line="2112">        <span class="k">if</span> <span class="n">stray</span>
-</span><span data-line="2113">        <span class="k">else</span> <span class="p">[]</span>
-</span><span data-line="2114">    <span class="p">)</span>
-</span><span data-line="2115">    <span class="k">if</span> <span class="n">stray_asks</span><span class="p">:</span>
-</span><span data-line="2116">        <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span> <span class="o">=</span> <span class="n">_written</span><span class="p">(</span><span class="n">ledger</span><span class="p">)</span>
-</span><span data-line="2117">        <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
-</span><span data-line="2118">            <span class="s2">"needs_you"</span><span class="p">,</span>
-</span><span data-line="2119">            <span class="n">_why</span><span class="p">(</span><span class="n">stray_asks</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
-</span><span data-line="2120">            <span class="n">_one_line</span><span class="p">(</span><span class="n">stray_asks</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
-</span><span data-line="2121">            <span class="s2">"ledger:open questions"</span><span class="p">,</span>
-</span><span data-line="2122">            <span class="n">said_at</span><span class="p">,</span>
-</span><span data-line="2123">            <span class="n">basis</span><span class="p">,</span>
-</span><span data-line="2124">            <span class="n">asks</span><span class="o">=</span><span class="p">(</span><span class="n">Ask</span><span class="p">(</span><span class="n">stray_asks</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span><span class="p">),),</span>
-</span><span data-line="2125">        <span class="p">)</span>
-</span><span data-line="2126">
-</span><span data-line="2127">    <span class="n">requests</span> <span class="o">=</span> <span class="n">_requests</span><span class="p">(</span><span class="n">page</span><span class="p">,</span> <span class="n">owner</span><span class="p">)</span>
-</span><span data-line="2128">    <span class="c1"># A session that answered ``open questions`` with "none" and whose ``state`` holds a</span>
-</span><span data-line="2129">    <span class="c1"># status token its evidence bears out has withdrawn the asks in its OLDER free-text</span>
-</span><span data-line="2130">    <span class="c1"># sections: an earlier "stop and discuss with the user" is a report about Monday. The</span>
-</span><span data-line="2131">    <span class="c1"># latest section is never withdrawn (the fields carry no date, so a "none" written at</span>
-</span><span data-line="2132">    <span class="c1"># the start cannot outrank an ask appended since).</span>
-</span><span data-line="2133">    <span class="c1"># Trade-off, accepted: an older "For Thor" section the session never answered is</span>
-</span><span data-line="2134">    <span class="c1"># withdrawn too, guarded only by the state's evidence (which refuses "needs", "the</span>
-</span><span data-line="2135">    <span class="c1"># user", "manual" and the like).</span>
-</span><span data-line="2136">    <span class="c1"># A state that says done and asks beside it withdraws none, but puts them after the</span>
-</span><span data-line="2137">    <span class="c1"># latest section's.</span>
-</span><span data-line="2138">    <span class="n">done</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="2139">        <span class="n">stated</span>
-</span><span data-line="2140">        <span class="ow">or</span> <span class="n">_borne_out</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">asks</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
-</span><span data-line="2141">        <span class="ow">or</span> <span class="n">_stated_status</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">asks</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
-</span><span data-line="2142">    <span class="p">)</span>
-</span><span data-line="2143">    <span class="k">if</span> <span class="n">requests</span> <span class="ow">and</span> <span class="n">raw_asked</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">asked</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">filed</span> <span class="ow">and</span> <span class="n">done</span><span class="p">:</span>
-</span><span data-line="2144">        <span class="n">newest</span> <span class="o">=</span> <span class="n">_latest_with_content</span><span class="p">(</span><span class="n">free</span><span class="p">)</span>
-</span><span data-line="2145">        <span class="n">older</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">stated</span> <span class="k">else</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">requests</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">at</span> <span class="o">&lt;</span> <span class="n">newest</span><span class="p">]</span>
-</span><span data-line="2146">        <span class="n">requests</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">requests</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">at</span> <span class="o">&gt;=</span> <span class="n">newest</span><span class="p">]</span> <span class="o">+</span> <span class="n">older</span>
-</span><span data-line="2147">    <span class="k">if</span> <span class="n">requests</span><span class="p">:</span>
-</span><span data-line="2148">        <span class="n">first</span> <span class="o">=</span> <span class="n">requests</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="2149">        <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
-</span><span data-line="2150">            <span class="s2">"needs_you"</span><span class="p">,</span>
-</span><span data-line="2151">            <span class="n">_why</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">wanted</span><span class="p">),</span>
-</span><span data-line="2152">            <span class="n">_one_line</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">wanted</span><span class="p">),</span>
-</span><span data-line="2153">            <span class="s2">"ledger:for a person"</span><span class="p">,</span>
-</span><span data-line="2154">            <span class="o">*</span><span class="n">_said_in</span><span class="p">(</span><span class="n">ledger</span><span class="p">,</span> <span class="n">free</span><span class="p">,</span> <span class="n">first</span><span class="o">.</span><span class="n">at</span><span class="p">),</span>
-</span><span data-line="2155">            <span class="n">asks</span><span class="o">=</span><span class="n">_asks</span><span class="p">(</span><span class="n">page</span><span class="p">,</span> <span class="n">requests</span><span class="p">,</span> <span class="n">ledger</span><span class="p">),</span>
-</span><span data-line="2156">        <span class="p">)</span>
-</span><span data-line="2157">
-</span><span data-line="2158">    <span class="k">if</span> <span class="n">stated</span><span class="p">:</span>
-</span><span data-line="2159">        <span class="k">return</span> <span class="n">closed_by_state</span><span class="p">()</span>
-</span><span data-line="2160">    <span class="k">if</span> <span class="n">_ALL_CLEAR</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">state</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_obstacle</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">):</span>
-</span><span data-line="2161">        <span class="c1"># The state takes its own all-clear back, or says that something is unfinished: a</span>
-</span><span data-line="2162">        <span class="c1"># section below does not say the opposite, with another date (the file's last</span>
-</span><span data-line="2163">        <span class="c1"># write) than the state's.</span>
-</span><span data-line="2164">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="2165">    <span class="n">latest</span> <span class="o">=</span> <span class="n">latest_section</span><span class="p">(</span><span class="n">free</span><span class="p">)</span>
-</span><span data-line="2166">    <span class="k">if</span> <span class="ow">not</span> <span class="n">state</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
-</span><span data-line="2167">        <span class="c1"># A session that wrote its `state:` line below a heading put the field in its</span>
-</span><span data-line="2168">        <span class="c1"># notes. Read it there only from the latest section (what is true now, as for</span>
-</span><span data-line="2169">        <span class="c1"># prose), only when the field itself is empty, and only by the token rule.</span>
-</span><span data-line="2170">        <span class="n">lines</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">_STATE_LINE</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">latest</span><span class="p">))</span>
-</span><span data-line="2171">        <span class="k">if</span> <span class="n">lines</span> <span class="ow">and</span> <span class="n">_obstacle</span><span class="p">(</span><span class="n">_paragraph</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)),</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">):</span>
-</span><span data-line="2172">            <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="2173">        <span class="n">token</span> <span class="o">=</span> <span class="n">lines</span> <span class="ow">and</span> <span class="n">_stated_status</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
-</span><span data-line="2174">        <span class="k">if</span> <span class="n">token</span><span class="p">:</span>
-</span><span data-line="2175">            <span class="n">at</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">free</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">latest</span><span class="p">)</span> <span class="o">+</span> <span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-</span><span data-line="2176">            <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span> <span class="o">=</span> <span class="n">_said_in</span><span class="p">(</span><span class="n">ledger</span><span class="p">,</span> <span class="n">free</span><span class="p">,</span> <span class="n">at</span><span class="p">)</span>
-</span><span data-line="2177">            <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
-</span><span data-line="2178">                <span class="s2">"safe_to_close"</span><span class="p">,</span>
-</span><span data-line="2179">                <span class="n">reason</span><span class="o">=</span><span class="n">_one_line</span><span class="p">(</span><span class="n">_paragraph</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))),</span>
-</span><span data-line="2180">                <span class="n">source</span><span class="o">=</span><span class="s2">"ledger:state in last section"</span><span class="p">,</span>
-</span><span data-line="2181">                <span class="n">said_at</span><span class="o">=</span><span class="n">said_at</span><span class="p">,</span>
-</span><span data-line="2182">                <span class="n">said_at_basis</span><span class="o">=</span><span class="n">basis</span><span class="p">,</span>
-</span><span data-line="2183">            <span class="p">)</span>
-</span><span data-line="2184">    <span class="n">ending</span> <span class="o">=</span> <span class="n">_is_a_real_all_clear</span><span class="p">(</span><span class="n">latest</span><span class="p">)</span>
-</span><span data-line="2185">    <span class="k">if</span> <span class="n">ending</span><span class="p">:</span>
-</span><span data-line="2186">        <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span> <span class="o">=</span> <span class="n">_said_in</span><span class="p">(</span><span class="n">ledger</span><span class="p">,</span> <span class="n">free</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">free</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">latest</span><span class="p">))</span>
-</span><span data-line="2187">        <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
-</span><span data-line="2188">            <span class="s2">"safe_to_close"</span><span class="p">,</span>
-</span><span data-line="2189">            <span class="n">reason</span><span class="o">=</span><span class="n">_one_line</span><span class="p">(</span><span class="n">ending</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)),</span>
-</span><span data-line="2190">            <span class="n">source</span><span class="o">=</span><span class="s2">"ledger:last section"</span><span class="p">,</span>
-</span><span data-line="2191">            <span class="n">said_at</span><span class="o">=</span><span class="n">said_at</span><span class="p">,</span>
-</span><span data-line="2192">            <span class="n">said_at_basis</span><span class="o">=</span><span class="n">basis</span><span class="p">,</span>
-</span><span data-line="2193">        <span class="p">)</span>
-</span><span data-line="2194">    <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="2195">
-</span><span data-line="2196">
-</span><span data-line="2197"><span class="c1">#: Answers that fill a field without saying anything. A session told to write</span>
-</span><span data-line="2198"><span class="c1">#: ``open questions`` and having none writes one of these, and treating that as a request</span>
-</span><span data-line="2199"><span class="c1">#: puts it in front of a person forever -- which is the habit that teaches people to stop</span>
-</span><span data-line="2200"><span class="c1">#: looking at the list at all.</span>
-</span><span data-line="2201"><span class="n">_NOTHING_REALLY</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-</span><span data-line="2202">    <span class="sa">r</span><span class="s2">"(?i)^[\s\u2014*_&gt;-]*(?:none|n/?a|nothing|no)"</span>
-</span><span data-line="2203">    <span class="sa">r</span><span class="s2">"(?:\s+(?:blocking|outstanding|open|pending|left|for now|yet|right now))?"</span>
-</span><span data-line="2204">    <span class="sa">r</span><span class="s2">"[\s.!\u2014-]*$|^[\s*_&gt;-]{1,4}$"</span>
-</span><span data-line="2205"><span class="p">)</span>
-</span><span data-line="2206">
-</span><span data-line="2207">
-</span><span data-line="2208"><span class="c1">#: A request that opens by saying there is none. "Nothing -- all handled" under a</span>
-</span><span data-line="2209"><span class="c1">#: "For Thor" heading is a session reporting that it needs nothing, in the place it would</span>
-</span><span data-line="2210"><span class="c1">#: have written what it needed; the opening word is the answer and the rest is the</span>
-</span><span data-line="2211"><span class="c1">#: explanation.</span>
-</span><span data-line="2212"><span class="n">_OPENS_WITH_NOTHING</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-</span><span data-line="2213">    <span class="sa">r</span><span class="s2">"(?i)^[\s&gt;*#_(\u2014-]*(?:none|nothing|n/?a)\b"</span>
-</span><span data-line="2214">    <span class="sa">r</span><span class="s2">"(?:\s+(?:yet|for now|for (?:the user|you)))*"</span>
-</span><span data-line="2215">    <span class="sa">r</span><span class="s2">"[ \t]*(?:[\u2014\u2013:,.;!()_\-]|$)"</span>
-</span><span data-line="2216"><span class="p">)</span>
-</span><span data-line="2217">
-</span><span data-line="2218"><span class="c1">#: A field that is one parenthesis opening with "no longer": "(no longer needs the owner,</span>
-</span><span data-line="2219"><span class="c1">#: ...: triaged to automation)" is a session saying the ask is withdrawn (#223).</span>
-</span><span data-line="2220"><span class="n">_NO_LONGER</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?is)^[\s&gt;*_-]*\(\s*no longer\b.*\)[\s_.]*$"</span><span class="p">)</span>
-</span><span data-line="2221">
-</span><span data-line="2222"><span class="c1">#: What makes the rest of a line that opens with "nothing" a request after all, as the</span>
-</span><span data-line="2223"><span class="c1">#: digest reads it too: "Nothing: please send me the token", "none; should I squash?".</span>
-</span><span data-line="2224"><span class="n">_THEN_ASKS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
-</span><span data-line="2225">    <span class="sa">r</span><span class="s2">"(?i)\bplease\b|\b(?:send|tell|give)[ \t]+me\b"</span>
-</span><span data-line="2226">    <span class="sa">r</span><span class="s2">"|\blet[ \t]+me[ \t]+know\b(?![ \t]+if[ \t]+(?:any|some|you))"</span>
-</span><span data-line="2227">    <span class="sa">r</span><span class="s2">"|\b(?:should|shall)[ \t]+(?:I|we)\b|\b(?:can|could|would)[ \t]+you\b|\?(?=\s|$)"</span>
-</span><span data-line="2228">    <span class="sa">r</span><span class="s2">"|\b(?:waiting|waits|blocked)[ \t]+(?:on|for)[ \t]+your\b"</span>
-</span><span data-line="2229">    <span class="sa">r</span><span class="s2">"|^\W{0,8}(?:approve|rotate|pay|confirm|pick|choose|decide|sign|grant)\b"</span>
-</span><span data-line="2230">    <span class="sa">r</span><span class="s2">"(?![ \t]+(?:dialog|button|box|step|page)\b)"</span>
-</span><span data-line="2231"><span class="p">)</span>
-</span><span data-line="2232">
-</span><span data-line="2233">
-</span><span data-line="2234"><span class="k">def</span><span class="w"> </span><span class="nf">_says_nothing_first</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="2235"><span class="w">    </span><span class="sd">"""Is the first word "nothing", whatever comes after it? See :func:`_opens_with_nothing`.</span>
-</span><span data-line="2236">
-</span><span data-line="2237"><span class="sd">    &gt;&gt;&gt; _says_nothing_first("Nothing: please send me the token")</span>
-</span><span data-line="2238"><span class="sd">    True</span>
-</span><span data-line="2239"><span class="sd">    """</span>
-</span><span data-line="2240">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="2241">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_OPENS_WITH_NOTHING</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_NO_LONGER</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
-</span><span data-line="2242">
-</span><span data-line="2243">
-</span><span data-line="2244"><span class="k">def</span><span class="w"> </span><span class="nf">_opens_with_nothing</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="2245"><span class="w">    </span><span class="sd">"""Does this section answer "nothing" before it says anything else?</span>
-</span><span data-line="2246">
-</span><span data-line="2247"><span class="sd">    The word has to *be* the answer, not begin a sentence: "Nothing -- all handled" is a</span>
-</span><span data-line="2248"><span class="sd">    session reporting it needs nothing, and "Nothing works until the key is rotated" is a</span>
-</span><span data-line="2249"><span class="sd">    session that very much needs something.</span>
-</span><span data-line="2250">
-</span><span data-line="2251"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing('Nothing \u2014 all handled, no blockers.')</span>
-</span><span data-line="2252"><span class="sd">    True</span>
-</span><span data-line="2253"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing('Nothing works until the key is rotated.')</span>
-</span><span data-line="2254"><span class="sd">    False</span>
-</span><span data-line="2255"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing('attach the GIF to #604')</span>
-</span><span data-line="2256"><span class="sd">    False</span>
-</span><span data-line="2257">
-</span><span data-line="2258"><span class="sd">    Written in parentheses, or saying "not yet" or "not for you", it is the same answer:</span>
-</span><span data-line="2259">
-</span><span data-line="2260"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing('(none)'), _opens_with_nothing('(none yet)_')</span>
-</span><span data-line="2261"><span class="sd">    (True, True)</span>
-</span><span data-line="2262"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing('- none for the user yet; #182 stays open')</span>
-</span><span data-line="2263"><span class="sd">    True</span>
-</span><span data-line="2264"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing('None blocking. The runbook is your call.')</span>
-</span><span data-line="2265"><span class="sd">    False</span>
+</span><span data-line="2046"><span class="c1">#: Labels a session puts on a line of its own that asks nobody anything when it is a "none".</span>
+</span><span data-line="2047"><span class="c1">#: Under any other, a "none" or a "no" may say what is missing ("API key: none").</span>
+</span><span data-line="2048"><span class="n">_OWN_LABELS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+</span><span data-line="2049">    <span class="p">(</span><span class="s2">"resume from"</span><span class="p">,</span> <span class="s2">"resume prompt"</span><span class="p">,</span> <span class="s2">"branch"</span><span class="p">,</span> <span class="s2">"branches"</span><span class="p">,</span> <span class="s2">"worktree"</span><span class="p">,</span> <span class="s2">"worktrees"</span><span class="p">)</span>
+</span><span data-line="2050">    <span class="o">+</span> <span class="p">(</span><span class="s2">"backlog"</span><span class="p">,</span> <span class="s2">"blocker"</span><span class="p">,</span> <span class="s2">"blockers"</span><span class="p">)</span>
+</span><span data-line="2051"><span class="p">)</span>
+</span><span data-line="2052"><span class="c1">#: A "none", with at most a word or two that say of what, and nothing after it.</span>
+</span><span data-line="2053"><span class="n">_ONLY_NONE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?i)\s*(?:none|nothing|n/a)(?:\s+(?:left|to resume))?[\s.!]*"</span><span class="p">)</span>
+</span><span data-line="2054">
+</span><span data-line="2055">
+</span><span data-line="2056"><span class="k">def</span><span class="w"> </span><span class="nf">_asks_nothing</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="2057"><span class="w">    </span><span class="sd">"""Whether ``line`` is one of the session's own labels (:data:`_OWN_LABELS`) and a</span>
+</span><span data-line="2058"><span class="sd">    "none", with nothing after it.</span>
+</span><span data-line="2059">
+</span><span data-line="2060"><span class="sd">    &gt;&gt;&gt; _asks_nothing('resume from: nothing to resume'), _asks_nothing('Blocker: none')</span>
+</span><span data-line="2061"><span class="sd">    (True, True)</span>
+</span><span data-line="2062"><span class="sd">    &gt;&gt;&gt; _asks_nothing('branch: none, squash or rebase'), _asks_nothing('API key: none')</span>
+</span><span data-line="2063"><span class="sd">    (False, False)</span>
+</span><span data-line="2064"><span class="sd">    """</span>
+</span><span data-line="2065">    <span class="n">label</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">value</span> <span class="o">=</span> <span class="n">line</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">":"</span><span class="p">)</span>
+</span><span data-line="2066">    <span class="k">return</span> <span class="n">label</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">in</span> <span class="n">_OWN_LABELS</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_ONLY_NONE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">value</span><span class="p">))</span>
+</span><span data-line="2067">
+</span><span data-line="2068">
+</span><span data-line="2069"><span class="k">def</span><span class="w"> </span><span class="nf">_apart_from_a_nothing</span><span class="p">(</span><span class="n">questions</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="2070"><span class="w">    </span><span class="sd">"""``questions`` with a blank line after a first line that is only "none", when every</span>
+</span><span data-line="2071"><span class="sd">    line below it is one of the session's own that asks nothing (:func:`_asks_nothing`):</span>
+</span><span data-line="2072"><span class="sd">    the ledger does not know them as fields, and they are no part of the answer (#846).</span>
+</span><span data-line="2073">
+</span><span data-line="2074"><span class="sd">    &gt;&gt;&gt; _apart_from_a_nothing('none\\nresume from: nothing to resume')</span>
+</span><span data-line="2075"><span class="sd">    'none\\n\\nresume from: nothing to resume'</span>
+</span><span data-line="2076"><span class="sd">    &gt;&gt;&gt; _apart_from_a_nothing('none\\none thing: squash or rebase?')</span>
+</span><span data-line="2077"><span class="sd">    'none\\none thing: squash or rebase?'</span>
+</span><span data-line="2078"><span class="sd">    &gt;&gt;&gt; _apart_from_a_nothing('none\\nchoice: squash or rebase')</span>
+</span><span data-line="2079"><span class="sd">    'none\\nchoice: squash or rebase'</span>
+</span><span data-line="2080"><span class="sd">    """</span>
+</span><span data-line="2081">    <span class="n">first</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">below</span> <span class="o">=</span> <span class="n">questions</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="2082">    <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="2083">        <span class="n">first</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="2084">        <span class="ow">and</span> <span class="ow">not</span> <span class="n">_substantive</span><span class="p">(</span><span class="n">first</span><span class="p">)</span>
+</span><span data-line="2085">        <span class="ow">and</span> <span class="n">below</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="2086">        <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">_asks_nothing</span><span class="p">(</span><span class="n">line</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">below</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+</span><span data-line="2087">    <span class="p">):</span>
+</span><span data-line="2088">        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">first</span><span class="si">}</span><span class="se">\n\n</span><span class="si">{</span><span class="n">below</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="2089">    <span class="k">return</span> <span class="n">questions</span>
+</span><span data-line="2090">
+</span><span data-line="2091">
+</span><span data-line="2092"><span class="k">def</span><span class="w"> </span><span class="nf">_from_ledger</span><span class="p">(</span><span class="n">ledger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">fields</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Verdict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="2093"><span class="w">    </span><span class="sd">""":func:`from_ledger`, but for a "none" that asks after all."""</span>
+</span><span data-line="2094">    <span class="n">page</span> <span class="o">=</span> <span class="n">_page_of</span><span class="p">(</span><span class="n">ledger</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"free"</span><span class="p">),</span> <span class="n">owner</span><span class="p">)</span>
+</span><span data-line="2095">    <span class="n">free</span> <span class="o">=</span> <span class="n">page</span><span class="o">.</span><span class="n">shown</span>
+</span><span data-line="2096">    <span class="n">questions</span> <span class="o">=</span> <span class="n">_apart_from_a_nothing</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"open_questions"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="2097">
+</span><span data-line="2098">    <span class="c1"># The field's paragraphs. One that opens with a ``Label:`` line (``Brief: ...``,</span>
+</span><span data-line="2099">    <span class="c1"># ``For Thor: ...``) is the session's own prose that landed under the field: it is read</span>
+</span><span data-line="2100">    <span class="c1"># for requests as free text is. Every other paragraph is the field's answer, so</span>
+</span><span data-line="2101">    <span class="c1"># ``- none`` + ``Brief: ...`` is not one long question, and ``- none yet`` + a real</span>
+</span><span data-line="2102">    <span class="c1"># question below it still asks.</span>
+</span><span data-line="2103">    <span class="n">raw_asked</span><span class="p">,</span> <span class="o">*</span><span class="n">rest</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="2104">        <span class="n">part</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\n[ \t]*\n"</span><span class="p">,</span> <span class="n">questions</span><span class="p">)</span> <span class="k">if</span> <span class="n">part</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="2105">    <span class="p">]</span> <span class="ow">or</span> <span class="p">[</span><span class="s2">""</span><span class="p">]</span>
+</span><span data-line="2106">    <span class="n">stray</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">part</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">rest</span> <span class="k">if</span> <span class="n">_LABEL_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">part</span><span class="p">))</span>
+</span><span data-line="2107">    <span class="n">more</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">part</span> <span class="k">for</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">rest</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">_LABEL_LINE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">part</span><span class="p">))</span>
+</span><span data-line="2108">    <span class="n">asked</span> <span class="o">=</span> <span class="n">_substantive</span><span class="p">(</span><span class="n">raw_asked</span><span class="p">)</span>
+</span><span data-line="2109">    <span class="k">if</span> <span class="n">asked</span> <span class="ow">and</span> <span class="n">_says_nothing_first</span><span class="p">(</span><span class="n">asked</span><span class="p">):</span>
+</span><span data-line="2110">        <span class="n">asked</span> <span class="o">=</span> <span class="s2">""</span>  <span class="c1"># "- none for the user yet; ..." answers the field with nothing</span>
+</span><span data-line="2111">    <span class="c1"># Every question filed as an issue, which tracks it (#616). Not a "none": it does not</span>
+</span><span data-line="2112">    <span class="c1"># withdraw older free-text requests below.</span>
+</span><span data-line="2113">    <span class="n">filed</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">asked</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_all_filed</span><span class="p">(</span><span class="n">asked</span><span class="p">)</span>
+</span><span data-line="2114">    <span class="k">if</span> <span class="n">filed</span><span class="p">:</span>
+</span><span data-line="2115">        <span class="n">asked</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="2116">        <span class="k">if</span> <span class="n">stray</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_all_filed</span><span class="p">(</span><span class="n">stray</span><span class="p">):</span>
+</span><span data-line="2117">            <span class="n">asked</span> <span class="o">=</span> <span class="n">stray</span>  <span class="c1"># "Thor: wipe prod today" after the filed ones still asks</span>
+</span><span data-line="2118">    <span class="k">if</span> <span class="ow">not</span> <span class="n">asked</span> <span class="ow">and</span> <span class="n">more</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_says_nothing_first</span><span class="p">(</span><span class="n">more</span><span class="p">):</span>
+</span><span data-line="2119">        <span class="n">asked</span> <span class="o">=</span> <span class="n">_substantive</span><span class="p">(</span><span class="n">more</span><span class="p">)</span>
+</span><span data-line="2120">        <span class="k">if</span> <span class="n">asked</span> <span class="ow">and</span> <span class="n">_all_filed</span><span class="p">(</span><span class="n">asked</span><span class="p">):</span>
+</span><span data-line="2121">            <span class="n">asked</span><span class="p">,</span> <span class="n">filed</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">True</span>
+</span><span data-line="2122">    <span class="k">if</span> <span class="n">asked</span><span class="p">:</span>
+</span><span data-line="2123">        <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span> <span class="o">=</span> <span class="n">_written</span><span class="p">(</span><span class="n">ledger</span><span class="p">)</span>
+</span><span data-line="2124">        <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
+</span><span data-line="2125">            <span class="s2">"needs_you"</span><span class="p">,</span>
+</span><span data-line="2126">            <span class="n">_why</span><span class="p">(</span><span class="n">asked</span><span class="p">),</span>
+</span><span data-line="2127">            <span class="n">_one_line</span><span class="p">(</span><span class="n">asked</span><span class="p">),</span>
+</span><span data-line="2128">            <span class="s2">"ledger:open questions"</span><span class="p">,</span>
+</span><span data-line="2129">            <span class="n">said_at</span><span class="p">,</span>
+</span><span data-line="2130">            <span class="n">basis</span><span class="p">,</span>
+</span><span data-line="2131">            <span class="n">asks</span><span class="o">=</span><span class="p">(</span><span class="n">Ask</span><span class="p">(</span><span class="n">asked</span><span class="p">,</span> <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span><span class="p">),),</span>
+</span><span data-line="2132">        <span class="p">)</span>
+</span><span data-line="2133">
+</span><span data-line="2134">    <span class="c1"># Being finished is read only from what the session said LAST. See the module</span>
+</span><span data-line="2135">    <span class="c1"># docstring: an all-clear in the middle of an append-only file is a report about</span>
+</span><span data-line="2136">    <span class="c1"># Monday, and today is not Monday.</span>
+</span><span data-line="2137">    <span class="n">state</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">fields</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"state"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="2138">    <span class="c1"># The old rule first, so a verdict it already made keeps its reason, and with it the</span>
+</span><span data-line="2139">    <span class="c1"># attention revision (a changed reason would resurface the item). A status token's</span>
+</span><span data-line="2140">    <span class="c1"># reason is the whole field: the evidence is the point.</span>
+</span><span data-line="2141">    <span class="n">claimed</span> <span class="o">=</span> <span class="n">_is_a_real_all_clear</span><span class="p">(</span><span class="n">state</span><span class="p">)</span>
+</span><span data-line="2142">    <span class="n">stated</span> <span class="o">=</span> <span class="n">_borne_out</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_stated_status</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
+</span><span data-line="2143">
+</span><span data-line="2144">    <span class="k">def</span><span class="w"> </span><span class="nf">closed_by_state</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Verdict</span><span class="p">:</span>
+</span><span data-line="2145">        <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span> <span class="o">=</span> <span class="n">_state_written</span><span class="p">(</span><span class="n">ledger</span><span class="p">)</span>
+</span><span data-line="2146">        <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
+</span><span data-line="2147">            <span class="s2">"safe_to_close"</span><span class="p">,</span>
+</span><span data-line="2148">            <span class="n">reason</span><span class="o">=</span><span class="n">_one_line</span><span class="p">(</span><span class="n">claimed</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">claimed</span> <span class="k">else</span> <span class="n">_paragraph</span><span class="p">(</span><span class="n">state</span><span class="p">)),</span>
+</span><span data-line="2149">            <span class="n">source</span><span class="o">=</span><span class="s2">"ledger:state"</span><span class="p">,</span>
+</span><span data-line="2150">            <span class="n">said_at</span><span class="o">=</span><span class="n">said_at</span><span class="p">,</span>
+</span><span data-line="2151">            <span class="n">said_at_basis</span><span class="o">=</span><span class="n">basis</span><span class="p">,</span>
+</span><span data-line="2152">        <span class="p">)</span>
+</span><span data-line="2153">
+</span><span data-line="2154">    <span class="n">stray_asks</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="2155">        <span class="p">[</span><span class="n">r</span><span class="o">.</span><span class="n">wanted</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">_requests</span><span class="p">(</span><span class="n">_page_of</span><span class="p">(</span><span class="n">stray</span><span class="p">,</span> <span class="n">owner</span><span class="p">),</span> <span class="n">owner</span><span class="p">)</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">plain</span><span class="p">]</span>
+</span><span data-line="2156">        <span class="ow">or</span> <span class="n">_addressed_to</span><span class="p">(</span><span class="n">stray</span><span class="p">,</span> <span class="n">owner</span><span class="p">)</span>
+</span><span data-line="2157">        <span class="k">if</span> <span class="n">stray</span>
+</span><span data-line="2158">        <span class="k">else</span> <span class="p">[]</span>
+</span><span data-line="2159">    <span class="p">)</span>
+</span><span data-line="2160">    <span class="k">if</span> <span class="n">stray_asks</span><span class="p">:</span>
+</span><span data-line="2161">        <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span> <span class="o">=</span> <span class="n">_written</span><span class="p">(</span><span class="n">ledger</span><span class="p">)</span>
+</span><span data-line="2162">        <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
+</span><span data-line="2163">            <span class="s2">"needs_you"</span><span class="p">,</span>
+</span><span data-line="2164">            <span class="n">_why</span><span class="p">(</span><span class="n">stray_asks</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
+</span><span data-line="2165">            <span class="n">_one_line</span><span class="p">(</span><span class="n">stray_asks</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
+</span><span data-line="2166">            <span class="s2">"ledger:open questions"</span><span class="p">,</span>
+</span><span data-line="2167">            <span class="n">said_at</span><span class="p">,</span>
+</span><span data-line="2168">            <span class="n">basis</span><span class="p">,</span>
+</span><span data-line="2169">            <span class="n">asks</span><span class="o">=</span><span class="p">(</span><span class="n">Ask</span><span class="p">(</span><span class="n">stray_asks</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span><span class="p">),),</span>
+</span><span data-line="2170">        <span class="p">)</span>
+</span><span data-line="2171">
+</span><span data-line="2172">    <span class="n">requests</span> <span class="o">=</span> <span class="n">_requests</span><span class="p">(</span><span class="n">page</span><span class="p">,</span> <span class="n">owner</span><span class="p">)</span>
+</span><span data-line="2173">    <span class="c1"># A session that answered ``open questions`` with "none" and whose ``state`` holds a</span>
+</span><span data-line="2174">    <span class="c1"># status token its evidence bears out has withdrawn the asks in its OLDER free-text</span>
+</span><span data-line="2175">    <span class="c1"># sections: an earlier "stop and discuss with the user" is a report about Monday. The</span>
+</span><span data-line="2176">    <span class="c1"># latest section is never withdrawn (the fields carry no date, so a "none" written at</span>
+</span><span data-line="2177">    <span class="c1"># the start cannot outrank an ask appended since).</span>
+</span><span data-line="2178">    <span class="c1"># Trade-off, accepted: an older "For Thor" section the session never answered is</span>
+</span><span data-line="2179">    <span class="c1"># withdrawn too, guarded only by the state's evidence (which refuses "needs", "the</span>
+</span><span data-line="2180">    <span class="c1"># user", "manual" and the like).</span>
+</span><span data-line="2181">    <span class="c1"># A state that says done and asks beside it withdraws none, but puts them after the</span>
+</span><span data-line="2182">    <span class="c1"># latest section's.</span>
+</span><span data-line="2183">    <span class="n">done</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="2184">        <span class="n">stated</span>
+</span><span data-line="2185">        <span class="ow">or</span> <span class="n">_borne_out</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">asks</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
+</span><span data-line="2186">        <span class="ow">or</span> <span class="n">_stated_status</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">asks</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
+</span><span data-line="2187">    <span class="p">)</span>
+</span><span data-line="2188">    <span class="k">if</span> <span class="n">requests</span> <span class="ow">and</span> <span class="n">raw_asked</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">asked</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">filed</span> <span class="ow">and</span> <span class="n">done</span><span class="p">:</span>
+</span><span data-line="2189">        <span class="n">newest</span> <span class="o">=</span> <span class="n">_latest_with_content</span><span class="p">(</span><span class="n">free</span><span class="p">)</span>
+</span><span data-line="2190">        <span class="n">older</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="n">stated</span> <span class="k">else</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">requests</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">at</span> <span class="o">&lt;</span> <span class="n">newest</span><span class="p">]</span>
+</span><span data-line="2191">        <span class="n">requests</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">requests</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">at</span> <span class="o">&gt;=</span> <span class="n">newest</span><span class="p">]</span> <span class="o">+</span> <span class="n">older</span>
+</span><span data-line="2192">    <span class="k">if</span> <span class="n">requests</span><span class="p">:</span>
+</span><span data-line="2193">        <span class="n">first</span> <span class="o">=</span> <span class="n">requests</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="2194">        <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
+</span><span data-line="2195">            <span class="s2">"needs_you"</span><span class="p">,</span>
+</span><span data-line="2196">            <span class="n">_why</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">wanted</span><span class="p">),</span>
+</span><span data-line="2197">            <span class="n">_one_line</span><span class="p">(</span><span class="n">first</span><span class="o">.</span><span class="n">wanted</span><span class="p">),</span>
+</span><span data-line="2198">            <span class="s2">"ledger:for a person"</span><span class="p">,</span>
+</span><span data-line="2199">            <span class="o">*</span><span class="n">_said_in</span><span class="p">(</span><span class="n">ledger</span><span class="p">,</span> <span class="n">free</span><span class="p">,</span> <span class="n">first</span><span class="o">.</span><span class="n">at</span><span class="p">),</span>
+</span><span data-line="2200">            <span class="n">asks</span><span class="o">=</span><span class="n">_asks</span><span class="p">(</span><span class="n">page</span><span class="p">,</span> <span class="n">requests</span><span class="p">,</span> <span class="n">ledger</span><span class="p">),</span>
+</span><span data-line="2201">        <span class="p">)</span>
+</span><span data-line="2202">
+</span><span data-line="2203">    <span class="k">if</span> <span class="n">stated</span><span class="p">:</span>
+</span><span data-line="2204">        <span class="k">return</span> <span class="n">closed_by_state</span><span class="p">()</span>
+</span><span data-line="2205">    <span class="k">if</span> <span class="n">_ALL_CLEAR</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">state</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_obstacle</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">):</span>
+</span><span data-line="2206">        <span class="c1"># The state takes its own all-clear back, or says that something is unfinished: a</span>
+</span><span data-line="2207">        <span class="c1"># section below does not say the opposite, with another date (the file's last</span>
+</span><span data-line="2208">        <span class="c1"># write) than the state's.</span>
+</span><span data-line="2209">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="2210">    <span class="n">latest</span> <span class="o">=</span> <span class="n">latest_section</span><span class="p">(</span><span class="n">free</span><span class="p">)</span>
+</span><span data-line="2211">    <span class="k">if</span> <span class="ow">not</span> <span class="n">state</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="2212">        <span class="c1"># A session that wrote its `state:` line below a heading put the field in its</span>
+</span><span data-line="2213">        <span class="c1"># notes. Read it there only from the latest section (what is true now, as for</span>
+</span><span data-line="2214">        <span class="c1"># prose), only when the field itself is empty, and only by the token rule.</span>
+</span><span data-line="2215">        <span class="n">lines</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">_STATE_LINE</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">latest</span><span class="p">))</span>
+</span><span data-line="2216">        <span class="k">if</span> <span class="n">lines</span> <span class="ow">and</span> <span class="n">_obstacle</span><span class="p">(</span><span class="n">_paragraph</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)),</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">):</span>
+</span><span data-line="2217">            <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="2218">        <span class="n">token</span> <span class="o">=</span> <span class="n">lines</span> <span class="ow">and</span> <span class="n">_stated_status</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">)</span>
+</span><span data-line="2219">        <span class="k">if</span> <span class="n">token</span><span class="p">:</span>
+</span><span data-line="2220">            <span class="n">at</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">free</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">latest</span><span class="p">)</span> <span class="o">+</span> <span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</span><span data-line="2221">            <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span> <span class="o">=</span> <span class="n">_said_in</span><span class="p">(</span><span class="n">ledger</span><span class="p">,</span> <span class="n">free</span><span class="p">,</span> <span class="n">at</span><span class="p">)</span>
+</span><span data-line="2222">            <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
+</span><span data-line="2223">                <span class="s2">"safe_to_close"</span><span class="p">,</span>
+</span><span data-line="2224">                <span class="n">reason</span><span class="o">=</span><span class="n">_one_line</span><span class="p">(</span><span class="n">_paragraph</span><span class="p">(</span><span class="n">lines</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))),</span>
+</span><span data-line="2225">                <span class="n">source</span><span class="o">=</span><span class="s2">"ledger:state in last section"</span><span class="p">,</span>
+</span><span data-line="2226">                <span class="n">said_at</span><span class="o">=</span><span class="n">said_at</span><span class="p">,</span>
+</span><span data-line="2227">                <span class="n">said_at_basis</span><span class="o">=</span><span class="n">basis</span><span class="p">,</span>
+</span><span data-line="2228">            <span class="p">)</span>
+</span><span data-line="2229">    <span class="n">ending</span> <span class="o">=</span> <span class="n">_is_a_real_all_clear</span><span class="p">(</span><span class="n">latest</span><span class="p">)</span>
+</span><span data-line="2230">    <span class="k">if</span> <span class="n">ending</span><span class="p">:</span>
+</span><span data-line="2231">        <span class="n">said_at</span><span class="p">,</span> <span class="n">basis</span> <span class="o">=</span> <span class="n">_said_in</span><span class="p">(</span><span class="n">ledger</span><span class="p">,</span> <span class="n">free</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">free</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">latest</span><span class="p">))</span>
+</span><span data-line="2232">        <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
+</span><span data-line="2233">            <span class="s2">"safe_to_close"</span><span class="p">,</span>
+</span><span data-line="2234">            <span class="n">reason</span><span class="o">=</span><span class="n">_one_line</span><span class="p">(</span><span class="n">ending</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)),</span>
+</span><span data-line="2235">            <span class="n">source</span><span class="o">=</span><span class="s2">"ledger:last section"</span><span class="p">,</span>
+</span><span data-line="2236">            <span class="n">said_at</span><span class="o">=</span><span class="n">said_at</span><span class="p">,</span>
+</span><span data-line="2237">            <span class="n">said_at_basis</span><span class="o">=</span><span class="n">basis</span><span class="p">,</span>
+</span><span data-line="2238">        <span class="p">)</span>
+</span><span data-line="2239">    <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="2240">
+</span><span data-line="2241">
+</span><span data-line="2242"><span class="c1">#: Answers that fill a field without saying anything. A session told to write</span>
+</span><span data-line="2243"><span class="c1">#: ``open questions`` and having none writes one of these, and treating that as a request</span>
+</span><span data-line="2244"><span class="c1">#: puts it in front of a person forever -- which is the habit that teaches people to stop</span>
+</span><span data-line="2245"><span class="c1">#: looking at the list at all.</span>
+</span><span data-line="2246"><span class="n">_NOTHING_REALLY</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="2247">    <span class="sa">r</span><span class="s2">"(?i)^[\s\u2014*_&gt;-]*(?:none|n/?a|nothing|no)"</span>
+</span><span data-line="2248">    <span class="sa">r</span><span class="s2">"(?:\s+(?:blocking|outstanding|open|pending|left|for now|yet|right now))?"</span>
+</span><span data-line="2249">    <span class="sa">r</span><span class="s2">"[\s.!\u2014-]*$|^[\s*_&gt;-]{1,4}$"</span>
+</span><span data-line="2250"><span class="p">)</span>
+</span><span data-line="2251">
+</span><span data-line="2252">
+</span><span data-line="2253"><span class="c1">#: A request that opens by saying there is none. "Nothing -- all handled" under a</span>
+</span><span data-line="2254"><span class="c1">#: "For Thor" heading is a session reporting that it needs nothing, in the place it would</span>
+</span><span data-line="2255"><span class="c1">#: have written what it needed; the opening word is the answer and the rest is the</span>
+</span><span data-line="2256"><span class="c1">#: explanation.</span>
+</span><span data-line="2257"><span class="n">_OPENS_WITH_NOTHING</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="2258">    <span class="sa">r</span><span class="s2">"(?i)^[\s&gt;*#_(\u2014-]*(?:none|nothing|n/?a)\b"</span>
+</span><span data-line="2259">    <span class="sa">r</span><span class="s2">"(?:\s+(?:yet|for now|for (?:the user|you)))*"</span>
+</span><span data-line="2260">    <span class="sa">r</span><span class="s2">"[ \t]*(?:[\u2014\u2013:,.;!()_\-]|$)"</span>
+</span><span data-line="2261"><span class="p">)</span>
+</span><span data-line="2262">
+</span><span data-line="2263"><span class="c1">#: A field that is one parenthesis opening with "no longer": "(no longer needs the owner,</span>
+</span><span data-line="2264"><span class="c1">#: ...: triaged to automation)" is a session saying the ask is withdrawn (#223).</span>
+</span><span data-line="2265"><span class="n">_NO_LONGER</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?is)^[\s&gt;*_-]*\(\s*no longer\b.*\)[\s_.]*$"</span><span class="p">)</span>
 </span><span data-line="2266">
-</span><span data-line="2267"><span class="sd">    A parenthesis after it explains rather than asks, and a field that is one parenthesis</span>
-</span><span data-line="2268"><span class="sd">    opening "no longer" says the ask is withdrawn (#223); "none of ..." is still a sentence:</span>
-</span><span data-line="2269">
-</span><span data-line="2270"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing("none (optional, nothing blocked on it: the issue asks whether)")</span>
-</span><span data-line="2271"><span class="sd">    True</span>
-</span><span data-line="2272"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing("(no longer needs the owner, 2026-01-21: triaged to automation)")</span>
-</span><span data-line="2273"><span class="sd">    True</span>
-</span><span data-line="2274"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing("none of the three branches is merged, which do I keep?")</span>
-</span><span data-line="2275"><span class="sd">    False</span>
-</span><span data-line="2276"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing("Nothing: please send me the token")</span>
-</span><span data-line="2277"><span class="sd">    False</span>
-</span><span data-line="2278"><span class="sd">    """</span>
-</span><span data-line="2279">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="2280">    <span class="n">found</span> <span class="o">=</span> <span class="n">_OPENS_WITH_NOTHING</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
-</span><span data-line="2281">    <span class="k">if</span> <span class="n">found</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"("</span><span class="p">):</span>
-</span><span data-line="2282">        <span class="n">rest</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">found</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
-</span><span data-line="2283">        <span class="k">return</span> <span class="ow">not</span> <span class="p">(</span><span class="n">_THEN_ASKS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">rest</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_AN_ORDER</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">rest</span><span class="p">))</span>
-</span><span data-line="2284">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">found</span> <span class="ow">or</span> <span class="n">_NO_LONGER</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
-</span><span data-line="2285">
-</span><span data-line="2286">
-</span><span data-line="2287"><span class="k">def</span><span class="w"> </span><span class="nf">_substantive</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="2288"><span class="w">    </span><span class="sd">"""``value`` as text when it says something, else ``''``.</span>
-</span><span data-line="2289">
-</span><span data-line="2290"><span class="sd">    &gt;&gt;&gt; _substantive('- squash or rebase?')</span>
-</span><span data-line="2291"><span class="sd">    '- squash or rebase?'</span>
-</span><span data-line="2292"><span class="sd">    &gt;&gt;&gt; _substantive('- none'), _substantive('n/a'), _substantive('  ')</span>
-</span><span data-line="2293"><span class="sd">    ('', '', '')</span>
-</span><span data-line="2294"><span class="sd">    """</span>
-</span><span data-line="2295">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="2296">    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
-</span><span data-line="2297">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="2298">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
-</span><span data-line="2299">    <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="n">_NOTHING_REALLY</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">):</span>
-</span><span data-line="2300">        <span class="k">return</span> <span class="s2">""</span>
-</span><span data-line="2301">    <span class="k">return</span> <span class="n">text</span>
+</span><span data-line="2267"><span class="c1">#: What makes the rest of a line that opens with "nothing" a request after all, as the</span>
+</span><span data-line="2268"><span class="c1">#: digest reads it too: "Nothing: please send me the token", "none; should I squash?".</span>
+</span><span data-line="2269"><span class="n">_THEN_ASKS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="2270">    <span class="sa">r</span><span class="s2">"(?i)\bplease\b|\b(?:send|tell|give)[ \t]+me\b"</span>
+</span><span data-line="2271">    <span class="sa">r</span><span class="s2">"|\blet[ \t]+me[ \t]+know\b(?![ \t]+if[ \t]+(?:any|some|you))"</span>
+</span><span data-line="2272">    <span class="sa">r</span><span class="s2">"|\b(?:should|shall)[ \t]+(?:I|we)\b|\b(?:can|could|would)[ \t]+you\b|\?(?=\s|$)"</span>
+</span><span data-line="2273">    <span class="sa">r</span><span class="s2">"|\b(?:waiting|waits|blocked)[ \t]+(?:on|for)[ \t]+your\b"</span>
+</span><span data-line="2274">    <span class="sa">r</span><span class="s2">"|^\W{0,8}(?:approve|rotate|pay|confirm|pick|choose|decide|sign|grant)\b"</span>
+</span><span data-line="2275">    <span class="sa">r</span><span class="s2">"(?![ \t]+(?:dialog|button|box|step|page)\b)"</span>
+</span><span data-line="2276"><span class="p">)</span>
+</span><span data-line="2277">
+</span><span data-line="2278">
+</span><span data-line="2279"><span class="k">def</span><span class="w"> </span><span class="nf">_says_nothing_first</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="2280"><span class="w">    </span><span class="sd">"""Is the first word "nothing", whatever comes after it? See :func:`_opens_with_nothing`.</span>
+</span><span data-line="2281">
+</span><span data-line="2282"><span class="sd">    &gt;&gt;&gt; _says_nothing_first("Nothing: please send me the token")</span>
+</span><span data-line="2283"><span class="sd">    True</span>
+</span><span data-line="2284"><span class="sd">    """</span>
+</span><span data-line="2285">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="2286">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_OPENS_WITH_NOTHING</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_NO_LONGER</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+</span><span data-line="2287">
+</span><span data-line="2288">
+</span><span data-line="2289"><span class="k">def</span><span class="w"> </span><span class="nf">_opens_with_nothing</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="2290"><span class="w">    </span><span class="sd">"""Does this section answer "nothing" before it says anything else?</span>
+</span><span data-line="2291">
+</span><span data-line="2292"><span class="sd">    The word has to *be* the answer, not begin a sentence: "Nothing -- all handled" is a</span>
+</span><span data-line="2293"><span class="sd">    session reporting it needs nothing, and "Nothing works until the key is rotated" is a</span>
+</span><span data-line="2294"><span class="sd">    session that very much needs something.</span>
+</span><span data-line="2295">
+</span><span data-line="2296"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing('Nothing \u2014 all handled, no blockers.')</span>
+</span><span data-line="2297"><span class="sd">    True</span>
+</span><span data-line="2298"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing('Nothing works until the key is rotated.')</span>
+</span><span data-line="2299"><span class="sd">    False</span>
+</span><span data-line="2300"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing('attach the GIF to #604')</span>
+</span><span data-line="2301"><span class="sd">    False</span>
 </span><span data-line="2302">
-</span><span data-line="2303">
-</span><span data-line="2304"><span class="c1">#: Whose attention the "for &lt;person&gt;" family is about, when a caller does not say. "you"</span>
-</span><span data-line="2305"><span class="c1">#: is matched either way, so a session that does not know the name still classifies.</span>
-</span><span data-line="2306"><span class="n">DFLT_OWNER</span> <span class="o">=</span> <span class="s2">"thor"</span>
-</span><span data-line="2307">
-</span><span data-line="2308">
-<div class="viewcode-block" id="dflt_verdicts">
-<a class="viewcode-back" href="../../_autosummary/crowsnest.triage.html#crowsnest.triage.dflt_verdicts">[docs]</a>
-</span><span data-line="2309"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_verdicts</span><span class="p">(</span>
-</span><span data-line="2310">    <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="2311"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Verdict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="o">...</span><span class="p">]:</span>
-</span><span data-line="2312"><span class="w">    </span><span class="sd">"""The readers :func:`classify` uses when a caller names none, strongest first.</span>
-</span><span data-line="2313">
-</span><span data-line="2314"><span class="sd">    An embedded assistant's marker comes first: it says what the session *is*, which no</span>
-</span><span data-line="2315"><span class="sd">    status changes. Then the registry, because it is the only one that is true *now*:</span>
-</span><span data-line="2316"><span class="sd">    :func:`crowsnest.tools.brief`'s openloops digest is the reader this order leaves room</span>
-</span><span data-line="2317"><span class="sd">    for, and it belongs after both.</span>
-</span><span data-line="2318">
-</span><span data-line="2319"><span class="sd">    ``owner`` is whose attention "for &lt;person&gt;" is about, for a machine whose sessions</span>
-</span><span data-line="2320"><span class="sd">    write a different name. It reaches :func:`from_ledger` by binding rather than by</span>
-</span><span data-line="2321"><span class="sd">    another parameter on the reader signature, so the seam stays ``(row, ledger)``.</span>
-</span><span data-line="2322"><span class="sd">    """</span>
-</span><span data-line="2323">    <span class="k">if</span> <span class="ow">not</span> <span class="n">owner</span><span class="p">:</span>
-</span><span data-line="2324">        <span class="k">return</span> <span class="p">(</span><span class="n">from_assistant</span><span class="p">,</span> <span class="n">from_registry</span><span class="p">,</span> <span class="n">from_ledger</span><span class="p">)</span>
-</span><span data-line="2325">    <span class="k">return</span> <span class="p">(</span><span class="n">from_assistant</span><span class="p">,</span> <span class="n">from_registry</span><span class="p">,</span> <span class="n">partial</span><span class="p">(</span><span class="n">from_ledger</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">))</span></div>
-
-</span><span data-line="2326">
-</span><span data-line="2327">
-</span><span data-line="2328"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="2329"><span class="c1"># The classification</span>
+</span><span data-line="2303"><span class="sd">    Written in parentheses, or saying "not yet" or "not for you", it is the same answer:</span>
+</span><span data-line="2304">
+</span><span data-line="2305"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing('(none)'), _opens_with_nothing('(none yet)_')</span>
+</span><span data-line="2306"><span class="sd">    (True, True)</span>
+</span><span data-line="2307"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing('- none for the user yet; #182 stays open')</span>
+</span><span data-line="2308"><span class="sd">    True</span>
+</span><span data-line="2309"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing('None blocking. The runbook is your call.')</span>
+</span><span data-line="2310"><span class="sd">    False</span>
+</span><span data-line="2311">
+</span><span data-line="2312"><span class="sd">    A parenthesis after it explains rather than asks, and a field that is one parenthesis</span>
+</span><span data-line="2313"><span class="sd">    opening "no longer" says the ask is withdrawn (#223); "none of ..." is still a sentence:</span>
+</span><span data-line="2314">
+</span><span data-line="2315"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing("none (optional, nothing blocked on it: the issue asks whether)")</span>
+</span><span data-line="2316"><span class="sd">    True</span>
+</span><span data-line="2317"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing("(no longer needs the owner, 2026-01-21: triaged to automation)")</span>
+</span><span data-line="2318"><span class="sd">    True</span>
+</span><span data-line="2319"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing("none of the three branches is merged, which do I keep?")</span>
+</span><span data-line="2320"><span class="sd">    False</span>
+</span><span data-line="2321"><span class="sd">    &gt;&gt;&gt; _opens_with_nothing("Nothing: please send me the token")</span>
+</span><span data-line="2322"><span class="sd">    False</span>
+</span><span data-line="2323"><span class="sd">    """</span>
+</span><span data-line="2324">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="2325">    <span class="n">found</span> <span class="o">=</span> <span class="n">_OPENS_WITH_NOTHING</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="2326">    <span class="k">if</span> <span class="n">found</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"("</span><span class="p">):</span>
+</span><span data-line="2327">        <span class="n">rest</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">found</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+</span><span data-line="2328">        <span class="k">return</span> <span class="ow">not</span> <span class="p">(</span><span class="n">_THEN_ASKS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">rest</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_AN_ORDER</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">rest</span><span class="p">))</span>
+</span><span data-line="2329">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">found</span> <span class="ow">or</span> <span class="n">_NO_LONGER</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
 </span><span data-line="2330">
 </span><span data-line="2331">
-</span><span data-line="2332"><span class="k">def</span><span class="w"> </span><span class="nf">_whatever_it_said</span><span class="p">(</span>
-</span><span data-line="2333">    <span class="n">reader</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Verdict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span>
-</span><span data-line="2334">    <span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span data-line="2335">    <span class="n">ledger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span data-line="2336"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Verdict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="2337"><span class="w">    </span><span class="sd">"""One reader's verdict, or none of it: a reader that raises is a reader that declines.</span>
-</span><span data-line="2338">
-</span><span data-line="2339"><span class="sd">    Swallowed rather than raised because this runs once per session on a page whose job is</span>
-</span><span data-line="2340"><span class="sd">    to be readable, and because the fallback is honest: a reader that cannot answer leaves</span>
-</span><span data-line="2341"><span class="sd">    the session to the next one, and then to ``unclassified``, which is exactly what "we</span>
-</span><span data-line="2342"><span class="sd">    do not know" is supposed to look like here.</span>
-</span><span data-line="2343"><span class="sd">    """</span>
-</span><span data-line="2344">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="2345">        <span class="k">return</span> <span class="n">reader</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">ledger</span><span class="p">)</span>
-</span><span data-line="2346">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- any reader, any failure; the others still count</span>
-</span><span data-line="2347">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="2332"><span class="k">def</span><span class="w"> </span><span class="nf">_substantive</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="2333"><span class="w">    </span><span class="sd">"""``value`` as text when it says something, else ``''``.</span>
+</span><span data-line="2334">
+</span><span data-line="2335"><span class="sd">    &gt;&gt;&gt; _substantive('- squash or rebase?')</span>
+</span><span data-line="2336"><span class="sd">    '- squash or rebase?'</span>
+</span><span data-line="2337"><span class="sd">    &gt;&gt;&gt; _substantive('- none'), _substantive('n/a'), _substantive('  ')</span>
+</span><span data-line="2338"><span class="sd">    ('', '', '')</span>
+</span><span data-line="2339"><span class="sd">    """</span>
+</span><span data-line="2340">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="2341">    <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
+</span><span data-line="2342">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="2343">    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span><span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+</span><span data-line="2344">    <span class="k">if</span> <span class="nb">all</span><span class="p">(</span><span class="n">_NOTHING_REALLY</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">lines</span><span class="p">):</span>
+</span><span data-line="2345">        <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="2346">    <span class="k">return</span> <span class="n">text</span>
+</span><span data-line="2347">
 </span><span data-line="2348">
-</span><span data-line="2349">
+</span><span data-line="2349"><span class="c1">#: Whose attention the "for &lt;person&gt;" family is about, when a caller does not say. "you"</span>
+</span><span data-line="2350"><span class="c1">#: is matched either way, so a session that does not know the name still classifies.</span>
+</span><span data-line="2351"><span class="n">DFLT_OWNER</span> <span class="o">=</span> <span class="s2">"thor"</span>
+</span><span data-line="2352">
+</span><span data-line="2353">
+<div class="viewcode-block" id="dflt_verdicts">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.triage.html#crowsnest.triage.dflt_verdicts">[docs]</a>
+</span><span data-line="2354"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_verdicts</span><span class="p">(</span>
+</span><span data-line="2355">    <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="2356"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Verdict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span> <span class="o">...</span><span class="p">]:</span>
+</span><span data-line="2357"><span class="w">    </span><span class="sd">"""The readers :func:`classify` uses when a caller names none, strongest first.</span>
+</span><span data-line="2358">
+</span><span data-line="2359"><span class="sd">    An embedded assistant's marker comes first: it says what the session *is*, which no</span>
+</span><span data-line="2360"><span class="sd">    status changes. Then the registry, because it is the only one that is true *now*:</span>
+</span><span data-line="2361"><span class="sd">    :func:`crowsnest.tools.brief`'s openloops digest is the reader this order leaves room</span>
+</span><span data-line="2362"><span class="sd">    for, and it belongs after both.</span>
+</span><span data-line="2363">
+</span><span data-line="2364"><span class="sd">    ``owner`` is whose attention "for &lt;person&gt;" is about, for a machine whose sessions</span>
+</span><span data-line="2365"><span class="sd">    write a different name. It reaches :func:`from_ledger` by binding rather than by</span>
+</span><span data-line="2366"><span class="sd">    another parameter on the reader signature, so the seam stays ``(row, ledger)``.</span>
+</span><span data-line="2367"><span class="sd">    """</span>
+</span><span data-line="2368">    <span class="k">if</span> <span class="ow">not</span> <span class="n">owner</span><span class="p">:</span>
+</span><span data-line="2369">        <span class="k">return</span> <span class="p">(</span><span class="n">from_assistant</span><span class="p">,</span> <span class="n">from_registry</span><span class="p">,</span> <span class="n">from_ledger</span><span class="p">)</span>
+</span><span data-line="2370">    <span class="k">return</span> <span class="p">(</span><span class="n">from_assistant</span><span class="p">,</span> <span class="n">from_registry</span><span class="p">,</span> <span class="n">partial</span><span class="p">(</span><span class="n">from_ledger</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">))</span></div>
+
+</span><span data-line="2371">
+</span><span data-line="2372">
+</span><span data-line="2373"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="2374"><span class="c1"># The classification</span>
+</span><span data-line="2375">
+</span><span data-line="2376">
+</span><span data-line="2377"><span class="k">def</span><span class="w"> </span><span class="nf">_whatever_it_said</span><span class="p">(</span>
+</span><span data-line="2378">    <span class="n">reader</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Verdict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">],</span>
+</span><span data-line="2379">    <span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="2380">    <span class="n">ledger</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="2381"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Verdict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="2382"><span class="w">    </span><span class="sd">"""One reader's verdict, or none of it: a reader that raises is a reader that declines.</span>
+</span><span data-line="2383">
+</span><span data-line="2384"><span class="sd">    Swallowed rather than raised because this runs once per session on a page whose job is</span>
+</span><span data-line="2385"><span class="sd">    to be readable, and because the fallback is honest: a reader that cannot answer leaves</span>
+</span><span data-line="2386"><span class="sd">    the session to the next one, and then to ``unclassified``, which is exactly what "we</span>
+</span><span data-line="2387"><span class="sd">    do not know" is supposed to look like here.</span>
+</span><span data-line="2388"><span class="sd">    """</span>
+</span><span data-line="2389">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="2390">        <span class="k">return</span> <span class="n">reader</span><span class="p">(</span><span class="n">row</span><span class="p">,</span> <span class="n">ledger</span><span class="p">)</span>
+</span><span data-line="2391">    <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- any reader, any failure; the others still count</span>
+</span><span data-line="2392">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="2393">
+</span><span data-line="2394">
 <div class="viewcode-block" id="classify_row">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.triage.html#crowsnest.triage.classify_row">[docs]</a>
-</span><span data-line="2350"><span class="k">def</span><span class="w"> </span><span class="nf">classify_row</span><span class="p">(</span>
-</span><span data-line="2351">    <span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
-</span><span data-line="2352">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="2353">    <span class="n">ledger</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2354">    <span class="n">verdicts</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Verdict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2355">    <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="2356"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="2357"><span class="w">    </span><span class="sd">"""One session's verdict, as a JSON-able dict. Never guesses.</span>
-</span><span data-line="2358">
-</span><span data-line="2359"><span class="sd">    ``verdicts`` is the seam (see the module docstring): readers in order, the first</span>
-</span><span data-line="2360"><span class="sd">    non-``None`` winning. When none of them reaches a verdict the answer is</span>
-</span><span data-line="2361"><span class="sd">    ``unclassified``, which is a finding rather than a failure -- it says *this session</span>
-</span><span data-line="2362"><span class="sd">    has not told anyone where it stands*, and that is actionable in a way a guess is not.</span>
-</span><span data-line="2363"><span class="sd">    """</span>
-</span><span data-line="2364">    <span class="n">ledger</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">ledger</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ledger</span>
-</span><span data-line="2365">    <span class="k">for</span> <span class="n">reader</span> <span class="ow">in</span> <span class="n">dflt_verdicts</span><span class="p">(</span><span class="n">owner</span><span class="p">)</span> <span class="k">if</span> <span class="n">verdicts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">verdicts</span><span class="p">:</span>
-</span><span data-line="2366">        <span class="n">found</span> <span class="o">=</span> <span class="n">_whatever_it_said</span><span class="p">(</span><span class="n">reader</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">ledger</span><span class="p">)</span>
-</span><span data-line="2367">        <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="2368">            <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span>
-</span><span data-line="2369">    <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
-</span><span data-line="2370">        <span class="s2">"unclassified"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"nothing said where it stands"</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="s2">""</span>
-</span><span data-line="2371">    <span class="p">)</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span></div>
+</span><span data-line="2395"><span class="k">def</span><span class="w"> </span><span class="nf">classify_row</span><span class="p">(</span>
+</span><span data-line="2396">    <span class="n">row</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">,</span>
+</span><span data-line="2397">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="2398">    <span class="n">ledger</span><span class="p">:</span> <span class="n">Mapping</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2399">    <span class="n">verdicts</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Verdict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2400">    <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="2401"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="2402"><span class="w">    </span><span class="sd">"""One session's verdict, as a JSON-able dict. Never guesses.</span>
+</span><span data-line="2403">
+</span><span data-line="2404"><span class="sd">    ``verdicts`` is the seam (see the module docstring): readers in order, the first</span>
+</span><span data-line="2405"><span class="sd">    non-``None`` winning. When none of them reaches a verdict the answer is</span>
+</span><span data-line="2406"><span class="sd">    ``unclassified``, which is a finding rather than a failure -- it says *this session</span>
+</span><span data-line="2407"><span class="sd">    has not told anyone where it stands*, and that is actionable in a way a guess is not.</span>
+</span><span data-line="2408"><span class="sd">    """</span>
+</span><span data-line="2409">    <span class="n">ledger</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">ledger</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ledger</span>
+</span><span data-line="2410">    <span class="k">for</span> <span class="n">reader</span> <span class="ow">in</span> <span class="n">dflt_verdicts</span><span class="p">(</span><span class="n">owner</span><span class="p">)</span> <span class="k">if</span> <span class="n">verdicts</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">verdicts</span><span class="p">:</span>
+</span><span data-line="2411">        <span class="n">found</span> <span class="o">=</span> <span class="n">_whatever_it_said</span><span class="p">(</span><span class="n">reader</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">ledger</span><span class="p">)</span>
+</span><span data-line="2412">        <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="2413">            <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span>
+</span><span data-line="2414">    <span class="k">return</span> <span class="n">Verdict</span><span class="p">(</span>
+</span><span data-line="2415">        <span class="s2">"unclassified"</span><span class="p">,</span> <span class="n">reason</span><span class="o">=</span><span class="s2">"nothing said where it stands"</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="s2">""</span>
+</span><span data-line="2416">    <span class="p">)</span><span class="o">.</span><span class="n">as_dict</span><span class="p">()</span></div>
 
-</span><span data-line="2372">
-</span><span data-line="2373">
+</span><span data-line="2417">
+</span><span data-line="2418">
 <div class="viewcode-block" id="classify">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.triage.html#crowsnest.triage.classify">[docs]</a>
-</span><span data-line="2374"><span class="k">def</span><span class="w"> </span><span class="nf">classify</span><span class="p">(</span>
-</span><span data-line="2375">    <span class="n">rows</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span>
-</span><span data-line="2376">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="2377">    <span class="n">ledgers</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2378">    <span class="n">verdicts</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Verdict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="2379">    <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="2380"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="2381"><span class="w">    </span><span class="sd">"""Every session, grouped by what it needs. The three-line answer to "where are we".</span>
-</span><span data-line="2382">
-</span><span data-line="2383"><span class="sd">    ``ledgers`` maps a session's label to its ledger page</span>
-</span><span data-line="2384"><span class="sd">    (:func:`crowsnest.ledger.read_ledger`'s shape); a session with no entry is classified</span>
-</span><span data-line="2385"><span class="sd">    from the registry alone, which is right for one that is waiting and honestly</span>
-</span><span data-line="2386"><span class="sd">    ``unclassified`` for one that is idle.</span>
-</span><span data-line="2387">
-</span><span data-line="2388"><span class="sd">    Returns ``{"groups": {...}, "counts": {...}}`` where each group holds the rows that</span>
-</span><span data-line="2389"><span class="sd">    fell into it, each with a ``verdict``. Rows keep the order they arrived in, which is</span>
-</span><span data-line="2390"><span class="sd">    the roster's own -- most urgent first. Each row's ``said_at`` and ``said_at_basis``</span>
-</span><span data-line="2391"><span class="sd">    are set again once its verdict is known (:func:`crowsnest.said.with_said`), so a row</span>
-</span><span data-line="2392"><span class="sd">    and its verdict never disagree about when the thing it quotes was said.</span>
-</span><span data-line="2393">
-</span><span data-line="2394"><span class="sd">    ``owner`` is whose attention "for &lt;person&gt;" is about (:func:`dflt_verdicts`), passed</span>
-</span><span data-line="2395"><span class="sd">    to every row as :func:`classify_row` takes it; readers given as ``verdicts`` bind</span>
-</span><span data-line="2396"><span class="sd">    their own.</span>
-</span><span data-line="2397"><span class="sd">    """</span>
-</span><span data-line="2398">    <span class="n">ledgers</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">ledgers</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ledgers</span>
-</span><span data-line="2399">    <span class="n">groups</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="n">group</span><span class="p">:</span> <span class="p">[]</span> <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">GROUPS</span><span class="p">}</span>
-</span><span data-line="2400">    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
-</span><span data-line="2401">        <span class="n">label</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"label"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="2402">        <span class="n">verdict</span> <span class="o">=</span> <span class="n">classify_row</span><span class="p">(</span>
-</span><span data-line="2403">            <span class="n">row</span><span class="p">,</span> <span class="n">ledger</span><span class="o">=</span><span class="n">ledgers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">label</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{},</span> <span class="n">verdicts</span><span class="o">=</span><span class="n">verdicts</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span>
-</span><span data-line="2404">        <span class="p">)</span>
-</span><span data-line="2405">        <span class="n">groups</span><span class="p">[</span><span class="n">verdict</span><span class="p">[</span><span class="s2">"group"</span><span class="p">]</span> <span class="k">if</span> <span class="n">verdict</span><span class="p">[</span><span class="s2">"group"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">groups</span> <span class="k">else</span> <span class="s2">"unclassified"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="2406">            <span class="n">with_said</span><span class="p">({</span><span class="o">**</span><span class="n">row</span><span class="p">,</span> <span class="s2">"verdict"</span><span class="p">:</span> <span class="n">verdict</span><span class="p">})</span>
-</span><span data-line="2407">        <span class="p">)</span>
-</span><span data-line="2408">    <span class="n">counts</span> <span class="o">=</span> <span class="p">{</span><span class="n">group</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="k">for</span> <span class="n">group</span><span class="p">,</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
-</span><span data-line="2409">    <span class="n">counts</span><span class="p">[</span><span class="s2">"needs_you_decision"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
-</span><span data-line="2410">        <span class="mi">1</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">[</span><span class="s2">"needs_you"</span><span class="p">]</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"verdict"</span><span class="p">][</span><span class="s2">"why"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"decision"</span>
-</span><span data-line="2411">    <span class="p">)</span>
-</span><span data-line="2412">    <span class="c1"># One counter per `why`, so the summary line adds up. It said "5 need you (1 to</span>
-</span><span data-line="2413">    <span class="c1"># decide, 3 to do)" and 1 + 3 is not 5: the questions had nowhere to be counted.</span>
-</span><span data-line="2414">    <span class="k">for</span> <span class="n">why</span> <span class="ow">in</span> <span class="n">WHYS</span><span class="p">:</span>
-</span><span data-line="2415">        <span class="n">counts</span><span class="p">[</span><span class="sa">f</span><span class="s2">"needs_you_</span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
-</span><span data-line="2416">            <span class="mi">1</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">[</span><span class="s2">"needs_you"</span><span class="p">]</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"verdict"</span><span class="p">][</span><span class="s2">"why"</span><span class="p">]</span> <span class="o">==</span> <span class="n">why</span>
-</span><span data-line="2417">        <span class="p">)</span>
-</span><span data-line="2418">    <span class="k">return</span> <span class="p">{</span><span class="s2">"groups"</span><span class="p">:</span> <span class="n">groups</span><span class="p">,</span> <span class="s2">"counts"</span><span class="p">:</span> <span class="n">counts</span><span class="p">}</span></div>
+</span><span data-line="2419"><span class="k">def</span><span class="w"> </span><span class="nf">classify</span><span class="p">(</span>
+</span><span data-line="2420">    <span class="n">rows</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">],</span>
+</span><span data-line="2421">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="2422">    <span class="n">ledgers</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2423">    <span class="n">verdicts</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="n">Mapping</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">],</span> <span class="n">Verdict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="2424">    <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="2425"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="2426"><span class="w">    </span><span class="sd">"""Every session, grouped by what it needs. The three-line answer to "where are we".</span>
+</span><span data-line="2427">
+</span><span data-line="2428"><span class="sd">    ``ledgers`` maps a session's label to its ledger page</span>
+</span><span data-line="2429"><span class="sd">    (:func:`crowsnest.ledger.read_ledger`'s shape); a session with no entry is classified</span>
+</span><span data-line="2430"><span class="sd">    from the registry alone, which is right for one that is waiting and honestly</span>
+</span><span data-line="2431"><span class="sd">    ``unclassified`` for one that is idle.</span>
+</span><span data-line="2432">
+</span><span data-line="2433"><span class="sd">    Returns ``{"groups": {...}, "counts": {...}}`` where each group holds the rows that</span>
+</span><span data-line="2434"><span class="sd">    fell into it, each with a ``verdict``. Rows keep the order they arrived in, which is</span>
+</span><span data-line="2435"><span class="sd">    the roster's own -- most urgent first. Each row's ``said_at`` and ``said_at_basis``</span>
+</span><span data-line="2436"><span class="sd">    are set again once its verdict is known (:func:`crowsnest.said.with_said`), so a row</span>
+</span><span data-line="2437"><span class="sd">    and its verdict never disagree about when the thing it quotes was said.</span>
+</span><span data-line="2438">
+</span><span data-line="2439"><span class="sd">    ``owner`` is whose attention "for &lt;person&gt;" is about (:func:`dflt_verdicts`), passed</span>
+</span><span data-line="2440"><span class="sd">    to every row as :func:`classify_row` takes it; readers given as ``verdicts`` bind</span>
+</span><span data-line="2441"><span class="sd">    their own.</span>
+</span><span data-line="2442"><span class="sd">    """</span>
+</span><span data-line="2443">    <span class="n">ledgers</span> <span class="o">=</span> <span class="p">{}</span> <span class="k">if</span> <span class="n">ledgers</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">ledgers</span>
+</span><span data-line="2444">    <span class="n">groups</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="n">group</span><span class="p">:</span> <span class="p">[]</span> <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="n">GROUPS</span><span class="p">}</span>
+</span><span data-line="2445">    <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+</span><span data-line="2446">        <span class="n">label</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">row</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"label"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="2447">        <span class="n">verdict</span> <span class="o">=</span> <span class="n">classify_row</span><span class="p">(</span>
+</span><span data-line="2448">            <span class="n">row</span><span class="p">,</span> <span class="n">ledger</span><span class="o">=</span><span class="n">ledgers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">label</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{},</span> <span class="n">verdicts</span><span class="o">=</span><span class="n">verdicts</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span>
+</span><span data-line="2449">        <span class="p">)</span>
+</span><span data-line="2450">        <span class="n">groups</span><span class="p">[</span><span class="n">verdict</span><span class="p">[</span><span class="s2">"group"</span><span class="p">]</span> <span class="k">if</span> <span class="n">verdict</span><span class="p">[</span><span class="s2">"group"</span><span class="p">]</span> <span class="ow">in</span> <span class="n">groups</span> <span class="k">else</span> <span class="s2">"unclassified"</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="2451">            <span class="n">with_said</span><span class="p">({</span><span class="o">**</span><span class="n">row</span><span class="p">,</span> <span class="s2">"verdict"</span><span class="p">:</span> <span class="n">verdict</span><span class="p">})</span>
+</span><span data-line="2452">        <span class="p">)</span>
+</span><span data-line="2453">    <span class="n">counts</span> <span class="o">=</span> <span class="p">{</span><span class="n">group</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="k">for</span> <span class="n">group</span><span class="p">,</span> <span class="n">found</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+</span><span data-line="2454">    <span class="n">counts</span><span class="p">[</span><span class="s2">"needs_you_decision"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
+</span><span data-line="2455">        <span class="mi">1</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">[</span><span class="s2">"needs_you"</span><span class="p">]</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"verdict"</span><span class="p">][</span><span class="s2">"why"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"decision"</span>
+</span><span data-line="2456">    <span class="p">)</span>
+</span><span data-line="2457">    <span class="c1"># One counter per `why`, so the summary line adds up. It said "5 need you (1 to</span>
+</span><span data-line="2458">    <span class="c1"># decide, 3 to do)" and 1 + 3 is not 5: the questions had nowhere to be counted.</span>
+</span><span data-line="2459">    <span class="k">for</span> <span class="n">why</span> <span class="ow">in</span> <span class="n">WHYS</span><span class="p">:</span>
+</span><span data-line="2460">        <span class="n">counts</span><span class="p">[</span><span class="sa">f</span><span class="s2">"needs_you_</span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span>
+</span><span data-line="2461">            <span class="mi">1</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">[</span><span class="s2">"needs_you"</span><span class="p">]</span> <span class="k">if</span> <span class="n">r</span><span class="p">[</span><span class="s2">"verdict"</span><span class="p">][</span><span class="s2">"why"</span><span class="p">]</span> <span class="o">==</span> <span class="n">why</span>
+</span><span data-line="2462">        <span class="p">)</span>
+</span><span data-line="2463">    <span class="k">return</span> <span class="p">{</span><span class="s2">"groups"</span><span class="p">:</span> <span class="n">groups</span><span class="p">,</span> <span class="s2">"counts"</span><span class="p">:</span> <span class="n">counts</span><span class="p">}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -2700,7 +2745,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=bc09924c"></script>
+      <script src="../../_static/documentation_options.js?v=18711655"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
