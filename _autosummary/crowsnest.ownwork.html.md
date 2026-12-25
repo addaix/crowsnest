@@ -168,7 +168,7 @@ Did it make a commit in a folder that is not there any more?
 
 #### committed_in(worktree)
 
-Did a commit-making command run in or name this worktree?
+Did a commit-making command run in this worktree, or name it to act on?
 
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
