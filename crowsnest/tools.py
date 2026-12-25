@@ -736,6 +736,7 @@ def triage(
     verdicts: Sequence[Callable[..., Any]] | None = None,
     owner: str = "",
     activity: bool = True,
+    landers: Callable[[], Mapping[str, Sequence[Mapping]]] | None = None,
 ) -> dict:
     """Every live session grouped by what it needs: the three-line answer to "where are we".
 
@@ -747,6 +748,12 @@ def triage(
     having said, never guessed into ``safe_to_close``. A wrong "safe to close" is the
     expensive error -- somebody closes a terminal on unfinished work and nothing tells
     them.
+
+    ``landers`` (the CLI gives :func:`stopped_landers`) adds ``landers``: the merge
+    landers that are switched on and that nothing ticks, whose changes wait on a person
+    though no session says so (#655), apart from those it could not find out about. What
+    goes wrong there is its ``error``, and costs none of the rest. Without ``landers``
+    nothing is asked and there is no such key.
     """
     from crowsnest.triage import classify
 
@@ -762,6 +769,13 @@ def triage(
     )["sessions"]
     ledgers = _ledgers_for({str(r.get("label") or "") for r in rows}, ledger_dir)
     found = classify(rows, ledgers=ledgers, verdicts=verdicts, owner=owner)
+    if landers is not None:
+        try:
+            found["landers"] = {
+                kind: [dict(doc) for doc in docs] for kind, docs in landers().items()
+            }
+        except Exception as exc:  # noqa: BLE001 -- an extra: triage is owed all the same
+            found["landers"] = {"error": str(exc) or repr(exc)}
     return {**found, "made_at": _now()}
 
 
@@ -6078,6 +6092,10 @@ def lander_switch(repo: str, on: bool) -> dict:
 #: How long ``crowsnest queue`` waits, in all, for the repositories' lander variables.
 QUEUE_LOCATE_S = 30.0
 
+#: The same for ``crowsnest triage``, which a person waits on and which only asks about a
+#: lander this box cannot vouch for.
+TRIAGE_LOCATE_S = 5.0
+
 
 def _known_landers() -> list[str]:
     """The landers this box knows of without running them (#674): the repositories
@@ -6246,6 +6264,24 @@ def queue(
         else:
             doc["located_error"] = f"not read within {deadline_s:g} s"
     return docs
+
+
+def stopped_landers(*, deadline_s: float = TRIAGE_LOCATE_S, **given) -> dict:
+    """The landers of :func:`queue` that are switched on and that no box ticks
+    (``stopped``), by the heartbeat on their repository, as ``crowsnest land`` reads it:
+    what was handed to one waits for as long as that lasts (#655). A job paused here says
+    nothing by itself, since the lander may have moved or be off on purpose: one whose
+    repository could not be read in ``deadline_s`` is in ``unread``, with its
+    ``located_error``. ``given`` goes to :func:`queue`."""
+    found: dict[str, list[dict]] = {"stopped": [], "unread": []}
+    for doc in queue(deadline_s=deadline_s, **given):
+        if doc.get("kind") != "lander" or not doc.get("stopped"):
+            continue
+        if (doc.get("located") or {}).get("where") == "absent":
+            found["stopped"].append(doc)
+        elif doc.get("located_error") and doc.get("state") != "off":
+            found["unread"].append(doc)
+    return found
 
 
 def cadence_request(name: str, items: Sequence[str]) -> dict:
