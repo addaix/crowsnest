@@ -1055,3 +1055,46 @@ def test_a_long_run_of_blanks_after_a_word_is_read_in_linear_time(word):
         started = time.monotonic()
         _state_and_obstacle(f"done — {word}" + blank * 50_000)
         assert time.monotonic() - started < 2
+
+
+# --------------------------------------------------------------------------------------
+# Whose attention it is about: a state's evidence is read with the owner's name too
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "a look for {}",
+        "{} to rotate the key",
+        "{}: rotate the key",
+        "one more question for {}",
+        "PR #3 merged; {} should publish it",
+    ],
+)
+@pytest.mark.parametrize("owner", ["alice", "Ana Maria", "j.r"])
+def test_a_state_that_names_its_owner_is_not_finished(said, owner):
+    ledger = {"fields": {"state": f"done — {said.format(owner)}"}, "free": ""}
+    page = {**ledger, "updated_at": 0}
+    verdict = classify_row(_row(), ledger=page, owner=owner)
+    assert verdict["group"] != "safe_to_close"
+
+
+def test_the_same_words_about_somebody_else_leave_it_finished():
+    page = {"fields": {"state": "done — a look for alice"}, "free": "", "updated_at": 0}
+    assert classify_row(_row(), ledger=page, owner="bob")["group"] == "safe_to_close"
+
+
+@pytest.mark.parametrize("owner", ["", "thor", "alice"])
+def test_nothing_owed_to_the_owner_by_name_is_finished(owner):
+    name = owner or "Thor"
+    page = {
+        "fields": {"state": f"done — PR #3 merged, nothing owed to {name.title()}"},
+        "free": "",
+        "updated_at": 0,
+    }
+    assert classify_row(_row(), ledger=page, owner=owner)["group"] == "safe_to_close"
+
+
+def test_an_owners_name_is_text_and_no_pattern():
+    page = {"fields": {"state": "done — a look for jxr"}, "free": "", "updated_at": 0}
+    assert classify_row(_row(), ledger=page, owner="j.r")["group"] == "safe_to_close"
