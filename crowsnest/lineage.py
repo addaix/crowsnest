@@ -212,6 +212,12 @@ def lineage_path(path: str | Path | None = None) -> Path:
     return _store(path)
 
 
+def brought_path(home: str | Path) -> Path:
+    """Where a home copied from another machine brings that machine's lineage along: whoever
+    pushes or syncs the home copies its :func:`lineage_path` there (#856)."""
+    return Path(home) / "crowsnest" / LINEAGE_FILENAME
+
+
 def _append(record: dict, *, lineage_path: str | Path | None = None) -> Path:
     """Append one JSON line. No rotation: see :data:`LINEAGE_FILENAME` for why."""
     path = _store(lineage_path)
@@ -552,10 +558,26 @@ def spawn_records(*, lineage_path: str | Path | None = None) -> list[dict]:
             continue
         try:
             rec = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if isinstance(rec, dict) and rec.get("event") == SPAWN_EVENT:
             found.append(rec)
+    return found
+
+
+def added_folders(*, lineage_path: str | Path | None = None) -> dict[str, list[str]]:
+    """The folders each spawned session was started with beside its ``cwd``, by session id,
+    as its newest ``spawn`` line that says where it works has them: ``[]`` is a session
+    started with none, and one that no such line names is absent."""
+    found = {}
+    for rec in spawn_records(lineage_path=lineage_path):
+        work = rec.get("work")
+        # a line leaves out what is empty, so one with a `cwd` alone says "none"
+        if rec.get("session_id") and isinstance(work, Mapping) and work.get("cwd"):
+            dirs, sid = work.get("add_dirs", []), str(rec["session_id"])
+            found.pop(sid, None)  # what an older start had says nothing of this one
+            if isinstance(dirs, list):
+                found[sid] = [str(d) for d in dirs]
     return found
 
 
