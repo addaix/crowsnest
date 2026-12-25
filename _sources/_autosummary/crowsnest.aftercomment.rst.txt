@@ -10,6 +10,7 @@ crowsnest.aftercomment
    
       dflt_store
       gh_comments
+      gh_reviews
       in_transcript
       notice
       tick
