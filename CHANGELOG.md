@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.489] - 2026-12-25
+
+- A folder a session only read got no commit from it ([#854](https://github.com/addaix/crowsnest/pull/854))
+
 ## [0.0.488] - 2026-12-25
 
 - A text is judged whole before it is split, squeezed or cut ([#851](https://github.com/addaix/crowsnest/pull/851))
