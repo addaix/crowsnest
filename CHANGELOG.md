@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.491] - 2026-12-25
+
+- The token burn guide sends scratch to ~/tmp, not under the projects folder ([#859](https://github.com/addaix/crowsnest/pull/859))
+
 ## [0.0.490] - 2026-12-25
 
 - A ledger's state is read with the owner's name, not a fixed one ([#858](https://github.com/addaix/crowsnest/pull/858))
