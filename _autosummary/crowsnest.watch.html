@@ -336,7 +336,7 @@ session’s conversation.</p>
 <td><p>The events of <code class="docutils literal notranslate"><span class="pre">stream</span></code> whose kind is in <code class="docutils literal notranslate"><span class="pre">kinds</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code>: all) and whose session is not muted.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.watch.snapshot" title="crowsnest.watch.snapshot"><code class="xref py py-obj docutils literal notranslate"><span class="pre">snapshot</span></code></a>(*[, home, is_alive, all_homes, config])</p></td>
-<td><p>The live sessions right now, keyed by session id.</p></td>
+<td><p>The live sessions right now, keyed by <code class="xref py py-func docutils literal notranslate"><span class="pre">session_key()</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.watch.tail_events" title="crowsnest.watch.tail_events"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tail_events</span></code></a>(path, position)</p></td>
 <td><p>The JSON lines appended since <code class="docutils literal notranslate"><span class="pre">position</span></code>, and where to resume.</p></td>
@@ -595,7 +595,7 @@ compaction loses it and a line-format change breaks a <code class="docutils lite
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.watch.snapshot">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.watch.</span></span><span class="sig-name descname"><span class="pre">snapshot</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_alive</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">pid_alive&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">all_homes</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">config</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/watch.html#snapshot"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.watch.snapshot" title="Link to this definition">#</a></dt>
-<dd><p>The live sessions right now, keyed by session id.</p>
+<dd><p>The live sessions right now, keyed by <code class="xref py py-func docutils literal notranslate"><span class="pre">session_key()</span></code>.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">all_homes</span></code> every configured home is read (see <a class="reference internal" href="crowsnest.config.html#module-crowsnest.config" title="crowsnest.config"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.config</span></code></a>), each
 with its own liveness rule, and every record carries its home’s name.</p>
 <dl class="field-list simple">
@@ -683,7 +683,7 @@ finished – is left for the next read, except in a retired file, which no one w
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=c5fe9c54"></script>
+      <script src="../_static/documentation_options.js?v=567e9227"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

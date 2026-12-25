@@ -68,7 +68,7 @@ session’s conversation.
 | [`line`](#crowsnest.watch.line)(event, \*[, plain])                           | One event as the line a watcher relays.                                                                                    |
 | [`local_time`](#crowsnest.watch.local_time)(stamp, \*[, now])                       | An ISO timestamp as local `HH:MM`, with the date in front when it is not today's, or the raw value when it cannot be read. |
 | [`selected`](#crowsnest.watch.selected)(stream, \*[, kinds, mute, skip_ids, ...]) | The events of `stream` whose kind is in `kinds` (`None`: all) and whose session is not muted.                              |
-| [`snapshot`](#crowsnest.watch.snapshot)(\*[, home, is_alive, all_homes, config])  | The live sessions right now, keyed by session id.                                                                          |
+| [`snapshot`](#crowsnest.watch.snapshot)(\*[, home, is_alive, all_homes, config])  | The live sessions right now, keyed by `session_key()`.                                                                     |
 | [`tail_events`](#crowsnest.watch.tail_events)(path, position)                        | The JSON lines appended since `position`, and where to resume.                                                             |
 | [`tail_position`](#crowsnest.watch.tail_position)(path)                                | Where a reader that wants only *new* lines should start: the end of the file now.                                          |
 
@@ -290,7 +290,7 @@ compaction loses it and a line-format change breaks a `grep` silently (#141).
 
 ### crowsnest.watch.snapshot(\*, home=None, is_alive=<function pid_alive>, all_homes=False, config=None)
 
-The live sessions right now, keyed by session id.
+The live sessions right now, keyed by `session_key()`.
 
 With `all_homes` every configured home is read (see [`crowsnest.config`](crowsnest.config.html.md#module-crowsnest.config)), each
 with its own liveness rule, and every record carries its home’s name.
