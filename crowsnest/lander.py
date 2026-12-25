@@ -40,7 +40,9 @@ Replies
     if that passes; otherwise each change gets one ``Still queued`` comment per head
     (no session is woken: there is nothing to do). After a landing on a moved base,
     nothing dropped is sent back that tick, since mergeset's evidence was against the
-    old base (#592).
+    old base (#592). A reply is written down before its first step, as a merge is
+    before it is asked for, and what the forge did not take, or a run did not get to, the
+    next tick finishes, once (#848).
 The switch, and the heartbeat
     Whether a repository lands through the lander is a variable on the repository
     itself (:data:`SWITCH_VARIABLE`), so every machine a session runs on reads the same
@@ -536,7 +538,10 @@ class GhForge:
         return self._api(f"repos/{self.repo}", "--jq", ".default_branch").strip()
 
     def queued(self, label: str) -> list[dict]:
-        """The open pull requests carrying ``label``, as ``gh`` JSON (at most 200)."""
+        """The open pull requests carrying ``label``, as ``gh`` JSON (at most 200).
+
+        GitHub finds them in its search index, which may lag behind a close or a label
+        taken off a moment ago: what each one says of itself is what counts."""
         out = self.run(
             [
                 "gh",
@@ -554,7 +559,12 @@ class GhForge:
                 PR_FIELDS,
             ]
         )
-        return json.loads(out or "[]")
+        return [
+            pr
+            for pr in json.loads(out or "[]")
+            if pr.get("state", "OPEN") == "OPEN"
+            and ("labels" not in pr or label in {lb.get("name") for lb in pr["labels"]})
+        ]
 
     def pr(self, number: int) -> dict:
         """The pull request ``number`` as ``gh`` JSON."""
@@ -1736,6 +1746,14 @@ class Queued:
 
     pr: dict
     handoff: dict = field(default_factory=dict)
+    #: What was said on it when it was read: a reply given since is told from those.
+    comments: tuple[str, ...] = ()
+
+    @classmethod
+    def read(cls, forge, pr: dict) -> Queued:
+        """``pr`` with its latest hand-off."""
+        said = forge.comments(int(pr["number"]))
+        return cls(pr, parse_handoff(said), tuple(said))
 
     @property
     def number(self) -> int:
@@ -2215,6 +2233,9 @@ MERGE_TICKS = 3
 #: How long a merge that was never seen to finish is asked about, when every read of it
 #: fails, before it is forgotten.
 UNREAD_DAYS = 7
+#: How old an ``index.lock`` in the gate's checkout is before it is a dead git's: only the
+#: tick that holds the lander's lock works there, and it has not begun to yet.
+STALE_LOCK_S = 600
 
 
 def land_in_order(
@@ -2227,6 +2248,7 @@ def land_in_order(
     gated_tree: str,
     landing: str = "squash",
     still_ok: Callable[[Queued], str] | None = None,
+    about_to: Callable[[Queued, str], None] | None = None,
     fetch: Callable[[], None] | None = None,
     sleep: Callable[[float], None] = time.sleep,
 ) -> dict:
@@ -2237,14 +2259,17 @@ def land_in_order(
     ``still_ok(tip)`` must say nothing; after it, the default branch must have moved by
     exactly one commit to exactly the expected tree. Anything else stops there, and so
     does a merge the forge refuses (its message is in ``refused``, keyed by id).
+    ``about_to(tip, base)`` is called before the first write for each, so that the caller
+    can write down what a run that ends there leaves undone.
 
     A stack's child the forge refuses right after its parent landed in this run is
     tried :data:`SQUASH_RETRIES` more times, :data:`SQUASH_RETRY_S` apart, and then
     ``held`` (``{id: message}``), never ``refused``: the forge may only be catching up
     with the moved base, and the next tick lands it (#649). So is any change whose merge
-    the forge did not answer (:class:`Unanswered`). After every such refusal it reads
-    the default branch and the change again: one that a timed-out try merged counts as
-    landed, and a base that moved otherwise, or cannot be read, holds it at once.
+    the forge did not answer (:class:`Unanswered`). After every refusal it reads
+    the default branch and the change again: one that is merged (by a timed-out try, or
+    one of an earlier run) counts as landed, and a base that moved otherwise, or cannot
+    be read, holds it at once.
 
     Returns ``{"landed": [(id, sha)], "halted": str, "refused": {id: message},
     "unreproducible": id, "moved_to": sha, "unread": True}`` (``unreproducible`` only
@@ -2316,6 +2341,8 @@ def land_in_order(
             if why:
                 result["halted"] = f"{why}: stopped landing"
                 return result
+            if about_to:
+                about_to(member, tip)
             if member.base != default:
                 forge.retarget(member.number, default)
         except LanderError as exc:
@@ -2339,9 +2366,7 @@ def land_in_order(
                 lost = lost or not answered
                 if after_parent or lost:
                     sleep(SQUASH_RETRY_S)
-                    again = _after_refusal(member, tree)
-                else:
-                    again = ""
+                again = _after_refusal(member, tree)
                 if again == "merged":
                     break  # a try did merge it: checked below as landed
                 if answered and not after_parent and not again and not lost:
@@ -2678,10 +2703,20 @@ def _tell_session(
         return f"not told: {exc}"
 
 
+def _comment_of(text: str) -> str:
+    return f"**{SENDER}**: {text}"
+
+
+def _times_said(text: str, comments: Iterable[str]) -> int:
+    """How many of ``comments`` are the reply ``text``, however the forge spaces it."""
+    words = _comment_of(text).split()
+    return sum(c.split() == words for c in comments)
+
+
 def _reply(forge, change: Queued, text: str, *, tell, repo: str) -> dict:
     out = {"id": change.id, "text": text}
     try:
-        forge.comment(change.number, f"**{SENDER}**: {text}")
+        forge.comment(change.number, _comment_of(text))
     except Exception as exc:  # noqa: BLE001 -- what follows is owed whatever the forge says
         out["comment_error"] = str(exc) or repr(exc)
     out["told"] = tell(
@@ -2695,13 +2730,86 @@ def _no_tell(*_args, **_kwargs) -> bool:
     return False
 
 
-def send_back(forge, change: Queued, why: str, *, tell, repo: str) -> dict:
-    """Take ``change`` out of the queue, and say why on the PR and to its session."""
+def _entries(folder: Path, key: str) -> dict[str, dict]:
+    """The state's ``key`` as ``{change id: entry}``; what is damaged reads as empty."""
+    kept = _read_state(folder).get(key)
+    kept = kept if isinstance(kept, dict) else {}
+    return {i: e if isinstance(e, dict) else {} for i, e in kept.items()}
+
+
+def _debt(change: Queued, text: str, **what) -> dict:
+    """What the state's ``owed`` keeps of a reply not given yet: enough to give it when
+    the change has left the queue. ``landed`` and ``close``: see :func:`_cleanup`."""
+    return {
+        "text": text,
+        "head": change.head,
+        "branch": change.branch,
+        "handoff": dict(change.handoff),
+        "said": _times_said(text, change.comments),  # before this one
+        **what,
+    }
+
+
+def _owe(folder: Path | None, debts: Mapping[str, dict], **changes) -> None:
+    """Write ``debts`` down before the first step of any of them, with ``changes`` to the
+    state in the same write: a run that ends in between leaves them to :func:`_pay_owed`."""
+    if folder is not None:
+        _remember(folder, owed={**_entries(folder, "owed"), **debts}, **changes)
+
+
+def _paid(folder: Path | None, change_id: str) -> None:
+    """Forget what was owed to ``change_id``."""
+    if folder is not None and change_id in (owed := _entries(folder, "owed")):
+        del owed[change_id]
+        _remember(folder, owed=owed)
+
+
+def _still_owed(folder: Path | None, change_id: str) -> None:
+    """Its session was told, and something else of the reply failed: tried again by the
+    next tick, which tells no session twice."""
+    if folder is not None and change_id in (owed := _entries(folder, "owed")):
+        owed[change_id]["told"] = True
+        _remember(folder, owed=owed)
+
+
+def _labelled(forge, number: int) -> bool | None:
+    """Whether the change carries the label now; ``None`` when it cannot be read."""
+    try:
+        return LABEL in {lb.get("name") for lb in forge.pr(number).get("labels") or []}
+    except Exception:  # noqa: BLE001 -- unknown is an answer here
+        return None
+
+
+def send_back(
+    forge, change: Queued, why: str, *, tell, repo: str, folder: Path | None = None
+) -> dict:
+    """Take ``change`` out of the queue, and say why on the PR and to its session.
+
+    The label's removal may be done though its answer was lost, so the change is read
+    again: one that is out of the queue is told why, whatever was answered. With the
+    lander's state ``folder``, a reply that fails is owed, and the next tick gives it.
+
+    There, one handed off again since it was read stays queued: ``why`` is of the other."""
+    text = f"**Sent back**, because {why}"
+    with contextlib.suppress(LanderError):  # unread: it is told why, which is no loss
+        # in a tick alone: a gate has run since the hand-off was read
+        if folder is not None and (
+            parse_handoff(forge.comments(change.number)).get("at")
+            != change.handoff.get("at")
+        ):
+            return {"id": change.id, "text": why, "error": "it was handed off again"}
+    _owe(folder, {change.id: _debt(change, text)})
     try:
         forge.remove_label(change.number, LABEL)
     except LanderError as exc:
-        return {"id": change.id, "text": why, "error": str(exc)}
-    return _reply(forge, change, f"**Sent back**, because {why}", tell=tell, repo=repo)
+        there = _labelled(forge, change.number)
+        if there is not False:
+            if there:  # it did not leave the queue: the next tick judges it again
+                _paid(folder, change.id)
+            return {"id": change.id, "text": why, "error": str(exc)}
+    out = _reply(forge, change, text, tell=tell, repo=repo)
+    (_still_owed if "comment_error" in out else _paid)(folder, change.id)
+    return out
 
 
 def _cleanup(
@@ -2713,33 +2821,56 @@ def _cleanup(
     tell,
     repo: str,
     close: bool = False,
+    theirs: Callable[[int], bool] | None = None,
     delete: bool = True,
+    said: bool = False,
+    folder: Path | None = None,
 ) -> dict:
-    """After a landing: children retargeted, label off, closed (a rider), branch
-    deleted (unless ``delete`` is false), reply sent. Each step on its own: one failure
-    does not lose the reply."""
-    errors = []
-    steps = [
-        lambda: [forge.retarget(c, default) for c in forge.children(change.branch)],
-        lambda: forge.remove_label(change.number, LABEL),
-    ]
+    """After a landing: children retargeted (but for ``theirs``), label off, closed
+    (a rider), branch deleted (unless ``delete`` is false, or a child is still based on
+    it), reply sent (unless ``said`` already). Each step on its own: one failure does not
+    lose the reply, nor the other children. Every step can be done twice, and what failed
+    is, by the next tick, when it is owed in the lander's state ``folder``; but for what
+    the forge answered no to, which it would again."""
+    errors, unanswered = [], False
+
+    def step(do: Callable[..., object], *args) -> bool:
+        nonlocal unanswered
+        try:
+            do(*args)
+        except Exception as exc:  # noqa: BLE001 -- it landed: the reply is owed whatever fails
+            errors.append(str(exc) or repr(exc))
+            unanswered |= not isinstance(exc, LanderError) or isinstance(exc, Unanswered)
+            return False
+        return True
+
+    children: list[int] = []
+
+    def move(child: int) -> None:
+        if theirs is None or not theirs(child):
+            forge.retarget(child, default)
+
+    moved = step(lambda: children.extend(forge.children(change.branch)))
+    for child in children:
+        moved = step(move, child) and moved
+    step(lambda: forge.remove_label(change.number, LABEL))
     if close:
-        steps.append(lambda: forge.close(change.number))
+        step(lambda: forge.close(change.number))
     if (
         delete
+        and moved
         and change.branch
         and change.branch != default
         and change.branch not in KEEP_BRANCHES
     ):
-        steps.append(lambda: forge.delete_branch(change.branch))
-    for step in steps:
-        try:
-            step()
-        except Exception as exc:  # noqa: BLE001 -- it landed: the reply is owed whatever fails
-            errors.append(str(exc) or repr(exc))
-    out = _reply(forge, change, text, tell=tell, repo=repo)
+        step(lambda: forge.delete_branch(change.branch))
+    out = {"id": change.id, "text": text}
+    if not said:
+        out = _reply(forge, change, text, tell=tell, repo=repo)
     if errors:
         out["cleanup_errors"] = errors
+    failed = unanswered or "comment_error" in out
+    (_still_owed if failed else _paid)(folder, change.id)
     return out
 
 
@@ -3163,15 +3294,22 @@ def _collect(
     depends,
     result,
     unseen: Mapping[str, str] | None = None,
+    landed: Collection[str] = (),
+    folder: Path | None = None,
 ) -> list[Queued]:
     """The queue, read: drafts, forks and unmeetable ``Depends-On`` sent back, waiting
-    ones held, the rest returned ready (each with its hand-off marker). ``unseen`` maps the
-    branch of a change whose merge nobody saw finish to its id: one stacked on it waits."""
+    ones held, the rest returned ready (each with its hand-off marker). ``unseen``: why one
+    stacked on a branch waits (:func:`_unseen_branches`). ``folder``: where
+    :func:`send_back` keeps a reply it still owes. ``landed``: the ids of those that did,
+    though the forge shows them queued: judged now, one would conflict with itself."""
     unseen = unseen or {}
-    queued = [Queued(pr) for pr in forge.queued(LABEL)]
+    queued = [Queued.read(forge, pr) for pr in forge.queued(LABEL)]
     ready: list[Queued] = []
     for change in queued:
-        change.handoff = parse_handoff(forge.comments(change.number))
+        if change.id in landed:
+            why = "it landed, and what follows a landing could not be done yet"
+            result["held"].append({"id": change.id, "why": why})
+            continue
         why = ""
         if change.pr.get("isDraft"):
             why = "it is a draft: mark it ready and hand it off again."
@@ -3195,7 +3333,7 @@ def _collect(
                     continue
         if why:
             result["sent_back"].append(
-                send_back(forge, change, why, tell=tell, repo=repo)
+                send_back(forge, change, why, tell=tell, repo=repo, folder=folder)
             )
             continue
         ready.append(change)
@@ -3203,16 +3341,14 @@ def _collect(
     for change in ready:
         if change.base != default and change.base not in branches:
             if change.base in unseen:
-                why = f"{unseen[change.base]}, which it is stacked on, may have landed: "
-                why += "its merge could not be read yet"
-                result["held"].append({"id": change.id, "why": why})
+                result["held"].append({"id": change.id, "why": unseen[change.base]})
                 continue
             why = (
                 f"it is based on `{change.base}`, which is neither `{default}` nor a "
                 "queued change: retarget it and hand it off again."
             )
             result["sent_back"].append(
-                send_back(forge, change, why, tell=tell, repo=repo)
+                send_back(forge, change, why, tell=tell, repo=repo, folder=folder)
             )
     return [c for c in ready if c.base == default or c.base in branches]
 
@@ -3241,8 +3377,18 @@ def _tick_locked(
     started = time.monotonic() if started is None else started
     checkout = os.path.expanduser(settings.checkout)
     default = forge.default_branch()
+    unsettled: set[str] = set()
     if not dry_run:
-        _settle_unmerged(
+        _pay_owed(
+            repo,
+            forge,
+            folder,
+            checkout=checkout,
+            default=default,
+            tell=tell,
+            result=result,
+        )
+        unsettled = _settle_unmerged(
             repo,
             forge,
             folder,
@@ -3259,8 +3405,10 @@ def _tick_locked(
         depends=depends,
         result=result,
         unseen=_unseen_branches(folder),
+        landed=_landed_owed(folder),
+        folder=None if dry_run else folder,
     )
-    ready = _without_carried(forge, folder, ready, result=result)
+    ready = _without_carried(forge, folder, ready, result=result, unsettled=unsettled)
     result["ready"] = len(ready)
     batch = pick_batch(ready, settings.batch, default=default)
     if not batch:
@@ -3298,6 +3446,7 @@ def _tick_locked(
     if os.path.exists(os.path.join(worktree, ".git")):
         # and what the last gate run left in the checkout, which mergeset clears only as
         # the next one starts
+        _clear_stale_lock(worktree)
         with contextlib.suppress(LanderError):
             git(worktree, "clean", "-fdq")
     full = room()
@@ -3555,6 +3704,7 @@ def _tick_locked(
     by_id = {c.id: c for c in ready}
 
     if analysis.pre_existing:
+        _refuse_unbuilt(analysis, result)
         # A red default branch blames no change, but it must not hold back the change
         # that fixes it. Try the batch whole, then each ready change alone (newest
         # first, at most `batch` of them, 0 for all); each run has its own log, since in
@@ -3600,6 +3750,7 @@ def _tick_locked(
             )
             if deadline is not None:
                 deadline.check()
+            _refuse_unbuilt(fixed, result)
             run["evaluations"] += fixed.evaluations_this_run
             whole = {c.id for c in group}
             verified = [
@@ -3729,7 +3880,9 @@ def _tick_locked(
         why = why_dropped(change_id, analysis, landed=landed_ids, base_checked=check_base)
         if why and not halted and not rebased:
             result["sent_back"].append(
-                send_back(forge, by_id[change_id], why, tell=tell, repo=repo)
+                send_back(
+                    forge, by_id[change_id], why, tell=tell, repo=repo, folder=folder
+                )
             )
             continue
         if not check_base and frozenset({change_id}) in set(analysis.conflicts):
@@ -3773,35 +3926,151 @@ def _or_say(result: dict):
         result["state_error"] = str(exc)
 
 
-def _reads_merged(forge, change_id: str) -> bool:
-    """Whether the forge shows the change as merged now; ``False`` when it cannot be read."""
+def _reads_merged(forge, change_id: str) -> bool | None:
+    """Whether the forge shows the change as merged now; ``None`` when it cannot be read."""
     try:
         state = forge.pr(int(change_id.lstrip("#"))).get("state")
-    except Exception:  # noqa: BLE001 -- unknown: said as if it were not
-        return False
+    except Exception:  # noqa: BLE001 -- unknown is an answer here
+        return None
     return str(state or "").upper() == "MERGED"
 
 
-def _settle_unmerged(repo, forge, folder, *, checkout, default, tell, result) -> None:
+def _clear_stale_lock(worktree: str) -> None:
+    """Remove the ``index.lock`` a git that was killed left in the gate's checkout more
+    than :data:`STALE_LOCK_S` ago: git refuses every checkout there until it is gone."""
+    with contextlib.suppress(LanderError, OSError):
+        lock = Path(worktree, git(worktree, "rev-parse", "--git-path", "index.lock"))
+        if time.time() - lock.stat().st_mtime > STALE_LOCK_S:
+            lock.unlink()
+
+
+def _refuse_unbuilt(analysis, result: dict) -> None:
+    """Raise :class:`GateDeferred` when the last tree of ``analysis`` could not be checked
+    out for the gate: no gate ran on it, so it says nothing of the default branch, nor of
+    a change. git's words, which name this machine's folders, go to ``result`` alone."""
+    # iterated, the log holds what this base and this gate were asked, not all it keeps
+    rows = list(getattr(analysis, "log", None) or ())
+    last = rows[-1] if rows else None
+    made = getattr(last, "merge", None)
+    if made is None or made.ok or getattr(made, "reason", "") != "error":
+        return
+    result["checkout_error"] = str(made.detail or "")
+    raise GateDeferred(
+        f"the gate's checkout could not be made ({_build_failure(made)})",
+        "git to make the gate's checkout",
+    )
+
+
+def _pay_owed(repo, forge, folder, *, checkout, default, tell, result) -> None:
+    """Finish the replies an earlier tick could not (#848): the comment, and after a
+    landing the steps around it. What it did is in ``result["replied"]``.
+
+    A comment whose answer was lost may be there, and is not said again. A change sent
+    back that is in the queue again, or is not open any more, is owed nothing. What fails
+    again is tried by the next tick, for :data:`UNREAD_DAYS`, and is in
+    ``result["settle_errors"]``."""
+    for change_id, debt in _entries(folder, "owed").items():
+        try:
+            out = _pay_one(
+                repo,
+                forge,
+                folder,
+                change_id,
+                debt,
+                checkout=checkout,
+                default=default,
+                tell=(lambda *a, **kw: "told before") if debt.get("told") else tell,
+            )
+        except Exception as exc:  # noqa: BLE001 -- the queue goes on, and this is tried again
+            out = {"error": _exception_text(exc)}
+        if out is None:
+            continue
+        failed = [
+            out.get("error"),
+            out.get("comment_error"),
+            *out.get("cleanup_errors", ()),
+        ]
+        failed = [str(why) for why in failed if why]
+        if failed:
+            why = f"{change_id}: {'; '.join(failed)}"
+            result.setdefault("settle_errors", []).append(why)
+            _forget_after_a_while(folder, change_id, key="owed")
+        else:
+            result.setdefault("replied", []).append(out)
+
+
+def _pay_one(
+    repo, forge, folder, change_id, debt, *, checkout, default, tell
+) -> dict | None:
+    """:func:`_pay_owed` for one change; ``None`` when nothing is owed any more."""
+    pr = forge.pr(int(change_id.lstrip("#")))
+    text, landed = str(debt.get("text") or ""), bool(debt.get("landed"))
+    queued_now = LABEL in {lb.get("name") for lb in pr.get("labels") or []}
+    is_open = str(pr.get("state") or "").upper() == "OPEN"
+    closes = bool(debt.get("close")) and is_open
+    if (
+        not text
+        or (not landed and (queued_now or not is_open))
+        # pushed to since: no longer what landed, so not to be closed as if it were
+        or (closes and pr.get("headRefOid") != debt.get("head"))
+    ):
+        _paid(folder, change_id)
+        return None
+    handoff = debt.get("handoff")
+    change = Queued(pr, dict(handoff) if isinstance(handoff, dict) else {})
+    comments = forge.comments(change.number)
+    before = debt.get("said")
+    said = _times_said(text, comments) > (before if isinstance(before, int) else 0)
+    if not landed and parse_handoff(comments).get("at") != change.handoff.get("at"):
+        # out of the queue all the same, and only this says why
+        text += " (Said of an earlier hand-off than the last one: hand it off again.)"
+        said = said or _times_said(text, comments) > 0
+    if landed:
+        return _cleanup(
+            forge,
+            change,
+            text,
+            default=default,
+            tell=tell,
+            repo=repo,
+            close=closes,
+            **_branch_left(checkout, forge, change.branch, debt.get("head")),
+            said=said,
+            folder=folder,
+        )
+    out = {"id": change_id, "text": text}
+    if not said:
+        out = _reply(forge, change, text, tell=tell, repo=repo)
+    (_still_owed if "comment_error" in out else _paid)(folder, change_id)
+    return out
+
+
+def _settle_unmerged(repo, forge, folder, *, checkout, default, tell, result) -> set[str]:
     """The reply and cleanup owed to a change an earlier tick merged without learning of
     it: the forge never answered, and could not be read again before that tick ended
     (#730). It reads merged now and left the queue with its label on, so nothing else
     looks at it; the changes that landed inside its squash are still open, and are seen
-    to with it.
+    to with it. A run that ended right after the forge's answer leaves the same (#848).
 
-    One still open and queued stays as it is. One closed, merged elsewhere than into
-    ``default``, or without its label (a person or another tick saw to it) is forgotten.
+    One still open stays as it is, but for its base, set back to the change it is stacked
+    on when only the merge moved it, also when a person took it out of the queue. One
+    closed, merged elsewhere than into ``default``, or without its label (a person or
+    another tick saw to it) is forgotten.
     A forge that cannot be read leaves them for the next tick. A failure never stops the
-    tick: it is in ``result["settle_errors"]``."""
-    known = _read_state(folder).get("unmerged")
-    for change_id, entry in (dict(known) if isinstance(known, dict) else {}).items():
+    tick: it is in ``result["settle_errors"]``, and its change in what is returned."""
+    failed: set[str] = set()
+    for change_id in _entries(folder, "unmerged"):
+        # read again: seeing to one may change what is kept of another, or drop it
+        entry = _entries(folder, "unmerged").get(change_id)
+        if entry is None:
+            continue
         try:
             _settle_one(
                 repo,
                 forge,
                 folder,
                 change_id,
-                entry if isinstance(entry, dict) else {},
+                entry,
                 checkout=checkout,
                 default=default,
                 tell=tell,
@@ -3811,16 +4080,22 @@ def _settle_unmerged(repo, forge, folder, *, checkout, default, tell, result) ->
             result.setdefault("settle_errors", []).append(
                 f"{change_id}: {_exception_text(exc)}"
             )
+            failed.add(change_id)
             _forget_after_a_while(folder, change_id)
+        else:
+            left = _entries(folder, "unmerged")
+            if left.get(change_id, {}).pop("unread_since", None):  # it was read now
+                _remember(folder, unmerged=left)
+    return failed
 
 
-def _forget_after_a_while(folder, change_id: str) -> None:
-    """Drop an ``unmerged`` entry whose change could not be read for :data:`UNREAD_DAYS`
+def _forget_after_a_while(folder, change_id: str, *, key: str = "unmerged") -> None:
+    """Drop an entry of ``key`` whose change could not be seen to for :data:`UNREAD_DAYS`
     (or whose id is none), so that it is not asked about for good."""
-    left = dict(_read_state(folder).get("unmerged") or {})
+    left = _entries(folder, key)
     if change_id not in left:
         return  # settled, and what failed came after
-    entry = left[change_id] if isinstance(left[change_id], dict) else {}
+    entry = left[change_id]
     since = _moment(entry.get("unread_since"))
     if not change_id.lstrip("#").isdigit() or (
         since and _now() - since > timedelta(days=UNREAD_DAYS)
@@ -3831,7 +4106,7 @@ def _forget_after_a_while(folder, change_id: str) -> None:
     else:
         return
     try:
-        _update_state(folder, unmerged=left)
+        _update_state(folder, **{key: left})
     except OSError:
         pass  # the next tick tries again
 
@@ -3844,27 +4119,50 @@ def _moment(said) -> datetime | None:
     return at if at.tzinfo else None
 
 
+def _landed_owed(folder: Path) -> dict[str, dict]:
+    """The debts of :func:`_owe` of changes that landed: whatever the forge shows of one,
+    it is on the default branch."""
+    return {i: e for i, e in _entries(folder, "owed").items() if e.get("landed")}
+
+
 def _unseen_branches(folder) -> dict[str, str]:
-    """``{branch: change id}`` of the changes whose merge nobody saw finish."""
-    known = _read_state(folder).get("unmerged")
+    """``{branch: why a change stacked on it waits}``: the branches of the changes whose
+    merge nobody saw finish, and of those that landed while the changes based on their
+    branch could not be moved off it."""
+    landed = (
+        "{}, which it is stacked on, landed: it could not be moved off its branch yet"
+    )
+    unseen = (
+        "{}, which it is stacked on, may have landed: its merge could not be read yet"
+    )
     return {
-        entry["branch"]: change_id
-        for change_id, entry in (known if isinstance(known, dict) else {}).items()
-        if isinstance(entry, dict) and isinstance(entry.get("branch"), str)
+        entry["branch"]: why.format(change_id)
+        for why, entries in (
+            (landed, _landed_owed(folder)),
+            (unseen, _entries(folder, "unmerged")),
+        )
+        for change_id, entry in entries.items()
+        if isinstance(entry.get("branch"), str)
     }
 
 
-def _without_carried(forge, folder, ready, *, result) -> list[Queued]:
+def _without_carried(
+    forge, folder, ready, *, result, unsettled: Collection[str] = ()
+) -> list[Queued]:
     """``ready`` without the changes that may have landed inside a squash nobody saw
     finish yet (#730): checked against a default branch that may hold them already, they
     would be sent back for a conflict with themselves. One goes on when the change that
-    carried it is queued too, or reads open."""
-    known = _read_state(folder).get("unmerged")
+    carried it is queued too, or reads open. A queued change this tick could not settle
+    (``unsettled``) waits as well, with what its merge carries."""
     queued = {c.id for c in ready}
     held: dict[str, str] = {}
-    for tip_id, entry in (known if isinstance(known, dict) else {}).items():
-        riders = entry.get("riders") if isinstance(entry, dict) else None
-        riders = {str(r.get("id")) for r in riders or () if isinstance(r, dict)}
+    for tip_id, entry in _entries(folder, "unmerged").items():
+        riders = entry.get("riders")
+        riders = riders if isinstance(riders, list) else []
+        riders = {str(r.get("id")) for r in riders if isinstance(r, dict)}
+        if tip_id in queued and tip_id in unsettled:
+            held |= {i: tip_id for i in (riders | {tip_id}) & queued}
+            continue
         if tip_id in queued or not riders & queued:
             continue
         try:
@@ -3875,6 +4173,8 @@ def _without_carried(forge, folder, ready, *, result) -> list[Queued]:
             held |= {rider: tip_id for rider in riders & queued}
     for change_id, tip_id in held.items():
         why = f"it may have landed inside {tip_id}, whose merge could not be read yet"
+        if tip_id in unsettled and tip_id in queued:
+            why = f"whether {tip_id} was merged could not be settled yet"
         result["held"].append({"id": change_id, "why": why})
     return [c for c in ready if c.id not in held]
 
@@ -3889,71 +4189,174 @@ def _settle_one(
         pr = forge.pr(int(an_id.lstrip("#")))
         return pr, LABEL in {lb.get("name") for lb in pr.get("labels") or []}
 
-    def queued(pr: dict) -> Queued:
-        return Queued(pr, parse_handoff(forge.comments(int(pr["number"]))))
-
     pr, labelled = read(change_id)
     state = str(pr.get("state") or "").upper()
-    if state == "OPEN" and labelled:
+    if state == "OPEN" and not labelled and entry.get("refused"):
+        return  # nothing to do until it is handed off again
+    if state == "OPEN" and (labelled or entry.get("stacked_on")):
+        why = _put_back(
+            forge, folder, change_id, entry, pr, checkout=checkout, default=default
+        )
+        if why and labelled:
+            change = Queued.read(forge, pr)
+            out = send_back(forge, change, why, tell=tell, repo=repo, folder=folder)
+            if "error" in out:  # still queued: not to be landed by this tick
+                raise LanderError(out["error"])
+            result["sent_back"].append(out)
+        elif why:
+            result.setdefault("settle_errors", []).append(f"{change_id}: {why}")
         return
     landed, riders = None, []
     if state == "MERGED" and labelled and pr.get("baseRefName") == default:
-        landed = queued(pr)
+        landed = Queued.read(forge, pr)
         carried = entry.get("riders") if landed.head == entry.get("head") else None
         for rider in carried or ():
             below, waits = read(rider["id"])
             # pushed to since, or taken out: no longer what the squash carried
             same = below.get("headRefOid") == rider["head"]
             if str(below.get("state") or "").upper() == "OPEN" and waits and same:
-                riders.append(queued(below))
-    left = dict(_read_state(folder).get("unmerged") or {})
+                riders.append(Queued.read(forge, below))
+    left = _entries(folder, "unmerged")
     left.pop(change_id, None)
-    _update_state(folder, unmerged=left)
     if landed is None:
+        _update_state(folder, unmerged=left)
         return
-
-    def settle(change: Queued, text: str, *, close: bool = False) -> None:
+    inside = f" with the changes it is stacked on ({', '.join(r.id for r in riders)})"
+    text = f"**Landed**: it reads merged into `{default}`{inside if riders else ''}." + (
+        " An earlier run asked for the merge and could not see it finish."
+        if landed.head == entry.get("head")
+        else ""
+    )
+    below = (
+        f"**Landed** inside {change_id}'s squash commit on `{default}`, which is "
+        "stacked on it; closed."
+    )
+    replies = [(landed, text, False), *((rider, below, True) for rider in riders)]
+    # a session was never told, so it may have gone on pushing to its branch
+    now = {c.id: _branch_left(checkout, forge, c.branch, c.head) for c, *_ in replies}
+    owed = {c.id: _debt(c, said, landed=True, close=cl) for c, said, cl in replies}
+    left = _without_landed(left, {change_id, *(r["id"] for r in carried or ())})
+    _update_state(folder, unmerged=left, owed={**_entries(folder, "owed"), **owed})
+    for change, said, close in replies:
         result["landed"].append(
             _cleanup(
                 forge,
                 change,
-                text,
+                said,
                 default=default,
                 tell=tell,
                 repo=repo,
                 close=close,
-                # its session was never told, so it may have gone on pushing there
-                delete=_remote_tip(checkout, change.branch) == change.head,
+                **now[change.id],
+                folder=folder,
             )
         )
 
-    inside = f" with the changes it is stacked on ({', '.join(r.id for r in riders)})"
-    settle(
-        landed,
-        f"**Landed**: it reads merged into `{default}`{inside if riders else ''}."
-        + (
-            " An earlier run asked for the merge and could not see it finish."
-            if landed.head == entry.get("head")
-            else ""
-        ),
-    )
-    for rider in riders:
-        settle(
-            rider,
-            f"**Landed** inside {change_id}'s squash commit on `{default}`, which is "
-            "stacked on it; closed.",
-            close=True,
-        )
 
+def _put_back(forge, folder, change_id, entry, pr, *, checkout, default) -> str:
+    """Base a change that is still open on the one it is stacked on again, when a merge
+    that did not go through had moved it to ``default``: else the next tick would take it
+    for a change of its own, and land the other with it (#848). Not when its author
+    rebased it off that one since. :class:`LanderError` when its squash is on ``default``
+    all the same: the forge has not caught up, and nothing may be done with it.
 
-def _remote_tip(checkout: str, branch: str) -> str:
-    """The commit ``branch`` is at on ``origin`` now; ``""`` when it is not there or
-    cannot be asked."""
-    try:
-        said = git(checkout, "ls-remote", "origin", f"refs/heads/{branch}")
-    except Exception:  # noqa: BLE001 -- unknown: the caller then leaves the branch alone
+    Returns why it must leave the queue: the forge will not take that base again. That is
+    kept (``refused``) as long as it holds the other's commits, whoever hands it off."""
+    _refuse_landed(checkout, entry, pr, default=default)
+    under = entry.get("stacked_on")
+    if not isinstance(under, dict):
         return ""
-    return said.split()[0] if said else ""
+    parent = forge.pr(int(under["id"].lstrip("#")))
+    left = _entries(folder, "unmerged")
+    state = str(parent.get("state") or "").upper()
+    if (
+        pr.get("baseRefName") == default
+        and state != "MERGED"
+        and _holds_work_of(
+            checkout, pr, (under.get("head"), parent["headRefOid"]), default=default
+        )
+    ):
+        try:
+            forge.retarget(int(pr["number"]), under["branch"])
+        except Unanswered:
+            raise
+        except LanderError as exc:
+            left[change_id] = {**_off_its_base(entry), "refused": True}
+            _update_state(folder, unmerged=left)
+            return (
+                f"it holds the commits of {under['id']}, which is {state.lower()}, not "
+                f"merged, and its base could not be set back from `{default}` to "
+                f"`{under['branch']}` ({_quotable(_forge_words(str(exc)))}). Set it back "
+                "or take those commits out, and hand it off again; to land them too, "
+                "open a new pull request."
+            )
+    # done once: a person may move it from here on
+    left[change_id] = {k: v for k, v in entry.items() if k != "stacked_on"}
+    if "branch" not in entry:  # nothing else was kept of it
+        del left[change_id]
+    _update_state(folder, unmerged=left)
+    return ""
+
+
+def _without_landed(entries: Mapping[str, dict], landed: Collection[str]) -> dict:
+    """The ``unmerged`` entries without those that landed, nor a base on one that did:
+    one that landed inside another's squash reads closed, as if a person dropped it."""
+    kept = {i: dict(e) for i, e in entries.items() if i not in landed}
+    for entry in kept.values():
+        if (entry.get("stacked_on") or {}).get("id") in landed:
+            del entry["stacked_on"]
+            entry.pop("refused", None)
+    return kept
+
+
+def _off_its_base(entry: Mapping) -> dict:
+    """What is kept of an ``unmerged`` entry whose merge is over, while its change is still
+    to be based on the one it is stacked on: nothing that holds another change back."""
+    return {k: entry[k] for k in ("head", "base", "stacked_on") if k in entry}
+
+
+def _holds_work_of(checkout, pr, heads, *, default) -> bool:
+    """Whether ``pr`` has commits of one of ``heads`` that ``default`` has not."""
+    git(checkout, "fetch", "--quiet", "origin")
+    head = git(checkout, "rev-parse", "--verify", f"{pr['headRefOid']}^{{commit}}")
+    for other in filter(None, heads):
+        try:
+            git(checkout, "cat-file", "-e", f"{other}^{{commit}}")
+        except LanderError:
+            continue  # not here, and all that ``pr`` holds is
+        shared = git(checkout, "merge-base", head, other)
+        if git(checkout, "rev-list", "-n", "1", shared, "--not", f"origin/{default}"):
+            return True
+    return False
+
+
+def _refuse_landed(checkout, entry, pr, *, default) -> None:
+    """:class:`LanderError` when the squash of ``pr`` is on ``default`` since ``entry``'s
+    ``base``, whatever the forge says of ``pr``."""
+    if not entry.get("base"):
+        return
+    git(checkout, "fetch", "--quiet", "origin")
+    since = git(checkout, "log", "--format=%s", f"{entry['base']}..origin/{default}")
+    subject = f"{pr.get('title')} (#{pr['number']})"
+    if " ".join(subject.split()) in {" ".join(s.split()) for s in since.splitlines()}:
+        raise LanderError(f"it reads open, and its squash commit is on {default}")
+
+
+def _branch_left(checkout: str, forge, branch: str, head) -> dict:
+    """What :func:`_cleanup` may do about the branch of a change that landed at ``head`` a
+    while ago. Pushed to since, or its name used again, it is somebody's work and stays,
+    and so does the base of a change that holds some of that work (``theirs``)."""
+    said = git(checkout, "ls-remote", "origin", f"refs/heads/{branch}")
+    tip = said.split()[0] if said else ""
+    if tip in ("", head):
+        return {"delete": bool(tip)}
+    git(checkout, "fetch", "--quiet", "origin")
+
+    def theirs(number: int) -> bool:
+        shared = git(checkout, "merge-base", forge.pr(number)["headRefOid"], tip)
+        return bool(git(checkout, "rev-list", "-n", "1", shared, "--not", str(head)))
+
+    return {"delete": False, "theirs": theirs}
 
 
 def _land(
@@ -3993,6 +4396,7 @@ def _land(
     # on it (#649). The order's last tree must still be the gated one.
     in_order = [by_id[i] for i in landing_order(plan["merge"], members, by_id)]
     landing_now: set[str] = set()  # the ids the order being landed squashes itself
+    noted: dict[str, dict] = {}  # what about_to wrote, or could not write, of each
     merged = merge_sequence(checkout, base_sha, heads)
     gated_tree = tree_of(checkout, merged.commit)
 
@@ -4032,6 +4436,35 @@ def _land(
                 return f"{m.id} was taken out of the queue"
         return ""
 
+    def about_to(member: Queued, base: str) -> None:
+        """Write down what a run that ends before ``member``'s replies leaves for the next
+        tick (:func:`_settle_unmerged`): that it may be merged, and what with it (#848)."""
+        entries = _entries(folder, "unmerged")
+        last = entries.get(member.id, {})
+        so_far = last.get("count") if last.get("head") == member.head else 0
+        inside = [
+            by_id[a]
+            for a in _ancestors(member.id, members, by_id)
+            if a not in landing_now
+        ]
+        entry = {
+            "head": member.head,
+            "count": so_far if isinstance(so_far, int) else 0,
+            "branch": member.branch,
+            "base": base,
+        }
+        if inside:  # in its squash, which its base is moved for
+            entry["riders"] = [{"id": c.id, "head": c.head} for c in inside]
+            if inside[0].branch == member.base:
+                entry["stacked_on"] = {
+                    "id": inside[0].id,
+                    "head": inside[0].head,
+                    "branch": member.base,
+                }
+        noted[member.id] = entry
+        with _or_say(result):  # a full disk costs the note, not the landing
+            _update_state(folder, unmerged={**entries, member.id: entry})
+
     def land(base: str, tree: str) -> dict:
         def in_turn(order: Sequence[Queued]) -> dict:
             landing_now.clear()
@@ -4045,6 +4478,7 @@ def _land(
                 gated_tree=tree,
                 landing=settings.landing,
                 still_ok=still_ok,
+                about_to=about_to,
             )
 
         outcome = in_turn(in_order)
@@ -4117,6 +4551,7 @@ def _land(
         ]
         seen.update(riders[t])
     landed_ids = tip_ids + [r for t in tip_ids for r in riders[t]]
+    replies: list[tuple[Queued, str, bool]] = []  # the change, what it is told, closed?
     for tip_id, sha in outcome["landed"]:
         others = [i for i in landed_ids if i != tip_id and i not in riders[tip_id]]
         text = f"**Landed** as {sha[:8] or 'a squash commit'} on `{default}`"
@@ -4129,26 +4564,33 @@ def _land(
         if others:
             text += f", validated once together with {', '.join(others)}"
         text += f" (base {base_sha[:8]}, {run['evaluations']} validation runs)."
-        result["landed"].append(
-            _cleanup(forge, by_id[tip_id], text, default=default, tell=tell, repo=repo)
-        )
+        replies.append((by_id[tip_id], text, False))
         for rider in riders[tip_id]:
             commit = f"squash commit {sha[:8]}" if sha else "squash commit"
             text = (
                 f"**Landed** inside {tip_id}'s {commit} on `{default}`, "
                 "which is stacked on it; closed."
             )
-            result["landed"].append(
-                _cleanup(
-                    forge,
-                    by_id[rider],
-                    text,
-                    default=default,
-                    tell=tell,
-                    repo=repo,
-                    close=True,
-                )
+            replies.append((by_id[rider], text, True))
+    if replies:
+        # all of them before the first step of one: what this run does not get to, the
+        # next tick does
+        owed = {c.id: _debt(c, t, landed=True, close=cl) for c, t, cl in replies}
+        left = _without_landed(_entries(folder, "unmerged"), landed_ids)
+        _owe(folder, owed, unmerged=left)
+    for change, text, close in replies:
+        result["landed"].append(
+            _cleanup(
+                forge,
+                change,
+                text,
+                default=default,
+                tell=tell,
+                repo=repo,
+                close=close,
+                folder=folder,
             )
+        )
     odd = outcome.get("unreproducible")
     if odd:
         # Squash landing differs from the merges mergeset validated (a stack whose
@@ -4160,30 +4602,50 @@ def _land(
             "current head). Bring it up to date and hand it off again."
         )
         result["sent_back"].append(
-            send_back(forge, by_id[odd], why, tell=tell, repo=repo)
+            send_back(forge, by_id[odd], why, tell=tell, repo=repo, folder=folder)
         )
     refused = {
         i: f"the forge refused to merge it: {_quotable(_forge_words(message))}"
         for i, message in outcome["refused"].items()
     }
+
+    def its_base(change: Queued) -> str:
+        """The branch a change is still stacked on though its merge moved it off, or
+        ``""``: one whose parent landed is where it belongs."""
+        landed = {by_id[i].branch for i in landed_ids}
+        return "" if change.base == default or change.base in landed else change.base
+
+    moved_off = set()  # refused, and not based on the change it is stacked on again
+    for change_id in refused:  # the forge said no: nothing is merging it any more
+        if base := its_base(by_id[change_id]):
+            try:
+                forge.retarget(by_id[change_id].number, base)
+            except Exception:  # noqa: BLE001 -- it is sent back all the same
+                refused[change_id] += f" Its base was `{base}`: set it back first."
+                moved_off.add(change_id)
     # a merge the forge keeps not answering must not hold the queue behind it for good
-    known = _read_state(folder).get("unmerged")
-    known = known if isinstance(known, dict) else {}
-    tries = {i: t for i, t in known.items() if isinstance(t, dict)}
+    known = _entries(folder, "unmerged")
+    # a full disk may have refused some of those noted
+    tries = _without_landed({**known, **noted}, landed_ids)
     counted_now = not (outcome.get("moved_to") or outcome.get("unread"))
     for change_id, message in (outcome.get("held") or {}).items():
         head, last = by_id[change_id].head, tries.get(change_id, {})
         so_far = last.get("count") if last.get("head") == head else 0
         count = (so_far if isinstance(so_far, int) else 0) + counted_now
-        if count >= MERGE_TICKS and not _reads_merged(forge, change_id):
+        if count >= MERGE_TICKS and _reads_merged(forge, change_id) is False:
             words, status = _forge_said(message)
             said = f"; it said: {_quotable(words)}" if status else ""
             refused[change_id] = (
                 f"the forge did not merge it in {count} ticks of the lander{said}. "
                 "Look at the pull request, then hand it off again."
             )
+            if base := its_base(by_id[change_id]):
+                # not moved here: a merge that is still under way would land there
+                refused[change_id] += f" Its base was `{base}`: set it back first."
+                moved_off.add(change_id)
             continue
         tries[change_id] = {
+            **(last if last.get("head") == head else {}),
             "head": head,
             "count": count,
             "branch": by_id[change_id].branch,
@@ -4208,6 +4670,8 @@ def _land(
         # one that is not in this batch is _settle_unmerged's to forget (#730)
         if i not in refused and i not in landed_ids
     }
+    # the next tick sees to their base, before any of them lands
+    kept |= {i: _off_its_base(noted[i]) for i in moved_off if "stacked_on" in noted[i]}
     if kept != known:
         try:
             _update_state(folder, unmerged=kept)
@@ -4215,7 +4679,7 @@ def _land(
             result["unmerged_error"] = str(exc)
     for change_id, why in refused.items():
         result["sent_back"].append(
-            send_back(forge, by_id[change_id], why, tell=tell, repo=repo)
+            send_back(forge, by_id[change_id], why, tell=tell, repo=repo, folder=folder)
         )
     # after every Landed reply: a failure here must never cost one (#592 round 3)
     try:
@@ -4262,8 +4726,8 @@ def _land(
         result["requeue_error"] = str(exc)
     if tip_ids and not outcome["halted"]:
         gated = {"tree": gated_tree, "validator": settings.validate, "at": _iso(now)}
-        with _or_say(result):  # a full disk costs a check of the base, not
-            _update_state(folder, gated=gated)  # the replies still owed
+        with _or_say(result):  # a full disk costs a check of the base, and no reply
+            _update_state(folder, gated=gated)
     return landed_ids, outcome["halted"]
 
 
