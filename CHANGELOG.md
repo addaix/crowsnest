@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.494] - 2026-12-25
+
+- A pull request's review wakes the session that waits on it ([#864](https://github.com/addaix/crowsnest/pull/864))
+
 ## [0.0.493] - 2026-12-25
 
 - A merge or a reply that GitHub cuts short is finished by the next tick ([#861](https://github.com/addaix/crowsnest/pull/861))
