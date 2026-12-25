@@ -627,7 +627,7 @@ receiver’s own (`mark_check()`), since any process here can write a note.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.triage(`*`, home=None, all_homes=False, config=None, ledger_dir=None, verdicts=None, owner='', activity=True)
+### crowsnest.tools.triage(`*`, home=None, all_homes=False, config=None, ledger_dir=None, verdicts=None, owner='', activity=True, landers=None)
 
 Every live session grouped by what it needs: the three-line answer to “where are we”.
 
@@ -639,6 +639,12 @@ Four groups (see [`crowsnest.triage.GROUPS`](crowsnest.triage.html.md#crowsnest.
 having said, never guessed into `safe_to_close`. A wrong “safe to close” is the
 expensive error – somebody closes a terminal on unfinished work and nothing tells
 them.
+
+`landers` (the CLI gives `stopped_landers()`) adds `landers`: the merge
+landers that are switched on and that nothing ticks, whose changes wait on a person
+though no session says so (#655), apart from those it could not find out about. What
+goes wrong there is its `error`, and costs none of the rest. Without `landers`
+nothing is asked and there is no such key.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
