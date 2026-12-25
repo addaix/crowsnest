@@ -576,7 +576,7 @@ THERE = {
         'for d in sys.stdin: subprocess.run(["git", "commit"], cwd=d.strip())\''
     ),
     "a group's output kept": (
-        "{{ ls -d {wt}; }} > l\npython3 commit.py l && git commit --allow-empty -qm x"
+        "{{\nls -d {wt}\n}} > l\npython3 commit.py l && git commit --allow-empty -qm x"
     ),
     "a function's output handed on": (
         "dirs() {{\nls -d {wt}\n}}\ndirs | python3 commit.py; git commit --allow-empty -qm x"
@@ -594,10 +594,27 @@ THERE = {
         "ls -d {wt} | tr -d ' ' > l\npython3 commit.py l; git commit --allow-empty -qm x"
     ),
     "a message that is none": 'C="git commit -qam"; cd $W/fix && $C "x"',
+    "nor is this one": 'C="git commit -qam "; cd $W/fix && $C"x"',
     "a function that prints a script": (
         "gen() {{\ncat <<'E'\ncd $W/fix\ngit commit -qam x\nE\n}}\ngen | bash"
     ),
     "a text file run": "cat > s.txt <<'E'\ncd $W/fix\ngit commit -qam x\nE\nbash s.txt",
+    "looked at, then a program": (
+        "git -C {wt} status -s\npython3 - <<'E'\nimport subprocess\n"
+        "for n in ['mine', 'fix']:\n    subprocess.run(['git', 'commit', '-qam', 'x'],"
+        " cwd=f'{wts}/{{n}}')\nE"
+    ),
+    "a name cut by a program it wrote": (
+        "cat > c.py <<'E'\nimport subprocess\n"
+        "subprocess.run(['git', 'commit', '-qam', 'x'], cwd='feat-fix'[5:])\nE\n"
+        "cd $W && python3 c.py"
+    ),
+    "a loop over a file, handed on": (
+        "while :; do\nls -d {wt}\nbreak\ndone < l | python3 commit.py; git commit -qm x"
+    ),
+    "a list sorted into a file": (
+        "ls -d {wt} | sort -u -o l\npython3 commit.py l; git commit --allow-empty -qm x"
+    ),
     "a folder with a point after it": 'cd "$W/fix/." && git commit -qam x',
     "a script given it": "./commit-all.sh {wt} && git commit --allow-empty -qm x",
 }

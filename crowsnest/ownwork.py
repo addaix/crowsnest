@@ -681,6 +681,8 @@ _A_MESSAGE = re.compile(
     r"(\"(?:[^\"\\]|\\.)*\"|'[^']*')",
     re.DOTALL,
 )
+#: ... but for one that runs something, or holds a move: a quote that ends there too.
+_MAY_RUN = re.compile(r"\$\(|`|(?<![\w-])cd\s")
 #: ... and a line that opens one as a heredoc.
 _A_MESSAGE_HEREDOC = re.compile(
     r"(?<![\w-])(?:(?:-[a-zA-Z]*m|--(?:message|body|title))(?:\s+|=)\"\$\(cat"
@@ -694,9 +696,7 @@ def _without_messages(text: str) -> str:
     >>> _without_messages('cd "$W/a" && git commit -qm "a fix" && bash -c "cd a"')
     'cd "$W/a" && git commit -qm "" && bash -c "cd a"'
     """
-    return _A_MESSAGE.sub(
-        lambda m: m[0] if "$(" in m[2] or "`" in m[2] else m[1] + '""', text
-    )
+    return _A_MESSAGE.sub(lambda m: m[0] if _MAY_RUN.search(m[2]) else m[1] + '""', text)
 
 
 #: A variable of a word; a name that is no such use of one; and what hands what a command
@@ -711,16 +711,17 @@ _HANDS_ON = re.compile(
     re.MULTILINE,
 )
 
-#: A program written in the command, and what in one may run git or go to a folder.
+#: What runs a program, and what in one may run git or go to a folder.
 _A_PROGRAM = re.compile(
-    r"(?<![\w-])(?:python|perl|node|ruby)[\d.]*(?:\s+-[\w-]*)*\s+(?:<<|['\"$])"
+    r"(?<![\w-])(?:python|perl|node|ruby|uv\s+run|bun|deno)(?![a-z-])"
 )
 _RUNS_COMMANDS = re.compile(
-    r"subprocess|\bos\.|[Pp]open|system|exec|spawn|chdir|\bqx\b|Repo\("
+    r"subprocess|child_process|\bos\.|[Pp]open|\bsystem\b|\bexec\w*\s*\(|spawn|chdir"
+    r"|\bqx\b|Repo\("
 )
 #: A group, a loop or a function, whose output all goes on to one more place.
 _ALL_GOES_ON = re.compile(
-    r"(?:[)}]|(?<![\w-])(?:done|fi|esac))[ \t]*(?:\|(?!\|)|&?\d?>)"
+    r"(?:[)}]|(?<![\w-])(?:done|fi|esac))[ \t]*(?:<+[ \t]*[^\s|<>]+[ \t]*)?(?:\|(?!\|)|&?\d?>)"
     r"|(?<![\w-])(?:exec|function)\s|\w[ \t]*\([ \t]*\)\s*[{(]"
 )
 
@@ -741,7 +742,9 @@ def _only_looks(part: str) -> bool:
     [True, False, False]
     """
     return bool(_READS.match(_QUIET.sub("", part))) and not (
-        _GIVES_A_NAME.match(part) or _TAKES_WORDS.search(part)
+        _GIVES_A_NAME.match(part)
+        or _TAKES_WORDS.search(part)
+        or _READ_INTO_A_FILE.match(part)
     )
 
 
@@ -1686,6 +1689,11 @@ class Command:
         return frozenset(ran)
 
     @functools.cached_property
+    def _runs_a_program(self) -> bool:
+        """Does it run a program whose text, in it, may run git in a folder of its own?"""
+        return bool(_A_PROGRAM.search(self.text) and _RUNS_COMMANDS.search(self.text))
+
+    @functools.cached_property
     def _named_to_act(self) -> frozenset[str]:
         """The paths it names, and the folders it moved to and acted in, but for what it
         surely only searched or looked at (:func:`_acting_parts`): a commit it made is not
@@ -1694,7 +1702,8 @@ class Command:
         if (
             _HANDS_ON.search(self._own_words)
             or (self.moves_unseen and not self.spelled)
-            or _ALL_GOES_ON.search(_QUIET.sub("", self.text))
+            or _ALL_GOES_ON.search(_QUIET.sub("", "\n".join(self.lines)))
+            or self._runs_a_program
         ):
             return self.paths()
         out: set[str] = set()
@@ -1714,9 +1723,7 @@ class Command:
         from what it reads or a command prints, in a program written in it, or by a
         variable it sets (``for d in``)?
         A spelling with that variable put in answers for one that is ``spelled``."""
-        if _HANDS_ON.search(self._own_words) or (
-            _A_PROGRAM.search(self.text) and _RUNS_COMMANDS.search(self.text)
-        ):
+        if _HANDS_ON.search(self._own_words) or self._runs_a_program:
             return True
         if self.spelled:
             return False
