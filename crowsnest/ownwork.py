@@ -675,6 +675,108 @@ _CD_PART = re.compile(r"\s*cd\s+([^\s;&|()]+)\s*$")
 #: The folder a line moves to or points git at: ``cd <dir>``, ``pushd <dir>``, ``-C <dir>``.
 _MOVES_TO = re.compile(r"(?:(?<![\w-])(?:cd|pushd)|\s-C)\s+([^\s;&|()]+)")
 
+#: The quoted text a command is given as a message, a title or a body.
+_A_MESSAGE = re.compile(
+    r"((?<![\w-])(?:-[a-zA-Z]*m|--(?:message|body|title))(?:\s+|=))"
+    r"(\"(?:[^\"\\]|\\.)*\"|'[^']*')",
+    re.DOTALL,
+)
+#: ... but for one that runs something, or holds a move: a quote that ends there too.
+_MAY_RUN = re.compile(r"\$\(|`|(?<![\w-])cd\s")
+#: ... and a line that opens one as a heredoc.
+_A_MESSAGE_HEREDOC = re.compile(
+    r"(?<![\w-])(?:(?:-[a-zA-Z]*m|--(?:message|body|title))(?:\s+|=)\"\$\(cat"
+    r"|(?:-F|--file|--body-file)(?:\s+|=)-)\s*$"
+)
+
+
+def _without_messages(text: str) -> str:
+    """``text`` without the messages it gives, but for one that runs something.
+
+    >>> _without_messages('cd "$W/a" && git commit -qm "a fix" && bash -c "cd a"')
+    'cd "$W/a" && git commit -qm "" && bash -c "cd a"'
+    """
+    return _A_MESSAGE.sub(lambda m: m[0] if _MAY_RUN.search(m[2]) else m[1] + '""', text)
+
+
+#: A variable of a word; a name that is no such use of one; and what hands what a command
+#: prints on to another.
+_VALUE_OF = re.compile(r"\$\{?(\w+|[@*_-])")
+_NAMES_IT = re.compile(r"(?<![\w$])(?<!\$\{)[A-Za-z_]\w*")
+_HANDS_ON = re.compile(
+    r"(?<![\w.-])xargs(?![\w-])"
+    # a word of prose too: only where a command may stand
+    r"|(?:^|[;|&({!'\"]|(?<![\w-])(?:while|until|if|elif|do|then|else|time)\s|=\S{0,40}\s)[ \t]*"
+    r"(?:read|parallel|mapfile|readarray)(?![\w-])",
+    re.MULTILINE,
+)
+
+#: What runs a program, and what in one may run git or go to a folder.
+_A_PROGRAM = re.compile(
+    r"(?<![\w-])(?:python|perl|node|ruby|uv\s+run|bun|deno)(?![a-z-])"
+)
+_RUNS_COMMANDS = re.compile(
+    r"subprocess|child_process|\bos\.|[Pp]open|\bsystem\b|\bexec\w*\s*\(|spawn|chdir"
+    r"|\bqx\b|Repo\("
+)
+#: A group, a loop or a function, whose output all goes on to one more place.
+_ALL_GOES_ON = re.compile(
+    r"(?:[)}]|(?<![\w-])(?:done|fi|esac))[ \t]*(?:<+[ \t]*[^\s|<>]+[ \t]*)?(?:\|(?!\|)|&?\d?>)"
+    r"|(?<![\w-])(?:exec|function)\s|\w[ \t]*\([ \t]*\)\s*[{(]"
+)
+
+#: What only passes on, changed, what it is piped: no folder is acted on by it.
+_PASSES_ON = re.compile(
+    r"\s*(?:cut|tr|nl|column|sed\s+-n\s+['\"]?[\d,$]+p)(?![\w-])(?![^>]*>)"
+)
+#: A command's output taken as words, which may be a folder's path.
+_TAKES_WORDS = re.compile(r"\$\(|`|[<>]\(")
+#: A part that gives a name a value, which no read does: ``tree=/w/fix``.
+_GIVES_A_NAME = re.compile(r"\s*\w+=")
+
+
+def _only_looks(part: str) -> bool:
+    """Is ``part`` surely no more than a read of what it names?
+
+    >>> [_only_looks(p) for p in ("git -C /w log", "head=$(git -C /w commit)", "make")]
+    [True, False, False]
+    """
+    return bool(_READS.match(_QUIET.sub("", part))) and not (
+        _GIVES_A_NAME.match(part)
+        or _TAKES_WORDS.search(part)
+        or _READ_INTO_A_FILE.match(part)
+    )
+
+
+def _acting_parts(line: str) -> list[str]:
+    """The parts of ``line`` but for those that only look, with nothing after them in the
+    line that may act on what they print, and for a bare ``cd``, whose folder is where the parts
+    after it run: the whole line where that cannot be told.
+
+    >>> _acting_parts("rg x /w/a | head; ls -d /w/b | sh; make")
+    [' ls -d /w/b ', ' sh', ' make']
+    >>> _acting_parts('git log | grep "a')
+    ['git log | grep "a']
+    """
+    plain = _unquoted(line)
+    if plain is None or _TAKES_WORDS.search(line) or plain.rstrip().endswith("|"):
+        return [line]
+    out = []
+    at = 0
+    piped: list[str] = []
+    for found in [*_PARTS.finditer(plain), None]:
+        piped.append(line[at : found.start() if found else len(line)])
+        if not found or found[0] != "|":
+            moves = len(piped) == 1 and _CD_PART.fullmatch(piped[0])
+            if not moves and not all(
+                _only_looks(p) or _PASSES_ON.match(_QUIET.sub("", p)) for p in piped
+            ):
+                out += piped
+            piped = []
+        at = found.end() if found else at
+    return [p for p in out if p.strip()]
+
+
 #: ``git -C <dir> ...``: a part git runs in another folder.
 _GIT_IN = re.compile(r"\s*git\s+-C\s+([^\s;&|()]+)")
 
@@ -746,6 +848,33 @@ def _data_heredoc(line: str, opener: re.Match) -> bool:
     if re.match(r"\s*tee(?![\w-])", head):
         words += [w for w in head.split()[1:] if not w.startswith("-")]
     return all(_TEXT_FILE.search(w.strip("'\"")) for w in words)
+
+
+#: The option before a file whose text is a message.
+_FROM_A_FILE = r"(?:-F|--(?:file|body-file|notes-file))(?:\s+|=)['\"]?[^\s'\"]*"
+
+
+def _writes_a_note(line: str, opener: re.Match, text: str) -> bool:
+    """Is that heredoc text written to a text file (:func:`_data_heredoc`) which the
+    command ``text`` names nowhere else, but to give it as a message? One that it reads
+    again may be a list of folders, or run.
+
+    >>> line = "cat > n.md <<E"
+    >>> note = lambda more: _writes_a_note(line, _HEREDOC.search(line), line + more)
+    >>> note("; gh pr create -F n.md"), note("; bash n.md")
+    (True, False)
+    """
+    if not _data_heredoc(line, opener):
+        return False
+    head = re.split(r"&&|[|;]", line[: opener.start()])[-1]
+    names = [
+        re.escape(os.path.basename(to.strip("'\"")))
+        for to in _REDIRECT.findall(f"{head} {line[opener.end() :]}")
+    ]
+    return bool(names) and all(
+        len(re.findall(name, text)) - len(re.findall(_FROM_A_FILE + name, text)) == 1
+        for name in names
+    )
 
 
 def _leaves(here: str, root: str) -> bool:
@@ -1560,14 +1689,92 @@ class Command:
         return frozenset(ran)
 
     @functools.cached_property
+    def _runs_a_program(self) -> bool:
+        """Does it run a program whose text, in it, may run git in a folder of its own?"""
+        return bool(_A_PROGRAM.search(self.text) and _RUNS_COMMANDS.search(self.text))
+
+    @functools.cached_property
+    def _named_to_act(self) -> frozenset[str]:
+        """The paths it names, and the folders it moved to and acted in, but for what it
+        surely only searched or looked at (:func:`_acting_parts`): a commit it made is not
+        there. Every path where what it reads may tell it where to go (``ls -d w/* |
+        xargs``, ``cd "$d"``)."""
+        if (
+            _HANDS_ON.search(self._own_words)
+            or (self.moves_unseen and not self.spelled)
+            or _ALL_GOES_ON.search(_QUIET.sub("", "\n".join(self.lines)))
+            or self._runs_a_program
+        ):
+            return self.paths()
+        out: set[str] = set()
+        for line, held in zip(self.lines, _held_lines(self.lines)):
+            for part in [line] if held else _acting_parts(line):
+                out |= self.paths(part)
+        for split in _SPLITS:  # a part acting under either counts
+            for part, here in self.part_cwds(split):
+                acts = part.strip() and not _only_looks(part)
+                if acts and not _ONLY_SAYS.fullmatch(_QUIET.sub("", part)):
+                    out |= {here} - {self.cwd}
+        return frozenset(out)
+
+    @functools.cached_property
+    def _works_out_a_folder(self) -> bool:
+        """Does it move to a folder that cannot be read here and that it works out itself:
+        from what it reads or a command prints, in a program written in it, or by a
+        variable it sets (``for d in``)?
+        A spelling with that variable put in answers for one that is ``spelled``."""
+        if _HANDS_ON.search(self._own_words) or self._runs_a_program:
+            return True
+        if self.spelled:
+            return False
+        named = set(_NAMES_IT.findall(self.text))
+        return any(
+            _TAKES_WORDS.search(line)
+            or any(not v[0].isalpha() or v in named for v in _VALUE_OF.findall(to))
+            for line, here, _ in self.line_cwds
+            for to in _MOVES_TO.findall(line)
+            if self._resolve(to.strip("'\""), here) is None
+        )
+
+    @functools.cached_property
+    def _own_words(self) -> str:
+        """Its text without the messages it gives and the notes it writes (a heredoc into
+        a text file that it names no more, or only as a message), so that a folder's name
+        in it may be the folder."""
+        out, dropped = [], -1
+        for k, (line, held) in enumerate(zip(self.lines, _held_lines(self.lines))):
+            if held and held[0] == dropped:
+                out.append(held[1])
+                continue
+            out.append(line)
+            opener = _HEREDOC.search(line)
+            if opener and (
+                _writes_a_note(line, opener, self.text)
+                or _A_MESSAGE_HEREDOC.search(line[: opener.start()])
+            ):
+                dropped = k
+        return _without_messages("\n".join(out))
+
+    def moves_unseen_to(self, root: str) -> bool:
+        """Does it move to a folder that cannot be read here, which may be ``root``: does
+        it hold that folder's name? As a word, ``fix`` is not named by
+        ``test_fix_it.py``, nor by a message about a fix; but where it works the folder
+        out itself, any part of its text may be where the name comes from."""
+        name = os.path.basename(root)
+        if name not in self.text or not self.moves_unseen:
+            return False
+        whole = rf"(?:(?<![\w.-])|(?<=\\[nt])){re.escape(name)}(?![\w-]|\.\w)"
+        return self._works_out_a_folder or bool(re.search(whole, self._own_words))
+
+    @functools.cached_property
     def commits_near(self) -> frozenset[str]:
         """Where a commit it made may be: the folders its commit-making parts ran in
-        (:attr:`_commits_from`), and every path it names, of those still there. Where a
-        ``cd`` in it failed, wherever else it may have been, too."""
+        (:attr:`_commits_from`), and every path it names to act on, of those still there.
+        Where a ``cd`` in it failed, wherever else it may have been, too."""
         ran = self._commits_from
         if self.cd_failed:
             ran |= {self.cwd, *(here for _, here in self.part_cwds())}
-        named = {p for p in self.paths() if os.path.exists(p)}
+        named = {p for p in self._named_to_act if os.path.exists(p)}
         return frozenset({h for h in ran or {self.cwd} if _is_dir(h)} | named)
 
     @functools.cached_property
@@ -1583,9 +1790,10 @@ class Command:
         return frozenset(map(_as_git_names, names))
 
     def reaches(self, root: str) -> bool:
-        """Did it run in ``root``, make a commit there, or name a path in it?"""
+        """Did it run in ``root``, make a commit there, or name a path in it that it did
+        not only read?"""
         return any(
-            _under(p, root) for p in (self.cwd, *self._commits_from, *self.paths())
+            _under(p, root) for p in (self.cwd, *self._commits_from, *self._named_to_act)
         )
 
 
@@ -1907,9 +2115,9 @@ class OwnWork:
 
     @functools.cached_property
     def _committed(self) -> _Paths:
-        """Where its commit-making commands ran and every path they name, a ``cd`` in two
-        steps followed."""
-        named = ({c.cwd, *c._commits_from, *c.paths()} for c in self._making)
+        """Where its commit-making commands ran and every path they name to act on, a
+        ``cd`` in two steps followed."""
+        named = ({c.cwd, *c._commits_from, *c._named_to_act} for c in self._making)
         return _Paths(frozenset().union(*named))
 
     @functools.cached_property
@@ -1923,7 +2131,7 @@ class OwnWork:
         return self._written.any_under(wt) or self._reached.any_under(wt)
 
     def committed_in(self, worktree: str) -> bool:
-        """Did a commit-making command run in or name this worktree?"""
+        """Did a commit-making command run in this worktree, or name it to act on?"""
         wt = os.path.realpath(worktree)
         return self._committed.any_under(wt)
 
@@ -1949,7 +2157,7 @@ class OwnWork:
                 _under(p, root) and not any(_under(p, w) for w in inner)
                 for p in c.commits_near
             )
-            or (os.path.basename(root) in c.text and c.moves_unseen)
+            or c.moves_unseen_to(root)
             or not made_in.isdisjoint(c.commits_gone)
         ]
 
@@ -1970,10 +2178,7 @@ class OwnWork:
         making = [
             c
             for c in self._making
-            if any(
-                c.reaches(r) or (c.moves_unseen and os.path.basename(r) in c.text)
-                for r in roots
-            )
+            if any(c.reaches(r) or c.moves_unseen_to(r) for r in roots)
         ]
         if not making:
             return ""
