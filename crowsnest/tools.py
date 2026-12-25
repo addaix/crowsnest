@@ -345,6 +345,13 @@ def roster(
     on and where that was read (``'flag'``, ``'settings'`` for the account's default it
     inherited, ``''`` when unknown or on another machine; :func:`crowsnest.spawn.session_model`).
 
+    Every row carries ``add_dirs``: the folders the session was started with beside its
+    ``cwd`` (:func:`crowsnest.lineage.added_folders`), ``[]`` for none, and ``None`` when
+    nobody recorded it, as for a session ``crowsnest spawn`` did not start. What was added
+    later, in the session or by a resume by hand, is not seen. A home that is a copy of
+    another machine's says it only when the copy brings that machine's record along
+    (:func:`crowsnest.lineage.brought_path`).
+
     Every row carries ``said_at`` and ``said_at_basis``, which say when the thing the row
     quotes was said, taken from its source (:mod:`crowsnest.said`). That thing is the last
     words, the question the session waits on, or the call in flight. Both are empty when
@@ -402,6 +409,9 @@ def roster(
         row["model"], row["model_source"] = _model_row(
             s, home=home, all_homes=all_homes, config=config
         )
+    added = _added_folders(found, home=home, all_homes=all_homes, config=config)
+    for s, row in zip(found, rows):
+        row["add_dirs"] = added.get((s.home, s.session_id))
     out = {}
     if archive:
         states = _archive_states(found, config=config)
@@ -565,6 +575,35 @@ def _model_row(
     if found is None or found.remote:
         return "", ""
     return _session_model(s.pid, home=found.path)
+
+
+def _added_folders(
+    found: Sequence[LiveSession],
+    *,
+    home: str | Path | None,
+    all_homes: bool,
+    config: str | Path | None,
+) -> dict[tuple[str, str], list[str]]:
+    """The ``add_dirs`` of each session of ``found`` they are known of, by home and id: what
+    this machine recorded when it started it, else what its home brought along; the other
+    way round for a home of another machine, whose own record is the one it brought."""
+    from crowsnest.lineage import added_folders, brought_path
+
+    where = (
+        {h.name: (h.path, h.remote) for h in homes(path=config)}
+        if all_homes
+        else {s.home: (claude_home(home), False) for s in found}
+    )
+    here = added_folders() if found else {}
+    by_home = {}
+    for name, (path, remote) in where.items():
+        brought = added_folders(lineage_path=brought_path(path))
+        by_home[name] = {**here, **brought} if remote else {**brought, **here}
+    return {
+        (s.home, s.session_id): by_home[s.home][s.session_id]
+        for s in found
+        if s.session_id in by_home.get(s.home, {})
+    }
 
 
 def _counts(rows) -> dict:
