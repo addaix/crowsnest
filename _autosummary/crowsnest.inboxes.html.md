@@ -172,7 +172,8 @@ as has one that ran here once and now asks from another.
 
 This machine’s answers ([`crowsnest.relations_page.inbox_answers()`](crowsnest.relations_page.html.md#crowsnest.relations_page.inbox_answers)) and the
 other machines’, as one list in the same order and under the same caps, each row
-naming its `machine`. The counts are of all of them.
+naming its `machine`. The counts are of all of them; `elsewhere`, when there is
+any, is how many of the unread ones are not in the list, by the machine that has them.
 
 `found` is what [`spoken_for()`](#crowsnest.inboxes.spoken_for) left, so no session is counted twice.
 `machine_of` names the machine of the rows of a synced copy, by session node id;
