@@ -255,6 +255,24 @@ def test_git_is_asked_once_per_checkout_however_many_folders_it_was_named_by(
     assert guard._checkouts([str(work / "p3")], memo=memo) and len(git_calls) == 2
 
 
+def test_a_worktree_costs_two_git_calls_and_its_repository_two(tmp_path, git_calls):
+    """Which checkout it is and its status; the worktrees and the branches (#822)."""
+    work = _clone(tmp_path, "work")
+    trees = [work.parent / f"tree{n}" for n in range(4)]
+    for n, tree in enumerate(trees):
+        _git("worktree", "add", "-q", "-b", f"b{n}", str(tree), cwd=work)
+        (tree / "theirs.txt").write_text("x")
+    looks = [_call(f"cd {tree} && git log -3 && ls", n) for n, tree in enumerate(trees)]
+    s = _session(1, _transcript(tmp_path / "t", "s", tmp_path, *looks), tmp_path)
+    assert guard.check_nothing_unlanded(s, _ctx(tmp_path)) is None
+    assert Counter(verb for verb, _ in git_calls) == {
+        "rev-parse": len(trees),
+        "status": len(trees),
+        "worktree": 1,
+        "for-each-ref": 1,
+    }
+
+
 def _as_git_says(dirs):
     """:func:`guard._checkouts` with git asked about every folder."""
     out: dict = {}

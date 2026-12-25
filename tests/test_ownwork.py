@@ -1119,3 +1119,33 @@ def test_a_long_wait_after_a_command_is_not_its_write(repo, tmp_path):
     two_hours = (start + timedelta(hours=2)).timestamp()
     os.utime(repo / "a.txt", (two_hours, two_hours))
     assert _found(work, repo) == []
+
+
+def test_a_branch_that_has_the_name_of_a_tag_is_still_its_branch(repo, tmp_path):
+    _branch(repo, "feat")
+    _git("tag", "feat", "main", cwd=repo)
+    work = _work(tmp_path, _tool("Bash", command="git switch -c feat"), cwd=repo)
+    assert any("branch feat" in reason for reason in _found(work, repo))
+
+
+def test_a_checkout_with_no_commit_yet_is_not_read_as_landed(tmp_path):
+    new = tmp_path / "new"
+    _git("init", "-q", "-b", "main", str(new), cwd=tmp_path)
+    work = _work(tmp_path, _tool("Bash", command="git commit -m x"), cwd=new)
+    with pytest.raises(RuntimeError):
+        _found(work, new)
+
+
+def test_the_head_of_a_worktree_put_in_anothers_place_is_its_own(repo, tmp_path):
+    """Moved by hand, git's listing still names the other one's commit at that path."""
+    a, b = tmp_path / "a", tmp_path / "b"
+    for tree in (a, b):
+        _git("worktree", "add", "-q", "-b", f"feat-{tree.name}", str(tree), cwd=repo)
+    b.rename(tmp_path / "put-away")
+    a.rename(b)
+    (b / "mine.txt").write_text("x")
+    _git("add", ".", cwd=b)
+    _git("commit", "-q", "-m", "mine", cwd=b)
+    done = _tool("Bash", command="git add . && git commit -m mine")
+    found = _found(_work(tmp_path, done, cwd=b), b)
+    assert any("HEAD" in reason and "is not landed" in reason for reason in found)
