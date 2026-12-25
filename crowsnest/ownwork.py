@@ -675,32 +675,88 @@ _CD_PART = re.compile(r"\s*cd\s+([^\s;&|()]+)\s*$")
 #: The folder a line moves to or points git at: ``cd <dir>``, ``pushd <dir>``, ``-C <dir>``.
 _MOVES_TO = re.compile(r"(?:(?<![\w-])(?:cd|pushd)|\s-C)\s+([^\s;&|()]+)")
 
-#: A quoted text, and what in one may still name a folder to run in.
-_A_QUOTED = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'")
-_MAY_NAME_A_FOLDER = re.compile(r"\$\(|`|(?<![\w-])(?:cd|pushd)\s|\s-C\s|/")
-
-
-#: A variable of a word, and what hands what a read prints on to another command.
-_VALUE_OF = re.compile(r"\$\{?(\w+|[@*_-])")
-_HANDS_ON = re.compile(r"(?<![\w-])(?:xargs|parallel|read|mapfile|readarray)(?![\w-])")
+#: The quoted text a command is given as a message, a title or a body.
+_A_MESSAGE = re.compile(
+    r"((?<![\w-])(?:-[a-zA-Z]*m|--(?:message|body|title))(?:\s+|=)?)"
+    r"(\"(?:[^\"\\]|\\.)*\"|'[^']*')",
+    re.DOTALL,
+)
+#: ... and a line that opens one as a heredoc.
+_A_MESSAGE_HEREDOC = re.compile(
+    r"(?<![\w-])(?:(?:-[a-zA-Z]*m|--(?:message|body|title))(?:\s+|=)\"\$\(cat"
+    r"|(?:-F|--file|--body-file)(?:\s+|=)-)\s*$"
+)
 
 
 def _without_messages(text: str) -> str:
-    """``text`` without its quoted texts of several words, but for one that a name is
-    given (a list of folders) and one that may name a folder to run in.
+    """``text`` without the messages it gives, but for one that runs something.
 
-    >>> _without_messages('cd "$W/a" && git commit -m "a fix" && L="a b" bash -c "cd a"')
-    'cd "$W/a" && git commit -m "" && L="a b" bash -c "cd a"'
+    >>> _without_messages('cd "$W/a" && git commit -qm "a fix" && bash -c "cd a"')
+    'cd "$W/a" && git commit -qm "" && bash -c "cd a"'
     """
+    return _A_MESSAGE.sub(
+        lambda m: m[0] if "$(" in m[2] or "`" in m[2] else m[1] + '""', text
+    )
 
-    def kept(found: re.Match) -> str:
-        said = found[0]
-        given = text[max(0, found.start() - 1)] == "="
-        if given or not re.search(r"\s", said) or _MAY_NAME_A_FOLDER.search(said):
-            return said
-        return '""'
 
-    return _A_QUOTED.sub(kept, text)
+#: A variable of a word; a name that is no such use of one; and what hands what a command
+#: prints on to another.
+_VALUE_OF = re.compile(r"\$\{?(\w+|[@*_-])")
+_NAMES_IT = re.compile(r"(?<![\w$])(?<!\$\{)[A-Za-z_]\w*")
+_HANDS_ON = re.compile(
+    r"(?<![\w.-])xargs(?![\w-])"
+    # a word of prose too: only where a command may stand
+    r"|(?:^|[;|&({!'\"]|(?<![\w-])(?:while|until|if|elif|do|then|else|time)\s|=\S*\s)\s*"
+    r"(?:read|parallel|mapfile|readarray)(?![\w-])",
+    re.MULTILINE,
+)
+
+#: What only passes on, changed, what it is piped: no folder is acted on by it.
+_PASSES_ON = re.compile(r"\s*(?:cut|tr|nl|column|sed\s+-n\s+['\"]?[\d,$]+p)(?![\w-])")
+#: A command's output taken as words, which may be a folder's path.
+_TAKES_WORDS = re.compile(r"\$\(|`|[<>]\(")
+#: A part that gives a name a value, which no read does: ``tree=/w/fix``.
+_GIVES_A_NAME = re.compile(r"\s*\w+=")
+
+
+def _only_looks(part: str) -> bool:
+    """Is ``part`` surely no more than a read of what it names?
+
+    >>> [_only_looks(p) for p in ("git -C /w log", "head=$(git -C /w commit)", "make")]
+    [True, False, False]
+    """
+    return bool(_READS.match(_QUIET.sub("", part))) and not (
+        _GIVES_A_NAME.match(part) or _TAKES_WORDS.search(part)
+    )
+
+
+def _acting_parts(line: str) -> list[str]:
+    """The parts of ``line`` but for those that only look, with nothing after them that
+    may act on what they print, and for a bare ``cd``, whose folder is where the parts
+    after it run: the whole line where that cannot be told.
+
+    >>> _acting_parts("rg x /w/a | head; ls -d /w/b | sh; make")
+    [' ls -d /w/b ', ' sh', ' make']
+    >>> _acting_parts('git log | grep "a')
+    ['git log | grep "a']
+    """
+    plain = _unquoted(line)
+    if plain is None or _TAKES_WORDS.search(line) or plain.rstrip().endswith("|"):
+        return [line]
+    out = []
+    at = 0
+    piped: list[str] = []
+    for found in [*_PARTS.finditer(plain), None]:
+        piped.append(line[at : found.start() if found else len(line)])
+        if not found or found[0] != "|":
+            moves = len(piped) == 1 and _CD_PART.fullmatch(piped[0])
+            if not moves and not all(
+                _only_looks(p) or _PASSES_ON.match(p) for p in piped
+            ):
+                out += piped
+            piped = []
+        at = found.end() if found else at
+    return [p for p in out if p.strip()]
 
 
 #: ``git -C <dir> ...``: a part git runs in another folder.
@@ -1589,65 +1645,69 @@ class Command:
 
     @functools.cached_property
     def _named_to_act(self) -> frozenset[str]:
-        """The paths it names to act on, and the folders it moved to and acted in: a
-        commit it made is in no folder that it only searched or looked at, in the same
-        command or not. Every path it names where what it reads may tell it where to go
-        (``ls -d w/* | xargs``, ``cd "$d"``), and those in a text, which may be a script."""
-        if _HANDS_ON.search(self.text) or (self.moves_unseen and not self.spelled):
+        """The paths it names, and the folders it moved to and acted in, but for what it
+        surely only searched or looked at (:func:`_acting_parts`): a commit it made is not
+        there. Every path where what it reads may tell it where to go (``ls -d w/* |
+        xargs``, ``cd "$d"``)."""
+        if _HANDS_ON.search(self._own_words) or (self.moves_unseen and not self.spelled):
             return self.paths()
-        texts = "\n".join(
-            line for line, held in zip(self.lines, _held_lines(self.lines)) if held
-        )
-        out = set(self.paths(texts))
+        out: set[str] = set()
+        for line, held in zip(self.lines, _held_lines(self.lines)):
+            for part in [line] if held else _acting_parts(line):
+                out |= self.paths(part)
         for split in _SPLITS:  # a part acting under either counts
             for part, here in self.part_cwds(split):
-                said = _QUIET.sub("", part)
-                if not said.strip() or _READS.match(said):
-                    continue
-                out |= self.paths(part)
-                if here != self.cwd and not _ONLY_SAYS.fullmatch(said):
-                    out.add(here)  # the folder a `cd` of it named, and it acted in
+                acts = part.strip() and not _only_looks(part)
+                if acts and not _ONLY_SAYS.fullmatch(_QUIET.sub("", part)):
+                    out |= {here} - {self.cwd}
         return frozenset(out)
 
     @functools.cached_property
-    def _moves_to_a_value(self) -> bool:
+    def _works_out_a_folder(self) -> bool:
         """Does it move to a folder that cannot be read here and that it works out itself:
-        by a variable it sets (``read d``, ``for d in``) or what a command prints?"""
+        from what it reads or a command prints, or by a variable it sets (``for d in``)?
+        A spelling with that variable put in answers for one that is ``spelled``."""
+        if _HANDS_ON.search(self._own_words):
+            return True
+        if self.spelled:
+            return False
+        named = set(_NAMES_IT.findall(self.text))
         return any(
-            to.rstrip("\"'").endswith("$") or "`" in to or self._sets_one_of(to)
+            _TAKES_WORDS.search(line)
+            or any(not v[0].isalpha() or v in named for v in _VALUE_OF.findall(to))
             for line, here, _ in self.line_cwds
             for to in _MOVES_TO.findall(line)
             if self._resolve(to.strip("'\""), here) is None
         )
 
-    def _sets_one_of(self, word: str) -> bool:
-        return any(
-            not name[0].isalpha()
-            or re.search(rf"(?<![\w$])(?<!\$\{{){name}(?!\w)", self.text)
-            for name in _VALUE_OF.findall(word)
-        )
-
     @functools.cached_property
     def _own_words(self) -> str:
-        """What it runs: its text without what it only writes down or says (a heredoc
-        kept in a file, a quoted message), so that a folder's name in it is the folder."""
-        lines = zip(self.lines, self._held, self._run_in_text)
-        own = "\n".join(
-            f"{held[1]} {runs}" if held else line for line, held, runs in lines
-        )
-        return _without_messages(own)
+        """Its text without the messages it gives and the notes it writes (a heredoc kept
+        in a text file), so that a folder's name in it may be the folder."""
+        out, dropped = [], -1
+        for k, (line, held) in enumerate(zip(self.lines, _held_lines(self.lines))):
+            if held and held[0] == dropped:
+                out.append(held[1])
+                continue
+            out.append(line)
+            opener = _HEREDOC.search(line)
+            if opener and (
+                _data_heredoc(line, opener)
+                or _A_MESSAGE_HEREDOC.search(line[: opener.start()])
+            ):
+                dropped = k
+        return _without_messages("\n".join(out))
 
     def moves_unseen_to(self, root: str) -> bool:
         """Does it move to a folder that cannot be read here, which may be ``root``: does
-        what it runs hold that folder's name, whole? ``fix`` is not named by
-        ``test_fix_it.py``, nor by a message about a fix; but any text of the command may
-        be where a folder it works out itself comes from."""
+        it hold that folder's name? As a word, ``fix`` is not named by
+        ``test_fix_it.py``, nor by a message about a fix; but where it works the folder
+        out itself, any part of its text may be where the name comes from."""
         name = os.path.basename(root)
         if name not in self.text or not self.moves_unseen:
             return False
-        worked_out = self._moves_to_a_value and not self.spelled
-        whole = rf"(?<![\w.-]){re.escape(name)}(?![\w-]|\.\w)"
-        return bool(re.search(whole, self.text if worked_out else self._own_words))
+        whole = rf"(?:(?<![\w.-])|(?<=\\[nt])){re.escape(name)}(?![\w-]|\.\w)"
+        return self._works_out_a_folder or bool(re.search(whole, self._own_words))
 
     @functools.cached_property
     def commits_near(self) -> frozenset[str]:

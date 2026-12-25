@@ -471,6 +471,10 @@ ELSEWHERE = {
         'D={repo}\ncd "$D" && git commit -qam "a fix for all"'
     ),
     "a move there for a look": ("cd {wt} && git log -3; cd {repo} && git commit -qam x"),
+    "a part of a word, in a program that says read": (
+        "cat > p.py <<'E'\n# it would read the file\nrun('test_fix_it.py')\nE\n"
+        'cd "$W/mine" && python3 p.py && git commit -qam x'
+    ),
     "a search there": "rg -n token {wt}; cd {repo} && git commit -qam x",
     "a look there": "git -C {wt} log -3\nls {wt}/src\ncd {repo} && git commit -qam x",
 }
@@ -491,6 +495,7 @@ def test_a_folder_it_only_read_or_whose_name_is_a_word_got_no_commit(
     else:
         _git("worktree", "add", "-q", "-b", branch, str(wt), cwd=repo)
     _commit(wt, "two\n")
+    told.sh(f"ls {wt}")
     told.sh(command.format(wt=wt, repo=repo))
     assert told.why() is None
 
@@ -539,6 +544,33 @@ THERE = {
         "cat > r.sh <<'E'\nfor n in mine fix; do\ncd $W/$n && git commit -qam x\n"
         "done\nE\nbash r.sh"
     ),
+    "a name after an escape": (
+        "printf 'mine\\nfix\\n' | while read n; do (cd \"$W/$n\" && git commit -qam x); done"
+    ),
+    "a name cut from a word": (
+        'for b in wt-fix; do (cd "$W/${{b#wt-}}" && git commit -qam x); done'
+    ),
+    "a name a command cuts": ('cd "$W/$(basename fix.git .git)" && git commit -qam x'),
+    "a script it wrote and ran, by a variable of the shell's": (
+        "cat > r.sh <<'E'\ncd \"$W/fix\"\ngit commit -qam x\nE\nbash r.sh"
+    ),
+    "lines handed to a shell": 'echo "set -e\ncd $W/fix\ngit commit -qam x" | bash',
+    "found, then handed to a program": (
+        "ls -d {wt} | python3 -c 'import sys, subprocess\n"
+        'for d in sys.stdin: subprocess.run(["git", "commit"], cwd=d.strip())\''
+    ),
+    "kept in a name a read has": "head=$(git -C {wt} commit -qam x; echo done)",
+    "words cut up": (
+        'echo "mine fix" | tr " " "\\n" | xargs -I% git -C "$W/%" commit -qam x'
+    ),
+    "words of a program": (
+        'cd "$W" && python3 -c "import os\nfor n in \'mine fix\'.split():'
+        " os.system(f'cd {{n}} && git commit -qam x')\""
+    ),
+    "a name used before": (
+        "W={wts}\nfor n in 1 2; do echo $n; done\n"
+        "echo 'mine fix' | tr ' ' '\\n' | while read n; do (cd $W/$n && git commit -qam x); done"
+    ),
     "a folder with a point after it": 'cd "$W/fix/." && git commit -qam x',
     "a script given it": "./commit-all.sh {wt} && git commit --allow-empty -qm x",
 }
@@ -549,7 +581,7 @@ def test_a_folder_named_whole_may_have_got_the_commit(repo, told, tmp_path, comm
     wt = tmp_path / "wts" / "fix"
     _git("worktree", "add", "-q", "-b", "work", str(wt), cwd=repo)
     _commit(wt, "two\n")
-    told.sh(command.format(wt=wt, repo=repo))
+    told.sh(command.format(wt=wt, wts=wt.parent, repo=repo))
     assert "is not landed" in told.why() or "are not landed" in told.why()
 
 
