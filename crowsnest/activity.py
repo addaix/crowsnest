@@ -437,7 +437,12 @@ def _read_activity(
 
 @dataclass(frozen=True)
 class Turn:
-    """One exchange: a human prompt, what the assistant did, and its last words."""
+    """One exchange: a human prompt, what the assistant did, and its last words.
+
+    ``texts`` is everything it wrote in the turn, oldest first, ``reply`` (its last words)
+    included: a long turn often answers first and then works on, so an answer may stand
+    in any of them.
+    """
 
     index: int
     prompt: str
@@ -445,6 +450,7 @@ class Turn:
     reply: str
     reply_at: str
     tools: tuple[str, ...]
+    texts: tuple[str, ...] = ()
 
     def as_dict(self) -> dict:
         """The turn as a plain dict."""
@@ -485,6 +491,21 @@ def _turn_chunks(records: list[dict]) -> list[list[dict]]:
     return turns
 
 
+def _texts(records: list[dict]) -> tuple[str, ...]:
+    """What the assistant wrote in ``records``, one per record that holds text."""
+    out = []
+    for record in records:
+        if record.get("type") != "assistant":
+            continue
+        content = (record.get("message") or {}).get("content")
+        said = [content] if isinstance(content, str) else []
+        said += [b.get("text") for b in _blocks(record) if b.get("type") == "text"]
+        text = "\n\n".join(t.strip() for t in said if isinstance(t, str) and t.strip())
+        if text:
+            out.append(text)
+    return tuple(out)
+
+
 def read_turns(
     path: str | Path,
     *,
@@ -509,6 +530,7 @@ def read_turns(
                 reply=session.last_assistant_text,
                 reply_at=session.last_turn_at,
                 tools=tuple(describe_tool(n, i) for _, n, i in calls),
+                texts=_texts(chunk),
             )
         )
     if before is not None:

@@ -136,3 +136,60 @@ def test_turn_count_ignores_injected_user_records(tmp_path):
 def test_tail_turns_counts_human_prompts_in_the_window(tmp_path):
     path = write_transcript(tmp_path, "/w/demo", "s1", _three_turns())
     assert read_activity(path).tail_turns == 3
+
+
+def test_a_turn_keeps_every_text_it_wrote_and_its_reply_as_before(tmp_path):
+    records = [
+        user("merge the parser", at=stamp(1, 9, 0)),
+        assistant("[re: parser] done, merged.", at=stamp(1, 9, 1)),
+        assistant(
+            at=stamp(1, 9, 2),
+            blocks=[
+                {"type": "text", "text": "Now the docs."},
+                tool_use("Bash", {"command": "make docs"}, call_id="d1"),
+            ],
+        ),
+        tool_result("d1", at=stamp(1, 9, 3)),
+        assistant("a sub-agent's words", at=stamp(1, 9, 4), isSidechain=True),
+        assistant("The docs are built.", at=stamp(1, 9, 5)),
+        user("thanks", at=stamp(1, 9, 6)),
+    ]
+    path = write_transcript(tmp_path, "/w/demo", "s1", records)
+    first, second = read_turns(path)
+    assert first.texts == (
+        "[re: parser] done, merged.",
+        "Now the docs.",
+        "The docs are built.",
+    )
+    assert first.reply == "The docs are built."
+    assert second.texts == () and second.reply == ""
+    for turn in read_turns(write_transcript(tmp_path, "/w/demo", "s2", _three_turns())):
+        assert turn.reply == turn.texts[-1]
+
+
+def test_the_texts_given_as_json_are_bounded_and_the_reply_is_whole(
+    tmp_path, monkeypatch
+):
+    from types import SimpleNamespace
+
+    from crowsnest import tools
+
+    long = "x" * (tools.TURN_TEXT_CHARS + 50)
+
+    def texts_of(sid, *texts):
+        records = [user("go", at=stamp(1, 9, 0))]
+        records += [assistant(t, at=stamp(1, 9, 1 + n)) for n, t in enumerate(texts)]
+        path = write_transcript(tmp_path, "/w/demo", sid, records)
+        found = SimpleNamespace(transcript=path, as_dict=dict)
+        monkeypatch.setattr(tools, "resolve", lambda *a, **kw: found)
+        (turn,) = json.loads(json.dumps(tools.turns("demo")))["turns"]
+        assert turn["reply"] == texts[-1]
+        return turn["texts"]
+
+    few = texts_of("s1", "one", long)
+    assert few[0] == "one" and len(few[1]) == tools.TURN_TEXT_CHARS
+    assert few[1].endswith("…")
+    # an answer in the middle of many is not lost
+    many = texts_of("s2", *[long] * 25, "[re: J] merged. " + long, *[long] * 24)
+    assert len(many) == 50 and many[25].startswith("[re: J] merged.")
+    assert sum(map(len, many)) <= tools.TURN_TEXTS_CHARS

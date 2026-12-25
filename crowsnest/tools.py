@@ -4094,6 +4094,27 @@ def recap(
     }
 
 
+#: How much :func:`turns` gives of one text of a turn, and of all of them: with many, less
+#: of each, from its start, but none is left out: the answer a caller looks for may be any.
+#: ``reply`` is always whole.
+TURN_TEXT_CHARS = 2000
+TURN_TEXTS_CHARS = 20_000
+TURN_TEXT_LEAST = 200
+
+
+def _bounded_texts(texts: Sequence[str]) -> list[str]:
+    """``texts`` as :func:`turns` gives them, a cut one ending in ``…``.
+
+    >>> [len(t) for t in _bounded_texts(["short", "x" * 3000])]
+    [5, 2000]
+    >>> {len(t) for t in _bounded_texts(["x" * 3000] * 40)}
+    {500}
+    """
+    each = TURN_TEXTS_CHARS // max(len(texts), 1)
+    each = min(TURN_TEXT_CHARS, max(TURN_TEXT_LEAST, each))
+    return [t if len(t) <= each else t[: each - 1] + "…" for t in texts]
+
+
 def turns(
     session: str,
     *,
@@ -4103,10 +4124,17 @@ def turns(
     all_homes: bool = False,
     config: str | Path | None = None,
 ) -> dict:
-    """The last ``last`` turns of a session, oldest first; ``before=N`` pages back from turn N."""
+    """The last ``last`` turns of a session, oldest first; ``before=N`` pages back from turn N.
+
+    Each turn's ``reply`` is its last text, whole; ``texts`` is every text of the turn, in
+    order, a long one cut to its start (:data:`TURN_TEXT_CHARS`, less when there are many).
+    """
     s = resolve(session, home=home, all_homes=all_homes, config=config)
     found = read_turns(s.transcript, last=last, before=before)
-    return {"session": s.as_dict(), "turns": [t.as_dict() for t in found]}
+    return {
+        "session": s.as_dict(),
+        "turns": [{**t.as_dict(), "texts": _bounded_texts(t.texts)} for t in found],
+    }
 
 
 def brief(
