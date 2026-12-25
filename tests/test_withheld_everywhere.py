@@ -307,3 +307,400 @@ def test_a_key_in_an_ask_takes_no_other_lines_issue():
     key = "-----BEGIN PRIVATE " + "KEY-----\nabc\nabd\n-----END PRIVATE " + "KEY-----"
     found = _found(_row("a", f"merge o/r#3, the {LABEL} {PASSWORD}\n{key}"))
     assert len(found["by_ref"]) == 1 and PASSWORD not in digest.render(found)
+
+
+# A text judged as it came, not after it was split, squeezed or cut ---------------------
+
+TABLE = (
+    (
+        f"The logins:\n\n| who | {LABEL[:-1]} | note |\n|---|---|---|\n"
+        f"| ana | {PASSWORD} | old |\n| bo | none | - |"
+    ),
+    (PASSWORD,),
+)
+SPACED = (f"| who | API key |\n| --- | --- |\n| ana | {PASSWORD} |", (PASSWORD,))
+LOOSE = (f"who | {LABEL[:-1]}\n--- | ---\nana | {PASSWORD}\nbo | none", (PASSWORD,))
+ROWS = (f"| what | value |\n|---|---|\n| {LABEL[:-1]} | {PASSWORD} |", (PASSWORD,))
+SHAPES = pytest.mark.parametrize(
+    "text, secret",
+    [CUT, FENCED, TABLE, SPACED, LOOSE, ROWS],
+    ids=["cut", "fenced", "table", "spaced", "loose", "rows"],
+)
+
+
+@SHAPES
+def test_the_relations_page_and_the_inbox_document(text, secret):
+    from crowsnest import inboxes
+    from crowsnest.relations import relations
+    from crowsnest.relations_page import inbox_answers
+
+    row = {
+        "question": text,
+        "answer": text,
+        "a_gist": text,
+        "unread": True,
+        "session_id": "a",
+        "label": "w",
+    }
+    ours = inbox_answers([row])
+    theirs = inboxes._answer({"q": text, "a": text, "gist": text, "id": ""})
+    read = inboxes._answer(ours["rows"][0])
+    for shown in (ours["rows"][0], theirs, read):
+        assert not any(s in str(shown) for s in secret), shown
+        assert all("withheld" in shown[k] for k in ("q", "a", "gist"))
+    squeezed = " ".join(text.split())
+    for ask in (text, squeezed):
+        verdict = {"group": "needs_you", "reason": squeezed, "asks": [{"text": ask}]}
+        page = relations([{"session_id": "a", "label": "w", "verdict": verdict}])
+        assert "withheld" in str(page) and not any(s in str(page) for s in secret)
+        sent = inboxes._ask({"session_id": "a", "verdict": verdict})
+        assert not any(s in str(sent) for s in secret)
+
+
+@SHAPES
+def test_a_text_on_one_line_everywhere(text, secret):
+    one = " ".join(text.split())
+    row = {"verdict": {"asks": [{"text": one}], "reason": one}}
+    said = recap_lines({"label": "f"}, {"last_assistant_text": one}, None)
+    from crowsnest import day
+
+    for shown in (
+        publishable_line(one),
+        publishable_lines(one, 4000),
+        withhold_lines(one),
+        actions.brief_of(row),
+        said,
+        day._line(one),
+        digest.render(_found(_row("a", one))),
+    ):
+        assert "withheld" in str(shown) and not any(s in str(shown) for s in secret)
+
+
+@SHAPES
+def test_the_days_page(text, secret):
+    from crowsnest import day
+
+    shown = [day._line(item) for item in day._items(text)]
+    assert "withheld" in str(shown) and not any(s in str(shown) for s in secret)
+
+
+@SHAPES
+def test_an_ask_that_is_not_waiting_any_more(text, secret):
+    found = _found()
+    found["not_waiting"] = [{"row": _row("a", text), "why": "done", "ask": text}]
+    assert not any(s in digest.render(found) for s in secret)
+
+
+def test_the_clip_of_an_ask_that_is_not_waiting_cuts_no_secret():
+    link = "https://ana:" + PASSWORD + "@example.org/x"
+    for secret in (TOKEN, link):
+        for n in range(90, 165):
+            ask = ("word " * 40)[:n].rstrip() + " " + secret + " and then more of it"
+            found = _found()
+            found["not_waiting"] = [{"row": _row("a", ask), "why": "done", "ask": ask}]
+            shown = digest.render(found)
+            assert TOKEN[:9] not in shown and PASSWORD[:7] not in shown, n
+
+
+def test_a_tile_cuts_no_secret():
+    from crowsnest.report import _first_clause, _tile_line
+
+    for n in range(60, 145):
+        text = ("word " * 40)[:n].rstrip() + f"\n{A}\n{B} and then more of it"
+        row = {"status": "idle", "activity": {"last_assistant_text": text}}
+        assert A[:9] not in _tile_line(row, "pair")[0], n
+    assert A[:9] not in _first_clause(f"Use this one {A} 2. {B} for the upload")
+    assert A[:9] not in _first_clause(f"Use this one {A}\n; {B} for the upload")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "| file | tokens | state |\n|---|---|---|\n| docs/ops/runbook-2026.md | 1200 | ok |",
+        "| token | expires |\n|---|---|\n| the npm one | 2026-12-30 |",
+        "| step | note |\n|---|---|\n| rotate the API key | tests/test_a.py |",
+        "| API key | where |\n|---|---|\n| the old one | docs/ops/runbook-2026.md |",
+    ],
+)
+def test_a_table_about_a_token_is_shown(text):
+    one = " ".join(text.split())
+    assert squeezed_note(one) == "" and withhold_lines(text) == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "| " * 20_000,
+        "|---" * 9_000,
+        "a | --- | " * 5_000,
+        "-" * 40_000 + "|",
+        ":-" * 20_000,
+    ]
+    + [f"| {LABEL[:-1]} |" * 200 + "---|" * 200 + "| x1 " * 3_000],
+    ids=range(6),
+)
+def test_a_long_squeezed_table_is_read_in_a_moment(text):
+    import time
+
+    from crowsnest.live import _squeezed_table
+
+    began = time.monotonic()
+    _squeezed_table(text)
+    assert time.monotonic() - began < 3
+
+
+CODE = "Run it so:\n\n```yaml\non:\n  push:\n    branches: [main]\n```\n\n- a\n  - b\n\n\tx = 1    # note"
+
+
+def test_code_in_an_answer_keeps_its_spaces():
+    from crowsnest.inboxes import _answers
+    from crowsnest.relations_page import inbox_answers
+
+    row = inbox_answers([{"question": "how", "answer": CODE, "unread": True}])["rows"][0]
+    assert row["a"] == CODE
+    assert _answers({"rows": [{"a": CODE}]})["rows"][0]["a"] == CODE
+
+
+def test_the_words_shown_of_a_long_line_and_of_a_long_word():
+    from crowsnest.live import shown_line
+
+    words = "one two three " * 90
+    assert 380 < len(shown_line(words, limit=400)) <= 400
+    link = "https://example.org/" + "page/" * 300
+    shown = shown_line(f"Which of these? {link}", limit=400)
+    assert (
+        shown.startswith("Which of these? https://example.org/page/")
+        and len(shown) <= 400
+    )
+    assert shown_line(" \n" * 9000 + "the end", limit=40) == "the end"
+
+
+def test_a_cell_that_names_an_issue_or_a_file_is_no_value():
+    text = "| step | token |\n|---|---|\n| mint | done, see o/app#851 and docs/ops/2026-runbook.md |"
+    assert squeezed_note(" ".join(text.split())) == ""
+    assert squeezed_note(f"| step | token | |---|---| | mint | see {A} there |")
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["a\n" * 1500, "| a | b |" + "---|" * 2 + "| x1 | y2 " * 2400, "word " * 600],
+)
+def test_a_file_of_long_answers_is_read_in_a_few_seconds(answer):
+    import time
+
+    from crowsnest.inboxes import MAX_ANSWERS, _answers
+
+    began = time.process_time()
+    rows = _answers({"rows": [{"a": answer}] * MAX_ANSWERS})["rows"]
+    assert time.process_time() - began < 20 and rows[0]["a"].startswith(answer[:1])
+
+
+@pytest.mark.parametrize(
+    "line", ["word " * 20_000, "| a | b |\n" * 9_000, "a\n" * 40_000]
+)
+def test_one_line_of_a_long_text_is_shown_in_a_moment(line):
+    import time
+
+    from crowsnest.live import shown_line
+
+    began = time.process_time()
+    assert shown_line(line, limit=400)
+    assert time.process_time() - began < 2
+
+
+HALVES = f"use {A} {B} for the upload"
+FLAT_TABLE = f"| who | {LABEL[:-1]} | |---|---| | ana | {PASSWORD} |"
+
+
+@pytest.mark.parametrize("line", [HALVES, f"- {HALVES}", FLAT_TABLE])
+def test_a_squeezed_line_beside_others(line):
+    """What one line hides when it is alone, it hides in a text of several."""
+    text = f"Two things.\n{line}\n\nThat is all."
+    for shown in (withhold_lines(text), publishable_lines(text, 3000)):
+        assert "withheld" in shown and "Two things." in shown and "That is all." in shown
+        assert not any(s in shown for s in (A, B, PASSWORD))
+
+
+def test_what_a_live_row_says_of_a_call():
+    from crowsnest.live import live_row
+
+    row = {
+        "label": "w",
+        "status": "waiting",
+        "waiting_for": f"The {LABEL} ``` {PASSWORD} ```",
+        "activity": {"in_flight": [f"SendMessage: {HALVES}"]},
+    }
+    shown = live_row(row, text_limit=400)
+    assert "withheld" in shown["waiting_for"] and "withheld" in shown["in_flight"][0]
+    assert not any(s in str(shown) for s in (A, B, PASSWORD))
+
+
+@pytest.mark.parametrize("lengths", [(20, 20), (14, 13, 13)])
+def test_a_clip_in_the_last_part_of_a_wrapped_token_shows_no_part(lengths):
+    """A call's argument is cut to 80 characters and a reply to 240 before any page."""
+    from crowsnest.activity import describe_tool
+    from crowsnest.live import live_row
+    from crowsnest.tools import _clip
+
+    parts, at = [], 0
+    for n in lengths:
+        parts.append(TOKEN[at : at + n])
+        at += n
+    for lead in range(80):
+        text = ("word " * 60)[:lead].rstrip() + " use " + "\n".join(parts) + " now"
+        call = describe_tool("Bash", {"command": text})
+        said = _clip(("word " * 32) + text, 240)
+        live = live_row({"activity": {"in_flight": [call]}}, text_limit=400)
+        for shown in (publishable_line(call), publishable_line(said), str(live)):
+            assert not any(p[:9] in shown for p in parts), (lead, shown)
+
+
+def test_words_before_a_persons_own_ellipsis_stay():
+    from crowsnest.egress import drop_cut_words
+
+    assert drop_cut_words("merge 77af081 \u2026 then") == "merge 77af081 \u2026 then"
+    assert drop_cut_words("in tests/test_a1.py the\u2026") == "in tests/test_a1.py \u2026"
+
+
+ONE_DASH = f"| who | {LABEL[:-1]} |\n| - | - |\n| ana | {PASSWORD} |\n| bo | - |"
+LED = f"open questions: | who | {LABEL[:-1]} |\n|---|---|\n| ana | {PASSWORD} |"
+EMPTY = f"| who | {LABEL[:-1]} |\n|---|---|\n| bo | - |\n| - | - |\n| ana | {PASSWORD} |"
+
+
+@pytest.mark.parametrize("text", [ONE_DASH, LED, EMPTY], ids=["one dash", "led", "empty"])
+def test_a_table_however_it_is_drawn(text):
+    assert PASSWORD not in withhold_lines(text) and "ana" not in withhold_lines(text)
+    assert squeezed_note(" ".join(text.split()))
+
+
+def test_a_heading_squeezed_onto_its_value():
+    assert squeezed_note(f"Here: ## {LABEL[:-1]} {PASSWORD} then go")
+    assert squeezed_note("## token budget 2026-12 is spent, see #12 and # 3") == ""
+
+
+def test_the_cut_end_of_a_long_reply_is_not_shown_to_a_model():
+    from crowsnest.questions import TURN_REPLY_KEPT
+
+    for shown in (5, 20, 38):
+        text = "word " * 2000
+        cut = text[: TURN_REPLY_KEPT - shown - 1] + " " + TOKEN[:shown]
+        assert len(cut) == TURN_REPLY_KEPT
+        assert TOKEN[:5] not in halves.brief_of(cut)["reply"]
+
+
+BESIDE = ["{}", "> {}", "- {}", "| {}", '"{}" +', "{} \\", "`{}`", "# {}"]
+
+
+@pytest.mark.parametrize("wrap", BESIDE)
+@pytest.mark.parametrize("parts", [2, 3])
+def test_a_clip_shows_no_part_whatever_stands_between_the_parts(wrap, parts):
+    rng, chars = random.Random(7), string.ascii_letters
+    token = "gh" + "p_" + "".join(rng.choice(chars) for _ in range(36))
+    token = token[:9] + "7" + token[10:]
+    size = -(-len(token) // parts)
+    cut = [token[i : i + size] for i in range(0, len(token), size)]
+    text = "Use this one now:\n" + "\n".join(wrap.format(x) for x in cut)
+    from crowsnest.report import _Sanitizer
+
+    first = text.index(cut[1])
+    for at in range(first + 1, len(text)):
+        line = " ".join(text[:at].split()) + "\u2026"
+        for shown in (_Sanitizer().text(line), publishable_line(line)):
+            assert cut[0] not in shown, (at, shown)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Merge acme/app#851 th\u2026",
+        "issue-1234 issue-1235 issue-1236 and\u2026",
+        "Bump to v0.0.484 no\u2026",
+        "it ends 2026-12-24T10:00 so\u2026",
+        "read open_questions_and_answers la\u2026",
+        "in tests/test_a1.py th\u2026",
+        "see build a1b2c3d4e5 yesterday\u2026",
+    ],
+)
+def test_only_the_cut_word_goes_from_ordinary_text(text):
+    from crowsnest.egress import drop_cut_words
+
+    assert drop_cut_words(text) == text.rpartition(" ")[0] + " \u2026"
+
+
+def test_a_long_key_before_a_token_and_words_after_a_long_key():
+    """What is read of a text ends at a word, and says that there is more."""
+    from crowsnest.live import shown_line
+
+    body = "\n".join(["Ab3" * 21] * 33)
+    key = "-----BEGIN " + f"PRIVATE KEY-----\n{body}\n-----END " + "PRIVATE KEY-----"
+    for lead in range(0, 400, 7):
+        text = f"Here:\n{key}\n" + ("word " * 90)[:lead] + f"\nuse {TOKEN} for it"
+        assert TOKEN[:12] not in shown_line(text, limit=240), lead
+    assert shown_line(f"{key}\nshall we?", limit=240).endswith("shall we?")
+    words = "one two three. " * 400
+    assert shown_line(f"{key} {words}", limit=240).endswith("\u2026")
+
+
+def test_a_web_token_longer_than_what_is_read():
+    from crowsnest.live import shown_line
+
+    token = web_token(random.Random(3), 30, 2600, 43)
+    for limit in (80, 240):
+        assert token[:20] not in shown_line("use " + token, limit=limit)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        f"## {LABEL[:-1]} `{PASSWORD}`",
+        f"## **{LABEL[:-1]}** {PASSWORD}",
+        f"## {LABEL[:-1]} - {PASSWORD}",
+        f"## The new {LABEL[:-1]} ``` {PASSWORD} ```",
+        f"# the token ab12cd ## {LABEL[:-1]} {PASSWORD}",
+        f"## auth0-prod {LABEL[:-1]} {PASSWORD}",
+        f"## issue-1234 the {LABEL[:-1]} {PASSWORD}",
+        f"| a | b | |---|---| | 1 | 2 | | who | {LABEL[:-1]} | | - | - | | x | {PASSWORD} |",
+        f"who | {LABEL[:-1]} - | - ana | {PASSWORD}",
+    ],
+)
+def test_a_heading_or_a_table_on_one_line(said):
+    assert PASSWORD not in publishable_line("Look: " + said)
+
+
+@pytest.mark.parametrize("unit", ["a1b2c3d4e5f6\u2026 ", "a\u2026 ", "# token ab12cd "])
+def test_many_cut_words_are_read_in_a_moment(unit):
+    import time
+
+    text = unit * (30_000 // len(unit))
+    began = time.process_time()
+    publishable_line(text)
+    publishable_lines(text, 6000)
+    assert time.process_time() - began < 12
+
+
+def test_a_clip_soon_after_a_web_tokens_dot():
+    from crowsnest.egress import drop_cut_words
+
+    rng = random.Random(11)
+    for _ in range(20):
+        token = web_token(rng, 33, 60, 43)
+        a, b, c = token[:30], token[30:60], token[60:]
+        for n in range(1, len(c)):
+            said = drop_cut_words(f"use {a} {b} {c[:n]}\u2026")
+            assert a not in said, n
+
+
+def test_a_key_in_three_strings():
+    key = "sk-" + "ant-" + "a1B2c3D4" * 5
+    size = -(-len(key) // 3)
+    parts = [key[i : i + size] for i in range(0, len(key), size)]
+    text = "Set it so:\n" + "\n".join(f'"{x}" +' for x in parts)
+    for shown in (withhold_lines(text), publishable_lines(text, 500)):
+        assert not any(x in shown for x in parts), shown
+
+
+def test_the_beginning_of_a_long_branch_is_shown():
+    from crowsnest.live import shown_line
+
+    branch = "a-session-that-asks-its-owner-something-is-kept"
+    assert shown_line(branch, limit=20).startswith("a-session-that")

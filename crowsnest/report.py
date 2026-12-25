@@ -90,6 +90,7 @@ from crowsnest.lineage import open_command as _open_command
 from crowsnest.links import label_for as _label_for
 from crowsnest.live import cut_short as _cut_short
 from crowsnest.live import publishable as _publishable
+from crowsnest.live import shown_line as _shown_line
 from crowsnest.live import squeezed_note as _squeezed_note
 from crowsnest.registry import SHOWN, shown_status
 from crowsnest.rows import RowContext
@@ -3526,6 +3527,9 @@ def _first_clause(text: str) -> str:
     """
     one = _LEAD_MARKUP.sub("", " ".join(str(text or "").split())).replace("**", "")
     cut = re.split(r"(?<=[.?!])\s+|\s+[\u2014\u2013]\s+|;\s+", one, maxsplit=1)[0]
+    if len(cut) < len(one) and _squeezed_note(one) and not _squeezed_note(cut):
+        # what makes a secret one may stand past the break
+        cut = _cut_short(one, len(cut) + 1)
     return _cut_short(cut, RAW_LIMIT)
 
 
@@ -4447,10 +4451,7 @@ def _tile_line(row: Mapping[str, Any], kind: str) -> tuple[str, bool]:
         text = "; ".join(act.get("in_flight") or ())
     else:
         text = act.get("last_assistant_text") or ""
-    one = " ".join(str(text).split())
-    return (
-        one[: TILE_LINE_LIMIT - 1] + "\u2026" if len(one) > TILE_LINE_LIMIT else one
-    ), False
+    return _shown_line(text, limit=TILE_LINE_LIMIT), False
 
 
 def _tile(safe: _Sanitizer, row: Mapping[str, Any], clock: _Clock, group: _Group) -> str:

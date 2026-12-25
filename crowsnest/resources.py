@@ -58,6 +58,7 @@ import contextlib
 import html
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -158,25 +159,66 @@ def program_of(command: str) -> str:
     ('python -m pytest', 'Dropbox')
     >>> program_of('node (vitest 2)')
     'node (vitest 2)'
+
+    Its name goes into a push, so an argument is named only where it reads as a script's
+    or a subcommand's name, and code given on the command line (``-c``) never is:
+
+    >>> program_of('node https://ana:pw@example.org'), program_of('sh -c "deploy x"')
+    ('node', 'sh')
     """
     words = command.split()
     if not words:
         return ""
     name = os.path.basename(words[0]) or words[0]
+    name = name.partition("=")[0]  # a program may write its settings over its own name
+    if _reads_as_a_token(name):
+        return "a program"
     if not name.rstrip("0123456789.").startswith(INTERPRETERS):
         return name
     rest = words[1:]
     if rest and rest[0].startswith("("):
         return " ".join([name, *rest[:2]])
     while rest and rest[0].startswith("-") and rest[0] != "-m":
+        if re.fullmatch(_CODE_GIVEN, rest[0]) or (
+            rest[0] == "-e" and name.startswith(_CODE_AFTER_E)
+        ):
+            return name
         rest = rest[1:]
     if rest[:1] == ["-m"] and len(rest) > 1:
-        return f"{name} -m {rest[1]}"
-    if not rest:
+        return f"{name} -m {rest[1]}" if _is_a_script(rest[1]) else name
+    if not rest or "://" in rest[0]:
         return name
     script = os.path.basename(rest[0])
-    verb = rest[1] if len(rest) > 1 and not rest[1].startswith("-") else ""
+    if not _is_a_script(script):
+        return name
+    verb = rest[1] if len(rest) > 1 and _SUBCOMMAND.fullmatch(rest[1]) else ""
     return " ".join(w for w in (name, script, verb) if w)
+
+
+#: The flags after which an interpreter's code stands on the command line...
+_CODE_GIVEN = r"-\w*c|-\w+e|--(?:eval|print|command)(?:=.*)?|-p"
+#: ... and those of :data:`INTERPRETERS` that take it after ``-e``: to a shell, that is
+#: "stop at the first error".
+_CODE_AFTER_E = ("node", "ruby", "perl", "bun", "deno", "osascript")
+
+#: A word that can be a subcommand: ``publish``, ``run-all``.
+_SUBCOMMAND = re.compile(r"[a-z]{1,16}(?:[-_:][a-z]{1,16}){0,3}")
+
+
+def _is_a_script(word: str) -> bool:
+    """Whether ``word`` reads as a script's or a module's file name, never as a token.
+
+    >>> [_is_a_script(w) for w in ("crowsnest", "test_a1.py", "a.b2", "a1b2c3d4e5f6a7b8", "k=v")]
+    [True, True, True, False, False]
+    """
+    return bool(re.fullmatch(r"[\w.+-]{1,60}", word)) and not _reads_as_a_token(word)
+
+
+def _reads_as_a_token(word: str) -> bool:
+    from crowsnest.live import squeezed_note
+
+    longest = max(re.split(r"[._+-]", word), key=len)
+    return bool(squeezed_note(word) or len(longest) >= 12 and re.search(r"\d", longest))
 
 
 def _seconds(etime: str) -> int:

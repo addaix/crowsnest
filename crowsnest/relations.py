@@ -109,7 +109,13 @@ from typing import Any
 
 from crowsnest.lineage import address
 from crowsnest.links import github_ref
-from crowsnest.live import publishable, publishable_line, publishable_lines
+from crowsnest.live import (
+    publishable,
+    publishable_line,
+    publishable_lines,
+    squeezed_note,
+    withhold_lines,
+)
 
 __all__ = [
     "CONFIDENCES",
@@ -280,8 +286,12 @@ def link(
 
 
 def _text(value, *, limit: int | None = None) -> str:
-    """``value`` as text the page may show: through the page's sanitiser, always."""
-    return publishable(str(value or ""), limit=limit) if value not in (None, "") else ""
+    """``value`` as text the page may show: through the page's sanitiser, always. Words
+    that were several lines are judged as such (:func:`crowsnest.live.squeezed_note`)."""
+    text = str(value or "")
+    if len(text.split()) > 1 and (note := squeezed_note(text)):
+        return note
+    return publishable(text, limit=limit) if text else ""
 
 
 #: What a line cut out of a longer one opens with: the tail of a bracket ("the
@@ -534,6 +544,8 @@ def _whole_ask(verdict: Mapping, *, line: str) -> str:
     ''
     """
     asks = [str(a.get("text") or "").strip() for a in _entries(verdict.get("asks"))]
+    # each by itself first: one may be several lines that were squeezed into one
+    asks = [withhold_lines(a) for a in asks] or [str(verdict.get("reason") or "")]
     text = "\n\n".join(a for a in asks if a) or str(verdict.get("reason") or "")
     whole = publishable_lines(text, WHOLE_ASK_LIMIT).strip()
     return "" if " ".join(whole.split()) == " ".join(line.split()) else whole

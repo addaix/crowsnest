@@ -49,15 +49,17 @@ from __future__ import annotations
 import html as _html
 import re
 import unicodedata
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from functools import lru_cache
+from itertools import islice, pairwise
 
 from openloops.dashboard import Sanitizer as _Sanitizer
 
 from crowsnest import said as _said
 from crowsnest.egress import Sanitizer as _CutSafeSanitizer
+from crowsnest.egress import before_a_cut
 from crowsnest.lineage import address as _address
 from crowsnest.registry import shown_status
 
@@ -71,6 +73,7 @@ __all__ = [
     "publishable",
     "reads_in_flight",
     "recap_lines",
+    "shown_line",
     "uncut",
 ]
 
@@ -118,6 +121,9 @@ def publishable(value, *, limit: int | None = None) -> str:
         judged = read
     return _clipped(judged[0], limit)
 
+
+#: A name the sanitiser knows written as one word only.
+_SPACED_NAME = re.compile(r"(?i)\b(api|access|auth|secret|private)[ \t]+(keys?)\b")
 
 #: Characters no one sees that Unicode does not call format characters.
 _UNSEEN = re.compile(
@@ -169,6 +175,8 @@ def _judged(value) -> tuple[str, bool]:
     space in a key, a direction mark in its label) are judged as if they were not there,
     and shown as they are when nothing is withheld."""
     seen = _without_unseen(value)
+    if isinstance(seen, str):
+        seen = _SPACED_NAME.sub(r"\1_\2", seen)
     if seen != value and (judged := _judged(seen))[1]:
         return judged
     safe = _CutSafeSanitizer()
@@ -244,6 +252,8 @@ _FENCE = re.compile(r"\s*(?:`{3,}|~{3,})\s*(.*)")
 
 #: The line under a table's header, and the one under a heading.
 _TABLE_RULE = re.compile(r"\s*\|?(?:\s*:?-{2,}:?\s*\|)*\s*:?(?:-{2,}:?)?\s*")
+#: The same with one dash a column, which a row of empty cells is too.
+_SHORT_RULE = re.compile(_TABLE_RULE.pattern.replace("-{2,}", "-+"))
 _UNDERLINE = re.compile(r"\s*(?:={3,}|-{3,})\s*")
 
 #: How many lines back a label may stand from its value.
@@ -378,7 +388,10 @@ class _LineJudge:
             return self.held
         cells = _cells(line)
         alone = [bare, _squeezed(line, self.marks), ": ".join(cells)]
-        alone += [f"{name}: {cell}" for name, cell in zip(self.header, cells) if cell]
+        under = [*zip(self.header, cells)]
+        if len(self.header) != len(cells):  # words before the header, on its own line
+            under += zip(reversed(self.header), reversed(cells))
+        alone += [f"{name}: {cell}" for name, cell in under if cell]
         for text in alone:
             if text != line.strip() and (found := _note(text)):
                 return found
@@ -397,7 +410,8 @@ class _LineJudge:
         return ""
 
     def _remember(self, line: str, bare: str, found: str) -> None:
-        if self.row and "|" in line and _TABLE_RULE.fullmatch(line):
+        rule = _TABLE_RULE if self.header else _SHORT_RULE
+        if self.row and "|" in line and rule.fullmatch(line):
             self.header = self.row
         elif "|" not in line:
             self.header = []
@@ -416,13 +430,14 @@ class _LineJudge:
             return
         texts = _ways_to_read(line, bare, self.marks)
         tails = [(" ".join(text.split()[-_TAIL_WORDS:]), 1) for text in texts]
-        if len(bare.split()) == 1:
-            tails += [
-                (tail + text, lines + 1)
-                for tail, lines in self.tails
-                for text in texts
-                if lines < _LOOK_BACK
-            ][:_MOST_TAILS]
+        # a part of a string (`"ab" +`) is one word too, once its marks are off
+        middles = [text for text in texts if len(text.split()) == 1]
+        tails += [
+            (tail + text, lines + 1)
+            for tail, lines in self.tails
+            for text in middles
+            if lines < _LOOK_BACK
+        ][:_MOST_TAILS]
         self.tails = tails
 
 
@@ -631,7 +646,9 @@ def _notes(lines: list[str], *, ahead: int = 0) -> list[str]:
         for marks in _marks_of(given):
             found = _notes_as_written(given, ahead=ahead, marks=marks)
             notes = [x or y for x, y in zip(notes, found)]
-    return notes
+    # and each may be several that were squeezed into one before this
+    shown = zip(notes[: len(lines) - ahead], lines)
+    return [x or squeezed_note(line) for x, line in shown] + notes[len(lines) - ahead :]
 
 
 def _marks_of(lines: list[str]) -> tuple[_Marks, ...]:
@@ -698,7 +715,10 @@ def publishable_lines(value, limit: int) -> str:
     notes = _notes(read, ahead=max(0, len(read) - shown - _LOOK_BACK))
     out, left = [], limit
     for line, note in zip(lines[:shown], notes):
-        out.append(note or publishable(line, limit=left))
+        clean = note or publishable(line)
+        # cut where it must be, else as written: the spaces of code and of lists count
+        fits = bool(note) or len(clean) <= left
+        out.append(clean if fits else publishable(line, limit=left))
         left -= len(line) + 1
     if shown < len(lines):
         out.append("\u2026")
@@ -731,7 +751,159 @@ def squeezed_note(text: str) -> str:
         for judged in (_note, _glued_words):
             if note := next(filter(None, map(judged, ways)), ""):
                 return note
+        if note := _squeezed_table(given) or _squeezed_heading(given):
+            return note
     return ""
+
+
+#: A heading's marks, and how many words after them may name a secret and hold it.
+_HEADING = re.compile(r"(?:^|(?<=\s))#{1,6}\s")
+_HEADING_WORDS = 10
+
+
+def _squeezed_heading(text: str) -> str:
+    """The note of a secret that stood under a heading that names it, else ``""``."""
+    for found in _HEADING.finditer(text) if "#" in text else ():
+        label: list[str] = []
+        near = text[found.end() : found.end() + 400]
+        for said in near.split(None, _HEADING_WORDS)[:_HEADING_WORDS]:
+            word = _unmarked(said).strip("-+>#:")
+            if not _is_opaque(word):
+                label += [word] if word else []
+                continue
+            named = " ".join(label)
+            if named and _is_a_label(named) and (note := _note(f"{named}: {word}")):
+                return note
+            label.append(word)
+    return ""
+
+
+#: The line under a table's header, on one line with the rest of the table.
+_SQUEEZED_RULE = re.compile(r"\|?(?:\s*:?-{2,}:?\s*\|)+(?:\s*:?-{2,}:?(?=\s|$))?")
+
+
+#: The same with one dash a column, with bars at its ends or none: a row of a table may
+#: read so too, so it is looked for by itself, after the others.
+_SQUEEZED_SHORT_RULE = re.compile(
+    r"\|(?:\s*:?-:?\s*\|)+|(?<=\s):?-:?(?:\s*\|\s*:?-:?)+(?=\s)"
+)
+
+
+def _squeezed_table(text: str) -> str:
+    """The note of a secret in a table that was squeezed onto one line, else ``""``: each
+    cell is read after its column's head, and after the cell before it. Where the rows
+    cannot be told apart any more (no bar at their ends), after every column's head."""
+    if "|" not in text:
+        return ""
+    text = " ".join(text.split())
+    rules = list(_SQUEEZED_RULE.finditer(text)) if "--" in text else []
+    if note := _table_note(text, rules):
+        return note
+    short = list(islice(_SQUEEZED_SHORT_RULE.finditer(text), _MOST_SHORT_RULES))
+    if not short:
+        return ""
+    # the first of each table: one alone, then with the rules that are told for sure
+    both = sorted([*rules, *short], key=lambda rule: rule.start())
+    return _table_note(text, short[:1]) or _table_note(text, both)
+
+
+#: How many rows of single dashes are read as the rule under a table's header.
+_MOST_SHORT_RULES = 40
+
+
+def _table_note(text: str, rules: list[re.Match]) -> str:
+    """:func:`_squeezed_table`, the rules under its tables' headers told."""
+    for at, rule in enumerate(rules):
+        above = text[rules[at - 1].end() if at else 0 : rule.start()].rstrip(" |")
+        end = rules[at + 1].start() if at + 1 < len(rules) else len(text)
+        columns = len(re.findall(r"-+", rule[0]))
+        heads = [_unmarked(cell) for cell in above.split("|")][-columns:]
+        cells = [_unmarked(cell) for cell in text[rule.end() : end].split("|")]
+        by_row = len(cells) > columns and not any(cells[:: columns + 1])
+        labels = [n for n, head in enumerate(heads) if head and _is_a_label(head)]
+        under = [cells[1 + n :: columns + 1] for n in labels] if by_row else [cells]
+        # any label will do to judge a value by, so each cell is read once
+        said = [
+            f"{heads[n]}: {x}" for n in labels[:1] for one in under for x in _values(one)
+        ]
+        beside = pairwise(cells)
+        said += [f"{one}: {two}" for one, two in beside if one and any(_values([two]))]
+        if note := next(filter(None, map(_note, said)), ""):
+            return note
+    return ""
+
+
+#: An issue of a repository, or a file in a folder: no secret, whatever digits it has.
+_A_REFERENCE = re.compile(r"[\w.-]+/[\w.-]+#\d{1,6}|(?:[\w.-]+/)+[\w-]+\.[a-z]{1,4}")
+
+
+def _values(cells: Iterable[str]) -> Iterator[str]:
+    """What of ``cells`` may be a secret's value: each cell, and each of its words."""
+    for cell in cells:
+        words = (w for w in cell.split() if not _A_REFERENCE.fullmatch(w))
+        for said in dict.fromkeys((cell, *words)):
+            if len(said) >= _SHORTEST_CUT and re.search(r"\d", said):
+                yield said
+
+
+def _is_a_label(head: str) -> bool:
+    return bool(_note(f"{head}: {_LIKE_A_SECRET}"))
+
+
+#: What the sanitiser withholds after any label of a secret.
+_LIKE_A_SECRET = "a1b2c3d4" * 3
+
+
+def shown_line(value, *, limit: int | None = None) -> str:
+    """What a session said, as it came, for a place that shows one line of at most
+    ``limit`` characters: the one entry for it. Judged while its lines are together, then
+    as the one line it becomes, then cut where no secret is cut. A caller that splits,
+    squeezes or cuts a text before it is judged can hide what makes a secret one.
+
+    >>> shown_line("merge the first one\\nthen the second", limit=20)
+    'merge the first …'
+    >>> shown_line("one\\n  two"), shown_line(None)
+    ('one two', '')
+    """
+    text = withhold_blocks(value)
+    if limit is not None:
+        text = _first_of(text, limit + _READ_ON)
+    one = " ".join(withhold_lines(text).split())
+    if note := squeezed_note(one):
+        return note
+    if limit is None or len(one) <= limit:
+        return publishable(one)
+    cut = cut_short(one, limit)
+    # without the word the cut fell in, unless that is most of it and no secret
+    shown = publishable(cut)
+    last = cut.rsplit(None, 1)[-1]
+    if len(shown) > limit // 2 or not _LONG_NAME.fullmatch(last):
+        return shown
+    return _html.unescape(_Sanitizer().text(cut))
+
+
+#: A long word that is cut and still shown: a link, letters alone, a branch's name.
+_LONG_NAME = re.compile(r"\S*://\S*|[^\W\d_]+\u2026?|[a-z]+(?:[-_/][a-z]*)*\u2026?")
+
+#: How far past what a line shows of a text the text is judged.
+_READ_ON = 2000
+
+
+def _first_of(text: str, wanted: int) -> str:
+    """The beginning of ``text``, at least ``wanted`` characters once it is squeezed: up to
+    the end of a word that is no secret's first part, then an ellipsis for the rest."""
+    read = wanted
+    while read < len(text) and len(" ".join(text[:read].split())) < wanted:
+        read *= 2
+    if read >= len(text):
+        return text
+    # a word is read to its end, for what gives it away may stand there
+    word = _REST_OF_A_WORD.match(text, read)
+    return uncut(text[: word.end()].rstrip() + "\u2026")
+
+
+#: The rest of a word, as far as one is read.
+_REST_OF_A_WORD = re.compile(r"\S{0,20000}")
 
 
 #: How far past a clip a text is read for a secret that the clip would cut.
@@ -812,24 +984,26 @@ def _clip(text: str, limit: int) -> str:
     return cut.rstrip() + "…"
 
 
-#: What an earlier clip leaves at the end of a text: the word it cut, then its ellipsis.
-_CUT_WORD = re.compile(r"\S*…\s*$")
-
-
 def uncut(text) -> str:
     """``text`` without its last word, when an earlier clip may have cut that word.
 
     Some text is clipped before it reaches a sanitiser: a tool call's argument is, in
     :func:`crowsnest.activity.describe_tool`. A token or a home path cut there is a shape
     the sanitiser no longer recognises, so publishing the cut word publishes most of the
-    secret. A text ending in an ellipsis therefore loses the word the ellipsis ends; the
+    secret. A text ending in an ellipsis therefore loses the word the ellipsis ends, and
+    any parts of a secret right before it (:func:`crowsnest.egress.before_a_cut`); the
     ellipsis stays, to say something was left out.
 
     >>> uncut('Bash: use ghp_AAAAAAAA…'), uncut('Read: notes.md')
     ('Bash: use …', 'Read: notes.md')
     """
     text = str(text or "")
-    return _CUT_WORD.sub("…", text) if text.rstrip().endswith("…") else text
+    said = text.rstrip()
+    if not said.endswith("…"):
+        return text
+    word = said.rsplit(None, 1)[-1]
+    at = len(said) - len(word)
+    return text[: at if word == "…" else before_a_cut(text, at)] + "…"
 
 
 def live_row(row: Mapping, *, text_limit: int = LIVE_TEXT_LIMIT) -> dict:
@@ -847,9 +1021,10 @@ def live_row(row: Mapping, *, text_limit: int = LIVE_TEXT_LIMIT) -> dict:
         "address": publishable(_address(row)),
         "status": publishable(row.get("status") or ""),
         "since": _said.from_epoch(row.get("status_since")),
-        "waiting_for": publishable(row.get("waiting_for") or "", limit=text_limit),
+        "waiting_for": publishable_line(row.get("waiting_for") or "", limit=text_limit),
         "in_flight": [
-            publishable(uncut(call), limit=text_limit) for call in flight[:LIVE_IN_FLIGHT]
+            publishable_line(uncut(call), limit=text_limit)
+            for call in flight[:LIVE_IN_FLIGHT]
         ],
     }
 

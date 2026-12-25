@@ -69,6 +69,7 @@ the settings with :func:`mergeset.command_validation`), ``depends=`` (default
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import re
@@ -340,7 +341,8 @@ def _run(argv: Sequence[str], *, cwd: str | None = None, input: str | None = Non
     if done.returncode:
         said = (done.stderr or done.stdout).strip()
         kind = Unanswered if _unanswered(argv, said) else LanderError
-        error = kind(f"{' '.join(argv[:4])} failed: {said[:400]}")
+        said = said if len(said) <= 400 else said[:399] + "…"
+        error = kind(f"{' '.join(argv[:4])} failed: {said}")
         error.exit_status, error.out = done.returncode, done.stdout
         raise error
     return done.stdout
@@ -776,13 +778,27 @@ def parse_handoff(comments: Iterable[str]) -> dict:
     return found
 
 
+def _host_mark(host: str, session: str) -> str:
+    """What a comment says of a machine: enough for the machine itself to know it is
+    meant. Each session's is another, so two comments do not show they share one.
+
+    >>> _host_mark("mac", "abc") == _host_mark("mac", "abc") != _host_mark("mac", "abd")
+    True
+    """
+    return "h-" + hashlib.sha256(f"{session}@{host}".encode()).hexdigest()[:12]
+
+
 def handoff_comment(*, session: Mapping, host: str, at: str) -> str:
-    """The comment a hand-off leaves: one line for people, one marker for the lander."""
-    name = str(session.get("name") or "") or "a person"
+    """The comment a hand-off leaves: one line for people, one marker for the lander.
+    ``host`` goes in as it is given (:func:`hand_off` gives this machine's mark)."""
+    sid = str(session.get("session_id") or "")
+    # the comment may be public: a name Claude Code made is a title of the conversation
+    name = str(session.get("public_name") or "") or sid[:8]
     mark = (
-        f"{HANDOFF_MARK} session={session.get('session_id') or '-'} "
-        f"name={str(session.get('name') or '-').replace(' ', '_')} host={host} at={at} -->"
+        f"{HANDOFF_MARK} session={sid or '-'} "
+        f"name={name.replace(' ', '_') or '-'} host={host} at={at} -->"
     )
+    name = name or "a person"
     return (
         f"**{SENDER}**: handed off by {name}. The lander validates it with the other "
         "ready changes and replies here: **Landed**, or **Sent back** with the reason.\n\n"
@@ -1601,7 +1617,10 @@ def hand_off(
     from crowsnest.lineage import current_session
 
     forge = forge or GhForge(repo)
-    session = current_session() if session is None else session
+    if session is None:
+        session = current_session()
+    else:  # a caller that names a session gives it the name to show
+        session = {"public_name": session.get("name"), **session}
     out = {"repo": repo, "number": number, "queued": False}
     ok, why = accepting(repo, forge=forge, now=now)
     if not ok:
@@ -1649,7 +1668,10 @@ def hand_off(
     forge.comment(
         number,
         handoff_comment(
-            session=session, host=host or socket.gethostname(), at=_iso(now or _now())
+            session=session,
+            host=host
+            or _host_mark(socket.gethostname(), session.get("session_id") or "-"),
+            at=_iso(now or _now()),
         ),
     )
     out.update(queued=True, title=pr.get("title", ""), label=LABEL)
@@ -2063,12 +2085,43 @@ def _failure_of(analysis, conflict) -> str:
             and not outcome.ok
         ):
             tests = list(outcome.failing_tests or outcome.failing_files or ())[:5]
-            line = without_folders(failure_line(outcome.stdout_tail or ""))
-            said = ", ".join(f"`{without_folders(t)}`" for t in tests) or (
+            line = _quotable(failure_line(outcome.stdout_tail or ""))
+            said = ", ".join(f"`{_quotable(t)}`" for t in tests) or (
                 f"`{line}`" if line else ""
             )
             return (f": {said}" if said else "") + _machine_note(outcome)
     return ""
+
+
+def _quotable(text: str) -> str:
+    """What a program or the forge said, fit for a comment that anyone may read.
+
+    >>> _quotable("FAILED tests/test_a.py - open /srv/ana/work/a.js")
+    'FAILED tests/test_a.py - open …/a.js'
+    """
+    from crowsnest.egress import drop_cut_words
+    from crowsnest.live import publishable_line, squeezed_note
+
+    # first the colours, which may stand in the middle of a word; and what is cut is
+    # judged before it goes
+    plain = _TERMINAL_CODE.sub("", str(text))
+    return squeezed_note(plain) or without_folders(
+        publishable_line(drop_cut_words(plain))
+    )
+
+
+_KEY_ENDS = re.compile(r"-{4,5} ?END [^-\n]{0,80}KEY[^-\n]{0,40}-{4,5}")
+_KEY_BODY = re.compile(r"\s*[A-Za-z0-9+/]{40,}\s*")
+
+
+def _without_key_end(tail: str) -> str:
+    """``tail`` without the end of a private key whose beginning it left out: told by a
+    line of its body right above, not by a line that only names such an end."""
+    end = _KEY_ENDS.search(tail)
+    if not end or re.search(r"-{4,5} ?BEGIN ", tail[: end.start()]):
+        return tail
+    above = tail[: end.start()].splitlines()[-3:]
+    return tail[end.end() :] if any(map(_KEY_BODY.fullmatch, above)) else tail
 
 
 #: What :func:`without_folders` looks at: the URLs, ``git@`` addresses, web routes and
@@ -2089,8 +2142,13 @@ _LOCAL_PATH = re.compile(
     r"|(?:(?<=[\s'\"`(\[]-[A-Za-z])|(?<=^-[A-Za-z])|(?<=-isystem))(?=/[^-]))"
     r"(?:…|~|[A-Za-z]:|\\)?/"
     r"|(?<![\w/.])(?:\.\./)+|(?<!\w)(?:[A-Za-z]:|\\)\\)"
-    r"[^\s/\\'\"`:(),]+(?:[/\\][^\s/\\'\"`:(),]+)+[/\\]?",
+    r"(?:(?<!:/)[/\\]{1,8})?[^\s/\\'\"`:(),]+(?:[/\\]{1,8}[^\s/\\'\"`:(),]+)+[/\\]?",
     re.MULTILINE,
+)
+#: A terminal's colour or cursor code, also written out, or left without its first byte.
+_TERMINAL_CODE = re.compile(
+    r"(?:\x1b|\\u001[bB]|\\x1[bB]|\\033|\\e)(?:\[[0-?]{0,40}[ -/]{0,4}[@-~]|[()][A-Z0-9])"
+    r"|\[\d{1,3}(?:[;:]\d{0,3}){0,6}m(?=[~/\\])"
 )
 
 
@@ -2105,9 +2163,11 @@ def without_folders(text: str, *, home: str | Path | None = None) -> str:
     'src/a.ts(3,1): see https://example.com/a/b and tests/x/y.py'
     """
     home = str(home if home is not None else Path.home())
-    text = str(text)
+    text = _TERMINAL_CODE.sub("", str(text))  # a colour code hides where a path begins
     if len(home) > 1:
         text = re.sub(re.escape(home) + r"(?=[/\\])", "…", text)
+        bare = r"(?<![\w.:/\\-])" + re.escape(home) + r"(?![\w-]|\.\w)"
+        text = re.sub(bare, "…", text)
 
     def cut(found: re.Match) -> str:
         if found["kept"]:
@@ -2129,12 +2189,16 @@ def failure_line(tail: str) -> str:
     >>> failure_line('ok\nError: boom\nnpm warn deprecated y')
     'Error: boom'
     """
+    from crowsnest.live import cut_short, withhold_lines
+
+    # judged while its lines are together: what gives a secret away may stand on another
+    tail = withhold_lines(_without_key_end(_TERMINAL_CODE.sub("", tail)))
     lines = [x.strip() for x in tail.splitlines() if x.strip()]
     for line in lines:
         if line.split()[0] in {"FAIL", "FAILED", "×", "✗"}:
-            return line[:200]
+            return cut_short(line, 200)
     rest = [x for x in lines if not x.lower().startswith(("npm warn", "npm notice"))]
-    return rest[-1][:200] if rest else ""
+    return cut_short(rest[-1], 200) if rest else ""
 
 
 # --------------------------------------------------------------------------- landing
@@ -2586,8 +2650,13 @@ def _tell_session(
         from crowsnest.registry import pid_alive
         from crowsnest.switchboard import tell
 
-        if handoff.get("host") and handoff["host"] != socket.gethostname():
-            return f"handed off on {handoff['host']}"
+        here = socket.gethostname()
+        # by its name, as an older crowsnest wrote it, or by its mark
+        if handoff.get("host") and handoff["host"] not in (
+            here,
+            _host_mark(here, handoff.get("session") or "-"),
+        ):
+            return "handed off on another machine"
         sessions = _local_sessions(home=None, config=None, is_alive=pid_alive)
         wanted = handoff.get("session")
         if exclude:
@@ -4094,7 +4163,7 @@ def _land(
             send_back(forge, by_id[odd], why, tell=tell, repo=repo)
         )
     refused = {
-        i: f"the forge refused to merge it: {without_folders(_forge_words(message))}"
+        i: f"the forge refused to merge it: {_quotable(_forge_words(message))}"
         for i, message in outcome["refused"].items()
     }
     # a merge the forge keeps not answering must not hold the queue behind it for good
@@ -4108,7 +4177,7 @@ def _land(
         count = (so_far if isinstance(so_far, int) else 0) + counted_now
         if count >= MERGE_TICKS and not _reads_merged(forge, change_id):
             words, status = _forge_said(message)
-            said = f"; it said: {without_folders(words)}" if status else ""
+            said = f"; it said: {_quotable(words)}" if status else ""
             refused[change_id] = (
                 f"the forge did not merge it in {count} ticks of the lander{said}. "
                 "Look at the pull request, then hand it off again."
