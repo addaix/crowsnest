@@ -532,6 +532,13 @@ Every row carries `model` and `model_source`: the model the session was started
 on and where that was read (`'flag'`, `'settings'` for the account’s default it
 inherited, `''` when unknown or on another machine; `crowsnest.spawn.session_model()`).
 
+Every row carries `add_dirs`: the folders the session was started with beside its
+`cwd` (`crowsnest.lineage.added_folders()`), `[]` for none, and `None` when
+nobody recorded it, as for a session `crowsnest spawn` did not start. What was added
+later, in the session or by a resume by hand, is not seen. A home that is a copy of
+another machine’s says it only when the copy brings that machine’s record along
+(`crowsnest.lineage.brought_path()`).
+
 Every row carries `said_at` and `said_at_basis`, which say when the thing the row
 quotes was said, taken from its source ([`crowsnest.said`](crowsnest.said.html.md#module-crowsnest.said)). That thing is the last
 words, the question the session waits on, or the call in flight. Both are empty when

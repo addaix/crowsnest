@@ -734,6 +734,12 @@ listing – and <code class="docutils literal notranslate"><span class="pre">act
 <p>Every row carries <code class="docutils literal notranslate"><span class="pre">model</span></code> and <code class="docutils literal notranslate"><span class="pre">model_source</span></code>: the model the session was started
 on and where that was read (<code class="docutils literal notranslate"><span class="pre">'flag'</span></code>, <code class="docutils literal notranslate"><span class="pre">'settings'</span></code> for the account’s default it
 inherited, <code class="docutils literal notranslate"><span class="pre">''</span></code> when unknown or on another machine; <code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.spawn.session_model()</span></code>).</p>
+<p>Every row carries <code class="docutils literal notranslate"><span class="pre">add_dirs</span></code>: the folders the session was started with beside its
+<code class="docutils literal notranslate"><span class="pre">cwd</span></code> (<code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.lineage.added_folders()</span></code>), <code class="docutils literal notranslate"><span class="pre">[]</span></code> for none, and <code class="docutils literal notranslate"><span class="pre">None</span></code> when
+nobody recorded it, as for a session <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">spawn</span></code> did not start. What was added
+later, in the session or by a resume by hand, is not seen. A home that is a copy of
+another machine’s says it only when the copy brings that machine’s record along
+(<code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.lineage.brought_path()</span></code>).</p>
 <p>Every row carries <code class="docutils literal notranslate"><span class="pre">said_at</span></code> and <code class="docutils literal notranslate"><span class="pre">said_at_basis</span></code>, which say when the thing the row
 quotes was said, taken from its source (<a class="reference internal" href="crowsnest.said.html#module-crowsnest.said" title="crowsnest.said"><code class="xref py py-mod docutils literal notranslate"><span class="pre">crowsnest.said</span></code></a>). That thing is the last
 words, the question the session waits on, or the call in flight. Both are empty when
@@ -1269,7 +1275,7 @@ page is there and cannot be read: a new one would take its place.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=567e9227"></script>
+      <script src="../_static/documentation_options.js?v=f206163e"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

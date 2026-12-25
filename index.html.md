@@ -300,6 +300,8 @@ path = "~/.cache/xa/remotes/server"   # a copy synced down with `xa sync`
 remote = true                         # its pids are not ours: alive while fresh
 ```
 
+With `--json` each row has `add_dirs`, the folders `crowsnest spawn` started the session with beside its `cwd`: `[]` for none, `null` when nobody recorded it. For a session of a copied home, copy that machine’s `~/.local/share/crowsnest/lineage.jsonl` to `crowsnest/lineage.jsonl` inside the copy; without it the row says `null`.
+
 Every report row links to the session on claude.ai when it runs with Remote Control, and otherwise shows the `crowsnest open` command that reaches it. The spawn tree’s list does the same for every session it names. Rows also link to the session’s repository, and to the issues and pull requests it mentioned. Then `crowsnest --all-homes` prints every home with a column saying which — which is also how a session spawned with `--profile` shows up, on the account it actually runs on — `crowsnest show name@home --all-homes` picks one when a name exists in two, and `crowsnest watch --all-homes` streams events from all of them, each tagged `name@home`.
 
 A home’s `link_scheme` (default `https`) is the scheme its session links are printed with by `crowsnest link`, `crowsnest --links`, `spawn` and `revive`, so a link opens in the browser signed in to that account; with `--json` the roster keeps the `https` link as `session_url` and adds the printed one as `session_link`, and `crowsnest link` has them as `url` and `link`. `crowsnest link NAME --md` and `crowsnest --links --md` print `[name](link)`, to paste as it is. Report pages keep `https` links. A `link_scheme` that is not a URL scheme is warned about and read as `https`.
