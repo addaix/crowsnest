@@ -3686,8 +3686,8 @@ def after_comment(*, tell: bool = False, json: bool = False) -> str:
     """Wake the sessions that wait for an answer on an issue somebody commented on (#628).
 
     Reads what each live session's ledger names where it asks something (`open questions`,
-    or a `state` that says it waits), and the comments made there since it was last looked
-    at, or since it ended its turn.
+    or a `state` that says it waits), and the comments and pull request reviews made there
+    since it was last looked at, or since it ended its turn.
     Alone it only lists them, and changes nothing. With `--tell`, each idle session is told
     once, in one message with links; a busy one is told by a later run. A comment wakes and
     never authorises: it does not show who wrote it, and the message says so. Claims,

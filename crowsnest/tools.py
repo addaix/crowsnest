@@ -4728,8 +4728,8 @@ def after_comment(
     """Which of this machine's sessions wait for an answer on an issue somebody commented on
     since (#628): :func:`crowsnest.aftercomment.tick`'s ``{"waiting", "due", "failed"}``.
 
-    Only ``tell_them`` tells the idle sessions, and remembers it. GitHub is asked once per
-    repository named. ``sessions`` lists every live session of the local homes by default;
+    Only ``tell_them`` tells the idle sessions, and remembers it. GitHub is asked twice per
+    repository named, for comments and for reviews. ``sessions`` lists every live session of the local homes by default;
     ``seams`` go to the tick.
     """
     from crowsnest import aftercomment, guard
