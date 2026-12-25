@@ -218,12 +218,41 @@ def snapshot(
             "rows": list(answers.get("rows") or ()),
             "sessions": {
                 key: [int(unread), int(asked)]
-                for key, (unread, asked) in list((answered_in or {}).items())[
-                    :MAX_SESSIONS
-                ]
+                for key, (unread, asked) in _at_most(
+                    answered_in or {},
+                    first={str(r.get("node") or "") for r in answers.get("rows") or ()},
+                    sessions=MAX_SESSIONS,
+                ).items()
             },
         },
     }
+
+
+def _at_most(
+    counts: Mapping[str, Sequence[int]],
+    *,
+    first: Collection[str] = (),
+    sessions: int = MAX_SESSIONS,
+) -> dict[str, Sequence[int]]:
+    """``counts`` of at most ``sessions`` sessions, those in ``first`` before any other, and
+    the sum of the rest under ``""``, so that nothing is left out of the total without a
+    word. A reader cannot tell one of the rest from a session it counts itself, so ``first``
+    has those with a row of their own.
+
+    >>> _at_most({"session:a": (1, 2), "session:b": (3, 4), "": (0, 5)}, sessions=2)
+    {'session:a': (1, 2), '': (3, 9)}
+    >>> _at_most({"session:a": (1, 2), "session:b": (3, 4)}, first=["session:b"], sessions=1)
+    {'': (4, 6)}
+    >>> _at_most({"session:a": (1, 2)})
+    {'session:a': (1, 2)}
+    """
+    if len(counts) <= sessions:
+        return dict(counts)
+    named = sorted((key for key in counts if key), key=lambda key: key not in first)
+    named = named[: max(0, sessions - 1)]
+    others = [counts[key] for key in counts.keys() - set(named)]
+    rest = (sum(c[0] for c in others), sum(c[1] for c in others))
+    return {**{key: counts[key] for key in named}, "": rest}
 
 
 def counted_in(
@@ -892,7 +921,8 @@ def merged_answers(
 ) -> dict:
     """This machine's answers (:func:`crowsnest.relations_page.inbox_answers`) and the
     other machines', as one list in the same order and under the same caps, each row
-    naming its ``machine``. The counts are of all of them.
+    naming its ``machine``. The counts are of all of them; ``elsewhere``, when there is
+    any, is how many of the unread ones are not in the list, by the machine that has them.
 
     ``found`` is what :func:`spoken_for` left, so no session is counted twice.
     ``machine_of`` names the machine of the rows of a synced copy, by session node id;
@@ -922,10 +952,13 @@ def merged_answers(
     ]
     unread, asked = int(mine.get("unread") or 0), int(mine.get("asked") or 0)
     seen = set()
-    for machine in found:
+    source: dict[int, int] = {}  # which of `found` a row is from
+    unread_in: dict[int, int] = {}
+    for nth, machine in enumerate(found):
         answers = machine.get("answers")
         if not answers:
             continue
+        before = unread
         unread += sum(count[0] for count in answers["sessions"].values())
         asked += sum(count[1] for count in answers["sessions"].values())
         held = _labels.of_items((r["id"] for r in answers["rows"]), store=store)
@@ -940,7 +973,9 @@ def merged_answers(
             if mark["at"]:
                 row["labels"], row["labelled"] = mark["ids"], mark["at"]
             unread += _counted(row) - was
+            source[id(row)] = nth
             rows.append(row)
+        unread_in[nth] = unread - before
     rows += [
         {**r, "machine": far.get(r.get("node")) or me, "read": True}
         for r in copied
@@ -955,4 +990,13 @@ def merged_answers(
     labelled = [r for r in rows if not _counted(r) or r.get("labels")]
     taken = {id(r) for r in first}
     labelled = [r for r in labelled if id(r) not in taken][: max(0, kept)]
-    return {"rows": [*first, *labelled], "unread": max(0, unread), "asked": asked}
+    for row in first:
+        if id(row) in source:
+            unread_in[source[id(row)]] -= 1
+    elsewhere = {found[n]["machine"]: left for n, left in unread_in.items() if left > 0}
+    return {
+        "rows": [*first, *labelled],
+        "unread": max(0, unread),
+        "asked": asked,
+        **({"elsewhere": elsewhere} if elsewhere else {}),
+    }
