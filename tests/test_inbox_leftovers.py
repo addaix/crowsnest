@@ -190,3 +190,55 @@ def test_the_short_ones_are_so_many(monkeypatch):
     made = {"v": 1, "made_at": AS_OF, "asks": [long, *[many] * 150]}
     said = json.dumps(inboxes.checked(made, machine="m"))
     assert said.count("Ship it?") == 2 * inboxes.MAX_ASKS
+
+
+def test_the_page_says_which_machine_has_the_answers_it_cannot_list(
+    monkeypatch, tmp_path
+):
+    """A machine sends its newest unread answers and the count of all: put away here, the
+    listed ones leave the others counted, and only that machine can show them."""
+    asked = [question(i, "2026-01-01T01:00:00Z", session_id="s1") for i in (1, 2)]
+    laptop = snap(questions=asked)
+    laptop["answers"]["sessions"]["session:s1"] = [32, 40]
+    tower = snap(
+        "tower", questions=[question(3, "2026-01-01T02:00:00Z", session_id="s2")]
+    )
+    got = answers_of(monkeypatch, tmp_path, [laptop, tower])
+    assert got["unread"] == 33 and got["elsewhere"] == {"laptop": 30}
+    assert "elsewhere" not in answers_of(monkeypatch, tmp_path, [tower])
+
+
+def test_no_more_rows_than_the_page_takes_leaves_the_rest_on_their_machine():
+    def theirs(name, n):
+        rows = [{"id": f"{name}{i}", "rev": "", "node": f"session:{name}", "asked": AS_OF,
+                 "answered": AS_OF} for i in range(n)]  # fmt: skip
+        return {"machine": name, "answers": {"rows": rows, "sessions": {f"session:{name}": [n, n]}}}  # fmt: skip
+
+    mine = {"rows": [], "unread": 0, "asked": 0}
+    got = inboxes.merged_answers(
+        mine, [theirs("a", 3), theirs("b", 2)], store={}, shown=4
+    )
+    assert len(got["rows"]) == 4 and got["elsewhere"] == {"b": 1}
+
+
+def test_the_sessions_past_the_most_a_file_names_are_still_counted(monkeypatch):
+    many = {f"session:s{i}": (1, 2) for i in range(inboxes.MAX_SESSIONS + 7)}
+    made = inboxes.snapshot([], machine="m", made_at=AS_OF, answers={"rows": []}, answered_in=many)  # fmt: skip
+    found = inboxes.checked(json.loads(json.dumps(made)), machine="m")
+    counts = found["answers"]["sessions"].values()
+    assert len(counts) == inboxes.MAX_SESSIONS
+    assert sum(c[0] for c in counts) == len(many)
+    assert sum(c[1] for c in counts) == 2 * len(many)
+
+
+def test_past_the_most_sessions_a_listed_answer_is_not_counted_twice(monkeypatch):
+    """Its session is named before the others, so the reader knows it by its own count."""
+    monkeypatch.setattr(inboxes, "MAX_SESSIONS", 3)
+    many = {f"session:s{i}": (1, 1) for i in range(6)}
+    row = {"id": f"q:{5:016x}", "rev": "r", "q": "q", "node": "session:s5"}
+    rows = [{**row, "asked": AS_OF, "answered": AS_OF}]
+    made = inboxes.snapshot([], machine="m", made_at=AS_OF, answers={"rows": rows}, answered_in=many)  # fmt: skip
+    found = inboxes.checked(json.loads(json.dumps(made)), machine="m")
+    mine = {"rows": [], "unread": 0, "asked": 0}
+    got = inboxes.merged_answers(mine, [found], store={})
+    assert (got["unread"], got["elsewhere"]) == (6, {"m": 5})

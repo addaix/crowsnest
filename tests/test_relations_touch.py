@@ -417,6 +417,28 @@ def test_the_inbox_opens_on_what_waits_and_starts_high_on_a_phone(inbox):
     assert page.errors == []
 
 
+def test_an_empty_list_with_answers_left_elsewhere_does_not_say_there_are_none(
+    browser, tmp_path
+):
+    doc = R.relations(_rows(), as_of="2026-01-01T12:00:00+00:00")
+    left = {"rows": [], "unread": 31, "asked": 40, "elsewhere": {"laptop": 30}}
+    target = tmp_path / "relations.html"
+    context = browser.new_context(viewport=PHONE)
+    page = context.new_page()
+
+    def shown(answers):
+        html = render_relations_page(doc, entry="inbox", answers=answers)
+        target.write_text(html, encoding="utf-8")
+        page.goto(target.as_uri())
+        return page.locator("#answers").inner_text()
+
+    said = shown(left)
+    assert "31 unread answers are not on this page: 30 on laptop." in said
+    assert "No unread answers" not in said
+    assert "No unread answers" in shown({"rows": [], "unread": 0, "asked": 40})
+    context.close()
+
+
 def test_each_chip_lists_what_it_counts(inbox):
     page = inbox
     entries = page.evaluate("history.length")

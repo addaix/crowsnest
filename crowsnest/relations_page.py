@@ -527,6 +527,10 @@ def render_relations_page(
             "unread": max(int(answers.get("unread") or 0), waiting),
             "asked": int(answers.get("asked") or 0),
         }
+        if elsewhere := answers.get("elsewhere"):
+            config["answers"]["elsewhere"] = {
+                _text(name, limit=80): int(left) for name, left in elsewhere.items()
+            }
     if is_page_address(questions_href):
         config["questions_href"] = str(questions_href).strip()
     config["labels"] = {

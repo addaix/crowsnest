@@ -1479,7 +1479,7 @@
   }
   function answersLane(list, cap, grouped, pick) {
     var unread = unreadCount(), box = el('section', { class: 'reg lane', id: 'answers' }, [list.length ? pick.head(head('Answers', unread, 'unread')) : head('Answers', unread, 'unread')]);
-    if (!list.length) box.appendChild(el('p', { class: 'calm', text: 'No unread answers.' }));
+    if (!list.length && unread <= 0) box.appendChild(el('p', { class: 'calm', text: 'No unread answers.' }));
     var last = -1;
     list.slice(0, cap).forEach(function (a) {
       var day = dayOf(a.answered || a.asked);
@@ -1493,7 +1493,8 @@
     /* the page carries the newest ones; the count is of all of them, and it says where the others are */
     var older = unread - list.filter(function (a) { return !a.read; }).length, oldest = list.length ? list[list.length - 1] : null, here = list.length - cap;
     if (here > 0) box.appendChild(more(here + ' more ' + (here === 1 ? 'answer' : 'answers') + (older > 0 ? ' on this page' : ''), 'answers'));
-    if (older > 0) box.appendChild(el('p', { class: 'reg-note', text: older + ' older unread ' + (older === 1 ? 'answer is' : 'answers are') + ' not on this page' + (oldest ? ' (from before ' + clock(oldest.answered || oldest.asked) + ')' : '') + '.' }));
+    var on = ANSWERS.elsewhere || {}, where = Object.keys(on).map(function (name) { return on[name] + ' on ' + name; }).join(', ');
+    if (older > 0) box.appendChild(el('p', { class: 'reg-note', text: older + (oldest ? ' older' : '') + ' unread ' + (older === 1 ? 'answer is' : 'answers are') + ' not on this page' + (oldest ? ' (from before ' + clock(oldest.answered || oldest.asked) + ')' : '') + (where ? ': ' + where : '') + '.' }));
     if (here <= 0 && CFG.questions_href) {
       var all = el('a', { class: 'to-all', href: CFG.questions_href, target: '_top', text: 'Everything you asked' + (ANSWERS.asked ? ' (' + ANSWERS.asked + ')' : '') });
       all.insertAdjacentHTML('beforeend', CHEVRON);
