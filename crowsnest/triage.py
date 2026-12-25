@@ -89,7 +89,7 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, time, timedelta, timezone
-from functools import partial
+from functools import lru_cache, partial
 from typing import NamedTuple
 
 from crowsnest.said import (
@@ -642,12 +642,16 @@ _GOES_ON = re.compile(
     rf"|(?:#\d+|\bci|\blane[ \t]+[\w-]+|\bprs?)[ \t]+(?:(?:is|are)[ \t]+)?{_AT_WORK}{_NOT_OVER}"
 )
 
+#: Where a pattern below names the person whose attention is asked: :func:`_words_for`
+#: puts their name in.
+_WHO = "<owner>"
+
 #: Evidence after a status token that takes the status back. A wrong ``safe_to_close``
 #: is the expensive error (the reaper acts on it), so this list is wide and errs towards
 #: ``unclassified``: a negation; a wait; something open, running or still to come; a
 #: remainder or a part ("phase 1 of 3", "mostly", "only"); a failure; work left for a
 #: person. Each was found in a real ledger or by the adversarial review of this rule.
-_UNSAID = re.compile(
+_UNSAID = (
     r"(?i)\b(?:not|never|cannot|can't|isn't|aren't|wasn't|won't|don't|doesn't|haven't"
     r"|hasn't|didn't|pending|blocked|blocking|waiting|awaiting|until|still|once|being"
     r"|un(?:merged|landed|committed|pushed|reviewed|tested|finished|resolved)|draft|dirty"
@@ -656,7 +660,7 @@ _UNSAID = re.compile(
     r"|partly|mostly|(?<!\bread-)(?<!\bappend-)only"
     r"|only(?=[ \t]+(?:half|part|side|piece|lane|step|phase|version|mode)\b)|phase \d+|\d+ of \d+|\d+/\d+|next|needs?|needed|for now|later"
     r"|tbd|follow-?up|fail(?:s|ed|ing|ures?)?|red|abandon(?:ed)?|revert(?:ed)?|gave up"
-    r"|manual|sign-?here|the (?:user|owner)|for (?:you|thor)"
+    r"|manual|sign-?here|the (?:user|owner)|for (?:you|<owner>)"
     # work still in a hand: "I'm fixing it now", "#13 is mine", "held", "blocks the merge" (#356)
     r"|fixing|i'm|i'll|mine|held|blocks|tomorrow"
     # an exception after an all-clear, and a wait the all-clear used to hide (#656's
@@ -699,13 +703,13 @@ _UNSAID = re.compile(
 #: "merged; Thor to rotate the key", "report published, pick an option". A question the
 #: evidence answers at once ("regressions? none.") asks nothing, and neither does one that
 #: is over ("the owner's question answered", "one question settled").
-_ASKS_A_PERSON = re.compile(
+_ASKS_A_PERSON = (
     r"(?i)[^.;!?\n]{0,60}\?!?(?=[\s)*_\"'\u201d\u2019]|$)"
     r"(?![\s)*_\"'\u201d\u2019]*(?:(?:none|no|nope|nothing|yes)[ \t]*(?:[.,;:)!\n\u2014\u2013]|$)|no new\b))"
-    r"|(?<![\"'\u201c\u2018])\bplease\b|\bshall[ \t]+I\b|\bover to you\b|(?<!\bto )\bthor[ \t]*:"
+    r"|(?<![\"'\u201c\u2018])\bplease\b|\bshall[ \t]+I\b|\bover to you\b|(?<!\bto )\b<owner>[ \t]*:"
     r"|\b(?:one|two|three|a|an|my|\d+)[ \t]+(?:(?:open|last|more)[ \t]+)?(?:questions?|decisions?|asks?)"
     r"(?=[ \t]*(?::(?![ \t]*(?:answered|settled|kept|none|done|resolved|closed)\b)|for\b|to\b|below\b|outstanding\b|$))"
-    r"|\b(?:questions?|decisions?|asks?)[ \t]+(?:for|to)[ \t]+(?:thor|you)\b"
+    r"|\b(?:questions?|decisions?|asks?)[ \t]+(?:for|to)[ \t]+(?:<owner>|you)\b"
     r"|(?<!\bper )(?<!\bwith )(?<!\bas )(?<!\bafter )(?<!implemented )(?<!addressed )"
     r"(?<!followed )(?<!applied )(?<!\bon )(?<!\bgot )(?<!\bhad )(?<!recorded )"
     r"\byour[ \t]+(?:turn|yes|call|ok(?:ay)?|approval|decision|review|word|go-?ahead|answer|choice)\b"
@@ -714,7 +718,7 @@ _ASKS_A_PERSON = re.compile(
     r"|\b(?:can|could|would|will)[ \t]+you\b|\bwhich[ \t]+(?:one[ \t]+)?(?:do|would|should)[ \t]+(?:you|I|we)\b"
     r"|(?<![\w-])(?:send|give|get)[ \t]+me\b"
     r"|\b(?:ready|up|out|waits?)[ \t]+for[ \t]+(?:(?:your|a|the)[ \t]+)?(?:review|approval)\b"
-    r"|\b(?:thor|you)[ \t]+(?:to|has[ \t]+to|have[ \t]+to|should|can)[ \t]+"
+    r"|\b(?:<owner>|you)[ \t]+(?:to|has[ \t]+to|have[ \t]+to|should|can)[ \t]+"
     # "you can now pass --foo", "as you can see": what the change lets anyone do
     r"(?!date\b|(?:(?:now|also|still)[ \t]+)?(?:see|pass|use|set|run|call|read|find|view|try"
     r"|install|open|archive|close[ \t]+(?:this|the|it|me)\b(?![ \t]+(?:pr|issue)))\b)[a-z]+"
@@ -862,10 +866,10 @@ _ANSWERED_ALONE = re.compile(
 #: you": a "no" that says nothing is owed a person answers the person (#656), when the
 #: clause ends there. Only owing words: "no reply from the owner", "no PR merged waiting
 #: on the owner" and "no merge for the owner to approve" are waits, and read as ones.
-_ANSWERED_FOR = re.compile(
+_ANSWERED_FOR = (
     rf"(?im){_NEGATOR}(?:[ \t]+{_NOTHING_LIST})?[ \t]+"
     r"(?:(?:owed|due|needed|required|left)[ \t]+(?:to|for|from|of)|for)[ \t]+"
-    rf"(?:the[ \t]+(?:user|owner)|you|thor)(?!['’]s){_CLAUSE_ENDS}"
+    rf"(?:the[ \t]+(?:user|owner)|you|<owner>)(?!['’]s){_CLAUSE_ENDS}"
 )
 
 #: "No" in front of a *list* answers every item in it: "no branch, worktree or open PR of
@@ -886,11 +890,11 @@ _ANSWERED_LIST = re.compile(
 #: "made public after a privacy review". Never "done after the review" (what is done may be
 #: all but that), "pushed after the review" (an open PR is pushed to), nor "merged after CI
 #: passes".
-_DONE_AFTER = re.compile(
+_DONE_AFTER = (
     r"(?im)(?<![\w-])(?:merged|landed|released|published|deployed|shipped"
     r"|made[ \t]+public)[ \t]+(?P<after>after)[ \t]+"
-    r"(?:(?:(?!(?:your|you|owner|user|thor|is|are|be|gets?|no|not|next|if|when)\b"
-    r"|(?:owner|user|thor)['\u2019])[\w#/'\u2019-]+[ \t]+){1,4}?"
+    r"(?:(?:(?!(?:your|you|owner|user|<owner>|is|are|be|gets?|no|not|next|if|when)\b"
+    r"|(?:owner|user|<owner>)['\u2019])[\w#/'\u2019-]+[ \t]+){1,4}?"
     r"(?:passed|landed|merged|finished|succeeded|(?:went|turned)[ \t]+green)"
     r"|(?:a|an|the|its|their)[ \t]+"
     r"(?:(?:privacy|security|code|independent|adversarial|second|third|last)[ \t]+)?"
@@ -914,7 +918,34 @@ _PLANNED = re.compile(
 )
 
 
-def _without_past_afters(said: str) -> str:
+class _Words(NamedTuple):
+    """The patterns of a state's evidence that name a person, for one person."""
+
+    unsaid: re.Pattern
+    asks_a_person: re.Pattern
+    answered_for: re.Pattern
+    done_after: re.Pattern
+
+
+@lru_cache(maxsize=16)
+def _words_for(owner: str) -> _Words:
+    """:data:`_UNSAID` and the other three with ``owner``'s name in them.
+
+    >>> bool(_words_for('alice').unsaid.search('merged, a look for Alice'))
+    True
+    >>> bool(_words_for('alice').unsaid.search('merged, a look for Bob'))
+    False
+    """
+    who = re.escape(owner)
+    return _Words(
+        *(
+            re.compile(pattern.replace(_WHO, who))
+            for pattern in (_UNSAID, _ASKS_A_PERSON, _ANSWERED_FOR, _DONE_AFTER)
+        )
+    )
+
+
+def _without_past_afters(said: str, *, owner: str = "") -> str:
     """``said`` with each "after" that is over (:data:`_DONE_AFTER`) taken out, unless
     something in it is planned; the words around it are read like any others.
 
@@ -925,7 +956,8 @@ def _without_past_afters(said: str) -> str:
     """
     if _PLANNED.search(said):
         return said
-    return _DONE_AFTER.sub(lambda hit: hit.group(0).replace(hit["after"], "", 1), said)
+    done_after = _words_for(owner or DFLT_OWNER).done_after
+    return done_after.sub(lambda hit: hit.group(0).replace(hit["after"], "", 1), said)
 
 
 def _paragraph(text: str) -> str:
@@ -940,7 +972,7 @@ def _paragraph(text: str) -> str:
     return re.split(r"(?:\A|\n)[ \t]*\n", text or "", maxsplit=1)[0]
 
 
-def _stated_status(text: str, *, asks: bool = True) -> re.Match | None:
+def _stated_status(text: str, *, asks: bool = True, owner: str = "") -> re.Match | None:
     """The status token the ``state`` field opens with, unless its evidence takes it back.
 
     >>> _stated_status('done — PR #19 merged, CI green').group('token')
@@ -1001,11 +1033,13 @@ def _stated_status(text: str, *, asks: bool = True) -> re.Match | None:
     >>> bool(_stated_status('done — failures tracked in #12'))
     True
     """
-    found, obstacle = _state_and_obstacle(text, asks=asks)
+    found, obstacle = _state_and_obstacle(text, asks=asks, owner=owner)
     return None if obstacle else found
 
 
-def _state_and_obstacle(text: str, *, asks: bool = True) -> tuple[re.Match | None, str]:
+def _state_and_obstacle(
+    text: str, *, asks: bool = True, owner: str = ""
+) -> tuple[re.Match | None, str]:
     """``(token match, obstacle)``: the status token the field opens with, and the first
     word or phrase of its evidence that takes it back (``''`` when none does).
 
@@ -1025,7 +1059,7 @@ def _state_and_obstacle(text: str, *, asks: bool = True) -> tuple[re.Match | Non
     found = _STATE_TOKEN.match(text or "")
     if not found:
         return None, ""
-    return found, _obstacle(_paragraph(text[found.end() :]), asks=asks)
+    return found, _obstacle(_paragraph(text[found.end() :]), asks=asks, owner=owner)
 
 
 #: The longest evidence that is read. The rules cost the square of a list's length, and
@@ -1033,9 +1067,11 @@ def _state_and_obstacle(text: str, *, asks: bool = True) -> tuple[re.Match | Non
 _MOST_EVIDENCE = 8_000
 
 
-def _obstacle(said: str, *, asks: bool = True) -> str:
+def _obstacle(said: str, *, asks: bool = True, owner: str = "") -> str:
     """The first word or phrase of ``said``, a state's evidence, that takes back what the
     state says (``''`` when none does). ``asks=False``: an ask of a person is none.
+    ``owner`` is that person's name (default :data:`DFLT_OWNER`) as ledgers write it, one
+    that opens and ends with a letter or digit: "J.R." is not seen, "J.R" is.
 
     >>> _obstacle('PR #12 merged; #13 still open'), _obstacle('merged, no open PRs')
     ('still', '')
@@ -1047,18 +1083,19 @@ def _obstacle(said: str, *, asks: bool = True) -> str:
     """
     if len(said) > _MOST_EVIDENCE:
         return "too long to check"
-    evidence = _without_past_afters(said)
-    for answered in (_ANSWERED_LIST, _ANSWERED_ALONE, _ANSWERED_FOR, _ANSWERED):
+    words = _words_for(owner or DFLT_OWNER)
+    evidence = _without_past_afters(said, owner=owner)
+    for answered in (_ANSWERED_LIST, _ANSWERED_ALONE, words.answered_for, _ANSWERED):
         evidence = answered.sub(" ", evidence)
     evidence = _CONFLICT_GONE.sub(" ", _HANDED_OFF.sub(" ", evidence))
     hedged = (hit for hit in _ALL_CLEAR.finditer(said) if _is_hedged(said, hit))
     hit = (
         next(hedged, None)
-        or _UNSAID.search(evidence)
+        or words.unsaid.search(evidence)
         or _ONLY_PARTLY.search(evidence)
         or _SET_ASIDE.search(_STASH_GONE.sub(" ", said))
         or _BARE_NO.search(said)
-        or (asks and _asks_a_person(said))
+        or (asks and _asks_a_person(said, words))
     )
     if hit:
         return hit.group(0).strip()
@@ -1066,12 +1103,12 @@ def _obstacle(said: str, *, asks: bool = True) -> str:
     return going.group(0).strip(" \t;.-*") if going else ""
 
 
-def _asks_a_person(said: str) -> re.Match | None:
+def _asks_a_person(said: str, words: _Words) -> re.Match | None:
     orders = map(_AN_ORDER.match, _SENTENCE_END.split(said))
-    return _ASKS_A_PERSON.search(said) or next(filter(None, orders), None)
+    return words.asks_a_person.search(said) or next(filter(None, orders), None)
 
 
-def _borne_out(state: str, *, asks: bool = True) -> re.Match | None:
+def _borne_out(state: str, *, asks: bool = True, owner: str = "") -> re.Match | None:
     """The all-clear a ``state`` written as a sentence holds, unless the rest of the field
     takes it back: it needs the evidence a status word needs.
 
@@ -1084,7 +1121,7 @@ def _borne_out(state: str, *, asks: bool = True) -> re.Match | None:
     if not found:
         return None
     rest = f"{state[: found.start()]}; {state[found.end() :]}"
-    return None if _obstacle(rest, asks=asks) else found
+    return None if _obstacle(rest, asks=asks, owner=owner) else found
 
 
 #: Words that make a request a *decision* rather than an errand -- a choice between named
@@ -2057,7 +2094,7 @@ def _from_ledger(ledger: Mapping, fields: Mapping, owner: str) -> Verdict | None
     # attention revision (a changed reason would resurface the item). A status token's
     # reason is the whole field: the evidence is the point.
     claimed = _is_a_real_all_clear(state)
-    stated = _borne_out(state) or _stated_status(state)
+    stated = _borne_out(state, owner=owner) or _stated_status(state, owner=owner)
 
     def closed_by_state() -> Verdict:
         said_at, basis = _state_written(ledger)
@@ -2098,7 +2135,11 @@ def _from_ledger(ledger: Mapping, fields: Mapping, owner: str) -> Verdict | None
     # user", "manual" and the like).
     # A state that says done and asks beside it withdraws none, but puts them after the
     # latest section's.
-    done = stated or _borne_out(state, asks=False) or _stated_status(state, asks=False)
+    done = (
+        stated
+        or _borne_out(state, asks=False, owner=owner)
+        or _stated_status(state, asks=False, owner=owner)
+    )
     if requests and raw_asked and not asked and not filed and done:
         newest = _latest_with_content(free)
         older = [] if stated else [r for r in requests if r.at < newest]
@@ -2116,7 +2157,7 @@ def _from_ledger(ledger: Mapping, fields: Mapping, owner: str) -> Verdict | None
 
     if stated:
         return closed_by_state()
-    if _ALL_CLEAR.search(state) or _obstacle(state):
+    if _ALL_CLEAR.search(state) or _obstacle(state, owner=owner):
         # The state takes its own all-clear back, or says that something is unfinished: a
         # section below does not say the opposite, with another date (the file's last
         # write) than the state's.
@@ -2127,9 +2168,9 @@ def _from_ledger(ledger: Mapping, fields: Mapping, owner: str) -> Verdict | None
         # notes. Read it there only from the latest section (what is true now, as for
         # prose), only when the field itself is empty, and only by the token rule.
         lines = list(_STATE_LINE.finditer(latest))
-        if lines and _obstacle(_paragraph(lines[-1].group(1))):
+        if lines and _obstacle(_paragraph(lines[-1].group(1)), owner=owner):
             return None
-        token = lines and _stated_status(lines[-1].group(1))
+        token = lines and _stated_status(lines[-1].group(1), owner=owner)
         if token:
             at = len(free) - len(latest) + lines[-1].start()
             said_at, basis = _said_in(ledger, free, at)
