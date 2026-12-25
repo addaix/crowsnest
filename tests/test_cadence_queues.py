@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-
-import pytest
 
 import pytest
 
@@ -316,6 +315,76 @@ def test_a_queue_is_stopped_by_what_its_repository_says(tmp_path, where, stopped
         locate=lambda repo: {"where": where}, local_repos=lambda: ["o/quiet"]
     )
     assert doc["stopped"] is stopped and doc["located"] == {"where": where}
+
+
+@pytest.mark.parametrize(
+    "where, told",
+    [
+        ("absent", True),
+        ("here", False),  # its heartbeat is fresh, whatever this box's file says
+        ("elsewhere", False),
+        ("off", False),
+        ("unknown", False),
+    ],
+)
+def test_triage_tells_a_lander_that_no_box_ticks(tmp_path, monkeypatch, where, told):
+    """#655: on, and nothing ticks it: the changes handed to it wait on a person."""
+    from crowsnest import __main__ as cli
+    from crowsnest import lander
+
+    monkeypatch.setattr("crowsnest.config.lander_repos", lambda **_: ["o/quiet"])
+    monkeypatch.setattr(lander, "located", lambda repo, **_: {"where": where})
+    shown = cli.triage(home=str(tmp_path / "none"))
+    assert ("LANDERS THAT STOPPED (1)" in shown) is told
+    assert ("lander-o-quiet: STOPPED" in shown) is told
+    found = json.loads(cli.triage(home=str(tmp_path / "none"), json=True))
+    assert [d["repo"] for d in found["landers"]["stopped"]] == ["o/quiet"] * told
+    assert found["landers"]["unread"] == []
+
+
+def test_triage_does_not_say_stopped_of_a_lander_it_could_not_ask_about(
+    tmp_path, monkeypatch
+):
+    """It may have moved, or be off on purpose: only its repository knows."""
+    from crowsnest import __main__ as cli
+    from crowsnest import lander
+
+    def located(repo, **_):
+        if repo == "o/broken":
+            raise RuntimeError("gh: HTTP 502")
+        return {"where": "here"}
+
+    repos = ["o/broken", "o/fine"]
+    monkeypatch.setattr("crowsnest.config.lander_repos", lambda **_: repos)
+    monkeypatch.setattr(lander, "located", located)
+    shown = cli.triage(home=str(tmp_path / "none"))
+    assert "STOPPED" not in shown and "LANDERS NOT CHECKED (1)" in shown
+    assert "lander-o-broken: " in shown and "HTTP 502" in shown
+    found = json.loads(cli.triage(home=str(tmp_path / "none"), json=True))["landers"]
+    assert found["stopped"] == []
+    assert [d["repo"] for d in found["unread"]] == ["o/broken"]
+
+
+def test_what_goes_wrong_with_the_landers_costs_nothing_else_of_triage(
+    tmp_path, monkeypatch
+):
+    from crowsnest import __main__ as cli
+    from crowsnest import tools
+
+    def queue(**_):
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(tools, "queue", queue)
+    shown = cli.triage(home=str(tmp_path / "none"))
+    assert "safe to close" in shown
+    assert "LANDERS NOT CHECKED: can't start new thread" in shown
+
+
+def test_a_triage_not_asked_about_landers_asks_no_repository(tmp_path, monkeypatch):
+    from crowsnest import tools
+
+    monkeypatch.setattr(tools, "queue", lambda **_: pytest.fail("asked"))
+    assert "landers" not in tools.triage(home=tmp_path / "none")
 
 
 def test_queue_lists_a_lander_of_this_box_that_never_wrote_a_status(tmp_path):

@@ -756,6 +756,22 @@ def day(
     return _written(text, out)
 
 
+def _landers_lines(landers: Mapping) -> list[str]:
+    """What ``triage`` says of :func:`crowsnest.tools.stopped_landers`, if anything."""
+    from crowsnest.queues import line
+
+    out = []
+    if stopped := landers.get("stopped"):
+        out.append(f"\nLANDERS THAT STOPPED ({len(stopped)}): what they hold waits")
+        out += [f"  {line(doc)}" for doc in stopped]
+    if unread := landers.get("unread"):
+        out.append(f"\nLANDERS NOT CHECKED ({len(unread)}): they may run elsewhere")
+        out += [f"  {doc.get('name')}: {doc.get('located_error')}" for doc in unread]
+    if landers.get("error"):
+        out.append(f"\nLANDERS NOT CHECKED: {landers['error']}")
+    return out
+
+
 def triage(
     *,
     home: str | None = None,
@@ -782,6 +798,9 @@ def triage(
     per day: the guard's history keeps the group counts each tick (`guard tick` with
     `[guard] resources = true`), so sessions that stop saying where they stand show as
     a rising share rather than as verdicts quietly losing their value (#599).
+
+    A merge lander that is switched on while nothing ticks it is said last: the changes
+    handed to it wait, and no session says so (#655).
     """
     import json as _json
 
@@ -792,7 +811,7 @@ def triage(
                 "only --json"
             )
         return _triage_history(history, json=json)
-    found = tools.triage(home=home, all_homes=all_homes)
+    found = tools.triage(home=home, all_homes=all_homes, landers=tools.stopped_landers)
     if json:
         return _json.dumps(found, indent=2)
     out = []
@@ -831,6 +850,7 @@ def triage(
         + f", {counts['safe_to_close']} safe to close, {counts['working']} working, "
         f"{counts['unclassified']} unclassified"
     )
+    out += _landers_lines(found.get("landers") or {})
     return "\n".join(out).lstrip("\n")
 
 
