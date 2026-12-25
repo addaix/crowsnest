@@ -459,6 +459,100 @@ def test_a_commit_where_a_move_cannot_be_read_needs_its_folders_name(
     assert "feat-computed" in told.why()
 
 
+#: Commands that commit in the session's own checkout, in the seconds in which another
+#: session commits in the worktree ``{wt}``, whose folder is called ``fix``.
+ELSEWHERE = {
+    "a part of a word": 'cd "$W/mine" && pytest test_fix_it.py && git commit -qam x',
+    "a word of the message": 'cd "$W/mine" && git commit -qam "a fix for all"',
+    "a word it writes down": (
+        "cat > n.md <<'E'\nthe fix is in\nE\ncd \"$W/mine\" && git commit -qam x"
+    ),
+    "a word of the message, moved by its own variable": (
+        'D={repo}\ncd "$D" && git commit -qam "a fix for all"'
+    ),
+    "a move there for a look": ("cd {wt} && git log -3; cd {repo} && git commit -qam x"),
+    "a search there": "rg -n token {wt}; cd {repo} && git commit -qam x",
+    "a look there": "git -C {wt} log -3\nls {wt}/src\ncd {repo} && git commit -qam x",
+}
+
+
+@pytest.mark.parametrize("command", ELSEWHERE.values(), ids=ELSEWHERE)
+@pytest.mark.parametrize("branch", ["theirs", "main"])
+def test_a_folder_it_only_read_or_whose_name_is_a_word_got_no_commit(
+    repo,
+    told,
+    tmp_path,
+    command,
+    branch,  # noqa: F811
+):
+    wt = tmp_path / "wts" / "fix"
+    if branch == "main":  # its own repository, with a commit on its default branch
+        wt = _checkout(tmp_path, "fix")
+    else:
+        _git("worktree", "add", "-q", "-b", branch, str(wt), cwd=repo)
+    _commit(wt, "two\n")
+    told.sh(command.format(wt=wt, repo=repo))
+    assert told.why() is None
+
+
+#: Commands that may have made the commit in ``{wt}``.
+THERE = {
+    "a move that names it": 'cd "$W/fix" && git commit -qam x',
+    "quoted apart": 'cd "$W"/"fix" && git commit -qam x',
+    "a name found": 'cd "$(git worktree list | grep fix | cut -d" " -f1)" && git commit -qam x',
+    "a name kept": "N=$(ls $W | grep fix)\ncd $W/$N && git commit -qam x",
+    "a list kept": 'L="mine fix"\nfor n in $L; do (cd $W/$n && git commit -qam x); done',
+    "a shell of its own": "bash -c 'cd \"$W/fix\" && git commit -qam x'",
+    "looked at, then moved to": "ls {wt} && cd $_ && git commit -qam x",
+    "a work tree of git's": "git --git-dir={wt}/.git --work-tree={wt} commit -qam x",
+    "a script of its own run there": (
+        "cd {wt} && ./save.sh\ncd {repo} && git commit --allow-empty -qm x"
+    ),
+    "found, then handed on": ("ls -d {wt} | xargs -I% git -C % commit -qam x"),
+    "found, then handed to a shell": (
+        "ls -d {wt} | xargs -I% sh -c 'cd % && git commit -qam x'"
+    ),
+    "found, then looped over": (
+        "ls -d {wt} | while read d; do (cd $d && git commit -qam x); done"
+    ),
+    "searched, then looped over": (
+        "for d in $(ls -d {wt}); do git -C $d commit -qam x; done"
+    ),
+    "a list read": (
+        "while read n; do (cd $W/$n && git commit -qam x); done <<E\nmine\nfix\nE"
+    ),
+    "a list read of several words": (
+        'read -r a b <<< "mine fix"\ncd $W/$b && git commit -qam x'
+    ),
+    "a list handed on": (
+        "echo 'mine fix' | tr ' ' '\\n' | while read n; do cd $W/$n; git commit -qam x; done"
+    ),
+    "a list written down first": (
+        "cat > l <<E\nmine\nfix\nE\nwhile read n; do (cd $W/$n && git commit -qam x); done < l"
+    ),
+    "a list of rows written down first": (
+        "cat > l <<E\nfix one\nE\nwhile read n s; do (cd $W/$n && git commit -qm $s); done < l"
+    ),
+    "an array": 'A=(mine fix)\ncd "$W/${{A[1]}}" && git commit -qam x',
+    "words set": 'set -- "mine fix"\nfor n in $1; do (cd $W/$n && git commit -qam x); done',
+    "a script it writes and runs": (
+        "cat > r.sh <<'E'\nfor n in mine fix; do\ncd $W/$n && git commit -qam x\n"
+        "done\nE\nbash r.sh"
+    ),
+    "a folder with a point after it": 'cd "$W/fix/." && git commit -qam x',
+    "a script given it": "./commit-all.sh {wt} && git commit --allow-empty -qm x",
+}
+
+
+@pytest.mark.parametrize("command", THERE.values(), ids=THERE)
+def test_a_folder_named_whole_may_have_got_the_commit(repo, told, tmp_path, command):  # noqa: F811
+    wt = tmp_path / "wts" / "fix"
+    _git("worktree", "add", "-q", "-b", "work", str(wt), cwd=repo)
+    _commit(wt, "two\n")
+    told.sh(command.format(wt=wt, repo=repo))
+    assert "is not landed" in told.why() or "are not landed" in told.why()
+
+
 def test_a_branch_committed_on_long_before_its_command_keeps_nothing(
     repo,  # noqa: F811
     told,  # noqa: F811

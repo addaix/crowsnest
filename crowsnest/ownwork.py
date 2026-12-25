@@ -675,6 +675,34 @@ _CD_PART = re.compile(r"\s*cd\s+([^\s;&|()]+)\s*$")
 #: The folder a line moves to or points git at: ``cd <dir>``, ``pushd <dir>``, ``-C <dir>``.
 _MOVES_TO = re.compile(r"(?:(?<![\w-])(?:cd|pushd)|\s-C)\s+([^\s;&|()]+)")
 
+#: A quoted text, and what in one may still name a folder to run in.
+_A_QUOTED = re.compile(r"\"[^\"\n]*\"|'[^'\n]*'")
+_MAY_NAME_A_FOLDER = re.compile(r"\$\(|`|(?<![\w-])(?:cd|pushd)\s|\s-C\s|/")
+
+
+#: A variable of a word, and what hands what a read prints on to another command.
+_VALUE_OF = re.compile(r"\$\{?(\w+|[@*_-])")
+_HANDS_ON = re.compile(r"(?<![\w-])(?:xargs|parallel|read|mapfile|readarray)(?![\w-])")
+
+
+def _without_messages(text: str) -> str:
+    """``text`` without its quoted texts of several words, but for one that a name is
+    given (a list of folders) and one that may name a folder to run in.
+
+    >>> _without_messages('cd "$W/a" && git commit -m "a fix" && L="a b" bash -c "cd a"')
+    'cd "$W/a" && git commit -m "" && L="a b" bash -c "cd a"'
+    """
+
+    def kept(found: re.Match) -> str:
+        said = found[0]
+        given = text[max(0, found.start() - 1)] == "="
+        if given or not re.search(r"\s", said) or _MAY_NAME_A_FOLDER.search(said):
+            return said
+        return '""'
+
+    return _A_QUOTED.sub(kept, text)
+
+
 #: ``git -C <dir> ...``: a part git runs in another folder.
 _GIT_IN = re.compile(r"\s*git\s+-C\s+([^\s;&|()]+)")
 
@@ -1560,14 +1588,76 @@ class Command:
         return frozenset(ran)
 
     @functools.cached_property
+    def _named_to_act(self) -> frozenset[str]:
+        """The paths it names to act on, and the folders it moved to and acted in: a
+        commit it made is in no folder that it only searched or looked at, in the same
+        command or not. Every path it names where what it reads may tell it where to go
+        (``ls -d w/* | xargs``, ``cd "$d"``), and those in a text, which may be a script."""
+        if _HANDS_ON.search(self.text) or (self.moves_unseen and not self.spelled):
+            return self.paths()
+        texts = "\n".join(
+            line for line, held in zip(self.lines, _held_lines(self.lines)) if held
+        )
+        out = set(self.paths(texts))
+        for split in _SPLITS:  # a part acting under either counts
+            for part, here in self.part_cwds(split):
+                said = _QUIET.sub("", part)
+                if not said.strip() or _READS.match(said):
+                    continue
+                out |= self.paths(part)
+                if here != self.cwd and not _ONLY_SAYS.fullmatch(said):
+                    out.add(here)  # the folder a `cd` of it named, and it acted in
+        return frozenset(out)
+
+    @functools.cached_property
+    def _moves_to_a_value(self) -> bool:
+        """Does it move to a folder that cannot be read here and that it works out itself:
+        by a variable it sets (``read d``, ``for d in``) or what a command prints?"""
+        return any(
+            to.rstrip("\"'").endswith("$") or "`" in to or self._sets_one_of(to)
+            for line, here, _ in self.line_cwds
+            for to in _MOVES_TO.findall(line)
+            if self._resolve(to.strip("'\""), here) is None
+        )
+
+    def _sets_one_of(self, word: str) -> bool:
+        return any(
+            not name[0].isalpha()
+            or re.search(rf"(?<![\w$])(?<!\$\{{){name}(?!\w)", self.text)
+            for name in _VALUE_OF.findall(word)
+        )
+
+    @functools.cached_property
+    def _own_words(self) -> str:
+        """What it runs: its text without what it only writes down or says (a heredoc
+        kept in a file, a quoted message), so that a folder's name in it is the folder."""
+        lines = zip(self.lines, self._held, self._run_in_text)
+        own = "\n".join(
+            f"{held[1]} {runs}" if held else line for line, held, runs in lines
+        )
+        return _without_messages(own)
+
+    def moves_unseen_to(self, root: str) -> bool:
+        """Does it move to a folder that cannot be read here, which may be ``root``: does
+        what it runs hold that folder's name, whole? ``fix`` is not named by
+        ``test_fix_it.py``, nor by a message about a fix; but any text of the command may
+        be where a folder it works out itself comes from."""
+        name = os.path.basename(root)
+        if name not in self.text or not self.moves_unseen:
+            return False
+        worked_out = self._moves_to_a_value and not self.spelled
+        whole = rf"(?<![\w.-]){re.escape(name)}(?![\w-]|\.\w)"
+        return bool(re.search(whole, self.text if worked_out else self._own_words))
+
+    @functools.cached_property
     def commits_near(self) -> frozenset[str]:
         """Where a commit it made may be: the folders its commit-making parts ran in
-        (:attr:`_commits_from`), and every path it names, of those still there. Where a
-        ``cd`` in it failed, wherever else it may have been, too."""
+        (:attr:`_commits_from`), and every path it names to act on, of those still there.
+        Where a ``cd`` in it failed, wherever else it may have been, too."""
         ran = self._commits_from
         if self.cd_failed:
             ran |= {self.cwd, *(here for _, here in self.part_cwds())}
-        named = {p for p in self.paths() if os.path.exists(p)}
+        named = {p for p in self._named_to_act if os.path.exists(p)}
         return frozenset({h for h in ran or {self.cwd} if _is_dir(h)} | named)
 
     @functools.cached_property
@@ -1583,9 +1673,10 @@ class Command:
         return frozenset(map(_as_git_names, names))
 
     def reaches(self, root: str) -> bool:
-        """Did it run in ``root``, make a commit there, or name a path in it?"""
+        """Did it run in ``root``, make a commit there, or name a path in it that it did
+        not only read?"""
         return any(
-            _under(p, root) for p in (self.cwd, *self._commits_from, *self.paths())
+            _under(p, root) for p in (self.cwd, *self._commits_from, *self._named_to_act)
         )
 
 
@@ -1907,9 +1998,9 @@ class OwnWork:
 
     @functools.cached_property
     def _committed(self) -> _Paths:
-        """Where its commit-making commands ran and every path they name, a ``cd`` in two
-        steps followed."""
-        named = ({c.cwd, *c._commits_from, *c.paths()} for c in self._making)
+        """Where its commit-making commands ran and every path they name to act on, a
+        ``cd`` in two steps followed."""
+        named = ({c.cwd, *c._commits_from, *c._named_to_act} for c in self._making)
         return _Paths(frozenset().union(*named))
 
     @functools.cached_property
@@ -1923,7 +2014,7 @@ class OwnWork:
         return self._written.any_under(wt) or self._reached.any_under(wt)
 
     def committed_in(self, worktree: str) -> bool:
-        """Did a commit-making command run in or name this worktree?"""
+        """Did a commit-making command run in this worktree, or name it to act on?"""
         wt = os.path.realpath(worktree)
         return self._committed.any_under(wt)
 
@@ -1949,7 +2040,7 @@ class OwnWork:
                 _under(p, root) and not any(_under(p, w) for w in inner)
                 for p in c.commits_near
             )
-            or (os.path.basename(root) in c.text and c.moves_unseen)
+            or c.moves_unseen_to(root)
             or not made_in.isdisjoint(c.commits_gone)
         ]
 
@@ -1970,10 +2061,7 @@ class OwnWork:
         making = [
             c
             for c in self._making
-            if any(
-                c.reaches(r) or (c.moves_unseen and os.path.basename(r) in c.text)
-                for r in roots
-            )
+            if any(c.reaches(r) or c.moves_unseen_to(r) for r in roots)
         ]
         if not making:
             return ""
