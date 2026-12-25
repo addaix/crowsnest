@@ -51,6 +51,7 @@ import hashlib
 import json
 import os
 import re
+from collections import Counter
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import asdict, fields
 from datetime import datetime, timedelta, timezone
@@ -274,24 +275,28 @@ def _state_path(state_path: str | Path | None) -> Path:
 
 
 def _load_snapshot(path: Path) -> dict[str, LiveSession] | None:
+    from crowsnest import watch
+
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     known = {f.name for f in fields(LiveSession)}
-    found: dict[str, LiveSession] = {}
-    for sid, doc in (raw.get("sessions") or {}).items() if isinstance(raw, dict) else ():
+    found: list[LiveSession] = []
+    for doc in (raw.get("sessions") or {}).values() if isinstance(raw, dict) else ():
         if not isinstance(doc, dict):
             continue
         try:
             kept = {k: v for k, v in doc.items() if k in known}
             # Fields a kept snapshot leaves out (SNAPSHOT_FIELDS) read as empty.
-            found[sid] = LiveSession(
-                **{"remote_control": False, "version": "", "transcript": "", **kept}
+            found.append(
+                LiveSession(
+                    **{"remote_control": False, "version": "", "transcript": "", **kept}
+                )
             )
         except TypeError:
             continue  # a record from an older shape: treated as not seen, so `started`
-    return found
+    return watch.by_key(found)  # not the file's own keys: once, they named no home
 
 
 #: What a kept snapshot holds of each session: what :func:`crowsnest.watch.diff` reads of
@@ -312,10 +317,14 @@ SNAPSHOT_FIELDS = (
 
 def _save_snapshot(path: Path, snapshot: Mapping[str, LiveSession]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    times = Counter(s.session_id for s in snapshot.values())
     doc = {
         "sessions": {
-            sid: {k: v for k, v in asdict(s).items() if k in SNAPSHOT_FIELDS}
-            for sid, s in snapshot.items()
+            # its id where that names one session: what a version from before #855 reads
+            (s.session_id if times[s.session_id] == 1 else key): {
+                k: v for k, v in asdict(s).items() if k in SNAPSHOT_FIELDS
+            }
+            for key, s in snapshot.items()
         }
     }
     temp = path.with_name(path.name + ".tmp")
@@ -360,13 +369,14 @@ def record_changes(
     after = snapshot(home=home, all_homes=all_homes, config=config)
     written = 0
     if before is not None:
-        for change in diff(before, after):
+        for change in diff(watch.rekeyed(before, after), after):
             event = {
                 "event": change.pop("kind"),
                 **change,
                 "source": "registry",
             }
-            current = after.get(event.get("session_id", ""))
+            key = watch.session_key(event.get("session_id", ""), event.get("home", ""))
+            current = after.get(key)
             if event["event"] != "exited" and current and current.status_since:
                 event["status_at"] = _iso(current.status_since)
             append_event(event, events_path=events_path)

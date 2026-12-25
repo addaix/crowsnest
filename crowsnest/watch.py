@@ -285,6 +285,52 @@ def _one_line(text: str, limit: int = DETAIL_LIMIT) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
+def session_key(session_id: str, home: str = "") -> str:
+    """What a snapshot knows a session by: its id, and its home's name when it has one,
+    since a synced home can hold a session that is live here too (#855). Two homes are
+    told apart by their names alone, so each needs one of its own.
+
+    >>> session_key("s1", "laptop"), session_key("s1")
+    ('laptop/s1', 's1')
+    """
+    return f"{home}/{session_id}" if home else session_id
+
+
+def by_key(found: Iterable[LiveSession]) -> dict[str, LiveSession]:
+    """``found`` keyed by :func:`session_key`."""
+    return {session_key(s.session_id, s.home): s for s in found}
+
+
+def _new_keys(
+    before: Mapping[str, LiveSession], after: Mapping[str, LiveSession]
+) -> dict[str, str]:
+    """``{key in before: key in after}`` of the sessions whose home got another name in
+    between: one key of their id is gone, and one is new."""
+
+    def only_in(some: Mapping[str, LiveSession], other: Mapping) -> dict[str, list[str]]:
+        found: dict[str, list[str]] = {}
+        for key, s in some.items():
+            if key not in other:
+                found.setdefault(s.session_id, []).append(key)
+        return found
+
+    gone, new = only_in(before, after), only_in(after, before)
+    return {
+        keys[0]: new[sid][0]
+        for sid, keys in gone.items()
+        if len(keys) == len(new.get(sid, ())) == 1
+    }
+
+
+def rekeyed(
+    before: Mapping[str, LiveSession], after: Mapping[str, LiveSession]
+) -> dict[str, LiveSession]:
+    """``before`` with the keys ``after`` knows the same sessions by: a home that got a
+    name, or another one, is no reason to read all of its sessions as ended and begun."""
+    moved = _new_keys(before, after)
+    return {moved.get(key, key): s for key, s in before.items()}
+
+
 def snapshot(
     *,
     home: str | Path | None = None,
@@ -292,7 +338,7 @@ def snapshot(
     all_homes: bool = False,
     config: str | Path | None = None,
 ) -> dict[str, LiveSession]:
-    """The live sessions right now, keyed by session id.
+    """The live sessions right now, keyed by :func:`session_key`.
 
     With ``all_homes`` every configured home is read (see :mod:`crowsnest.config`), each
     with its own liveness rule, and every record carries its home's name.
@@ -300,8 +346,8 @@ def snapshot(
     if all_homes:
         from crowsnest.tools import sessions
 
-        return {s.session_id: s for s in sessions(all_homes=True, config=config)}
-    return {s.session_id: s for s in live_sessions(home=home, is_alive=is_alive)}
+        return by_key(sessions(all_homes=True, config=config))
+    return by_key(live_sessions(home=home, is_alive=is_alive))
 
 
 def _event(kind: str, session: LiveSession, detail: str) -> dict:
@@ -363,8 +409,8 @@ def diff(
     ``busy`` and ``shell`` count as one state -- see :data:`WORKING`.
     """
     found: list[dict] = []
-    for sid, cur in after.items():
-        prev = before.get(sid)
+    for key, cur in after.items():
+        prev = before.get(key)
         if prev is None:
             found.append(_event("started", cur, f"{cur.kind or 'session'} in {cur.cwd}"))
             continue
@@ -373,8 +419,8 @@ def diff(
         act = activity(cur)
         kind = "error" if cur.status == "idle" and act.errored else cur.status
         found.append(_event(kind, cur, _status_detail(cur, act)))
-    for sid, prev in before.items():
-        if sid not in after:
+    for key, prev in before.items():
+        if key not in after:
             found.append(_event("exited", prev, ""))
     return found
 
@@ -713,8 +759,11 @@ def line_filter(
 #: handed a day of lines at once, and starts from a fresh baseline as ``watch`` always did.
 CURSOR_MAX_AGE_S = 24 * 3600
 
-#: The cursor document's version; a cursor of another version is not resumed.
-CURSOR_VERSION = 1
+#: The version a cursor document is written with, and those that are resumed. Version 1
+#: knew a session by its id alone, so its watch of several homes held one of two sessions
+#: that share an id (#855): the other reads as started.
+CURSOR_VERSION = 2
+_RESUMED_VERSIONS = (1, CURSOR_VERSION)
 
 
 @dataclass(frozen=True)
@@ -765,7 +814,7 @@ def read_cursor(
         at = max(float(state["at"]), Path(path).stat().st_mtime)
     except (OSError, ValueError, TypeError, KeyError):
         return None
-    if not isinstance(state, dict) or state.get("v") != CURSOR_VERSION:
+    if not isinstance(state, dict) or state.get("v") not in _RESUMED_VERSIONS:
         return None
     if scope is not None and state.get("scope") != scope:
         return None
@@ -1134,7 +1183,7 @@ def _cursor_state(
         "scope": scope,
         "at": time.time(),
         "position": list(position),
-        "before": {sid: asdict(s) for sid, s in before.items()},
+        "before": {key: asdict(s) for key, s in before.items()},
         "announced": sorted(announced),
         "woken": sorted(woken),
         "asked": asked,
@@ -1146,7 +1195,7 @@ def _resumed(state: Mapping) -> tuple[Position, dict, set, set, ToldAsks] | None
     read as one."""
     try:
         ino, offset = state["position"]
-        before = {sid: LiveSession(**row) for sid, row in state["before"].items()}
+        before = by_key(LiveSession(**row) for row in state["before"].values())
         return (
             (int(ino), int(offset)),
             before,
@@ -1161,15 +1210,43 @@ def _resumed(state: Mapping) -> tuple[Position, dict, set, set, ToldAsks] | None
 def _waiting_again(
     before: Mapping[str, LiveSession], after: Mapping[str, LiveSession]
 ) -> set[str]:
-    """The sessions that waited at both snapshots, but not for the same thing: the wait
-    they are in began later than the one seen before (it was answered in between)."""
+    """The keys of the sessions that waited at both snapshots, but not for the same thing:
+    the wait they are in began later than the one before (it was answered in between)."""
     return {
-        sid
-        for sid, cur in after.items()
-        if (prev := before.get(sid)) is not None
+        key
+        for key, cur in after.items()
+        if (prev := before.get(key)) is not None
         and prev.status == cur.status == "waiting"
         and (cur.status_since or 0) > (prev.status_since or 0) > 0
     }
+
+
+def _keys_of_hook(
+    session_id: str,
+    live: Mapping[str, LiveSession],
+    *,
+    config: str | Path | None = None,
+    waits: bool = True,
+) -> set[str]:
+    """The keys in ``live`` of the session a hook's event is about. The event names no
+    home: it is this machine's own, so a copy from another machine is not meant when the
+    id is live here too, nor, for an event of one that ``waits``, one that does not when
+    another does. A session not listed yet goes by its bare id."""
+    found = {key: s for key, s in live.items() if s.session_id == session_id}
+    if len(found) > 1:
+        from crowsnest.switchboard import Refused
+        from crowsnest.tools import _elsewhere
+
+        def here(session: LiveSession) -> bool:
+            try:
+                return not _elsewhere(session, config=config)
+            except Refused:  # two homes of one name: which is far cannot be told
+                return True
+
+        found = {key: s for key, s in found.items() if here(s)} or found
+        if waits:
+            found = {k: s for k, s in found.items() if s.status == "waiting"} or found
+    return set(found) or {session_id}
 
 
 def events(
@@ -1257,32 +1334,52 @@ def events(
             pushed.append(event)
         this_tick: set[str] = set()
         after = snapshot(home=home, is_alive=is_alive, all_homes=all_homes, config=config)
+        moved = _new_keys(before, after)
+        before = {moved.get(key, key): s for key, s in before.items()}
+        # told before its home had this name, or before it was listed: by its bare id
+        announced = {
+            key
+            for told_as in announced
+            for key in (
+                {moved.get(told_as, told_as)}
+                if told_as in after or told_as in moved or "/" in told_as
+                else _keys_of_hook(told_as, after, config=config)
+            )
+        }
         again = _waiting_again(before, after)
         announced -= again
+        stopped: set[str] = set()
         for event in pushed:
+            if event["kind"] in ("needs-you", "stopped"):
+                waits = event["kind"] == "needs-you"
+                keys = _keys_of_hook(
+                    event["session_id"], after, config=config, waits=waits
+                )
+            if event["kind"] == "stopped":
+                stopped |= keys
             if event["kind"] == "needs-you":
-                if event["session_id"] in announced:
+                if keys & announced:
                     continue
-                this_tick.add(event["session_id"])
-                announced.add(event["session_id"])
+                this_tick |= keys
+                announced |= keys
             yield told(event)
-        stopped = {e["session_id"] for e in pushed if e["kind"] == "stopped"}
-        was = {**before, **{sid: replace(before[sid], status="") for sid in again}}
+        was = {**before, **{key: replace(before[key], status="") for key in again}}
         for event in diff(was, after):
+            key = session_key(event["session_id"], event["home"])
             # A hook already said this turn ended, and said why. One line, not two.
-            if event["kind"] == "idle" and event["session_id"] in stopped:
+            if event["kind"] == "idle" and key in stopped:
                 continue
             if event["kind"] == "waiting":
-                if event["session_id"] in announced:
+                if {key, event["session_id"]} & announced:
                     continue
-                announced.add(event["session_id"])
+                announced.add(key)
             yield told(event)
         # A wait ends when the registry leaves `waiting`; a hook's line keeps its mark
         # for one tick, so the registry can catch up with it.
         announced = {
-            sid
-            for sid in announced
-            if sid in this_tick or (sid in after and after[sid].status == "waiting")
+            key
+            for key in announced
+            if key in this_tick or (key in after and after[key].status == "waiting")
         }
         for event in attention_wakes(
             store=attention_store,
