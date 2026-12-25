@@ -4681,7 +4681,8 @@ def after_close(
     **seams,
 ) -> dict:
     """What this machine's sessions wait on, and which of it has closed (#215):
-    :func:`crowsnest.afterclose.tick`'s ``{"waiting", "due"}`` and the ``refresh`` before it.
+    :func:`crowsnest.afterclose.tick`'s ``{"waiting", "due"}``, its ``briefs`` of sessions
+    that ended when there are any, and the ``refresh`` before it.
 
     Only ``tell_them`` tells the idle sessions, and remembers what was seen open. The states
     come from the refstate store, after asking GitHub again about the repositories named
@@ -4703,8 +4704,14 @@ def after_close(
 
     named = {k: seams[k] for k in ("ledger_of", "repo_of") if k in seams}
     store = refstate.dflt_store() if ref_store is None else ref_store
+    now = {"now": seams["now"]} if "now" in seams else {}
+    waits = seams.get("store")
+    waits = afterclose.dflt_store() if waits is None else waits
+    living = listed()
+    gone = afterclose.ended(waits, live=living, **now)
+    named["repo_of"] = afterclose.repo_then(waits, named.get("repo_of", afterclose._repo))
     refreshed = refstate.refresh(
-        afterclose.repos_named(listed(), **named),
+        afterclose.repos_named([*living, *gone], **named),
         store=store,
         fetch=fetch,
         wait_after_failure=True,

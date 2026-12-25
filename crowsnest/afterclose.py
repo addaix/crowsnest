@@ -19,6 +19,12 @@ it sits idle on work that is free. :func:`tick` closes that gap, one step per ca
    its line is gone, and only a later close is news: an older listing that says *open* once
    more, or an older close, is not.
 
+4. A session that ended while it waited cannot be told. When what it waited for closes, and
+   its ledger is still its own and still names it, a *brief* says so: a text that somebody
+   who knows nothing of the session can start from (:func:`brief`). It is only listed, for
+   as long as that holds (at most :data:`KEEP_DAYS` after the session was last seen): it is
+   sent to nobody and starts nothing. A session that lives again is told itself.
+
 A wrong or repeated notice costs more than a missed one: a session acts on what it is sent.
 So a notice carries no words of anybody else, no title, comment, command output or list of
 what else the close freed (all of which strangers can write on a public repository), only
@@ -29,7 +35,7 @@ answers what a close freed.
 is remembered either: without it a tick only reports. Nothing schedules it.
 
 Seams of :func:`tick`: ``ledger_of=`` (``(name) -> fields``), ``repo_of=`` (``(cwd) ->
-url``), ``ref_state=`` (``(url) -> {state, closed_at} | None``), ``not_now=`` (``(session)
+url``), ``resume_of=`` (``(session) -> shell line``), ``ref_state=`` (``(url) -> {state, closed_at} | None``), ``not_now=`` (``(session)
 -> why it cannot be told now``), ``tell=`` (``(session, text) -> Any``, raising to refuse)
 and ``store=`` (a ``MutableMapping`` by session id, by default one JSON file each under
 ``<data dir>/after-close/``).
@@ -38,6 +44,7 @@ and ``store=`` (a ``MutableMapping`` by session id, by default one JSON file eac
 from __future__ import annotations
 
 import contextlib
+import functools
 import re
 import time
 from collections.abc import Callable, Iterable, Mapping, MutableMapping
@@ -50,10 +57,13 @@ from crowsnest.recent import JsonFiles, _epoch, _ledger, _own, _repo, stamp
 from crowsnest.registry import LiveSession
 
 __all__ = [
+    "brief",
     "dflt_store",
     "dflt_tell",
+    "ended",
     "not_now",
     "notice",
+    "repo_then",
     "repos_named",
     "tick",
     "waits_of",
@@ -67,6 +77,9 @@ SENDER = "crowsnest after-close"
 
 #: A session's document not written for this long is dropped once the session is gone.
 KEEP_DAYS = 14
+
+#: A session not seen for this long has ended: a restart takes a few minutes.
+ENDED_S = 1800
 
 #: The longest piece of a ledger line a notice quotes.
 MAX_LINE = 300
@@ -237,15 +250,137 @@ def notice(due: Iterable[Mapping]) -> str:
     Closed does not say how it ended: read it first. If it frees your work, carry on within what you were already asked to do. Then update your ledger's open questions.
     """
     lines = ["Closed since your ledger named it as something you wait on:"]
-    for row in due:
-        when = f" {row['closed_at']}" if row.get("closed_at") else ""
-        lines.append(f"- {_label(row['url'])}: {row['state']}{when}. {row['url']}")
-        lines.append(f'  Your line: "{_quoted(row["line"])}"')
+    lines += _closed_lines(due, whose="Your line")
     lines.append(
         "Closed does not say how it ended: read it first. If it frees your work, carry on "
         "within what you were already asked to do. Then update your ledger's open questions."
     )
     return "\n".join(lines)
+
+
+_TAKE_IT_UP = (
+    "Nothing was started. Closed does not say how it ended: read it first, then the ledger. "
+    "This allows nothing the session was not already asked to do. Once the work is taken up, "
+    "or no longer matters, take the line out of the ledger's open questions: this brief goes "
+    "with it."
+)
+
+
+def _code(text: str) -> str:
+    """``text`` on one line as Markdown code, whatever backticks it holds.
+
+    >>> _code('/w/a b'), _code('a `b`')
+    ('`/w/a b`', '`` a `b` ``')
+    """
+    text = " ".join(str(text).split())
+    if "`" not in text:
+        return f"`{text}`"
+    ticks = "`" * (1 + max(map(len, re.findall("`+", text))))
+    return f"{ticks} {text} {ticks}"
+
+
+def brief(
+    session: LiveSession, due: Iterable[Mapping], *, resume: str = "", state: str = ""
+) -> str:
+    """What somebody who takes up an ended session's work needs, as Markdown: ``due`` rows
+    are as :func:`notice` takes them, ``resume`` the shell line that brings it back (none:
+    its folder is gone), ``state`` what its ledger says of the whole."""
+    from crowsnest.ledger import ledger_path
+
+    lines = [
+        f"# {' '.join(session.name.split())} ended while it waited, and its wait is over",
+        "",
+        *_closed_lines(due, whose="Its line"),
+        "",
+        f"- It worked in: {_code(session.cwd)}",
+        f"- Its ledger: {_code(ledger_path(session.name))}",
+    ]
+    if state:
+        lines.append(f'- Its state there: "{_quoted(state)}"')
+    if resume:
+        fence = "```" if "```" not in resume else "`" * len(resume)
+        lines += ["- To go on in the same conversation:", "", fence, resume, fence]
+    else:
+        lines.append(
+            "- Its folder is gone, and its conversation can only be resumed there: start "
+            "from the ledger."
+        )
+    lines += [
+        "",
+        _TAKE_IT_UP,
+    ]
+    return "\n".join(lines)
+
+
+def _closed_lines(due: Iterable[Mapping], *, whose: str) -> list[str]:
+    lines = []
+    for row in due:
+        when = f" {row['closed_at']}" if row.get("closed_at") else ""
+        lines.append(f"- {_label(row['url'])}: {row['state']}{when}. {row['url']}")
+        lines.append(f'  {whose}: "{_quoted(row["line"])}"')
+    return lines
+
+
+def ended(
+    store: Mapping[str, Any], *, live: Iterable[LiveSession], now: float | None = None
+) -> list[LiveSession]:
+    """The sessions ``store`` remembers a wait of that ended over :data:`ENDED_S` and under
+    :data:`KEEP_DAYS` ago, as far as it holds them (name, folder, transcript). None that is
+    in ``live``, or whose name is: that one has the ledger now, or will at its first stop."""
+    now = time.time() if now is None else now
+    ids, names, found = set(), set(), []
+    for session in live:
+        ids.add(session.session_id)
+        names.add(session.name)
+    for sid in store:
+        doc = None if sid in ids else store.get(sid)
+        was = doc.get("session") if isinstance(doc, Mapping) else None
+        at = _epoch(doc.get("at")) if was else None
+        if not isinstance(was, Mapping) or at is None:
+            continue
+        name, cwd, transcript = (
+            str(was.get(k) or "") for k in ("name", "cwd", "transcript")
+        )
+        with contextlib.suppress(OSError):  # it may have worked on after the last look
+            at = max(at, Path(transcript).stat().st_mtime if transcript else 0)
+        if not ENDED_S <= now - at <= KEEP_DAYS * 86400:
+            continue
+        if name and name not in names and _noted(doc, "seen_open"):
+            blank = dict.fromkeys(("kind", "status", "waiting_for", "version"), "")
+            found.append(
+                LiveSession(
+                    pid=0, session_id=sid, name=name, cwd=cwd, transcript=transcript,
+                    status_since=at, started_at=0.0, remote_control=False, **blank,
+                )
+            )  # fmt: skip
+    return found
+
+
+def _resume_line(session: LiveSession) -> str:
+    """The line that resumes it, or ``""``: only its own folder finds the conversation."""
+    from crowsnest.guard import resume_line
+
+    return resume_line(session) if session.cwd and Path(session.cwd).is_dir() else ""
+
+
+def repo_then(
+    store: Mapping[str, Any], repo_of: Callable[[str], str] = _repo
+) -> Callable[[str], str]:
+    """``repo_of``, which for a folder that is gone gives the repository ``store`` remembers
+    it was of: a ledger's ``#1`` still says which issue."""
+
+    @functools.cache  # the store is read once, and only for a folder with no repository
+    def seen() -> dict[str, str]:
+        held = [d for d in map(store.get, list(store)) if isinstance(d, Mapping)]
+        # a folder's name may be used again: the last one seen in it
+        held.sort(key=lambda d: str(d.get("at") or ""))
+        was = [w for d in held if isinstance(w := d.get("session"), Mapping)]
+        return {str(w.get("cwd")): str(w["repo"]) for w in was if w.get("repo")}
+
+    def found(cwd: str) -> str:
+        return repo_of(cwd) or seen().get(cwd, "")
+
+    return found
 
 
 def _noted(doc: Any, field: str) -> dict[str, str]:
@@ -285,15 +420,19 @@ def tick(
     repo_of: Callable[[str], str] = _repo,
     not_now: Callable[[LiveSession], str] = not_now,
     tell: Callable[[LiveSession, str], Any] = dflt_tell,
+    resume_of: Callable[[LiveSession], str] = _resume_line,
     store: MutableMapping[str, dict] | None = None,
     now: float | None = None,
 ) -> dict:
-    """One look at what every session waits on; ``{"waiting", "due"}``.
+    """One look at what every session waits on; ``{"waiting", "due"}``, with ``briefs``
+    when there are any.
 
     ``waiting``: ``{session, session_id, url, state}`` for each reference a session waits on
     that is not due (``state`` ``unknown`` when the store does not know it). ``due``:
     ``{session, session_id, refs, result}`` per session owed a notice, with ``result``
-    ``told``, ``not told`` (without ``tell_them``) or ``later: <why>``.
+    ``told``, ``not told`` (without ``tell_them``) or ``later: <why>``. ``briefs``:
+    ``{session, session_id, refs, text}`` per ended session whose wait is over, the same on
+    every run for as long as that holds.
 
     With ``tell_them`` a notice is recorded as given just before it is posted, and taken back
     when the post is refused: a second tick never repeats one, and a refusal loses none. One
@@ -303,7 +442,8 @@ def tick(
     now = time.time() if now is None else now
     waiting: list[dict] = []
     due: list[dict] = []
-    live = set()
+    # its worktree may go before the session does
+    repo_of = repo_then(store, repo_of)
 
     def look(session: LiveSession, who: dict) -> None:
         sid = session.session_id
@@ -334,6 +474,12 @@ def tick(
                 store[sid] = {
                     "v": VERSION,
                     "at": stamp(now),
+                    "session": {  # what a brief needs once it is gone
+                        "name": session.name,
+                        "cwd": session.cwd,
+                        "repo": repo_of(session.cwd),
+                        "transcript": str(session.transcript or ""),
+                    },
                     "seen_open": seen,
                     "told": done,
                 }
@@ -360,13 +506,37 @@ def tick(
         else:
             row["result"] = "told"
 
-    for session in sessions:
-        live.add(session.session_id)
-        who = {"session": session.label, "session_id": session.session_id}
-        try:
-            look(session, who)
-        except Exception as exc:  # noqa: BLE001 -- one session never stops the rest
-            log_failure(f"after-close {session.label!r}: {exc!r}")
+    briefs: list[dict] = []
+
+    def look_back(session: LiveSession, who: dict) -> None:
+        doc = store.get(session.session_id)
+        before, told = _noted(doc, "seen_open"), _noted(doc, "told")
+        over = []
+        waits = _waits(session, ledger_of=ledger_of, repo_of=repo_of)
+        for url, line in waits.items():
+            state = ref_state(url) or {} if url in before else {}
+            if state.get("state", "unknown") in ("open", "unknown"):
+                continue
+            if _later(state.get("closed_at"), told.get(url)):
+                over.append({"url": url, "line": line, **state})
+        if over:
+            state = str(ledger_of(session.name).get("state") or "").strip()
+            state = state.partition("\n")[0]
+            text = brief(session, over, resume=resume_of(session), state=state)
+            briefs.append({**who, "refs": [r["url"] for r in over], "text": text})
+
+    def each(found: Iterable[LiveSession], look: Callable[..., None]) -> None:
+        for session in found:
+            who = {"session": session.label, "session_id": session.session_id}
+            try:
+                look(session, who)
+            except Exception as exc:  # noqa: BLE001 -- one session never stops the rest
+                log_failure(f"after-close {session.label!r}: {exc!r}")
+
+    listed = list(sessions)
+    live = {session.session_id for session in listed}
+    each(listed, look)
+    each(ended(store, live=listed, now=now), look_back)
     if tell_them:
         _prune(store, live=live, now=now)
-    return {"waiting": waiting, "due": due}
+    return {"waiting": waiting, "due": due, **({"briefs": briefs} if briefs else {})}

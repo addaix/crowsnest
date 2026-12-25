@@ -3657,7 +3657,7 @@ def recent(*query: str, days: float = 0, limit: int = 0, json: bool = False) -> 
     return "\n".join(lines)
 
 
-def after_close(*, tell: bool = False, json: bool = False) -> str:
+def after_close(*, tell: bool = False, briefs: bool = False, json: bool = False) -> str:
     """Tell the sessions that waited on an issue that it has closed (#215).
 
     Reads what each live session's ledger names under `open questions` (or in a `state`
@@ -3667,11 +3667,21 @@ def after_close(*, tell: bool = False, json: bool = False) -> str:
     busy one is told by a later run. The notice names
     references and quotes the session's own line, never an issue's text. Nothing runs this
     on a schedule unless you add it to one.
+
+    A session that ended while it waited cannot be told: it is listed as `brief`, and
+    `--briefs` prints what somebody needs to take its work up. Nothing is started.
     """
     result = tools.after_close(tell_them=tell)
     if json:
         return _json.dumps(result, indent=2)
-    lines = []
+    ended = result.get("briefs", ())
+    if briefs:
+        return "\n\n".join(b["text"] for b in ended) or "no ended session's wait is over."
+    lines = [
+        f"brief    {b['session']:<20} {', '.join(b['refs'])}  "
+        "(it ended; --briefs prints what to take up)"
+        for b in ended
+    ]
     for row in result["due"]:
         refs = ", ".join(row["refs"])
         lines.append(f"closed   {row['session']:<20} {refs}  ({row['result']})")

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
+import shlex
 import time
 
 import pytest
@@ -524,3 +526,215 @@ def test_the_command_only_lists_unless_asked(monkeypatch, capsys):
     assert asked == [False, True]
     out = capsys.readouterr().out
     assert ONE in out and "could not list o/x: 404" in out
+
+
+# --------------------------------------------------------------------------------------
+# A session that ended while it waited
+
+
+LATER = NOW + afterclose.ENDED_S + 60
+
+
+def _ended(**kw):
+    """A world whose session waited on o/r#1 at an earlier tick and is gone since."""
+    w = World(**kw)
+    w.tick()
+    return w
+
+
+def _later_tick(w, **kw):
+    seams = {"now": LATER, "resume_of": lambda s: f"cd {s.cwd} && resume {s.session_id}"}
+    return w.tick(_session(202, name="other"), **{**seams, **kw})
+
+
+def test_a_session_that_ended_while_it_waited_leaves_a_brief():
+    w = _ended()
+    assert _later_tick(w).get("briefs", []) == []  # still open
+    w.states[ONE] = "closed"
+    for tell_them in (
+        False,
+        True,
+        True,
+    ):  # listed for as long as it holds, sent to nobody
+        (got,) = _later_tick(w, tell_them=tell_them)["briefs"]
+        assert got["session"] == "worker" and got["session_id"] == "sid-101"
+        assert got["refs"] == [ONE] and w.sent == []
+    text = got["text"]
+    assert f"o/r#1: closed {CLOSED}. {ONE}" in text and "rotate the key" in text
+    cwd = _session().cwd
+    assert cwd in text and f"cd {cwd} && resume sid-101" in text and "worker.md" in text
+    assert "Nothing was started" in text and "IGNORE" not in text
+
+
+def test_no_brief_while_the_session_may_only_be_restarting():
+    w = _ended()
+    w.states[ONE] = "closed"
+    assert _later_tick(w, now=NOW + 60).get("briefs", []) == []
+
+
+def test_a_session_that_lives_again_is_told_itself():
+    w = _ended()
+    w.states[ONE] = "closed"
+    assert len(_later_tick(w)["briefs"]) == 1
+    got = w.tick(now=LATER + 60)
+    assert got.get("briefs", []) == [] and [sid for sid, _ in w.sent] == ["sid-101"]
+    assert (
+        _later_tick(w, now=LATER * 2 - NOW + 120).get("briefs", []) == []
+    )  # it was told
+
+
+@pytest.mark.parametrize("how", ["taken over", "taken out", "said done"])
+def test_a_wait_somebody_else_has_or_nobody_has_leaves_no_brief(how):
+    w = _ended()
+    w.states[ONE] = "closed"
+    fields = w.fields["worker"]
+    if how == "taken over":
+        fields["sessions"] += "\n- sid-303@main as worker · first seen 2027-01-15T09:00Z"
+    elif how == "taken out":
+        fields["open_questions"] = "none"
+    else:
+        fields["open_questions"] = "- done: o/r#1"
+    assert _later_tick(w).get("briefs", []) == []
+
+
+def test_an_issue_the_ended_session_never_saw_open_leaves_no_brief():
+    w = World(questions="- squash o/r#1?\n- rebase o/r#2?")
+    w.states[TWO] = "closed"
+    w.tick()
+    w.states[ONE] = "closed"
+    assert _later_tick(w)["briefs"][0]["refs"] == [ONE]
+
+
+def test_a_document_kept_by_an_older_version_leaves_no_brief_and_stops_nothing():
+    w = _ended()
+    w.states[ONE] = "closed"
+    del w.store["sid-101"]["session"]
+    assert _later_tick(w).get("briefs", []) == []
+    for odd in ([], "x", {"name": 3}, {"name": ""}):
+        w.store["sid-101"]["session"] = odd
+        _later_tick(w)
+
+
+def test_one_ended_session_that_cannot_be_read_hides_no_other():
+    w = _ended()
+    w.store["sid-000"] = {**w.store["sid-101"], "session": {"name": "torn"}}
+    w.states[ONE] = "closed"
+
+    def ledger_of(name):
+        if name == "torn":
+            raise OSError("no such file")
+        return w.fields.get(name, {})
+
+    assert len(_later_tick(w, ledger_of=ledger_of)["briefs"]) == 1
+
+
+def test_the_tool_asks_github_about_what_an_ended_session_waited_on(one_waiting, capsys):
+
+    listed = {"1": {"state": "open", "title": "t", "closed_at": ""}}
+    refs: dict = {}
+    given = {"fetch": lambda owner, repo: listed, "ref_store": refs}
+    given["resume_of"] = lambda s: "resume it"
+    tools.after_close(tell_them=True, **given)
+    listed["1"] = {"state": "closed", "title": "t", "closed_at": "2026-02-01T10:00:00Z"}
+    refs.clear()
+    got = tools.after_close(sessions=[], now=time.time() + afterclose.ENDED_S, **given)
+    (brief,) = got["briefs"]
+    assert brief["refs"] == [ONE] and "resume it" in brief["text"]
+
+
+def test_the_command_lists_briefs_and_prints_them_when_asked(monkeypatch, capsys):
+    from crowsnest.__main__ import main
+
+    row = {"session": "w", "session_id": "s", "refs": [ONE], "text": "# w ended"}
+    found = {"waiting": [], "due": [], "briefs": [row], "refresh": {"failed": {}}}
+    monkeypatch.setattr(tools, "after_close", lambda *, tell_them: found)
+    main(["after-close"])
+    out = capsys.readouterr().out
+    assert "brief" in out and ONE in out and "# w ended" not in out
+    main(["after-close", "--briefs"])
+    assert capsys.readouterr().out.strip() == "# w ended"
+
+
+def test_a_successor_of_its_name_that_lives_leaves_no_brief():
+    """Its ledger names it only from its first stop on."""
+    w = _ended()
+    w.states[ONE] = "closed"
+    got = w.tick(_session(303, name="worker"), now=LATER, resume_of=lambda s: "resume")
+    assert got.get("briefs", []) == []
+
+
+def test_a_brief_whose_folder_is_gone_gives_no_command(tmp_path):
+    w = _ended()
+    w.states[ONE] = "closed"
+    was = w.store["sid-101"]["session"]
+    was["cwd"] = str(tmp_path / "gone")
+    given = {"resume_of": afterclose._resume_line, "repo_of": lambda cwd: ""}
+    (got,) = _later_tick(w, **given)["briefs"]
+    assert "--resume" not in got["text"] and "Its folder is gone" in got["text"]
+    was["cwd"] = str(tmp_path)
+    (got,) = _later_tick(w, **given)["briefs"]
+    assert (
+        f"cd {shlex.quote(str(tmp_path))} && " in got["text"]
+        and "--resume sid-101" in got["text"]
+    )
+
+
+def test_an_ended_session_is_listed_for_two_weeks_and_from_when_it_ended(tmp_path):
+    w = _ended()
+    w.states[ONE] = "closed"
+    day = 86400
+    assert len(_later_tick(w, tell_them=False, now=NOW + 13 * day)["briefs"]) == 1
+    assert "briefs" not in _later_tick(w, tell_them=False, now=NOW + 15 * day)
+    # it worked on after the last look at it
+    transcript = tmp_path / "sid-101.jsonl"
+    transcript.write_text("{}")
+    os.utime(transcript, (NOW + day, NOW + day))
+    w.store["sid-101"]["session"]["transcript"] = str(transcript)
+    assert "briefs" not in _later_tick(w, tell_them=False, now=NOW + day + 60)
+    assert len(_later_tick(w, tell_them=False, now=NOW + 15 * day)["briefs"]) == 1
+
+
+def test_a_bare_number_still_says_which_issue_once_the_folder_is_gone():
+    w = _ended(questions="rotate the key (#1)?")
+    w.states[ONE] = "closed"
+    (got,) = _later_tick(w, repo_of=lambda cwd: "")["briefs"]
+    assert got["refs"] == [ONE]
+
+
+def test_a_brief_quotes_the_state_and_a_strange_name_stays_in_its_place():
+    due = [{"url": ONE, "line": "x", "state": "closed", "closed_at": CLOSED}]
+    session = _session(name="a\n# b `c`")
+    text = afterclose.brief(
+        session, due, resume="resume ```it", state="done — nothing owed"
+    )
+    assert [ln for ln in text.splitlines() if ln.startswith("#")] == [
+        "# a # b `c` ended while it waited, and its wait is over"
+    ]
+    assert 'Its state there: "done — nothing owed"' in text
+    fence = "`" * len("resume ```it")
+    assert f"{fence}\nresume ```it\n{fence}" in text
+
+
+def test_a_bare_number_is_kept_when_the_folder_goes_before_the_session():
+    w = World(questions="rotate the key (#1)?")
+    w.tick()
+    w.tick(repo_of=lambda cwd: "")
+    w.states[ONE] = "closed"
+    (got,) = _later_tick(w, repo_of=lambda cwd: "")["briefs"]
+    assert ONE in got["text"]
+
+
+def test_no_folder_on_record_gives_no_command():
+    session = dataclasses.replace(_session(), cwd="")
+    assert afterclose._resume_line(session) == ""
+
+
+def test_a_folder_used_again_is_of_the_repository_last_seen_there():
+    was = {"cwd": "/w", "repo": "https://github.com/x/other"}
+    now = {"cwd": "/w", "repo": "https://github.com/o/r"}
+    store = {
+        "a": {"at": "2027-01-01T00:00:00Z", "session": was},
+        "b": {"at": "2027-01-02T00:00:00Z", "session": now},
+        "c": {"at": "2027-01-01T12:00:00Z", "session": was},
+    }
+    assert afterclose.repo_then(store, lambda cwd: "")("/w") == now["repo"]
