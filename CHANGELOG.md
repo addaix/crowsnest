@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.495] - 2026-12-25
+
+- A turn gives every text the session wrote in it, beside its reply ([#862](https://github.com/addaix/crowsnest/pull/862))
+
 ## [0.0.494] - 2026-12-25
 
 - A pull request's review wakes the session that waits on it ([#864](https://github.com/addaix/crowsnest/pull/864))
