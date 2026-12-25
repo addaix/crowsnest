@@ -3194,19 +3194,23 @@ class _Run:
         """The pull requests of ``branch``, looked up once per run."""
         return _pulls(repo, branch, prs=self.prs, git=self.git, memo=self.memo)[1]
 
+    def refs(self, repo: Path) -> dict[str, str]:
+        """``{ref: the ref it points at, "" for none}`` of every branch, here and on the
+        remotes: listed once per repository."""
+        listed = self.ask(
+            ["for-each-ref", "--format=%(refname)%09%(symref)", "refs/heads",
+             "refs/remotes"], cwd=repo,
+        )  # fmt: skip
+        return dict(line.partition("\t")[::2] for line in listed.splitlines())
+
     def defaults(self, repo: Path) -> frozenset[str]:
         """The remote's default branch names, else :data:`DEFAULT_BRANCHES`."""
         key = ("defaults", str(repo))
         if key not in self.memo:
-            lines = self.ask(
-                ["for-each-ref", "--format=%(refname)%09%(symref)", "refs/remotes"],
-                cwd=repo,
-            )
             heads = {
                 target.rsplit("/", 1)[-1]
-                for line in lines.splitlines()
-                for ref, _, target in [line.partition("\t")]
-                if ref.endswith("/HEAD") and target
+                for ref, target in self.refs(repo).items()
+                if ref.startswith("refs/remotes/") and ref.endswith("/HEAD") and target
             }
             self.memo[key] = frozenset(heads & set(DEFAULT_BRANCHES) or DEFAULT_BRANCHES)
         return self.memo[key]
@@ -3336,8 +3340,8 @@ def _on_the_default(run: _Run, repo: Path, commit: str, names: Iterable[str]) ->
             return ""
 
     defaults = run.defaults(repo)
-    lines = ask("for-each-ref", "--format=%(refname)%09%(symref)", "refs/remotes")
-    refs = dict(line.partition("\t")[::2] for line in lines.splitlines())
+    listed = run.refs(repo).items()
+    refs = {ref: to for ref, to in listed if ref.startswith("refs/remotes/")}
     # what a remote's HEAD points at, when one says so, as the reaper's own check has it
     bases = {to for to in refs.values() if to.rsplit("/", 1)[-1] in defaults} or {
         ref for ref in refs if ref.rsplit("/", 1)[-1] in defaults
@@ -3473,6 +3477,23 @@ def _unnamed_commits(
             )
 
 
+def _git_dir(run: _Run, wt: str) -> Path:
+    """The git folder of the worktree at ``wt``, read off its ``.git`` as git does: a
+    folder, or a file that names one. Git is asked when it is neither."""
+    at = Path(wt, ".git")
+    try:
+        if at.is_dir():
+            found = at
+        else:
+            said = at.read_text(encoding="utf-8").removeprefix("gitdir:").strip()
+            found = Path(wt, said)
+        if (found / "HEAD").is_file():
+            return found
+    except (OSError, ValueError):
+        pass
+    return Path(run.ask(["rev-parse", "--absolute-git-dir"], cwd=wt).strip())
+
+
 def _stash_since(git_dir: Path, since: float) -> bool:
     """Is an entry made at or after ``since`` still in the stash list (#663)? The stash's
     reflog (``logs/refs/stash``) holds one line per entry still there (``pop`` and
@@ -3552,7 +3573,7 @@ def own_unlanded(
                 continue
             if step:
                 step(f"checking its work in {wt}")
-            git_dir = Path(run.ask(["rev-parse", "--absolute-git-dir"], cwd=wt).strip())
+            git_dir = _git_dir(run, wt)
             busy = [m for m in _IN_PROGRESS if (git_dir / m).exists()]
             if busy:
                 reasons.append(f"{busy[0]} in progress in {wt}")
@@ -3609,34 +3630,33 @@ def own_unlanded(
                 and run.standing(repo, head, branch) is None
             ):
                 reasons.append(f"{path} is gone, and its HEAD is not landed")
-        refs = run.ask(
-            ["for-each-ref", "--format=%(refname:short)", "refs/heads"], cwd=repo
-        )
-        for branch in refs.split():
+        heads = "refs/heads/"
+        refs = [r.removeprefix(heads) for r in run.refs(repo) if r.startswith(heads)]
+        for branch in refs:
             if branch in defaults or not work.names_branch(branch):
                 continue
             if run.standing(repo, f"refs/heads/{branch}", branch) is None:
                 reasons.append(f"its branch {branch} of {name} is not landed")
         unnamed = {
             b
-            for b in refs.split()
+            for b in refs
             if b not in defaults and b not in judged and not work.names_branch(b)
         }
         reached = [*sorted(worked), *(os.path.realpath(p) for p, *_ in entries)]
         reasons += _unnamed_commits(
             run, work, repo, branches=unnamed, roots=reached, name=name
         )
-        for branch in sorted(defaults & set(refs.split())):
+        for branch in sorted(defaults & set(refs)):
             # commits it made on `main` and left there when it moved to another branch
             if branch in here:
                 continue
             commit = work.commit_on(repo, branch, roots=worked, run=run)
             # landed as the head of a pull request too: committed on `main`, then moved to
             # a branch and merged from there
-            heads = {b for b in refs.split() if work.names_branch(b)} | work.branches_made
+            names = {b for b in refs if work.names_branch(b)} | work.branches_made
             if commit and all(
                 run.standing(repo, commit, b) is None
-                for b in ("", *sorted(heads - defaults))
+                for b in ("", *sorted(names - defaults))
             ):
                 reasons.append(f"commits it made on {branch} of {name} are not landed")
         stash_roots = {os.path.realpath(t) for t in touched} | {
