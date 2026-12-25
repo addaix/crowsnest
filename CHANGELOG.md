@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.502] - 2026-12-25
+
+- A line of a session's own under "open questions: none" is no question ([#870](https://github.com/addaix/crowsnest/pull/870))
+
 ## [0.0.501] - 2026-12-25
 
 - The first unlanded check asks git less for each checkout ([#869](https://github.com/addaix/crowsnest/pull/869))
