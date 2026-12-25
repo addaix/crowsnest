@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.496] - 2026-12-25
+
+- A session whose id is live in two homes is watched in both ([#867](https://github.com/addaix/crowsnest/pull/867))
+
 ## [0.0.495] - 2026-12-25
 
 - A turn gives every text the session wrote in it, beside its reply ([#862](https://github.com/addaix/crowsnest/pull/862))
