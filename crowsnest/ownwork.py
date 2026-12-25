@@ -677,7 +677,7 @@ _MOVES_TO = re.compile(r"(?:(?<![\w-])(?:cd|pushd)|\s-C)\s+([^\s;&|()]+)")
 
 #: The quoted text a command is given as a message, a title or a body.
 _A_MESSAGE = re.compile(
-    r"((?<![\w-])(?:-[a-zA-Z]*m|--(?:message|body|title))(?:\s+|=)?)"
+    r"((?<![\w-])(?:-[a-zA-Z]*m|--(?:message|body|title))(?:\s+|=))"
     r"(\"(?:[^\"\\]|\\.)*\"|'[^']*')",
     re.DOTALL,
 )
@@ -706,13 +706,28 @@ _NAMES_IT = re.compile(r"(?<![\w$])(?<!\$\{)[A-Za-z_]\w*")
 _HANDS_ON = re.compile(
     r"(?<![\w.-])xargs(?![\w-])"
     # a word of prose too: only where a command may stand
-    r"|(?:^|[;|&({!'\"]|(?<![\w-])(?:while|until|if|elif|do|then|else|time)\s|=\S*\s)\s*"
+    r"|(?:^|[;|&({!'\"]|(?<![\w-])(?:while|until|if|elif|do|then|else|time)\s|=\S{0,40}\s)[ \t]*"
     r"(?:read|parallel|mapfile|readarray)(?![\w-])",
     re.MULTILINE,
 )
 
+#: A program written in the command, and what in one may run git or go to a folder.
+_A_PROGRAM = re.compile(
+    r"(?<![\w-])(?:python|perl|node|ruby)[\d.]*(?:\s+-[\w-]*)*\s+(?:<<|['\"$])"
+)
+_RUNS_COMMANDS = re.compile(
+    r"subprocess|\bos\.|[Pp]open|system|exec|spawn|chdir|\bqx\b|Repo\("
+)
+#: A group, a loop or a function, whose output all goes on to one more place.
+_ALL_GOES_ON = re.compile(
+    r"(?:[)}]|(?<![\w-])(?:done|fi|esac))[ \t]*(?:\|(?!\|)|&?\d?>)"
+    r"|(?<![\w-])(?:exec|function)\s|\w[ \t]*\([ \t]*\)\s*[{(]"
+)
+
 #: What only passes on, changed, what it is piped: no folder is acted on by it.
-_PASSES_ON = re.compile(r"\s*(?:cut|tr|nl|column|sed\s+-n\s+['\"]?[\d,$]+p)(?![\w-])")
+_PASSES_ON = re.compile(
+    r"\s*(?:cut|tr|nl|column|sed\s+-n\s+['\"]?[\d,$]+p)(?![\w-])(?![^>]*>)"
+)
 #: A command's output taken as words, which may be a folder's path.
 _TAKES_WORDS = re.compile(r"\$\(|`|[<>]\(")
 #: A part that gives a name a value, which no read does: ``tree=/w/fix``.
@@ -731,8 +746,8 @@ def _only_looks(part: str) -> bool:
 
 
 def _acting_parts(line: str) -> list[str]:
-    """The parts of ``line`` but for those that only look, with nothing after them that
-    may act on what they print, and for a bare ``cd``, whose folder is where the parts
+    """The parts of ``line`` but for those that only look, with nothing after them in the
+    line that may act on what they print, and for a bare ``cd``, whose folder is where the parts
     after it run: the whole line where that cannot be told.
 
     >>> _acting_parts("rg x /w/a | head; ls -d /w/b | sh; make")
@@ -751,7 +766,7 @@ def _acting_parts(line: str) -> list[str]:
         if not found or found[0] != "|":
             moves = len(piped) == 1 and _CD_PART.fullmatch(piped[0])
             if not moves and not all(
-                _only_looks(p) or _PASSES_ON.match(p) for p in piped
+                _only_looks(p) or _PASSES_ON.match(_QUIET.sub("", p)) for p in piped
             ):
                 out += piped
             piped = []
@@ -830,6 +845,33 @@ def _data_heredoc(line: str, opener: re.Match) -> bool:
     if re.match(r"\s*tee(?![\w-])", head):
         words += [w for w in head.split()[1:] if not w.startswith("-")]
     return all(_TEXT_FILE.search(w.strip("'\"")) for w in words)
+
+
+#: The option before a file whose text is a message.
+_FROM_A_FILE = r"(?:-F|--(?:file|body-file|notes-file))(?:\s+|=)['\"]?[^\s'\"]*"
+
+
+def _writes_a_note(line: str, opener: re.Match, text: str) -> bool:
+    """Is that heredoc text written to a text file (:func:`_data_heredoc`) which the
+    command ``text`` names nowhere else, but to give it as a message? One that it reads
+    again may be a list of folders, or run.
+
+    >>> line = "cat > n.md <<E"
+    >>> note = lambda more: _writes_a_note(line, _HEREDOC.search(line), line + more)
+    >>> note("; gh pr create -F n.md"), note("; bash n.md")
+    (True, False)
+    """
+    if not _data_heredoc(line, opener):
+        return False
+    head = re.split(r"&&|[|;]", line[: opener.start()])[-1]
+    names = [
+        re.escape(os.path.basename(to.strip("'\"")))
+        for to in _REDIRECT.findall(f"{head} {line[opener.end() :]}")
+    ]
+    return bool(names) and all(
+        len(re.findall(name, text)) - len(re.findall(_FROM_A_FILE + name, text)) == 1
+        for name in names
+    )
 
 
 def _leaves(here: str, root: str) -> bool:
@@ -1649,7 +1691,11 @@ class Command:
         surely only searched or looked at (:func:`_acting_parts`): a commit it made is not
         there. Every path where what it reads may tell it where to go (``ls -d w/* |
         xargs``, ``cd "$d"``)."""
-        if _HANDS_ON.search(self._own_words) or (self.moves_unseen and not self.spelled):
+        if (
+            _HANDS_ON.search(self._own_words)
+            or (self.moves_unseen and not self.spelled)
+            or _ALL_GOES_ON.search(_QUIET.sub("", self.text))
+        ):
             return self.paths()
         out: set[str] = set()
         for line, held in zip(self.lines, _held_lines(self.lines)):
@@ -1665,9 +1711,12 @@ class Command:
     @functools.cached_property
     def _works_out_a_folder(self) -> bool:
         """Does it move to a folder that cannot be read here and that it works out itself:
-        from what it reads or a command prints, or by a variable it sets (``for d in``)?
+        from what it reads or a command prints, in a program written in it, or by a
+        variable it sets (``for d in``)?
         A spelling with that variable put in answers for one that is ``spelled``."""
-        if _HANDS_ON.search(self._own_words):
+        if _HANDS_ON.search(self._own_words) or (
+            _A_PROGRAM.search(self.text) and _RUNS_COMMANDS.search(self.text)
+        ):
             return True
         if self.spelled:
             return False
@@ -1682,8 +1731,9 @@ class Command:
 
     @functools.cached_property
     def _own_words(self) -> str:
-        """Its text without the messages it gives and the notes it writes (a heredoc kept
-        in a text file), so that a folder's name in it may be the folder."""
+        """Its text without the messages it gives and the notes it writes (a heredoc into
+        a text file that it names no more, or only as a message), so that a folder's name
+        in it may be the folder."""
         out, dropped = [], -1
         for k, (line, held) in enumerate(zip(self.lines, _held_lines(self.lines))):
             if held and held[0] == dropped:
@@ -1692,7 +1742,7 @@ class Command:
             out.append(line)
             opener = _HEREDOC.search(line)
             if opener and (
-                _data_heredoc(line, opener)
+                _writes_a_note(line, opener, self.text)
                 or _A_MESSAGE_HEREDOC.search(line[: opener.start()])
             ):
                 dropped = k

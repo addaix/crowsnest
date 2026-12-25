@@ -571,6 +571,33 @@ THERE = {
         "W={wts}\nfor n in 1 2; do echo $n; done\n"
         "echo 'mine fix' | tr ' ' '\\n' | while read n; do (cd $W/$n && git commit -qam x); done"
     ),
+    "a loop's output handed on": (
+        "for n in mine fix\ndo\n  ls -d {wts}/$n\ndone | python3 -c 'import sys, subprocess\n"
+        'for d in sys.stdin: subprocess.run(["git", "commit"], cwd=d.strip())\''
+    ),
+    "a group's output kept": (
+        "{{ ls -d {wt}; }} > l\npython3 commit.py l && git commit --allow-empty -qm x"
+    ),
+    "a function's output handed on": (
+        "dirs() {{\nls -d {wt}\n}}\ndirs | python3 commit.py; git commit --allow-empty -qm x"
+    ),
+    "a list in a text file, read by a program": (
+        'cat > l.json <<E\n{{"repos": ["mine", "fix"]}}\nE\ncd "$W" && python3 - <<\'P\'\n'
+        "import json, subprocess\nfor n in json.load(open('l.json'))['repos']:\n"
+        "    subprocess.run(['git', 'commit', '-qam', 'x'], cwd=n)\nP"
+    ),
+    "a name a program cuts": (
+        "cd $W && python3 - <<'E'\nimport subprocess\n"
+        "subprocess.run('git commit -qam x', shell=True, cwd='feat-fix'[5:])\nE"
+    ),
+    "a list changed and kept": (
+        "ls -d {wt} | tr -d ' ' > l\npython3 commit.py l; git commit --allow-empty -qm x"
+    ),
+    "a message that is none": 'C="git commit -qam"; cd $W/fix && $C "x"',
+    "a function that prints a script": (
+        "gen() {{\ncat <<'E'\ncd $W/fix\ngit commit -qam x\nE\n}}\ngen | bash"
+    ),
+    "a text file run": "cat > s.txt <<'E'\ncd $W/fix\ngit commit -qam x\nE\nbash s.txt",
     "a folder with a point after it": 'cd "$W/fix/." && git commit -qam x',
     "a script given it": "./commit-all.sh {wt} && git commit --allow-empty -qm x",
 }
