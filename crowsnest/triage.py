@@ -2043,10 +2043,57 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
     )
 
 
+#: Labels a session puts on a line of its own that asks nobody anything when it is a "none".
+#: Under any other, a "none" or a "no" may say what is missing ("API key: none").
+_OWN_LABELS = frozenset(
+    ("resume from", "resume prompt", "branch", "branches", "worktree", "worktrees")
+    + ("backlog", "blocker", "blockers")
+)
+#: A "none", with at most a word or two that say of what, and nothing after it.
+_ONLY_NONE = re.compile(r"(?i)\s*(?:none|nothing|n/a)(?:\s+(?:left|to resume))?[\s.!]*")
+
+
+def _asks_nothing(line: str) -> bool:
+    """Whether ``line`` is one of the session's own labels (:data:`_OWN_LABELS`) and a
+    "none", with nothing after it.
+
+    >>> _asks_nothing('resume from: nothing to resume'), _asks_nothing('Blocker: none')
+    (True, True)
+    >>> _asks_nothing('branch: none, squash or rebase'), _asks_nothing('API key: none')
+    (False, False)
+    """
+    label, _, value = line.partition(":")
+    return label.strip().lower() in _OWN_LABELS and bool(_ONLY_NONE.fullmatch(value))
+
+
+def _apart_from_a_nothing(questions: str) -> str:
+    """``questions`` with a blank line after a first line that is only "none", when every
+    line below it is one of the session's own that asks nothing (:func:`_asks_nothing`):
+    the ledger does not know them as fields, and they are no part of the answer (#846).
+
+    >>> _apart_from_a_nothing('none\\nresume from: nothing to resume')
+    'none\\n\\nresume from: nothing to resume'
+    >>> _apart_from_a_nothing('none\\none thing: squash or rebase?')
+    'none\\none thing: squash or rebase?'
+    >>> _apart_from_a_nothing('none\\nchoice: squash or rebase')
+    'none\\nchoice: squash or rebase'
+    """
+    first, _, below = questions.partition("\n")
+    if (
+        first.strip()
+        and not _substantive(first)
+        and below.strip()
+        and all(_asks_nothing(line) for line in below.splitlines() if line.strip())
+    ):
+        return f"{first}\n\n{below}"
+    return questions
+
+
 def _from_ledger(ledger: Mapping, fields: Mapping, owner: str) -> Verdict | None:
     """:func:`from_ledger`, but for a "none" that asks after all."""
     page = _page_of(ledger.get("free"), owner)
     free = page.shown
+    questions = _apart_from_a_nothing(str(fields.get("open_questions") or ""))
 
     # The field's paragraphs. One that opens with a ``Label:`` line (``Brief: ...``,
     # ``For Thor: ...``) is the session's own prose that landed under the field: it is read
@@ -2054,9 +2101,7 @@ def _from_ledger(ledger: Mapping, fields: Mapping, owner: str) -> Verdict | None
     # ``- none`` + ``Brief: ...`` is not one long question, and ``- none yet`` + a real
     # question below it still asks.
     raw_asked, *rest = [
-        part
-        for part in re.split(r"\n[ \t]*\n", str(fields.get("open_questions") or ""))
-        if part.strip()
+        part for part in re.split(r"\n[ \t]*\n", questions) if part.strip()
     ] or [""]
     stray = "\n\n".join(part for part in rest if _LABEL_LINE.match(part))
     more = "\n\n".join(part for part in rest if not _LABEL_LINE.match(part))
