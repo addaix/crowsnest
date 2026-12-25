@@ -8,10 +8,13 @@ crowsnest.afterclose
 
    .. autosummary::
    
+      brief
       dflt_store
       dflt_tell
+      ended
       not_now
       notice
+      repo_then
       repos_named
       tick
       waits_of
