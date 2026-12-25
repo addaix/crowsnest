@@ -57,13 +57,14 @@ True
 
 ### Functions
 
-| [`live_roster`](#crowsnest.live.live_roster)(rows, \*, as_of[, text_limit])        | The `live/roster` document for `rows`, stamped `as_of` (an ISO instant).                                            |
-|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------|
-| [`live_row`](#crowsnest.live.live_row)(row, \*[, text_limit])                   | One session's entry in `live/roster`: [`LIVE_FIELDS`](#crowsnest.live.LIVE_FIELDS), each sanitised. |
-| [`publishable`](#crowsnest.live.publishable)(value, \*[, limit])                   | `value` as the page's sanitiser puts it on the page, as text rather than markup.                                    |
-| [`reads_in_flight`](#crowsnest.live.reads_in_flight)(status)                           | Whether a session in `status` has its tail read for the call in flight.                                             |
-| [`recap_lines`](#crowsnest.live.recap_lines)(session, activity, digest, \*[, ...]) | Five sanitised lines about one session, each item with the time of its own source.                                  |
-| [`uncut`](#crowsnest.live.uncut)(text)                                       | `text` without its last word, when an earlier clip may have cut that word.                                          |
+| [`live_roster`](#crowsnest.live.live_roster)(rows, \*, as_of[, text_limit])        | The `live/roster` document for `rows`, stamped `as_of` (an ISO instant).                                              |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| [`live_row`](#crowsnest.live.live_row)(row, \*[, text_limit])                   | One session's entry in `live/roster`: [`LIVE_FIELDS`](#crowsnest.live.LIVE_FIELDS), each sanitised.   |
+| [`publishable`](#crowsnest.live.publishable)(value, \*[, limit])                   | `value` as the page's sanitiser puts it on the page, as text rather than markup.                                      |
+| [`reads_in_flight`](#crowsnest.live.reads_in_flight)(status)                           | Whether a session in `status` has its tail read for the call in flight.                                               |
+| [`recap_lines`](#crowsnest.live.recap_lines)(session, activity, digest, \*[, ...]) | Five sanitised lines about one session, each item with the time of its own source.                                    |
+| [`shown_line`](#crowsnest.live.shown_line)(value, \*[, limit])                    | What a session said, as it came, for a place that shows one line of at most `limit` characters: the one entry for it. |
+| [`uncut`](#crowsnest.live.uncut)(text)                                       | `text` without its last word, when an earlier clip may have cut that word.                                            |
 
 ### crowsnest.live.LIVE_FIELDS *= ('address', 'status', 'since', 'waiting_for', 'in_flight')*
 
@@ -159,6 +160,23 @@ flight or what it asks; the digest.
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
+### crowsnest.live.shown_line(value, `*`, limit=None)
+
+What a session said, as it came, for a place that shows one line of at most
+`limit` characters: the one entry for it. Judged while its lines are together, then
+as the one line it becomes, then cut where no secret is cut. A caller that splits,
+squeezes or cuts a text before it is judged can hide what makes a secret one.
+
+```pycon
+>>> shown_line("merge the first one\nthen the second", limit=20)
+'merge the first …'
+>>> shown_line("one\n  two"), shown_line(None)
+('one two', '')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 ### crowsnest.live.uncut(text)
 
 `text` without its last word, when an earlier clip may have cut that word.
@@ -166,7 +184,8 @@ flight or what it asks; the digest.
 Some text is clipped before it reaches a sanitiser: a tool call’s argument is, in
 [`crowsnest.activity.describe_tool()`](crowsnest.activity.html.md#crowsnest.activity.describe_tool). A token or a home path cut there is a shape
 the sanitiser no longer recognises, so publishing the cut word publishes most of the
-secret. A text ending in an ellipsis therefore loses the word the ellipsis ends; the
+secret. A text ending in an ellipsis therefore loses the word the ellipsis ends, and
+any parts of a secret right before it ([`crowsnest.egress.before_a_cut()`](crowsnest.egress.html.md#crowsnest.egress.before_a_cut)); the
 ellipsis stays, to say something was left out.
 
 ```pycon

@@ -10,6 +10,7 @@ crowsnest.digest
    
       NO_ASK
       REASON_WORDS
+      NOT_WAITING_SHOWN
       DONE
       MAX_REFS_PER_LINE
    

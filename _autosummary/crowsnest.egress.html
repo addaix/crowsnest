@@ -190,6 +190,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.egress.Sanitizer.text"><code class="docutils literal notranslate"><span class="pre">Sanitizer.text()</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#crowsnest.egress.before_a_cut"><code class="docutils literal notranslate"><span class="pre">before_a_cut()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.egress.drop_cut_words"><code class="docutils literal notranslate"><span class="pre">drop_cut_words()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
@@ -241,8 +242,8 @@ or home path cut that way is a shape no pattern in <code class="xref py py-mod d
 <p>The rows are not changed: their clipped text is attention’s material, so cutting it
 differently would resurface every item it touches. Instead the one choke point everything
 reaches the page through, <a class="reference internal" href="#crowsnest.egress.Sanitizer" title="crowsnest.egress.Sanitizer"><code class="xref py py-class docutils literal notranslate"><span class="pre">Sanitizer</span></code></a>, drops each word an ellipsis ends before it
-scrubs. A clip always cuts the last word it kept, so that is the only word that can be a
-fragment. The price is that a word a person wrote before an ellipsis of their own is lost
+scrubs, and with it the words right before that may be the first parts of the same secret,
+wrapped before the clip (<a class="reference internal" href="#crowsnest.egress.before_a_cut" title="crowsnest.egress.before_a_cut"><code class="xref py py-func docutils literal notranslate"><span class="pre">before_a_cut()</span></code></a>). The price is that a word a person wrote before an ellipsis of their own is lost
 too; a published line saying <code class="docutils literal notranslate"><span class="pre">Let</span> <span class="pre">me</span> <span class="pre">think…</span></code> reads <code class="docutils literal notranslate"><span class="pre">Let</span> <span class="pre">me</span> <span class="pre">…</span></code>, which loses nothing
 anyone acts on.</p>
 <p>Not for text that this module’s callers clip <em>after</em> sanitising (<a class="reference internal" href="crowsnest.live.html#crowsnest.live.publishable" title="crowsnest.live.publishable"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.live.publishable()</span></code></a>
@@ -252,7 +253,10 @@ every clipped line.</p>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.egress.drop_cut_words" title="crowsnest.egress.drop_cut_words"><code class="xref py py-obj docutils literal notranslate"><span class="pre">drop_cut_words</span></code></a>(text)</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.egress.before_a_cut" title="crowsnest.egress.before_a_cut"><code class="xref py py-obj docutils literal notranslate"><span class="pre">before_a_cut</span></code></a>(text, at)</p></td>
+<td><p>Where to end <code class="docutils literal notranslate"><span class="pre">text</span></code> when the word at <code class="docutils literal notranslate"><span class="pre">at</span></code> was cut: before the parts of a secret that a line break had set apart from it, where any stand there.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.egress.drop_cut_words" title="crowsnest.egress.drop_cut_words"><code class="xref py py-obj docutils literal notranslate"><span class="pre">drop_cut_words</span></code></a>(text)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">text</span></code> without any word that an ellipsis ends; each ellipsis stays.</p></td>
 </tr>
 </tbody>
@@ -292,6 +296,25 @@ every clipped line.</p>
 </dl>
 </dd></dl>
 
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.egress.before_a_cut">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.egress.</span></span><span class="sig-name descname"><span class="pre">before_a_cut</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">at</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/egress.html#before_a_cut"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.egress.before_a_cut" title="Link to this definition">#</a></dt>
+<dd><p>Where to end <code class="docutils literal notranslate"><span class="pre">text</span></code> when the word at <code class="docutils literal notranslate"><span class="pre">at</span></code> was cut: before the parts of a secret
+that a line break had set apart from it, where any stand there.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">text</span> <span class="o">=</span> <span class="s2">"use ghp_x7Kq9Zp2Lm4 Bn8Vc3Xz6Qw1…"</span>
+</span><span data-line="2"><span class="gp">&gt;&gt;&gt; </span><span class="n">text</span><span class="p">[:</span> <span class="n">before_a_cut</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">text</span><span class="o">.</span><span class="n">rindex</span><span class="p">(</span><span class="s2">" "</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)]</span>
+</span><span data-line="3"><span class="go">'use '</span>
+</span><span data-line="4"><span class="gp">&gt;&gt;&gt; </span><span class="n">before_a_cut</span><span class="p">(</span><span class="s2">"merge the first on…"</span><span class="p">,</span> <span class="mi">16</span><span class="p">)</span>
+</span><span data-line="5"><span class="go">16</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a></span></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py function">
@@ -361,7 +384,7 @@ becomes the mark for a character that could not be read.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=32b14263"></script>
+      <script src="../_static/documentation_options.js?v=96c9c67a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

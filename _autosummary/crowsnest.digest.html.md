@@ -38,6 +38,7 @@ context) -> links`).
 | [`NO_ASK`](#crowsnest.digest.NO_ASK)            | one of these words, then nothing or only a reason (`none (all landed)`, `Nothing.`, `n/a: done`).   |
 |--------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
 | [`REASON_WORDS`](#crowsnest.digest.REASON_WORDS)      | A reason longer than this many words is read as an ask, unless it is in brackets.                   |
+| [`NOT_WAITING_SHOWN`](#crowsnest.digest.NOT_WAITING_SHOWN) | How much of an ask that is not waiting any more the digest quotes.                                  |
 | [`DONE`](#crowsnest.digest.DONE)              | Issue states that mean done.                                                                        |
 | [`MAX_REFS_PER_LINE`](#crowsnest.digest.MAX_REFS_PER_LINE) | How many references one line may put on cards (`links.resolve` caps at 12 itself).                  |
 
@@ -63,6 +64,10 @@ Issue states that mean done.
 ### crowsnest.digest.MAX_REFS_PER_LINE *= 200*
 
 How many references one line may put on cards (`links.resolve` caps at 12 itself).
+
+### crowsnest.digest.NOT_WAITING_SHOWN *= 160*
+
+How much of an ask that is not waiting any more the digest quotes.
 
 ### crowsnest.digest.NO_ASK *= re.compile('^\\\\W\*(none|nothing|no longer needs (you|anything)|not a question|n/a|no open questions?|no manual[- ]task( needed)?)\\\\s\*(?P<rest>[.:;,(—-].\*)?$', re.IGNORECASE)*
 

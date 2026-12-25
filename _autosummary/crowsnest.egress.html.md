@@ -12,8 +12,8 @@ or home path cut that way is a shape no pattern in `openloops.egress` recognises
 The rows are not changed: their clipped text is attention’s material, so cutting it
 differently would resurface every item it touches. Instead the one choke point everything
 reaches the page through, [`Sanitizer`](#crowsnest.egress.Sanitizer), drops each word an ellipsis ends before it
-scrubs. A clip always cuts the last word it kept, so that is the only word that can be a
-fragment. The price is that a word a person wrote before an ellipsis of their own is lost
+scrubs, and with it the words right before that may be the first parts of the same secret,
+wrapped before the clip ([`before_a_cut()`](#crowsnest.egress.before_a_cut)). The price is that a word a person wrote before an ellipsis of their own is lost
 too; a published line saying `Let me think…` reads `Let me …`, which loses nothing
 anyone acts on.
 
@@ -23,8 +23,9 @@ every clipped line.
 
 ### Functions
 
-| [`drop_cut_words`](#crowsnest.egress.drop_cut_words)(text)   | `text` without any word that an ellipsis ends; each ellipsis stays.   |
-|-------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`before_a_cut`](#crowsnest.egress.before_a_cut)(text, at)   | Where to end `text` when the word at `at` was cut: before the parts of a secret that a line break had set apart from it, where any stand there.   |
+|---------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`drop_cut_words`](#crowsnest.egress.drop_cut_words)(text)     | `text` without any word that an ellipsis ends; each ellipsis stays.                                                                               |
 
 ### Classes
 
@@ -50,6 +51,22 @@ One field, safe to place in the document.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.egress.before_a_cut(text, at)
+
+Where to end `text` when the word at `at` was cut: before the parts of a secret
+that a line break had set apart from it, where any stand there.
+
+```pycon
+>>> text = "use ghp_x7Kq9Zp2Lm4 Bn8Vc3Xz6Qw1…"
+>>> text[: before_a_cut(text, text.rindex(" ") + 1)]
+'use '
+>>> before_a_cut("merge the first on…", 16)
+16
+```
+
+* **Return type:**
+  [`int`](https://docs.python.org/3/builtins/functions.html#int)
 
 ### crowsnest.egress.drop_cut_words(text)
 

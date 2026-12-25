@@ -195,6 +195,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.live.publishable"><code class="docutils literal notranslate"><span class="pre">publishable()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.live.reads_in_flight"><code class="docutils literal notranslate"><span class="pre">reads_in_flight()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.live.recap_lines"><code class="docutils literal notranslate"><span class="pre">recap_lines()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.live.shown_line"><code class="docutils literal notranslate"><span class="pre">shown_line()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.live.uncut"><code class="docutils literal notranslate"><span class="pre">uncut()</span></code></a></li>
 </ul>
 </div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
@@ -313,7 +314,10 @@ the artifact, so what is not on the page is not in the <code class="docutils lit
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.live.recap_lines" title="crowsnest.live.recap_lines"><code class="xref py py-obj docutils literal notranslate"><span class="pre">recap_lines</span></code></a>(session, activity, digest, *[, ...])</p></td>
 <td><p>Five sanitised lines about one session, each item with the time of its own source.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.live.uncut" title="crowsnest.live.uncut"><code class="xref py py-obj docutils literal notranslate"><span class="pre">uncut</span></code></a>(text)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.live.shown_line" title="crowsnest.live.shown_line"><code class="xref py py-obj docutils literal notranslate"><span class="pre">shown_line</span></code></a>(value, *[, limit])</p></td>
+<td><p>What a session said, as it came, for a place that shows one line of at most <code class="docutils literal notranslate"><span class="pre">limit</span></code> characters: the one entry for it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.live.uncut" title="crowsnest.live.uncut"><code class="xref py py-obj docutils literal notranslate"><span class="pre">uncut</span></code></a>(text)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">text</span></code> without its last word, when an earlier clip may have cut that word.</p></td>
 </tr>
 </tbody>
@@ -435,13 +439,34 @@ flight or what it asks; the digest.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.live.shown_line">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.live.</span></span><span class="sig-name descname"><span class="pre">shown_line</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">limit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/live.html#shown_line"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.live.shown_line" title="Link to this definition">#</a></dt>
+<dd><p>What a session said, as it came, for a place that shows one line of at most
+<code class="docutils literal notranslate"><span class="pre">limit</span></code> characters: the one entry for it. Judged while its lines are together, then
+as the one line it becomes, then cut where no secret is cut. A caller that splits,
+squeezes or cuts a text before it is judged can hide what makes a secret one.</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">shown_line</span><span class="p">(</span><span class="s2">"merge the first one</span><span class="se">\n</span><span class="s2">then the second"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span>
+</span><span data-line="2"><span class="go">'merge the first …'</span>
+</span><span data-line="3"><span class="gp">&gt;&gt;&gt; </span><span class="n">shown_line</span><span class="p">(</span><span class="s2">"one</span><span class="se">\n</span><span class="s2">  two"</span><span class="p">),</span> <span class="n">shown_line</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="4"><span class="go">('one two', '')</span>
+</span></pre></div>
+</div>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.live.uncut">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.live.</span></span><span class="sig-name descname"><span class="pre">uncut</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">text</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/live.html#uncut"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.live.uncut" title="Link to this definition">#</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">text</span></code> without its last word, when an earlier clip may have cut that word.</p>
 <p>Some text is clipped before it reaches a sanitiser: a tool call’s argument is, in
 <a class="reference internal" href="crowsnest.activity.html#crowsnest.activity.describe_tool" title="crowsnest.activity.describe_tool"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.activity.describe_tool()</span></code></a>. A token or a home path cut there is a shape
 the sanitiser no longer recognises, so publishing the cut word publishes most of the
-secret. A text ending in an ellipsis therefore loses the word the ellipsis ends; the
+secret. A text ending in an ellipsis therefore loses the word the ellipsis ends, and
+any parts of a secret right before it (<a class="reference internal" href="crowsnest.egress.html#crowsnest.egress.before_a_cut" title="crowsnest.egress.before_a_cut"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.egress.before_a_cut()</span></code></a>); the
 ellipsis stays, to say something was left out.</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="gp">&gt;&gt;&gt; </span><span class="n">uncut</span><span class="p">(</span><span class="s1">'Bash: use ghp_AAAAAAAA…'</span><span class="p">),</span> <span class="n">uncut</span><span class="p">(</span><span class="s1">'Read: notes.md'</span><span class="p">)</span>
 </span><span data-line="2"><span class="go">('Bash: use …', 'Read: notes.md')</span>
@@ -496,7 +521,7 @@ ellipsis stays, to say something was left out.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=32b14263"></script>
+      <script src="../_static/documentation_options.js?v=96c9c67a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

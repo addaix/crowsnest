@@ -8,6 +8,7 @@ crowsnest.egress
 
    .. autosummary::
    
+      before_a_cut
       drop_cut_words
    
    .. rubric:: Classes

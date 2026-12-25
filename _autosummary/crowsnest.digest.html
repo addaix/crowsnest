@@ -188,6 +188,7 @@ data-aria-dark="Switch to auto color mode">
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#crowsnest.digest.DONE"><code class="docutils literal notranslate"><span class="pre">DONE</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.digest.MAX_REFS_PER_LINE"><code class="docutils literal notranslate"><span class="pre">MAX_REFS_PER_LINE</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.digest.NOT_WAITING_SHOWN"><code class="docutils literal notranslate"><span class="pre">NOT_WAITING_SHOWN</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.digest.NO_ASK"><code class="docutils literal notranslate"><span class="pre">NO_ASK</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.digest.REASON_WORDS"><code class="docutils literal notranslate"><span class="pre">REASON_WORDS</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.digest.ask_text"><code class="docutils literal notranslate"><span class="pre">ask_text()</span></code></a></li>
@@ -280,10 +281,13 @@ to be published.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.REASON_WORDS" title="crowsnest.digest.REASON_WORDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">REASON_WORDS</span></code></a></p></td>
 <td><p>A reason longer than this many words is read as an ask, unless it is in brackets.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.DONE" title="crowsnest.digest.DONE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DONE</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.NOT_WAITING_SHOWN" title="crowsnest.digest.NOT_WAITING_SHOWN"><code class="xref py py-obj docutils literal notranslate"><span class="pre">NOT_WAITING_SHOWN</span></code></a></p></td>
+<td><p>How much of an ask that is not waiting any more the digest quotes.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.DONE" title="crowsnest.digest.DONE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DONE</span></code></a></p></td>
 <td><p>Issue states that mean done.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.digest.MAX_REFS_PER_LINE" title="crowsnest.digest.MAX_REFS_PER_LINE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_REFS_PER_LINE</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.digest.MAX_REFS_PER_LINE" title="crowsnest.digest.MAX_REFS_PER_LINE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAX_REFS_PER_LINE</span></code></a></p></td>
 <td><p>How many references one line may put on cards (<code class="docutils literal notranslate"><span class="pre">links.resolve</span></code> caps at 12 itself).</p></td>
 </tr>
 </tbody>
@@ -339,6 +343,12 @@ to be published.</p>
 <dt class="sig sig-object py" id="crowsnest.digest.MAX_REFS_PER_LINE">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.digest.</span></span><span class="sig-name descname"><span class="pre">MAX_REFS_PER_LINE</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">200</span></span><a class="headerlink" href="#crowsnest.digest.MAX_REFS_PER_LINE" title="Link to this definition">#</a></dt>
 <dd><p>How many references one line may put on cards (<code class="docutils literal notranslate"><span class="pre">links.resolve</span></code> caps at 12 itself).</p>
+</dd></dl>
+
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.digest.NOT_WAITING_SHOWN">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.digest.</span></span><span class="sig-name descname"><span class="pre">NOT_WAITING_SHOWN</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">160</span></span><a class="headerlink" href="#crowsnest.digest.NOT_WAITING_SHOWN" title="Link to this definition">#</a></dt>
+<dd><p>How much of an ask that is not waiting any more the digest quotes.</p>
 </dd></dl>
 
 <dl class="py data">
@@ -565,7 +575,7 @@ the browser steps it holds. <code class="docutils literal notranslate"><span cla
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=32b14263"></script>
+      <script src="../_static/documentation_options.js?v=96c9c67a"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

@@ -738,6 +738,7 @@ The repositories this box handed a change to within [`HANDED_KEEP_DAYS`](#crowsn
 ### crowsnest.lander.handoff_comment(`*`, session, host, at)
 
 The comment a hand-off leaves: one line for people, one marker for the lander.
+`host` goes in as it is given ([`hand_off()`](#crowsnest.lander.hand_off) gives this machine’s mark).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

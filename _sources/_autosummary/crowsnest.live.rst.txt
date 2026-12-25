@@ -22,5 +22,6 @@ crowsnest.live
       publishable
       reads_in_flight
       recap_lines
+      shown_line
       uncut
    

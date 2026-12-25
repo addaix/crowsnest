@@ -595,6 +595,14 @@ A command line’s program, and for an interpreter the script or module it runs.
 'node (vitest 2)'
 ```
 
+Its name goes into a push, so an argument is named only where it reads as a script’s
+or a subcommand’s name, and code given on the command line (`-c`) never is:
+
+```pycon
+>>> program_of('node https://ana:pw@example.org'), program_of('sh -c "deploy x"')
+('node', 'sh')
+```
+
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
