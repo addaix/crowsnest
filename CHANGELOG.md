@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.488] - 2026-12-25
+
+- A text is judged whole before it is split, squeezed or cut ([#851](https://github.com/addaix/crowsnest/pull/851))
+
 ## [0.0.487] - 2026-12-24
 
 - The unlanded check follows a command into the folder it reached ([#849](https://github.com/addaix/crowsnest/pull/849))
