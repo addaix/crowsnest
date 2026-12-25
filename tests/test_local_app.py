@@ -402,7 +402,9 @@ def test_the_real_annals_app_mounts_without_a_redirect_loop(tmp_path):
     app = api.mk_app(data_dir=tmp_path, base_path="/annals", links=[])
     c = client(annals=app)
     got = c.get("/annals/")
-    assert got.headers["cache-control"] == "no-cache"  # annals' own, kept
+    # annals' own, kept: this app's pages say DENY
+    assert got.headers["x-frame-options"] == "SAMEORIGIN"
+    assert c.get("/").headers["x-frame-options"] == "DENY"
     assert got.status_code == 200 and "<html" in got.text.lower()
     assert c.get("/annals", follow_redirects=False).headers["location"] == "/annals/"
     assert "the map" in c.get("/").text  # this app's root, not annals' redirect

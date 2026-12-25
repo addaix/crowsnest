@@ -198,6 +198,7 @@ def test_the_opened_map_shows_a_filter_as_one_chip(opened, width):
     expect(shut).to_be_visible()
     expect(page.locator("#strip")).to_be_hidden()
     expect(chip).to_be_hidden()
+    expect(page.locator("[data-pressed]")).to_have_count(0)
     place = shut.bounding_box()
     shut.tap()
     part(page, "needs").tap()
@@ -207,6 +208,7 @@ def test_the_opened_map_shows_a_filter_as_one_chip(opened, width):
         page.get_by_role("button", name="Only the 14 that need you: show all")
     ).to_be_visible()
     expect(page.locator("#strip")).to_be_hidden()
+    expect(page.locator("[data-pressed]")).to_have_count(0)  # drawn smaller while it is
     assert shut.bounding_box() == place
     views, own = page.locator("#views").bounding_box(), chip.bounding_box()
     assert (
@@ -214,6 +216,7 @@ def test_the_opened_map_shows_a_filter_as_one_chip(opened, width):
     )  # one row, still a row of views
     chip.tap()
     expect(chip).to_be_hidden()
+    expect(page.locator("[data-pressed]")).to_have_count(0)
     assert shut.bounding_box() == place and on_the_map(page)[1] == sorted(COUNTS)
     shut.tap()
     expect(page.locator("#strip")).to_be_visible()
