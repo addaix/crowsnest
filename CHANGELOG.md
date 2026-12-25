@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.499] - 2026-12-25
+
+- The inbox says which machine has the unread answers it cannot list ([#866](https://github.com/addaix/crowsnest/pull/866))
+
 ## [0.0.498] - 2026-12-25
 
 - A roster row says which folders its session was started with ([#865](https://github.com/addaix/crowsnest/pull/865))
