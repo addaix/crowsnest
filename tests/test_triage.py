@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from crowsnest.ledger import read_ledger
 from crowsnest.triage import (
     GROUPS,
     REASON_LIMIT,
@@ -1098,3 +1099,71 @@ def test_nothing_owed_to_the_owner_by_name_is_finished(owner):
 def test_an_owners_name_is_text_and_no_pattern():
     page = {"fields": {"state": "done — a look for jxr"}, "free": "", "updated_at": 0}
     assert classify_row(_row(), ledger=page, owner="j.r")["group"] == "safe_to_close"
+
+
+# A line the ledger does not know, right under "open questions: none" (#846)
+
+
+def _finished_with(tmp_path, *lines):
+    """The verdict on a finished session whose ledger goes on so after its state."""
+    page = tmp_path / "s.md"
+    page.write_text("\n".join(["state: done — every PR merged, CI green", *lines]) + "\n")
+    return classify_row(_row(), ledger=read_ledger("s", ledger_dir=tmp_path))
+
+
+@pytest.mark.parametrize(
+    "below",
+    ["resume from: nothing to resume", "branch: none left\nblockers: none"],
+)
+@pytest.mark.parametrize("none", ["none", "None.", "- none", "n/a"])
+def test_a_line_of_its_own_under_no_question_is_no_question(tmp_path, none, below):
+    got = _finished_with(tmp_path, f"open questions: {none}", below)
+    assert got["group"] == "safe_to_close"
+
+
+@pytest.mark.parametrize(
+    "below",
+    [
+        "squash or rebase?",
+        "one thing: squash or rebase?",
+        "resume from: nothing\nshould I delete the branch?",
+        "Thor: rotate the key",
+        "for you: rotate the key",
+        "please rotate the key: it expires today",
+        "blocked on: a token",
+        "still open: the merge of #3",
+        "decision: squash or rebase the branch",
+        "resume from: nothing\ndecision: squash or rebase the branch",
+        "resume from: nothing\nsquash or rebase",
+        "question 1: which name do you want",
+        "choice: A or B, you pick",
+        "note: which of the two names do you want",
+        "from you: the API key",
+        "sign: the contract in the inbox",
+        "blocker: billing is off",
+        "reminder: renew the certificate before Friday",
+        "handoff: enable billing in the console",
+        "warning: production is down",
+        "branch: squash or rebase",
+        "backlog: none, renew the certificate before Friday",
+        "branch: none left, the key is to be rotated",
+        "resume from: nothing works before billing is on",
+        "branch: none; the deploy is yours",
+        "PR 12 merged: no",
+        "blocker: no",
+        "API key: none",
+        "disk space: none left",
+        "resume from: nothing\n\ndecision: squash or rebase",
+        "resume from: nothing\n\nsign: the contract in the inbox",
+        "resume from: nothing\n\nfrom you: the API key",
+    ],
+)
+def test_what_is_asked_under_a_none_is_still_asked(tmp_path, below):
+    got = _finished_with(tmp_path, "open questions: none", below)
+    assert got["group"] == "needs_you"
+
+
+def test_a_question_over_several_lines_stays_whole(tmp_path):
+    asked = "Squash or rebase the branch\nnote: it has two authors"
+    got = _finished_with(tmp_path, f"open questions: {asked}")
+    assert got["group"] == "needs_you" and "two authors" in got["reason"]
