@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.493] - 2026-12-25
+
+- A merge or a reply that GitHub cuts short is finished by the next tick ([#861](https://github.com/addaix/crowsnest/pull/861))
+
 ## [0.0.492] - 2026-12-25
 
 - Two tests that failed for nothing: a header that is the same on both, a button still pressed ([#860](https://github.com/addaix/crowsnest/pull/860))
