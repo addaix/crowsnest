@@ -322,7 +322,7 @@ idle sessions (the roster, the reaper) pass it.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.activity.Activity" title="crowsnest.activity.Activity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Activity</span></code></a>([session_id, last_event_at, ...])</p></td>
 <td><p>What one session is doing, as its transcript tail reads.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.activity.Turn" title="crowsnest.activity.Turn"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Turn</span></code></a>(index, prompt, prompt_at, reply, ...)</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.activity.Turn" title="crowsnest.activity.Turn"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Turn</span></code></a>(index, prompt, prompt_at, reply, ...[, ...])</p></td>
 <td><p>One exchange: a human prompt, what the assistant did, and its last words.</p></td>
 </tr>
 </tbody>
@@ -380,9 +380,12 @@ few milliseconds. The window doubles until it holds a human prompt.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py" id="crowsnest.activity.Turn">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.activity.</span></span><span class="sig-name descname"><span class="pre">Turn</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prompt</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prompt_at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reply</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reply_at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tools</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/activity.html#Turn"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.activity.Turn" title="Link to this definition">#</a></dt>
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">crowsnest.activity.</span></span><span class="sig-name descname"><span class="pre">Turn</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">index</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prompt</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prompt_at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reply</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reply_at</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tools</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">texts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/activity.html#Turn"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.activity.Turn" title="Link to this definition">#</a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>One exchange: a human prompt, what the assistant did, and its last words.</p>
+<p><code class="docutils literal notranslate"><span class="pre">texts</span></code> is everything it wrote in the turn, oldest first, <code class="docutils literal notranslate"><span class="pre">reply</span></code> (its last words)
+included: a long turn often answers first and then works on, so an answer may stand
+in any of them.</p>
 <dl class="field-list simple">
 </dl>
 <dl class="py method">

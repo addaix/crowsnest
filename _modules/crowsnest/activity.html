@@ -678,288 +678,310 @@ data-aria-dark="Switch to auto color mode">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.activity.html#crowsnest.Turn">[docs]</a>
 </span><span data-line="438"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span data-line="439"><span class="k">class</span><span class="w"> </span><span class="nc">Turn</span><span class="p">:</span>
-</span><span data-line="440"><span class="w">    </span><span class="sd">"""One exchange: a human prompt, what the assistant did, and its last words."""</span>
+</span><span data-line="440"><span class="w">    </span><span class="sd">"""One exchange: a human prompt, what the assistant did, and its last words.</span>
 </span><span data-line="441">
-</span><span data-line="442">    <span class="n">index</span><span class="p">:</span> <span class="nb">int</span>
-</span><span data-line="443">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="444">    <span class="n">prompt_at</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="445">    <span class="n">reply</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="446">    <span class="n">reply_at</span><span class="p">:</span> <span class="nb">str</span>
-</span><span data-line="447">    <span class="n">tools</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
-</span><span data-line="448">
+</span><span data-line="442"><span class="sd">    ``texts`` is everything it wrote in the turn, oldest first, ``reply`` (its last words)</span>
+</span><span data-line="443"><span class="sd">    included: a long turn often answers first and then works on, so an answer may stand</span>
+</span><span data-line="444"><span class="sd">    in any of them.</span>
+</span><span data-line="445"><span class="sd">    """</span>
+</span><span data-line="446">
+</span><span data-line="447">    <span class="n">index</span><span class="p">:</span> <span class="nb">int</span>
+</span><span data-line="448">    <span class="n">prompt</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="449">    <span class="n">prompt_at</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="450">    <span class="n">reply</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="451">    <span class="n">reply_at</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="452">    <span class="n">tools</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+</span><span data-line="453">    <span class="n">texts</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="454">
 <div class="viewcode-block" id="Turn.as_dict">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.activity.html#crowsnest.Turn.as_dict">[docs]</a>
-</span><span data-line="449">    <span class="k">def</span><span class="w"> </span><span class="nf">as_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="450"><span class="w">        </span><span class="sd">"""The turn as a plain dict."""</span>
-</span><span data-line="451">        <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span></div>
+</span><span data-line="455">    <span class="k">def</span><span class="w"> </span><span class="nf">as_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="456"><span class="w">        </span><span class="sd">"""The turn as a plain dict."""</span>
+</span><span data-line="457">        <span class="k">return</span> <span class="n">asdict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span></div>
 </div>
 
-</span><span data-line="452">
-</span><span data-line="453">
-</span><span data-line="454"><span class="k">def</span><span class="w"> </span><span class="nf">_opens_a_turn</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="455"><span class="w">    </span><span class="sd">"""A ``user`` record that could be a human prompt: not a tool result, not injected."""</span>
-</span><span data-line="456">    <span class="k">if</span> <span class="p">(</span>
-</span><span data-line="457">        <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"user"</span>
-</span><span data-line="458">        <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isMeta"</span><span class="p">)</span>
-</span><span data-line="459">        <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isCompactSummary"</span><span class="p">)</span>
-</span><span data-line="460">    <span class="p">):</span>
-</span><span data-line="461">        <span class="k">return</span> <span class="kc">False</span>
-</span><span data-line="462">    <span class="k">return</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"tool_result"</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">_blocks</span><span class="p">(</span><span class="n">record</span><span class="p">))</span>
-</span><span data-line="463">
-</span><span data-line="464">
-</span><span data-line="465"><span class="k">def</span><span class="w"> </span><span class="nf">_turn_chunks</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]:</span>
-</span><span data-line="466"><span class="w">    </span><span class="sd">"""Split main-thread records at each human prompt.</span>
-</span><span data-line="467">
-</span><span data-line="468"><span class="sd">    A ``user`` record that opens a chunk but carries no human text once its tooling</span>
-</span><span data-line="469"><span class="sd">    wrappers are stripped -- a system reminder, a task notification -- was not a turn, and</span>
-</span><span data-line="470"><span class="sd">    its chunk is folded into the turn before it. That judgement is</span>
-</span><span data-line="471"><span class="sd">    :func:`openloops.transcripts.parse_session`'s, made on the chunk, not repeated here.</span>
-</span><span data-line="472"><span class="sd">    """</span>
-</span><span data-line="473">    <span class="n">chunks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[[]]</span>
-</span><span data-line="474">    <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
-</span><span data-line="475">        <span class="k">if</span> <span class="n">_opens_a_turn</span><span class="p">(</span><span class="n">rec</span><span class="p">):</span>
-</span><span data-line="476">            <span class="n">chunks</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">rec</span><span class="p">])</span>
-</span><span data-line="477">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="478">            <span class="n">chunks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
-</span><span data-line="479">    <span class="n">turns</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="480">    <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">chunks</span><span class="p">:</span>
-</span><span data-line="481">        <span class="k">if</span> <span class="n">chunk</span> <span class="ow">and</span> <span class="n">parse_session</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">:</span>
-</span><span data-line="482">            <span class="n">turns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
-</span><span data-line="483">        <span class="k">elif</span> <span class="n">turns</span><span class="p">:</span>
-</span><span data-line="484">            <span class="n">turns</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
-</span><span data-line="485">    <span class="k">return</span> <span class="n">turns</span>
-</span><span data-line="486">
-</span><span data-line="487">
+</span><span data-line="458">
+</span><span data-line="459">
+</span><span data-line="460"><span class="k">def</span><span class="w"> </span><span class="nf">_opens_a_turn</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="461"><span class="w">    </span><span class="sd">"""A ``user`` record that could be a human prompt: not a tool result, not injected."""</span>
+</span><span data-line="462">    <span class="k">if</span> <span class="p">(</span>
+</span><span data-line="463">        <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"user"</span>
+</span><span data-line="464">        <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isMeta"</span><span class="p">)</span>
+</span><span data-line="465">        <span class="ow">or</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isCompactSummary"</span><span class="p">)</span>
+</span><span data-line="466">    <span class="p">):</span>
+</span><span data-line="467">        <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="468">    <span class="k">return</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"tool_result"</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">_blocks</span><span class="p">(</span><span class="n">record</span><span class="p">))</span>
+</span><span data-line="469">
+</span><span data-line="470">
+</span><span data-line="471"><span class="k">def</span><span class="w"> </span><span class="nf">_turn_chunks</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]:</span>
+</span><span data-line="472"><span class="w">    </span><span class="sd">"""Split main-thread records at each human prompt.</span>
+</span><span data-line="473">
+</span><span data-line="474"><span class="sd">    A ``user`` record that opens a chunk but carries no human text once its tooling</span>
+</span><span data-line="475"><span class="sd">    wrappers are stripped -- a system reminder, a task notification -- was not a turn, and</span>
+</span><span data-line="476"><span class="sd">    its chunk is folded into the turn before it. That judgement is</span>
+</span><span data-line="477"><span class="sd">    :func:`openloops.transcripts.parse_session`'s, made on the chunk, not repeated here.</span>
+</span><span data-line="478"><span class="sd">    """</span>
+</span><span data-line="479">    <span class="n">chunks</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[[]]</span>
+</span><span data-line="480">    <span class="k">for</span> <span class="n">rec</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+</span><span data-line="481">        <span class="k">if</span> <span class="n">_opens_a_turn</span><span class="p">(</span><span class="n">rec</span><span class="p">):</span>
+</span><span data-line="482">            <span class="n">chunks</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">rec</span><span class="p">])</span>
+</span><span data-line="483">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="484">            <span class="n">chunks</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">rec</span><span class="p">)</span>
+</span><span data-line="485">    <span class="n">turns</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="486">    <span class="k">for</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="n">chunks</span><span class="p">:</span>
+</span><span data-line="487">        <span class="k">if</span> <span class="n">chunk</span> <span class="ow">and</span> <span class="n">parse_session</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">:</span>
+</span><span data-line="488">            <span class="n">turns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+</span><span data-line="489">        <span class="k">elif</span> <span class="n">turns</span><span class="p">:</span>
+</span><span data-line="490">            <span class="n">turns</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+</span><span data-line="491">    <span class="k">return</span> <span class="n">turns</span>
+</span><span data-line="492">
+</span><span data-line="493">
+</span><span data-line="494"><span class="k">def</span><span class="w"> </span><span class="nf">_texts</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+</span><span data-line="495"><span class="w">    </span><span class="sd">"""What the assistant wrote in ``records``, one per record that holds text."""</span>
+</span><span data-line="496">    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="497">    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+</span><span data-line="498">        <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"assistant"</span><span class="p">:</span>
+</span><span data-line="499">            <span class="k">continue</span>
+</span><span data-line="500">        <span class="n">content</span> <span class="o">=</span> <span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"content"</span><span class="p">)</span>
+</span><span data-line="501">        <span class="n">said</span> <span class="o">=</span> <span class="p">[</span><span class="n">content</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">content</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="p">[]</span>
+</span><span data-line="502">        <span class="n">said</span> <span class="o">+=</span> <span class="p">[</span><span class="n">b</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">_blocks</span><span class="p">(</span><span class="n">record</span><span class="p">)</span> <span class="k">if</span> <span class="n">b</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"text"</span><span class="p">]</span>
+</span><span data-line="503">        <span class="n">text</span> <span class="o">=</span> <span class="s2">"</span><span class="se">\n\n</span><span class="s2">"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">t</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">said</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">t</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">t</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+</span><span data-line="504">        <span class="k">if</span> <span class="n">text</span><span class="p">:</span>
+</span><span data-line="505">            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="506">    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+</span><span data-line="507">
+</span><span data-line="508">
 <div class="viewcode-block" id="read_turns">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.activity.html#crowsnest.read_turns">[docs]</a>
-</span><span data-line="488"><span class="k">def</span><span class="w"> </span><span class="nf">read_turns</span><span class="p">(</span>
-</span><span data-line="489">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
-</span><span data-line="490">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="491">    <span class="n">last</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">,</span>
-</span><span data-line="492">    <span class="n">before</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="493"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Turn</span><span class="p">]:</span>
-</span><span data-line="494"><span class="w">    </span><span class="sd">"""The last ``last`` turns of a transcript, oldest first; ``before=N`` pages back.</span>
-</span><span data-line="495">
-</span><span data-line="496"><span class="sd">    Reads the whole file. This is the deep path, taken on request when the tail did not</span>
-</span><span data-line="497"><span class="sd">    carry enough context -- still cheaper than a turn of the watched session's own.</span>
-</span><span data-line="498"><span class="sd">    """</span>
-</span><span data-line="499">    <span class="n">chunks</span> <span class="o">=</span> <span class="n">_turn_chunks</span><span class="p">(</span><span class="n">_main_thread</span><span class="p">(</span><span class="n">load_records</span><span class="p">(</span><span class="n">path</span><span class="p">)))</span>
-</span><span data-line="500">    <span class="n">turns</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="501">    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">chunks</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
-</span><span data-line="502">        <span class="n">session</span> <span class="o">=</span> <span class="n">parse_session</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
-</span><span data-line="503">        <span class="n">calls</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_tool_calls</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
-</span><span data-line="504">        <span class="n">turns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="505">            <span class="n">Turn</span><span class="p">(</span>
-</span><span data-line="506">                <span class="n">index</span><span class="o">=</span><span class="n">index</span><span class="p">,</span>
-</span><span data-line="507">                <span class="n">prompt</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">,</span>
-</span><span data-line="508">                <span class="n">prompt_at</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_prompt_at</span><span class="p">,</span>
-</span><span data-line="509">                <span class="n">reply</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_assistant_text</span><span class="p">,</span>
-</span><span data-line="510">                <span class="n">reply_at</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_turn_at</span><span class="p">,</span>
-</span><span data-line="511">                <span class="n">tools</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">describe_tool</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">calls</span><span class="p">),</span>
-</span><span data-line="512">            <span class="p">)</span>
-</span><span data-line="513">        <span class="p">)</span>
-</span><span data-line="514">    <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="515">        <span class="n">turns</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">turns</span> <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">index</span> <span class="o">&lt;</span> <span class="n">before</span><span class="p">]</span>
-</span><span data-line="516">    <span class="k">return</span> <span class="n">turns</span><span class="p">[</span><span class="o">-</span><span class="n">last</span><span class="p">:]</span> <span class="k">if</span> <span class="n">last</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">turns</span></div>
+</span><span data-line="509"><span class="k">def</span><span class="w"> </span><span class="nf">read_turns</span><span class="p">(</span>
+</span><span data-line="510">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span data-line="511">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="512">    <span class="n">last</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5</span><span class="p">,</span>
+</span><span data-line="513">    <span class="n">before</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="514"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Turn</span><span class="p">]:</span>
+</span><span data-line="515"><span class="w">    </span><span class="sd">"""The last ``last`` turns of a transcript, oldest first; ``before=N`` pages back.</span>
+</span><span data-line="516">
+</span><span data-line="517"><span class="sd">    Reads the whole file. This is the deep path, taken on request when the tail did not</span>
+</span><span data-line="518"><span class="sd">    carry enough context -- still cheaper than a turn of the watched session's own.</span>
+</span><span data-line="519"><span class="sd">    """</span>
+</span><span data-line="520">    <span class="n">chunks</span> <span class="o">=</span> <span class="n">_turn_chunks</span><span class="p">(</span><span class="n">_main_thread</span><span class="p">(</span><span class="n">load_records</span><span class="p">(</span><span class="n">path</span><span class="p">)))</span>
+</span><span data-line="521">    <span class="n">turns</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="522">    <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">chunk</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">chunks</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="mi">1</span><span class="p">):</span>
+</span><span data-line="523">        <span class="n">session</span> <span class="o">=</span> <span class="n">parse_session</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+</span><span data-line="524">        <span class="n">calls</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">_tool_calls</span><span class="p">(</span><span class="n">chunk</span><span class="p">)</span>
+</span><span data-line="525">        <span class="n">turns</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="526">            <span class="n">Turn</span><span class="p">(</span>
+</span><span data-line="527">                <span class="n">index</span><span class="o">=</span><span class="n">index</span><span class="p">,</span>
+</span><span data-line="528">                <span class="n">prompt</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_user_prompt</span><span class="p">,</span>
+</span><span data-line="529">                <span class="n">prompt_at</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_prompt_at</span><span class="p">,</span>
+</span><span data-line="530">                <span class="n">reply</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_assistant_text</span><span class="p">,</span>
+</span><span data-line="531">                <span class="n">reply_at</span><span class="o">=</span><span class="n">session</span><span class="o">.</span><span class="n">last_turn_at</span><span class="p">,</span>
+</span><span data-line="532">                <span class="n">tools</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="n">describe_tool</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">i</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">calls</span><span class="p">),</span>
+</span><span data-line="533">                <span class="n">texts</span><span class="o">=</span><span class="n">_texts</span><span class="p">(</span><span class="n">chunk</span><span class="p">),</span>
+</span><span data-line="534">            <span class="p">)</span>
+</span><span data-line="535">        <span class="p">)</span>
+</span><span data-line="536">    <span class="k">if</span> <span class="n">before</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="537">        <span class="n">turns</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">turns</span> <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">index</span> <span class="o">&lt;</span> <span class="n">before</span><span class="p">]</span>
+</span><span data-line="538">    <span class="k">return</span> <span class="n">turns</span><span class="p">[</span><span class="o">-</span><span class="n">last</span><span class="p">:]</span> <span class="k">if</span> <span class="n">last</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">turns</span></div>
 
-</span><span data-line="517">
-</span><span data-line="518">
-</span><span data-line="519"><span class="c1"># --------------------------------------------------------------------------------------</span>
-</span><span data-line="520"><span class="c1"># Watchers still armed (#347): what a kill took from a session that looked idle</span>
-</span><span data-line="521">
-</span><span data-line="522"><span class="c1">#: What a ``Monitor`` runs for when its call names no ``timeout_ms``, and at most: Claude</span>
-</span><span data-line="523"><span class="c1">#: Code caps it at 30 minutes, so a monitor launched earlier than that has ended. A</span>
-</span><span data-line="524"><span class="c1">#: ``persistent`` one has no deadline: it runs until stopped or the session ends.</span>
-</span><span data-line="525"><span class="n">MONITOR_DFLT_MS</span> <span class="o">=</span> <span class="mi">300_000</span>
-</span><span data-line="526"><span class="n">MONITOR_MAX_MS</span> <span class="o">=</span> <span class="mi">1_800_000</span>
-</span><span data-line="527">
-</span><span data-line="528"><span class="c1">#: How far before a transcript's last record :func:`armed_tasks` looks for a launch.</span>
-</span><span data-line="529"><span class="n">ARMED_LOOK_BACK_S</span> <span class="o">=</span> <span class="mi">24</span> <span class="o">*</span> <span class="mf">3600.0</span>
-</span><span data-line="530">
-</span><span data-line="531"><span class="c1">#: The calls that end a background task by its id (``TaskStop``; older names before it).</span>
-</span><span data-line="532"><span class="n">_STOPS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"TaskStop"</span><span class="p">,</span> <span class="s2">"KillShell"</span><span class="p">,</span> <span class="s2">"KillBash"</span><span class="p">)</span>
-</span><span data-line="533"><span class="c1">#: A launch that started confirms it in its result, naming its task: ``... in background</span>
-</span><span data-line="534"><span class="c1">#: with ID: X`` (a shell command), ``Monitor started (task X, ...`` or ``agentId: X`` (an</span>
-</span><span data-line="535"><span class="c1">#: agent sent to the background). A launch refused or failed names none.</span>
-</span><span data-line="536"><span class="n">_TASK_ID</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:with ID:|\(task|agentId:)\s+([A-Za-z0-9_-]+)"</span><span class="p">)</span>
-</span><span data-line="537"><span class="n">_NOTICE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"&lt;task-notification&gt;"</span><span class="p">,</span> <span class="s2">"&lt;/task-notification&gt;"</span><span class="p">)</span>
-</span><span data-line="538"><span class="n">_NOTICE_IDS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;(?:task-id|tool-use-id)&gt;([^&lt;]*)&lt;/"</span><span class="p">)</span>
-</span><span data-line="539"><span class="n">_NOTICE_STATUS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;status&gt;([^&lt;]*)&lt;/"</span><span class="p">)</span>
-</span><span data-line="540"><span class="c1">#: The records a notification reaches the session in (never the API request copies).</span>
-</span><span data-line="541"><span class="n">_NOTICE_RECORDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"user"</span><span class="p">,</span> <span class="s2">"attachment"</span><span class="p">,</span> <span class="s2">"queue-operation"</span><span class="p">)</span>
-</span><span data-line="542">
+</span><span data-line="539">
+</span><span data-line="540">
+</span><span data-line="541"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="542"><span class="c1"># Watchers still armed (#347): what a kill took from a session that looked idle</span>
 </span><span data-line="543">
-</span><span data-line="544"><span class="k">def</span><span class="w"> </span><span class="nf">_epoch</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span data-line="545">    <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
-</span><span data-line="546">
-</span><span data-line="547">    <span class="n">stamp</span> <span class="o">=</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-</span><span data-line="548">    <span class="k">if</span> <span class="ow">not</span> <span class="n">stamp</span><span class="p">:</span>
-</span><span data-line="549">        <span class="k">return</span> <span class="mf">0.0</span>
-</span><span data-line="550">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="551">        <span class="n">when</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">stamp</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
-</span><span data-line="552">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="553">        <span class="k">return</span> <span class="mf">0.0</span>
-</span><span data-line="554">    <span class="k">if</span> <span class="n">when</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># a stamp without a zone is the transcript's UTC</span>
-</span><span data-line="555">        <span class="n">when</span> <span class="o">=</span> <span class="n">when</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
-</span><span data-line="556">    <span class="k">return</span> <span class="n">when</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span>
-</span><span data-line="557">
-</span><span data-line="558">
-</span><span data-line="559"><span class="k">def</span><span class="w"> </span><span class="nf">_result_text</span><span class="p">(</span><span class="n">content</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="560">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">content</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span data-line="561">        <span class="k">return</span> <span class="n">content</span>
-</span><span data-line="562">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">content</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
-</span><span data-line="563">        <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">content</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="nb">dict</span><span class="p">))</span>
-</span><span data-line="564">    <span class="k">return</span> <span class="s2">""</span>
+</span><span data-line="544"><span class="c1">#: What a ``Monitor`` runs for when its call names no ``timeout_ms``, and at most: Claude</span>
+</span><span data-line="545"><span class="c1">#: Code caps it at 30 minutes, so a monitor launched earlier than that has ended. A</span>
+</span><span data-line="546"><span class="c1">#: ``persistent`` one has no deadline: it runs until stopped or the session ends.</span>
+</span><span data-line="547"><span class="n">MONITOR_DFLT_MS</span> <span class="o">=</span> <span class="mi">300_000</span>
+</span><span data-line="548"><span class="n">MONITOR_MAX_MS</span> <span class="o">=</span> <span class="mi">1_800_000</span>
+</span><span data-line="549">
+</span><span data-line="550"><span class="c1">#: How far before a transcript's last record :func:`armed_tasks` looks for a launch.</span>
+</span><span data-line="551"><span class="n">ARMED_LOOK_BACK_S</span> <span class="o">=</span> <span class="mi">24</span> <span class="o">*</span> <span class="mf">3600.0</span>
+</span><span data-line="552">
+</span><span data-line="553"><span class="c1">#: The calls that end a background task by its id (``TaskStop``; older names before it).</span>
+</span><span data-line="554"><span class="n">_STOPS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"TaskStop"</span><span class="p">,</span> <span class="s2">"KillShell"</span><span class="p">,</span> <span class="s2">"KillBash"</span><span class="p">)</span>
+</span><span data-line="555"><span class="c1">#: A launch that started confirms it in its result, naming its task: ``... in background</span>
+</span><span data-line="556"><span class="c1">#: with ID: X`` (a shell command), ``Monitor started (task X, ...`` or ``agentId: X`` (an</span>
+</span><span data-line="557"><span class="c1">#: agent sent to the background). A launch refused or failed names none.</span>
+</span><span data-line="558"><span class="n">_TASK_ID</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:with ID:|\(task|agentId:)\s+([A-Za-z0-9_-]+)"</span><span class="p">)</span>
+</span><span data-line="559"><span class="n">_NOTICE</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"&lt;task-notification&gt;"</span><span class="p">,</span> <span class="s2">"&lt;/task-notification&gt;"</span><span class="p">)</span>
+</span><span data-line="560"><span class="n">_NOTICE_IDS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;(?:task-id|tool-use-id)&gt;([^&lt;]*)&lt;/"</span><span class="p">)</span>
+</span><span data-line="561"><span class="n">_NOTICE_STATUS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"&lt;status&gt;([^&lt;]*)&lt;/"</span><span class="p">)</span>
+</span><span data-line="562"><span class="c1">#: The records a notification reaches the session in (never the API request copies).</span>
+</span><span data-line="563"><span class="n">_NOTICE_RECORDS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"user"</span><span class="p">,</span> <span class="s2">"attachment"</span><span class="p">,</span> <span class="s2">"queue-operation"</span><span class="p">)</span>
+</span><span data-line="564">
 </span><span data-line="565">
-</span><span data-line="566">
-</span><span data-line="567"><span class="k">def</span><span class="w"> </span><span class="nf">_flag</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="568"><span class="w">    </span><span class="sd">"""A call's ``run_in_background``: ``true``, or the string ``"true"`` some write."""</span>
-</span><span data-line="569">    <span class="k">return</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">or</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"true"</span><span class="p">)</span>
-</span><span data-line="570">
-</span><span data-line="571">
-</span><span data-line="572"><span class="k">def</span><span class="w"> </span><span class="nf">_timeout_s</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
-</span><span data-line="573"><span class="w">    </span><span class="sd">"""A monitor's ``timeout_ms`` in seconds, a number or a numeric string, capped as</span>
-</span><span data-line="574"><span class="sd">    Claude Code caps it; the default when it cannot be read."""</span>
-</span><span data-line="575">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
-</span><span data-line="576">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="577">            <span class="n">value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
-</span><span data-line="578">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
-</span><span data-line="579">            <span class="n">value</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="580">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
-</span><span data-line="581">        <span class="n">value</span> <span class="o">=</span> <span class="n">MONITOR_DFLT_MS</span>
-</span><span data-line="582">    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">MONITOR_MAX_MS</span><span class="p">)</span> <span class="o">/</span> <span class="mi">1000</span>
-</span><span data-line="583">
-</span><span data-line="584">
-</span><span data-line="585"><span class="k">def</span><span class="w"> </span><span class="nf">started_task</span><span class="p">(</span><span class="n">content</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="586"><span class="w">    </span><span class="sd">"""The id of the background task a tool result says it left running, else ``""``.</span>
+</span><span data-line="566"><span class="k">def</span><span class="w"> </span><span class="nf">_epoch</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="567">    <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span><span class="p">,</span> <span class="n">timezone</span>
+</span><span data-line="568">
+</span><span data-line="569">    <span class="n">stamp</span> <span class="o">=</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+</span><span data-line="570">    <span class="k">if</span> <span class="ow">not</span> <span class="n">stamp</span><span class="p">:</span>
+</span><span data-line="571">        <span class="k">return</span> <span class="mf">0.0</span>
+</span><span data-line="572">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="573">        <span class="n">when</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">stamp</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">,</span> <span class="s2">"+00:00"</span><span class="p">))</span>
+</span><span data-line="574">    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="575">        <span class="k">return</span> <span class="mf">0.0</span>
+</span><span data-line="576">    <span class="k">if</span> <span class="n">when</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># a stamp without a zone is the transcript's UTC</span>
+</span><span data-line="577">        <span class="n">when</span> <span class="o">=</span> <span class="n">when</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">tzinfo</span><span class="o">=</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+</span><span data-line="578">    <span class="k">return</span> <span class="n">when</span><span class="o">.</span><span class="n">timestamp</span><span class="p">()</span>
+</span><span data-line="579">
+</span><span data-line="580">
+</span><span data-line="581"><span class="k">def</span><span class="w"> </span><span class="nf">_result_text</span><span class="p">(</span><span class="n">content</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="582">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">content</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span data-line="583">        <span class="k">return</span> <span class="n">content</span>
+</span><span data-line="584">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">content</span><span class="p">,</span> <span class="nb">list</span><span class="p">):</span>
+</span><span data-line="585">        <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">b</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"text"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">content</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="nb">dict</span><span class="p">))</span>
+</span><span data-line="586">    <span class="k">return</span> <span class="s2">""</span>
 </span><span data-line="587">
-</span><span data-line="588"><span class="sd">    &gt;&gt;&gt; started_task("Command running in background with ID: b1x. Output is in f")</span>
-</span><span data-line="589"><span class="sd">    'b1x'</span>
-</span><span data-line="590"><span class="sd">    """</span>
-</span><span data-line="591">    <span class="n">found</span> <span class="o">=</span> <span class="n">_TASK_ID</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">_result_text</span><span class="p">(</span><span class="n">content</span><span class="p">))</span>
-</span><span data-line="592">    <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="588">
+</span><span data-line="589"><span class="k">def</span><span class="w"> </span><span class="nf">_flag</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="590"><span class="w">    </span><span class="sd">"""A call's ``run_in_background``: ``true``, or the string ``"true"`` some write."""</span>
+</span><span data-line="591">    <span class="k">return</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">or</span> <span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"true"</span><span class="p">)</span>
+</span><span data-line="592">
 </span><span data-line="593">
-</span><span data-line="594">
-</span><span data-line="595"><span class="k">def</span><span class="w"> </span><span class="nf">ended_tasks</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-</span><span data-line="596"><span class="w">    </span><span class="sd">"""The task and call ids that a record's ``&lt;task-notification&gt;`` says have ended: one</span>
-</span><span data-line="597"><span class="sd">    with a ``&lt;status&gt;`` that is not ``running`` (a monitor's events carry none; one notice</span>
-</span><span data-line="598"><span class="sd">    may name several). Only its ids are read, never a command's output."""</span>
-</span><span data-line="599">    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_NOTICE_RECORDS</span><span class="p">:</span>
-</span><span data-line="600">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="601">    <span class="n">text</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
-</span><span data-line="602">        <span class="p">[</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message"</span><span class="p">),</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attachment"</span><span class="p">),</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"content"</span><span class="p">)]</span>
-</span><span data-line="603">    <span class="p">)</span>
-</span><span data-line="604">    <span class="n">ended</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="605">    <span class="n">opens</span><span class="p">,</span> <span class="n">closes</span> <span class="o">=</span> <span class="n">_NOTICE</span>
-</span><span data-line="606">    <span class="k">for</span> <span class="n">before</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">closes</span><span class="p">)[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>  <span class="c1"># no regex: slow on many that never close</span>
-</span><span data-line="607">        <span class="n">notice</span> <span class="o">=</span> <span class="n">before</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="n">opens</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span>
-</span><span data-line="608">        <span class="n">status</span> <span class="o">=</span> <span class="n">_NOTICE_STATUS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">notice</span><span class="p">)</span>
-</span><span data-line="609">        <span class="k">if</span> <span class="n">status</span> <span class="ow">and</span> <span class="n">status</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"running"</span><span class="p">):</span>
-</span><span data-line="610">            <span class="n">ended</span> <span class="o">+=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">_NOTICE_IDS</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">notice</span><span class="p">)</span> <span class="k">if</span> <span class="n">i</span><span class="p">]</span>
-</span><span data-line="611">    <span class="k">return</span> <span class="n">ended</span>
-</span><span data-line="612">
-</span><span data-line="613">
+</span><span data-line="594"><span class="k">def</span><span class="w"> </span><span class="nf">_timeout_s</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+</span><span data-line="595"><span class="w">    </span><span class="sd">"""A monitor's ``timeout_ms`` in seconds, a number or a numeric string, capped as</span>
+</span><span data-line="596"><span class="sd">    Claude Code caps it; the default when it cannot be read."""</span>
+</span><span data-line="597">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+</span><span data-line="598">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="599">            <span class="n">value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+</span><span data-line="600">        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+</span><span data-line="601">            <span class="n">value</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="602">    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">))</span> <span class="ow">or</span> <span class="n">value</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+</span><span data-line="603">        <span class="n">value</span> <span class="o">=</span> <span class="n">MONITOR_DFLT_MS</span>
+</span><span data-line="604">    <span class="k">return</span> <span class="nb">min</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">MONITOR_MAX_MS</span><span class="p">)</span> <span class="o">/</span> <span class="mi">1000</span>
+</span><span data-line="605">
+</span><span data-line="606">
+</span><span data-line="607"><span class="k">def</span><span class="w"> </span><span class="nf">started_task</span><span class="p">(</span><span class="n">content</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="608"><span class="w">    </span><span class="sd">"""The id of the background task a tool result says it left running, else ``""``.</span>
+</span><span data-line="609">
+</span><span data-line="610"><span class="sd">    &gt;&gt;&gt; started_task("Command running in background with ID: b1x. Output is in f")</span>
+</span><span data-line="611"><span class="sd">    'b1x'</span>
+</span><span data-line="612"><span class="sd">    """</span>
+</span><span data-line="613">    <span class="n">found</span> <span class="o">=</span> <span class="n">_TASK_ID</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">_result_text</span><span class="p">(</span><span class="n">content</span><span class="p">))</span>
+</span><span data-line="614">    <span class="k">return</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="615">
+</span><span data-line="616">
+</span><span data-line="617"><span class="k">def</span><span class="w"> </span><span class="nf">ended_tasks</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="618"><span class="w">    </span><span class="sd">"""The task and call ids that a record's ``&lt;task-notification&gt;`` says have ended: one</span>
+</span><span data-line="619"><span class="sd">    with a ``&lt;status&gt;`` that is not ``running`` (a monitor's events carry none; one notice</span>
+</span><span data-line="620"><span class="sd">    may name several). Only its ids are read, never a command's output."""</span>
+</span><span data-line="621">    <span class="k">if</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_NOTICE_RECORDS</span><span class="p">:</span>
+</span><span data-line="622">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="623">    <span class="n">text</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+</span><span data-line="624">        <span class="p">[</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"message"</span><span class="p">),</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attachment"</span><span class="p">),</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"content"</span><span class="p">)]</span>
+</span><span data-line="625">    <span class="p">)</span>
+</span><span data-line="626">    <span class="n">ended</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="627">    <span class="n">opens</span><span class="p">,</span> <span class="n">closes</span> <span class="o">=</span> <span class="n">_NOTICE</span>
+</span><span data-line="628">    <span class="k">for</span> <span class="n">before</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">closes</span><span class="p">)[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]:</span>  <span class="c1"># no regex: slow on many that never close</span>
+</span><span data-line="629">        <span class="n">notice</span> <span class="o">=</span> <span class="n">before</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="n">opens</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span>
+</span><span data-line="630">        <span class="n">status</span> <span class="o">=</span> <span class="n">_NOTICE_STATUS</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">notice</span><span class="p">)</span>
+</span><span data-line="631">        <span class="k">if</span> <span class="n">status</span> <span class="ow">and</span> <span class="n">status</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">"running"</span><span class="p">):</span>
+</span><span data-line="632">            <span class="n">ended</span> <span class="o">+=</span> <span class="p">[</span><span class="n">i</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">_NOTICE_IDS</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">notice</span><span class="p">)</span> <span class="k">if</span> <span class="n">i</span><span class="p">]</span>
+</span><span data-line="633">    <span class="k">return</span> <span class="n">ended</span>
+</span><span data-line="634">
+</span><span data-line="635">
 <div class="viewcode-block" id="armed_tasks">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.activity.html#crowsnest.armed_tasks">[docs]</a>
-</span><span data-line="614"><span class="k">def</span><span class="w"> </span><span class="nf">armed_tasks</span><span class="p">(</span>
-</span><span data-line="615">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
-</span><span data-line="616">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="617">    <span class="n">look_back_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">ARMED_LOOK_BACK_S</span><span class="p">,</span>
-</span><span data-line="618">    <span class="n">loads</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">=</span> <span class="n">_loads</span><span class="p">,</span>
-</span><span data-line="619">    <span class="n">since</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="620"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
-</span><span data-line="621"><span class="w">    </span><span class="sd">"""The background tasks a transcript's session left armed: ``[{tool, description,</span>
-</span><span data-line="622"><span class="sd">    task_id, at}]``, oldest first. For a session whose process is gone, these are the</span>
-</span><span data-line="623"><span class="sd">    watchers that died with it (#347): a lookout's ``crowsnest watch`` under ``Monitor``,</span>
-</span><span data-line="624"><span class="sd">    a paced loop's background wait, a subagent sent to the background.</span>
-</span><span data-line="625">
-</span><span data-line="626"><span class="sd">    A launch is a main-thread ``Monitor``, a call with ``run_in_background`` (``true`` or</span>
-</span><span data-line="627"><span class="sd">    ``"true"``), or an ``Agent``, within ``look_back_s`` of the transcript's last record,</span>
-</span><span data-line="628"><span class="sd">    whose result confirms it started by naming its task (:data:`_TASK_ID`): a launch</span>
-</span><span data-line="629"><span class="sd">    refused by a hook or a permission rule, or failed, never started. It has ended when</span>
-</span><span data-line="630"><span class="sd">    a ``&lt;task-notification&gt;`` naming its task id or call id carries a ``&lt;status&gt;`` (a</span>
-</span><span data-line="631"><span class="sd">    monitor's events carry none; one notice may stop several tasks), when ``TaskStop``</span>
-</span><span data-line="632"><span class="sd">    names its task, or, for a monitor, when its ``timeout_ms`` (capped at</span>
-</span><span data-line="633"><span class="sd">    :data:`MONITOR_MAX_MS`) ran out before the last record. Only record metadata is read:</span>
-</span><span data-line="634"><span class="sd">    tool names, ids, timestamps, and the description a call gave itself; never a</span>
-</span><span data-line="635"><span class="sd">    command's output. A transcript that cannot be read has nothing armed.</span>
-</span><span data-line="636">
-</span><span data-line="637"><span class="sd">    With ``since`` (an epoch), launches before it are ignored: a resume appends to the same</span>
-</span><span data-line="638"><span class="sd">    transcript, and what an earlier process armed died with it, so a caller that knows when</span>
-</span><span data-line="639"><span class="sd">    the process began says so (#477). The event log's records carry no process start, so</span>
-</span><span data-line="640"><span class="sd">    its fallback reads the whole look-back.</span>
-</span><span data-line="641">
-</span><span data-line="642"><span class="sd">    A shell command left running counts whatever it was (a wait, a dev server): the list</span>
-</span><span data-line="643"><span class="sd">    says what each was, by its description.</span>
-</span><span data-line="644">
-</span><span data-line="645"><span class="sd">    &gt;&gt;&gt; armed_tasks('/nonexistent-file-for-doctest')</span>
-</span><span data-line="646"><span class="sd">    []</span>
-</span><span data-line="647"><span class="sd">    """</span>
-</span><span data-line="648">
-</span><span data-line="649">    <span class="k">def</span><span class="w"> </span><span class="nf">reaches</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="650">        <span class="n">stamps</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="p">(</span><span class="n">t</span> <span class="o">:=</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">r</span><span class="p">))]</span>
-</span><span data-line="651">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">stamps</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">min</span><span class="p">(</span><span class="n">stamps</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="nb">max</span><span class="p">(</span><span class="n">stamps</span><span class="p">)</span> <span class="o">-</span> <span class="n">look_back_s</span>
-</span><span data-line="652">
-</span><span data-line="653">    <span class="n">records</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">tail_records</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">enough</span><span class="o">=</span><span class="n">reaches</span><span class="p">,</span> <span class="n">loads</span><span class="o">=</span><span class="n">loads</span><span class="p">)</span>
-</span><span data-line="654">    <span class="n">main</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
-</span><span data-line="655">        <span class="p">(</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isSidechain"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">r</span><span class="p">)),</span> <span class="n">key</span><span class="o">=</span><span class="n">_epoch</span>
-</span><span data-line="656">    <span class="p">)</span>
-</span><span data-line="657">    <span class="k">if</span> <span class="ow">not</span> <span class="n">main</span><span class="p">:</span>
-</span><span data-line="658">        <span class="k">return</span> <span class="p">[]</span>
-</span><span data-line="659">    <span class="n">last</span> <span class="o">=</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">main</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
-</span><span data-line="660">    <span class="n">launched</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># call id -&gt; the task it started, once confirmed</span>
-</span><span data-line="661">    <span class="n">ended</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>  <span class="c1"># call ids and task ids</span>
-</span><span data-line="662">    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">main</span><span class="p">:</span>
-</span><span data-line="663">        <span class="n">at</span> <span class="o">=</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
-</span><span data-line="664">        <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">_blocks</span><span class="p">(</span><span class="n">record</span><span class="p">):</span>
-</span><span data-line="665">            <span class="k">if</span> <span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"tool_use"</span><span class="p">:</span>
-</span><span data-line="666">                <span class="n">name</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="667">                <span class="n">inputs</span> <span class="o">=</span> <span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"input"</span><span class="p">)</span>
-</span><span data-line="668">                <span class="n">inputs</span> <span class="o">=</span> <span class="n">inputs</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">inputs</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
-</span><span data-line="669">                <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_STOPS</span><span class="p">:</span>
-</span><span data-line="670">                    <span class="n">ended</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"task_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"shell_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="671">                    <span class="k">continue</span>
-</span><span data-line="672">                <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Monitor"</span><span class="p">,</span> <span class="s2">"Agent"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_flag</span><span class="p">(</span>
-</span><span data-line="673">                    <span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"run_in_background"</span><span class="p">)</span>
-</span><span data-line="674">                <span class="p">):</span>
-</span><span data-line="675">                    <span class="k">continue</span>
-</span><span data-line="676">                <span class="k">if</span> <span class="n">at</span> <span class="o">&lt;</span> <span class="n">last</span> <span class="o">-</span> <span class="n">look_back_s</span> <span class="ow">or</span> <span class="p">(</span><span class="n">since</span> <span class="ow">and</span> <span class="n">at</span> <span class="o">&lt;</span> <span class="n">since</span><span class="p">):</span>
-</span><span data-line="677">                    <span class="k">continue</span>
-</span><span data-line="678">                <span class="n">launched</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)]</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="679">                    <span class="s2">"tool"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="680">                    <span class="s2">"description"</span><span class="p">:</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())[</span>
-</span><span data-line="681">                        <span class="p">:</span><span class="mi">200</span>
-</span><span data-line="682">                    <span class="p">],</span>
-</span><span data-line="683">                    <span class="s2">"task_id"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="684">                    <span class="s2">"background"</span><span class="p">:</span> <span class="n">_flag</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"run_in_background"</span><span class="p">)),</span>
-</span><span data-line="685">                    <span class="s2">"at"</span><span class="p">:</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">record</span><span class="p">),</span>
-</span><span data-line="686">                    <span class="c1"># a persistent monitor runs until stopped or the session ends:</span>
-</span><span data-line="687">                    <span class="c1"># Claude Code ignores its timeout_ms (#477)</span>
-</span><span data-line="688">                    <span class="s2">"until"</span><span class="p">:</span> <span class="n">at</span> <span class="o">+</span> <span class="n">_timeout_s</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timeout_ms"</span><span class="p">))</span>
-</span><span data-line="689">                    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"Monitor"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_flag</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"persistent"</span><span class="p">))</span>
-</span><span data-line="690">                    <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="691">                <span class="p">}</span>
-</span><span data-line="692">            <span class="k">elif</span> <span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"tool_result"</span><span class="p">:</span>
-</span><span data-line="693">                <span class="n">task</span> <span class="o">=</span> <span class="n">launched</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tool_use_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
-</span><span data-line="694">                <span class="k">if</span> <span class="n">task</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">task</span><span class="p">[</span><span class="s2">"task_id"</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"is_error"</span><span class="p">):</span>
-</span><span data-line="695">                    <span class="n">said</span> <span class="o">=</span> <span class="n">_result_text</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"content"</span><span class="p">))</span>
-</span><span data-line="696">                    <span class="n">found</span> <span class="o">=</span> <span class="n">_TASK_ID</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">said</span><span class="p">)</span>
-</span><span data-line="697">                    <span class="c1"># an agent's report in the foreground names its id too: only one</span>
-</span><span data-line="698">                    <span class="c1"># sent to the background is a task that outlives the call</span>
-</span><span data-line="699">                    <span class="k">if</span> <span class="n">task</span><span class="p">[</span><span class="s2">"tool"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Agent"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
-</span><span data-line="700">                        <span class="n">task</span><span class="p">[</span><span class="s2">"background"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"async agent"</span> <span class="ow">in</span> <span class="n">said</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>
-</span><span data-line="701">                    <span class="p">):</span>
-</span><span data-line="702">                        <span class="n">found</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="703">                    <span class="n">task</span><span class="p">[</span><span class="s2">"task_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="704">        <span class="n">ended</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">ended_tasks</span><span class="p">(</span><span class="n">record</span><span class="p">))</span>
-</span><span data-line="705">    <span class="k">return</span> <span class="p">[</span>
-</span><span data-line="706">        <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">task</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"tool"</span><span class="p">,</span> <span class="s2">"description"</span><span class="p">,</span> <span class="s2">"task_id"</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">)}</span>
-</span><span data-line="707">        <span class="k">for</span> <span class="n">call</span><span class="p">,</span> <span class="n">task</span> <span class="ow">in</span> <span class="n">launched</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
-</span><span data-line="708">        <span class="k">if</span> <span class="n">task</span><span class="p">[</span><span class="s2">"task_id"</span><span class="p">]</span>  <span class="c1"># it started</span>
-</span><span data-line="709">        <span class="ow">and</span> <span class="n">call</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ended</span>
-</span><span data-line="710">        <span class="ow">and</span> <span class="n">task</span><span class="p">[</span><span class="s2">"task_id"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ended</span>
-</span><span data-line="711">        <span class="ow">and</span> <span class="p">(</span><span class="n">task</span><span class="p">[</span><span class="s2">"until"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">task</span><span class="p">[</span><span class="s2">"until"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">last</span><span class="p">)</span>
-</span><span data-line="712">    <span class="p">]</span></div>
+</span><span data-line="636"><span class="k">def</span><span class="w"> </span><span class="nf">armed_tasks</span><span class="p">(</span>
+</span><span data-line="637">    <span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+</span><span data-line="638">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="639">    <span class="n">look_back_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">ARMED_LOOK_BACK_S</span><span class="p">,</span>
+</span><span data-line="640">    <span class="n">loads</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">=</span> <span class="n">_loads</span><span class="p">,</span>
+</span><span data-line="641">    <span class="n">since</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="642"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+</span><span data-line="643"><span class="w">    </span><span class="sd">"""The background tasks a transcript's session left armed: ``[{tool, description,</span>
+</span><span data-line="644"><span class="sd">    task_id, at}]``, oldest first. For a session whose process is gone, these are the</span>
+</span><span data-line="645"><span class="sd">    watchers that died with it (#347): a lookout's ``crowsnest watch`` under ``Monitor``,</span>
+</span><span data-line="646"><span class="sd">    a paced loop's background wait, a subagent sent to the background.</span>
+</span><span data-line="647">
+</span><span data-line="648"><span class="sd">    A launch is a main-thread ``Monitor``, a call with ``run_in_background`` (``true`` or</span>
+</span><span data-line="649"><span class="sd">    ``"true"``), or an ``Agent``, within ``look_back_s`` of the transcript's last record,</span>
+</span><span data-line="650"><span class="sd">    whose result confirms it started by naming its task (:data:`_TASK_ID`): a launch</span>
+</span><span data-line="651"><span class="sd">    refused by a hook or a permission rule, or failed, never started. It has ended when</span>
+</span><span data-line="652"><span class="sd">    a ``&lt;task-notification&gt;`` naming its task id or call id carries a ``&lt;status&gt;`` (a</span>
+</span><span data-line="653"><span class="sd">    monitor's events carry none; one notice may stop several tasks), when ``TaskStop``</span>
+</span><span data-line="654"><span class="sd">    names its task, or, for a monitor, when its ``timeout_ms`` (capped at</span>
+</span><span data-line="655"><span class="sd">    :data:`MONITOR_MAX_MS`) ran out before the last record. Only record metadata is read:</span>
+</span><span data-line="656"><span class="sd">    tool names, ids, timestamps, and the description a call gave itself; never a</span>
+</span><span data-line="657"><span class="sd">    command's output. A transcript that cannot be read has nothing armed.</span>
+</span><span data-line="658">
+</span><span data-line="659"><span class="sd">    With ``since`` (an epoch), launches before it are ignored: a resume appends to the same</span>
+</span><span data-line="660"><span class="sd">    transcript, and what an earlier process armed died with it, so a caller that knows when</span>
+</span><span data-line="661"><span class="sd">    the process began says so (#477). The event log's records carry no process start, so</span>
+</span><span data-line="662"><span class="sd">    its fallback reads the whole look-back.</span>
+</span><span data-line="663">
+</span><span data-line="664"><span class="sd">    A shell command left running counts whatever it was (a wait, a dev server): the list</span>
+</span><span data-line="665"><span class="sd">    says what each was, by its description.</span>
+</span><span data-line="666">
+</span><span data-line="667"><span class="sd">    &gt;&gt;&gt; armed_tasks('/nonexistent-file-for-doctest')</span>
+</span><span data-line="668"><span class="sd">    []</span>
+</span><span data-line="669"><span class="sd">    """</span>
+</span><span data-line="670">
+</span><span data-line="671">    <span class="k">def</span><span class="w"> </span><span class="nf">reaches</span><span class="p">(</span><span class="n">records</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="672">        <span class="n">stamps</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="p">(</span><span class="n">t</span> <span class="o">:=</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">r</span><span class="p">))]</span>
+</span><span data-line="673">        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">stamps</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">min</span><span class="p">(</span><span class="n">stamps</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="nb">max</span><span class="p">(</span><span class="n">stamps</span><span class="p">)</span> <span class="o">-</span> <span class="n">look_back_s</span>
+</span><span data-line="674">
+</span><span data-line="675">    <span class="n">records</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">tail_records</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">enough</span><span class="o">=</span><span class="n">reaches</span><span class="p">,</span> <span class="n">loads</span><span class="o">=</span><span class="n">loads</span><span class="p">)</span>
+</span><span data-line="676">    <span class="n">main</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
+</span><span data-line="677">        <span class="p">(</span><span class="n">r</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">records</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"isSidechain"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">r</span><span class="p">)),</span> <span class="n">key</span><span class="o">=</span><span class="n">_epoch</span>
+</span><span data-line="678">    <span class="p">)</span>
+</span><span data-line="679">    <span class="k">if</span> <span class="ow">not</span> <span class="n">main</span><span class="p">:</span>
+</span><span data-line="680">        <span class="k">return</span> <span class="p">[]</span>
+</span><span data-line="681">    <span class="n">last</span> <span class="o">=</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">main</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>
+</span><span data-line="682">    <span class="n">launched</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>  <span class="c1"># call id -&gt; the task it started, once confirmed</span>
+</span><span data-line="683">    <span class="n">ended</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>  <span class="c1"># call ids and task ids</span>
+</span><span data-line="684">    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">main</span><span class="p">:</span>
+</span><span data-line="685">        <span class="n">at</span> <span class="o">=</span> <span class="n">_epoch</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+</span><span data-line="686">        <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">_blocks</span><span class="p">(</span><span class="n">record</span><span class="p">):</span>
+</span><span data-line="687">            <span class="k">if</span> <span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"tool_use"</span><span class="p">:</span>
+</span><span data-line="688">                <span class="n">name</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="689">                <span class="n">inputs</span> <span class="o">=</span> <span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"input"</span><span class="p">)</span>
+</span><span data-line="690">                <span class="n">inputs</span> <span class="o">=</span> <span class="n">inputs</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">inputs</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+</span><span data-line="691">                <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">_STOPS</span><span class="p">:</span>
+</span><span data-line="692">                    <span class="n">ended</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"task_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"shell_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="693">                    <span class="k">continue</span>
+</span><span data-line="694">                <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Monitor"</span><span class="p">,</span> <span class="s2">"Agent"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_flag</span><span class="p">(</span>
+</span><span data-line="695">                    <span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"run_in_background"</span><span class="p">)</span>
+</span><span data-line="696">                <span class="p">):</span>
+</span><span data-line="697">                    <span class="k">continue</span>
+</span><span data-line="698">                <span class="k">if</span> <span class="n">at</span> <span class="o">&lt;</span> <span class="n">last</span> <span class="o">-</span> <span class="n">look_back_s</span> <span class="ow">or</span> <span class="p">(</span><span class="n">since</span> <span class="ow">and</span> <span class="n">at</span> <span class="o">&lt;</span> <span class="n">since</span><span class="p">):</span>
+</span><span data-line="699">                    <span class="k">continue</span>
+</span><span data-line="700">                <span class="n">launched</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)]</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="701">                    <span class="s2">"tool"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="702">                    <span class="s2">"description"</span><span class="p">:</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())[</span>
+</span><span data-line="703">                        <span class="p">:</span><span class="mi">200</span>
+</span><span data-line="704">                    <span class="p">],</span>
+</span><span data-line="705">                    <span class="s2">"task_id"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="706">                    <span class="s2">"background"</span><span class="p">:</span> <span class="n">_flag</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"run_in_background"</span><span class="p">)),</span>
+</span><span data-line="707">                    <span class="s2">"at"</span><span class="p">:</span> <span class="n">_stamp</span><span class="p">(</span><span class="n">record</span><span class="p">),</span>
+</span><span data-line="708">                    <span class="c1"># a persistent monitor runs until stopped or the session ends:</span>
+</span><span data-line="709">                    <span class="c1"># Claude Code ignores its timeout_ms (#477)</span>
+</span><span data-line="710">                    <span class="s2">"until"</span><span class="p">:</span> <span class="n">at</span> <span class="o">+</span> <span class="n">_timeout_s</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timeout_ms"</span><span class="p">))</span>
+</span><span data-line="711">                    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"Monitor"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_flag</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"persistent"</span><span class="p">))</span>
+</span><span data-line="712">                    <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="713">                <span class="p">}</span>
+</span><span data-line="714">            <span class="k">elif</span> <span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"tool_result"</span><span class="p">:</span>
+</span><span data-line="715">                <span class="n">task</span> <span class="o">=</span> <span class="n">launched</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tool_use_id"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">))</span>
+</span><span data-line="716">                <span class="k">if</span> <span class="n">task</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">task</span><span class="p">[</span><span class="s2">"task_id"</span><span class="p">]</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"is_error"</span><span class="p">):</span>
+</span><span data-line="717">                    <span class="n">said</span> <span class="o">=</span> <span class="n">_result_text</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"content"</span><span class="p">))</span>
+</span><span data-line="718">                    <span class="n">found</span> <span class="o">=</span> <span class="n">_TASK_ID</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">said</span><span class="p">)</span>
+</span><span data-line="719">                    <span class="c1"># an agent's report in the foreground names its id too: only one</span>
+</span><span data-line="720">                    <span class="c1"># sent to the background is a task that outlives the call</span>
+</span><span data-line="721">                    <span class="k">if</span> <span class="n">task</span><span class="p">[</span><span class="s2">"tool"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Agent"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="p">(</span>
+</span><span data-line="722">                        <span class="n">task</span><span class="p">[</span><span class="s2">"background"</span><span class="p">]</span> <span class="ow">or</span> <span class="s2">"async agent"</span> <span class="ow">in</span> <span class="n">said</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span>
+</span><span data-line="723">                    <span class="p">):</span>
+</span><span data-line="724">                        <span class="n">found</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="725">                    <span class="n">task</span><span class="p">[</span><span class="s2">"task_id"</span><span class="p">]</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="726">        <span class="n">ended</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">ended_tasks</span><span class="p">(</span><span class="n">record</span><span class="p">))</span>
+</span><span data-line="727">    <span class="k">return</span> <span class="p">[</span>
+</span><span data-line="728">        <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">task</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"tool"</span><span class="p">,</span> <span class="s2">"description"</span><span class="p">,</span> <span class="s2">"task_id"</span><span class="p">,</span> <span class="s2">"at"</span><span class="p">)}</span>
+</span><span data-line="729">        <span class="k">for</span> <span class="n">call</span><span class="p">,</span> <span class="n">task</span> <span class="ow">in</span> <span class="n">launched</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span data-line="730">        <span class="k">if</span> <span class="n">task</span><span class="p">[</span><span class="s2">"task_id"</span><span class="p">]</span>  <span class="c1"># it started</span>
+</span><span data-line="731">        <span class="ow">and</span> <span class="n">call</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ended</span>
+</span><span data-line="732">        <span class="ow">and</span> <span class="n">task</span><span class="p">[</span><span class="s2">"task_id"</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ended</span>
+</span><span data-line="733">        <span class="ow">and</span> <span class="p">(</span><span class="n">task</span><span class="p">[</span><span class="s2">"until"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">task</span><span class="p">[</span><span class="s2">"until"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">last</span><span class="p">)</span>
+</span><span data-line="734">    <span class="p">]</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">

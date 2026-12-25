@@ -53,9 +53,9 @@ idle sessions (the roster, the reaper) pass it.
 
 ### Classes
 
-| [`Activity`](#crowsnest.activity.Activity)([session_id, last_event_at, ...])   | What one session is doing, as its transcript tail reads.                  |
-|-----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| [`Turn`](#crowsnest.activity.Turn)(index, prompt, prompt_at, reply, ...)   | One exchange: a human prompt, what the assistant did, and its last words. |
+| [`Activity`](#crowsnest.activity.Activity)([session_id, last_event_at, ...])        | What one session is doing, as its transcript tail reads.                  |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`Turn`](#crowsnest.activity.Turn)(index, prompt, prompt_at, reply, ...[, ...]) | One exchange: a human prompt, what the assistant did, and its last words. |
 
 ### *class* crowsnest.activity.Activity(session_id='', last_event_at='', last_user_prompt='', last_prompt_at='', last_assistant_text='', last_text_at='', recent_tools=(), in_flight=(), pending_question='', turn_open=False, errored=False, git_branch='', tail_complete=True, tail_turns=0, locators=())
 
@@ -95,11 +95,15 @@ How much of the file’s end is read first. A turn of tool calls is a few kiloby
 quarter megabyte covers the last several turns of nearly every session and costs a
 few milliseconds. The window doubles until it holds a human prompt.
 
-### *class* crowsnest.activity.Turn(index, prompt, prompt_at, reply, reply_at, tools)
+### *class* crowsnest.activity.Turn(index, prompt, prompt_at, reply, reply_at, tools, texts=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One exchange: a human prompt, what the assistant did, and its last words.
+
+`texts` is everything it wrote in the turn, oldest first, `reply` (its last words)
+included: a long turn often answers first and then works on, so an answer may stand
+in any of them.
 
 #### as_dict()
 

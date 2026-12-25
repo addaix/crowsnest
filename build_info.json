@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-25T17:43:44Z",
+  "built_at": "2026-12-25T17:59:17Z",
   "package": {
     "name": "crowsnest",
     "version": "0.0.494",
@@ -9,26 +9,24 @@
   },
   "git": {
     "available": true,
-    "commit": "eb2455b0a6e44854bb115bb720230f4b8c7bc1d7",
-    "short_commit": "eb2455b",
+    "commit": "24fc3e0127fc58560ede67684454f1f8d556189b",
+    "short_commit": "24fc3e0",
     "branch": "main",
-    "tags": [
-      "0.0.494"
-    ],
+    "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/crowsnest",
-    "commit_url": "https://github.com/addaix/crowsnest/commit/eb2455b0a6e44854bb115bb720230f4b8c7bc1d7",
+    "commit_url": "https://github.com/addaix/crowsnest/commit/24fc3e0127fc58560ede67684454f1f8d556189b",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/crowsnest",
-    "sha": "6fa81bc9ad64743bd0e5d5f3aaf9b964781f6040",
+    "sha": "24fc3e0127fc58560ede67684454f1f8d556189b",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "51822865113",
-    "run_url": "https://github.com/addaix/crowsnest/actions/runs/51822865113",
+    "run_id": "51824819458",
+    "run_url": "https://github.com/addaix/crowsnest/actions/runs/51824819458",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -62,16 +60,14 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.493",
-    "relation": "ahead",
+    "latest": "0.0.494",
+    "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout eb2455b0a6e44854bb115bb720230f4b8c7bc1d7\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout 24fc3e0127fc58560ede67684454f1f8d556189b\npip install \"epythet==0.2.32\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
-    "aligned": false,
-    "notes": [
-      "The documented version (0.0.494) is ahead of the latest release on PyPI (0.0.493): these docs describe unreleased code."
-    ]
+    "aligned": true,
+    "notes": []
   }
 }

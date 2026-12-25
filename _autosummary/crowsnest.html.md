@@ -95,10 +95,10 @@ out of room.
 
 ### Classes
 
-| [`Activity`](#crowsnest.Activity)([session_id, last_event_at, ...])   | What one session is doing, as its transcript tail reads.                  |
-|-----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| [`LiveSession`](#crowsnest.LiveSession)(pid, session_id, name, cwd, ...) | One running session, as the registry describes it.                        |
-| [`Turn`](#crowsnest.Turn)(index, prompt, prompt_at, reply, ...)   | One exchange: a human prompt, what the assistant did, and its last words. |
+| [`Activity`](#crowsnest.Activity)([session_id, last_event_at, ...])        | What one session is doing, as its transcript tail reads.                  |
+|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
+| [`LiveSession`](#crowsnest.LiveSession)(pid, session_id, name, cwd, ...)      | One running session, as the registry describes it.                        |
+| [`Turn`](#crowsnest.Turn)(index, prompt, prompt_at, reply, ...[, ...]) | One exchange: a human prompt, what the assistant did, and its last words. |
 
 ### *class* crowsnest.Activity(session_id='', last_event_at='', last_user_prompt='', last_prompt_at='', last_assistant_text='', last_text_at='', recent_tools=(), in_flight=(), pending_question='', turn_open=False, errored=False, git_branch='', tail_complete=True, tail_turns=0, locators=())
 
@@ -198,11 +198,15 @@ The session’s inbox socket (`messagingSocketPath`), where a message to it is
 posted ([`crowsnest.switchboard`](crowsnest.switchboard.html.md#module-crowsnest.switchboard)); `''` when it has none (bare mode, an older
 Claude Code) or the record comes from another machine, whose socket is not here.
 
-### *class* crowsnest.Turn(index, prompt, prompt_at, reply, reply_at, tools)
+### *class* crowsnest.Turn(index, prompt, prompt_at, reply, reply_at, tools, texts=())
 
 Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
 
 One exchange: a human prompt, what the assistant did, and its last words.
+
+`texts` is everything it wrote in the turn, oldest first, `reply` (its last words)
+included: a long turn often answers first and then works on, so an answer may stand
+in any of them.
 
 #### as_dict()
 
@@ -550,6 +554,9 @@ line’s `work`.
 ### crowsnest.turns(session, `*`, last=5, before=None, home=None, all_homes=False, config=None)
 
 The last `last` turns of a session, oldest first; `before=N` pages back from turn N.
+
+Each turn’s `reply` is its last text, whole; `texts` is every text of the turn, in
+order, a long one cut to its start (`TURN_TEXT_CHARS`, less when there are many).
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

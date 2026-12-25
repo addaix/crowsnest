@@ -647,6 +647,9 @@ them.
 
 The last `last` turns of a session, oldest first; `before=N` pages back from turn N.
 
+Each turn’s `reply` is its last text, whole; `texts` is every text of the turn, in
+order, a long one cut to its start (`TURN_TEXT_CHARS`, less when there are many).
+
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
