@@ -4721,8 +4721,14 @@ def _lander_line(r: dict) -> str:
             f"; would send back {x['id']}: {x['why'] or 'undecided'}"
             for x in r.get("would_send_back", [])
         )
+    if r.get("replied"):  # what an earlier tick could not say
+        line += "; answered late " + ", ".join(x["id"] for x in r["replied"])
+    if r.get("settle_errors"):
+        line += "; still owed: " + "; ".join(r["settle_errors"])
     if r.get("note"):
         line += f"; {r['note']}"
+    if r.get("checkout_error"):
+        line += f"; git said: {r['checkout_error']}"
     if r.get("state_error"):
         line += f"; not written down: {r['state_error']}"
     return line
