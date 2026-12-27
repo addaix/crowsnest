@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.504] - 2026-12-27
+
+- A spawned session signs in as the account it is started for ([#876](https://github.com/addaix/crowsnest/pull/876))
+
 ## [0.0.503] - 2026-12-27
 
 - Examples and tests use one invented name ([#875](https://github.com/addaix/crowsnest/pull/875))
