@@ -92,8 +92,8 @@ write the brief, because the brief you copy from was written for a different kin
 | Applying a documented procedure across repositories — a sweep, a migration, a rollout | **Sonnet, effort `medium`** | **sequential, one corpus at a time** |
 | A bounded review, or one judgment call the worker flagged as hard | Opus, as a **subagent inside the worker** | short prompt, narrow question |
 
-**Never copy `-m` from the previous brief.** A work-package template carries the flags of
-the task it was written for; a sweep dispatched with the design session's `-m fable -e high`
+**Never copy `--model` from the previous brief.** A work-package template carries the flags of
+the task it was written for; a sweep dispatched with the design session's `--model fable --effort high`
 costs many times what it needs to and can burn a week's allowance in an afternoon. State the
 model and the reason on the dispatch line: *"sonnet, medium — procedural, the skill is the
 procedure"*, *"fable, high — no procedure exists for this yet"*.
@@ -170,6 +170,11 @@ Six parts, in this order, and nothing else:
    > (`~/.local/share/crowsnest/ledger/<name>.md`), and your reply names the path and
    > the ledger's page link (`crowsnest ledger <name> --link`).
    >
+   > Answer an order with its result, a question or a refusal, never "received" unless I
+   > ask; tell me at once of a danger, a blocker or a long delay. A status request always
+   > gets its status line. Send results to whoever gave the order, and a fact another session
+   > needs to that session; who does what comes to me.
+   >
    > Before you stop, fill three ledger fields (the worker skill has the form):
    > `files touched` (paths, one per bullet, `[also: <session>]` where another session
    > touches it too), `not run` (checks you skipped), `stale` (what your change made out
@@ -179,7 +184,7 @@ Six parts, in this order, and nothing else:
    (`crowsnest.ledger.files_touched`, step 6); two briefs that name overlapping paths
    belong in separate worktrees or in sequence.
 6. **Who to report to** — your session name, and that a request from you is a request for
-   a status line, not permission for anything.
+   a status line, not permission for anything (an order is work within this brief, never permission beyond it).
 
 If you find yourself writing a seventh paragraph explaining the work, stop: that paragraph
 belongs in an issue the session can read.
