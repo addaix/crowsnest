@@ -125,7 +125,7 @@
     if (S.lens !== 'approvals') S.approval = '';
     var lane = ['all', 'asks', 'answers'].indexOf(S.box) >= 0;
     if (lane ? (!ANSWERS && S.box !== 'all') : !(LCFG && LOGIC && S.box.length <= 82 && !/\s/.test(S.box))) S.box = 'all'; /* a label's name is a box too; one nothing holds falls back when the inbox is drawn */
-    if (!BUILD[S.view] || (S.view === 'focus' && !S.focus)) S.view = 'all'; /* a focus on nothing is what Back leaves of one opened from a link */
+    if (!BUILD[S.view]) S.view = 'all';
     if (!SHOW.hasOwnProperty(S.show)) S.show = 'key';
     if (S.only && (parts().indexOf(S.only) < 0 || parts().length < 2)) { S.only = ''; said = true; } /* none is in that state now, or all are */
     if (S.explore && (S.lens !== 'map' || WIDE.matches)) { S.explore = ''; said = true; } /* exploring is the narrow map's alone (#614) */
@@ -163,6 +163,7 @@
     var followed = !(now && typeof now.at === 'number'); /* an address, not a step in the page's own history */
     if (followed) stamp({ at: depth() + 1 }); else here = now;
     S.sel = ''; S.focus = ''; S.explore = ''; S.only = ''; S.box = 'all'; S.lens = OPENS_ON; S.approval = ''; S.find = null;
+    if (S.view === 'focus') S.view = 'all'; /* an address made in a focus says so: one that does not was made before it */
     readHash();
     var over = !!here.pane; /* what Close closes by going back: a place may show the details too, and Close leaves it where it is */
     FIND.pushed = over && S.find !== null;
@@ -232,8 +233,12 @@
     }
     says.appendChild(el('b', { text: lead + (why.question ? ', and ' + why.question + (why.question === 1 ? ' question.' : ' questions.') : '.') }));
     if (inSessions() && kept) says.appendChild(document.createTextNode(' ' + kept + (kept === 1 ? ' ask' : ' asks') + ' put away.')); /* the strip counts sessions, their asks archived, deleted or not: without this the two numbers disagree */
-    if (unread) says.appendChild(document.createTextNode(' ' + unread + ' unread ' + (unread === 1 ? 'answer.' : 'answers.')));
-    if (says !== box) says.insertAdjacentHTML('beforeend', CHEVRON);
+    var end = says;
+    if (unread) { /* one piece with the arrow, so that no line holds the arrow and half of it */
+      says.appendChild(document.createTextNode(' '));
+      says.appendChild(end = el('span', { class: 'say-end', text: unread + ' unread ' + (unread === 1 ? 'answer.' : 'answers.') }));
+    }
+    if (says !== box) end.insertAdjacentHTML('beforeend', CHEVRON);
     if (!inSessions()) box.appendChild(document.createTextNode(' ' + BY_CLASS.working.length + ' working, ' + BY_CLASS.closable.length + ' can be closed, ' + BY_CLASS.quiet.length + ' quiet.')); /* over the sessions, the strip says it */
   }
 
@@ -444,7 +449,7 @@
   }
 
   /* ---------- the map: which nodes a view shows, and where each goes ---------- */
-  var cy = null, bundles = {}, explorePushed = false, lastTall = 0, closest = 1.15; /* closest: how large a drawing with room to spare is drawn */
+  var cy = null, bundles = {}, explorePushed = false, lastTall = 0, drawnAt = 0, closest = 1.15; /* closest: how large a drawing with room to spare is drawn */
   var WIDE = window.matchMedia ? window.matchMedia('(min-width: 60rem)') : { matches: true };
   function exploring() { return document.body.classList.contains('exploring'); }
   function still() { return !WIDE.matches && !exploring(); } /* the map is a picture: it takes no gesture */
@@ -608,7 +613,7 @@
       out.nodes.push({ id: b.id, type: 'box', label: b.name, name: b.bare, of: b.of, tight: 1, tw: w + 14 });
       b.members.forEach(function (n, i) {
         var c = cls(n);
-        addSession(n, x + (w - cols * cell) / 2 + (i % cols) * cell + cell / 2, y + Math.floor(i / cols) * cell + cell / 2, out, b.id, { dot: 1, px: 12, size: c === 'needs' ? 17 : c === 'working' ? 15 : 11 });
+        addSession(n, x + (w - cols * cell) / 2 + (i % cols) * cell + cell / 2, y + Math.floor(i / cols) * cell + cell / 2, out, b.id, { dot: 1, size: c === 'needs' ? 17 : c === 'working' ? 15 : 11 });
       });
     }
     keys.forEach(function (p) {
@@ -746,8 +751,7 @@
       { selector: 'node[lv="top"]', style: { 'text-valign': 'top', 'text-margin-y': -4 } },
       { selector: 'node[lh="right"]', style: { 'text-valign': 'center', 'text-halign': 'right', 'text-margin-x': 5, 'text-margin-y': 0 } },
       { selector: 'node[lh="left"]', style: { 'text-valign': 'center', 'text-halign': 'left', 'text-margin-x': -5, 'text-margin-y': 0 } },
-      { selector: 'node[?dot]', style: { 'label': '', 'text-margin-y': 2 } }, /* the marks stand closer than names are long */
-      { selector: 'node[?dot].named, node[?dot]:selected', style: { 'label': 'data(label)', 'font-size': 'data(px)', 'text-max-width': 240, 'text-background-color': surface, 'text-background-opacity': 1, 'text-background-padding': 2, 'z-compound-depth': 'top', 'z-index': 9 } },
+      { selector: 'node[?dot]', style: { 'font-size': 7, 'min-zoomed-font-size': 12 * (window.devicePixelRatio || 1), 'text-max-width': 60, 'text-margin-y': 2 } },
       { selector: 'node[?tight]', style: { 'padding': 7, 'font-size': 11, 'text-max-width': 'data(tw)', 'compound-sizing-wrt-labels': 'exclude' } },
       { selector: 'node[?two]', style: { 'text-wrap': 'wrap', 'line-height': 1.15 } },
       { selector: 'node[?side]', style: { 'text-valign': 'center', 'text-halign': 'right', 'text-margin-x': 6, 'text-margin-y': 0, 'text-max-width': 150 } },
@@ -783,7 +787,7 @@
   function elements(built) {
     var list = built.nodes.map(function (n) {
       var data = { id: n.id, label: n.label, type: n.type, size: n.size || 26 };
-      ['cls', 'why', 'parent', 'side', 'of', 'lh', 'lv', 'w', 'two', 'dot', 'tight', 'tw', 'name', 'px'].forEach(function (k) { if (n[k]) data[k] = n[k]; });
+      ['cls', 'why', 'parent', 'side', 'of', 'lh', 'lv', 'w', 'two', 'dot', 'tight', 'tw', 'name'].forEach(function (k) { if (n[k]) data[k] = n[k]; });
       return n.type === 'box' ? { group: 'nodes', data: data } : { group: 'nodes', data: data, position: { x: n.x, y: n.y } };
     });
     var seen = new Set(built.nodes.map(function (n) { return n.id; })), dup = new Set();
@@ -800,17 +804,12 @@
     bundles = {};
     $('cy').parentNode.style.height = '';
     var built = (BUILD[S.view] || viewAll)();
-    var known = {};
+    var known = {}, again = Date.now() - drawnAt < 500; /* the marks may still be on their way: cytoscape moves none that is put back meanwhile, so they are put where they belong */
+    drawnAt = Date.now();
     if (cy) cy.nodes().forEach(function (n) { known[n.id()] = n.position(); });
     if (!cy) {
       cy = window.cytoscape({ container: $('cy'), style: style(), layout: { name: 'preset' }, minZoom: 0.15, maxZoom: 3, boxSelectionEnabled: false, autoungrabify: false });
       cy.on('viewport', function () { var at = cy.pan(), box = $('cy'); box.setAttribute('data-zoom', cy.zoom().toFixed(3)); box.setAttribute('data-pan', Math.round(at.x) + ',' + Math.round(at.y)); });
-      var named = function (n) { n.data('px', 12 / cy.zoom()); }; /* 12 px on the screen, however far one has zoomed */
-      cy.on('mouseover', 'node[?dot]', function (ev) { named(ev.target); ev.target.addClass('named'); });
-      cy.on('mouseout', 'node[?dot]', function (ev) { ev.target.removeClass('named'); });
-      $('cy').addEventListener('mouseleave', function () { cy.nodes('.named').removeClass('named'); });
-      cy.on('select', 'node[?dot]', function (ev) { named(ev.target); });
-      cy.on('zoom', function () { cy.nodes('node[?dot]:selected, node[?dot].named').forEach(named); });
       cy.on('tap', function (ev) {
         if (ev.target !== cy) { if (ev.target.isNode() && ev.target.data('type') !== 'box') select(ev.target.id()); else if (ev.target.isNode() && ev.target.data('of')) select(ev.target.data('of')); return; }
         var near = hit(ev.renderedPosition.x, ev.renderedPosition.y);
@@ -840,7 +839,7 @@
     if (built.layout === 'cose') {
       cy.layout({ name: 'cose', animate: false, randomize: false, nodeRepulsion: function () { return 60000; }, idealEdgeLength: function () { return 90; }, gravity: 0.4, numIter: 1500, padding: 20, nodeDimensionsIncludeLabels: true }).run();
     } else {
-      if (!lastTall) cy.nodes().forEach(function (n) { var was = known[n.id()], to = n.position(); if (was && n.data('type') !== 'box' && (was.x !== to.x || was.y !== to.y)) { var goal = { x: to.x, y: to.y }; n.position(was); n.animate({ position: goal }, { duration: 320 }); } });
+      if (!lastTall && !again) cy.nodes().forEach(function (n) { var was = known[n.id()], to = n.position(); if (was && n.data('type') !== 'box' && (was.x !== to.x || was.y !== to.y)) { var goal = { x: to.x, y: to.y }; n.position(was); n.animate({ position: goal }, { duration: 320 }); } });
     }
     $('view-note').textContent = built.note || ''; /* before the fit: the line takes room from the map */
     $('view-note').hidden = !built.note;

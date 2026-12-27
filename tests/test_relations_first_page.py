@@ -171,10 +171,22 @@ def test_with_nothing_waiting_the_sentence_leads_nowhere(opened):
 CY = "document.getElementById('cy')._cyreg.cy"
 
 
+def _rows_in(places):
+    """The same sessions, in this many places."""
+    return [
+        {
+            **row,
+            "cwd": f"/w/place{i % places}",
+            "project": f"place{i % places}",
+            "repo_url": f"https://github.com/acme/place{i % places}",
+        }
+        for i, row in enumerate(_rows())
+    ]
+
+
 @pytest.mark.parametrize("places", [2, 6, 24])
 def test_the_overview_is_drawn_as_large_as_a_wide_window_lets_it(opened, places):
-    rows = [{**r, "cwd": f"/w/place{i % places}"} for i, r in enumerate(_rows())]
-    page = opened("#lens=map", rows=rows, size=WIDE)
+    page = opened("#lens=map", rows=_rows_in(places), size=WIDE)
     page.wait_for_timeout(700)  # the fit is animated
     drawn = page.evaluate(
         f"() => {{ const c = {CY}, b = c.elements().renderedBoundingBox();"
@@ -182,34 +194,31 @@ def test_the_overview_is_drawn_as_large_as_a_wide_window_lets_it(opened, places)
     )
     assert drawn["x1"] >= 0 and drawn["y1"] >= 0
     assert drawn["x2"] <= drawn["w"] and drawn["y2"] <= drawn["h"]
-    fills = max(
-        (drawn["x2"] - drawn["x1"]) / drawn["w"],
-        (drawn["y2"] - drawn["y1"]) / drawn["h"],
+    less, more = sorted(
+        [
+            (drawn["x2"] - drawn["x1"]) / drawn["w"],
+            (drawn["y2"] - drawn["y1"]) / drawn["h"],
+        ]
     )
-    assert drawn["zoom"] == pytest.approx(1.8, abs=0.01) or fills > 0.85, drawn
+    # one long row would fill the width too, and leave the height empty
+    full = more > 0.85 and less > 0.55
+    assert drawn["zoom"] == pytest.approx(1.8, abs=0.01) or full, drawn
 
 
-def test_a_mark_of_the_overview_is_named_when_pointed_at(opened):
-    """The marks stand closer than names are long: all named at once, none can be read."""
-    page = opened("#lens=map", size=WIDE)
+def test_a_window_turned_wide_gets_the_wide_overview(opened):
+    """The turn draws the map twice in a row; every mark must end where it belongs."""
+    where = (
+        f"() => {CY}.nodes('[type=\"session\"]')"
+        ".map(n => [n.id(), Math.round(n.position('x')), Math.round(n.position('y'))]).sort()"
+    )
+    rows = _rows_in(7)
+    wide = {"width": 1180, "height": 820}
+    fresh = opened("#lens=map", rows=rows, size=wide)
+    fresh.wait_for_timeout(700)
+    expected = fresh.evaluate(where)
+    page = opened("#lens=map", rows=rows, size={"width": 820, "height": 1180})
     page.wait_for_timeout(700)
-    names = (
-        f"() => {CY}.nodes('[?dot]').filter(n => n.style('label'))"
-        ".map(n => [n.data('label'), Math.round(parseFloat(n.renderedStyle('font-size')))])"
-    )
-    assert page.evaluate(names) == []
-    at = page.evaluate(
-        f"() => {{ const p = {CY}.getElementById('session:s1').renderedPosition(),"
-        " b = document.getElementById('cy').getBoundingClientRect(); return [b.x + p.x, b.y + p.y]; }"
-    )
-    page.mouse.move(*at)
-    page.wait_for_function(f"{CY}.nodes('.named').length === 1")
-    assert page.evaluate(names) == [["session-1", 12]]
-    page.locator("#zoom-in").click()  # the pointer has left the map
-    assert page.evaluate(names) == []
-    # and the one whose details are open keeps its name, at the same size on the screen
-    page.evaluate(f"() => {CY}.getElementById('session:s1').emit('tap')")
-    expect(page.locator("#sheet")).to_be_visible()
-    page.locator("#zoom-in").click()
-    page.wait_for_timeout(400)
-    assert page.evaluate(names) == [["session-1", 12]]
+    assert page.evaluate(where) != expected
+    page.set_viewport_size(wide)
+    page.wait_for_timeout(900)
+    assert page.evaluate(where) == expected

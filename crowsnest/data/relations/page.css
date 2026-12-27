@@ -46,6 +46,7 @@ body[data-lens="approvals"] .under,body[data-lens="approvals"] .foot{display:non
 .sentence{flex:1 1 auto;min-width:0;margin:0;padding:.4rem .75rem;font-size:.875rem;line-height:1.35;color:var(--ink-soft)}
 .sentence b{color:var(--ink);font-weight:600}
 .say{display:inline-flex;align-items:center;min-height:2.75rem;margin:-.4rem 0;padding:.4rem 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.say-end{white-space:nowrap}
 .say svg.i{width:1rem;height:1rem;margin-left:.25rem;vertical-align:-.2rem;color:var(--ink)}
 
 /* ---- lenses ---- */
