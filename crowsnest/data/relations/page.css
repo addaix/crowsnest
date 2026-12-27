@@ -45,19 +45,17 @@ svg.i{width:1.25rem;height:1.25rem;flex:none;fill:none;stroke:currentColor;strok
 body[data-lens="approvals"] .under,body[data-lens="approvals"] .foot{display:none} /* what waits there is read live: the snapshot's age says nothing about it */
 .sentence{flex:1 1 auto;min-width:0;margin:0;padding:.4rem .75rem;font-size:.875rem;line-height:1.35;color:var(--ink-soft)}
 .sentence b{color:var(--ink);font-weight:600}
+.say{display:inline-flex;align-items:center;min-height:2.75rem;margin:-.4rem 0;padding:.4rem 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.say-end{white-space:nowrap}
+.say svg.i{width:1rem;height:1rem;margin-left:.25rem;vertical-align:-.2rem;color:var(--ink)}
 
 /* ---- lenses ---- */
 #lens-map,#inbox,#board,#approvals{display:none}
 body[data-lens="map"] #lens-map,body[data-lens="board"] #lens-map{display:block}
 body[data-lens="inbox"] #inbox,body[data-lens="board"] #board,body[data-lens="approvals"] #approvals{display:block;padding:.5rem .75rem 1rem;max-width:52rem;margin:0 auto}
-/* the board is the other form of Sessions: it takes the map's place under the same brief and the same switch (#332) */
+/* the board is the other form of Sessions: it takes the map's place under the same strip and the same switch (#332) */
 body[data-lens="board"] #board{padding-top:0;width:100%}
 body[data-lens="board"] :is(#views,#zoom-out,#zoom-in,#fit,#layers-open,#view-note,.mapbox,#rest){display:none}
-#brief{display:none}
-body.hybrid[data-lens="map"] #brief,body.hybrid[data-lens="board"] #brief{display:block;padding:.2rem .75rem .1rem;border-bottom:1px solid var(--rule)}
-#brief .onward{display:flex;flex-wrap:wrap;column-gap:1.25rem}
-#brief .all{display:flex;align-items:center;gap:.25rem;border:0;background:none;color:var(--ink);font-size:.875rem;font-weight:600;min-height:2.75rem;padding:0;cursor:pointer}
-#brief .all svg.i{width:1rem;height:1rem}
 
 /* ---- the map: its controls right above it, a bounded frame, what is not drawn below ---- */
 .stage{display:flex;flex-direction:column;background:var(--ground)}
@@ -202,7 +200,7 @@ body[data-lens="inbox"] .boxes:not([hidden])~.sentence{display:none}
 /* the Pile is an app of its own: its place in the bar is a link, drawn as the places are */
 .seg a.pick{text-decoration:none}
 .seg .pick .n{font-family:var(--mono);font-size:.75rem;font-weight:400;color:var(--ink-soft)}
-/* ---- rows (the brief, the inbox, a card's sessions) ---- */
+/* ---- rows (the inbox, a card's sessions) ---- */
 .reg h2,.fold>summary{font-family:var(--serif);font-weight:500;font-size:1.25rem;margin:1rem 0 .2rem;display:flex;align-items:baseline;gap:.5rem}
 .fold>summary{cursor:pointer;min-height:2.75rem;align-items:center;color:var(--ink-soft)}
 .count{font-family:var(--mono);font-size:.75rem;color:var(--ink-soft)}
@@ -300,7 +298,6 @@ body.finding{overflow:hidden}
   main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
   body[data-lens="map"] #lens-map,body[data-lens="board"] #lens-map{display:flex;flex:1 1 auto;min-height:0}
   body[data-lens="inbox"] #inbox,body[data-lens="board"] #board,body[data-lens="approvals"] #approvals{flex:1 1 auto;overflow-y:auto;width:100%}
-  body.hybrid[data-lens="map"] #brief,body.hybrid[data-lens="board"] #brief{width:22rem;flex:none;border-bottom:0;border-right:1px solid var(--rule);overflow-y:auto;padding:.4rem .9rem}
   .stage{flex:1 1 auto;min-width:0;min-height:0}
   .strip{flex-wrap:nowrap;align-items:center;column-gap:1rem;padding-top:.2rem}
   .strip-bar{flex:1 1 6rem;min-width:0;max-width:20rem}
@@ -316,11 +313,6 @@ body.finding{overflow:hidden}
   body.sheet-open .stage{margin-right:24rem}
   body.sheet-open[data-lens="inbox"] #inbox{width:calc(100% - 24rem);margin:0 24rem 0 auto}
   .backdrop{display:none}
-}
-@media (min-width:60rem) and (max-width:82rem){body.sheet-open .strip{column-gap:.6rem}body.sheet-open .strip-part{font-size:.75rem}} /* between the brief and the sheet there is little room: the phone's size of its words */
-@media (min-width:60rem) and (max-width:75rem){
-  /* either form would be a strip between the brief and the sheet */
-  body.sheet-open.hybrid[data-lens="board"] #brief,body.sheet-open.hybrid[data-lens="map"] #brief{display:none}
 }
 .pick-start{display:none} /* a mouse only, below */
 @media (hover:hover) and (pointer:fine){

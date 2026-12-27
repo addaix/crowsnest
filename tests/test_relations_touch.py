@@ -118,7 +118,7 @@ def where(page):
 def test_a_swipe_that_starts_on_the_map_scrolls_the_page(finger, phone, view):
     # A short screen (a phone with its toolbars showing), so that every view has
     # something below the fold and a scroll can be told from no scroll.
-    phone.set_viewport_size({"width": 390, "height": 560})
+    phone.set_viewport_size({"width": 390, "height": 480})
     phone.goto(phone.url.split("#")[0] + f"#view={view}")
     phone.reload()
     phone.wait_for_timeout(900)
@@ -520,49 +520,6 @@ def test_a_link_to_the_docket_opens_the_inbox_and_no_questions_means_no_lane(
     context.close()
 
 
-def test_the_brief_leads_on_to_the_asks_it_left_out_and_to_the_unread_answers(
-    browser, tmp_path
-):
-    doc = R.relations(_rows(), as_of="2026-01-01T12:00:00+00:00")
-    target = tmp_path / "relations.html"
-    target.write_text(
-        render_relations_page(doc, entry="hybrid", answers=_answers()), encoding="utf-8"
-    )
-    context = browser.new_context(viewport=PHONE, is_mobile=True, has_touch=True)
-    page = context.new_page()
-    errors: list[str] = []
-    page.on("pageerror", lambda exc: errors.append(str(exc)))
-    page.goto(target.as_uri())
-    page.wait_for_timeout(400)
-    assert page.get_attribute("body", "data-lens") == "map"
-    ways = page.locator("#brief .onward .all")
-    assert ways.all_inner_texts() == ["11 more asks", "7 unread answers"]
-    # both on one line, each a full touch target, and the map still starts on screen
-    tops = {round(ways.nth(i).bounding_box()["y"]) for i in range(2)}
-    assert len(tops) == 1
-    assert all(ways.nth(i).bounding_box()["height"] >= 44 for i in range(2))
-    assert page.locator("#cy").bounding_box()["y"] < PHONE["height"]
-    ways.nth(1).tap()
-    page.wait_for_timeout(250)
-    assert page.get_attribute("body", "data-lens") == "inbox"
-    assert (
-        page.locator("#boxes .pick[aria-pressed=true]").inner_text().startswith("Answers")
-    )
-    assert page.locator("#asks").count() == 0
-    page.go_back()  # going on from the brief is an entry: Back is the brief again
-    page.wait_for_timeout(250)
-    assert page.get_attribute("body", "data-lens") == "map"
-    assert not errors
-    context.close()
-
-
-def test_a_brief_with_nothing_more_to_lead_to_ends_at_its_asks(phone):
-    # no questions were given: the one way on is to the rest of the asks, by its old name
-    assert phone.locator("#brief .onward .all").all_inner_texts() == [
-        "11 more in the inbox"
-    ]
-
-
 def test_an_embedded_assistant_at_its_prompt_is_not_an_ask(browser, tmp_path):
     bot = {
         "session_id": "bot",
@@ -768,8 +725,8 @@ def test_a_link_to_a_session_gone_since_opens_the_asks_and_drops_it(browser, tmp
 
 
 def test_a_sheet_on_a_middle_width_window_keeps_the_drawing_still(browser, tmp_path):
-    """Between 60 and 75rem a sheet hides the brief and moves the map's left edge: the
-    refit pans the drawing back so it stays where it was on the screen (#614)."""
+    """Between 60 and 75rem a sheet narrows the map: the refit keeps the drawing where
+    it was on the screen (#614)."""
     doc = R.relations(_rows(), as_of="2026-01-01T12:00:00+00:00")
     target = tmp_path / "relations.html"
     target.write_text(render_relations_page(doc, entry="hybrid"), encoding="utf-8")
@@ -777,22 +734,18 @@ def test_a_sheet_on_a_middle_width_window_keeps_the_drawing_still(browser, tmp_p
     page = context.new_page()
     errors: list[str] = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
-    page.goto(target.as_uri() + "#lens=map")
+    page.goto(target.as_uri() + "#lens=map&view=places")
     page.wait_for_timeout(600)
-    on_screen = (
-        "() => { const box = document.getElementById('cy');"
-        " return box.getBoundingClientRect().left + Number(box.dataset.pan.split(',')[0]); }"
-    )
-    left = "() => document.getElementById('cy').getBoundingClientRect().left"
-    before, edge = page.evaluate(on_screen), page.evaluate(left)
-    opener = page.locator("#brief button.row, .restb").first  # opens a sheet, no redraw
+    drawn = "() => { const d = document.getElementById('cy').dataset; return [d.pan, d.zoom]; }"
+    width = "() => document.getElementById('cy').clientWidth"
+    before, wide = page.evaluate(drawn), page.evaluate(width)
+    opener = page.locator(".restb").first  # opens a sheet, no redraw
     assert opener.count(), "no row opens a sheet without redrawing the map"
     opener.click()
     page.wait_for_timeout(600)
     assert page.locator("#sheet").is_visible()
-    moved = page.evaluate(left) != edge
-    assert abs(page.evaluate(on_screen) - before) <= 1 or not moved
-    assert moved, "the brief did not hide: this width no longer tests the refit"
+    assert page.evaluate(width) < wide, "the sheet took no room: nothing to refit"
+    assert page.evaluate(drawn) == before
     assert not errors
     context.close()
 

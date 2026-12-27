@@ -80,8 +80,9 @@
     ['talk', 'Talk', 'Who messaged whom, and what you asked of a session.'],
     ['free', 'Free', 'Everything shown, pulled together by its links: what clusters around what.']
   ];
-  var OPENS_ON = CFG.entry === 'inbox' || CFG.entry === 'docket' ? 'inbox' : CFG.entry === 'board' ? 'board' : 'map'; /* the lens an address that names none means */
+  var OPENS_ON = CFG.entry === 'map' || CFG.entry === 'board' ? CFG.entry : 'inbox'; /* the lens an address that names none means; docket and hybrid are former names of the inbox */
   var S = { lens: OPENS_ON, box: 'all', view: 'all', show: 'key', focus: '', sel: '', explore: '', only: '', on: [], refs: false, approval: '', find: null }; /* find: what is typed in the search box; null when it is closed */
+  var MAPS_OWN = ['view', 'show', 'focus', 'explore', 'only', 'on', 'refs']; /* what only the sessions' map has: an address that names one of these and no lens means the map */
   var WORD = CFG.approvals || null; /* the one word for the place where a message waits for a yes */
   var APPROVALS_ON = !!(CFG.console && WORD && typeof cnHttpStore !== 'undefined'); /* the store's script declares it; without one the page has no such place */
   var ANSWERS = CFG.answers || null; /* null: the page was made without the person's questions */
@@ -106,8 +107,11 @@
       else if (k === 'kept') S.only = v; /* the filter that waits for the map */
       else if (Object.prototype.hasOwnProperty.call(S, k)) S[k] = v;
     });
-    var unsaid = !given.has('lens'), said = false; /* unsaid: no place, or one this page does not have (#614) */
+    var said = false;
     if (S.lens === 'docket') { S.lens = 'inbox'; said = true; } /* its former name, in links made before */
+    if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) { S.lens = OPENS_ON; given.delete('lens'); said = true; } /* no place of any page: as if none was named */
+    var unsaid = !given.has('lens'); /* no place, or one this page does not have (#614) */
+    if (unsaid && S.lens === 'inbox' && MAPS_OWN.some(function (k) { return given.has(k); })) { S.lens = 'map'; said = true; } /* a link made when the page opened on the map did not have to say so */
     if (S.lens === 'approvals' && !APPROVALS_ON) { S.lens = OPENS_ON; unsaid = true; said = true; }
     if (S.sel && S.sel.indexOf('bundle:') !== 0 && !N.has(S.sel)) { S.sel = ''; said = true; } /* a session gone since the link was made */
     if (S.view === 'needs') { /* the map's former Needs-you view: Inbox › Asks lists the same sessions (#332) */
@@ -118,7 +122,6 @@
       }
       said = true;
     }
-    if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) { S.lens = 'map'; said = true; }
     if (S.lens !== 'approvals') S.approval = '';
     var lane = ['all', 'asks', 'answers'].indexOf(S.box) >= 0;
     if (lane ? (!ANSWERS && S.box !== 'all') : !(LCFG && LOGIC && S.box.length <= 82 && !/\s/.test(S.box))) S.box = 'all'; /* a label's name is a box too; one nothing holds falls back when the inbox is drawn */
@@ -160,6 +163,7 @@
     var followed = !(now && typeof now.at === 'number'); /* an address, not a step in the page's own history */
     if (followed) stamp({ at: depth() + 1 }); else here = now;
     S.sel = ''; S.focus = ''; S.explore = ''; S.only = ''; S.box = 'all'; S.lens = OPENS_ON; S.approval = ''; S.find = null;
+    if (S.view === 'focus') S.view = 'all'; /* an address made in a focus says so: one that does not was made before it */
     readHash();
     var over = !!here.pane; /* what Close closes by going back: a place may show the details too, and Close leaves it where it is */
     FIND.pushed = over && S.find !== null;
@@ -221,9 +225,28 @@
     var mine = [[why.decision, 'decision', 'decisions'], [why.action, 'errand', 'errands']].filter(function (p) { return p[0]; })
       .map(function (p) { return p[0] + ' ' + (p[0] === 1 ? p[1] : p[2]); });
     var lead = mine.length ? mine.join(' and ') + (why.decision + why.action === 1 ? ' waits on you' : ' wait on you') : (why.question ? 'No decision or errand waits on you' : 'Nothing waits on you');
-    box.appendChild(el('b', { text: lead + (why.question ? ', and ' + why.question + (why.question === 1 ? ' question.' : ' questions.') : '.') }));
-    var kept = BY_CLASS.needs.length - asks().length;
-    if (inSessions() && kept) box.appendChild(document.createTextNode(' ' + kept + (kept === 1 ? ' ask' : ' asks') + ' put away.')); /* the strip counts sessions, their asks archived, deleted or not: without this the two numbers disagree */
+    var kept = BY_CLASS.needs.length - asks().length, unread = ANSWERS && inSessions() ? unreadCount() : 0, says = box;
+    if (inSessions() && (asks().length || unread)) { /* over the sessions it is the way to what it counts: the inbox lists it */
+      says = el('button', { type: 'button', class: 'say', on: { click: function () { press(this); goLens('inbox'); } } }, [el('span', {})]);
+      box.appendChild(says);
+      says = says.firstChild;
+    }
+    says.appendChild(el('b', { text: lead + (why.question ? ', and ' + why.question + (why.question === 1 ? ' question.' : ' questions.') : '.') }));
+    if (inSessions() && kept) says.appendChild(document.createTextNode(' ' + kept + (kept === 1 ? ' ask' : ' asks') + ' put away.')); /* the strip counts sessions, their asks archived, deleted or not: without this the two numbers disagree */
+    var end = says;
+    if (unread) { /* one piece with the arrow, so that no line holds the arrow and half of it */
+      says.appendChild(document.createTextNode(' '));
+      says.appendChild(end = el('span', { class: 'say-end', text: unread + ' unread ' + (unread === 1 ? 'answer.' : 'answers.') }));
+    }
+    if (says !== box) {
+      if (end === says) { /* then its last word is */
+        var from = says.lastChild.nodeType === 3 ? says : says.lastChild, last = from.lastChild, at = last.data.lastIndexOf(' ') + 1;
+        end = el('span', { class: 'say-end', text: last.data.slice(at) });
+        last.data = last.data.slice(0, at);
+        from.appendChild(end);
+      }
+      end.insertAdjacentHTML('beforeend', CHEVRON);
+    }
     if (!inSessions()) box.appendChild(document.createTextNode(' ' + BY_CLASS.working.length + ' working, ' + BY_CLASS.closable.length + ' can be closed, ' + BY_CLASS.quiet.length + ' quiet.')); /* over the sessions, the strip says it */
   }
 
@@ -434,7 +457,7 @@
   }
 
   /* ---------- the map: which nodes a view shows, and where each goes ---------- */
-  var cy = null, bundles = {}, explorePushed = false, lastTall = 0;
+  var cy = null, bundles = {}, explorePushed = false, lastTall = 0, drawnAt = 0, closest = 1.15; /* closest: how large a drawing with room to spare is drawn */
   var WIDE = window.matchMedia ? window.matchMedia('(min-width: 60rem)') : { matches: true };
   function exploring() { return document.body.classList.contains('exploring'); }
   function still() { return !WIDE.matches && !exploring(); } /* the map is a picture: it takes no gesture */
@@ -567,19 +590,39 @@
       calm = calm.concat(groups[p]);
       return false;
     }).sort(function (a, b) { return label(a).toLowerCase() < label(b).toLowerCase() ? -1 : 1; });
-    var order = { needs: 0, working: 1, closable: 2, quiet: 3 }, cell = 24, pad = 30, x = 0, y = 0, rowH = 0;
-    var wrap = Math.max(st.w - 16, 300) * (WIDE.matches ? Math.max(1, Math.sqrt(live.length * 2600 / (st.w * st.h))) : 1);
+    var order = { needs: 0, working: 1, closable: 2, quiet: 3 }, cell = 24, pad = 30, gap = pad + 20, boxes = [];
+    function widthOf(b, wrap) { return Math.max(b.cols * cell, Math.min(6.7 * b.name.length + 8, wrap - pad)); }
+    function flow(wrap, each) { /* the boxes in rows no longer than wrap; how wide and how tall that is */
+      var x = 0, y = 0, rowH = 0, wide = 0;
+      boxes.forEach(function (b) {
+        var w = widthOf(b, wrap);
+        if (x && x + w > wrap) { x = 0; y += rowH + gap; rowH = 0; }
+        if (each) each(b, x, y, w);
+        wide = Math.max(wide, x + w); x += w + pad; rowH = Math.max(rowH, b.rows * cell);
+      });
+      return { w: wide, h: y + rowH };
+    }
+    function best() { /* the wrap that lets a wide window show the drawing largest */
+      var from = 0, to = 0, found = 0, most = 0;
+      boxes.forEach(function (b) { var w = widthOf(b, Infinity); from = Math.max(from, w); to += w + pad; });
+      for (var i = 0; i <= 40; i += 1) {
+        var wrap = from + (to - from) * i / 40, size = flow(wrap), z = Math.min(st.w / (size.w + pad), st.h / (size.h + gap));
+        if (z > most) { most = z; found = wrap; }
+      }
+      return found;
+    }
     function box(id, name, members, of, bare) {
       members.sort(function (a, b) { return (order[cls(a)] - order[cls(b)]) || byInterest(a, b); });
       var cols = Math.min(members.length, Math.max(2, Math.ceil(Math.sqrt(members.length * 1.8)))), rows = Math.ceil(members.length / cols);
-      var w = Math.max(cols * cell, Math.min(6.7 * name.length + 8, wrap - pad)), h = rows * cell;
-      if (x && x + w > wrap) { x = 0; y += rowH + pad + 20; rowH = 0; }
-      out.nodes.push({ id: id, type: 'box', label: name, name: bare || name, of: of, tight: 1, tw: w + 14 });
-      members.forEach(function (n, i) {
+      boxes.push({ id: id, name: name, members: members, of: of, bare: bare || name, cols: cols, rows: rows });
+    }
+    function put(b, x, y, w) {
+      var cols = b.cols;
+      out.nodes.push({ id: b.id, type: 'box', label: b.name, name: b.bare, of: b.of, tight: 1, tw: w + 14 });
+      b.members.forEach(function (n, i) {
         var c = cls(n);
-        addSession(n, x + (w - cols * cell) / 2 + (i % cols) * cell + cell / 2, y + Math.floor(i / cols) * cell + cell / 2, out, id, { dot: 1, size: c === 'needs' ? 17 : c === 'working' ? 15 : 11 });
+        addSession(n, x + (w - cols * cell) / 2 + (i % cols) * cell + cell / 2, y + Math.floor(i / cols) * cell + cell / 2, out, b.id, { dot: 1, size: c === 'needs' ? 17 : c === 'working' ? 15 : 11 });
       });
-      x += w + pad; rowH = Math.max(rowH, h);
     }
     keys.forEach(function (p) {
       var asks = tally(groups[p], 'needs'), name = p === 'none' ? 'no folder' : label(p);
@@ -589,7 +632,8 @@
       bundles['bundle:calm'] = { members: calm.map(function (n) { return n.id; }), title: calm.length + ' sessions quiet or done in ' + (Object.keys(groups).length - keys.length) + ' other places' };
       box('box:calm', 'quiet or done elsewhere', calm, 'bundle:calm');
     }
-    out.tall = y + rowH + 60; /* what the drawing needs at its own size: a phone's frame grows to it */
+    out.closest = 1.8;
+    out.tall = flow(WIDE.matches ? best() : Math.max(st.w - 16, 300), put).h + 60; /* what the drawing needs at its own size: a phone's frame grows to it */
     return out;
   }
   function crossLinks(shown, out, types) {
@@ -768,7 +812,7 @@
     bundles = {};
     $('cy').parentNode.style.height = '';
     var built = (BUILD[S.view] || viewAll)();
-    var known = {};
+    var known = {}, again = Date.now() - drawnAt < 500; /* the marks may still be on their way: cytoscape moves none that is put back meanwhile, so they are put where they belong */
     if (cy) cy.nodes().forEach(function (n) { known[n.id()] = n.position(); });
     if (!cy) {
       cy = window.cytoscape({ container: $('cy'), style: style(), layout: { name: 'preset' }, minZoom: 0.15, maxZoom: 3, boxSelectionEnabled: false, autoungrabify: false });
@@ -780,6 +824,7 @@
       });
     }
     lastTall = !WIDE.matches && built.tall ? built.tall : 0;
+    closest = WIDE.matches && built.closest || 1.15;
     $('cy').parentNode.style.height = lastTall && still() ? Math.max(280, lastTall) + 'px' : '';
     var next = elements(built);
     cy.batch(function () {
@@ -801,13 +846,14 @@
     if (built.layout === 'cose') {
       cy.layout({ name: 'cose', animate: false, randomize: false, nodeRepulsion: function () { return 60000; }, idealEdgeLength: function () { return 90; }, gravity: 0.4, numIter: 1500, padding: 20, nodeDimensionsIncludeLabels: true }).run();
     } else {
-      if (!lastTall) cy.nodes().forEach(function (n) { var was = known[n.id()], to = n.position(); if (was && n.data('type') !== 'box' && (was.x !== to.x || was.y !== to.y)) { var goal = { x: to.x, y: to.y }; n.position(was); n.animate({ position: goal }, { duration: 320 }); } });
+      if (!lastTall && !again) cy.nodes().forEach(function (n) { var was = known[n.id()], to = n.position(); if (was && n.data('type') !== 'box' && (was.x !== to.x || was.y !== to.y)) { var goal = { x: to.x, y: to.y }; n.position(was); n.animate({ position: goal }, { duration: 320 }); } });
     }
     $('view-note').textContent = built.note || ''; /* before the fit: the line takes room from the map */
     $('view-note').hidden = !built.note;
     cy.resize();
     fit();
     if (S.sel && cy.getElementById(S.sel).length) cy.getElementById(S.sel).select();
+    drawnAt = Date.now(); /* last: a slow device takes longer to draw than the marks take to move */
   }
   function fit() {
     if (!cy) return;
@@ -818,8 +864,8 @@
       return;
     }
     cy.fit(cy.elements(), pad);
-    if (cy.zoom() > 1.15) { cy.zoom(1.15); cy.center(); }
-    setTimeout(function () { if (!lastTall) cy.animate({ fit: { eles: cy.elements(), padding: pad } }, { duration: 200, complete: function () { if (cy.zoom() > 1.15) { cy.zoom(1.15); cy.center(); } } }); }, 360);
+    if (cy.zoom() > closest) { cy.zoom(closest); cy.center(); }
+    setTimeout(function () { if (!lastTall) cy.animate({ fit: { eles: cy.elements(), padding: pad } }, { duration: 200, complete: function () { if (cy.zoom() > closest) { cy.zoom(closest); cy.center(); } } }); }, 360);
   }
 
   /* ---------- rows: the same sessions as a list a thumb can read ---------- */
@@ -1707,25 +1753,6 @@
     if (rest.children.length > 1) into.appendChild(rest);
   }
 
-  function drawBrief() {
-    var into = $('brief'), wide = window.matchMedia && window.matchMedia('(min-width: 60rem)').matches, cap = wide ? 8 : 3;
-    into.textContent = '';
-    var first = asks(); /* what waits, less what the owner archived */
-    first.slice(0, cap).forEach(function (n) { into.appendChild(docketRow(n)); });
-    /* The ways on from the brief, on one line: the asks it did not list, and the
-       answers not read yet. Both open the inbox on that list. */
-    var on = [], rest = first.length - cap, unread = unreadCount();
-    function onward(text, box) {
-      var b = el('button', { class: 'all', type: 'button', text: text, on: { click: function () { S.lens = 'inbox'; S.box = box; writeHash(true); render(); window.scrollTo(0, 0); } } });
-      b.insertAdjacentHTML('beforeend', CHEVRON);
-      return b;
-    }
-    if (rest > 0) on.push(onward(ANSWERS ? rest + ' more ' + (rest === 1 ? 'ask' : 'asks') : rest + ' more in the inbox', ANSWERS ? 'asks' : 'all'));
-    if (unread > 0) on.push(onward(unread + ' unread ' + (unread === 1 ? 'answer' : 'answers'), 'answers'));
-    if (!first.length) into.appendChild(el('p', { class: 'calm', text: 'Nothing waits on you.' }));
-    if (on.length) into.appendChild(el('div', { class: 'onward' }, on));
-  }
-
   /* ---------- the board: one card per place ---------- */
   function drawBoard() {
     var into = $('board');
@@ -2033,10 +2060,10 @@
     var form = inSessions() && (v === 'map' || v === 'board' || v === 'sessions'); /* the same place in another form */
     if (v === 'sessions') v = inSessions() ? S.lens : lastForm; /* back to the form last used */
     if (v === 'map' || v === 'board') lastForm = v;
-    var into = v === 'approvals' && S.lens !== v;
+    var into = S.lens !== v && !form; /* another place, not the other form of this one: Back returns to where one was */
     S.lens = v;
     if (v !== 'approvals') S.approval = '';
-    writeHash(into); /* opening Approvals is going somewhere: Back returns to where one was */
+    writeHash(into);
     if (into && v === 'approvals') apRefresh();
     render();
     if (!form) window.scrollTo(0, 0); /* the switch stays where the finger is */
@@ -2296,7 +2323,6 @@
   }
   function render() {
     document.body.setAttribute('data-lens', S.lens);
-    document.body.classList.toggle('hybrid', CFG.entry === 'hybrid');
     if (inSessions()) lastForm = S.lens;
     chips($('lenses'), [['inbox', 'Inbox'], ['sessions', 'Sessions']], inSessions() ? 'sessions' : S.lens, pickLens);
     var forms = $('forms'); forms.textContent = ''; forms.appendChild(formsSwitch());
@@ -2321,8 +2347,7 @@
     if (S.find !== null) showFind(false); else hideFind();
     if (S.lens === 'approvals') drawApprovals();
     else if (S.lens === 'inbox') drawInbox();
-    else { /* Sessions: the same brief and switch over either form (#332) */
-      if (CFG.entry === 'hybrid') drawBrief();
+    else { /* Sessions: the same strip and switch over either form (#332) */
       strip();
       if (S.lens === 'map') drawMap(); else drawBoard();
     }
@@ -2407,15 +2432,13 @@
     else if (ev.key === '/' && !typing && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { ev.preventDefault(); openFind(); }
   });
   document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape' || ev.defaultPrevented) return; /* a menu that closed on it has used it */ if (S.find !== null) closeFind(); else if (!$('layers').hidden) layersOpen(false); else if (!$('sheet').hidden) closeSheet(); else if (PICK && !document.querySelector('dialog[open]')) $('pick-off').click(); else if (exploring()) explore(false); });
-  var lastWidth = 0, lastWindow = window.innerWidth, lastLeft = null;
+  var lastWidth = 0, lastWindow = window.innerWidth;
   function refit() {
-    var box = $('cy').getBoundingClientRect(), w = $('cy').clientWidth;
-    if (!cy || S.lens !== 'map' || !w || w === lastWidth) { if (w) lastLeft = box.left; return; }
+    var w = $('cy').clientWidth;
+    if (!cy || S.lens !== 'map' || !w || w === lastWidth) return;
     lastWidth = w;
     if (window.innerWidth === lastWindow) { /* a pane opened or closed: same drawing, same zoom */
       cy.resize();
-      if (lastLeft !== null && box.left !== lastLeft) cy.panBy({ x: lastLeft - box.left, y: 0 }); /* it stays where it was on the screen, not under the pointer's move (#614) */
-      lastLeft = box.left;
       var on = cy.$('node:selected');
       if (on.length) { /* a node the sheet now covers is brought back into view */
         var b = on.renderedBoundingBox(), room = cy.width(), pad = 16;
@@ -2423,7 +2446,6 @@
       }
       return;
     }
-    lastLeft = box.left;
     lastWindow = window.innerWidth;
     drawMap();
   }
