@@ -273,83 +273,77 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="53">        <span class="n">_tmux_spawner</span><span class="p">,</span>
 </span><span data-line="54">        <span class="n">child_env</span><span class="p">,</span>
 </span><span data-line="55">        <span class="n">default_spawner</span><span class="p">,</span>
-</span><span data-line="56">    <span class="p">)</span>
-</span><span data-line="57">
-</span><span data-line="58">    <span class="n">controlled</span> <span class="o">=</span> <span class="p">{</span><span class="o">*</span><span class="n">SESSION_VARS</span><span class="p">,</span> <span class="o">*</span><span class="n">ACCOUNT_VARS</span><span class="p">,</span> <span class="o">*</span><span class="n">DROPPED_VARS</span><span class="p">,</span> <span class="n">SANDBOX_VAR</span><span class="p">}</span>
-</span><span data-line="59">    <span class="n">env</span> <span class="o">=</span> <span class="n">child_env</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="60">    <span class="n">spawner</span><span class="p">,</span> <span class="n">_how</span> <span class="o">=</span> <span class="n">default_spawner</span><span class="p">()</span>
-</span><span data-line="61">    <span class="k">if</span> <span class="n">spawner</span> <span class="ow">is</span> <span class="n">_tmux_spawner</span><span class="p">:</span>
-</span><span data-line="62">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="63">            <span class="n">shown</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
-</span><span data-line="64">                <span class="p">[</span><span class="s2">"tmux"</span><span class="p">,</span> <span class="s2">"show-environment"</span><span class="p">,</span> <span class="s2">"-g"</span><span class="p">],</span>
-</span><span data-line="65">                <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="66">                <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="67">                <span class="n">timeout</span><span class="o">=</span><span class="n">STATUS_TIMEOUT_S</span><span class="p">,</span>
-</span><span data-line="68">                <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="69">            <span class="p">)</span>
-</span><span data-line="70">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
-</span><span data-line="71">            <span class="k">return</span> <span class="n">env</span><span class="p">,</span> <span class="kc">False</span>
-</span><span data-line="72">        <span class="k">if</span> <span class="n">shown</span><span class="o">.</span><span class="n">returncode</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>  <span class="c1"># else no server runs: the spawn starts one with env</span>
-</span><span data-line="73">            <span class="n">held</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span>
-</span><span data-line="74">                <span class="n">line</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"="</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">shown</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">if</span> <span class="s2">"="</span> <span class="ow">in</span> <span class="n">line</span>
-</span><span data-line="75">            <span class="p">)</span>
-</span><span data-line="76">            <span class="c1"># The session gets the server's whole environment (a token, a cloud</span>
-</span><span data-line="77">            <span class="c1"># provider's switch, a proxy), less what `env_prefix` sets or unsets.</span>
-</span><span data-line="78">            <span class="n">env</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="79">                <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">held</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">controlled</span><span class="p">},</span>
-</span><span data-line="80">                <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">controlled</span><span class="p">},</span>
-</span><span data-line="81">            <span class="p">}</span>
-</span><span data-line="82">    <span class="k">return</span> <span class="n">env</span><span class="p">,</span> <span class="n">spawner</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_iterm_spawner</span></div>
+</span><span data-line="56">        <span class="n">tmux_environment</span><span class="p">,</span>
+</span><span data-line="57">        <span class="n">tokens_to_unset</span><span class="p">,</span>
+</span><span data-line="58">    <span class="p">)</span>
+</span><span data-line="59">
+</span><span data-line="60">    <span class="n">controlled</span> <span class="o">=</span> <span class="p">{</span><span class="o">*</span><span class="n">SESSION_VARS</span><span class="p">,</span> <span class="o">*</span><span class="n">ACCOUNT_VARS</span><span class="p">,</span> <span class="o">*</span><span class="n">DROPPED_VARS</span><span class="p">,</span> <span class="n">SANDBOX_VAR</span><span class="p">}</span>
+</span><span data-line="61">    <span class="n">env</span> <span class="o">=</span> <span class="n">child_env</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="62">    <span class="n">spawner</span><span class="p">,</span> <span class="n">_how</span> <span class="o">=</span> <span class="n">default_spawner</span><span class="p">()</span>
+</span><span data-line="63">    <span class="k">if</span> <span class="n">spawner</span> <span class="ow">is</span> <span class="n">_tmux_spawner</span><span class="p">:</span>
+</span><span data-line="64">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="65">            <span class="n">held</span> <span class="o">=</span> <span class="n">tmux_environment</span><span class="p">(</span><span class="n">run</span><span class="o">=</span><span class="n">run</span><span class="p">)</span>
+</span><span data-line="66">        <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">):</span>
+</span><span data-line="67">            <span class="k">return</span> <span class="n">env</span><span class="p">,</span> <span class="kc">False</span>
+</span><span data-line="68">        <span class="k">if</span> <span class="n">held</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># else no server runs: the spawn starts one with env</span>
+</span><span data-line="69">            <span class="c1"># The session gets the server's whole environment (a cloud provider's switch,</span>
+</span><span data-line="70">            <span class="c1"># a proxy, its own account's token), less what the command line sets or unsets.</span>
+</span><span data-line="71">            <span class="n">unset</span> <span class="o">=</span> <span class="p">{</span><span class="o">*</span><span class="n">controlled</span><span class="p">,</span> <span class="o">*</span><span class="n">tokens_to_unset</span><span class="p">(</span><span class="n">env</span><span class="p">,</span> <span class="n">held</span><span class="p">)}</span>
+</span><span data-line="72">            <span class="n">env</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="73">                <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">held</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">unset</span><span class="p">},</span>
+</span><span data-line="74">                <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">env</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">controlled</span><span class="p">},</span>
+</span><span data-line="75">            <span class="p">}</span>
+</span><span data-line="76">    <span class="k">return</span> <span class="n">env</span><span class="p">,</span> <span class="n">spawner</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">_iterm_spawner</span></div>
 
-</span><span data-line="83">
-</span><span data-line="84">
+</span><span data-line="77">
+</span><span data-line="78">
 <div class="viewcode-block" id="login_status">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.login.html#crowsnest.login.login_status">[docs]</a>
-</span><span data-line="85"><span class="k">def</span><span class="w"> </span><span class="nf">login_status</span><span class="p">(</span>
-</span><span data-line="86">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="87">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="88">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="89">    <span class="n">env_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]]</span> <span class="o">=</span> <span class="n">session_env</span><span class="p">,</span>
-</span><span data-line="90">    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
-</span><span data-line="91"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="92"><span class="w">    </span><span class="sd">"""``{"ok", "method", "why"}``: whether a session started now would be logged in.</span>
+</span><span data-line="79"><span class="k">def</span><span class="w"> </span><span class="nf">login_status</span><span class="p">(</span>
+</span><span data-line="80">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="81">    <span class="n">home</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="82">    <span class="n">config</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="83">    <span class="n">env_of</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]]</span> <span class="o">=</span> <span class="n">session_env</span><span class="p">,</span>
+</span><span data-line="84">    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
+</span><span data-line="85"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="86"><span class="w">    </span><span class="sd">"""``{"ok", "method", "why"}``: whether a session started now would be logged in.</span>
+</span><span data-line="87">
+</span><span data-line="88"><span class="sd">    ``ok`` is ``True``, ``False`` (Claude Code says it is not) or ``None`` (it cannot be</span>
+</span><span data-line="89"><span class="sd">    told). ``method`` is Claude Code's word for how (``claude.ai``, ``oauth_token``).</span>
+</span><span data-line="90"><span class="sd">    ``why`` is a sentence when there is something to say: how to log in, or</span>
+</span><span data-line="91"><span class="sd">    :data:`TOKEN_ONLY`. ``env_of`` and ``run`` are the seams a test replaces."""</span>
+</span><span data-line="92">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.account</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_bin</span>
 </span><span data-line="93">
-</span><span data-line="94"><span class="sd">    ``ok`` is ``True``, ``False`` (Claude Code says it is not) or ``None`` (it cannot be</span>
-</span><span data-line="95"><span class="sd">    told). ``method`` is Claude Code's word for how (``claude.ai``, ``oauth_token``).</span>
-</span><span data-line="96"><span class="sd">    ``why`` is a sentence when there is something to say: how to log in, or</span>
-</span><span data-line="97"><span class="sd">    :data:`TOKEN_ONLY`. ``env_of`` and ``run`` are the seams a test replaces."""</span>
-</span><span data-line="98">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.account</span><span class="w"> </span><span class="kn">import</span> <span class="n">claude_bin</span>
-</span><span data-line="99">
-</span><span data-line="100">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="101">        <span class="n">env</span><span class="p">,</span> <span class="n">known</span> <span class="o">=</span> <span class="n">env_of</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
-</span><span data-line="102">        <span class="n">done</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
-</span><span data-line="103">            <span class="p">[</span><span class="n">claude_bin</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">),</span> <span class="s2">"auth"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">],</span>
-</span><span data-line="104">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="105">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="106">            <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
-</span><span data-line="107">            <span class="n">timeout</span><span class="o">=</span><span class="n">STATUS_TIMEOUT_S</span><span class="p">,</span>
-</span><span data-line="108">            <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
-</span><span data-line="109">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
-</span><span data-line="110">        <span class="p">)</span>
-</span><span data-line="111">        <span class="n">said</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
-</span><span data-line="112">        <span class="n">logged_in</span><span class="p">,</span> <span class="n">method</span> <span class="o">=</span> <span class="n">said</span><span class="p">[</span><span class="s2">"loggedIn"</span><span class="p">],</span> <span class="nb">str</span><span class="p">(</span><span class="n">said</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"authMethod"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="113">        <span class="n">elsewhere</span> <span class="o">=</span> <span class="n">said</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"apiProvider"</span><span class="p">,</span> <span class="s2">"firstParty"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"firstParty"</span>
-</span><span data-line="114">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="115">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="116">            <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="117">            <span class="s2">"method"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="118">            <span class="s2">"why"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"claude auth status gave no answer (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
-</span><span data-line="119">        <span class="p">}</span>
-</span><span data-line="120">    <span class="k">if</span> <span class="n">logged_in</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">or</span> <span class="n">elsewhere</span><span class="p">:</span>  <span class="c1"># a cloud provider's own login is not asked about</span>
-</span><span data-line="121">        <span class="n">why</span> <span class="o">=</span> <span class="n">TOKEN_ONLY</span> <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"oauth_token"</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="122">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"method"</span><span class="p">:</span> <span class="n">method</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">}</span>
-</span><span data-line="123">    <span class="k">if</span> <span class="n">logged_in</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">known</span> <span class="ow">or</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"darwin"</span><span class="p">:</span>
-</span><span data-line="124">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"method"</span><span class="p">:</span> <span class="n">method</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="s2">""</span><span class="p">}</span>
-</span><span data-line="125">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="126">        <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="127">        <span class="s2">"method"</span><span class="p">:</span> <span class="n">method</span><span class="p">,</span>
-</span><span data-line="128">        <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"Claude Code is not logged in on this account: run `claude auth login`"</span><span class="p">,</span>
-</span><span data-line="129">    <span class="p">}</span></div>
+</span><span data-line="94">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="95">        <span class="n">env</span><span class="p">,</span> <span class="n">known</span> <span class="o">=</span> <span class="n">env_of</span><span class="p">(</span><span class="n">home</span><span class="o">=</span><span class="n">home</span><span class="p">)</span>
+</span><span data-line="96">        <span class="n">done</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
+</span><span data-line="97">            <span class="p">[</span><span class="n">claude_bin</span><span class="p">(</span><span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">),</span> <span class="s2">"auth"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">],</span>
+</span><span data-line="98">            <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="99">            <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="100">            <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
+</span><span data-line="101">            <span class="n">timeout</span><span class="o">=</span><span class="n">STATUS_TIMEOUT_S</span><span class="p">,</span>
+</span><span data-line="102">            <span class="n">env</span><span class="o">=</span><span class="n">env</span><span class="p">,</span>
+</span><span data-line="103">            <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+</span><span data-line="104">        <span class="p">)</span>
+</span><span data-line="105">        <span class="n">said</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
+</span><span data-line="106">        <span class="n">logged_in</span><span class="p">,</span> <span class="n">method</span> <span class="o">=</span> <span class="n">said</span><span class="p">[</span><span class="s2">"loggedIn"</span><span class="p">],</span> <span class="nb">str</span><span class="p">(</span><span class="n">said</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"authMethod"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="107">        <span class="n">elsewhere</span> <span class="o">=</span> <span class="n">said</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"apiProvider"</span><span class="p">,</span> <span class="s2">"firstParty"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"firstParty"</span>
+</span><span data-line="108">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">SubprocessError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="109">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="110">            <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="111">            <span class="s2">"method"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="112">            <span class="s2">"why"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"claude auth status gave no answer (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)"</span><span class="p">,</span>
+</span><span data-line="113">        <span class="p">}</span>
+</span><span data-line="114">    <span class="k">if</span> <span class="n">logged_in</span> <span class="ow">is</span> <span class="kc">True</span> <span class="ow">or</span> <span class="n">elsewhere</span><span class="p">:</span>  <span class="c1"># a cloud provider's own login is not asked about</span>
+</span><span data-line="115">        <span class="n">why</span> <span class="o">=</span> <span class="n">TOKEN_ONLY</span> <span class="k">if</span> <span class="n">method</span> <span class="o">==</span> <span class="s2">"oauth_token"</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="116">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"method"</span><span class="p">:</span> <span class="n">method</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="n">why</span><span class="p">}</span>
+</span><span data-line="117">    <span class="k">if</span> <span class="n">logged_in</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">known</span> <span class="ow">or</span> <span class="n">sys</span><span class="o">.</span><span class="n">platform</span> <span class="o">==</span> <span class="s2">"darwin"</span><span class="p">:</span>
+</span><span data-line="118">        <span class="k">return</span> <span class="p">{</span><span class="s2">"ok"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"method"</span><span class="p">:</span> <span class="n">method</span><span class="p">,</span> <span class="s2">"why"</span><span class="p">:</span> <span class="s2">""</span><span class="p">}</span>
+</span><span data-line="119">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="120">        <span class="s2">"ok"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="121">        <span class="s2">"method"</span><span class="p">:</span> <span class="n">method</span><span class="p">,</span>
+</span><span data-line="122">        <span class="s2">"why"</span><span class="p">:</span> <span class="s2">"Claude Code is not logged in on this account: run `claude auth login`"</span><span class="p">,</span>
+</span><span data-line="123">    <span class="p">}</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
@@ -378,7 +372,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=2f899c3f"></script>
+      <script src="../../_static/documentation_options.js?v=8bf11826"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
