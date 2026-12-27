@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.509] - 2026-12-27
+
+- An ask's block is read once, however many statements stand in it ([#885](https://github.com/addaix/crowsnest/pull/885))
+
 ## [0.0.508] - 2026-12-27
 
 - Each session's log as files a page can load ([#884](https://github.com/addaix/crowsnest/pull/884))
