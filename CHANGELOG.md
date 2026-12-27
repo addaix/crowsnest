@@ -2,6 +2,11 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.508] - 2026-12-27
+
+- Each session's log as files a page can load ([#884](https://github.com/addaix/crowsnest/pull/884))
+- crowsnest told: what one session told you, with each ask once ([#883](https://github.com/addaix/crowsnest/pull/883))
+
 ## [0.0.507] - 2026-12-27
 
 - crowsnest.courier imports on Python 3.11 again ([#882](https://github.com/addaix/crowsnest/pull/882))
