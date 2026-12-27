@@ -84,7 +84,7 @@ def clean(text: str) -> str:
     """A message as a page may show it, judged whole, its lines kept.
 
     >>> clean("Merged.\\n\\nThe notes are in /Users/ana/notes.md")
-    'Merged.\\n\\nThe notes are in ~/notes.md'
+    'Merged.\\n\\nThe notes are in ~other/notes.md'
     """
     from crowsnest.live import publishable_lines
 
