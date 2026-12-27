@@ -17,6 +17,10 @@ takes away those of sessions that are gone. Sending the folder is
 :func:`crowsnest.publish.sync_dir`'s work, to a place that only the person can read, which
 the config names and nothing here assumes.
 
+:func:`refresh` does it for every session, on a schedule: one that nothing changed for is
+not worked out again, and a run that has used its time leaves the rest as it was for the
+next one.
+
 Seams, one keyword each: ``clean`` (the sanitiser), ``cache_dir`` and ``root`` (the two
 folders), ``ref_state`` (what an issue has become).
 """
@@ -26,7 +30,8 @@ from __future__ import annotations
 import hashlib
 import inspect
 import json
-from collections.abc import Callable, Iterable, Mapping, Sequence
+import time
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -43,6 +48,7 @@ __all__ = [
     "documents",
     "name_of",
     "read",
+    "refresh",
     "write",
 ]
 
@@ -59,6 +65,15 @@ CACHE_VERSION = 1
 MAX_MESSAGE = 60_000
 #: The most of the person's own words that is shown over the message that answers them.
 MAX_ASKED = 200
+#: How many days of messages have documents, unless told.
+DFLT_DAYS = 7
+#: How long a run may read and judge before it leaves the rest for the next. The first one
+#: judges every message there is, which takes minutes; the page is not kept waiting for it.
+DFLT_SECONDS = 45.0
+#: How long what was read of a transcript is kept once no session has it.
+KEEP_READ_S = 7 * 24 * 3600.0
+#: What :func:`refresh` remembers of the documents it made, beside what was read.
+MADE = "made.json"
 
 
 @dataclass(frozen=True)
@@ -236,9 +251,13 @@ def documents(
 
 
 def write(
-    made: Iterable[Mapping[str, Mapping]], *, root: str | Path | None = None
+    made: Iterable[Mapping[str, Mapping]],
+    *,
+    keep: Container[str] = (),
+    root: str | Path | None = None,
 ) -> dict:
-    """Make ``root`` hold exactly the documents ``made`` (one mapping per session).
+    """Make ``root`` hold exactly the documents ``made`` (one mapping per session), and
+    those it has of the sessions in ``keep`` (:func:`name_of`).
 
     A document that did not change is not rewritten, so sending the folder copies nothing
     for it. Returns ``{"documents": n, "removed": n}``.
@@ -254,7 +273,119 @@ def write(
                 written.add(name)
         removed = 0
         for stale in [*folder.glob(PATTERN), *folder.glob("*.tmp")]:
-            if stale.name not in written:
+            if stale.name not in written and stale.name.split(".")[0] not in keep:
                 stale.unlink()
                 removed += stale.suffix != ".tmp"
     return {"documents": len(written), "removed": removed}
+
+
+@lru_cache(maxsize=1)
+def _maker_version() -> str:
+    """What makes the documents now: another version makes them all again."""
+    from crowsnest import tellings
+
+    here = [inspect.getsource(module) for module in (_told, tellings)]
+    source = "".join([*here, Path(__file__).read_text(encoding="utf-8")])
+    return _key(source)[:12]
+
+
+def _known(states: Iterable[str], ref_state: Callable[[str], Mapping | None]) -> list:
+    """What is known now of some issues, as far as an ask's state depends on it."""
+    found = ((url, ref_state(url) or {}) for url in states)
+    return [[url, s.get("state"), s.get("closed_at")] for url, s in found]
+
+
+def refresh(
+    rows: Iterable[Mapping],
+    *,
+    locate: Callable[[Mapping], Path | None],
+    typed: Mapping[str, Sequence[_told.Typed]],
+    briefed: Container[str] = (),
+    ref_state: Callable[[str], Mapping | None] = lambda url: None,
+    since: str = "",
+    seconds: float = DFLT_SECONDS,
+    root: str | Path | None = None,
+    cache_dir: str | Path | None = None,
+    clock: Callable[[], float] = time.monotonic,
+) -> dict:
+    """Make the documents of the sessions of ``rows``, and take away those of any other.
+
+    ``locate`` says where a row's transcript is, ``typed`` what the person typed by session
+    (:func:`crowsnest.tools.typed_by_session`), ``briefed`` which sessions another one
+    started, ``since`` the first day to make (:data:`DFLT_DAYS` ago).
+
+    A session is worked out again only when something it rests on changed: its transcript,
+    what was typed in other sessions, what an issue it names has become, the day. After
+    ``seconds`` no other session is begun: those are ``waiting``, and keep the documents they
+    have. So does one that cannot be read, in ``failed``.
+    """
+    folder = _data() / "read" if cache_dir is None else Path(cache_dir)
+    target = Path(dflt_root() if root is None else root).expanduser()
+    if not since:
+        since = time.strftime("%Y-%m-%d", time.gmtime(time.time() - DFLT_DAYS * 86400))
+    try:
+        before = json.loads((folder / MADE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        before = {}
+    before = before if isinstance(before, dict) else {}
+    began = clock()
+    made, stamps, transcripts = [], {}, set()
+    kept, waiting, failed = set(), [], []
+    all_typed = sorted(t.id for theirs in typed.values() for t in theirs)
+    elsewhere = _key(json.dumps(all_typed))
+    for row in rows:
+        path = locate(row)
+        if path is None:
+            continue
+        session = str(row["session_id"])
+        name = name_of(str(row.get("home") or ""), session)
+        transcripts.add(f"{_key(str(path))}.json")
+        label = str(row.get("label") or session)
+        old = before.get(name) or {}
+        try:
+            stat = Path(path).stat()
+            stamp = [
+                *(_maker_version(), _judge_version(), since, elsewhere),
+                *(stat.st_size, stat.st_mtime_ns, session in briefed),
+                *(str(row.get(key) or "") for key in ("label", "session_url")),
+            ]
+            if (
+                old.get("stamp") == stamp
+                and old.get("refs") == _known((u for u, *_ in old["refs"]), ref_state)
+                and (target / f"{name}{SUFFIX}").is_file()
+            ):
+                kept.add(name)
+                stamps[name] = old
+                continue
+            if clock() - began > seconds:
+                waiting.append(label)
+                kept.add(name)
+                continue
+            found = read(path, briefed=session in briefed, cache_dir=folder)
+            others = [t for s, theirs in typed.items() if s != session for t in theirs]
+            asks = _told.asks_of(
+                found.messages,
+                said=found.typed,
+                said_elsewhere=others,
+                ref_state=ref_state,
+            )
+            made.append(documents(row, found, asks, since=since))
+            refs = sorted({url for ask in asks for url in ask.refs})
+            stamps[name] = {"stamp": stamp, "refs": _known(refs, ref_state)}
+        except Exception as exc:  # noqa: BLE001 -- one session's log costs no other
+            failed.append(f"{label}: {type(exc).__name__}")
+            kept.add(name)
+    result = write(made, keep=kept, root=target)
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    replace(folder / MADE, json.dumps(stamps))
+    for file in folder.glob(f"*{SUFFIX}"):
+        gone = file.name not in transcripts and file.name != MADE
+        if gone and time.time() - file.stat().st_mtime > KEEP_READ_S:
+            file.unlink(missing_ok=True)
+    return {
+        **result,
+        "made": len(made),
+        "unchanged": len(kept) - len(waiting) - len(failed),
+        "waiting": len(waiting),
+        "failed": failed,
+    }

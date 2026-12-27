@@ -121,3 +121,131 @@ def test_the_documents_and_what_was_read_are_their_owners_alone(tmp_path, read):
     logs.write([{"log-a.json": {}}], root=tmp_path / "documents")
     files = [*(tmp_path / "read").glob("*.json"), tmp_path / "documents" / "log-a.json"]
     assert [stat.S_IMODE(f.stat().st_mode) for f in files] == [0o600, 0o600]
+
+
+OTHER = "bbbb2222"
+
+
+@pytest.fixture
+def refresh(tmp_path):
+    paths = {SID: transcript(tmp_path, (1, "Draw it.", MENU))}
+    records = [
+        user("Go on.", at="2026-01-01T10:00:00Z", session=OTHER, uuid="q"),
+        assistant("Built.", at="2026-01-01T10:01:00Z", session=OTHER, uuid="b"),
+    ]
+    paths[OTHER] = write_transcript(tmp_path / "home", "/w", OTHER, records)
+
+    def refresh(sessions=(SID, OTHER), **kw):
+        kw = {"typed": {}, "since": "2026-01-01", **kw}
+        return logs.refresh(
+            [{**ROW, "session_id": s, "label": s} for s in sessions],
+            locate=lambda row: paths[row["session_id"]],
+            root=tmp_path / "docs",
+            cache_dir=tmp_path / "read",
+            **kw,
+        )
+
+    refresh.head = lambda: json.loads((tmp_path / f"docs/log-{SID}.json").read_text())
+    refresh.names = lambda: {
+        p.name.split(".")[0] for p in (tmp_path / "docs").glob("log-*")
+    }
+    refresh.paths = paths
+    return refresh
+
+
+def test_a_session_nothing_changed_for_is_not_worked_out_again(refresh):
+    assert refresh()["made"] == 2
+    again = refresh()
+    assert (again["made"], again["unchanged"]) == (0, 2)
+    assert refresh.head()["asks"][0]["state"] == told.OPEN
+
+
+def test_an_answer_typed_in_another_session_is_seen(refresh):
+    refresh()
+    yes = told.Typed("t1", "2026-01-01T11:00:00Z", "yes to the menu")
+    refresh(typed={"cccc3333": [yes]})
+    assert refresh.head()["asks"][0]["state"] == told.ANSWERED
+
+
+def test_an_issue_that_was_closed_is_seen(refresh, tmp_path):
+    url = "https://github.com/acme/app/issues/7"
+    refresh.paths[SID] = transcript(
+        tmp_path, (1, "Go on.", f"[acme/app#7]({url}) needs your review.")
+    )
+    states = {}
+    refresh(ref_state=states.get)
+    assert refresh.head()["asks"][0]["state"] == told.OPEN
+    states[url] = {"state": "closed", "closed_at": "2026-01-02T00:00:00Z"}
+    assert refresh(ref_state=states.get)["made"] == 1
+    assert refresh.head()["asks"][0]["state"] == told.SETTLED
+
+
+def test_a_run_out_of_time_leaves_the_rest_as_it_was_for_the_next(refresh):
+    refresh()
+    ticks = iter(range(0, 1000, 10))
+    late = refresh(since="2025-12-31", seconds=15, clock=lambda: next(ticks))
+    assert (late["made"], late["waiting"]) == (1, 1)
+    assert refresh.names() == {f"log-{SID}", f"log-{OTHER}"}
+    assert refresh(since="2025-12-31")["made"] == 1
+
+
+def test_one_that_cannot_be_read_keeps_what_it_had_and_costs_no_other(
+    refresh, monkeypatch
+):
+    refresh()
+    real = logs.read
+
+    def read(path, **kw):
+        if SID in str(path):
+            raise ValueError("no")
+        return real(path, **kw)
+
+    monkeypatch.setattr(logs, "read", read)
+    found = refresh(since="2025-12-31")
+    assert (found["failed"], found["made"]) == ([f"{SID}: ValueError"], 1)
+    assert refresh.names() == {f"log-{SID}", f"log-{OTHER}"}
+
+
+def test_the_documents_of_a_session_that_is_gone_are_taken_away(refresh):
+    refresh()
+    assert refresh([SID])["removed"] == 2
+    assert refresh.names() == {f"log-{SID}"}
+
+
+@pytest.fixture
+def only_here(tmp_path, monkeypatch):
+    """No home of the person who runs the tests is read, nor their config."""
+    config = tmp_path / "config.toml"
+    here = (tmp_path / "home").as_posix()
+    config.write_text(f'[relations]\n\n[[homes]]\nname = "main"\npath = "{here}"\n')
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", here)
+    return config
+
+
+def test_logs_are_sent_only_when_the_config_names_a_place(tmp_path, only_here):
+    from crowsnest import tools
+    from crowsnest.config import relations_settings
+
+    assert relations_settings(path=only_here).logs_to == ""
+    path = transcript(tmp_path, (1, "Draw it.", MENU))
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "notes.json").write_text("mine")
+    sent = tools._send_session_logs(
+        str(out),
+        rows=[ROW],
+        home=path.parents[2],
+        config=only_here,
+        root=tmp_path / "docs",
+    )
+    assert (sent["to"], sent["failed"]) == (str(out), [])
+    assert {p.name for p in out.iterdir()} == {f"log-{SID}.json", "notes.json"}
+
+
+def test_logs_that_cannot_be_sent_are_a_result(tmp_path, only_here):
+    from crowsnest import tools
+
+    sent = tools._send_session_logs(
+        "/", rows=[], home=tmp_path, config=only_here, root=tmp_path / "docs"
+    )
+    assert "error" in sent
