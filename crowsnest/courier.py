@@ -4304,8 +4304,8 @@ def push_body(doc: Mapping) -> str:
     """What a held message's push says when ``approve_reveal`` is on: its target and the
     start of its text, sanitised as the page shows it.
 
-    >>> push_body({'session': 'tp-manager', 'text': 'Say yes to Jack'})
-    'To tp-manager: Say yes to Jack'
+    >>> push_body({'session': 'docs-writer', 'text': 'Say yes to Alice'})
+    'To docs-writer: Say yes to Alice'
     """
     where = str(doc.get("home") or "")
     who = str(doc.get("session") or "?") + (f"@{where}" if where else "")

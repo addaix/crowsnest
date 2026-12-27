@@ -1061,10 +1061,10 @@ def _outcome_run(remote, tmp_path, **options):
 
 
 def test_the_asking_push_carries_the_target_and_text_only_when_revealed(remote, tmp_path):
-    _tell(remote, "v1", source="claude-ai", text="Say yes to Jack " + "x" * 400)
+    _tell(remote, "v1", source="claude-ai", text="Say yes to Alice " + "x" * 400)
     sent, _ = _outcome_run(remote, tmp_path, approve_url=PAGE, approve_reveal=True)
     ((_title, body),) = sent
-    assert body.startswith("To fixer: Say yes to Jack") and len(body) <= 200
+    assert body.startswith("To fixer: Say yes to Alice") and len(body) <= 200
     _tell(remote, "v2", source="claude-ai", text="secret plan")
     sent, _ = _outcome_run(remote, tmp_path, approve_url=PAGE)
     assert sent == [(courier.APPROVAL_TITLE, courier.PUSH_BODY)]
