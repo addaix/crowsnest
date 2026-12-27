@@ -43,7 +43,7 @@ Source: [`crowsnest/data/skills/crowsnest-report`](https://github.com/addaix/cro
 
 ### `crowsnest-worker`
 
-Answer a status request from the user's watching (crowsnest) session, and keep this session's ledger. Use whenever a cross-session message arrives asking what you are doing, what you were last asked, what you are blocked on, or for a status line — and whenever you finish a unit of work worth recording. Triggers on: 'status request from', 'reply in at most five lines', 'what are you working on', 'what do you need from the user', 'report to <name>', 'update your ledger'. Every session on this machine may be asked, so this skill is installed everywhere.
+Answer a status request from the user's watching (crowsnest) session, and keep this session's ledger. Use whenever a cross-session message arrives asking what you are doing, what you were last asked, what you are blocked on, or for a status line — and whenever you finish a unit of work worth recording, when another session gives you an order, or before you report to another session. Triggers on: 'status request from', 'reply in at most five lines', 'what are you working on', 'what do you need from the user', 'report to <name>', 'update your ledger'. Every session on this machine may be asked, so this skill is installed everywhere.
 
 ```bash
 gh skill install addaix/crowsnest crowsnest-worker --agent claude-code
