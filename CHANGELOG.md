@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.506] - 2026-12-27
+
+- crowsnest intent show prints the whole text of an intent ([#878](https://github.com/addaix/crowsnest/pull/878))
+
 ## [0.0.505] - 2026-12-27
 
 - A question under a label is seen below a blank line too ([#877](https://github.com/addaix/crowsnest/pull/877))
