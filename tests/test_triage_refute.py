@@ -450,6 +450,11 @@ def test_an_ask_under_a_label_hides_no_other():
             "none\n\nsign: the lease amendment\nsign: the lease",
             ["sign: the lease amendment", "sign: the lease"],
         ),
+        (
+            "none\n\ncolour:\n- red\n- blue\ntest colour:\n- red\n- blue",
+            ["colour:\n- red\n- blue", "test colour:\n- red\n- blue"],
+        ),
+        ("none\n\nfrom you:\n```\ngh auth login\n```", ["from you:\n(code)"]),
     ],
 )
 def test_each_ask_is_told_once(questions, asked):
@@ -467,6 +472,7 @@ def test_the_labels_are_read_in_a_moment():
         "sign: a (" * 20_000,
         "sign:\t" * 30_000,
         "> *" * 40_000,
+        "sign: fixed in https://a" + "." * 3_900,
     ):
         began = time.process_time()
         triage._asked_under_a_label(text)

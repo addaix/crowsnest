@@ -2024,13 +2024,13 @@ _IT_IS_OVER = re.compile(
     r"(?i)\s*(?:(?:all|both|already|now)[ \t]+){0,2}"
     r"(?:merged|landed|closed|done|released|deployed|published|shipped|pushed|fixed"
     r"|answered|settled|resolved|solved|cleared|granted|given|gone)"
-    r"(?:[ \t]+(?:in|by|with|as)[ \t]+(?:[\w./-]*#\d+|https?://\S+|v?\d+\.\d\S*))?[\s.!]*"
+    r"(?:[ \t]+(?:in|by|with|as)[ \t]+(?:[\w./-]*#\d+|https?://\S{1,300}|v?\d+\.\d\S{0,40}))?[\s.!]*"
 )
 
 
 def _asked_under_a_label(text: str) -> list[str]:
     """What the lines of ``text`` that open with a label ask, each with the lines below it
-    up to the next label or a blank line. Under a label that tells
+    up to the next label or a blank line, code as "(code)". Under a label that tells
     (:data:`_TELLING_LABELS`), only what has a word that asks, or an order on a line of its
     own; under any other, all but a "none", an ask filed as a ``manual-task`` issue, and a
     report that the matter is over.
@@ -2056,7 +2056,7 @@ def _asked_under_a_label(text: str) -> list[str]:
         return not over or not all(map(_is_a_report, rest))
 
     found = []
-    for part in re.split(r"\n[ \t]*\n", without_code(text)):
+    for part in re.split(r"\n[ \t]*\n", _FENCE.sub("(code)", text)):
         opened: list[tuple[str, list[str], list[str]]] = []
         for line in part.splitlines():
             if label := _LABELLED.fullmatch(line):
@@ -2132,10 +2132,11 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
     if late := _asked_after_a_nothing(questions, owner):
         asks = (*asks, Ask(late, *_written(ledger)))
     told = {line.strip() for ask in asks for line in ask.text.splitlines()}
+    before = frozenset(told)
     for text in _asked_below_a_nothing(questions):
         # an ask that another reader quotes, with or without its label, is told once
         whole, bare = text.splitlines(), text.partition(":")[2].strip().splitlines()
-        if not (told.issuperset(whole) or told.issuperset(bare)):
+        if not (told.issuperset(whole) or before.issuperset(bare)):
             asks = (*asks, Ask(text, *_written(ledger)))
             told.update(whole)
     if known:
