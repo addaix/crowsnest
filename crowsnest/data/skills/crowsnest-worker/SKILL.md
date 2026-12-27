@@ -4,7 +4,8 @@ description: >-
   Answer a status request from the user's watching (crowsnest) session, and keep this
   session's ledger. Use whenever a cross-session message arrives asking what you are
   doing, what you were last asked, what you are blocked on, or for a status line — and
-  whenever you finish a unit of work worth recording. Triggers on: 'status request from',
+  whenever you finish a unit of work worth recording, when another session gives you an
+  order, or before you write to one. Triggers on: 'status request from',
   'reply in at most five lines', 'what are you working on', 'what do you need from the
   user', 'report to <name>', 'update your ledger'. Every session on this machine may be
   asked, so this skill is installed everywhere.
@@ -31,6 +32,12 @@ a single file to answer a status request — answering is free, and it should st
 
 If the honest answer does not fit in five lines, put the long version in your ledger and
 make line 5 the path and its link (`crowsnest ledger <your name> --link`).
+
+## Answering an order, and whom to write to
+
+Answer another session's order with its result, a question you cannot go on without, or a refusal with its reason, sent to whoever gave it. Write at once, too, when you find a danger, will not start now, or will take far longer than expected: the roster shows that you are busy, not on what. Do not send "received" or "still on it": each wakes a session that finds nothing to do. A status request always gets its status line; an order that asks you to confirm it arrived gets that, once.
+
+Send a fact another session needs straight to that session: a relay wakes two sessions and arrives reworded. If it is busy or waiting, put the fact in your ledger, and tell the session you report to if it cannot wait. Who does what, and any change to your brief's split, goes to the session you report to.
 
 ## Taking an issue or PR from GitHub
 
