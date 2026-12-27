@@ -36,6 +36,7 @@ var cnLog = function (kit, opts) {
   var ONE = { answers: 'answer', recap: 'recap', writeback: 'write-back' };
   /* `got` holds each day's document once it came (null: not found); `opened` counts the days shown. */
   var place = null, head = null, checked = null, got = {}, opened = 0, failed = '', busy = false, run = 0;
+  var turn = 0, lostWhy = {}; /* `turn` drops a day asked for in the other order */
 
   function icon(name) { return kit.draw(ICONS[name]); }
   function time(iso) { var d = new Date(iso); return isNaN(d) ? '' : two(d.getHours()) + ':' + two(d.getMinutes()); }
@@ -75,9 +76,9 @@ var cnLog = function (kit, opts) {
   var NONE = 'No log for this session yet. Open the session to read it';
   function open() {
     var mine = ++run;
-    head = null; checked = null; got = {}; opened = 0; failed = ''; busy = true;
+    head = null; checked = null; got = {}; lostWhy = {}; opened = 0; failed = ''; busy = true; turn++;
     draw();
-    get(CHECKED).then(function (doc) { if (mine === run && doc) { checked = doc; if (head) draw(); } }, function () { /* then it is not said */ });
+    get(CHECKED).catch(function () { return null; }).then(function (doc) { if (mine === run) { checked = doc || false; if (head) draw(); } });
     get(place.name + '.json').then(function (doc) {
       if (mine !== run) return;
       busy = false;
@@ -96,32 +97,35 @@ var cnLog = function (kit, opts) {
     if (!kinds().length) return !place.only.length;
     return kinds().some(function (k) { return (day.kinds || {})[k]; });
   }
+  function came(day) { return Object.prototype.hasOwnProperty.call(got, day.document); }
   function dayOf(day) { /* a day's document, asked for once */
-    if (Object.prototype.hasOwnProperty.call(got, day.document)) return Promise.resolve(got[day.document]);
+    if (came(day)) return Promise.resolve(got[day.document]);
     var held = got;
     return get(day.document).then(function (doc) { held[day.document] = doc; return doc; });
   }
   function enough() { if (!busy && !failed && !opened && head.days.length) more(); }
   function more() { /* the next day; with a filter on, the days down to the next that has something */
-    var day = unread()[0], mine = run, found = matching(day || {});
+    var day = unread()[0], mine = turn, found = matching(day || {});
     if (!day || busy) return;
     busy = true; failed = ''; tell();
     dayOf(day).then(function () {
-      if (mine !== run) return;
+      if (mine !== turn) return;
       busy = false; opened++;
       if (!found && unread().some(matching)) return more();
       draw();
-    }, function (e) { if (mine === run) { busy = false; failed = 'Could not load ' + inText(dayWord(dayAt(day))) + ': ' + e.message; draw(); } });
+    }, function (e) { if (mine === turn) { busy = false; failed = 'Could not load ' + inText(dayWord(dayAt(day))) + ': ' + e.message; draw(); } });
   }
   function again(day) { /* a day that was not found */
-    delete got[day.document];
-    dayOf(day).then(draw, function (e) { got[day.document] = null; failed = 'Could not load ' + inText(dayWord(dayAt(day))) + ': ' + e.message; draw(); });
+    var held = got;
+    get(day.document).then(function (doc) { held[day.document] = doc; delete lostWhy[day.document]; }, function (e) { lostWhy[day.document] = e.message; })
+      .then(function () { if (held === got) draw(); });
   }
 
   /* ---------- what is shown ---------- */
   function shown() { /* the messages of the days opened, in order; a day not found stands as itself */
     return order().slice(0, opened).reduce(function (all, day) {
       var doc = got[day.document];
+      if (!came(day)) return all;
       if (!doc) return matching(day) ? all.concat([{ gone: day, at: dayAt(day) }]) : all;
       var some = doc.messages.filter(function (m) { return !place.only.length || kinds().some(function (k) { return m[k]; }); });
       return all.concat(place.oldest ? some.slice().reverse() : some);
@@ -155,12 +159,20 @@ var cnLog = function (kit, opts) {
   function refName(url) { var m = /github\.com\/([^/]+\/[^/]+)\/(?:issues|pull)\/(\d+)/.exec(url); return m ? m[1] + '#' + m[2] : url.replace(/^https?:\/\//, '').slice(0, 40); }
   function itsMessage(a, box) { /* the message that asked last, whole, read where the ask is */
     var day = head.days.filter(function (d) { return d.day === String(a.last).slice(0, 10); })[0];
+    if (a.also.length) { /* every wording joined to this ask: were one another ask, it is seen here */
+      box.appendChild(el('p', { class: 'log-of', text: 'Also asked as' }));
+      a.also.forEach(function (t) { box.appendChild(kit.prose(t)); });
+      box.appendChild(el('p', { class: 'log-of', text: 'The whole message' }));
+    }
     var line = el('p', { class: 'log-none', text: day ? 'Loading…' : 'It is older than this log. Open the session to read it.' });
     box.appendChild(line);
     if (day) dayOf(day).then(function (doc) {
       var m = doc && doc.messages.filter(function (m) { return a.said_in.indexOf(m.id) >= 0; })[0];
       if (m) line.replaceWith(whole(m)); else line.textContent = 'It could not be found. Open the session to read it.';
-    }, function (e) { line.textContent = 'Could not load it: ' + e.message + '. Close this and open it to try again.'; box.addEventListener('toggle', function shut() { if (!box.open) { line.remove(); box.removeEventListener('toggle', shut); } }); });
+    }, function (e) {
+      line.textContent = 'Could not load it: ' + e.message + '. Close this and open it to try again.';
+      box.addEventListener('toggle', function () { while (box.childNodes.length > 1) box.lastChild.remove(); }, { once: true });
+    });
   }
   function askCard(a) {
     var open = a.state === 'open', times = a.said_in.length;
@@ -245,7 +257,7 @@ var cnLog = function (kit, opts) {
   function rows(list, box) { /* by day, and the short updates between two others in one line */
     var day = '';
     function lost(d) {
-      return el('div', { class: 'log-lost' }, [el('p', { class: 'log-none', text: 'This day could not be found (' + many(d.messages, 'message') + ').' }), el('button', { type: 'button', class: 'btn', text: 'Try again', on: { click: function () { again(d); } } })]);
+      return el('div', { class: 'log-lost' }, [el('p', { class: 'log-none', text: 'This day could not be found (' + many(d.messages, 'message') + ').' + (lostWhy[d.document] ? ' Tried again: ' + lostWhy[d.document] + '.' : '') }), el('button', { type: 'button', class: 'btn', text: 'Try again', on: { click: function () { again(d); } } })]);
     }
     for (var i = 0; i < list.length; i++) {
       var said = dayWord(list[i].at), end = i;
@@ -263,6 +275,7 @@ var cnLog = function (kit, opts) {
   }
   function freshness() { /* when the last message came, and when the log was last looked at: a stopped maker is no quiet session */
     var box = el('p', { class: 'log-says' }, ['Last message ' + when(head.read_to) + '.']);
+    if (checked === false) box.appendChild(document.createTextNode(' When it was last checked is not known.'));
     if (!checked) return box;
     var ago = Date.now() - new Date(checked.at), hours = Math.round(ago / 3600000);
     if ((checked.behind || []).indexOf(place.name) >= 0) box.appendChild(el('b', { text: ' This log is behind: the check at ' + when(checked.at) + ' did not get to it.' }));
@@ -358,11 +371,11 @@ var cnLog = function (kit, opts) {
       var same = place && place.name === next.name && (head || busy), turned = same && place.oldest !== !!next.oldest;
       place = { id: next.id, name: next.name, label: next.label || '', url: next.url || '', only: (next.only || []).filter(function (k) { return FILTERS.some(function (f) { return f[0] === k; }); }), oldest: !!next.oldest };
       if (!same) return open();
-      if (turned) { opened = 0; failed = ''; } /* from the other end */
+      if (turned && head) { turn++; busy = false; opened = 0; failed = ''; } /* from the other end */
       draw();
       if (!head) return;
       if (!opened) enough(); else if (!busy && !failed && !shown().length && unread().some(matching)) more();
     },
-    hide: function () { run++; place = null; head = null; checked = null; got = {}; opened = 0; busy = false; failed = ''; opts.into.textContent = ''; }
+    hide: function () { run++; turn++; place = null; head = null; checked = null; got = {}; opened = 0; busy = false; failed = ''; opts.into.textContent = ''; }
   };
 };

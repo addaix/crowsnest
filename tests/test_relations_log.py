@@ -393,3 +393,41 @@ def test_an_opened_message_begins_with_the_words_that_were_tapped(site):
     message.locator("summary").click()
     text = message.locator(".log-whole").inner_text()
     assert text.index("An index fixes it") < text.index("It opens every file")
+
+
+def test_every_wording_joined_to_an_ask_is_read_on_its_card(site):
+    site.docs = edited(site.docs, asks=asks(site.docs, also=["May I delete the lot?"]))
+    site.log()
+    site.locator(".log-ask summary").click()
+    expect(site.locator(".log-ask details")).to_contain_text("May I delete the lot?")
+    expect(site.locator(".log-ask .log-whole")).to_be_visible()
+
+
+def test_an_order_turned_while_a_day_loads_starts_at_its_own_end(site):
+    newest = site.docs["log-s1.json"]["days"][0]["document"]
+    held = []
+    site.route(f"**/{newest}", lambda route: held.append(route))
+    site.log()
+    chip(site, "Newest first").click()
+    expect(site.locator(".log-row").first).to_contain_text("The menu is drawn")
+    held[0].fulfill(body=json.dumps(site.docs[newest]), content_type="application/json")
+    site.wait_for_timeout(200)
+    expect(site.locator(".log-lost")).to_have_count(0)
+    expect(site.locator(".log-row")).to_have_count(2)
+    expect(site.locator("button", has_text="later message")).to_be_visible()
+
+
+def test_a_missing_day_that_fails_again_says_why_in_its_own_place(site):
+    older = site.docs["log-s1.json"]["days"][-1]["document"]
+    site.docs.pop(older)
+    site.log()
+    site.locator("button", has_text="earlier message").click()
+    site.docs[older] = 503
+    site.locator(".log-lost button").click()
+    expect(site.locator(".log-lost")).to_contain_text("the server answered 503")
+    expect(site.locator("button", has_text="Try again")).to_have_count(1)
+
+
+def test_a_log_with_no_word_of_when_it_was_checked_says_that(site):
+    site.log()
+    expect(site.locator(".log-says").nth(1)).to_contain_text("is not known")
