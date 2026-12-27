@@ -238,7 +238,15 @@
       says.appendChild(document.createTextNode(' '));
       says.appendChild(end = el('span', { class: 'say-end', text: unread + ' unread ' + (unread === 1 ? 'answer.' : 'answers.') }));
     }
-    if (says !== box) end.insertAdjacentHTML('beforeend', CHEVRON);
+    if (says !== box) {
+      if (end === says) { /* then its last word is */
+        var from = says.lastChild.nodeType === 3 ? says : says.lastChild, last = from.lastChild, at = last.data.lastIndexOf(' ') + 1;
+        end = el('span', { class: 'say-end', text: last.data.slice(at) });
+        last.data = last.data.slice(0, at);
+        from.appendChild(end);
+      }
+      end.insertAdjacentHTML('beforeend', CHEVRON);
+    }
     if (!inSessions()) box.appendChild(document.createTextNode(' ' + BY_CLASS.working.length + ' working, ' + BY_CLASS.closable.length + ' can be closed, ' + BY_CLASS.quiet.length + ' quiet.')); /* over the sessions, the strip says it */
   }
 
@@ -805,7 +813,6 @@
     $('cy').parentNode.style.height = '';
     var built = (BUILD[S.view] || viewAll)();
     var known = {}, again = Date.now() - drawnAt < 500; /* the marks may still be on their way: cytoscape moves none that is put back meanwhile, so they are put where they belong */
-    drawnAt = Date.now();
     if (cy) cy.nodes().forEach(function (n) { known[n.id()] = n.position(); });
     if (!cy) {
       cy = window.cytoscape({ container: $('cy'), style: style(), layout: { name: 'preset' }, minZoom: 0.15, maxZoom: 3, boxSelectionEnabled: false, autoungrabify: false });
@@ -846,6 +853,7 @@
     cy.resize();
     fit();
     if (S.sel && cy.getElementById(S.sel).length) cy.getElementById(S.sel).select();
+    drawnAt = Date.now(); /* last: a slow device takes longer to draw than the marks take to move */
   }
   function fit() {
     if (!cy) return;

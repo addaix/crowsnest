@@ -161,6 +161,22 @@ def test_what_waits_is_said_over_the_sessions_and_leads_to_the_inbox(opened, siz
     assert page.locator("#strip [aria-pressed='true']").count() == 1
 
 
+@pytest.mark.parametrize("answers", [None, _answers()], ids=["asks", "and answers"])
+@pytest.mark.parametrize("asks", [1, 14])
+def test_the_arrow_is_never_alone_on_a_line(opened, asks, answers):
+    page = opened("#lens=map", rows=_rows()[14 - asks :], answers=answers)
+    page.wait_for_timeout(300)
+    for width in range(312, 420, 6):
+        page.set_viewport_size({"width": width, "height": 844})
+        words, arrow = page.evaluate(
+            """() => { const e = document.querySelector('.say-end'), r = document.createRange();
+              r.selectNodeContents(e.firstChild);
+              const a = r.getBoundingClientRect(), b = e.querySelector('svg').getBoundingClientRect();
+              return [[a.top, a.bottom], (b.top + b.bottom) / 2]; }"""
+        )
+        assert words[0] < arrow < words[1], width
+
+
 def test_with_nothing_waiting_the_sentence_leads_nowhere(opened):
     calm = [r for r in _rows() if r["verdict"]["group"] != "needs_you"]
     page = opened("#lens=map", rows=calm, answers=None)
@@ -205,13 +221,18 @@ def test_the_overview_is_drawn_as_large_as_a_wide_window_lets_it(opened, places)
     assert drawn["zoom"] == pytest.approx(1.8, abs=0.01) or full, drawn
 
 
-def test_a_window_turned_wide_gets_the_wide_overview(opened):
+@pytest.mark.parametrize("sessions, slower", [(30, 1), (150, 6)])
+def test_a_window_turned_wide_gets_the_wide_overview(opened, sessions, slower):
     """The turn draws the map twice in a row; every mark must end where it belongs."""
     where = (
         f"() => {CY}.nodes('[type=\"session\"]')"
         ".map(n => [n.id(), Math.round(n.position('x')), Math.round(n.position('y'))]).sort()"
     )
-    rows = _rows_in(7)
+    rows = [
+        {**r, "session_id": f"{r['session_id']}-{n}", "label": f"{r['label']}-{n}"}
+        for n in range(sessions // 30)
+        for r in _rows_in(7)
+    ]
     wide = {"width": 1180, "height": 820}
     fresh = opened("#lens=map", rows=rows, size=wide)
     fresh.wait_for_timeout(700)
@@ -219,6 +240,8 @@ def test_a_window_turned_wide_gets_the_wide_overview(opened):
     page = opened("#lens=map", rows=rows, size={"width": 820, "height": 1180})
     page.wait_for_timeout(700)
     assert page.evaluate(where) != expected
+    cdp = page.context.new_cdp_session(page)
+    cdp.send("Emulation.setCPUThrottlingRate", {"rate": slower})
     page.set_viewport_size(wide)
-    page.wait_for_timeout(900)
+    page.wait_for_timeout(900 if slower == 1 else 3500)
     assert page.evaluate(where) == expected
