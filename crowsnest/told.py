@@ -8,14 +8,15 @@ open. This module makes that record out of one transcript.
 
 - which texts were *told*: the last of a turn, and any earlier one that asks, or has a
   lookout's telling or a footer in it (a lookout reports in the middle of a long turn);
-- **an ask is one entry however often it is said** (:func:`asks_of`), and two asks are never
-  one: messages join when they give the same reply or command, when one says nothing the
-  other does not, or when they name the same issue in like words (:func:`_same`). Sharing
-  an issue is not enough, nor is a reply that would do for anything ("yes", "go on");
-- what became of it, in four states, each on evidence (:data:`OPEN`, :data:`ANSWERED`,
-  :data:`SETTLED`, :data:`UNSURE`). **Silence settles nothing**, and neither does a later
-  "nothing needs you", which is often about one part. An answer is the reply as a clause of
-  its own with no doubt around it (:func:`_says`); anything less leaves the ask unsure.
+- **an ask is one entry however often it is said** (:func:`asks_of`): messages join when
+  they give the same reply or command, or when they say the same in like words
+  (:func:`_same`), and the entry keeps every wording. Sharing an issue is not enough, nor
+  is a reply that would do for anything ("yes", "go ahead");
+- what became of it, in four states (:data:`OPEN`, :data:`ANSWERED`, :data:`SETTLED`,
+  :data:`UNSURE`). **Only plain evidence closes an ask**: a thing typed that is its reply
+  and nothing else, or the closing of the very issue it asked about. A doubt, a word more,
+  and it stays *unsure*, which the page shows as "may still wait". Silence settles nothing,
+  and neither does a later "nothing needs you".
 
 The text is a session's own words and the person's: it stays on this machine until a page
 that is behind the person's login takes it, through the page's sanitiser
@@ -24,9 +25,12 @@ that is behind the person's login takes it, through the page's sanitiser
 
 from __future__ import annotations
 
+import dataclasses
 import re
+from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from functools import cached_property
@@ -76,24 +80,37 @@ UNSURE = "unsure"
 
 #: Of the content words of the longer of two asks, the share the other must hold for the two
 #: to be one, when neither gives a reply or a command. PROPOSED. An ask shown twice costs a
-#: row; one hidden in another's entry is not seen.
+#: row; one hidden in another's entry is not seen, so an entry keeps every wording.
 LIKENESS = 0.5
 #: And at least this many of them.
 LIKE_WORDS = 2
 
-#: What makes an answer doubtful in the sentence it is in, and anywhere in what was typed.
-_DOUBT = re.compile(
-    r"\b(?:no|not|never|don'?t|doesn'?t|didn'?t|won'?t|can'?t|cannot|isn'?t|except|unless|"
-    r"but|until|if|when|once|after|before|only|instead|rather|almost|maybe|perhaps)\b",
+#: Words before, after or between replies that change nothing in them.
+_POLITE = frozenset(
+    "ok okay sure please and so well great perfect thanks thank you now also".split()  # noqa: SIM905
+)
+#: Words of a reply that would do for anything: "go ahead", "merge it", "option a".
+_ASSENT = frozenset(
+    "accept ahead approved build close continue delete drop fine first good keep later look "  # noqa: SIM905
+    "looks merge option proceed publish remove right run send ship skip start stop them".split()
+)
+#: What may be asked of an issue that its closing settles, and nothing else.
+_OF_THE_ISSUE = frozenset(
+    "approval approve close decide decision issue merge pr pull request review".split()  # noqa: SIM905
+)
+#: What an ask waits for, or wants done, that the closing of an issue does not settle.
+_NOT_BY_CLOSING = re.compile(
+    r"\b(?:once|after|when|until|if|before|as soon as|tr(?:y|ies)|run|open|use|look|test|"
+    r"check|then|also)\b",
     re.IGNORECASE,
 )
-_TAKEN_BACK = re.compile(
-    r"\b(?:wait|hold on|actually|scratch that|never ?mind|cancel|not yet|on second thought|"
-    r"i mean|sorry|don'?t do)\b",
+#: What says that an answer did not do.
+_DID_NOT_DO = re.compile(
+    r"\b(?:not|again|still|failed|refused|rejected|once more|lost|missed|expired)\b|n'?t\b",
     re.IGNORECASE,
 )
-#: Words before or after a reply that change nothing in it.
-_POLITE = r"(?:ok|okay|sure|please|and|so|well|great|perfect|thanks|thank you|now)"
+#: The longest ask whose links are read: a longer one is a paste.
+_MAX_READ = 4000
 
 #: What an issue's state must be for the ask that names it to be settled.
 _DONE = ("closed", "merged")
@@ -134,6 +151,8 @@ class Ask:
     since: str
     last: str
     said_in: tuple[str, ...]
+    #: The other ways it was put, newest first: what was joined is never hidden.
+    also: tuple[str, ...] = ()
     state: str = UNSURE
     replies: tuple[str, ...] = ()
     commands: tuple[str, ...] = ()
@@ -180,22 +199,31 @@ def _norm(text: str) -> str:
     return " ".join(re.findall(r"[^\W_]+|#\d+", str(text).casefold()))
 
 
-@dataclass
-class _Thread:
-    """One ask and every message that says it. ``text`` and what is read from it are those
-    of the telling that names the thing best, the newest of these."""
+@dataclass(frozen=True)
+class _Telling:
+    """One ask in one message; ``n`` is its place there."""
 
-    first: str
-    said: tuple[Message, ...]
+    message: Message
+    n: int
     asked: Asked
-    refs: tuple[str, ...] = ()
-    #: An issue is named that has no address here: what became of it is not known.
-    unplaced: bool = False
+
+    @cached_property
+    def _refs(self) -> tuple[tuple[str, ...], bool]:
+        return _refs_in(self.asked.text)
+
+    @property
+    def refs(self) -> tuple[str, ...]:
+        return self._refs[0]
+
+    @property
+    def unplaced(self) -> bool:
+        """Whether it names an issue without its address: what became of it is not known."""
+        return self._refs[1]
 
     @cached_property
     def replies(self) -> frozenset[str]:
-        """The replies that name the thing: "yes" would do for any."""
-        return frozenset(_norm(r) for r in self.asked.replies if content_words(r))
+        """The replies that name the thing: "yes" or "go ahead" would do for any."""
+        return frozenset(_norm(r) for r in self.asked.replies if _names_a_thing(r))
 
     @cached_property
     def pasted(self) -> bool:
@@ -210,13 +238,35 @@ class _Thread:
     def names(self) -> frozenset[str]:
         return frozenset(map(_links.identity, self.refs))
 
+    @cached_property
+    def of_the_issue(self) -> bool:
+        """Whether it asks for the issue itself to be decided, reviewed or closed."""
+        return (
+            bool(self.refs)
+            and not (self.asked.replies or self.asked.commands or self.unplaced)
+            and self.words <= _OF_THE_ISSUE
+            and not _NOT_BY_CLOSING.search(_LINK.sub(" ", self.asked.text))
+        )
 
-_LINK = re.compile(r"\[[^\]\n]*\]\([^)\s]*\)|https?://\S+|[\w.-]+/[\w.-]+#\d+")
+
+def _names_a_thing(reply: str) -> bool:
+    """
+    >>> [_names_a_thing(r) for r in ("yes to the menu", "yes to 57", "go ahead", "option a")]
+    [True, True, False, False]
+    """
+    return any(len(w) > 1 for w in content_words(reply) - _ASSENT)
+
+
+_LINK = re.compile(
+    r"\[[^\[\]\n]*\]\([^()\s]*\)|https?://\S+|(?<![\w.-])[\w.-]{1,99}/[\w.-]{1,99}#\d+"
+)
 _REF_READERS = (_links.from_markdown_links, _links.from_urls, _links.from_repo_refs)
 
 
 def _refs_in(text: str) -> tuple[tuple[str, ...], bool]:
     """``(addresses, unplaced)`` of the issues and pull requests a text names."""
+    if len(text) > _MAX_READ:
+        return (), True
     found: dict[str, str] = {}
     for link in (link for read in _REF_READERS for link in read(text, {})):
         kind, _, _, number = _links.github_ref(link.url)
@@ -225,100 +275,90 @@ def _refs_in(text: str) -> tuple[tuple[str, ...], bool]:
     return tuple(found.values()), bool(re.search(r"#\d", _LINK.sub(" ", text)))
 
 
-def _said_asks(message: Message) -> list[_Thread]:
+def _tellings(message: Message) -> list[_Telling]:
     """What one message asks, each thing once."""
-    asked = [a for part in message.parts for a in asked_in(part.text)]
-    found = []
-    for n, a in enumerate(asked):
-        refs, unplaced = _refs_in(a.text)
-        new = _Thread(f"{message.id}:{n}", (message,), a, refs, unplaced)
-        # "Two things wait on you." says nothing of its own next to the two things
-        if new.words or new.refs or new.pasted or len(asked) == 1:
-            found.append(new)
-    return found or [_Thread(f"{message.id}:0", (message,), a) for a in asked[:1]]
+    asked = (a for part in message.parts for a in asked_in(part.text))
+    return [_Telling(message, n, a) for n, a in enumerate(dict.fromkeys(asked))]
 
 
-def _adds_nothing(a: _Thread, b: _Thread) -> bool:
+def _adds_nothing(a: _Telling, b: _Telling) -> bool:
     """Whether everything ``a`` says is in ``b``, and it says something."""
     return a.words <= b.words and a.names <= b.names and bool(a.words or a.names)
 
 
-def _same(a: _Thread, b: _Thread) -> bool:
-    """Whether two tellings are of one ask. On doubt they are two: one that is hidden in
-    another's entry is answered with it."""
-    if a.replies & b.replies or set(a.asked.commands) & set(b.asked.commands):
+def _same(a: _Telling, b: _Telling) -> bool:
+    """Whether two tellings are of one ask. On doubt they are two."""
+    if a.replies & b.replies:
+        return True
+    if set(a.asked.commands) & set(b.asked.commands):
         return True
     if a.pasted and b.pasted:
         return False
-    if a.pasted or b.pasted or bool(a.refs) != bool(b.refs):
-        weak, strong = (b, a) if a.pasted or (a.refs and not b.pasted) else (a, b)
+    if a.pasted or b.pasted:
+        weak, strong = (b, a) if a.pasted else (a, b)
         return _adds_nothing(weak, strong)
-    if _adds_nothing(a, b) or _adds_nothing(b, a):
+    if (a.words, a.names) == (b.words, b.names):
         return True
-    if not (a.words or a.refs or b.words or b.refs):
-        return True  # both only say that something waits
     shared, most = len(a.words & b.words), max(len(a.words), len(b.words))
-    return a.names == b.names and shared >= LIKE_WORDS and shared >= LIKENESS * most
+    if shared < LIKE_WORDS or a.names != b.names:
+        return False
+    return shared >= LIKENESS * most or a.words <= b.words or b.words <= a.words
 
 
-def _joined(old: _Thread, new: _Thread) -> _Thread:
-    """Two tellings of one ask, told in the newer's words unless these say less."""
-    less = new.pasted < old.pasted or (
-        new.pasted == old.pasted and _adds_nothing(new, old) and new.words < old.words
-    )
-    best = old if less else new
-    refs = {_links.identity(u): u for u in (*old.refs, *new.refs)}
-    said = {m.id: m for m in (*old.said, *new.said)}
-    first = min((old, new), key=lambda t: t.said[0].at)
-    return _Thread(
-        first=first.first,
-        said=tuple(sorted(said.values(), key=lambda m: m.at)),
-        asked=best.asked,
-        refs=tuple(refs.values()),
-        unplaced=old.unplaced or new.unplaced,
-    )
+@dataclass
+class _Thread:
+    """One ask: every telling of it, oldest first."""
+
+    tellings: list[_Telling]
+
+    @property
+    def last(self) -> str:
+        return self.tellings[-1].message.at
+
+    @property
+    def best(self) -> _Telling:
+        """The newest telling that gives a reply or a command, else the newest."""
+        return next((t for t in reversed(self.tellings) if t.pasted), self.tellings[-1])
 
 
-def _marks(thread: _Thread) -> frozenset[tuple[str, str]]:
+def _marks(telling: _Telling) -> frozenset[tuple[str, str]]:
     """What :func:`_same` compares: two tellings with no mark in common are never one."""
     return frozenset(
-        [("word", w) for w in thread.words]
-        + [("name", n) for n in thread.names]
-        + [("reply", r) for r in thread.replies]
-        + [("command", c) for c in thread.asked.commands]
+        [("word", w) for w in telling.words]
+        + [("name", n) for n in telling.names]
+        + [("reply", r) for r in telling.replies]
+        + [("command", c) for c in telling.asked.commands]
     ) or frozenset([("points", "")])
 
 
 def _threads(messages: Iterable[Message]) -> list[_Thread]:
     """The asks of the messages, each said once or many times."""
-    threads: dict[int, _Thread] = {}
+    threads: list[_Thread] = []
     marked: defaultdict[tuple[str, str], set[int]] = defaultdict(set)
-
-    def keep(n: int, thread: _Thread) -> None:
-        for mark in _marks(thread):
-            marked[mark].add(n)
-        threads[n] = thread
-
     for message in sorted(messages, key=lambda m: m.at):
-        for ask in _said_asks(message):
-            near = sorted(set().union(*(marked[m] for m in _marks(ask) if m in marked)))
-            same = [n for n in near if _same(threads[n], ask)]
-            if not ask.pasted and sum(threads[n].pasted for n in same) > 1:
+        for new in _tellings(message):
+            near = sorted(set().union(*(marked[m] for m in _marks(new) if m in marked)))
+            same = [n for n in near if _same(threads[n].best, new)]
+            if not new.pasted and sum(threads[n].best.pasted for n in same) > 1:
                 # it could be any of these: the one this message also tells, or none
-                same = [n for n in same if threads[n].said[-1] is message]
+                same = [n for n in same if threads[n].tellings[-1].message is message]
                 same = same if len(same) == 1 else []
-            if not same:
-                keep(len(threads), ask)
-                continue
-            # only one: joining two that were apart would let one answer settle both
-            likest = [(len(threads[n].replies & ask.replies), n) for n in same]
-            most = max(shared for shared, _ in likest)
-            old = max(
-                (n for shared, n in likest if shared == most),
-                key=lambda n: threads[n].said[-1].at,
-            )
-            keep(old, _joined(threads[old], ask))
-    return list(threads.values())
+            if same:
+                # only one: joining two that were apart would let one answer settle both
+                n = max(
+                    same,
+                    key=lambda n, new=new: (
+                        len(threads[n].best.replies & new.replies),
+                        threads[n].last,
+                    ),
+                )
+                threads[n].tellings.append(new)
+            else:
+                n = len(threads)
+                threads.append(_Thread([new]))
+            for mark in _marks(threads[n].best):
+                marked[mark].add(n)
+    return threads
 
 
 # --------------------------------------------------------------------------------------
@@ -334,70 +374,72 @@ def _own_words(text: str) -> str:
     >>> _own_words('what does "yes to both" do?')
     'what does \u2026 do?'
     """
-    text = re.sub(r"```.*?(?:```|\Z)|\"\"\".*?(?:\"\"\"|\Z)", " ", text, flags=re.DOTALL)
+    text = re.sub(
+        r"```.*?(?:```|\Z)|\"\"\".*?(?:\"\"\"|\Z)", "\u2026", text, flags=re.DOTALL
+    )
     kept = []
     for line in text.splitlines():
-        line = line.strip()
+        line = " ".join(line.split())
         if line.startswith(">"):
             continue
-        if alone := re.fullmatch(r"([`\"“'])([^`\"”\n]+)[`\"”'][.!]?", line):
+        if alone := re.fullmatch(r"([`\"“'])([^`\"”]+)[`\"”'][.!]?", line):
             kept.append(alone.group(2))
         else:
-            kept.append(re.sub(r"`[^`\n]*`|\"[^\"\n]*\"|“[^”\n]*”", "\u2026", line))
+            kept.append(re.sub(r"`[^`]*`|\"[^\"]*\"|“[^”]*”", "\u2026", line))
     return "\n".join(kept)
 
 
-def _polite(clause: str) -> str:
-    clause = re.sub(rf"^(?:{_POLITE} )+", "", clause)
-    return re.sub(rf"(?: {_POLITE})+$", "", clause)
+def _given(text: str, known: AbstractSet[str]) -> frozenset[str]:
+    """The replies that something typed gives, when it is replies and nothing else: a word
+    more ("yes to the menu, later", "what is yes to the menu") and it gives none.
 
+    ``known`` are the replies that were asked for, as :func:`_norm` writes them.
 
-def _says(text: str, reply: str) -> bool:
-    """Whether what the person typed gives a reply: as a sentence or a clause of its own,
-    in no question, and with nothing near it that limits it or takes it back.
-
-    >>> [_says(t, "yes to 7") for t in ("OK. Yes to 7, thanks", "yes to 7 and 8", "yes to 70",
-    ...     "yes to 7? no", "not yes to 7", "yes to 7.5 as the limit", "Yes to 7, but not now")]
-    [True, True, False, False, False, False, False]
+    >>> known = {"yes to 57", "yes to the menu", "skip it except npm"}
+    >>> [sorted(_given(t, known)) for t in ("OK. Yes to 57, and yes to the menu, thanks!",
+    ...     "Skip it, except npm", "yes to 57 and 58", "yes to 57?", "yes to 57. No, wait.")]
+    [['yes to 57', 'yes to the menu'], ['skip it except npm'], [], [], []]
     """
-    wanted = _norm(reply)
-    own = _own_words(text)
-    if not wanted or _TAKEN_BACK.search(own):
+    found: set[str] = set()
+
+    def is_reply(piece: str) -> bool:
+        words = _norm(piece).split()
+        for ahead in range(len(words) + 1):
+            if ahead and words[ahead - 1] not in _POLITE:
+                return False
+            end = len(words)
+            while end >= ahead:
+                if (said := " ".join(words[ahead:end])) in known or not said:
+                    found.update({said} - {""})
+                    return True
+                if words[end - 1] not in _POLITE:
+                    break
+                end -= 1
         return False
-    for line in own.splitlines():
-        for sentence in re.split(r"(?<=[.!?;])\s+", line):
-            if _polite(_norm(sentence)) == wanted and not sentence.rstrip().endswith("?"):
-                return True
-            clauses = re.split(r",\s+|\s+[-–—]\s+|\s+and\s+", sentence.rstrip())
-            if wanted not in {_polite(_norm(c)) for c in clauses}:
-                continue
-            around = f" {_norm(sentence)} ".replace(f" {wanted} ", " … ")
-            if "?" not in line and not _DOUBT.search(around):
-                return True
-    return False
+
+    own = _own_words(text)
+    if "?" in own or "\u2026" in own:
+        return frozenset()
+    for sentence in re.split(r"(?<=[.!;]) |\n", own):
+        if len(sentence) > _MAX_READ:
+            return frozenset()
+        if is_reply(sentence):
+            continue
+        if not all(map(is_reply, re.split(r", | and ", sentence))):
+            return frozenset()
+    return frozenset(found)
 
 
-def _answer(
-    thread: _Thread, said: Sequence[Typed], elsewhere: Sequence[Typed], *, alone: bool
-) -> Typed | None:
-    """The first thing typed after the ask was last made that gives one of its replies.
-
-    A reply that would do for anything ("yes") counts only as the whole of the next thing
-    typed in the session, and only when its message asked nothing else (``alone``).
-    """
-    last = thread.said[-1].at
-    given = [
-        t
-        for t in (*said, *elsewhere)
-        if t.at > last
-        and any(_says(t.text, r) for r in thread.asked.replies if content_words(r))
-    ]
-    after = min((t for t in said if t.at > last), key=lambda t: t.at, default=None)
-    if after and alone:
-        typed_ = _polite(_norm(_own_words(after.text)))
-        if typed_ and typed_ in map(_norm, thread.asked.replies):
-            given.append(after)
-    return min(given, key=lambda t: t.at, default=None)
+def _did_not_do(reply: str, messages: Iterable[Message]) -> bool:
+    """Whether a later message speaks of a reply as one that did not work."""
+    return any(
+        reply in _norm(sentence) and _DID_NOT_DO.search(sentence)
+        for message in messages
+        for part in message.parts
+        for line in part.text.splitlines()
+        if reply in _norm(line)
+        for sentence in re.split(r"(?<=[.!?;])\s+", line)
+    )
 
 
 def _closed_after(states: Sequence[Mapping], asked: str) -> bool:
@@ -431,41 +473,100 @@ def asks_of(
     :func:`crowsnest.refstate.state_of`: what the store knows, ``None`` when it does not.
     """
     threads = _threads(messages)
-    asked_last = Counter(t.said[-1].id for t in threads)
+    asked_in_message = Counter(
+        t.message.id for thread in threads for t in thread.tellings
+    )
+    known = {_norm(r) for h in threads for t in h.tellings for r in t.asked.replies}
+    gave = sorted(
+        ((t.at, t, _given(t.text, known)) for t in (*said, *said_elsewhere)),
+        key=lambda given: given[0],
+    )
+    gave = [(t, replies) for _, t, replies in gave if replies]
+    typed_at = sorted(t.at for t in said)
+    asked_at = sorted(t.message.at for thread in threads for t in thread.tellings)
+
+    def next_typed(at: str) -> str:
+        k = bisect_right(typed_at, at)
+        return typed_at[k] if k < len(typed_at) else ""
+
+    def answer(thread: _Thread) -> Typed | None:
+        """What was typed after the ask was last made that gives one of its replies. One
+        that would do for anything counts only as the next thing typed in the session, and
+        only when nothing else was asked in its message or since."""
+        best, after = thread.best, next_typed(thread.last)
+        alone = asked_in_message[thread.tellings[-1].message.id] == 1 and not (
+            bisect_left(asked_at, after) - bisect_right(asked_at, thread.last)
+        )
+        generic = {_norm(r) for r in best.asked.replies} - best.replies
+        here = {t.id for t in said if t.at == after} if alone and generic else set()
+        for t, replies in gave:
+            if t.at > thread.last and (
+                replies & best.replies or (t.id in here and replies & generic)
+            ):
+                return t
+        return None
+
     found = []
     for thread in threads:
-        last = thread.said[-1]
-        state, settled_at, settled_by = UNSURE, "", ""
-        alone = asked_last[last.id] == 1
-        answer = _answer(thread, said, said_elsewhere, alone=alone)
-        typed_after = min((t.at for t in said if t.at > last.at), default="")
-        checked = not (thread.pasted or thread.asked.replies or thread.unplaced)
-        states = [ref_state(url) or {} for url in thread.refs] if checked else []
-        if answer:
-            state, settled_at, settled_by = ANSWERED, answer.at, answer.id
-        elif _closed_after(states, last.at):
-            state = SETTLED
-            settled_at = max(str(s["closed_at"]) for s in states)
-            settled_by = thread.refs[-1]
-        elif (thread.asked.replies or thread.pasted or thread.refs) and not typed_after:
-            state = OPEN
+        answered = answer(thread)
+        if answered is None:
+            found.append(_ask(thread.tellings, thread.best, next_typed, ref_state))
+            continue
+        # The answer is to the tellings that gave its reply. What else was joined to them
+        # says the same in our reading only, so it is shown on its own.
+        to = [t for t in thread.tellings if t.pasted or t.asked.replies]
+        ask = _ask(to, thread.best, next_typed, ref_state)
+        later = [m for m in messages if m.at > answered.at]
+        failed = any(_did_not_do(_norm(r), later) for r in ask.replies)
         found.append(
-            Ask(
-                id=thread.first,
-                text=thread.asked.text,
-                since=thread.said[0].at,
-                last=last.at,
-                said_in=tuple(m.id for m in thread.said),
-                state=state,
-                replies=thread.asked.replies,
-                commands=thread.asked.commands,
-                refs=thread.refs,
-                settled_at=settled_at,
-                settled_by=settled_by,
-                typed_after=typed_after,
+            dataclasses.replace(
+                ask,
+                state=UNSURE if failed else ANSWERED,
+                settled_at="" if failed else answered.at,
+                settled_by="" if failed else answered.id,
             )
         )
+        if rest := [t for t in thread.tellings if t not in to]:
+            found.append(_ask(rest, rest[-1], next_typed, ref_state))
     return tuple(sorted(found, key=lambda a: a.last, reverse=True))
+
+
+def _ask(
+    tellings: Sequence[_Telling],
+    best: _Telling,
+    next_typed: Callable[[str], str],
+    ref_state: Callable[[str], Mapping | None],
+) -> Ask:
+    """One entry, with what is known of it apart from an answer."""
+    first, last = tellings[0], tellings[-1].message.at
+    typed_after = next_typed(last)
+    refs = {_links.identity(u): u for t in tellings for u in t.refs}
+    state, settled_at, settled_by = UNSURE, "", ""
+    states = [ref_state(url) or {} for url in refs.values()]
+    if _closed_after(states, last):
+        if all(t.of_the_issue for t in tellings):
+            state = SETTLED
+            settled_at = max(str(s["closed_at"]) for s in states)
+            settled_by = list(refs.values())[-1]
+    elif (best.asked.replies or best.asked.commands or refs) and not typed_after:
+        state = OPEN
+    wordings = {_norm(t.asked.text): t.asked.text for t in tellings}
+    wordings.pop(_norm(best.asked.text), None)
+    return Ask(
+        id=f"{first.message.id}:{first.n}",
+        text=best.asked.text,
+        since=first.message.at,
+        last=last,
+        said_in=tuple(dict.fromkeys(t.message.id for t in tellings)),
+        also=tuple(reversed(wordings.values())),
+        state=state,
+        replies=best.asked.replies,
+        commands=best.asked.commands,
+        refs=tuple(refs.values()),
+        settled_at=settled_at,
+        settled_by=settled_by,
+        typed_after=typed_after,
+    )
 
 
 # --------------------------------------------------------------------------------------

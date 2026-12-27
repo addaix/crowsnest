@@ -1044,6 +1044,7 @@ def told(
         again = f" (asked {times} times)" if times > 1 else ""
         out.append(f"- {words}{again}: {_one_line(ask['text'], 200)}")
         out.extend(f"    {way}" for way in (*ask["replies"], *ask["commands"]))
+        out.extend(f"    also: {_one_line(text, 160)}" for text in ask["also"])
     if not any(a["state"] in ("open", "unsure") for a in found["asks"]):
         until = _local_day(found["read_to"]) if found["read_to"] else "now"
         out.append(f"No open ask found, read up to {until}. This reading can miss one.")

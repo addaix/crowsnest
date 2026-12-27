@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from datetime import datetime
 
 import pytest
@@ -152,6 +153,67 @@ def test_an_ask_with_words_of_its_own_is_not_hidden_in_another():
     assert {a.text: a.state for a in found}["The menu test is still yours."] == t.UNSURE
 
 
+@pytest.mark.parametrize(
+    ("asked", "also", "said"),
+    [
+        (
+            "Reply `yes to the menu colours` and I build it.",
+            "The menu needs your answer.",
+            "yes to the menu colours",
+        ),
+        (
+            "The release of the menu to the shop waits on you: reply `yes to the release`.",
+            "Is the menu ready to go to the shop?",
+            "yes to the release",
+        ),
+        (
+            f"The key for [acme/app#7]({ISSUE}) needs you: reply `the key is in`.",
+            f"[acme/app#7]({ISSUE}) needs your decision.",
+            "the key is in",
+        ),
+    ],
+)
+def test_an_answer_leaves_open_what_did_not_give_its_reply(asked, also, said):
+    found = asks((1, asked), (2, also), said=[wrote(3, said)])
+    assert {a.text: a.state for a in found} == {asked: t.ANSWERED, also: t.UNSURE}
+
+
+def test_an_entry_keeps_every_wording():
+    texts = ["Please open the parser page.", "The parser page needs your approval."]
+    (ask,) = asks(*enumerate(texts, 1))
+    assert {ask.text, *ask.also} == set(texts)
+
+
+@pytest.mark.parametrize("reply", ["go ahead", "merge it", "option a", "looks good"])
+def test_a_reply_that_names_nothing_answers_only_what_was_just_asked(reply):
+    menu = (1, f"The menu waits on you: reply `{reply}`.")
+    backups = (2, f"Deleting the old backups waits on you: reply `{reply}`.")
+    found = asks(menu, backups, said=[wrote(3, reply)])
+    assert {a.text: a.state for a in found} == {
+        menu[1]: t.UNSURE,
+        backups[1]: t.ANSWERED,
+    }
+    assert asks(menu, said_elsewhere=[wrote(3, reply)])[0].state == t.OPEN
+
+
+def test_an_answer_that_did_not_go_through_leaves_it_unsure():
+    failed = (8, "Your `yes to the menu` did not go through; send it again.")
+    found = asks(MENU, failed, said=[wrote(3, "yes to the menu")])
+    assert t.ANSWERED not in {a.state for a in found}
+
+
+def test_many_asks_and_long_prompts_are_read_in_a_moment():
+    messages = [message(k % 60, f"Reply `yes to thing {k}00`.") for k in range(300)]
+    said = [wrote(k % 60, "some words about it, and more. " * 55) for k in range(500)]
+    said += [wrote(59, " " * 20_000 + "x"), wrote(59, "yes, " * 4_000)]
+    began = time.process_time()
+    t.asks_of(messages, said=said)
+    t.asks_of(
+        [message(1, f"Your yes: {'[' * 100_000}"), message(2, "a." * 100_000 + "?")]
+    )
+    assert time.process_time() - began < 5
+
+
 def test_an_ask_that_could_be_either_of_two_joins_neither():
     found = asks(
         (1, "Reply `yes to the menu colours`."),
@@ -239,6 +301,17 @@ def test_quoting_the_reply_does_not_answer_it(text):
         "yes to the menu, except the colours",
         "Yes to the menu. No wait, let me look first",
         "yes to the menu bar",
+        "yes to the menu... no",
+        "Yes to the menu. No, leave it for now.",
+        "Yes to the menu. Don't build it.",
+        "I am not going to say\nyes to the menu",
+        "What are these about:\nyes to the menu\nyes to the release",
+        "yes to the menu\n^ what is this",
+        "Someone else wrote, yes to the menu, and I disagree",
+        "yes to the menu, later",
+        # these may well be answers, and are left to the person
+        "yes to the menu and go on the server keys",
+        "The header is fine.\nYes to the menu!",
     ],
 )
 def test_the_reply_in_passing_does_not_answer_it(text):
@@ -252,11 +325,10 @@ def test_the_reply_in_passing_does_not_answer_it(text):
         "yes to the menu",
         "`yes to the menu`",
         "ok, Yes to the menu please.",
-        "yes to the menu and go on the server keys",
-        "The header is fine.\nYes to the menu!",
+        "OK.\nYes to the menu!",
     ],
 )
-def test_the_reply_as_a_clause_of_its_own_answers_it(text):
+def test_the_reply_and_nothing_else_answers_it(text):
     (ask,) = asks(MENU, said=[wrote(3, text)])
     assert ask.state == t.ANSWERED
 
@@ -356,13 +428,28 @@ def test_every_issue_it_names_must_be_closed(other):
     text = f"Your yes is needed on [acme/app#7]({ISSUE}) and on {other}."
     known = closed(9)
     (ask,) = asks((4, text), ref_state=lambda url: known(url) if url == ISSUE else None)
-    assert ask.state == t.OPEN
+    assert ask.state != t.SETTLED
 
 
 def test_an_issue_closing_does_not_answer_an_ask_that_gives_a_reply():
     text = f"[acme/app#7]({ISSUE}) waits for `yes to the menu`."
     (ask,) = asks((4, text), ref_state=closed(9))
-    assert ask.state == t.OPEN
+    assert ask.state == t.UNSURE
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Once {} is merged, the release needs your yes.",
+        "After {} lands, please check the page on your phone.",
+        "Please try {} on your phone.",
+        "The colour in {} needs your answer.",
+    ],
+)
+def test_what_an_issue_closing_starts_is_not_settled_by_it(text):
+    text = text.format(f"[acme/app#7]({ISSUE})")
+    (ask,) = asks((4, text), ref_state=closed(9))
+    assert ask.state == t.UNSURE
 
 
 # -- the document ----------------------------------------------------------------------
@@ -458,6 +545,19 @@ def test_a_brief_typed_by_another_session_answers_nobody(home, config, tmp_path)
     lines.write_text(json.dumps(spawned) + "\n")
     (ask,) = read(home, config, cache_dir=tmp_path / "c", lineage_path=lines)["asks"]
     assert ask["state"] == t.OPEN
+
+
+def test_the_first_prompt_of_another_machines_session_answers_nobody(home, tmp_path):
+    # whether it was a brief is in that machine's log, not in this one's
+    here, far = tmp_path / "here", home
+    write_registry(here, registry_record(os.getpid(), "aaaa1111", name="parser"))
+    config = tmp_path / "two.toml"
+    config.write_text(
+        f'[[homes]]\nname = "main"\npath = "{here.as_posix()}"\n'
+        f'[[homes]]\nname = "far"\npath = "{far.as_posix()}"\nremote = true\n'
+    )
+    typed = tools.typed_by_session(config=config, now=NOW, cache_dir=tmp_path / "c")
+    assert typed == {}
 
 
 def test_an_open_ask_outlives_the_window(home, config):

@@ -89,6 +89,10 @@ def test_no_words_no_parts(text):
         "Let me know which one you prefer.",
         "Pick one: A or B.",
         "The release is waiting for approval.",
+        "Tell me which one to build.",
+        "I need a token from the console before I can go on.",
+        "The menu is drawn in two versions, which do you want:\n- left\n- right",
+        "It follows once you\u2019ve said yes.",
     ],
 )
 def test_a_message_that_asks(text):
@@ -111,6 +115,12 @@ def test_a_message_that_says_nothing_is_needed(text):
         "The tests are running.",
         "Nothing needs you until the design arrives.",
         "Nothing needs you for now.",
+        "The menu colour is undecided. Nothing else needs you.",
+        "Nothing needs you now, just the menu colour.",
+        "Nothing else needs you, only the menu.",
+        "Nothing about it waits on you. The accountant is still the urgent item.",
+        "Nothing needs you today. I am blocked: the key has expired.",
+        "Nothing needs you. The upload is still open.",
     ],
 )
 def test_silence_is_its_own_answer_and_never_clear(text):
@@ -185,3 +195,46 @@ def test_a_very_long_message_is_read_in_a_moment(text):
     began = time.process_time()
     reading(parts(text))
     assert time.process_time() - began < 5
+
+
+def test_a_line_that_asks_is_kept_beside_its_list():
+    text = (
+        "The 2 old backups need your yes before I delete them.\n- parser merged\n- green"
+    )
+    assert [a.text for a in asked_in(text)] == [text.splitlines()[0]]
+
+
+def test_the_items_under_a_heading_that_asks_are_asked():
+    text = (
+        "**Waiting on you**\n- the menu colour\n- the release: reply `yes to the release`"
+    )
+    assert [(a.text, a.replies) for a in asked_in(text)] == [
+        ("the menu colour", ()),
+        ("the release: reply `yes to the release`", ("yes to the release",)),
+    ]
+
+
+def test_the_rows_of_a_table_that_asks_are_asked():
+    text = (
+        "Two things wait on you:\n\n| Reply | What it does |\n|---|---|\n"
+        "| `yes to the menu` | builds it |\n| `yes to the release` | sends it |"
+    )
+    assert [a.replies for a in asked_in(text)] == [
+        ("yes to the menu",),
+        ("yes to the release",),
+    ]
+
+
+def test_the_rows_of_a_table_that_reports_are_not():
+    text = "What changed:\n\n| Part | State |\n|---|---|\n| `the menu` | merged |"
+    assert asked_in(text) == ()
+
+
+def test_words_in_code_that_nobody_asks_to_say_are_no_reply():
+    text = "The keeper reads `state: done` when a session's notes say it's finished."
+    assert replies_in(text)[0] == ()
+
+
+def test_a_reply_for_something_else_is_no_alternative():
+    text = "Reply `yes to the menu` or, for the release, `yes to the release`."
+    assert len(asked_in(text)) == 2

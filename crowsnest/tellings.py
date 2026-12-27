@@ -145,10 +145,19 @@ _NOTHING = (
     r"\bdon't run it yet\b",
 )
 
-#: Words that limit it. A sentence with one of them never reads as *nothing is needed*.
-_LIMITS = re.compile(
-    r"\b(?:except|apart from|aside from|other than|besides|beyond|but|though|although|"
-    r"however|until|unless|once|yet|for now|right now|so far|while|if|when)\b",
+#: The whole of a sentence that says it, with nothing that qualifies it ("nothing *else*",
+#: "nothing *new*", "nothing needs you *now*").
+_PLAINLY_NOTHING = re.compile(
+    r"\W*(?:(?:so|ok|and),? )?(?:nothing (?:needs|waits (?:on|for)|is waiting (?:on|for)) you|"
+    r"(?:nothing|no (?:action|reply))(?: is)? needed(?: from you)?|(?:it|this) needs nothing "
+    r"from you|nothing (?:for you|you need) to do|nothing is needed from you)\W*",
+    re.IGNORECASE,
+)
+#: Words of something that is not finished. A message with one is never read as *nothing is
+#: needed*: it may be the person who is waited for.
+_UNFINISHED = re.compile(
+    r"\b(?:still|open|blocked|urgent|undecided|unanswered|expired|yours?|you|wait\w*|until|"
+    r"unless|pending|stuck|held|missing|needs?|decide|decision|before)\b",
     re.IGNORECASE,
 )
 #: Nothing is needed, less something: that something is asked.
@@ -228,7 +237,12 @@ RULES: tuple[Rule, ...] = (
             r"\bmay (?:I|we)\b[^?\n]{0,120}\?",
             r"\b(?:shall|should|do you want|would you like|can you|could you)\b[^?\n]{3,160}\?",
             r"\bbefore you start\b",
-            r"\blet me know\b",
+            r"\bstill (?:open )?(?:for|with) you\b",
+            r"\bneeds a yes\b",
+            r"\bonce you(?:'ve| have)? sa(?:y|id)\b",
+            r"\b(?:let me know|tell me)\b",
+            r"\b(?:do you (?:want|prefer)|would you (?:like|prefer))\b",
+            r"\bI need (?:an? |the )?[^.\n]{0,60}\bbefore I\b",
             r"\b(?:pick|choose) (?:one|a|the|between)\b",
             r"\b(?:waits?|waiting) for (?:an? )?(?:approval|go-ahead|yes|answer|decision)\b",
             # a question; it is found by its mark, so a long line without one is cheap
@@ -244,7 +258,7 @@ READER_VERSION = "1:" + ",".join(f"{r.kind}{r.version}" for r in RULES)
 
 #: Words that ask, or that any ask may hold: they tell no two asks apart.
 _COMMON = """
-a about above after again agree all also am an and answer any anything approval approve
+needed wanted waited still a about above after again agree all also am an and answer any anything approval approve
 are as ask asks at be been before being both but by call can choice come command could
 decision do does done each else first for from get give go going has have here how i if
 in into is it its just know last let like ll me minute minutes more my need needs new
@@ -263,7 +277,7 @@ def _any(patterns: Iterable[str]) -> re.Pattern:
 
 
 _COMPILED = {r.kind: (_any(r.when), _any(r.unless) if r.unless else None) for r in RULES}
-_SAYS_NOTHING, _SAYS_ALREADY = _any(_NOTHING), _any(_ALREADY)
+_SAYS_ALREADY = _any(_ALREADY)
 
 # --------------------------------------------------------------------------------------
 # The parts
@@ -352,23 +366,28 @@ _COMMAND_BLOCK = re.compile(
 )
 _ASKS_TO_SAY = re.compile(
     r"\b(?:repl(?:y|ies|ying)|answer|typ(?:e|ing)|say|yes to|wait(?:s|ing)? for|"
-    r"until your|the reply|settles?)\b",
+    r"until your|the reply)\b",
     re.IGNORECASE,
 )
+#: What follows a reply that is offered for what it does.
+_DOES = re.compile(
+    r"\W{0,4}(?:\w+ )?(?:settles?|starts?|sends?|covers?)\b", re.IGNORECASE
+)
+#: How far before a reply the word may stand that asks to say it.
+_REACH = 80
 _CODE_SPAN = re.compile(rf"`([^`\n]{{2,{MAX_REPLY}}})`")
 _ALONE = re.compile(rf"\W{{0,8}}`[^`\n]{{2,{MAX_REPLY}}}`\W{{0,8}}")
 #: A code span that is a name, a path or a flag, not words to say.
 _IS_CODE = re.compile(r"[/_=<>{}$]|\.(?:py|js|ts|md|txt|json|toml)\b|^\W|\(\)")
 _RUNS = re.compile(r"^cd \S")
 _ITEM = re.compile(r"^\s{0,12}(?:[-*+]|\d{1,3}[.)])\s+(?:\[[ x]\]\s+)?")
-#: What stands between two replies that are alternatives, and a sentence that offers some.
-_OR = re.compile(r"\bor\b|/", re.IGNORECASE)
-_AND = re.compile(r"\band\b|&|\bthen\b", re.IGNORECASE)
-#: A line whose list is what it asks.
-_ANNOUNCES = re.compile(
-    r":\W*$|\b(?:two|three|four|five|six|\d+|few|things|these|following|below)\b",
-    re.IGNORECASE,
-)
+_ROW = re.compile(r"^\s{0,12}\|")
+_ROW_RULE = re.compile(r"^[\s|:-]+$")
+#: What stands between two replies that are alternatives: "or", and commas before it.
+_OR = re.compile(r"\W*(?:or|/)(?: just| simply| else)?\W*", re.IGNORECASE)
+_COMMA = re.compile(r"\W*,\W*")
+#: What stands between two replies of one list.
+_LISTED = re.compile(r"[^.;\n]{0,24}")
 _A_CHOICE = re.compile(
     r"\?|\b(?:which|either|one of|pick|choose|choice)\b", re.IGNORECASE
 )
@@ -392,7 +411,7 @@ def _sentences(text: str) -> list[str]:
 
 def _asks(sentence: str) -> bool:
     """Whether a sentence asks, by the rule for :data:`NEED`."""
-    sentence = _LINKED.sub("]", sentence)
+    sentence = _LINKED.sub("]", sentence).replace("\u2019", "'")
     when, unless = _COMPILED[NEED]
     rest = unless.sub(" ", sentence)
     if rest != sentence and _EXCEPT.search(rest):
@@ -400,9 +419,12 @@ def _asks(sentence: str) -> bool:
     return bool(when.search(_SAYS_ALREADY.sub(" ", rest).strip()))
 
 
-def _says_nothing(sentence: str) -> bool:
-    """Whether a sentence says, without a limit, that nothing is needed."""
-    return bool(_SAYS_NOTHING.search(sentence)) and not _LIMITS.search(sentence)
+def _is_clear(sentences: Iterable[str]) -> bool:
+    """Whether a message says plainly that nothing is needed, and nothing else in it may."""
+    plain = [bool(_PLAINLY_NOTHING.fullmatch(s)) for s in sentences]
+    return any(plain) and not any(
+        _UNFINISHED.search(s) for s, says in zip(sentences, plain) if not says
+    )
 
 
 def ask_sentences(text: str) -> tuple[str, ...]:
@@ -417,22 +439,32 @@ def ask_sentences(text: str) -> tuple[str, ...]:
 
 
 def _pasted(sentence: str, *, asks: bool = False) -> tuple[list[str], list[str], bool]:
-    """``(replies, commands, alternatives)`` in the code spans of a sentence. ``asks`` says
-    that what is around it asks, so its words need not."""
-    asks = asks or bool(_ASKS_TO_SAY.search(_CODE_SPAN.sub("…", sentence)))
+    """``(replies, commands, alternatives)`` in the code spans of a sentence. A reply is one
+    the sentence asks to say: the word that asks stands before it. ``asks`` says that what
+    is around the sentence asks."""
     replies, commands, between = [], [], []
     end = None
     for m in _CODE_SPAN.finditer(sentence):
         said = m.group(1).strip().rstrip(".")
         if _RUNS.match(said):
             commands.append(said)
-        elif asks and _is_words(said):
+            continue
+        before = _CODE_SPAN.sub(
+            "\u2026", sentence[max(0, m.start() - _REACH) : m.start()]
+        )
+        listed = end is not None and _LISTED.fullmatch(sentence[end : m.start()])
+        offered = _ASKS_TO_SAY.search(before) or _DOES.match(sentence[m.end() :][:40])
+        if (asks or listed or offered) and _is_words(said):
             if end is not None:
                 between.append(sentence[end : m.start()])
             replies.append(said)
             end = m.end()
-    either = bool(between) and bool(_OR.search(between[-1]))
-    return replies, commands, either and not any(map(_AND.search, between))
+    either = bool(between) and bool(_OR.fullmatch(between[-1]))
+    return (
+        replies,
+        commands,
+        either and all(_OR.fullmatch(b) or _COMMA.fullmatch(b) for b in between),
+    )
 
 
 def _one_each(
@@ -467,18 +499,29 @@ class _Block:
     """A line of a text with what belongs to it: the items under it, and the code."""
 
     line: str = ""
+    #: The head of the table under it.
+    header: str = ""
     #: ``("item" | "code" | "command", text)``, in order.
     under: list[tuple[str, str]] = field(default_factory=list)
 
 
 def _blocks(text: str) -> list[_Block]:
+    """The lines of a text, each with the items, the table rows and the code under it."""
     found = [_Block()]
 
     def lines(piece: str) -> None:
-        for line in filter(str.strip, piece.splitlines()):
+        held = list(filter(str.strip, piece.splitlines()))
+        for line, following in zip(held, [*held[1:], ""]):
             item = _ITEM.match(line)
             words = line[item.end() :].strip() if item else line.strip()
-            if _ALONE.fullmatch(words) and any(_pasted(words, asks=True)[:2]):
+            if _ROW.match(line):
+                if _ROW_RULE.match(line):
+                    continue
+                if _ROW.match(following) and _ROW_RULE.match(following):
+                    found[-1].header = words
+                else:
+                    found[-1].under.append(("item", words.strip("| ")))
+            elif _ALONE.fullmatch(words) and any(_pasted(words, asks=True)[:2]):
                 found[-1].under.append(("code", words))
             elif item:
                 found[-1].under.append(("item", words))
@@ -496,7 +539,7 @@ def _blocks(text: str) -> list[_Block]:
     return found
 
 
-def _asked_of_line(line: str, before: str = "") -> list[Asked]:
+def _asked_of_line(line: str, before: str) -> list[Asked]:
     """What the sentences of one line ask. One that only points ("it needs your yes") is
     told with the sentence before it, which says what of."""
     found = []
@@ -521,13 +564,22 @@ def _with_code(found: list[Asked], code: str, *, command: bool, before: str) -> 
     )
 
 
+def _points(asked: Asked) -> bool:
+    """Whether an ask only says that something waits: "two things wait on you"."""
+    return not (asked.replies or asked.commands or content_words(asked.text))
+
+
 def _asked_of_block(block: _Block, before: str) -> list[Asked]:
     found = _asked_of_line(block.line, before)
     before = block.line or before
-    items = [text for kind, text in block.under if kind == "item"]
+    has_items = any(kind == "item" for kind, _ in block.under)
     a_choice = bool(found) and bool(_A_CHOICE.search(block.line))
-    announces = bool(found) and not a_choice and bool(_ANNOUNCES.search(block.line))
-    if announces and items and not (found[-1].replies or found[-1].commands):
+    announces = bool(_ASKS_TO_SAY.search(block.header)) or (
+        bool(found)
+        and not a_choice
+        and (_points(found[-1]) or block.line.rstrip("*_ ").endswith(":"))
+    )
+    if announces and has_items and found and _points(found[-1]):
         found.pop()  # its items say what it announces
     for kind, text in block.under:
         if kind != "item":
@@ -563,9 +615,13 @@ def asked_in(text: str) -> tuple[Asked, ...]:
     [('yes to the menu',), ('yes to the release',)]
     """
     found: list[Asked] = []
-    before = ""
+    before, just_said = "", False
     for block in _blocks(text):
-        found += _asked_of_block(block, before)
+        asked = _asked_of_block(block, before)
+        if asked and found and _points(found[-1]) and just_said:
+            found.pop()  # "One thing waits on you.", and the next line says which
+        found += asked
+        just_said = bool(asked)
         before = block.under[-1][1] if block.under else block.line
     return tuple(dict.fromkeys(found))
 
@@ -626,7 +682,7 @@ def reading(found: Iterable[Part]) -> Reading:
     found = tuple(found)
     kinds = frozenset().union(*(kinds_of(p) for p in found)) if found else frozenset()
     asked = [a for p in found for a in asked_in(p.text)]
-    clear = any(_says_nothing(s) for p in found for s in _sentences(p.text))
+    clear = _is_clear([s for p in found for s in _sentences(p.text)])
     return Reading(
         asks=ASKS if NEED in kinds else CLEAR if clear else SILENT,
         kinds=kinds,

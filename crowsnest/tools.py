@@ -1174,35 +1174,36 @@ def typed_by_session(
     (:class:`crowsnest.told.Typed`), through the cache of :mod:`crowsnest.questions`.
 
     Read once, it serves :func:`told` for any number of sessions. The brief of a session
-    that crowsnest started is not the person's words, and a prompt that the cache cut is
-    left without its last line, which may have gone on to say the opposite.
+    that crowsnest started is not the person's words. Which sessions were started on
+    another machine is not known here, so no first prompt of a synced copy counts. A
+    prompt that the cache cut is left out: it may have gone on to say the opposite.
     """
     from crowsnest import questions as _questions
     from crowsnest.told import Typed
 
     now = time.time() if now is None else now
     spawned = spawned_sessions(lineage_path=lineage_path)
+    read = homes(path=config)
+    far = {h.name for h in read if h.remote}
     found = _questions.scan(
-        homes(path=config),
+        read,
         now=now,
         keep_days=float(hours) / 24,
         cache_dir=None if cache_dir is None else Path(cache_dir),
     )
 
-    def words(turn) -> str:
-        text = str(turn["prompt"])
-        cut = _questions.TURN_PROMPT_KEPT if "questions" not in turn else None
-        whole = len(text) < (cut or _questions.MAX_KEPT)
-        return text if whole else text.rpartition("\n")[0]
+    def is_whole(turn) -> bool:
+        cut = _questions.MAX_KEPT if "questions" in turn else _questions.TURN_PROMPT_KEPT
+        return len(str(turn["prompt"])) < cut
 
     typed: dict[str, dict[str, Typed]] = {}
     for doc in found:
         for turn in (*doc["exchanges"], *doc["turns"]):
-            if turn.get("origin", "human") != "human":
+            if turn.get("origin", "human") != "human" or not is_whole(turn):
                 continue
-            if turn.get("first") and doc["session"] in spawned:
+            if turn.get("first") and (doc["session"] in spawned or doc["home"] in far):
                 continue
-            said = Typed(str(turn["uuid"]), str(turn["asked_at"]), words(turn))
+            said = Typed(str(turn["uuid"]), str(turn["asked_at"]), str(turn["prompt"]))
             typed.setdefault(doc["session"], {})[said.id] = said
     return {session: tuple(by_id.values()) for session, by_id in typed.items()}
 
