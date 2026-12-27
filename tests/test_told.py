@@ -346,7 +346,7 @@ def test_the_store_is_asked_by_address():
             "items": {"7": {"state": "closed", "closed_at": at(9)}},
         }
     }
-    now = datetime.fromisoformat(at(11))
+    now = datetime.fromisoformat(at(11).replace("Z", "+00:00"))
     (ask,) = asks(NAMED, ref_state=lambda u: state_of(u, store=store, now=now))
     assert (ask.state, ask.settled_by) == (t.SETTLED, ISSUE)
 
