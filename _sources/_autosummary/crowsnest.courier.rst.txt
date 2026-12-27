@@ -20,6 +20,7 @@ crowsnest.courier
       dflt_copy
       dflt_mirror
       dir_copy
+      mirrors_here
       rsync_copy
       tick
    

@@ -212,6 +212,7 @@ data-aria-dark="Switch to auto color mode">
 <li><a class="reference internal" href="#crowsnest.intents.put"><code class="docutils literal notranslate"><span class="pre">put()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.queued"><code class="docutils literal notranslate"><span class="pre">queued()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.short_id"><code class="docutils literal notranslate"><span class="pre">short_id()</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.intents.show"><code class="docutils literal notranslate"><span class="pre">show()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.status"><code class="docutils literal notranslate"><span class="pre">status()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.intents.withdraw"><code class="docutils literal notranslate"><span class="pre">withdraw()</span></code></a></li>
 </ul>
@@ -386,10 +387,13 @@ confined surface that offers only <a class="reference internal" href="#crowsnest
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.short_id" title="crowsnest.intents.short_id"><code class="xref py py-obj docutils literal notranslate"><span class="pre">short_id</span></code></a>(intent)</p></td>
 <td><p>The few characters of an intent's id a person can say or type: the start of its random tail (ids begin with a time, which many share).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.status" title="crowsnest.intents.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a>(intent, *, store[, now])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.show" title="crowsnest.intents.show"><code class="xref py py-obj docutils literal notranslate"><span class="pre">show</span></code></a>(intent, *, store)</p></td>
+<td><p>One intent whole: <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;kind&quot;,</span> <span class="pre">&quot;session&quot;,</span> <span class="pre">&quot;home&quot;,</span> <span class="pre">&quot;source&quot;,</span> <span class="pre">&quot;asked_at&quot;,</span> <span class="pre">&quot;text&quot;,</span> <span class="pre">&quot;status&quot;,</span> <span class="pre">&quot;answer&quot;}</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when <code class="docutils literal notranslate"><span class="pre">store</span></code> has no such document.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.status" title="crowsnest.intents.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a>(intent, *, store[, now])</p></td>
 <td><p>What became of one intent: <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;status&quot;,</span> <span class="pre">&quot;answer&quot;}</span></code>, a fixed shape.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.withdraw" title="crowsnest.intents.withdraw"><code class="xref py py-obj docutils literal notranslate"><span class="pre">withdraw</span></code></a>(intent, *, store[, source, now])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.withdraw" title="crowsnest.intents.withdraw"><code class="xref py py-obj docutils literal notranslate"><span class="pre">withdraw</span></code></a>(intent, *, store[, source, now])</p></td>
 <td><p>Queue the withdrawal of a message still waiting; <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;doc&quot;,</span> <span class="pre">&quot;reused&quot;}</span></code>.</p></td>
 </tr>
 </tbody>
@@ -814,6 +818,23 @@ random tail (ids begin with a time, which many share).</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.intents.show">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">show</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">intent</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/intents.html#show"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.intents.show" title="Link to this definition">#</a></dt>
+<dd><p>One intent whole: <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;kind&quot;,</span> <span class="pre">&quot;session&quot;,</span> <span class="pre">&quot;home&quot;,</span> <span class="pre">&quot;source&quot;,</span> <span class="pre">&quot;asked_at&quot;,</span> <span class="pre">&quot;text&quot;,</span>
+<span class="pre">&quot;status&quot;,</span> <span class="pre">&quot;answer&quot;}</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when <code class="docutils literal notranslate"><span class="pre">store</span></code> has no such document.</p>
+<p><code class="docutils literal notranslate"><span class="pre">text</span></code> is every line of it, without control characters; every other value is one
+short line. <code class="docutils literal notranslate"><span class="pre">status</span></code> and <code class="docutils literal notranslate"><span class="pre">answer</span></code> are <a class="reference internal" href="#crowsnest.intents.status" title="crowsnest.intents.status"><code class="xref py py-func docutils literal notranslate"><span class="pre">status()</span></code></a>’s, and <code class="docutils literal notranslate"><span class="pre">source</span></code> is <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>
+when the document names no valid one, as <code class="docutils literal notranslate"><span class="pre">asked_at</span></code> is. For a session that was handed
+the intent as one clipped line (<code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span></code>, #830); <a class="reference internal" href="#crowsnest.intents.status" title="crowsnest.intents.status"><code class="xref py py-func docutils literal notranslate"><span class="pre">status()</span></code></a> never says
+the text.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a> | <span class="highlight sphinx_autodoc_typehints-value"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><code class="xref py py-obj docutils literal notranslate"><span class="kc"><span class="pre">None</span></span></code></a></span></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.intents.status">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">status</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">intent</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/intents.html#status"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.intents.status" title="Link to this definition">#</a></dt>
 <dd><p>What became of one intent: <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;status&quot;,</span> <span class="pre">&quot;answer&quot;}</span></code>, a fixed shape.</p>
@@ -889,7 +910,7 @@ twice reuses the first document (its id is derived from the intent’s), whose
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=407888eb"></script>
+      <script src="../_static/documentation_options.js?v=e4000cf2"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

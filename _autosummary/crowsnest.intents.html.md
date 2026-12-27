@@ -87,6 +87,7 @@ confined surface that offers only [`put()`](#crowsnest.intents.put) cannot queue
 | [`put`](#crowsnest.intents.put)(kind, session[, text, idempotency_key, ...]) | Queue one intent in the console store at `store`, as the page would; its record.                                                                                                                                                                                                                   |
 | [`queued`](#crowsnest.intents.queued)(\*, store[, source])                      | The messages waiting behind their source's hourly or burst limit, oldest first (#435): what [`held()`](#crowsnest.intents.held) is for the ones waiting for a tap, so a sender that lost an id can find it and [`withdraw()`](#crowsnest.intents.withdraw) it. |
 | [`short_id`](#crowsnest.intents.short_id)(intent)                                 | The few characters of an intent's id a person can say or type: the start of its random tail (ids begin with a time, which many share).                                                                                                                                                             |
+| [`show`](#crowsnest.intents.show)(intent, \*, store)                          | One intent whole: `{"id", "kind", "session", "home", "source", "asked_at", "text", "status", "answer"}`, or `None` when `store` has no such document.                                                                                                                                              |
 | [`status`](#crowsnest.intents.status)(intent, \*, store[, now])                 | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                                                                                                                                                                                                            |
 | [`withdraw`](#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.                                                                                                                                                                                                                        |
 
@@ -437,6 +438,20 @@ random tail (ids begin with a time, which many share).
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.intents.show(intent, `*`, store)
+
+One intent whole: `{"id", "kind", "session", "home", "source", "asked_at", "text",
+"status", "answer"}`, or `None` when `store` has no such document.
+
+`text` is every line of it, without control characters; every other value is one
+short line. `status` and `answer` are [`status()`](#crowsnest.intents.status)’s, and `source` is `""`
+when the document names no valid one, as `asked_at` is. For a session that was handed
+the intent as one clipped line (`crowsnest watch`, #830); [`status()`](#crowsnest.intents.status) never says
+the text.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 ### crowsnest.intents.status(intent, `*`, store, now=None)
 

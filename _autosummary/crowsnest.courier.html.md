@@ -44,14 +44,15 @@ replaced whole by `done` / `the action failed (exit N)` when it holds a run of
 
 ### Functions
 
-| [`all_mirrors`](#crowsnest.courier.all_mirrors)([config])                           | The mirrors of the stores this machine's config names (`[courier] remote` and `actions_store`): what a session's answer, or the approvals listing, looks through.   |
-|--------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`answer`](#crowsnest.courier.answer)(intent, text, \*[, status, mirror, now]) | Write a session's one-line answer to a handed intent; the next tick carries it.                                                                                     |
-| [`dflt_copy`](#crowsnest.courier.dflt_copy)(remote)                               | rsync over ssh for a `[user@]host:path`, a directory copy for anything else.                                                                                        |
-| [`dflt_mirror`](#crowsnest.courier.dflt_mirror)([store])                            | Where a tick keeps its copy of `store`: `<data dir>/courier/mirrors/<its key>` (`store_key()`).                                                                     |
-| [`dir_copy`](#crowsnest.courier.dir_copy)(src, dst, collection)                  | Copy `src/collection/*.json` into `dst/collection/`, each only when newer.                                                                                          |
-| [`rsync_copy`](#crowsnest.courier.rsync_copy)(src, dst, collection)                | Copy one collection between two roots, one of them `[user@]host:path`, by rsync.                                                                                    |
-| [`tick`](#crowsnest.courier.tick)(remote, \*[, mirror, copy, home, ...])     | Carry the console store at `remote` both ways once; the summary of what moved.                                                                                      |
+| [`all_mirrors`](#crowsnest.courier.all_mirrors)([config])                           | The mirrors of the stores this machine's config names (`[courier] remote` and `actions_store`): what a session's answer, or the approvals listing, looks through.                                            |
+|--------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`answer`](#crowsnest.courier.answer)(intent, text, \*[, status, mirror, now]) | Write a session's one-line answer to a handed intent; the next tick carries it.                                                                                                                              |
+| [`dflt_copy`](#crowsnest.courier.dflt_copy)(remote)                               | rsync over ssh for a `[user@]host:path`, a directory copy for anything else.                                                                                                                                 |
+| [`dflt_mirror`](#crowsnest.courier.dflt_mirror)([store])                            | Where a tick keeps its copy of `store`: `<data dir>/courier/mirrors/<its key>` (`store_key()`).                                                                                                              |
+| [`dir_copy`](#crowsnest.courier.dir_copy)(src, dst, collection)                  | Copy `src/collection/*.json` into `dst/collection/`, each only when newer.                                                                                                                                   |
+| [`mirrors_here`](#crowsnest.courier.mirrors_here)([config])                          | Every mirror on this machine: those of the stores its config names now (`[courier] remote`, then `actions_store`), then any other a courier here has kept, the one from before there was one per store last. |
+| [`rsync_copy`](#crowsnest.courier.rsync_copy)(src, dst, collection)                | Copy one collection between two roots, one of them `[user@]host:path`, by rsync.                                                                                                                             |
+| [`tick`](#crowsnest.courier.tick)(remote, \*[, mirror, copy, home, ...])     | Carry the console store at `remote` both ways once; the summary of what moved.                                                                                                                               |
 
 ### crowsnest.courier.COLLECTIONS *= ('attention', 'intents', 'live', 'console')*
 
@@ -111,6 +112,16 @@ newer than what it copied.
 
 * **Return type:**
   [`None`](https://docs.python.org/3/builtins/constants.html#None)
+
+### crowsnest.courier.mirrors_here(config=None)
+
+Every mirror on this machine: those of the stores its config names now
+(`[courier] remote`, then `actions_store`), then any other a courier here has kept,
+the one from before there was one per store last. A read: unlike [`dflt_mirror()`](#crowsnest.courier.dflt_mirror) it moves and makes nothing, and a folder this
+process may not list holds none.
+
+* **Return type:**
+  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)]
 
 ### crowsnest.courier.rsync_copy(src, dst, collection)
 

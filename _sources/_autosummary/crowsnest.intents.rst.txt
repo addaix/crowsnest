@@ -38,6 +38,7 @@ crowsnest.intents
       put
       queued
       short_id
+      show
       status
       withdraw
    
