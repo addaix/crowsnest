@@ -272,6 +272,14 @@ def test_a_mark_of_the_overview_is_named_when_pointed_at(opened):
     point_at(page, "s1")
     page.wait_for_function(named)
     assert page.evaluate(NAMES) == [["session-1", 12]]
+    point_at(page, "s7")  # one name at a time
+    page.wait_for_function(f"{CY}.getElementById('session:s7').hasClass('named')")
+    assert page.evaluate(NAMES) == [["session-7", 12]]
+    at = page.locator("#cy").bounding_box()
+    page.mouse.move(at["x"] + 8, at["y"] + 8)  # the bare map
+    page.wait_for_function(f"{CY}.nodes('.named').length === 0")
+    point_at(page, "s1")
+    page.wait_for_function(named)
     page.mouse.move(640, 20)  # straight out of the map, and straight back
     page.wait_for_function(f"{CY}.nodes('.named').length === 0")
     point_at(page, "s1")

@@ -825,7 +825,7 @@
       cy.on('mouseover mousemove', 'node[?dot]', function (ev) { if (!ev.target.hasClass('named')) { fitName(ev.target); ev.target.addClass('named'); } });
       cy.on('mouseout', 'node[?dot]', function (ev) { ev.target.removeClass('named'); });
       $('cy').addEventListener('mouseleave', function () { cy.nodes('.named').removeClass('named'); });
-      cy.on('select', 'node[?dot]', function (ev) { fitName(ev.target); });
+      cy.on('select drag', 'node[?dot]', function (ev) { fitName(ev.target); });
       cy.on('viewport', function () { cy.nodes('node[?dot]:selected, node[?dot].named').forEach(fitName); });
       cy.on('tap', function (ev) {
         if (ev.target !== cy) { if (ev.target.isNode() && ev.target.data('type') !== 'box') select(ev.target.id()); else if (ev.target.isNode() && ev.target.data('of')) select(ev.target.data('of')); return; }
