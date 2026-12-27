@@ -74,6 +74,17 @@ def _local(stamp: str) -> str:
         return stamp
 
 
+def _local_day(stamp: str) -> str:
+    """An ISO timestamp as local ``HH:MM`` today, with its day before that."""
+    try:
+        at = datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone()
+    except ValueError:
+        return stamp
+    if at.date() == datetime.now(timezone.utc).astimezone().date():
+        return f"{at:%H:%M}"
+    return f"{at:%Y-%m-%d %H:%M}"
+
+
 def _age_of(stamp: str) -> str:
     """How long ago an ISO timestamp was, or '?' when it cannot be read."""
     try:
@@ -978,6 +989,77 @@ def _handoff_page(found: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+#: How an ask's state reads, what waits first. Never "nothing waits on you": the reading can miss one.
+_ASK_STATES = {
+    "open": "Waits on you since {since}",
+    "unsure": "May still wait on you, asked {last}",
+    "answered": "You answered at {settled}",
+    "settled": "Settled {settled}: what it names is closed",
+}
+
+
+def told(
+    session: str,
+    *,
+    home: str | None = None,
+    all_homes: bool = False,
+    hours: float = tools.DFLT_TOLD_HOURS,
+    only: str = "",
+    here: bool = False,
+    json: bool = False,
+):
+    """What one session told you, newest first, with its asks on top.
+
+    An ask said many times is listed once, with how often and since when. `--only` keeps
+    one kind of message: `asks`, `answers`, `recaps` or `write-backs`. `--here` does not
+    look for your answers in other sessions, which is quicker. `session` is named as for
+    `crowsnest show`.
+    """
+    from crowsnest.told import FILTERS
+
+    if only and only not in FILTERS:
+        raise ValueError(f"--only is one of {', '.join(FILTERS)}")
+    result = tools.told(
+        session,
+        home=home,
+        all_homes=all_homes,
+        hours=float(hours),
+        said_elsewhere={} if here else None,
+    )
+    found = result["log"]
+    rows = [m for m in found["messages"] if not only or FILTERS[only](m)]
+    if json:
+        return _json.dumps({**result, "log": {**found, "messages": rows}}, indent=2)
+    out = [f"# {result['session']['label']}, the last {float(hours):g} h"]
+    order = list(_ASK_STATES)
+    for ask in sorted(found["asks"], key=lambda a: order.index(a["state"])):
+        words = _ASK_STATES[ask["state"]].format(
+            since=_local_day(ask["since"]),
+            last=_local_day(ask["last"]),
+            settled=_local_day(ask["settled_at"]),
+        )
+        if ask["state"] == "unsure" and ask["typed_after"]:
+            words += f"; you typed here at {_local_day(ask['typed_after'])}"
+        times = len(ask["said_in"])
+        again = f" (asked {times} times)" if times > 1 else ""
+        out.append(f"- {words}{again}: {_one_line(ask['text'], 200)}")
+        out.extend(f"    {way}" for way in (*ask["replies"], *ask["commands"]))
+        out.extend(f"    also: {_one_line(text, 160)}" for text in ask["also"])
+    if not any(a["state"] in ("open", "unsure") for a in found["asks"]):
+        until = _local_day(found["read_to"]) if found["read_to"] else "now"
+        out.append(f"No open ask found, read up to {until}. This reading can miss one.")
+    if older := result["older"]:
+        out.append(f"{older} older may still wait: --hours reads further back.")
+    for m in rows:
+        out.append(f"\n{_local_day(m['at'])}")
+        for part in m["parts"]:
+            about = f" [{part['about']}]" if part["about"] else ""
+            out.append(f"{part['part']}{about}: {part['text']}")
+    if not rows:
+        out.append(f"\nNo {only or 'messages'} in the last {float(hours):g} h.")
+    return "\n".join(out)
+
+
 def questions(
     *,
     home: str | None = None,
@@ -1292,6 +1374,19 @@ def _publish_locked(
             f"crowsnest: skipped {spent['skipped']} generated lines this run ({why})",
             file=sys.stderr,
         )
+    logs = result.get("logs") or {}
+    if logs.get("error"):
+        print(f"crowsnest: the logs were not sent: {logs['error']}", file=sys.stderr)
+    if logs.get("skipped"):
+        print(f"crowsnest: the logs were not sent: {logs['skipped']}", file=sys.stderr)
+    if logs.get("failed"):
+        print(
+            f"crowsnest: {len(logs['failed'])} logs kept as they were "
+            f"({', '.join(logs['failed'][:3])})",
+            file=sys.stderr,
+        )
+    if logs.get("waiting"):
+        print(f"crowsnest: {logs['waiting']} logs wait for the next run", file=sys.stderr)
     from crowsnest.publish import span
 
     took = f" in {span(result['seconds'])}" if "seconds" in result else ""
@@ -5155,6 +5250,7 @@ _commands = [
     groups,
     synopsis,
     handoff,
+    told,
     questions,
     item,
     log,

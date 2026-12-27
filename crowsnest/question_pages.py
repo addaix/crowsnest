@@ -28,13 +28,12 @@ Three seams, one keyword each: ``render`` (``transcript path, focus -> html``; d
 
 from __future__ import annotations
 
-import contextlib
 import json
-import os
 import re
-import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
+
+from crowsnest.staging import one_at_a_time, replace
 
 __all__ = ["PATTERN", "dflt_root", "link", "page_name", "wanted", "write"]
 
@@ -122,23 +121,6 @@ def link(rows: Iterable[Mapping], pages: Iterable[str], *, href: str) -> list[di
     return out
 
 
-@contextlib.contextmanager
-def _one_at_a_time(folder: Path):
-    """An exclusive lock on the folder for one run, where the platform has one: a
-    scheduled publish and a manual one would otherwise sweep each other's pages."""
-    try:
-        import fcntl
-    except ImportError:  # Windows: no lock; the staging names are per-run
-        yield
-        return
-    with open(folder / ".lock", "a") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
-
-
 def _fingerprint(path: str, focus: str) -> list:
     stat = Path(path).stat()
     return [stat.st_size, stat.st_mtime_ns, focus]
@@ -168,7 +150,7 @@ def write(
 
     folder = Path(dflt_root() if root is None else root).expanduser()
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with _one_at_a_time(folder):
+    with one_at_a_time(folder):
         try:
             state = json.loads((folder / _STATE).read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -185,7 +167,7 @@ def write(
                     kept[name] = finger
                     continue
                 html = render(str(info["transcript"]), str(info.get("focus") or ""))
-                _replace(target, html)
+                replace(target, html)
             except Exception:  # noqa: BLE001 -- one bad transcript never stops the others
                 failed += 1
                 continue
@@ -196,24 +178,5 @@ def write(
             if stale.suffix == ".tmp" or stale.stem not in written:
                 stale.unlink()
                 removed += stale.suffix != ".tmp"
-        _replace(folder / _STATE, json.dumps(kept))
+        replace(folder / _STATE, json.dumps(kept))
     return {"written": written, "removed": removed, "failed": failed}
-
-
-def _replace(target: Path, text: str) -> None:
-    """Write ``text`` to ``target`` through a private temp file of this run's own (mode
-    0600), unless it already says exactly that."""
-    try:
-        if target.read_text(encoding="utf-8") == text:
-            return
-    except (OSError, ValueError):
-        pass
-    fd, name = tempfile.mkstemp(dir=target.parent, suffix=".tmp")  # 0600
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(text)
-        Path(name).replace(target)
-    except BaseException:
-        with contextlib.suppress(OSError):
-            Path(name).unlink()
-        raise

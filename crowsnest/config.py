@@ -937,6 +937,11 @@ class RelationsSettings:
     inboxes: str = ""
     #: This machine's name on those pages. Empty: its short host name.
     machine: str = ""
+    #: The folder, local or ``[user@]host:path``, that gets the log of each session for the
+    #: page to load (:mod:`crowsnest.session_logs`). It holds what sessions told their
+    #: owner, so it is a place only they can read, and one machine's own: its other
+    #: ``log-*.json`` files are removed. Empty: none is made.
+    logs_to: str = ""
 
 
 def is_same_site_path(value: str) -> bool:
@@ -986,6 +991,7 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
         share = "me@myserver:/srv/crowsnest-inboxes/"   # send this machine's inbox there
         inboxes = "/srv/crowsnest-inboxes"   # show the inboxes other machines sent here
         machine = "laptop"        # this machine's name on them (default: its host name)
+        logs_to = "me@myserver:/srv/crowsnest/logs/"   # each session's log, for the page
 
         [relations.nav]        # links the page shows to your other pages
         "Every session" = "/crowsnest/all/"

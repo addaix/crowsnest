@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.507] - 2026-12-27
+
+- crowsnest.courier imports on Python 3.11 again ([#882](https://github.com/addaix/crowsnest/pull/882))
+
 ## [0.0.506] - 2026-12-27
 
 - crowsnest intent show prints the whole text of an intent ([#878](https://github.com/addaix/crowsnest/pull/878))
