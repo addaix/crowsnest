@@ -157,6 +157,7 @@ def test_a_session_nothing_changed_for_is_not_worked_out_again(refresh):
     assert refresh()["made"] == 2
     again = refresh()
     assert (again["made"], again["unchanged"]) == (0, 2)
+    assert again["documents"] == 4  # held, not only those written now
     assert refresh.head()["asks"][0]["state"] == told.OPEN
 
 

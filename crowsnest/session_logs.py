@@ -260,7 +260,7 @@ def write(
     those it has of the sessions in ``keep`` (:func:`name_of`).
 
     A document that did not change is not rewritten, so sending the folder copies nothing
-    for it. Returns ``{"documents": n, "removed": n}``.
+    for it. Returns ``{"documents": how many it holds, "removed": n}``.
     """
     folder = Path(dflt_root() if root is None else root).expanduser()
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -271,12 +271,14 @@ def write(
                 text = json.dumps(document, ensure_ascii=False, separators=(",", ":"))
                 replace(folder / name, text)
                 written.add(name)
-        removed = 0
+        removed = held = 0
         for stale in [*folder.glob(PATTERN), *folder.glob("*.tmp")]:
-            if stale.name not in written and stale.name.split(".")[0] not in keep:
-                stale.unlink()
-                removed += stale.suffix != ".tmp"
-    return {"documents": len(written), "removed": removed}
+            if stale.name in written or stale.name.split(".")[0] in keep:
+                held += 1
+                continue
+            stale.unlink()
+            removed += stale.suffix != ".tmp"
+    return {"documents": held, "removed": removed}
 
 
 @lru_cache(maxsize=1)
