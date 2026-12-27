@@ -94,6 +94,7 @@ __all__ = [
     "spawn",
     "spawner_permission_mode",
     "startup_dialog",
+    "tokens_to_unset",
     "trust_config_path",
     "trust_dialog_key",
     "trusted",
@@ -1151,7 +1152,7 @@ def tmux_environment(
     """What the running tmux server hands every session it opens; ``None`` when tmux says
     it cannot tell, as when no server runs. One that does not answer raises, as ``run`` (``subprocess.run``) does."""
     shown = (run or subprocess.run)(
-        ["tmux", "-u", "show-environment", "-g"],  # -u: names as they are, in any locale
+        ["tmux", "-u", "show-environment", "-g"],  # -u: values as they are, in any locale
         capture_output=True,
         encoding="utf-8",
         errors="surrogateescape",  # a value may be any bytes
