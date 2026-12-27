@@ -1,7 +1,6 @@
 """A spawned session signs in as the account it is started for, whatever login token the
 shell or the tmux server that runs its command line holds."""
 
-import os
 import subprocess
 import sys
 from itertools import pairwise
@@ -42,7 +41,8 @@ def _server(held, calls=None):
         if held is None:
             return subprocess.CompletedProcess(argv, 1, "", "no server running")
         shown = b"".join(
-            b"%s=%s\n" % (k.encode(), os.fsencode(v)) for k, v in held.items()
+            b"%s=%s\n" % (k.encode(), v.encode("utf-8", "surrogateescape"))
+            for k, v in held.items()
         )
         shown = (shown + b"-GONE\n").decode(kw["encoding"], kw["errors"])
         return subprocess.CompletedProcess(argv, 0, shown, "")
@@ -136,7 +136,7 @@ def test_one_home_in_two_spellings_is_one_account(monkeypatch, tmp_path):
         assert not _unsets(words, TOKEN)
 
 
-@pytest.mark.parametrize("odd", [{"ODD": os.fsdecode(b"caf\xe9")}, {HOME: "~nobody-x/h"}])
+@pytest.mark.parametrize("odd", [{"ODD": "caf\udce9"}, {HOME: "~nobody-x/h"}])
 def test_an_odd_value_on_the_server_stops_no_spawn(monkeypatch, tmp_path, odd):
     words, _ = _tmux_line(monkeypatch, {**odd, TOKEN: "t"}, tmp_path / "work")
     assert _unsets(words, TOKEN)
