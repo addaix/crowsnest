@@ -118,7 +118,7 @@ The behaviour rules are `tw-frontend-ux`. Specific here:
 - [ ] `tests/test_relations_strip.py` passes (a real browser): the strip's counts add up to the live sessions and its parts are as long as they are many; a part chosen shows its sessions alone on the map, the board and the rows under them, and again gives all back; Family and Talk say what they could not draw; on the expanded map the filter is one chip and Close stays where it was; the choice survives Map | Board, a reload and Back, and one that names a state nobody is in is dropped; all four parts are on one row at 390 and 320 px.
 - [ ] `ui_probe.py` on a phone: the controls end and the content starts in the top 20% of the screen; no control under 44 px; no text under 12 px; no glyph used as an icon. The probe's `system-font` finding is expected (section 2).
 - [ ] At 1440 px the page uses the full width and does not scroll (the Sessions lenses; Inbox and Approvals keep their 52rem column, section 10).
-- A session's log on a phone: one bar and one row of chips, the first ask in the top 30% of the screen; an ask said in several messages is one card; Back takes off one filter at a time, then returns to where the log was opened; nothing a session wrote becomes markup or a script link; signed out, or with the server away, no count is shown.
+- [ ] `tests/test_relations_log.py` passes (a real browser with touch emulation): a session's log on a phone has one bar and one row of chips, the first ask in the top 30% of the screen; an ask said in several messages is one card; Back takes off one filter at a time, then returns to where the log was opened; nothing a session wrote becomes markup or a script link; signed out, or with the server away, no count is shown.
 
 ## 10. Decisions
 
