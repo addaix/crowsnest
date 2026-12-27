@@ -157,7 +157,7 @@ _PLAINLY_NOTHING = re.compile(
 #: needed*: it may be the person who is waited for.
 _UNFINISHED = re.compile(
     r"\b(?:still|open|blocked|urgent|undecided|unanswered|expired|yours?|you|wait\w*|until|"
-    r"unless|pending|stuck|held|missing|needs?|decide|decision|before)\b",
+    r"unless|please|only|due|gone|fail\w*|not|cannot|can't|no access|pending|stuck|held|missing|needs?|decide|decision|before)\b",
     re.IGNORECASE,
 )
 #: Nothing is needed, less something: that something is asked.
@@ -282,7 +282,7 @@ _SAYS_ALREADY = _any(_ALREADY)
 # --------------------------------------------------------------------------------------
 # The parts
 
-_FENCE = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)
+_FENCE = re.compile(r"^[ \t]*```.*?(?:^[ \t]*```|\Z)", re.DOTALL | re.MULTILINE)
 _SESSION_URL = r"[^)\s]*claude\.ai/code/[^)\s]*"
 #: "**09:15** **[parser](https://claude.ai/code/...)** (main): ...": a lookout's telling.
 _TELLING = re.compile(
@@ -362,7 +362,7 @@ def parts(text: str) -> tuple[Part, ...]:
 _LINKED = re.compile(r"\]\((?:[^()\n]|\([^()\n]*\))*\)")
 _BOUNDARY = re.compile(r"(?<=[.!?;])[)\"*_”]{0,3}\s+")
 _COMMAND_BLOCK = re.compile(
-    r"```(?:bash|sh|shell|console)?[ \t]*\n(.*?)(?:```|\Z)", re.DOTALL
+    r"\s*```(?:bash|sh|shell|console|text)?[ \t]*\n(.*?)(?:```|\Z)", re.DOTALL
 )
 _ASKS_TO_SAY = re.compile(
     r"\b(?:repl(?:y|ies|ying)|answer|typ(?:e|ing)|say|yes to|wait(?:s|ing)? for|"
@@ -388,9 +388,28 @@ _OR = re.compile(r"\W*(?:or|/)(?: just| simply| else)?\W*", re.IGNORECASE)
 _COMMA = re.compile(r"\W*,\W*")
 #: What stands between two replies of one list.
 _LISTED = re.compile(r"[^.;\n]{0,24}")
-_A_CHOICE = re.compile(
-    r"\?|\b(?:which|either|one of|pick|choose|choice)\b", re.IGNORECASE
+#: A line that offers alternatives, and one that wants them all whatever else it says.
+_ONE_OF = re.compile(
+    r"\b(?:either|one of|pick|choose|which (?:one|(?:do|would|should|shall) (?:you|I|we)|"
+    r"(?!(?:i|we|you|he|she|it|they|is|are|was|were|has|have|had|can|can't|could|will|would|"
+    r"should|must|may|might|do|does|did|of|waits?|needs?|starts?|sends?|the|a|an)\b)\w+))\b",
+    re.IGNORECASE,
 )
+_ALL_OF = re.compile(
+    r"\b(?:both|all|each|every|these|those|things?|two|three|four|five|six|\d+)\b",
+    re.IGNORECASE,
+)
+#: A line that only counts what follows it, or leads into it.
+_LEADS_IN = re.compile(
+    r":\W*$|\b(?:things?|one|two|three|four|five|six|\d+|these|following)\b",
+    re.IGNORECASE,
+)
+#: The most alternatives of one choice.
+_MOST_OPTIONS = 12
+
+
+def _is_a_choice(line: str) -> bool:
+    return bool(_ONE_OF.search(line)) and not _ALL_OF.search(line)
 
 
 def _split(line: str) -> list[str]:
@@ -556,7 +575,8 @@ def _with_code(found: list[Asked], code: str, *, command: bool, before: str) -> 
     """Give a reply or a command on a line of its own to the ask above it."""
     replies, commands = ([], [code]) if command else _pasted(code, asks=True)[:2]
     above = found.pop() if found else Asked(before or code)
-    if replies and above.replies and not _A_CHOICE.search(above.text):
+    more = _is_a_choice(above.text) and len(above.replies) < _MOST_OPTIONS
+    if replies and above.replies and not more:
         found.append(above)
         above = Asked(above.text)
     found.append(
@@ -569,30 +589,41 @@ def _points(asked: Asked) -> bool:
     return not (asked.replies or asked.commands or content_words(asked.text))
 
 
+def _is_lead_in(asked: Asked) -> bool:
+    """Whether what follows an ask says what it asks: "one thing waits on you"."""
+    said = asked.text
+    heading = said.startswith(("**", "#"))
+    leads = heading or bool(_LEADS_IN.search(said))
+    return "?" not in said and leads and _points(asked)
+
+
 def _asked_of_block(block: _Block, before: str) -> list[Asked]:
     found = _asked_of_line(block.line, before)
     before = block.line or before
     has_items = any(kind == "item" for kind, _ in block.under)
-    a_choice = bool(found) and bool(_A_CHOICE.search(block.line))
-    announces = bool(_ASKS_TO_SAY.search(block.header)) or (
-        bool(found)
-        and not a_choice
-        and (_points(found[-1]) or block.line.rstrip("*_ ").endswith(":"))
+    a_choice = bool(found) and _is_a_choice(block.line)
+    announces = (
+        bool(_ASKS_TO_SAY.search(block.header))
+        or _asks(block.header)
+        or (
+            bool(found)
+            and not a_choice
+            and (_points(found[-1]) or block.line.rstrip("*_ ").endswith(":"))
+        )
     )
-    if announces and has_items and found and _points(found[-1]):
+    if announces and has_items and found and _is_lead_in(found[-1]):
         found.pop()  # its items say what it announces
     for kind, text in block.under:
         if kind != "item":
             _with_code(found, text, command=kind == "command", before=before)
             continue
-        asked = _asked_of_line(text, before)
-        if a_choice and _CODE_SPAN.match(text):
-            _with_code(
-                found, _CODE_SPAN.match(text).group(), command=False, before=before
-            )
-        elif asked or not announces:
+        code = _CODE_SPAN.match(text)
+        if a_choice and code:
+            _with_code(found, code.group(), command=False, before=before)
+            found += _asked_of_line(text[code.end() :], before)
+        elif asked := _asked_of_line(text, before):
             found += asked
-        else:
+        elif announces or (code and found):
             replies, commands, either = _pasted(text, asks=True)
             found += _one_each(text, replies, commands, either=either)
         before = text
@@ -618,7 +649,7 @@ def asked_in(text: str) -> tuple[Asked, ...]:
     before, just_said = "", False
     for block in _blocks(text):
         asked = _asked_of_block(block, before)
-        if asked and found and _points(found[-1]) and just_said:
+        if asked and found and just_said and _is_lead_in(found[-1]):
             found.pop()  # "One thing waits on you.", and the next line says which
         found += asked
         just_said = bool(asked)

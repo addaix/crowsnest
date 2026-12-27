@@ -189,6 +189,8 @@ def test_a_list_under_a_line_that_asks_for_one_thing_is_not_asked():
         "?" * 200_000,
         "a?" * 100_000,
         "- [ ] a: b?\n" * 16_000,
+        "Which waits on you?\n" + "`a b`\n" * 33_000,
+        "Pick one:\n" + "`a b`\n" * 33_000,
     ],
 )
 def test_a_very_long_message_is_read_in_a_moment(text):
@@ -238,3 +240,47 @@ def test_words_in_code_that_nobody_asks_to_say_are_no_reply():
 def test_a_reply_for_something_else_is_no_alternative():
     text = "Reply `yes to the menu` or, for the release, `yes to the release`."
     assert len(asked_in(text)) == 2
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Can you answer these two?\n- `yes to the menu`\n- `yes to the release`",
+        "Could you reply to both?\n\n`yes to the menu`\n\n`yes to the release`",
+        (
+            "Two things wait on you, which I can't do myself:\n"
+            "- `yes to the menu`: I build it\n- `yes to the release`: I publish it"
+        ),
+    ],
+)
+def test_replies_that_are_all_wanted_are_not_alternatives(text):
+    assert [a.replies for a in asked_in(text) if a.replies] == [
+        ("yes to the menu",),
+        ("yes to the release",),
+    ]
+
+
+@pytest.mark.parametrize("short", ["OK to go on?", "What do you want next?\n"])
+def test_a_short_question_before_another_ask_is_kept(short):
+    found = [a.text for a in asked_in(f"{short}\nThe menu needs your yes.")]
+    assert found == [short.strip(), "The menu needs your yes."]
+
+
+def test_one_line_that_leads_into_the_next_is_told_by_it():
+    found = asked_in("One thing waits on you.\n\nThe menu needs your yes.")
+    assert [a.text for a in found] == ["The menu needs your yes."]
+
+
+def test_a_table_whose_header_asks_is_asked_row_by_row():
+    text = "| What needs your yes | By |\n|---|---|\n| the menu | Monday |\n| the shop | Friday |"
+    assert len(asked_in(text)) == 2
+
+
+def test_an_option_that_asks_for_something_else_is_kept():
+    text = "Which colour?\n- `blue it is`\n- `red it is`, and the shop needs your sign-in"
+    assert [a.replies for a in asked_in(text)] == [("blue it is", "red it is"), ()]
+
+
+def test_a_fence_opens_only_at_the_start_of_a_line():
+    text = "Wrap it in ``` marks.\nThe menu needs your yes."
+    assert [a.text for a in asked_in(text)] == ["The menu needs your yes."]

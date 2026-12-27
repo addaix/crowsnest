@@ -272,9 +272,38 @@ def test_the_person_typing_the_reply_answers_it():
     assert (ask.state, ask.settled_at, ask.settled_by) == (t.ANSWERED, at(3), "t3")
 
 
+DRAWN = (1, "The menu is drawn. Reply `yes to the menu` and I build it.")
+
+
 def test_an_answer_given_in_another_session_counts():
-    (ask,) = asks(MENU, said_elsewhere=[wrote(3, "yes to the menu")])
+    (ask,) = asks(DRAWN, said_elsewhere=[wrote(3, "yes to the menu")])
     assert ask.state == t.ANSWERED
+
+
+def test_an_answer_elsewhere_to_what_this_session_does_not_speak_of_does_not():
+    plan = (1, "Deleting the old backups waits on you: reply `yes to the plan`.")
+    (ask,) = asks(plan, said_elsewhere=[wrote(3, "yes to the plan")])
+    assert ask.state != t.ANSWERED
+
+
+def test_one_reply_for_two_things_answers_the_last_asked():
+    menu = (1, "The menu change waits on you: reply `yes to the plan`.")
+    backups = (2, "Deleting the backups waits on you: reply `yes to the plan`.")
+    found = asks(menu, backups, said=[wrote(3, "yes to the plan")])
+    assert {a.text: a.state for a in found} == {
+        menu[1]: t.UNSURE,
+        backups[1]: t.ANSWERED,
+    }
+
+
+def test_one_command_does_not_make_two_replies_one_ask():
+    run = "\n```bash\ncd ~ && make pages\n```"
+    found = asks(
+        (1, "The menu page: reply `the menu works`." + run),
+        (2, "The shop page: reply `the shop works`." + run),
+        said=[wrote(3, "the shop works")],
+    )
+    assert sorted(a.state for a in found) == [t.ANSWERED, t.UNSURE]
 
 
 @pytest.mark.parametrize(
@@ -309,6 +338,8 @@ def test_quoting_the_reply_does_not_answer_it(text):
         "yes to the menu\n^ what is this",
         "Someone else wrote, yes to the menu, and I disagree",
         "yes to the menu, later",
+        "yes to the menu \U0001f44e",
+        "~~yes to the menu~~",
         # these may well be answers, and are left to the person
         "yes to the menu and go on the server keys",
         "The header is fine.\nYes to the menu!",
@@ -444,6 +475,9 @@ def test_an_issue_closing_does_not_answer_an_ask_that_gives_a_reply():
         "After {} lands, please check the page on your phone.",
         "Please try {} on your phone.",
         "The colour in {} needs your answer.",
+        "The next step for {} is yours.",
+        "Please tell them about {}.",
+        f"[Phone test of the menu]({ISSUE}) waits on you.",
     ],
 )
 def test_what_an_issue_closing_starts_is_not_settled_by_it(text):
@@ -500,7 +534,7 @@ def home(tmp_path):
         "aaaa1111",
         [
             user("Draw the menu.", at=at(0), session="aaaa1111", uuid="p1"),
-            assistant(MENU[1], at=at(1), session="aaaa1111", uuid="a1"),
+            assistant(DRAWN[1], at=at(1), session="aaaa1111", uuid="a1"),
         ],
     )
     write_transcript(

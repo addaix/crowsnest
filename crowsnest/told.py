@@ -98,12 +98,18 @@ _ASSENT = frozenset(
 _OF_THE_ISSUE = frozenset(
     "approval approve close decide decision issue merge pr pull request review".split()  # noqa: SIM905
 )
+_DECIDES = re.compile(
+    r"\b(?:yes|approv\w+|review|merge|close|decide|decision|go-ahead|ok)\b", re.IGNORECASE
+)
 #: What an ask waits for, or wants done, that the closing of an issue does not settle.
 _NOT_BY_CLOSING = re.compile(
     r"\b(?:once|after|when|until|if|before|as soon as|tr(?:y|ies)|run|open|use|look|test|"
     r"check|then|also)\b",
     re.IGNORECASE,
 )
+#: What a plain answer has not: a question, a quotation (an ellipsis by then), a sign.
+_UNPLAIN = re.compile(r"[^\w\s.,;:!'\u2019()#/&+*\"-]")
+_REFUSALS = frozenset({"no", "not", "stop", "never", "none"})
 #: What says that an answer did not do.
 _DID_NOT_DO = re.compile(
     r"\b(?:not|again|still|failed|refused|rejected|once more|lost|missed|expired)\b|n'?t\b",
@@ -231,8 +237,18 @@ class _Telling:
 
     @cached_property
     def words(self) -> frozenset[str]:
-        text = _LINK.sub(" ", self.asked.text) if self.refs else self.asked.text
-        return content_words(" ".join((text, *self.asked.replies)))
+        return content_words(" ".join((_less_refs(self.asked.text), *self.asked.replies)))
+
+    @cached_property
+    def around(self) -> frozenset[str]:
+        """The words of what asks, less what it gives to paste."""
+        return content_words(_CODE.sub(" ", _less_refs(self.asked.text)))
+
+    def is_grounded(self, reply: str) -> bool:
+        """Whether the message itself speaks of what a reply names. "Yes to the plan" from
+        a message that has no plan may be another's plan."""
+        said = " ".join(_CODE.sub(" ", part.text) for part in self.message.parts)
+        return bool((content_words(reply) - _ASSENT) & content_words(said))
 
     @cached_property
     def names(self) -> frozenset[str]:
@@ -245,7 +261,8 @@ class _Telling:
             bool(self.refs)
             and not (self.asked.replies or self.asked.commands or self.unplaced)
             and self.words <= _OF_THE_ISSUE
-            and not _NOT_BY_CLOSING.search(_LINK.sub(" ", self.asked.text))
+            and bool(_DECIDES.search(_less_refs(self.asked.text)))
+            and not _NOT_BY_CLOSING.search(_less_refs(self.asked.text))
         )
 
 
@@ -258,8 +275,26 @@ def _names_a_thing(reply: str) -> bool:
 
 
 _LINK = re.compile(
-    r"\[[^\[\]\n]*\]\([^()\s]*\)|https?://\S+|(?<![\w.-])[\w.-]{1,99}/[\w.-]{1,99}#\d+"
+    r"\[([^\[\]\n]*)\]\([^()\s]*\)|https?://\S+|(?<![\w.-])[\w.-]{1,99}/[\w.-]{1,99}#\d+"
 )
+_REFERENCE = re.compile(r"\W*(?:\w+ )?[\w./-]*#\d+\W*|https?://\S+")
+_CODE = re.compile(r"`[^`\n]*`")
+
+
+def _less_refs(text: str) -> str:
+    """A text without its addresses, and without the labels that only repeat one.
+
+    >>> _less_refs("[Try it](https://x.org/a/b/pull/7) and [a/b#7](https://x.org/7)")
+    'Try it and  '
+    """
+
+    def label(link: re.Match) -> str:
+        words = link.group(1)
+        return " " if words is None or _REFERENCE.fullmatch(words) else words
+
+    return _LINK.sub(label, text)
+
+
 _REF_READERS = (_links.from_markdown_links, _links.from_urls, _links.from_repo_refs)
 
 
@@ -288,10 +323,11 @@ def _adds_nothing(a: _Telling, b: _Telling) -> bool:
 
 def _same(a: _Telling, b: _Telling) -> bool:
     """Whether two tellings are of one ask. On doubt they are two."""
-    if a.replies & b.replies:
-        return True
+    if shared := a.replies & b.replies:
+        near = a.around & b.around or a.around <= b.around or b.around <= a.around
+        return bool(near) or all(t.is_grounded(r) for t in (a, b) for r in shared)
     if set(a.asked.commands) & set(b.asked.commands):
-        return True
+        return not (a.replies and b.replies)
     if a.pasted and b.pasted:
         return False
     if a.pasted or b.pasted:
@@ -418,7 +454,7 @@ def _given(text: str, known: AbstractSet[str]) -> frozenset[str]:
         return False
 
     own = _own_words(text)
-    if "?" in own or "\u2026" in own:
+    if _UNPLAIN.search(own):
         return frozenset()
     for sentence in re.split(r"(?<=[.!;]) |\n", own):
         if len(sentence) > _MAX_READ:
@@ -427,6 +463,8 @@ def _given(text: str, known: AbstractSet[str]) -> frozenset[str]:
             continue
         if not all(map(is_reply, re.split(r", | and ", sentence))):
             return frozenset()
+    if len(found) > 1 and any(r.split()[0] in _REFUSALS for r in found):
+        return frozenset()
     return frozenset(found)
 
 
@@ -489,6 +527,17 @@ def asks_of(
         k = bisect_right(typed_at, at)
         return typed_at[k] if k < len(typed_at) else ""
 
+    own = {t.id for t in said}
+    offers: defaultdict[str, list[_Thread]] = defaultdict(list)
+    for thread in threads:
+        for reply in thread.best.replies:
+            offers[reply].append(thread)
+
+    def latest(reply: str, at: str) -> _Thread | None:
+        """Of the asks that offer one reply, the one it answers: the last one made."""
+        asked = [h for h in offers[reply] if h.last < at]
+        return max(asked, key=lambda h: h.last, default=None)
+
     def answer(thread: _Thread) -> Typed | None:
         """What was typed after the ask was last made that gives one of its replies. One
         that would do for anything counts only as the next thing typed in the session, and
@@ -500,9 +549,14 @@ def asks_of(
         generic = {_norm(r) for r in best.asked.replies} - best.replies
         here = {t.id for t in said if t.at == after} if alone and generic else set()
         for t, replies in gave:
-            if t.at > thread.last and (
-                replies & best.replies or (t.id in here and replies & generic)
-            ):
+            if t.at <= thread.last:
+                continue
+            fits = {
+                r
+                for r in replies & best.replies
+                if latest(r, t.at) is thread and (t.id in own or best.is_grounded(r))
+            }
+            if fits or (t.id in here and replies & generic):
                 return t
         return None
 
