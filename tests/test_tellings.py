@@ -68,6 +68,8 @@ def test_no_words_no_parts(text):
         "Reply `yes to both` and I start.",
         "The release still waits on you.",
         "Two answers from you settle the rest.",
+        "Your yes is needed on the menu.",
+        "Your answer is still missing in the form.",
         "Shall I merge it now?",
         "It's ready to try on your phone.",
         "Nothing changes until your `go on with the parser`.",

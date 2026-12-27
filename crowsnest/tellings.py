@@ -128,7 +128,8 @@ _NOTHING = (
 _ALREADY = (
     (
         r"\byour (?:yes|answers?|choice|approval)\b[^.\n]{0,60}"
-        r"\b(?:is|are|was|were|has|have been)\b[^.\n]{0,20}"
+        r"\b(?:is|are|was|were|has|have been)\b"
+        r"(?![^.\n]{0,20}\b(?:needed|missing|wanted|due|open|required|all I need)\b)[^.\n]{0,20}"
         r"\b(?:recorded|built|carried|saved|in|on|written|out|set)\b"
     ),
     r"\bcarrying out\b",
