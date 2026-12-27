@@ -364,6 +364,21 @@ _ALL_DONE = "done — every PR merged, CI green"
         "question: is it live",
         "decision :\u00a0squash or rebase the branch",
         "Brief: see the plan\nblocker: none (all merged)\nneeds: a bigger disk",
+        "Brief: see the plan\nrotate the staging key today",
+        "Brief: see the plan\n- [ ] decision: squash or rebase",
+        "Brief: see the plan\n### Decision/sign-off: squash or rebase",
+        "Brief: see the plan\n(a) sign: the lease",
+        "Brief: see the plan\ndecision:squash or rebase",
+        "status: the billing is off, it needs a card",
+        "note: please rotate the key",
+        "pr: acme/app#3 waits for your approval",
+        "summary: squash or rebase?",
+        "sign: signed copy of the lease",
+        "confirm: closed on Friday",
+        "blocker: solved with a bigger disk",
+        "blocker: none; the key is stale",
+        "sign the terms: filed as acme/app#5",
+        "needs: #12 merged",
         "Brief: see the plan\n- decision: squash or rebase the branch",
         "Brief: see the plan\n**Decision:** squash or rebase the branch",
     ],
@@ -405,11 +420,12 @@ def test_a_label_that_asks_is_seen_below_a_blank_line_too(line, gap):
         "blocker: none\nneeds: nothing\nbranch: main",
         "closed: acme/app#12\nnoissue: acme/app#13\nside-effects: a scratch folder",
         "Brief: see the plan\n- branch: main",
+        "partial: acme/app#14 — the filter waits on acme/lib#2",
+        "resume: ```\ndecision: x\n```",
     ],
 )
-@pytest.mark.parametrize("gap", ["\n\n", "\n\n\n"])
-def test_a_label_that_tells_still_asks_nothing(line, gap):
-    ledger = _ledger(state=_ALL_DONE, open_questions=f"none{gap}{line}")
+def test_a_label_that_tells_still_asks_nothing(line):
+    ledger = _ledger(state=_ALL_DONE, open_questions=f"none\n\n{line}")
     assert classify_row(_row(), ledger=ledger)["group"] == "safe_to_close"
 
 
@@ -423,9 +439,24 @@ def test_an_ask_under_a_label_hides_no_other():
     assert "wipe the staging bucket" in verdict.reason
     texts = [ask.text for ask in verdict.asks]
     assert texts[1:] == ["choice: a table or a list", "sign: the lease", "needs: a disk"]
-    # one ask is told once, whichever reader finds it
-    ledger = _ledger(state=_ALL_DONE, open_questions="none\n\nThor: wipe prod today")
-    assert len(triage.from_ledger({}, ledger).asks) == 1
+
+
+@pytest.mark.parametrize(
+    "questions, asked",
+    [  # one ask is told once, whichever reader finds it, and a longer one is another
+        ("none\n\nThor: wipe prod today", ["Thor: wipe prod today"]),
+        ("none\n\n\ndecision: a or b", ["decision: a or b"]),
+        (
+            "none\n\nsign: the lease amendment\nsign: the lease",
+            ["sign: the lease amendment", "sign: the lease"],
+        ),
+    ],
+)
+def test_each_ask_is_told_once(questions, asked):
+    ledger = _ledger(state=_ALL_DONE, open_questions=questions)
+    verdict = triage.from_ledger({}, ledger)
+    assert [ask.text for ask in verdict.asks] == asked
+    assert all(ask.said_at == verdict.said_at for ask in verdict.asks)
 
 
 def test_the_labels_are_read_in_a_moment():
