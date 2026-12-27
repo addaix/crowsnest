@@ -451,3 +451,19 @@ def test_a_long_list_of_asks_is_told_in_a_few_and_read_a_page_at_a_time(site):
     site.locator("button", has_text="Show 20 more of 27").click()
     site.locator("button", has_text="Show 7 more of 7").click()
     expect(site.locator(".log-ask")).to_have_count(7 + 50)
+
+
+def test_a_link_to_a_session_is_a_link_in_bold_and_with_safaris_scheme(site):
+    url = "x-safari-https://claude.ai/code/session_y"
+    text = f"**[menu-bar]({url}) is done** and [the page]({url}) waits. See {url}."
+    site.docs = documents([(20, "", text)])
+    site.log()
+    message = site.locator(".log-row")
+    expect(message.locator(".log-say")).to_contain_text("menu-bar is done and the page")
+    message.locator("summary").click()
+    links = message.locator(".log-whole a")
+    expect(links).to_have_count(3)
+    assert links.first.inner_text() == "menu-bar"
+    # Playwright's phone here is no iPhone: the scheme is taken off where nothing knows it
+    assert {a.get_attribute("href") for a in links.all()} == {url[len("x-safari-") :]}
+    assert message.locator(".log-whole b a").count() == 1

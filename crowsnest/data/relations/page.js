@@ -1436,17 +1436,19 @@
       el('span', { class: 'row-say', text: rowAsk(n) || CLASS_WORDS.needs }),
       el('span', { class: 'row-meta' }, [el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null, onMachine(d.machine)])]), cls(n) === 'needs' ? 'ask' : 'session');
   }
-  var INLINE = /\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g;
+  var INLINE = /\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\(((?:x-safari-)?https?:\/\/[^\s)]+)\)|((?:x-safari-)?https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g;
+  var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); /* an iPad says it is a Mac */
+  function goesTo(url) { return IOS ? url : url.replace(/^x-safari-/i, ''); } /* "open this in Safari" is a scheme only a phone or an iPad knows */
   function inline(text, into) { /* bold, code, links: built as nodes, never as markup */
     var last = 0, m;
     INLINE.lastIndex = 0;
     while ((m = INLINE.exec(text))) {
       into.appendChild(linked(text.slice(last, m.index)));
-      if (m[1]) into.appendChild(el('b', { text: m[1] }));
+      if (m[1]) { into.appendChild(inline(m[1], el('b'))); INLINE.lastIndex = m.index + m[0].length; } /* a link in bold is a link */
       else if (m[2]) into.appendChild(el('code', { text: m[2] }));
       else {
         /* a link a session wrote: its words, and beside them where it really goes, so a label cannot pass for another address */
-        into.appendChild(el('a', { href: m[4] || m[5], target: '_blank', rel: 'noopener noreferrer', text: m[3] || m[5] }));
+        into.appendChild(el('a', { href: goesTo(m[4] || m[5]), target: '_blank', rel: 'noopener noreferrer', text: m[3] || m[5] }));
         if (m[3] && m[3].indexOf(host(m[4])) < 0) into.appendChild(el('span', { class: 'goes', text: ' (' + host(m[4]) + ')' }));
       }
       last = m.index + m[0].length;
@@ -1456,7 +1458,7 @@
   }
   function host(url) { try { return new URL(url).host; } catch (e) { return ''; } }
   function plain(text) { /* the same words on one line, for a row that shows only their start */
-    return String(text).replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/g, '$1').replace(/^\s*#+\s+/gm, '').replace(/\s+/g, ' ').trim();
+    return String(text).replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/\[([^\]\n]+)\]\((?:x-safari-)?https?:\/\/[^\s)]+\)/g, '$1').replace(/^\s*#+\s+/gm, '').replace(/\s+/g, ' ').trim();
   }
   function prose(text) { /* paragraphs, list items and headings, as the session wrote them */
     var box = el('div', { class: 'ans-full' }), fence = null;
