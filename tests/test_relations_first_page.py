@@ -245,3 +245,83 @@ def test_a_window_turned_wide_gets_the_wide_overview(opened, sessions, slower):
     page.set_viewport_size(wide)
     page.wait_for_timeout(900 if slower == 1 else 3500)
     assert page.evaluate(where) == expected
+
+
+NAMES = (
+    f"() => {CY}.nodes('[?dot]').filter(n => n.style('label'))"
+    ".map(n => [n.data('label'), Math.round(parseFloat(n.renderedStyle('font-size')))])"
+)
+
+
+def point_at(page, session):
+    page.mouse.move(
+        *page.evaluate(
+            f"id => {{ const p = {CY}.getElementById('session:' + id).renderedPosition(),"
+            " b = document.getElementById('cy').getBoundingClientRect(); return [b.x + p.x, b.y + p.y]; }",
+            session,
+        )
+    )
+
+
+def test_a_mark_of_the_overview_is_named_when_pointed_at(opened):
+    """The marks stand closer than names are long: all named at once, none can be read."""
+    page = opened("#lens=map", size=WIDE)
+    page.wait_for_timeout(700)
+    named = f"{CY}.nodes('.named').length === 1"
+    assert page.evaluate(NAMES) == []
+    point_at(page, "s1")
+    page.wait_for_function(named)
+    assert page.evaluate(NAMES) == [["session-1", 12]]
+    point_at(page, "s7")  # one name at a time
+    page.wait_for_function(f"{CY}.getElementById('session:s7').hasClass('named')")
+    assert page.evaluate(NAMES) == [["session-7", 12]]
+    at = page.locator("#cy").bounding_box()
+    page.mouse.move(at["x"] + 8, at["y"] + 8)  # the bare map
+    page.wait_for_function(f"{CY}.nodes('.named').length === 0")
+    point_at(page, "s1")
+    page.wait_for_function(named)
+    page.mouse.move(640, 20)  # straight out of the map, and straight back
+    page.wait_for_function(f"{CY}.nodes('.named').length === 0")
+    point_at(page, "s1")
+    page.wait_for_function(named)
+    page.locator("#zoom-in").click()
+    assert page.evaluate(NAMES) == []
+
+
+def test_the_mark_whose_details_are_open_keeps_its_name_at_any_zoom(opened):
+    page = opened("#lens=map", size=WIDE)
+    page.wait_for_timeout(700)
+    page.evaluate(f"() => {CY}.getElementById('session:s1').emit('tap')")
+    expect(page.locator("#sheet")).to_be_visible()
+    page.wait_for_timeout(400)
+    assert page.evaluate(NAMES) == [["session-1", 12]]
+    page.locator("#zoom-in").click()
+    page.wait_for_timeout(400)
+    assert page.evaluate(NAMES) == [["session-1", 12]]
+
+
+@pytest.mark.parametrize("zoom", [0.5, 1.8])
+def test_a_long_name_is_whole_at_the_edges_of_the_map(opened, zoom):
+    long = "a-session-with-a-rather-long-name"
+    rows = [{**r, "label": long} for r in _rows_in(6)]
+    page = opened("#lens=map", rows=rows, size=WIDE)
+    page.wait_for_timeout(700)
+    for edge in ("left", "right"):
+        page.evaluate(
+            f"""([edge, zoom]) => {{
+              const cy = {CY}, n = cy.getElementById('session:s1');
+              cy.zoom(zoom);
+              cy.pan({{ x: (edge === 'left' ? 30 : cy.width() - 30) - n.position('x') * zoom, y: 200 }});
+              n.select();
+            }}""",
+            [edge, zoom],
+        )
+        page.wait_for_timeout(200)  # a name is measured when it is drawn
+        spans = page.evaluate(
+            f"""() => {{
+              const cy = {CY}, b = cy.getElementById('session:s1').renderedBoundingBox({{ includeOverlays: false }});
+              return [b.x1, b.x2, cy.width()];
+            }}"""
+        )
+        assert spans[0] >= 0 and spans[1] <= spans[2], (edge, spans)
+        assert spans[1] - spans[0] > 180, (edge, spans)  # and it is not cut short

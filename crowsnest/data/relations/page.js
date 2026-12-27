@@ -621,7 +621,7 @@
       out.nodes.push({ id: b.id, type: 'box', label: b.name, name: b.bare, of: b.of, tight: 1, tw: w + 14 });
       b.members.forEach(function (n, i) {
         var c = cls(n);
-        addSession(n, x + (w - cols * cell) / 2 + (i % cols) * cell + cell / 2, y + Math.floor(i / cols) * cell + cell / 2, out, b.id, { dot: 1, size: c === 'needs' ? 17 : c === 'working' ? 15 : 11 });
+        addSession(n, x + (w - cols * cell) / 2 + (i % cols) * cell + cell / 2, y + Math.floor(i / cols) * cell + cell / 2, out, b.id, { dot: 1, px: 12, pw: 240, ph: 'center', size: c === 'needs' ? 17 : c === 'working' ? 15 : 11 });
       });
     }
     keys.forEach(function (p) {
@@ -759,7 +759,8 @@
       { selector: 'node[lv="top"]', style: { 'text-valign': 'top', 'text-margin-y': -4 } },
       { selector: 'node[lh="right"]', style: { 'text-valign': 'center', 'text-halign': 'right', 'text-margin-x': 5, 'text-margin-y': 0 } },
       { selector: 'node[lh="left"]', style: { 'text-valign': 'center', 'text-halign': 'left', 'text-margin-x': -5, 'text-margin-y': 0 } },
-      { selector: 'node[?dot]', style: { 'font-size': 7, 'min-zoomed-font-size': 12 * (window.devicePixelRatio || 1), 'text-max-width': 60, 'text-margin-y': 2 } },
+      { selector: 'node[?dot]', style: { 'label': '', 'text-margin-y': 2 } }, /* the marks stand closer than names are long */
+      { selector: 'node[?dot].named, node[?dot]:selected', style: { 'label': 'data(label)', 'font-size': 'data(px)', 'text-max-width': 'data(pw)', 'text-halign': 'data(ph)', 'text-background-color': surface, 'text-background-opacity': 1, 'text-background-padding': 2, 'z-compound-depth': 'top', 'z-index': 9 } },
       { selector: 'node[?tight]', style: { 'padding': 7, 'font-size': 11, 'text-max-width': 'data(tw)', 'compound-sizing-wrt-labels': 'exclude' } },
       { selector: 'node[?two]', style: { 'text-wrap': 'wrap', 'line-height': 1.15 } },
       { selector: 'node[?side]', style: { 'text-valign': 'center', 'text-halign': 'right', 'text-margin-x': 6, 'text-margin-y': 0, 'text-max-width': 150 } },
@@ -795,7 +796,7 @@
   function elements(built) {
     var list = built.nodes.map(function (n) {
       var data = { id: n.id, label: n.label, type: n.type, size: n.size || 26 };
-      ['cls', 'why', 'parent', 'side', 'of', 'lh', 'lv', 'w', 'two', 'dot', 'tight', 'tw', 'name'].forEach(function (k) { if (n[k]) data[k] = n[k]; });
+      ['cls', 'why', 'parent', 'side', 'of', 'lh', 'lv', 'w', 'two', 'dot', 'tight', 'tw', 'name', 'px', 'pw', 'ph'].forEach(function (k) { if (n[k]) data[k] = n[k]; });
       return n.type === 'box' ? { group: 'nodes', data: data } : { group: 'nodes', data: data, position: { x: n.x, y: n.y } };
     });
     var seen = new Set(built.nodes.map(function (n) { return n.id; })), dup = new Set();
@@ -817,6 +818,15 @@
     if (!cy) {
       cy = window.cytoscape({ container: $('cy'), style: style(), layout: { name: 'preset' }, minZoom: 0.15, maxZoom: 3, boxSelectionEnabled: false, autoungrabify: false });
       cy.on('viewport', function () { var at = cy.pan(), box = $('cy'); box.setAttribute('data-zoom', cy.zoom().toFixed(3)); box.setAttribute('data-pan', Math.round(at.x) + ',' + Math.round(at.y)); });
+      var fitName = function (n) { /* 12 px on the screen and at most 240 wide, however far one has zoomed; beside the mark where the map's edge would cut it */
+        var z = cy.zoom(), x = n.renderedPosition('x'), half = Math.min(240, 7.4 * n.data('label').length) / 2 + 6;
+        n.data({ px: 12 / z, pw: 240 / z, ph: x < half ? 'right' : x > cy.width() - half ? 'left' : 'center' });
+      };
+      cy.on('mouseover mousemove', 'node[?dot]', function (ev) { if (!ev.target.hasClass('named')) { fitName(ev.target); ev.target.addClass('named'); } });
+      cy.on('mouseout', 'node[?dot]', function (ev) { ev.target.removeClass('named'); });
+      $('cy').addEventListener('mouseleave', function () { cy.nodes('.named').removeClass('named'); });
+      cy.on('select drag', 'node[?dot]', function (ev) { fitName(ev.target); });
+      cy.on('viewport', function () { cy.nodes('node[?dot]:selected, node[?dot].named').forEach(fitName); });
       cy.on('tap', function (ev) {
         if (ev.target !== cy) { if (ev.target.isNode() && ev.target.data('type') !== 'box') select(ev.target.id()); else if (ev.target.isNode() && ev.target.data('of')) select(ev.target.data('of')); return; }
         var near = hit(ev.renderedPosition.x, ev.renderedPosition.y);
