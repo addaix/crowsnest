@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.510] - 2026-12-27
+
+- The relations page opens on the Inbox, and nothing stands above the map ([#886](https://github.com/addaix/crowsnest/pull/886))
+
 ## [0.0.509] - 2026-12-27
 
 - An ask's block is read once, however many statements stand in it ([#885](https://github.com/addaix/crowsnest/pull/885))
