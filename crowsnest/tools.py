@@ -29,7 +29,7 @@ from collections.abc import (
 )
 from dataclasses import replace
 from datetime import datetime, timezone
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Any
 
@@ -84,6 +84,7 @@ __all__ = [
     "sessions",
     "show",
     "tell",
+    "told",
     "triage",
     "turns",
     "undo",
@@ -1150,6 +1151,87 @@ def show(
             limit=None,
         )
     return row
+
+
+#: How far back :func:`told` reads, in hours, and how far back other sessions are read for
+#: an answer typed there.
+DFLT_TOLD_HOURS = 48.0
+
+
+def told(
+    session: str,
+    *,
+    home: str | Path | None = None,
+    all_homes: bool = False,
+    config: str | Path | None = None,
+    hours: float = DFLT_TOLD_HOURS,
+    elsewhere: bool = True,
+    lineage_path: str | Path | None = None,
+    cache_dir: str | Path | None = None,
+    ref_state: Callable[[str], Mapping | None] | None = None,
+    now: float | None = None,
+) -> dict:
+    """What one session told the person in the last ``hours``, newest first, and the asks
+    among it (:mod:`crowsnest.told`): ``{"session", "since", "log"}``.
+
+    ``elsewhere`` also looks for answers typed in other sessions (an answer to a lookout
+    settles a worker's ask), through the cache of :mod:`crowsnest.questions`. What issues
+    have become is read from the store (:func:`crowsnest.refstate.state_of`): nothing is
+    fetched. The text is as the session wrote it: a page sanitises it first.
+    """
+    from openloops.exchanges import exchanges, load_records
+
+    from crowsnest import questions as _questions
+    from crowsnest import refstate as _refstate
+    from crowsnest import told as _told
+
+    now = time.time() if now is None else now
+    since = datetime.fromtimestamp(now - float(hours) * 3600, timezone.utc)
+    s = resolve(session, home=home, all_homes=all_homes, config=config)
+    spawned = {
+        e.child_session_id
+        for e in _from_records(lineage_path=lineage_path)
+        if e.child_session_id
+    }
+    found = exchanges(load_records(Path(s.transcript)))
+    kept = {"briefed": s.session_id in spawned}
+    messages = [m for m in _told.told(found, **kept) if _is_since(m.at, since)]
+    others: list = []
+    if elsewhere and messages:
+        read = _questions.scan(
+            homes(path=config),
+            now=now,
+            keep_days=float(hours) / 24,
+            cache_dir=None if cache_dir is None else Path(cache_dir),
+        )
+        others = [
+            _told.Typed(str(turn["uuid"]), str(turn["asked_at"]), str(turn["prompt"]))
+            for doc in read
+            if doc["session"] != s.session_id
+            for turn in (*doc["exchanges"], *doc["turns"])
+            if turn.get("origin", "human") == "human"
+            and not (turn.get("first") and doc["session"] in spawned)
+        ]
+    if ref_state is None:
+        ref_state = partial(_refstate.state_of, store=_refstate.dflt_store())
+    asks = _told.asks_of(
+        messages,
+        said=_told.typed(found, **kept),
+        said_elsewhere=others,
+        ref_state=ref_state,
+    )
+    return {
+        "session": s.as_dict(),
+        "since": since.isoformat(timespec="seconds"),
+        "log": _told.session_log(messages, asks),
+    }
+
+
+def _is_since(stamp: str, since: datetime) -> bool:
+    try:
+        return datetime.fromisoformat(stamp.replace("Z", "+00:00")) >= since
+    except (ValueError, TypeError):  # no time, or one without its zone: shown
+        return True
 
 
 def _memory_of(session, *, config: str | Path | None = None) -> dict:

@@ -74,6 +74,17 @@ def _local(stamp: str) -> str:
         return stamp
 
 
+def _local_day(stamp: str) -> str:
+    """An ISO timestamp as local ``HH:MM`` today, with its day before that."""
+    try:
+        at = datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone()
+    except ValueError:
+        return stamp
+    if at.date() == datetime.now(timezone.utc).astimezone().date():
+        return f"{at:%H:%M}"
+    return f"{at:%Y-%m-%d %H:%M}"
+
+
 def _age_of(stamp: str) -> str:
     """How long ago an ISO timestamp was, or '?' when it cannot be read."""
     try:
@@ -976,6 +987,77 @@ def _handoff_page(found: dict) -> str:
         "Each session's ledger: `crowsnest ledger <name>`.",
     ]
     return "\n".join(lines) + "\n"
+
+
+#: How an ask's state reads. Never "nothing waits on you": the reading can miss one.
+_ASK_STATES = {
+    "open": "Waits on you since {since}",
+    "answered": "You answered at {settled}",
+    "settled": "Settled {settled}: what it names is closed",
+    "unsure": "May still wait on you, asked {last}",
+}
+
+
+def told(
+    session: str,
+    *,
+    home: str | None = None,
+    all_homes: bool = False,
+    hours: float = tools.DFLT_TOLD_HOURS,
+    only: str = "",
+    here: bool = False,
+    json: bool = False,
+):
+    """What one session told you, newest first, with the asks it still holds on top.
+
+    An ask said many times is listed once, with how often and since when. `--only` keeps
+    one kind of message: `asks`, `answers`, `recaps` or `write-backs`. `--here` does not
+    look for your answers in other sessions, which is quicker. `session` is named as for
+    `crowsnest show`.
+    """
+    kinds = {
+        "": lambda m: True,
+        "asks": lambda m: m["asks"],
+        "answers": lambda m: m["answers"],
+        "recaps": lambda m: m["recap"],
+        "write-backs": lambda m: m["writeback"],
+    }
+    if only not in kinds:
+        raise ValueError(f"--only is one of {', '.join(k for k in kinds if k)}")
+    if not float(hours) > 0:
+        raise ValueError("--hours is a number above 0")
+    result = tools.told(
+        session, home=home, all_homes=all_homes, hours=float(hours), elsewhere=not here
+    )
+    found = result["log"]
+    rows = [m for m in found["messages"] if kinds[only](m)]
+    if json:
+        return _json.dumps({**result, "log": {**found, "messages": rows}}, indent=2)
+    out = [f"# {result['session']['label']}, the last {float(hours):g} h"]
+    shown = [a for a in found["asks"] if not a["typed_after"] or a["state"] != "unsure"]
+    for ask in shown:
+        words = _ASK_STATES[ask["state"]].format(
+            since=_local_day(ask["since"]),
+            last=_local_day(ask["last"]),
+            settled=_local_day(ask["settled_at"]),
+        )
+        times = len(ask["said_in"])
+        again = f" (asked {times} times)" if times > 1 else ""
+        out.append(f"- {words}{again}: {_one_line(ask['text'], 200)}")
+        out.extend(f"    {way}" for way in (*ask["replies"], *ask["commands"]))
+    if older := len(found["asks"]) - len(shown):
+        out.append(f"- {older} older, unsure: you typed here after they were asked")
+    if not found["asks"]:
+        until = _local_day(found["read_to"]) if found["read_to"] else "now"
+        out.append(f"No open ask found, read up to {until}. This reading can miss one.")
+    for m in rows:
+        out.append(f"\n{_local_day(m['at'])}")
+        for part in m["parts"]:
+            about = f" [{part['about']}]" if part["about"] else ""
+            out.append(f"{part['part']}{about}: {part['text']}")
+    if not rows:
+        out.append(f"\nNo {only or 'messages'} in the last {float(hours):g} h.")
+    return "\n".join(out)
 
 
 def questions(
@@ -5155,6 +5237,7 @@ _commands = [
     groups,
     synopsis,
     handoff,
+    told,
     questions,
     item,
     log,

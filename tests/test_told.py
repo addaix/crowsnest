@@ -4,9 +4,16 @@ Invented sessions only."""
 
 from __future__ import annotations
 
-import pytest
+import json
+import os
+from datetime import datetime
 
+import pytest
+from fixtures import assistant, registry_record, user, write_registry, write_transcript
+
+from crowsnest import __main__ as cli
 from crowsnest import told as t
+from crowsnest import tools
 from crowsnest.tellings import ASKS, CLEAR, SILENT, parts
 
 ISSUE = "https://github.com/acme/app/issues/7"
@@ -218,3 +225,96 @@ def test_the_log_is_newest_first_and_says_which_filters_a_message_is_in():
 def test_a_session_that_told_nothing_has_an_empty_log():
     log = t.session_log([], [])
     assert (log["messages"], log["asks"], log["read_to"]) == ([], [], "")
+
+
+# -- the command -----------------------------------------------------------------------
+
+NOW = datetime.fromisoformat("2026-01-01T12:00:00+00:00").timestamp()
+
+
+@pytest.fixture
+def home(tmp_path):
+    """Two sessions of one home: a worker that asks, and a lookout the person talks to."""
+    base = tmp_path / "home"
+    alive = ((os.getpid(), "aaaa1111", "parser"), (os.getppid(), "bbbb2222", "lookout"))
+    for pid, sid, name in alive:
+        write_registry(base, registry_record(pid, sid, name=name, cwd="/w/app"))
+    write_transcript(
+        base,
+        "/w/app",
+        "aaaa1111",
+        [
+            user("Draw the menu.", at=at(0), session="aaaa1111", uuid="p1"),
+            assistant(MENU[1], at=at(1), session="aaaa1111", uuid="a1"),
+        ],
+    )
+    write_transcript(
+        base,
+        "/w/app",
+        "bbbb2222",
+        [
+            user("Yes to the menu.", at=at(5), session="bbbb2222", uuid="p2"),
+            assistant("Passed on.", at=at(6), session="bbbb2222", uuid="a2"),
+        ],
+    )
+    return base
+
+
+@pytest.fixture
+def config(tmp_path, home):
+    path = tmp_path / "config.toml"
+    path.write_text(f'[[homes]]\nname = "main"\npath = "{home.as_posix()}"\n')
+    return path
+
+
+def read(home, config, **kw):
+    return tools.told(
+        "parser", home=home, config=config, now=NOW, ref_state=lambda url: None, **kw
+    )["log"]
+
+
+def test_an_answer_typed_to_the_lookout_answers_the_worker(home, config, tmp_path):
+    (ask,) = read(home, config, cache_dir=tmp_path / "cache")["asks"]
+    assert (ask["state"], ask["settled_by"]) == (t.ANSWERED, "p2")
+
+
+def test_without_the_other_sessions_it_still_waits(home, config):
+    (ask,) = read(home, config, elsewhere=False)["asks"]
+    assert ask["state"] == t.OPEN
+
+
+def test_messages_before_the_window_are_left_out(home, config):
+    assert read(home, config, hours=1)["messages"] == []
+
+
+def shown(monkeypatch, capsys, home, *argv, asks=True):
+    texts = [MENU] if asks else [(1, "Merged. Nothing needs you.")]
+    messages = [message(m, text) for m, text in texts]
+    log = t.session_log(messages, t.asks_of(messages))
+    monkeypatch.setattr(
+        tools, "told", lambda *a, **k: {"session": {"label": "parser"}, "log": log}
+    )
+    cli.main(["told", "parser", *argv])
+    return capsys.readouterr().out
+
+
+def test_the_command_lists_the_ask_with_its_reply(monkeypatch, capsys, home):
+    out = shown(monkeypatch, capsys, home)
+    assert "Waits on you since 2026-01-01" in out
+    assert "\n    yes to the menu\n" in out
+
+
+def test_the_command_never_says_that_nothing_waits(monkeypatch, capsys, home):
+    out = shown(monkeypatch, capsys, home, asks=False)
+    assert "No open ask found, read up to" in out
+    assert "can miss one" in out
+
+
+def test_the_command_keeps_one_kind(monkeypatch, capsys, home):
+    out = shown(monkeypatch, capsys, home, "--only", "recaps", "--json")
+    assert json.loads(out)["log"]["messages"] == []
+
+
+def test_the_command_refuses_a_kind_it_does_not_know(home):
+    with pytest.raises(ValueError, match="--only is one of"):
+        cli.told("parser", only="everything")
