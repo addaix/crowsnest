@@ -1,6 +1,7 @@
 """A spawned session signs in as the account it is started for, whatever login token the
 shell or the tmux server that runs its command line holds."""
 
+import shlex
 import subprocess
 import sys
 from itertools import pairwise
@@ -35,7 +36,8 @@ def _server(held, calls=None):
             calls.append((argv, kw))
         if "show-environment" not in argv:
             return subprocess.CompletedProcess(argv, 0, "", "")
-        assert argv[-1] == "-g" and kw["timeout"]  # what every session gets, and no hang
+        # what every session gets, in any locale, and no hang
+        assert argv[-1] == "-g" and "-u" in argv and kw["timeout"]
         if isinstance(held, Exception):
             raise held
         if held is None:
@@ -57,7 +59,7 @@ def _tmux_line(monkeypatch, held, home):
     spawn_module._tmux_spawner(["claude"], cwd="/repo", name="demo", home=home)
     argv, kw = calls[-1]
     assert argv[:2] == ["tmux", "new-session"]
-    return argv[-1].split(), kw["env"]
+    return shlex.split(argv[-1]), kw["env"]
 
 
 def _unsets(words, name):
@@ -113,15 +115,25 @@ def test_no_token_is_ever_written_on_the_command_line(monkeypatch, tmp_path, hel
     assert not any("mine" in w or "theirs" in w or f"{TOKEN}=" in w for w in words)
 
 
-def test_the_spawners_own_token_goes_where_its_own_account_goes(monkeypatch, tmp_path):
-    """The server holds the very token this process has, under another home or none: it is
-    this process's account's, whatever the server's home says."""
+def test_a_token_that_both_hold_stays_for_either_account(monkeypatch, tmp_path):
+    """The server holds the very token this process has, under another home. Whose it is
+    cannot be told, so neither account loses what may be its only login."""
     monkeypatch.setenv(TOKEN, "mine")
     monkeypatch.setenv(HOME, str(tmp_path / "work"))
-    words, _ = _tmux_line(monkeypatch, {TOKEN: "mine"}, None)
-    assert not _unsets(words, TOKEN)
-    words, _ = _tmux_line(monkeypatch, {TOKEN: "mine"}, tmp_path / ".claude")
-    assert _unsets(words, TOKEN)
+    for home, unset in ((None, False), (tmp_path / ".claude", False), ("other", True)):
+        home = tmp_path / home if home == "other" else home
+        words, _ = _tmux_line(monkeypatch, {TOKEN: "mine"}, home)
+        assert _unsets(words, TOKEN) is unset
+
+
+def test_a_home_spelled_otherwise_keeps_the_spawners_token(monkeypatch, tmp_path):
+    (tmp_path / "work").mkdir()
+    monkeypatch.setenv(TOKEN, "mine")
+    monkeypatch.setenv(HOME, str(tmp_path / "work"))
+    other = tmp_path / "WORK"
+    if not other.exists():  # a disk that tells letter case apart
+        pytest.skip("needs a disk that takes both letter cases for one folder")
+    assert spawn_module.child_env(home=other)[TOKEN] == "mine"
 
 
 def test_one_home_in_two_spellings_is_one_account(monkeypatch, tmp_path):

@@ -1112,12 +1112,13 @@ def tokens_to_unset(
     must not take from the shell or tmux server that starts it, whose environment is
     ``held`` (``None``: not known).
 
-    A token that is this process's own stays when :func:`child_env` kept it. Any other
-    belongs to the account ``held`` selects, and stays for a session of that account,
-    which may have no other login. One that is not seen may still come from the shell's
-    own files: it is taken for the default account's, so it stays for that one, and for a
-    session that brings a token itself. The names are all there is to go by: a server
-    that holds one account's home and another's token is taken at its home.
+    A token belongs to the account ``held`` selects, and stays for a session of that
+    account, which may have no other login; one that is this process's own as well stays
+    where :func:`child_env` kept it too. One that is not seen (a server that does not
+    answer, a terminal's own files) is taken for the default account's, so it stays for
+    that one, and where :func:`child_env` kept a token; a session of another account then
+    signs in by its home alone, even if the token was its own. Only the homes tell whose
+    a token is: a server with one account's home and another's token is taken at its home.
 
     >>> token, b = {'CLAUDE_CODE_OAUTH_TOKEN': 't'}, {'CLAUDE_CONFIG_DIR': '/h/b'}
     >>> tokens_to_unset(b, token), tokens_to_unset(b, {**b, **token})
@@ -1130,8 +1131,8 @@ def tokens_to_unset(
         theirs = (held or {}).get(name)
         if not theirs:
             return name in env or _one_home(_account_of(env), _account_of({}))
-        if theirs == os.environ.get(name):
-            return name in env
+        if name in env and theirs == os.environ.get(name):
+            return True
         return _one_home(_account_of(env), _account_of(held))
 
     return tuple(name for name in TOKEN_VARS if not stays(name))
@@ -1147,8 +1148,8 @@ def _line_prefix(env: dict[str, str], held: Mapping[str, str] | None) -> list[st
 def tmux_environment(
     *, run: Callable[..., subprocess.CompletedProcess] | None = None
 ) -> dict[str, str] | None:
-    """What the running tmux server hands every session it opens; ``None`` when no server
-    runs. One that does not answer raises, as ``run`` (``subprocess.run``) does."""
+    """What the running tmux server hands every session it opens; ``None`` when tmux says
+    it cannot tell, as when no server runs. One that does not answer raises, as ``run`` (``subprocess.run``) does."""
     shown = (run or subprocess.run)(
         ["tmux", "-u", "show-environment", "-g"],  # -u: names as they are, in any locale
         capture_output=True,
@@ -1159,7 +1160,7 @@ def tmux_environment(
     )
     if shown.returncode != 0:
         return None
-    return dict(line.split("=", 1) for line in shown.stdout.splitlines() if "=" in line)
+    return dict(line.split("=", 1) for line in shown.stdout.split("\n") if "=" in line)
 
 
 def local_argv(argv: list[str], *, config: str | Path | None = None) -> list[str]:
