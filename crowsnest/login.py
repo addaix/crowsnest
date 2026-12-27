@@ -49,10 +49,13 @@ def session_env(
         ACCOUNT_VARS,
         SANDBOX_VAR,
         SESSION_VARS,
+        TOKEN_VARS,
+        _account_of,
         _iterm_spawner,
         _tmux_spawner,
         child_env,
         default_spawner,
+        tmux_environment,
     )
 
     controlled = {*SESSION_VARS, *ACCOUNT_VARS, *DROPPED_VARS, SANDBOX_VAR}
@@ -60,23 +63,16 @@ def session_env(
     spawner, _how = default_spawner()
     if spawner is _tmux_spawner:
         try:
-            shown = run(
-                ["tmux", "show-environment", "-g"],
-                capture_output=True,
-                text=True,
-                timeout=STATUS_TIMEOUT_S,
-                check=False,
-            )
+            held = tmux_environment(run=run)
         except (OSError, subprocess.SubprocessError):
             return env, False
-        if shown.returncode == 0:  # else no server runs: the spawn starts one with env
-            held = dict(
-                line.split("=", 1) for line in shown.stdout.splitlines() if "=" in line
-            )
-            # The session gets the server's whole environment (a token, a cloud
-            # provider's switch, a proxy), less what `env_prefix` sets or unsets.
+        if held is not None:  # else no server runs: the spawn starts one with env
+            # The session gets the server's whole environment (a cloud provider's switch,
+            # a proxy, its own account's token), less what `_line_prefix` sets or unsets.
+            other = _account_of(held) != _account_of(env)
+            unset = {*controlled, *(TOKEN_VARS if other else ())}
             env = {
-                **{k: v for k, v in held.items() if k not in controlled},
+                **{k: v for k, v in held.items() if k not in unset},
                 **{k: v for k, v in env.items() if k in controlled},
             }
     return env, spawner is not _iterm_spawner

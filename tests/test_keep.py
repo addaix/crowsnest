@@ -496,6 +496,7 @@ def test_the_token_is_the_tmux_servers_not_this_process(monkeypatch):
     assert env["CLAUDE_CONFIG_DIR"] == "/h/kept" and "CLAUDECODE" not in env
     name = "CLAUDE_CODE_OAUTH_TOKEN"
     monkeypatch.delenv(name, raising=False)
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR")  # the server's own account from here on
     env, known = session_env(run=server(f"PATH=/bin\n{name}=t=1\n-GONE\n"))
     assert known and env[name] == "t=1"
     monkeypatch.setenv(name, "mine")

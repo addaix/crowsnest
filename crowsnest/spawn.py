@@ -111,9 +111,14 @@ ACCOUNT_VARS = (HOME_ENV_VAR, "CLAUDE_PROFILE")
 #: falls back to the home's interactive login, which expires and cannot be renewed
 #: headlessly (thorwhalen/tw_platform#563: every overview and Talk failed that way while the
 #: token sat in the service's environment). It travels with the spawner's own account, so
-#: :func:`child_env` keeps it, but drops it when ``home`` names a *different* account.
+#: :func:`child_env` keeps it, but drops it when ``home`` names a *different* account. A
+#: command line is run by a shell with an environment of its own, which may hold the token
+#: of the account *it* belongs to: :func:`_line_prefix` unsets one that is not the child's.
 TOKEN_VARS = ("CLAUDE_CODE_OAUTH_TOKEN",)
 _PROFILE_VAR = "CLAUDE_PROFILE"
+
+#: How long the tmux server may take to say what it hands its sessions.
+TMUX_TIMEOUT_S = 10.0
 
 #: The ``CLAUDE*`` variables that identify *one running session* -- who it is, what
 #: started it, how to talk to it -- named so that :func:`env_prefix` can unset them
@@ -1008,7 +1013,7 @@ def child_env(
     if home is None:
         return env
     target = _resolved(home)
-    if target != _resolved(environ.get(HOME_ENV_VAR) or DFLT_HOME):
+    if target != _account_of(environ):
         env.pop(_PROFILE_VAR, None)
         for k in TOKEN_VARS:  # a token is one account's: not the other home's
             env.pop(k, None)
@@ -1022,6 +1027,11 @@ def child_env(
 def _resolved(home: str | Path) -> Path:
     """One spelling per home, so a relative path or a symlink still names the same account."""
     return Path(home).expanduser().resolve()
+
+
+def _account_of(environ: Mapping[str, str]) -> Path:
+    """The home of the account an environment selects."""
+    return _resolved(environ.get(HOME_ENV_VAR) or DFLT_HOME)
 
 
 def env_prefix(
@@ -1081,6 +1091,42 @@ def env_prefix(
     return tokens + assignments
 
 
+def _line_prefix(env: dict[str, str], *, held: Mapping[str, str]) -> list[str]:
+    """:func:`env_prefix` for a shell that starts with the environment ``held``.
+
+    A login token there (:data:`TOKEN_VARS`) belongs to the account of ``held``. It is left
+    alone for a session of that account, which may have no other login, and unset for one of
+    another account, which then signs in as its own home says.
+
+    >>> ours, theirs = {'CLAUDE_CONFIG_DIR': '/h/a'}, {'CLAUDE_CONFIG_DIR': '/h/b'}
+    >>> 'CLAUDE_CODE_OAUTH_TOKEN' in _line_prefix(ours, held=theirs)
+    True
+    >>> 'CLAUDE_CODE_OAUTH_TOKEN' in _line_prefix(ours, held=ours)
+    False
+    """
+    if _account_of(held) == _account_of(env):
+        return env_prefix(env)
+    env = {k: v for k, v in env.items() if k not in TOKEN_VARS}  # never written on a line
+    return env_prefix(env, drop=(*DROPPED_VARS, *TOKEN_VARS))
+
+
+def tmux_environment(
+    *, run: Callable[..., subprocess.CompletedProcess] | None = None
+) -> dict[str, str] | None:
+    """What the running tmux server hands every session it opens; ``None`` when no server
+    runs. One that does not answer raises, as ``run`` (``subprocess.run``) does."""
+    shown = (run or subprocess.run)(
+        ["tmux", "show-environment", "-g"],
+        capture_output=True,
+        text=True,
+        timeout=TMUX_TIMEOUT_S,
+        check=False,
+    )
+    if shown.returncode != 0:
+        return None
+    return dict(line.split("=", 1) for line in shown.stdout.splitlines() if "=" in line)
+
+
 def local_argv(argv: list[str], *, config: str | Path | None = None) -> list[str]:
     """``argv`` with the bare ``claude`` replaced by the one *this machine* should run
     (:func:`crowsnest.account.claude_bin`): what a person configured, else this session's
@@ -1127,7 +1173,12 @@ def _tmux_spawner(
     # the account goes into the command line; ``env=`` still matters when this call is
     # what starts the server.
     env = child_env(home=home)
-    command = shlex.join(env_prefix(env) + [*before, *local_argv(argv, config=config)])
+    try:
+        held = tmux_environment()
+    except (OSError, subprocess.SubprocessError):
+        held = None
+    prefix = _line_prefix(env, held=os.environ if held is None else held)
+    command = shlex.join(prefix + [*before, *local_argv(argv, config=config)])
     result = subprocess.run(
         ["tmux", "new-session", "-d", "-s", name, "-c", cwd, command],
         capture_output=True,
@@ -1153,9 +1204,9 @@ def _iterm_spawner(
     config: str | Path | None = None,
     before: Sequence[str] = (),
 ) -> None:
-    command = shlex.join(
-        env_prefix(child_env(home=home)) + [*before, *local_argv(argv, config=config)]
-    )
+    # The tab's shell cannot be asked what it holds: this process's account stands for it.
+    prefix = _line_prefix(child_env(home=home), held=os.environ)
+    command = shlex.join(prefix + [*before, *local_argv(argv, config=config)])
     line = _applescript_string(f"cd {shlex.quote(cwd)} && {command}")
     script = (
         'tell application "iTerm2"\n'
