@@ -147,7 +147,9 @@ def refresh(tmp_path):
 
     refresh.head = lambda: json.loads((tmp_path / f"docs/log-{SID}.json").read_text())
     refresh.names = lambda: {
-        p.name.split(".")[0] for p in (tmp_path / "docs").glob("log-*")
+        p.name.split(".")[0]
+        for p in (tmp_path / "docs").glob("log-*")
+        if p.name != logs.CHECKED
     }
     refresh.paths = paths
     refresh.docs, refresh.read = tmp_path / "docs", tmp_path / "read"
@@ -158,7 +160,7 @@ def test_a_session_nothing_changed_for_is_not_worked_out_again(refresh):
     assert refresh()["made"] == 2
     again = refresh()
     assert (again["made"], again["unchanged"]) == (0, 2)
-    assert again["documents"] == 4  # held, not only those written now
+    assert again["documents"] == 5  # held, not only those written now
     assert refresh.head()["asks"][0]["state"] == told.OPEN
 
 
@@ -241,7 +243,11 @@ def test_logs_are_sent_only_when_the_config_names_a_place(tmp_path, only_here):
         root=tmp_path / "docs",
     )
     assert (sent["to"], sent["failed"]) == (str(out), [])
-    assert {p.name for p in out.iterdir()} == {f"log-{SID}.json", "notes.json"}
+    assert {p.name for p in out.iterdir()} == {
+        f"log-{SID}.json",
+        logs.CHECKED,
+        "notes.json",
+    }
 
 
 def test_logs_that_cannot_be_sent_are_a_result(tmp_path, only_here):
@@ -267,6 +273,20 @@ def test_what_was_typed_is_read_from_before_the_first_day_shown(
         str(tmp_path / "out"), rows=[], config=only_here, root=tmp_path / "docs"
     )
     assert asked == [(logs.DFLT_DAYS + 1) * 24]
+
+
+def test_a_run_says_when_it_looked_and_which_logs_are_behind(refresh):
+    from datetime import datetime
+
+    def checked():
+        return json.loads((refresh.docs / logs.CHECKED).read_text())
+
+    ticks = iter(range(0, 1000, 10))
+    refresh(seconds=5, clock=lambda: next(ticks))
+    first = checked()
+    assert datetime.fromisoformat(first["at"]).tzinfo and len(first["behind"]) >= 1
+    refresh()
+    assert checked()["behind"] == []
 
 
 def strings(value):

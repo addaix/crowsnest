@@ -109,6 +109,10 @@ def site(browser):
     context.close()
 
 
+def says(page):
+    return page.locator(".log-says").first
+
+
 def chip(page, words):
     return page.locator(".log-chip", has_text=words)
 
@@ -129,7 +133,8 @@ def test_no_document_is_read_before_a_log_is_opened(site):
     assert site.asked == []
     site.log()
     expect(site.locator(".log-row").first).to_be_visible()
-    assert len(site.asked) == 2  # the head and the newest day, not every day
+    newest = site.docs["log-s1.json"]["days"][0]["document"]
+    assert sorted(site.asked) == sorted(["log-checked.json", "log-s1.json", newest])
 
 
 def test_an_ask_said_three_times_is_one_card_with_its_reply(site):
@@ -144,16 +149,16 @@ def test_an_ask_said_three_times_is_one_card_with_its_reply(site):
 def test_a_filter_is_one_step_of_back_and_a_link_reopens_it(site):
     site.log()
     chip(site, "Answers").click()
-    expect(site.locator(".log-says")).to_contain_text("Only answers")
+    expect(says(site)).to_contain_text("Only answers: 1 of 2 answers shown")
     expect(site.locator(".log-row")).to_have_count(1)
     chip(site, "Write-backs").click()
-    expect(site.locator(".log-says")).to_contain_text("answers or write-backs")
+    expect(says(site)).to_contain_text("answers or write-backs")
     expect(site.locator(".log-row")).to_have_count(2)
     link = site.url
     site.go_back()
-    expect(site.locator(".log-says")).to_contain_text("Only answers:")
+    expect(says(site)).to_contain_text("Only answers:")
     site.go_back()
-    expect(site.locator(".log-says")).not_to_contain_text("Only")
+    expect(says(site)).not_to_contain_text("Only")
     site.goto("about:blank")
     site.goto(link)
     expect(chip(site, "Write-backs")).to_have_attribute("aria-pressed", "true")
@@ -177,7 +182,7 @@ def test_the_order_is_not_a_step_of_back(site):
 def test_what_a_session_wrote_is_text_and_never_markup(site):
     site.log()
     site.locator(".log-row", has_text="stay as they are").locator("summary").click()
-    expect(site.locator(".log-whole")).to_contain_text('<b id="bad">')
+    expect(site.locator(".log-row .log-whole")).to_contain_text('<b id="bad">')
     assert site.locator("#bad").count() == 0
     assert site.locator('#log a[href^="javascript" i]').count() == 0
 
@@ -233,7 +238,9 @@ def test_a_day_that_fails_keeps_what_was_loaded(site):
 
 def test_a_session_without_a_log_says_so(site):
     site.goto(f"{SITE}/#lens=log&log=session:s2")
-    expect(site.locator(".log-failed")).to_contain_text("no log yet")
+    expect(says(site)).to_contain_text("No log for this session yet")
+    expect(site.locator("#log a.btn")).to_have_text("Open session")
+    expect(site.locator(".log-failed")).to_have_count(0)
 
 
 def test_a_page_made_without_logs_offers_none(browser):
@@ -258,3 +265,131 @@ def test_a_thumb_can_hit_everything_and_the_first_ask_is_near_the_top(site):
     assert site.evaluate("document.documentElement.scrollWidth") == PHONE["width"]
     top = site.locator(".log-ask").first.bounding_box()["y"]
     assert top <= PHONE["height"] * 0.3
+
+
+def edited(docs, **head):
+    return {**docs, "log-s1.json": {**docs["log-s1.json"], **head}}
+
+
+def asks(docs, **change):
+    return [{**a, **change} for a in docs["log-s1.json"]["asks"]]
+
+
+def test_older_asks_are_said_when_none_is_listed_and_no_zero_is_shown(site):
+    site.docs = edited(site.docs, asks=[], older=12)
+    site.log()
+    expect(site.locator(".log-older")).to_contain_text("12 older asks may still wait")
+    expect(chip(site, "Waits on you")).to_have_text("Waits on you")
+    expect(site.locator("#log")).not_to_contain_text("No open ask found")
+
+
+def test_the_first_words_say_what_waits(site):
+    site.log()
+    expect(says(site)).to_contain_text("1 thing waits on you. 7 messages since")
+
+
+def test_a_message_with_an_open_ask_says_so_where_it_stands(site):
+    site.log()
+    row_ = site.locator(".log-row.waits").first
+    expect(row_).to_contain_text("Still waits on you")
+    site.goto("about:blank")
+    site.docs = edited(
+        site.docs, asks=asks(site.docs, state="answered", settled_at=at(100))
+    )
+    site.log()
+    expect(
+        site.locator(".log-row", has_text="You answered at 10:20").first
+    ).to_be_visible()
+    expect(site.locator(".log-row.waits")).to_have_count(0)
+
+
+def test_what_is_still_open_comes_before_what_was_answered(site):
+    (ask,) = site.docs["log-s1.json"]["asks"]
+    other = {**ask, "id": "x", "state": "answered", "settled_at": at(100)}
+    site.docs = edited(site.docs, asks=[ask, other])
+    for doc in site.docs.values():
+        for m in doc.get("messages") or ():
+            if m["asks"]:
+                m["asks"] = [*m["asks"], "x"]
+    site.log()
+    row_ = site.locator(".log-row.waits").first
+    expect(row_.locator("b")).to_have_text("Part of it still waits on you")
+    expect(row_.locator(".log-note")).to_have_text("Another part: you answered at 10:20.")
+
+
+def test_an_ask_says_what_to_do_with_its_words_and_shows_its_message(site):
+    site.log()
+    card = site.locator(".log-ask")
+    expect(card.locator(".log-copy")).to_contain_text("Reply with")
+    expect(card.locator("a.btn", has_text="Open session")).to_be_visible()
+    card.locator("summary").click()
+    expect(card.locator(".log-whole")).to_contain_text("a test holds it now")
+
+
+def test_a_day_that_is_not_there_is_named_and_can_be_asked_for_again(site):
+    older = site.docs["log-s1.json"]["days"][-1]["document"]
+    good = site.docs.pop(older)
+    site.log()
+    site.locator("button", has_text="earlier message").click()
+    expect(site.locator(".log-lost")).to_contain_text("2 messages")
+    site.docs[older] = good
+    site.locator(".log-lost button").click()
+    expect(site.locator(".log-lost")).to_have_count(0)
+    expect(site.locator(".log-row", has_text="The menu is drawn")).to_be_visible()
+
+
+def test_oldest_first_starts_at_the_oldest(site):
+    site.log("&oldest=1")
+    expect(site.locator(".log-row").first).to_contain_text("The menu is drawn")
+    site.locator("button", has_text="later message").click()
+    expect(site.locator(".log-row", has_text="stay as they are")).to_be_visible()
+
+
+def without_answers(docs, day):
+    day["kinds"]["answers"] = 0
+    for m in docs[day["document"]]["messages"]:
+        m["answers"] = False
+
+
+def test_a_filter_goes_on_to_the_day_that_has_some_and_then_offers_no_more(site):
+    newest, oldest = site.docs["log-s1.json"]["days"]
+    without_answers(site.docs, newest)
+    site.log("&kinds=answers")
+    expect(says(site)).to_contain_text("1 of 1 answer shown")
+    expect(site.locator(".log-row")).to_have_count(1)
+    expect(site.locator(".log-foot button")).to_have_count(0)
+    without_answers(site.docs, oldest)
+    site.goto("about:blank")
+    site.log("&kinds=answers")
+    expect(site.locator(".log-part")).to_contain_text("None found since")
+
+
+def test_folds_stay_open_when_more_is_loaded(site):
+    site.log()
+    site.locator(".log-quiet > summary").click()
+    site.locator(".log-quiet .log-row").first.locator("summary").click()
+    site.locator("button", has_text="earlier message").click()
+    expect(site.locator(".log-row", has_text="The menu is drawn")).to_be_visible()
+    expect(site.locator(".log-quiet .log-row .log-whole")).to_be_visible()
+
+
+def test_a_log_that_is_no_longer_kept_up_says_so(site):
+    now = datetime.now(timezone.utc)
+    checks = (
+        ({"at": now.isoformat(), "behind": []}, "Checked "),
+        ({"at": now.isoformat(), "behind": ["log-s1"]}, "This log is behind"),
+        ({"at": (now - timedelta(hours=5)).isoformat()}, "5 hours ago"),
+    )
+    for doc, words in checks:
+        site.goto("about:blank")
+        site.docs["log-checked.json"] = {"v": 1, **doc}
+        site.log()
+        expect(site.locator(".log-says").nth(1)).to_contain_text(words)
+
+
+def test_an_opened_message_begins_with_the_words_that_were_tapped(site):
+    site.log()
+    message = site.locator(".log-row", has_text="An index fixes it.")
+    message.locator("summary").click()
+    text = message.locator(".log-whole").inner_text()
+    assert text.index("An index fixes it") < text.index("It opens every file")

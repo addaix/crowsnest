@@ -2344,7 +2344,7 @@
     if (!LOG) LOG = cnLog({ el: el, prose: prose, plain: plain, copy: copyText, draw: drawn }, { into: $('log'), href: CFG.logs.href,
       go: function (p, push) { S.kinds = p.only.join(','); S.oldest = p.oldest ? '1' : ''; writeHash(push); render(); },
       back: function () { if (depth() > 0) history.back(); else { S.lens = OPENS_ON; S.log = S.kinds = S.oldest = ''; writeHash(); render(); } } });
-    LOG.show({ id: S.log, name: logName(S.log), label: label(S.log), only: S.kinds ? S.kinds.split(',') : [], oldest: !!S.oldest });
+    LOG.show({ id: S.log, name: logName(S.log), label: label(S.log), url: ((N.get(S.log) || {}).data || {}).url || '', only: S.kinds ? S.kinds.split(',') : [], oldest: !!S.oldest });
   }
   function render() {
     document.body.setAttribute('data-lens', S.lens);

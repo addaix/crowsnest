@@ -10,11 +10,13 @@
    session: it is set as text, through the page's own helpers (`kit`), never as markup.
 
    What it never says: that nothing waits on the person. The reading can miss an ask, so an
-   empty list says what was read, and up to when. */
+   empty list says what was read and up to when, no filter shows a zero for it, and an older
+   ask that may still wait is always named. */
 var cnLog = function (kit, opts) {
   'use strict';
   var el = kit.el, READS = 1; /* the version of the documents this can read */
   var WAIT_MS = 15000;
+  var CHECKED = 'log-checked.json', LATE_MS = 3600000; /* when the logs were last looked at; older than this is said */
   var FIRST_UNSURE = 3; /* of the asks that may still wait: the rest is one tap away */
   var SHORT = 240; /* a message this short, that is nothing else, folds with its neighbours */
   var ICONS = {
@@ -28,10 +30,12 @@ var cnLog = function (kit, opts) {
     order: ['m21 16-4 4-4-4', 'M17 20V4', 'm3 8 4-4 4 4', 'M7 4v16'], x: ['M18 6 6 18', 'M6 6l12 12']
   };
   var FILTERS = [ /* id, the chip, the words of the sentence */
-    ['asks', 'Waits on me', 'what waits on you'], ['answers', 'Answers', 'answers'],
+    ['asks', 'Waits on you', 'what waits on you'], ['answers', 'Answers', 'answers'],
     ['recap', 'Recaps', 'recaps'], ['writeback', 'Write-backs', 'write-backs']
   ];
-  var place = null, head = null, days = [], failed = '', busy = false, run = 0;
+  var ONE = { answers: 'answer', recap: 'recap', writeback: 'write-back' };
+  /* `got` holds each day's document once it came (null: not found); `opened` counts the days shown. */
+  var place = null, head = null, checked = null, got = {}, opened = 0, failed = '', busy = false, run = 0;
 
   function icon(name) { return kit.draw(ICONS[name]); }
   function time(iso) { var d = new Date(iso); return isNaN(d) ? '' : two(d.getHours()) + ':' + two(d.getMinutes()); }
@@ -67,49 +71,60 @@ var cnLog = function (kit, opts) {
       throw e;
     }).finally(function () { clearTimeout(timer); });
   }
+  var NONE = 'No log for this session yet. Open the session to read it';
   function open() {
     var mine = ++run;
-    head = null; days = []; failed = ''; busy = true;
+    head = null; checked = null; got = {}; opened = 0; failed = ''; busy = true;
     draw();
+    get(CHECKED).then(function (doc) { if (mine === run && doc) { checked = doc; if (head) draw(); } }, function () { /* then it is not said */ });
     get(place.name + '.json').then(function (doc) {
       if (mine !== run) return;
       busy = false;
       if (doc && doc.v !== READS) failed = 'This page is older than the log. Reload it';
       else if (doc) head = doc;
-      else failed = 'This session has no log yet. Logs hold the last days of the sessions that are open';
+      else failed = NONE;
       draw();
       if (head) enough();
     }, function (e) { if (mine === run) { busy = false; failed = 'Could not load the log: ' + e.message; draw(); } });
   }
-  function unread() { return head.days.slice(days.length); }
-  function matching(day) { /* how many messages of a day the filters keep, as the head counts them */
-    var kinds = place.only.filter(function (k) { return k !== 'asks'; });
-    if (!kinds.length) return place.only.length ? 0 : day.messages;
-    return kinds.some(function (k) { return (day.kinds || {})[k]; }) ? 1 : 0;
+  function order() { return place.oldest ? head.days.slice().reverse() : head.days; }
+  function unread() { return order().slice(opened); }
+  function dayAt(day) { return day.day + 'T12:00:00Z'; }
+  function kinds() { return place.only.filter(function (k) { return k !== 'asks'; }); }
+  function matching(day) { /* whether a day has a message the filters keep, as the head counts them */
+    if (!kinds().length) return !place.only.length;
+    return kinds().some(function (k) { return (day.kinds || {})[k]; });
   }
-  function enough() { /* the newest day, and with a filter on, the days down to one that has something */
-    var left = unread();
-    if (busy || failed || !left.length) return;
-    if (!days.length || (!shown().length && left.some(matching))) more();
+  function dayOf(day) { /* a day's document, asked for once */
+    if (Object.prototype.hasOwnProperty.call(got, day.document)) return Promise.resolve(got[day.document]);
+    var held = got;
+    return get(day.document).then(function (doc) { held[day.document] = doc; return doc; });
   }
-  function more() {
-    var day = unread()[0], mine = run;
+  function enough() { if (!busy && !failed && !opened && head.days.length) more(); }
+  function more() { /* the next day; with a filter on, the days down to the next that has something */
+    var day = unread()[0], mine = run, found = matching(day || {});
     if (!day || busy) return;
     busy = true; failed = ''; tell();
-    get(day.document).then(function (doc) {
+    dayOf(day).then(function () {
       if (mine !== run) return;
-      busy = false;
-      days.push(doc || { day: day.day, messages: [], gone: true });
-      draw(); enough();
-    }, function (e) { if (mine === run) { busy = false; failed = 'Could not load ' + day.day + ': ' + e.message; draw(); } });
+      busy = false; opened++;
+      if (!found && unread().some(matching)) return more();
+      draw();
+    }, function (e) { if (mine === run) { busy = false; failed = 'Could not load ' + inText(dayWord(dayAt(day))) + ': ' + e.message; draw(); } });
+  }
+  function again(day) { /* a day that was not found */
+    delete got[day.document];
+    dayOf(day).then(draw, function (e) { got[day.document] = null; failed = 'Could not load ' + inText(dayWord(dayAt(day))) + ': ' + e.message; draw(); });
   }
 
   /* ---------- what is shown ---------- */
-  function loaded() { return days.reduce(function (all, d) { return all.concat(d.messages); }, []); }
-  function shown() {
-    var kinds = place.only.filter(function (k) { return k !== 'asks'; });
-    var all = loaded().filter(function (m) { return !place.only.length || kinds.some(function (k) { return m[k]; }); });
-    return place.oldest ? all.reverse() : all;
+  function shown() { /* the messages of the days opened, in order; a day not found stands as itself */
+    return order().slice(0, opened).reduce(function (all, day) {
+      var doc = got[day.document];
+      if (!doc) return matching(day) ? all.concat([{ gone: day, at: dayAt(day) }]) : all;
+      var some = doc.messages.filter(function (m) { return !place.only.length || kinds().some(function (k) { return m[k]; }); });
+      return all.concat(place.oldest ? some.slice().reverse() : some);
+    }, []);
   }
   function waiting() { return head.asks.filter(function (a) { return a.state === 'open' || a.state === 'unsure'; }); }
   function count(id) {
@@ -118,8 +133,16 @@ var cnLog = function (kit, opts) {
   }
 
   /* ---------- the parts ---------- */
-  function copyRow(text) {
-    var b = el('button', { type: 'button', class: 'log-copy', 'aria-label': 'Copy: ' + text }, [el('code', { text: text }), el('span', { class: 'log-copied', 'aria-live': 'polite' }), icon('copy')]);
+  function inText(day) { return day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day; }
+  function sessionUrl() { var s = (head && head.session) || {}; return web(s.session_url) ? s.session_url : web(place.url) ? place.url : ''; }
+  function openSession() { var url = sessionUrl(); return url ? el('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener noreferrer' }, ['Open session', icon('out')]) : null; }
+  function fold(key, cls, says, fill) { /* what is in it is drawn when it is opened, and it stays open when the page is drawn again */
+    var box = el('details', { class: cls, 'data-fold': key }, [el('summary', {}, [icon('more')].concat(says))]);
+    box.addEventListener('toggle', function () { if (box.open && box.childNodes.length === 1) fill(box); });
+    return box;
+  }
+  function copyRow(text, says) {
+    var b = el('button', { type: 'button', class: 'log-copy', 'aria-label': says + ', copy: ' + text }, [el('span', { class: 'log-to' }, [el('span', { text: says }), el('code', { text: text })]), el('span', { class: 'log-copied', 'aria-live': 'polite' }), icon('copy')]);
     b.addEventListener('click', function () {
       kit.copy(text).then(function (ok) {
         b.querySelector('.log-copied').textContent = ok ? 'Copied' : 'Select it to copy';
@@ -129,39 +152,42 @@ var cnLog = function (kit, opts) {
     return b;
   }
   function refName(url) { var m = /github\.com\/([^/]+\/[^/]+)\/(?:issues|pull)\/(\d+)/.exec(url); return m ? m[1] + '#' + m[2] : url.replace(/^https?:\/\//, '').slice(0, 40); }
+  function itsMessage(a, box) { /* the message that asked last, whole, read where the ask is */
+    var day = head.days.filter(function (d) { return d.day === String(a.last).slice(0, 10); })[0];
+    var line = el('p', { class: 'log-none', text: day ? 'Loading…' : 'It is older than this log. Open the session to read it.' });
+    box.appendChild(line);
+    if (day) dayOf(day).then(function (doc) {
+      var m = doc && doc.messages.filter(function (m) { return a.said_in.indexOf(m.id) >= 0; })[0];
+      if (m) line.replaceWith(whole(m)); else line.textContent = 'It could not be found. Open the session to read it.';
+    }, function (e) { line.textContent = 'Could not load it: ' + e.message + '. Close this and open it to try again.'; box.addEventListener('toggle', function shut() { if (!box.open) { line.remove(); box.removeEventListener('toggle', shut); } }); });
+  }
   function askCard(a) {
     var open = a.state === 'open', times = a.said_in.length;
-    var card = el('article', { class: 'log-ask' + (open ? '' : ' may') }, [
+    var links = a.refs.filter(web).slice(0, 4).map(function (u) { return el('a', { class: 'btn', href: u, target: '_blank', rel: 'noopener noreferrer' }, [refName(u), icon('out')]); });
+    return el('article', { class: 'log-ask' + (open ? '' : ' may') }, [
       el('p', { class: 'log-kind' }, [icon('asks'), el('b', { text: open ? 'Waits on you since ' + when(a.since) : 'May still wait on you' }),
-        open ? null : el('span', { text: 'Asked ' + when(a.since) + (a.typed_after ? '. You wrote after it, and I could not tell if that answered it.' : '.') })]),
-      kit.prose(a.text)]);
-    a.replies.concat(a.commands).forEach(function (text) { card.appendChild(copyRow(text)); });
-    var links = a.refs.filter(web);
-    if (links.length) card.appendChild(el('div', { class: 'log-acts' }, links.slice(0, 4).map(function (u) { return el('a', { class: 'btn', href: u, target: '_blank', rel: 'noopener noreferrer' }, [refName(u), icon('out')]); })));
-    if (times > 1 || a.also.length) {
-      card.appendChild(el('details', { class: 'log-more' }, [el('summary', {}, [icon('more'), times > 1 ? 'Asked ' + times + ' times, last ' + when(a.last) : 'Put another way too'])]
-        .concat(a.also.map(function (t) { return kit.prose(t); }))));
-    }
-    return card;
+        open ? null : el('span', { text: 'Asked ' + when(a.since) + '.' + (a.typed_after ? ' You wrote since; it may be answered.' : '') })]),
+      kit.prose(a.text)]
+      .concat(a.replies.map(function (t) { return copyRow(t, 'Reply with'); }), a.commands.map(function (t) { return copyRow(t, 'Run this'); }),
+        [el('div', { class: 'log-acts' }, links.concat([openSession()])),
+          fold('ask:' + a.id, 'log-more', [times > 1 ? 'Asked ' + times + ' times, last ' + when(a.last) : 'The whole message'], function (box) { itsMessage(a, box); })]));
   }
   function asksPart() {
-    var all = waiting(), box = el('section', { class: 'log-part', 'aria-label': 'Still open' });
+    var all = waiting(), box = el('section', { class: 'log-part', 'aria-label': 'Waits on you' });
     var sure = all.filter(function (a) { return a.state === 'open'; }), may = all.filter(function (a) { return a.state !== 'open'; });
-    if (!all.length) {
+    if (!all.length && !head.older) {
       box.appendChild(el('p', { class: 'log-none', text: 'No open ask found, read up to ' + when(head.read_to) + '. This reading can miss one.' }));
       return box;
     }
-    box.appendChild(el('h2', { text: 'Still open' }));
-    sure.forEach(function (a) { box.appendChild(askCard(a)); });
-    may.slice(0, FIRST_UNSURE).forEach(function (a) { box.appendChild(askCard(a)); });
-    if (may.length > FIRST_UNSURE) {
-      var rest = el('details', { class: 'log-rest' }, [el('summary', {}, [icon('more'), (may.length - FIRST_UNSURE) + ' more that may still wait'])]);
-      rest.addEventListener('toggle', function () { /* drawn when asked for: a long session has hundreds */
-        if (rest.open && rest.childNodes.length === 1) may.slice(FIRST_UNSURE).forEach(function (a) { rest.appendChild(askCard(a)); });
-      });
-      box.appendChild(rest);
+    box.appendChild(el('h2', { text: sure.length ? 'Waits on you' : 'May still wait on you' }));
+    sure.concat(may.slice(0, FIRST_UNSURE)).forEach(function (a) { box.appendChild(askCard(a)); });
+    if (may.length > FIRST_UNSURE) box.appendChild(fold('rest', 'log-rest', [(may.length - FIRST_UNSURE) + ' more that may still wait'], function (rest) { /* a long session has hundreds */
+      may.slice(FIRST_UNSURE).forEach(function (a) { rest.appendChild(askCard(a)); });
+    }));
+    if (head.older) {
+      box.appendChild(el('p', { class: 'log-older', text: (all.length ? '' : 'No recent ask found. ') + many(head.older, 'older ask') + ' may still wait' + (all.length ? ' too' : '') + '. Open the session to read ' + (head.older === 1 ? 'it.' : 'them.') }));
+      if (!all.length && sessionUrl()) box.appendChild(el('div', { class: 'log-acts' }, [openSession()]));
     }
-    if (head.older) box.appendChild(el('p', { class: 'log-none', text: many(head.older, 'older ask') + ' may still wait too. ' + (head.older === 1 ? 'It is' : 'They are') + ' in the session.' }));
     return box;
   }
   function partOf(m, name) { return m.parts.filter(function (p) { return p.part === name; })[0]; }
@@ -179,59 +205,86 @@ var cnLog = function (kit, opts) {
   var PART = { recap: 'Its recap', writeback: 'Its write-back', telling: 'It tells of another session' };
   function whole(m) {
     var box = el('div', { class: 'log-whole' });
-    m.parts.forEach(function (p) {
+    var recap = partOf(m, 'recap'); /* first: it is what the closed row showed */
+    (recap ? [recap] : []).concat(m.parts.filter(function (p) { return p !== recap; })).forEach(function (p) {
       if (PART[p.part]) box.appendChild(el('p', { class: 'log-of', text: PART[p.part] + (p.about ? ': ' + p.about : '') }));
       box.appendChild(kit.prose(p.text));
     });
     return box;
   }
-  function became(m) { /* what is known of the asks this message holds, when it is over */
+  function stands(m) { /* how the asks this message holds stand now: what is still open comes first */
     var found = head.asks.filter(function (a) { return m.asks.indexOf(a.id) >= 0; });
-    var over = found.filter(function (a) { return a.state === 'answered' || a.state === 'settled'; });
-    if (!over.length) return null;
-    var a = over[0], says = a.state === 'answered' ? 'You answered at ' + when(a.settled_at) : 'Settled ' + when(a.settled_at) + ': ' + refName(a.settled_by) + ' was closed';
-    return el('p', { class: 'log-note', text: over.length === found.length ? says : says + '. It asks something else too.' });
+    var is = function (state) { return found.filter(function (a) { return a.state === state; }); };
+    var over = is('answered').concat(is('settled')), a = over[0], open = is('open').length;
+    var closed = !a ? '' : a.state === 'answered' ? 'You answered at ' + when(a.settled_at) + '.' : 'Settled ' + when(a.settled_at) + ': ' + refName(a.settled_by) + ' was closed.';
+    if (!found.length) return null;
+    if (over.length === found.length) return { note: closed };
+    return { open: !!open, says: (closed ? 'Part of it ' + (open ? 'still waits' : 'may still wait') : open ? 'Still waits' : 'May still wait') + ' on you', note: closed && 'Another part: ' + closed.charAt(0).toLowerCase() + closed.slice(1) };
   }
   function row(m) {
-    var kind = kindOf(m), marks = [];
+    var kind = kindOf(m), marks = [], now = stands(m);
+    if (now && now.says) kind = ['asks', now.says];
     if (m.recap && kind[0] !== 'recap') marks.push(['recap', 'Recap']);
     if (m.answers && kind[0] !== 'answers') marks.push(['answers', 'Answers you']);
     if (m.writeback) marks.push(['writeback', 'Write-back']);
-    var box = el('details', { class: 'log-row', 'data-id': m.id }, [el('summary', {}, [
+    var box = el('details', { class: 'log-row' + (now && now.open ? ' waits' : ''), 'data-fold': 'row:' + m.id }, [el('summary', {}, [
       el('span', { class: 'log-side' }, [el('time', { datetime: m.at, text: time(m.at) }), icon(kind[0])]),
       el('span', { class: 'log-main' }, [
         el('span', { class: 'log-kind' }, [el('b', { text: kind[1] }), m.asked ? el('span', { text: '“' + m.asked + '”' }) : null]),
         el('span', { class: 'log-say', text: lead(m) }),
         marks.length ? el('span', { class: 'log-marks' }, marks.map(function (k) { return el('span', {}, [icon(k[0]), k[1]]); })) : null])])]);
-    var over = became(m);
-    if (over) box.querySelector('.log-main').appendChild(over);
+    if (now && now.note) box.querySelector('.log-main').appendChild(el('span', { class: 'log-note', text: now.note }));
     box.addEventListener('toggle', function () { if (box.open && box.childNodes.length === 1) box.appendChild(whole(m)); });
     return box;
   }
   function isQuiet(m) {
-    return m.says !== 'asks' && !m.asks.length && !m.answers && !m.recap && !m.writeback && !m.kinds.length &&
+    return !m.gone && m.says !== 'asks' && !m.asks.length && !m.answers && !m.recap && !m.writeback && !m.kinds.length &&
       m.parts.reduce(function (n, p) { return n + p.text.length; }, 0) <= SHORT;
   }
   function rows(list, box) { /* by day, and the short updates between two others in one line */
     var day = '';
+    function lost(d) {
+      return el('div', { class: 'log-lost' }, [el('p', { class: 'log-none', text: 'This day could not be found (' + many(d.messages, 'message') + ').' }), el('button', { type: 'button', class: 'btn', text: 'Try again', on: { click: function () { again(d); } } })]);
+    }
     for (var i = 0; i < list.length; i++) {
       var said = dayWord(list[i].at), end = i;
       if (said !== day) { day = said; box.appendChild(el('h3', { text: day })); }
+      if (list[i].gone) { box.appendChild(lost(list[i].gone)); continue; }
       while (end < list.length && !place.only.length && isQuiet(list[end]) && dayWord(list[end].at) === day) end++;
       if (end - i < 2) { box.appendChild(row(list[i])); continue; }
       var some = list.slice(i, end), ends = [some[0].at, some[some.length - 1].at].sort();
-      box.appendChild(el('details', { class: 'log-quiet' }, [el('summary', {}, [icon('more'), some.length + ' short updates', el('time', { text: time(ends[0]) + ' to ' + time(ends[1]) })])].concat(some.map(row))));
+      box.appendChild(quiet(some, ends));
       i = end - 1;
     }
   }
+  function quiet(some, ends) {
+    return fold('quiet:' + ends[0], 'log-quiet', [some.length + ' short updates', el('time', { text: time(ends[0]) + ' to ' + time(ends[1]) })], function (box) { some.map(row).forEach(function (r) { box.appendChild(r); }); });
+  }
+  function freshness() { /* when the last message came, and when the log was last looked at: a stopped maker is no quiet session */
+    var box = el('p', { class: 'log-says' }, ['Last message ' + when(head.read_to) + '.']);
+    if (!checked) return box;
+    var ago = Date.now() - new Date(checked.at), hours = Math.round(ago / 3600000);
+    if ((checked.behind || []).indexOf(place.name) >= 0) box.appendChild(el('b', { text: ' This log is behind: the check at ' + when(checked.at) + ' did not get to it.' }));
+    else if (ago > LATE_MS) box.appendChild(el('b', { text: ' Last checked ' + when(checked.at) + ', ' + many(hours, 'hour') + ' ago: newer messages may be missing.' }));
+    else box.appendChild(document.createTextNode(' Checked ' + when(checked.at) + '.'));
+    return box;
+  }
+  function waits() { /* the first question, first */
+    var all = waiting(), sure = all.filter(function (a) { return a.state === 'open'; }).length, may = all.length - sure;
+    if (sure) return many(sure, 'thing waits', 'things wait') + ' on you' + (may ? ', ' + may + ' more may. ' : '. ');
+    return may ? many(may, 'thing') + ' may still wait on you. ' : '';
+  }
   function sentence(list) { /* what is on the screen, in words, with the way out of a filter */
-    var box = el('p', { class: 'log-says' }), all = head.days.reduce(function (n, d) { return n + d.messages; }, 0);
-    if (!place.only.length) box.appendChild(document.createTextNode(many(all, 'message') + ' in the last days. Read up to ' + when(head.read_to) + '.'));
+    var box = el('p', { class: 'log-says' }), some = list.filter(function (m) { return !m.gone; }).length, all = head.days.reduce(function (n, d) { return n + d.messages; }, 0);
+    if (!place.only.length) {
+      if (waits()) box.appendChild(el('b', { text: waits() }));
+      box.appendChild(document.createTextNode(many(all, 'message') + ' since ' + inText(dayWord(head.since + 'T12:00:00Z')) + '.'));
+    }
     else {
       var names = FILTERS.filter(function (f) { return on(f[0]); }).map(function (f) { return f[2]; });
       var said = names.length > 1 ? names.slice(0, -1).join(', ') + ' or ' + names[names.length - 1] : names[0];
-      var kinds = place.only.filter(function (k) { return k !== 'asks'; });
-      box.appendChild(document.createTextNode('Only ' + said + (kinds.length ? ': ' + many(list.length, 'message') + ' of the ' + loaded().length + ' loaded' : '') + '. '));
+      var of = kinds().length === 1 ? some + ' of ' + many(count(kinds()[0]), ONE[kinds()[0]]) + ' shown' : many(some, 'message') + ' shown';
+      box.appendChild(document.createTextNode('Only ' + said + (kinds().length ? ': ' + of : '') + '. '));
       box.appendChild(el('button', { type: 'button', class: 'log-link', text: 'Clear', on: { click: function () { go({ only: [] }, true); } } }));
     }
     return box;
@@ -242,29 +295,41 @@ var cnLog = function (kit, opts) {
     go({ only: next }, true);
   }
   function bar() {
-    var s = (head && head.session) || {}, url = web(s.session_url) ? s.session_url : '';
+    var s = (head && head.session) || {}, url = sessionUrl();
     return el('header', { class: 'log-bar' }, [
       el('div', { class: 'log-top' }, [
         el('button', { type: 'button', class: 'log-back', on: { click: function () { opts.back(); } } }, [icon('back'), 'Back']),
         el('h1', { text: s.label || place.label || 'Log' }), s.home ? el('span', { class: 'log-home', text: s.home }) : null,
         url ? el('a', { class: 'iconbtn', href: url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Open the session', title: 'Open the session' }, [icon('out')]) : null]),
       head ? el('div', { class: 'log-chips', role: 'group', 'aria-label': 'Show only' }, FILTERS.map(function (f) {
-        return el('button', { type: 'button', class: 'log-chip', 'data-k': f[0], 'aria-pressed': String(on(f[0])), on: { click: function () { toggle(f[0]); } } }, [f[1], el('span', { class: 'n', text: String(count(f[0])) }), on(f[0]) ? icon('x') : null]);
+        return el('button', { type: 'button', class: 'log-chip', 'data-k': f[0], 'aria-pressed': String(on(f[0])), on: { click: function () { toggle(f[0]); } } }, [f[1], f[0] === 'asks' && !count('asks') ? null : el('span', { class: 'n', text: String(count(f[0])) }), /* no zero for what waits: the reading can miss one */
+           on(f[0]) ? icon('x') : null]);
       }).concat([el('button', { type: 'button', class: 'log-chip log-order', on: { click: function () { go({ oldest: !place.oldest }, false); } } }, [icon('order'), place.oldest ? 'Oldest first' : 'Newest first'])])) : null]);
   }
   function foot() {
-    var box = el('div', { class: 'log-foot', 'aria-live': 'polite' }), left = head ? unread() : [];
+    var box = el('div', { class: 'log-foot', 'aria-live': 'polite' }), left = head ? unread().filter(matching) : [];
+    if (failed === NONE) return box.appendChild(el('p', { class: 'log-says', text: NONE + '.' })), box.appendChild(el('div', { class: 'log-acts' }, [openSession()])), box;
     if (failed) box.appendChild(el('p', { class: 'log-failed', text: failed + '.' }));
     if (busy) box.appendChild(el('p', { class: 'log-wait', text: 'Loading…' }));
     else if (failed) box.appendChild(el('button', { type: 'button', class: 'btn', text: 'Try again', on: { click: function () { failed = ''; if (head) more(); else open(); } } }));
-    else if (left.length) box.appendChild(el('button', { type: 'button', class: 'btn', text: 'Load ' + many(left[0].messages, 'earlier message'), on: { click: more } }));
-    else if (head) box.appendChild(el('p', { class: 'log-none', text: 'That is all the log holds. What came before is in the session.' }));
+    else if (left.length) {
+      var way = place.oldest ? 'later' : 'earlier', one = kinds().length === 1 && ONE[kinds()[0]];
+      box.appendChild(el('button', { type: 'button', class: 'btn', text: 'Load ' + (place.only.length ? way + ' ' + (one ? one + 's' : 'ones') : many(left[0].messages, way + ' message')), on: { click: more } }));
+    } else if (head && !place.only.length) box.appendChild(el('p', { class: 'log-none', text: 'That is all the log holds. What came before is in the session.' }));
     return box;
   }
   function tell() { var was = opts.into.querySelector('.log-foot'); if (was) was.replaceWith(foot()); }
+  function unfold(keys) { /* in the order of the page, so a fold is filled before what is in it is looked for */
+    keys.forEach(function (key) {
+      var box = opts.into.querySelector('[data-fold="' + CSS.escape(key) + '"]');
+      if (!box || box.open) return;
+      box.open = true;
+      box.dispatchEvent(new Event('toggle')); /* the browser's own comes too late for the next key */
+    });
+  }
   function draw() {
     var into = opts.into, at = document.activeElement, key = at && into.contains(at) ? at.getAttribute('data-k') : '';
-    var opened = Array.prototype.map.call(into.querySelectorAll('.log-row[open]'), function (r) { return r.getAttribute('data-id'); });
+    var unfolded = Array.prototype.map.call(into.querySelectorAll('details[open][data-fold]'), function (r) { return r.getAttribute('data-fold'); });
     var chips = into.querySelector('.log-chips'), across = chips ? chips.scrollLeft : 0;
     into.textContent = '';
     into.appendChild(bar());
@@ -272,26 +337,31 @@ var cnLog = function (kit, opts) {
     if (head) {
       var list = shown();
       body.appendChild(sentence(list));
+      body.appendChild(freshness());
       if (!place.only.length || on('asks')) body.appendChild(asksPart());
       if (place.only.join() !== 'asks') {
         var part = el('section', { class: 'log-part', 'aria-label': 'What it told you' }, [el('h2', { text: 'What it told you' })]);
         rows(list, part);
-        if (!list.length && !busy && !unread().length) part.appendChild(el('p', { class: 'log-none', text: 'None in what was read, up to ' + when(head.read_to) + '.' }));
+        if (!list.length && !busy && !failed && !unread().some(matching)) part.appendChild(el('p', { class: 'log-none', text: 'None found since ' + inText(dayWord(head.since + 'T12:00:00Z')) + '. This reading can miss one.' }));
         body.appendChild(part);
       }
     }
     if (!head || place.only.join() !== 'asks') body.appendChild(foot());
     into.appendChild(body);
     if (chips && into.querySelector('.log-chips')) into.querySelector('.log-chips').scrollLeft = across;
-    opened.forEach(function (id) { var r = into.querySelector('.log-row[data-id="' + CSS.escape(id) + '"]'); if (r) r.open = true; });
+    unfold(unfolded);
     if (key) { var k = into.querySelector('[data-k="' + key + '"]'); if (k) k.focus({ preventScroll: true }); }
   }
   return {
     show: function (next) {
-      var same = place && place.name === next.name && (head || busy);
-      place = { id: next.id, name: next.name, label: next.label || '', only: (next.only || []).filter(function (k) { return FILTERS.some(function (f) { return f[0] === k; }); }), oldest: !!next.oldest };
-      if (same) { draw(); if (head) enough(); } else open();
+      var same = place && place.name === next.name && (head || busy), turned = same && place.oldest !== !!next.oldest;
+      place = { id: next.id, name: next.name, label: next.label || '', url: next.url || '', only: (next.only || []).filter(function (k) { return FILTERS.some(function (f) { return f[0] === k; }); }), oldest: !!next.oldest };
+      if (!same) return open();
+      if (turned) { opened = 0; failed = ''; } /* from the other end */
+      draw();
+      if (!head) return;
+      if (!opened) enough(); else if (!busy && !failed && !shown().length && unread().some(matching)) more();
     },
-    hide: function () { run++; place = null; head = null; days = []; busy = false; failed = ''; opts.into.textContent = ''; }
+    hide: function () { run++; place = null; head = null; checked = null; got = {}; opened = 0; busy = false; failed = ''; opts.into.textContent = ''; }
   };
 };

@@ -35,6 +35,7 @@ import time
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from dataclasses import replace as replace_fields
+from datetime import datetime, timezone
 from functools import cache, lru_cache
 from pathlib import Path
 
@@ -80,6 +81,8 @@ DFLT_SECONDS = 45.0
 KEEP_READ_S = 7 * 24 * 3600.0
 #: What :func:`refresh` remembers of the documents it made, beside what was read.
 MADE = "made.json"
+#: The document that says when the logs were last looked at, and which are behind.
+CHECKED = f"log-checked{SUFFIX}"
 #: How many newly judged messages of one transcript are kept at a time.
 SAVE_EVERY = 100
 
@@ -260,6 +263,7 @@ def documents(
             "session_url": _html.unescape(Sanitizer().url(row.get("session_url"))),
         },
         "read_to": log["read_to"],
+        "since": since[:10],
         "asks": log["asks"],
         "older": sum(a.state == _told.UNSURE and a.last < since for a in asks),
         "days": [
@@ -465,6 +469,11 @@ def _refresh(
             }
         except Exception as exc:  # noqa: BLE001 -- as above
             fail(label, name, exc)
+    # A log that did not change keeps its documents, so when it was looked at is said here:
+    # a page can tell a quiet session from a log that nothing keeps up any more.
+    behind = sorted(kept - {name for name, stamp in stamps.items() if "stamp" in stamp})
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    made.append({CHECKED: _text({"v": VERSION, "at": now, "behind": behind})})
     result = write(made, keep=kept, root=target)
     replace(folder / MADE, json.dumps(stamps))
     for file in folder.glob(f"*{SUFFIX}"):
@@ -473,7 +482,7 @@ def _refresh(
             file.unlink(missing_ok=True)
     return {
         **result,
-        "made": len(made),
+        "made": len(made) - 1,
         "unchanged": unchanged,
         "waiting": waiting,
         "failed": failed,
