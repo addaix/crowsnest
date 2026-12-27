@@ -52,6 +52,7 @@ var cnLog = function (kit, opts) {
     if (isNaN(d)) return '';
     return d.toDateString() === new Date().toDateString() ? time(iso) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + time(iso);
   }
+  function shortDay(day) { return new Date(day + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); }
   function many(n, one, more) { return n + ' ' + (n === 1 ? one : more || one + 's'); }
   function on(id) { return place.only.indexOf(id) >= 0; }
   function web(url) { return /^https?:\/\//i.test(url || ''); }
@@ -135,7 +136,7 @@ var cnLog = function (kit, opts) {
   /* ---------- the parts ---------- */
   function inText(day) { return day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day; }
   function sessionUrl() { var s = (head && head.session) || {}; return web(s.session_url) ? s.session_url : web(place.url) ? place.url : ''; }
-  function openSession() { var url = sessionUrl(); return url ? el('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener noreferrer' }, ['Open session', icon('out')]) : null; }
+  function openSession(cls) { var url = sessionUrl(); return url ? el('a', { class: cls || 'btn', href: url, target: '_blank', rel: 'noopener noreferrer' }, ['Open session', icon('out')]) : null; }
   function fold(key, cls, says, fill) { /* what is in it is drawn when it is opened, and it stays open when the page is drawn again */
     var box = el('details', { class: cls, 'data-fold': key }, [el('summary', {}, [icon('more')].concat(says))]);
     box.addEventListener('toggle', function () { if (box.open && box.childNodes.length === 1) fill(box); });
@@ -169,8 +170,8 @@ var cnLog = function (kit, opts) {
         open ? null : el('span', { text: 'Asked ' + when(a.since) + '.' + (a.typed_after ? ' You wrote since; it may be answered.' : '') })]),
       kit.prose(a.text)]
       .concat(a.replies.map(function (t) { return copyRow(t, 'Reply with'); }), a.commands.map(function (t) { return copyRow(t, 'Run this'); }),
-        [el('div', { class: 'log-acts' }, links.concat([openSession()])),
-          fold('ask:' + a.id, 'log-more', [times > 1 ? 'Asked ' + times + ' times, last ' + when(a.last) : 'The whole message'], function (box) { itsMessage(a, box); })]));
+        [links.length ? el('div', { class: 'log-acts' }, links) : null, el('div', { class: 'log-under' }, [
+          fold('ask:' + a.id, 'log-more', [times > 1 ? 'Asked ' + times + ' times, last ' + when(a.last) : 'The whole message'], function (box) { itsMessage(a, box); }), openSession('log-go')])]));
   }
   function asksPart() {
     var all = waiting(), box = el('section', { class: 'log-part', 'aria-label': 'Waits on you' });
@@ -278,7 +279,7 @@ var cnLog = function (kit, opts) {
     var box = el('p', { class: 'log-says' }), some = list.filter(function (m) { return !m.gone; }).length, all = head.days.reduce(function (n, d) { return n + d.messages; }, 0);
     if (!place.only.length) {
       if (waits()) box.appendChild(el('b', { text: waits() }));
-      box.appendChild(document.createTextNode(many(all, 'message') + ' since ' + inText(dayWord(head.since + 'T12:00:00Z')) + '.'));
+      box.appendChild(document.createTextNode(many(all, 'message') + ' since ' + shortDay(head.since) + '.'));
     }
     else {
       var names = FILTERS.filter(function (f) { return on(f[0]); }).map(function (f) { return f[2]; });
@@ -342,7 +343,7 @@ var cnLog = function (kit, opts) {
       if (place.only.join() !== 'asks') {
         var part = el('section', { class: 'log-part', 'aria-label': 'What it told you' }, [el('h2', { text: 'What it told you' })]);
         rows(list, part);
-        if (!list.length && !busy && !failed && !unread().some(matching)) part.appendChild(el('p', { class: 'log-none', text: 'None found since ' + inText(dayWord(head.since + 'T12:00:00Z')) + '. This reading can miss one.' }));
+        if (!list.length && !busy && !failed && !unread().some(matching)) part.appendChild(el('p', { class: 'log-none', text: 'None found since ' + shortDay(head.since) + '. This reading can miss one.' }));
         body.appendChild(part);
       }
     }

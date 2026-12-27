@@ -256,7 +256,7 @@ def test_a_thumb_can_hit_everything_and_the_first_ask_is_near_the_top(site):
     site.log()
     expect(site.locator(".log-row").first).to_be_visible()
     small = site.evaluate(
-        """least => [...document.querySelectorAll('#log button, #log a.btn, #log a.iconbtn, #log summary')]
+        """least => [...document.querySelectorAll('#log button, #log a.btn, #log a.iconbtn, #log a.log-go, #log summary')]
         .filter(e => e.offsetParent && e.getBoundingClientRect().height < least - .5)
         .map(e => e.textContent)""",
         TARGET,
@@ -321,7 +321,7 @@ def test_an_ask_says_what_to_do_with_its_words_and_shows_its_message(site):
     site.log()
     card = site.locator(".log-ask")
     expect(card.locator(".log-copy")).to_contain_text("Reply with")
-    expect(card.locator("a.btn", has_text="Open session")).to_be_visible()
+    expect(card.locator("a", has_text="Open session")).to_be_visible()
     card.locator("summary").click()
     expect(card.locator(".log-whole")).to_contain_text("a test holds it now")
 
