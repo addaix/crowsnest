@@ -1966,7 +1966,9 @@ def publish(
         result["record"] = f"not written: {exc}"
     # Last, since it may take its whole time budget: everything else is already where it
     # goes. A page made for another place (a try) leaves the config's logs alone.
-    if wanted.logs_to and publishes_as_configured:
+    if wanted.logs_to and not publishes_as_configured:
+        result["logs"] = {"skipped": "this run publishes elsewhere than [publish] says"}
+    elif wanted.logs_to:
         result["logs"] = _send_session_logs(
             wanted.logs_to,
             rows=made["rows"],
@@ -2104,7 +2106,10 @@ def _send_session_logs(
         made = _session_logs.refresh(
             rows,
             locate=_transcript_locator(home=home, all_homes=all_homes, config=config),
-            typed=typed_by_session(hours=_session_logs.DFLT_DAYS * 24, config=config),
+            # a day more than is shown: the first day shown began up to a day before
+            typed=typed_by_session(
+                hours=(_session_logs.DFLT_DAYS + 1) * 24, config=config
+            ),
             briefed=spawned_sessions(),
             ref_state=partial(_refstate.state_of, store=_refstate.dflt_store()),
             root=folder,

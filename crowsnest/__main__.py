@@ -1377,6 +1377,8 @@ def _publish_locked(
     logs = result.get("logs") or {}
     if logs.get("error"):
         print(f"crowsnest: the logs were not sent: {logs['error']}", file=sys.stderr)
+    if logs.get("skipped"):
+        print(f"crowsnest: the logs were not sent: {logs['skipped']}", file=sys.stderr)
     if logs.get("failed"):
         print(
             f"crowsnest: {len(logs['failed'])} logs kept as they were "

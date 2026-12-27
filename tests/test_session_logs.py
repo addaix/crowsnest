@@ -253,6 +253,22 @@ def test_logs_that_cannot_be_sent_are_a_result(tmp_path, only_here):
     assert "error" in sent
 
 
+def test_what_was_typed_is_read_from_before_the_first_day_shown(
+    tmp_path, only_here, monkeypatch
+):
+    """That day began up to 24 hours before the same time seven days ago."""
+    from crowsnest import tools
+
+    asked = []
+    monkeypatch.setattr(
+        tools, "typed_by_session", lambda *, hours, **kw: asked.append(hours) or {}
+    )
+    tools._send_session_logs(
+        str(tmp_path / "out"), rows=[], config=only_here, root=tmp_path / "docs"
+    )
+    assert asked == [(logs.DFLT_DAYS + 1) * 24]
+
+
 def strings(value):
     if isinstance(value, dict):
         for v in value.values():

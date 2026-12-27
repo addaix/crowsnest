@@ -406,8 +406,11 @@ def test_the_logs_go_with_the_configured_page_and_not_with_a_try(tmp_path, monke
     cfg.write_text(f"[publish]\nto = '{page}'\n[relations]\nlogs_to = '/srv/logs'\n")
     run = {"config": cfg, "home": demo_home(tmp_path), "tz": "UTC"}
     run["page_path"] = tmp_path / "page.html"
-    assert "logs" not in tools.publish(to=str(tmp_path / "try.html"), **run)
-    assert "logs" not in tools.publish(publisher=lambda page, to: "x", **run)
+    for elsewhere in (
+        {"to": str(tmp_path / "try.html")},
+        {"publisher": lambda page, to: "x"},
+    ):
+        assert list(tools.publish(**elsewhere, **run)["logs"]) == ["skipped"]
     assert sent == []
     assert tools.publish(**run)["logs"] == {"to": "/srv/logs"}
 
@@ -417,10 +420,11 @@ def test_logs_that_were_not_sent_are_said(monkeypatch, capsys):
 
     result = {"bytes": 1, "to": "/x", "generated": {}}
     result["logs"] = {"error": "ValueError: no", "failed": ["a: OSError"], "waiting": 3}
+    result["logs"]["skipped"] = "elsewhere"
     monkeypatch.setattr(tools, "publish", lambda **kw: result)
     monkeypatch.setattr(tools, "push_ledgers", lambda **kw: None)
     cli.publish()
     said = capsys.readouterr().err
-    assert "not sent: ValueError: no" in said
+    assert "not sent: ValueError: no" in said and "not sent: elsewhere" in said
     assert "1 logs kept as they were (a: OSError)" in said
     assert "3 logs wait for the next run" in said
