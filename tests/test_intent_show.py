@@ -225,6 +225,9 @@ def test_a_store_that_may_not_be_read_is_said(tmp_path, machine):
         shut.chmod(0o700)
 
 
+@pytest.mark.skipif(
+    not courier.actions_supported(), reason="no actions_store on this platform"
+)
 def test_the_copies_come_in_the_order_the_config_names_them(tmp_path, machine):
     names = [str(tmp_path / f"store{i}") for i in range(5)]
     for name in names:
