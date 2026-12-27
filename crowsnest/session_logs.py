@@ -35,7 +35,7 @@ import time
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from dataclasses import replace as replace_fields
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import cache, lru_cache
 from pathlib import Path
 
@@ -68,6 +68,8 @@ CACHE_VERSION = 1
 MAX_MESSAGE = 60_000
 #: The most of the person's own words that is shown over the message that answers them.
 MAX_ASKED = 200
+#: Hours before a session's last message in which an unanswered ask is surely open.
+FRESH_H = 24
 #: The most of a session's name.
 MAX_LABEL = 80
 #: What a head counts for each day: a page offers these as filters before it has the day.
@@ -215,6 +217,17 @@ def name_of(home: str, session_id: str) -> str:
     return PREFIX + page_name(home, session_id).removeprefix("session-")
 
 
+def _fresh_since(messages: Sequence[_told.Message]) -> str:
+    """The time from which an ask that nothing answered is surely open: :data:`FRESH_H`
+    before the session's last message. One made earlier, and not again since, was dropped
+    by the session itself: it may have been done where no transcript shows it."""
+    last = max((m.at for m in messages), default="")
+    if not last:
+        return ""
+    ended = datetime.fromisoformat(last.replace("Z", "+00:00"))
+    return (ended - timedelta(hours=FRESH_H)).isoformat().replace("+00:00", "Z")
+
+
 def documents(
     row: Mapping,
     found: Told,
@@ -234,10 +247,13 @@ def documents(
 
     name = name_of(str(row.get("home") or ""), str(row["session_id"]))
     recent = [m for m in found.messages if m.at >= since]
+    fresh = _fresh_since(found.messages)
     # What was typed before `since` in the other sessions was not read: an ask older than
     # that may have been answered there.
     kept = [
-        a if a.last >= since else replace_fields(a, state=_told.UNSURE)
+        a
+        if a.state != _told.OPEN or a.last >= max(since, fresh)
+        else replace_fields(a, state=_told.UNSURE)
         for a in asks
         if a.last >= since or a.state == _told.OPEN
     ]

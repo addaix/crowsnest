@@ -11,6 +11,7 @@ from fixtures import assistant, user, write_transcript
 
 from crowsnest import session_logs as logs
 from crowsnest import told
+from crowsnest.tellings import parts
 
 SID = "aaaa1111"
 ROW = {"session_id": SID, "home": "", "label": "parser", "session_url": "", "cwd": "/w"}
@@ -382,6 +383,23 @@ def test_an_open_ask_from_before_what_was_read_elsewhere_is_unsure(tmp_path, rea
     path = transcript(tmp_path, (1, "Draw it.", MENU))
     docs = made(read(path), since="2026-01-05")
     assert docs[f"log-{SID}.json"]["asks"][0]["state"] == told.UNSURE
+
+
+@pytest.mark.parametrize(
+    "later, state", [("02T09:00", told.OPEN), ("03T11:00", told.UNSURE)]
+)
+def test_an_ask_the_session_dropped_a_day_ago_is_no_longer_sure(later, state):
+    def said(id_, at, text):
+        return told.Message(id=id_, at=at, turn="p", answers=False, parts=parts(text))
+
+    messages = (
+        said("a", "2026-01-01T10:00:00Z", MENU),
+        said("b", f"2026-01-{later}:00Z", "Merged."),
+    )
+    found, asks = logs.Told(messages, ()), told.asks_of(messages)
+    assert [a.state for a in asks] == [told.OPEN]
+    docs = logs.documents(ROW, found, asks, since="2026-01-01")
+    assert [a["state"] for a in docs[f"log-{SID}.json"]["asks"]] == [state]
 
 
 def test_a_run_that_is_stopped_keeps_what_it_judged(tmp_path, read, monkeypatch):

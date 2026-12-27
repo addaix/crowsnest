@@ -279,7 +279,7 @@ def test_older_asks_are_said_when_none_is_listed_and_no_zero_is_shown(site):
     site.docs = edited(site.docs, asks=[], older=12)
     site.log()
     expect(site.locator(".log-older")).to_contain_text("12 older asks may still wait")
-    expect(chip(site, "Waits on you")).to_have_text("Waits on you")
+    expect(chip(site, "Waits on you")).to_have_text("Waits on you+")
     expect(site.locator("#log")).not_to_contain_text("No open ask found")
 
 
@@ -431,3 +431,23 @@ def test_a_missing_day_that_fails_again_says_why_in_its_own_place(site):
 def test_a_log_with_no_word_of_when_it_was_checked_says_that(site):
     site.log()
     expect(site.locator(".log-says").nth(1)).to_contain_text("is not known")
+
+
+def test_a_long_list_of_asks_is_told_in_a_few_and_read_a_page_at_a_time(site):
+    (ask,) = site.docs["log-s1.json"]["asks"]
+    many = [
+        {**ask, "id": f"{state}{n}", "state": state, "last": at(100 + n)}
+        for state, count in (("open", 9), ("unsure", 50))
+        for n in range(count)
+    ]
+    site.docs = edited(site.docs, asks=many, older=5)
+    site.log()
+    expect(says(site)).to_contain_text("9 things wait on you, others may.")
+    expect(chip(site, "Waits on you")).to_have_text("Waits on you9+")
+    expect(site.locator(".log-ask")).to_have_count(7 + 3)
+    expect(site.locator(".log-rest").first).to_contain_text("2 more that wait on you")
+    site.locator(".log-rest", has_text="47 more that may").locator("summary").click()
+    expect(site.locator(".log-ask")).to_have_count(7 + 3 + 20)
+    site.locator("button", has_text="Show 20 more of 27").click()
+    site.locator("button", has_text="Show 7 more of 7").click()
+    expect(site.locator(".log-ask")).to_have_count(7 + 50)
