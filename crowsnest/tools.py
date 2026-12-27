@@ -3961,6 +3961,7 @@ def relations_page(
         reference=ITEM_COMMAND,
         pile=settings.pile,
         pile_app=settings.pile_app,
+        logs=settings.logs_href,
         machine=me,
         machines=_inboxes.notices(inboxes),
         copied_asks=[] if inboxes else _copied_asks(rows, far),

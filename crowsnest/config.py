@@ -942,6 +942,9 @@ class RelationsSettings:
     #: owner, so it is a place only they can read, and one machine's own: its other
     #: ``log-*.json`` files are removed. Empty: none is made.
     logs_to: str = ""
+    #: Where the page loads them from, a path on its own site (``/api/crowsnest/logs/``).
+    #: Empty: the page offers no log.
+    logs_href: str = ""
 
 
 def is_same_site_path(value: str) -> bool:
@@ -992,6 +995,7 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
         inboxes = "/srv/crowsnest-inboxes"   # show the inboxes other machines sent here
         machine = "laptop"        # this machine's name on them (default: its host name)
         logs_to = "me@myserver:/srv/crowsnest/logs/"   # each session's log, for the page
+        logs_href = "/api/crowsnest/logs/"             # and where the page loads it from
 
         [relations.nav]        # links the page shows to your other pages
         "Every session" = "/crowsnest/all/"
@@ -1047,6 +1051,11 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
             f"phone board is mounted (/api/openloops), not {texts['pile']!r}"
         )
     texts["pile"] = texts["pile"].rstrip("/")
+    if texts["logs_href"] and not is_same_site_path(texts["logs_href"]):
+        raise ValueError(
+            f"{file}: [{RELATIONS_KEY}] logs_href must be a path on the same site "
+            f"(/api/crowsnest/logs/), not {texts['logs_href']!r}"
+        )
     if texts["pile_app"] and not is_same_site_path(texts["pile_app"]):
         raise ValueError(
             f"{file}: [{RELATIONS_KEY}] pile_app must be a path on the same site "
