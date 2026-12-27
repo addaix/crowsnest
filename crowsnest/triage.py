@@ -670,7 +670,7 @@ _UNSAID = (
     r"|awaits?|queued|in (?:the|a) queue|merge queue|auto-?merg(?:e|ing)|merging|on hold"
     r"|to come|rejected|decides?|approves?|must|follow up|going"
     # waits and leftovers after an answered all-clear (#662): "no PRs open; CI should go
-    # green on the rerun", "#46 parked", "one stash kept", "Karl reviews #45". Each in
+    # green on the rerun", "#46 parked", "one stash kept", "Alice reviews #45". Each in
     # the form that waits: "kept the old API", "should be fine", "tests rerun green",
     # "the stuck worker bug is fixed" and "was under review" are finished, and read so.
     r"|should[ \t]+(?:go[ \t]+green|turn[ \t]+green|pass|land|merge|deploy"

@@ -50,7 +50,7 @@ ASKS = [
     "CI green, waiting on your yes for acme/app#12.",
     "Review done, waiting on your yes for acme/app#12.",
     "## For Thor\n\nAll merged. Verify the deployed page on a phone.",
-    "## For Thor\n\nAll merged. Tell Karl that #12 landed.",
+    "## For Thor\n\nAll merged. Tell Alice that #12 landed.",
     "## For Thor\n\nAll merged. Mark #12 as done.",
     "## For Thor\n\nAll merged. Now merge #12 (green).",
     "## For Thor\n\nAll merged. Merge **#12** (green).",

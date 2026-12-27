@@ -935,11 +935,11 @@ _DONE = "done — PR #7 merged (closes #3), CI green on main; "
         ("no worktrees left; stash was kept", "stash was kept"),
         ("no worktrees left; kept one stash", "kept one stash"),
         ("nothing for you; Thor merges the PR", "merges"),
-        ("nothing for you; Karl reviews pull request #45", "reviews"),
+        ("nothing for you; Alice reviews pull request #45", "reviews"),
         ("no PRs open; CI rerunning", "rerunning"),
-        ("no PRs open; Karl to review #45", "to review"),
+        ("no PRs open; Alice to review #45", "to review"),
         ("no PRs open; #45 under review", "under review"),
-        ("no PRs open (Karl holds #45)", "holds"),
+        ("no PRs open (Alice holds #45)", "holds"),
         ("no PRs open; #46 is stuck on CI", "is stuck"),
         ("no PRs open; #46 parked", "parked"),
         ("no PRs open; #46 deferred", "deferred"),
@@ -950,13 +950,13 @@ _DONE = "done — PR #7 merged (closes #3), CI green on main; "
         ("no worktrees left; fix-x lives on in the main checkout", "lives on"),
         ("no worktrees left; one stash kept", "stash kept"),
         # a hand-off to a third person
-        ("nothing for the owner: Karl reviews #45", "reviews"),
-        ("nothing for you (Karl merges #45 Monday)", "merges"),
-        ("nothing for you (Karl reviews PR #45)", "reviews"),
-        ("nothing for you (Karl reviews acme/app#45)", "reviews"),
-        ("nothing for you; Karl merges it Monday", "merges"),
+        ("nothing for the owner: Alice reviews #45", "reviews"),
+        ("nothing for you (Alice merges #45 Monday)", "merges"),
+        ("nothing for you (Alice reviews PR #45)", "reviews"),
+        ("nothing for you (Alice reviews acme/app#45)", "reviews"),
+        ("nothing for you; Alice merges it Monday", "merges"),
         # the round-1 review's other waits
-        ("no PRs open; Karl is reviewing #45", "reviewing"),
+        ("no PRs open; Alice is reviewing #45", "reviewing"),
         ("no PRs open; #46 shelved", "shelved"),
         ("no PRs open; #46 postponed", "postponed"),
         ("no PRs open; merge when green", "when green"),
@@ -1016,7 +1016,7 @@ def test_a_finished_state_with_those_neighbours_is_still_done(tail):
 @pytest.mark.parametrize(
     "state",
     [
-        "done — nothing pending\nto merge: #46 (Karl)",
+        "done — nothing pending\nto merge: #46 (Alice)",
         "done — nothing open\nto review: #46",
     ],
 )
