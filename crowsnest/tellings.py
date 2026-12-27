@@ -292,8 +292,8 @@ _ASKS_TO_SAY = re.compile(
     r"until your|the reply|settles?)\b",
     re.IGNORECASE,
 )
-_CODE_SPAN = re.compile(r"`([^`\n]{2,%d})`" % MAX_REPLY)
-_ALONE = re.compile(r"\W*`[^`\n]{2,%d}`\W*" % MAX_REPLY)
+_CODE_SPAN = re.compile(rf"`([^`\n]{{2,{MAX_REPLY}}})`")
+_ALONE = re.compile(rf"\W*`[^`\n]{{2,{MAX_REPLY}}}`\W*")
 #: A code span that is a name, a path or a flag, not words to say.
 _IS_CODE = re.compile(r"[/_=<>{}$]|\.(?:py|js|ts|md|txt|json|toml)\b|^\W|\(\)")
 _RUNS = re.compile(r"^cd \S")
