@@ -2712,24 +2712,11 @@ def intent_status(
     store: str | Path | None = None,
     config: str | Path | None = None,
 ) -> dict:
-    """``{"id", "status", "answer"}`` for one intent, a fixed shape (:func:`crowsnest.intents.status`).
-
-    Without ``store``, an intent the configured store does not hold (or whose store is on
-    another machine) is looked up in this machine's own copies of the stores, where the
-    courier keeps the ones it handed out."""
+    """``{"id", "status", "answer"}`` for one intent, a fixed shape
+    (:func:`crowsnest.intents.status`), from the place :func:`_place_of_intent` finds."""
     from crowsnest import intents
 
-    got, trouble = None, None
-    try:
-        got = intents.status(intent, store=_console_root(store, config))
-    except ValueError as exc:
-        trouble = exc
-    unknown = store is None and (got is None or got["status"] == intents.MISSING)
-    if unknown and (held := _mirrors_with(intent, config)):
-        return intents.status(intent, store=held[0])
-    if got is None:
-        raise trouble
-    return got
+    return intents.status(intent, store=_place_of_intent(intent, store, config))
 
 
 def intent_show(
@@ -2738,37 +2725,49 @@ def intent_show(
     store: str | Path | None = None,
     config: str | Path | None = None,
 ) -> dict:
-    """One intent with its whole text (:func:`crowsnest.intents.show`), from this machine's
-    copies of the stores (the courier's mirrors, which hold every intent it handed out) or
-    the store itself; only from ``store`` when it is given. ``KeyError`` when none has it."""
+    """One intent with its whole text (:func:`crowsnest.intents.show`), from the place
+    :func:`_place_of_intent` finds. ``KeyError`` when there is no such intent."""
     from crowsnest import intents
 
-    places = [store] if store is not None else _mirrors_with(intent, config)
-    for place in places:
-        if (got := intents.show(intent, store=place)) is not None:
-            return got
-    if store is None:
-        try:
-            if (
-                got := intents.show(intent, store=_console_root(None, config))
-            ) is not None:
-                return got
-        except ValueError:  # no store here: said below, with what to do
-            pass
-    raise KeyError(
-        f"no intent {intent!r} on this machine: ask on the one whose `crowsnest watch` "
-        "printed it, or pass --store DIR"
-    )
+    got = intents.show(intent, store=_place_of_intent(intent, store, config))
+    if got is None:
+        where = "in that store" if store else "in the store or in this machine's copies"
+        raise KeyError(f"no intent {intent!r} {where}")
+    return got
 
 
-def _mirrors_with(intent: str, config: str | Path | None) -> list[Path]:
-    """The courier's mirrors on this machine that hold ``intent``."""
-    from crowsnest import courier
+def _place_of_intent(
+    intent: str, store: str | Path | None, config: str | Path | None
+) -> str | Path:
+    """Where one intent is read from: ``store`` when given, else the configured store when
+    it is a folder here that holds it, else the courier's copy of a store on this machine
+    that does (:func:`crowsnest.courier.mirrors_here`), so an intent is found where it was
+    handed out, wherever its store is. When none does: the configured store, or the
+    ``ValueError`` that says why it cannot be read here."""
+    from crowsnest import courier, intents
 
-    if not courier.DOC_ID.match(intent):
+    def holds(place: str | Path) -> bool:
+        return intents.status(intent, store=place)["status"] != intents.MISSING
+
+    if store is not None:
+        return store
+    if not courier.DOC_ID.fullmatch(intent):
         raise ValueError(f"{intent!r} is not an intent id")
-    mirrors = courier.all_mirrors(config) or [courier.dflt_mirror()]
-    return [m for m in mirrors if (m / "intents" / f"{intent}.json").is_file()]
+    trouble = None
+    try:
+        configured = _console_root(None, config)
+        if holds(configured):
+            return configured
+    except OSError as exc:
+        trouble = ValueError(f"the config file cannot be read: {exc}")
+    except ValueError as exc:
+        trouble = exc
+    for mirror in courier.mirrors_here():
+        if holds(mirror):
+            return mirror
+    if trouble is not None:
+        raise trouble
+    return configured
 
 
 def intent_held(

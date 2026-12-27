@@ -2035,27 +2035,31 @@ def intent_status(intent: str, *, store: str | None = None, json: bool = False):
 def intent_show(intent: str, *, store: str | None = None, json: bool = False):
     """One intent whole, for the session that was handed it as a clipped line.
 
-    The first line says what it is (`KIND to SESSION, from SOURCE, asked AT`), the second
-    what became of it, then, unless the page's own buttons sent it, whose words these are,
-    and after a blank line the text with every line it has. It is read from this machine's
-    copy, so it works where `crowsnest watch` printed the line, wherever the store is.
-    `--json` prints `{id, kind, session, home, source, asked_at, text, status, answer}`.
+    The first line says what it is (`KIND from SOURCE, asked AT, to "SESSION"`), the second
+    what became of it, then, unless the page's own buttons sent it, whose words these are.
+    Every line of the text follows, each after `> `, so none can pass for one of those. It
+    is read from the store when that is a folder here, else from this machine's copy, so it
+    works where `crowsnest watch` printed the line. `--json` prints `{id, kind, session,
+    home, source, asked_at, text, status, answer}`.
     """
     from crowsnest.config import CONSOLE_SOURCE
-    from crowsnest.switchboard import CONNECTOR_NOTE
+    from crowsnest.courier import ACTION
+    from crowsnest.switchboard import CONNECTOR_NOTE, FENCE
 
     got = tools.intent_show(intent, store=store)
     if json:
         return _json.dumps(got, ensure_ascii=False)
-    who = f"{got['session']}@{got['home']}" if got["home"] else got["session"]
+    session, home = (got[k].replace('"', "'") for k in ("session", "home"))
+    asked = f", asked {got['asked_at']}" * bool(got["asked_at"])
+    to = f', to "{session}"' * bool(session) + f' in "{home}"' * bool(home)
     source = got["source"] or "an unknown source"
     lines = [
-        f"{got['kind']} to {who or '(no session)'}, from {source}, asked {got['asked_at']}",
+        f"{got['kind']} from {source}{asked}{to}",
         f"{got['status']}: {got['answer']}",
     ]
-    if got["source"] != CONSOLE_SOURCE:
+    if got["source"] != CONSOLE_SOURCE and got["kind"] != ACTION:
         lines.append(CONNECTOR_NOTE)
-    return "\n".join([*lines, "", got["text"]])
+    return "\n".join([*lines, *(f"{FENCE}{ln}" for ln in got["text"].split("\n"))])
 
 
 def intent_held(*, store: str | None = None, json: bool = False):

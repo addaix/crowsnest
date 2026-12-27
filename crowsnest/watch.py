@@ -596,7 +596,9 @@ def _where_whole(intent: str) -> str:
     """
     from crowsnest.courier import DOC_ID
 
-    return f" (whole: `crowsnest intent show {intent}`)" if DOC_ID.match(intent) else ""
+    if intent.startswith("-") or not DOC_ID.fullmatch(intent):
+        return ""  # an option, or no id at all
+    return f" (whole: `crowsnest intent show {intent}`)"
 
 
 def _held_event(held: str) -> dict:

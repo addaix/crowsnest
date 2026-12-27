@@ -88,6 +88,7 @@ __all__ = [
     "dflt_copy",
     "dflt_mirror",
     "dir_copy",
+    "mirrors_here",
     "rsync_copy",
     "tick",
 ]
@@ -1174,6 +1175,23 @@ def all_mirrors(config: str | Path | None = None) -> list[Path]:
         if store and dflt_mirror(store) not in found:
             found.append(dflt_mirror(store))
     return found
+
+
+def mirrors_here() -> list[Path]:
+    """Every mirror on this machine, whatever store its config names now, or can name. A
+    read: unlike :func:`dflt_mirror` it moves and makes nothing, and a folder this process
+    may not list holds none."""
+    from crowsnest.paths import data_dir
+
+    base = data_dir() / "courier"
+    try:
+        mirrors = (base / MIRRORS).iterdir() if (base / MIRRORS).is_dir() else ()
+        found = sorted(p for p in mirrors if p.is_dir())
+        legacy = base / LEGACY_MIRROR
+        old = legacy.is_dir() and not legacy.is_symlink()  # a link is to one of these
+    except OSError:
+        return []
+    return [*found, legacy] if old else found
 
 
 def _stage(mirror: Path, path: Path) -> None:
@@ -5009,6 +5027,7 @@ def hand(
         "kind": kind,
         "session": session,
         "text": text,
+        "source": CONSOLE_SOURCE,  # the owner's own surface, as this function says
         "status": "handed",
         "at": stamp,
         "answer": f"handed to the crowsnest session at {stamp[11:16]} UTC",

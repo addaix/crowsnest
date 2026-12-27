@@ -889,24 +889,29 @@ def show(intent: str, *, store: str | Path) -> dict | None:
     """One intent whole: ``{"id", "kind", "session", "home", "source", "asked_at", "text",
     "status", "answer"}``, or ``None`` when ``store`` has no such document.
 
-    ``text`` is every line of it, without control characters; ``status`` and ``answer`` are
-    :func:`status`'s, and ``source`` is ``""`` when the document names no valid one. For a
-    session that was handed the intent as one clipped line (``crowsnest watch``, #830);
+    ``text`` is every line of it, without control characters; every other value is one
+    short line. ``status`` and ``answer`` are :func:`status`'s, and ``source`` is ``""``
+    when the document names no valid one, as ``asked_at`` is. For a session that was handed the intent as one clipped line (``crowsnest watch``, #830);
     :func:`status` never says the text.
     """
-    if not DOC_ID.match(intent):
+    if not DOC_ID.fullmatch(intent):
         raise ValueError(f"{intent!r} is not an intent id")
     doc = _read(_intents(store) / f"{intent}.json")
     if doc is None:
         return None
     said = status(intent, store=store)
+
+    def line(value: object) -> str:
+        return " ".join(_shown(str(value or "")).split())[:NAME_LIMIT]
+
     lines = str(doc.get("text") or "").splitlines()
     return {
         "id": intent,
-        **{k: _printable(str(doc.get(k) or "")) for k in ("kind", "session", "home")},
+        "kind": doc["kind"] if doc.get("kind") in (*KINDS, ACTION) else "intent",
+        **{k: line(doc.get(k)) for k in ("session", "home")},
         "source": source_of(doc),
-        "asked_at": _printable(str(doc.get("at") or "")),
-        "text": "\n".join(_printable(line).rstrip() for line in lines),
+        "asked_at": asked if _is_a_time(asked := line(doc.get("at"))) else "",
+        "text": "\n".join(_shown(line).rstrip() for line in lines),
         "status": said["status"],
         "answer": said["answer"],
     }
@@ -1166,6 +1171,19 @@ def _printable(text: str) -> str:
     """``text`` without control, format or private-use characters; a control becomes a
     space (:func:`crowsnest.courier.printable`, the one spelling of the rule)."""
     return printable(text)
+
+
+def _is_a_time(text: str) -> bool:
+    try:
+        datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    return True
+
+
+def _shown(text: str) -> str:
+    """:func:`_printable`, also without half characters, which no output can encode."""
+    return _printable(text).encode("utf-8", "ignore").decode("utf-8")
 
 
 def _read(path: Path) -> dict | None:
