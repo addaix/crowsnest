@@ -1179,18 +1179,17 @@ def all_mirrors(config: str | Path | None = None) -> list[Path]:
 
 def mirrors_here(config: str | Path | None = None) -> list[Path]:
     """Every mirror on this machine: those of the stores its config names now
-    (``[courier] remote``, then ``actions_store``), then any other a courier here has kept.
-    A read: unlike :func:`dflt_mirror` it moves and makes nothing, and a folder this
+    (``[courier] remote``, then ``actions_store``), then any other a courier here has kept,
+    the one from before there was one per store last. A read: unlike :func:`dflt_mirror` it moves and makes nothing, and a folder this
     process may not list holds none."""
     from crowsnest.config import courier_settings
     from crowsnest.paths import data_dir
 
     try:
         settings = courier_settings(path=config)
-        stores = [s for s in (settings.remote, settings.actions_store) if s]
-    except (OSError, ValueError):
-        stores = []
-    named = [store_key(store) for store in stores]
+        named = [store_key(s) for s in (settings.remote, settings.actions_store) if s]
+    except (OSError, ValueError, RuntimeError):  # RuntimeError: links in a circle
+        named = []
     base = data_dir() / "courier"
     try:
         mirrors = (base / MIRRORS).iterdir() if (base / MIRRORS).is_dir() else ()

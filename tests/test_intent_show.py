@@ -219,7 +219,30 @@ def test_a_store_that_may_not_be_read_is_said(tmp_path, machine):
     (tmp_path / "config.toml").write_text(f"[courier]\nremote = '{shut / 'store'}'\n")
     shut.chmod(0)
     try:
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="or its store cannot be read"):
             tools.intent_status("20260101120000-ab12cd34")
     finally:
         shut.chmod(0o700)
+
+
+def test_the_copies_come_in_the_order_the_config_names_them(tmp_path, machine):
+    names = [str(tmp_path / f"store{i}") for i in range(5)]
+    for name in names:
+        (data_dir() / "courier" / "mirrors" / courier.store_key(name)).mkdir(parents=True)
+    cfg = tmp_path / "other.toml"  # the one that is given, not the one this machine has
+    for remote, actions in (names[:2], names[3:], names[1::-1]):
+        cfg.write_text(
+            f"[courier]\nremote = '{remote}'\nactions_store = '{actions}'\n"
+            f"page_key = '{'A' * 43}='\n"
+        )
+        found = [mirror.name for mirror in courier.mirrors_here(cfg)]
+        assert found[:2] == [courier.store_key(remote), courier.store_key(actions)]
+        assert len(found) == 5
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="links need a right there")
+def test_a_store_that_is_no_path_hides_no_copy(tmp_path, machine):
+    intent = _handed(machine)
+    (tmp_path / "loop").symlink_to(tmp_path / "loop")
+    (tmp_path / "config.toml").write_text(f"[courier]\nremote = '{tmp_path / 'loop'}'\n")
+    assert intent_status(intent).startswith("handed:")
