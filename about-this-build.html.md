@@ -1,17 +1,17 @@
 # About this build
 
-This documentation was built on **2026-12-27 15:36 UTC** from commit 2e95f18 on branch main, for **crowsnest 0.0.508** (from pyproject.toml).
+This documentation was built on **2026-12-27 16:25 UTC** from commit ba202a1 on branch main, for **crowsnest 0.0.509** (from pyproject.toml).
 
 #### WARNING
 The documentation and the package may be misaligned:
 
-- The documented version (0.0.508) is behind the latest release on PyPI (0.0.509): `pip install crowsnest` gives newer code than these docs describe.
+- The documented version (0.0.509) is behind the latest release on PyPI (0.0.510): `pip install crowsnest` gives newer code than these docs describe.
 
 ## Source
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 2e95f18c5bc3a2f37e3768a25d1b99b9b1280f1d |
+| Commit              | ba202a1e1ccea54061d8292d2184477a1c12104b |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -22,9 +22,9 @@ The documentation and the package may be misaligned:
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/crowsnest                                                              |
-| Run          | 52130219897                                                                   |
+| Run          | 52136306687                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 2e95f18c5bc3a2f37e3768a25d1b99b9b1280f1d (in the history of the built commit) |
+| Event commit | ba202a1e1ccea54061d8292d2184477a1c12104b (in the history of the built commit) |
 
 ## Tools
 
@@ -49,13 +49,13 @@ The documentation and the package may be misaligned:
 
 ## Package on PyPI
 
-Latest release: 0.0.509, newer than the documented version (0.0.508).
+Latest release: 0.0.510, newer than the documented version (0.0.509).
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 2e95f18c5bc3a2f37e3768a25d1b99b9b1280f1d
+git checkout ba202a1e1ccea54061d8292d2184477a1c12104b
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

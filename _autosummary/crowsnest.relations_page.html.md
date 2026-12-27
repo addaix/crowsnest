@@ -3,8 +3,8 @@
 The relations graph as a page: one self-contained file, three lenses over one document.
 
 [`crowsnest.relations`](crowsnest.relations.html.md#module-crowsnest.relations) says what relates to what, as data. This module is the half a
-person looks at: it puts that document into a page that opens on the few things worth
-seeing and lets everything else be reached from there.
+person looks at: it puts that document into a page that opens on what waits on that
+person (the inbox) and lets everything else be reached from there.
 
 **Three lenses, one document.** The *inbox* lists what waits on the person: the sessions
 that ask something of them, most pressing first, and the answers to their own questions
@@ -50,9 +50,9 @@ already sanitised where the document was made (the script only sets text). The d
 library (Cytoscape.js, MIT, [`LIBRARY`](#crowsnest.relations_page.LIBRARY)) ships in the package and is inlined, with
 its licence. Colours are the report’s own tokens, light and dark.
 
-`entry=` is which lens the page opens on ([`ENTRIES`](#crowsnest.relations_page.ENTRIES)), and `nav=` the links to
-the owner’s other pages: both are the embedding’s to choose, so they are arguments and
-never read from a global.
+`entry=` is which lens the page opens on ([`ENTRIES`](#crowsnest.relations_page.ENTRIES); the inbox when it is not
+given), and `nav=` the links to the owner’s other pages: both are the embedding’s to
+choose, so they are arguments and never read from a global.
 
 ```pycon
 >>> from crowsnest.relations import relations
@@ -93,8 +93,9 @@ schedule; one that has not been replaced in this long is not showing the present
 
 ### crowsnest.relations_page.ENTRIES *= ('inbox', 'map', 'hybrid', 'docket', 'board')*
 
-The lens a page may open on. `inbox` is what waits on the owner; `hybrid` is the
-map with the first few asks above it; `docket` is the inbox’s former name.
+The lens a page may open on. `inbox` is what waits on the owner. `hybrid` (the
+first few asks above the map, which the inbox lists itself) and `docket` are former
+names of it, still accepted so that a config file which holds one opens the inbox.
 
 ### crowsnest.relations_page.KEPT_SHOWN *= 100*
 
@@ -173,13 +174,14 @@ readable time is listed last and never ahead of today’s.
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### crowsnest.relations_page.render_relations_page(doc, `*`, title='crowsnest', entry='map', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None, asks=None, reference='', pile='', pile_app='', machine='', machines=(), copied_asks=())
+### crowsnest.relations_page.render_relations_page(doc, `*`, title='crowsnest', entry='inbox', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None, asks=None, reference='', pile='', pile_app='', machine='', machines=(), copied_asks=())
 
 `doc` ([`crowsnest.relations.relations()`](crowsnest.relations.html.md#crowsnest.relations.relations)’s document) as one self-contained
 HTML page.
 
 `entry` is the lens it opens on ([`ENTRIES`](#crowsnest.relations_page.ENTRIES)); a lens named in the page’s
-address overrides it, so a link to a view reopens that view. `nav` is the links to
+address overrides it, so a link to a view reopens that view (on a page that opens on the
+inbox, one that names a view of the map and no lens means the map). `nav` is the links to
 show to other pages, as `(label, href)` pairs or a mapping, each opened in the top
 window (the page is usually framed); `current` is the label of this page among
 them. `stale_minutes` is when the page’s “as of” turns into a warning, and
