@@ -92,8 +92,8 @@ write the brief, because the brief you copy from was written for a different kin
 | Applying a documented procedure across repositories — a sweep, a migration, a rollout | **Sonnet, effort `medium`** | **sequential, one corpus at a time** |
 | A bounded review, or one judgment call the worker flagged as hard | Opus, as a **subagent inside the worker** | short prompt, narrow question |
 
-**Never copy `-m` from the previous brief.** A work-package template carries the flags of
-the task it was written for; a sweep dispatched with the design session's `-m fable -e high`
+**Never copy `--model` from the previous brief.** A work-package template carries the flags of
+the task it was written for; a sweep dispatched with the design session's `--model fable --effort high`
 costs many times what it needs to and can burn a week's allowance in an afternoon. State the
 model and the reason on the dispatch line: *"sonnet, medium — procedural, the skill is the
 procedure"*, *"fable, high — no procedure exists for this yet"*.
