@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from crowsnest.attention import QUESTION as _QUESTION
+from crowsnest.staging import replace
 
 __all__ = [
     "ANSWERED",
@@ -264,9 +265,9 @@ def _cached(path: Path, cache_dir: Path) -> _Read:
     except (OSError, ValueError, KeyError, TypeError):
         pass
     read = _read(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_suffix(".json.tmp")
-    tmp.write_text(
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    replace(  # it holds what the person typed: their own file, mode 0600
+        target,
         json.dumps(
             {
                 "stamp": stamp,
@@ -279,9 +280,7 @@ def _cached(path: Path, cache_dir: Path) -> _Read:
             },
             ensure_ascii=False,
         ),
-        encoding="utf-8",
     )
-    tmp.replace(target)
     return read
 
 

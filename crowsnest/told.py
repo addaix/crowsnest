@@ -170,11 +170,17 @@ class Ask:
     typed_after: str = ""
 
 
-def told(exchanges: Iterable[Any], *, briefed: bool = False) -> tuple[Message, ...]:
+def told(
+    exchanges: Iterable[Any],
+    *,
+    briefed: bool = False,
+    clean: Callable[[str], str] = str,
+) -> tuple[Message, ...]:
     """The messages of a session's exchanges (:class:`openloops.exchanges.Exchange`).
 
     ``briefed``: the first prompt is the brief of the session that started this one, so
-    the reply to it answers nobody.
+    the reply to it answers nobody. ``clean`` is given each message that is told, whole:
+    a page's sanitiser must judge a text before it is split into parts.
     """
     found: dict[str, Message] = {}
     for i, e in enumerate(exchanges):
@@ -184,7 +190,8 @@ def told(exchanges: Iterable[Any], *, briefed: bool = False) -> tuple[Message, .
             said = parts(text)
             reports = any(p.part in (TELLING, WRITEBACK, RECAP) for p in said)
             if said and (k == last or reports or reading(said).asks == ASKS):
-                found[uuid] = Message(uuid, at, e.uuid, by_person and k == last, said)
+                kept = parts(clean(text))
+                found[uuid] = Message(uuid, at, e.uuid, by_person and k == last, kept)
     return tuple(sorted(found.values(), key=lambda m: m.at))
 
 

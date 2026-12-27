@@ -393,3 +393,38 @@ def test_a_program_that_does_not_start_is_said_as_any_other_failure(tmp_path):
     send = publish.command_publisher(["no-such-program-here", "{page}"])
     with pytest.raises(ValueError, match="no-such-program-here did not start"):
         send(tmp_path / "page.html", "")
+
+
+def test_the_logs_go_with_the_configured_page_and_not_with_a_try(tmp_path, monkeypatch):
+    monkeypatch.setattr(tools, "live_sessions", lambda *a, **k: [])
+    sent = []
+    monkeypatch.setattr(
+        tools, "_send_session_logs", lambda to, **kw: sent.append(to) or {"to": to}
+    )
+    cfg = tmp_path / "config.toml"
+    page = tmp_path / "synced" / "index.html"
+    cfg.write_text(f"[publish]\nto = '{page}'\n[relations]\nlogs_to = '/srv/logs'\n")
+    run = {"config": cfg, "home": demo_home(tmp_path), "tz": "UTC"}
+    run["page_path"] = tmp_path / "page.html"
+    for elsewhere in (
+        {"to": str(tmp_path / "try.html")},
+        {"publisher": lambda page, to: "x"},
+    ):
+        assert list(tools.publish(**elsewhere, **run)["logs"]) == ["skipped"]
+    assert sent == []
+    assert tools.publish(**run)["logs"] == {"to": "/srv/logs"}
+
+
+def test_logs_that_were_not_sent_are_said(monkeypatch, capsys):
+    from crowsnest import __main__ as cli
+
+    result = {"bytes": 1, "to": "/x", "generated": {}}
+    result["logs"] = {"error": "ValueError: no", "failed": ["a: OSError"], "waiting": 3}
+    result["logs"]["skipped"] = "elsewhere"
+    monkeypatch.setattr(tools, "publish", lambda **kw: result)
+    monkeypatch.setattr(tools, "push_ledgers", lambda **kw: None)
+    cli.publish()
+    said = capsys.readouterr().err
+    assert "not sent: ValueError: no" in said and "not sent: elsewhere" in said
+    assert "1 logs kept as they were (a: OSError)" in said
+    assert "3 logs wait for the next run" in said

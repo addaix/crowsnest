@@ -1749,6 +1749,7 @@ def publish(
     blocked: bool | None = None,
     questions: bool | None = None,
     pages_root: str | Path | None = None,
+    logs_root: str | Path | None = None,
     generation_budget: float | None = None,
 ) -> dict:
     """Render the report as a whole page and deliver it where its owner reads it.
@@ -1832,6 +1833,11 @@ def publish(
     # A destination for the register's own page, or session pages, ask for the register.
     session_settings = questions_settings(path=config)
     questions = bool(questions or asked_to or session_settings.pages)
+    publishes_as_configured = (
+        publisher is None
+        and (to or settings.to) == settings.to
+        and list(command or settings.command) == list(settings.command)
+    )
     sends_by_to = False
     if publisher is None:
         if not to and not command:
@@ -1958,6 +1964,19 @@ def publish(
         result["seconds"] = run["seconds"]
     except OSError as exc:
         result["record"] = f"not written: {exc}"
+    # Last, since it may take its whole time budget: everything else is already where it
+    # goes. A page made for another place (a try) leaves the config's logs alone.
+    if wanted.logs_to and not publishes_as_configured:
+        result["logs"] = {"skipped": "this run publishes elsewhere than [publish] says"}
+    elif wanted.logs_to:
+        result["logs"] = _send_session_logs(
+            wanted.logs_to,
+            rows=made["rows"],
+            home=home,
+            all_homes=all_homes,
+            config=config,
+            root=logs_root,
+        )
     return result
 
 
@@ -2064,6 +2083,41 @@ def _send_session_pages(to: str, *, root=None, empty: bool = False) -> dict:
         return {"error": f"{type(exc).__name__}: {exc}"}
     held = len(list(folder.glob(_question_pages.PATTERN)))
     return {"to": sent, "written": held}
+
+
+def _send_session_logs(
+    to: str,
+    *,
+    rows: Iterable[Mapping],
+    home: str | Path | None = None,
+    all_homes: bool = False,
+    config: str | Path | None = None,
+    root: str | Path | None = None,
+) -> dict:
+    """Make the documents of each session's log (:mod:`crowsnest.session_logs`) and make
+    the destination hold exactly those. A failure is a result, never an exception: the
+    pages are already delivered."""
+    from crowsnest import publish as _publish
+    from crowsnest import refstate as _refstate
+    from crowsnest import session_logs as _session_logs
+
+    try:
+        folder = _session_logs.dflt_root() if root is None else Path(root)
+        made = _session_logs.refresh(
+            rows,
+            locate=_transcript_locator(home=home, all_homes=all_homes, config=config),
+            # a day more than is shown: the first day shown began up to a day before
+            typed=typed_by_session(
+                hours=(_session_logs.DFLT_DAYS + 1) * 24, config=config
+            ),
+            briefed=spawned_sessions(),
+            ref_state=partial(_refstate.state_of, store=_refstate.dflt_store()),
+            root=folder,
+        )
+        sent = _publish.sync_dir(folder, to, pattern=_session_logs.PATTERN)
+    except Exception as exc:  # noqa: BLE001 -- see above
+        return {"error": f"{type(exc).__name__}: {exc}"}
+    return {"to": sent, **made}
 
 
 #: A claim card's file name: ``card-<session id>.json``. The prefix is the guard: a card

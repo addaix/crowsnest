@@ -24,7 +24,7 @@ def root(tmp_path):
 
 @pytest.fixture
 def client(root, monkeypatch):
-    for name in ("PAGE", "STORE", "HOSTS", "SESSIONS", "LEGACY_HOST"):
+    for name in ("PAGE", "STORE", "HOSTS", "SESSIONS", "LOGS", "LEGACY_HOST"):
         monkeypatch.delenv(f"CROWSNEST_{name}", raising=False)
     return TestClient(mk_app(root=root))
 
@@ -159,6 +159,21 @@ def test_session_pages_carry_strict_headers_on_every_answer(client, root):
     assert "script-src" not in SESSION_PAGE_HEADERS["Content-Security-Policy"]
 
 
+def test_a_log_is_served_by_its_name_alone(client, root):
+    logs = root / "logs"
+    logs.mkdir()
+    for name in ("log-ab-1.json", "log-ab-1.2026-01-02.json", "notes.json"):
+        (logs / name).write_text('{"v":1}')
+    (logs / "log-link.json").symlink_to(root / "index.html")
+    for name in ("log-ab-1.json", "log-ab-1.2026-01-02.json"):
+        r = client.get(f"/logs/{name}")
+        assert (r.status_code, r.json()) == (200, {"v": 1})
+        assert r.headers["cache-control"] == "no-store"
+        assert r.headers["x-content-type-options"] == "nosniff"
+    for name in ("notes.json", "log-link.json", "log-gone.json", "log-..%2Fx.json"):
+        assert client.get(f"/logs/{name}").status_code == 404
+
+
 def test_env_and_keywords_choose_directories(root, tmp_path, monkeypatch):
     other = tmp_path / "elsewhere"
     other.mkdir()
@@ -177,8 +192,9 @@ def test_auth_hook_guards_every_route(root):
 
     c = TestClient(mk_app(root=root, auth=deny))
     assert [
-        c.get(u).status_code for u in ("/health", "/page", "/sessions/abc-1.html")
-    ] == [401] * 3
+        c.get(u).status_code
+        for u in ("/health", "/page", "/sessions/abc-1.html", "/logs/log-a.json")
+    ] == [401] * 4
     ok = TestClient(mk_app(root=root, auth=lambda: None))
     assert ok.get("/health").json() == {"ok": True}
 

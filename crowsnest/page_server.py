@@ -45,7 +45,7 @@ environment variable (``CROWSNEST_PAGE``, ``CROWSNEST_STORE``, ``CROWSNEST_HOSTS
 
 Endpoints: GET /health · GET /hosts · GET /stamp · GET /page · GET /relations ·
 GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · GET
-/sessions/{name} · GET /claims/{session_id}, and the seven stamp-to-POST ones again under ``/hosts/{host}/``.
+/sessions/{name} · GET /logs/{name} · GET /claims/{session_id}, and the seven stamp-to-POST ones again under ``/hosts/{host}/``.
 
 >>> sorted(COLLECTIONS)
 ['attention', 'console', 'intents', 'live']
@@ -99,6 +99,8 @@ SESSION_PAGE_HEADERS = {
     "X-Content-Type-Options": "nosniff",
 }
 SESSION_PAGE_RE = re.compile(r"^[A-Za-z0-9_-]{1,100}\.html$")
+#: A session's log, or one day of it (:mod:`crowsnest.session_logs`).
+LOG_RE = re.compile(r"log-[A-Za-z0-9_-]{1,150}(?:\.\d{4}-\d\d-\d\d)?\.json", re.ASCII)
 CARD_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{3,63}")
 CARDS_DIR = "claims"
 CARD_PREFIX = "card-"
@@ -274,6 +276,7 @@ def mk_app(
     store: str | os.PathLike | None = None,
     hosts: str | os.PathLike | None = None,
     sessions: str | os.PathLike | None = None,
+    logs: str | os.PathLike | None = None,
     legacy_host: str | None = None,
     auth: Callable | None = None,
     max_body_bytes: int = MAX_BODY_BYTES,
@@ -294,6 +297,8 @@ def mk_app(
     :param store: the legacy host's store (``$CROWSNEST_STORE``, ``<root>/db``).
     :param hosts: one subdirectory per other host (``$CROWSNEST_HOSTS``, ``<root>/hosts``).
     :param sessions: the folder of session pages (``$CROWSNEST_SESSIONS``, ``<root>/sessions``).
+    :param logs: the folder of the sessions' logs (``$CROWSNEST_LOGS``, ``<root>/logs``),
+        which ``[relations] logs_to`` fills.
     :param legacy_host: the host served at the unprefixed routes (``$CROWSNEST_LEGACY_HOST``, ``mac``).
     :param auth: a FastAPI dependency run before every route (raise ``HTTPException`` to refuse).
     :param max_body_bytes: the largest request body accepted (413 above it).
@@ -315,6 +320,7 @@ def mk_app(
     from fastapi.responses import FileResponse, HTMLResponse
 
     hosts_arg, page_arg, store_arg, sessions_arg = hosts, page, store, sessions
+    logs_arg = logs
     signing_key = (
         page_key if page_key is not None else os.environ.get("CROWSNEST_PAGE_KEY")
     )
@@ -548,6 +554,16 @@ def mk_app(
         if not SESSION_PAGE_RE.match(name) or not path.is_file() or path.is_symlink():
             return HTMLResponse("Not found", status_code=404, headers=session_headers)
         return FileResponse(path, media_type="text/html", headers=session_headers)
+
+    @app.get("/logs/{name}")
+    def session_log(name: str):
+        """One document of a session's log. A session that has none is a 404, which the
+        page tells apart from a server it cannot reach."""
+        path = _path(logs_arg, "CROWSNEST_LOGS", data_root / "logs") / name
+        headers = {**NO_STORE, "X-Content-Type-Options": "nosniff"}
+        if not LOG_RE.fullmatch(name) or not path.is_file() or path.is_symlink():
+            raise HTTPException(404, "no such log", headers=headers)
+        return FileResponse(path, media_type="application/json", headers=headers)
 
     def _card_dirs():
         """``(host, folder)`` for every place a card may be: the legacy host's beside its

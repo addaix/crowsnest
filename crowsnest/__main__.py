@@ -1374,6 +1374,19 @@ def _publish_locked(
             f"crowsnest: skipped {spent['skipped']} generated lines this run ({why})",
             file=sys.stderr,
         )
+    logs = result.get("logs") or {}
+    if logs.get("error"):
+        print(f"crowsnest: the logs were not sent: {logs['error']}", file=sys.stderr)
+    if logs.get("skipped"):
+        print(f"crowsnest: the logs were not sent: {logs['skipped']}", file=sys.stderr)
+    if logs.get("failed"):
+        print(
+            f"crowsnest: {len(logs['failed'])} logs kept as they were "
+            f"({', '.join(logs['failed'][:3])})",
+            file=sys.stderr,
+        )
+    if logs.get("waiting"):
+        print(f"crowsnest: {logs['waiting']} logs wait for the next run", file=sys.stderr)
     from crowsnest.publish import span
 
     took = f" in {span(result['seconds'])}" if "seconds" in result else ""
