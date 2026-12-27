@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.512] - 2026-12-27
+
+- Worker texts: answer an order with something to say, and tell the session that needs it ([#891](https://github.com/addaix/crowsnest/pull/891))
+
 ## [0.0.511] - 2026-12-27
 
 - A mark of the map's Overview is named when it is pointed at or open ([#889](https://github.com/addaix/crowsnest/pull/889))
