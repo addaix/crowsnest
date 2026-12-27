@@ -891,8 +891,9 @@ def show(intent: str, *, store: str | Path) -> dict | None:
 
     ``text`` is every line of it, without control characters; every other value is one
     short line. ``status`` and ``answer`` are :func:`status`'s, and ``source`` is ``""``
-    when the document names no valid one, as ``asked_at`` is. For a session that was handed the intent as one clipped line (``crowsnest watch``, #830);
-    :func:`status` never says the text.
+    when the document names no valid one, as ``asked_at`` is. For a session that was handed
+    the intent as one clipped line (``crowsnest watch``, #830); :func:`status` never says
+    the text.
     """
     if not DOC_ID.fullmatch(intent):
         raise ValueError(f"{intent!r} is not an intent id")

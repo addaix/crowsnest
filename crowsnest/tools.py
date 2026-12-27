@@ -2759,10 +2759,10 @@ def _place_of_intent(
         if holds(configured):
             return configured
     except OSError as exc:
-        trouble = ValueError(f"the config file cannot be read: {exc}")
+        trouble = ValueError(f"the config file or its store cannot be read: {exc}")
     except ValueError as exc:
         trouble = exc
-    for mirror in courier.mirrors_here():
+    for mirror in courier.mirrors_here(config):
         if holds(mirror):
             return mirror
     if trouble is not None:

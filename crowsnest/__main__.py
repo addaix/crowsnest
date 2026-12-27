@@ -2036,7 +2036,7 @@ def intent_show(intent: str, *, store: str | None = None, json: bool = False):
     """One intent whole, for the session that was handed it as a clipped line.
 
     The first line says what it is (`KIND from SOURCE, asked AT, to "SESSION"`), the second
-    what became of it, then, unless the page's own buttons sent it, whose words these are.
+    what became of it, then, when a connector sent it, that its words are to be weighed.
     Every line of the text follows, each after `> `, so none can pass for one of those. It
     is read from the store when that is a folder here, else from this machine's copy, so it
     works where `crowsnest watch` printed the line. `--json` prints `{id, kind, session,

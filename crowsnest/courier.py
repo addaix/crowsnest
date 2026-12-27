@@ -1177,16 +1177,25 @@ def all_mirrors(config: str | Path | None = None) -> list[Path]:
     return found
 
 
-def mirrors_here() -> list[Path]:
-    """Every mirror on this machine, whatever store its config names now, or can name. A
-    read: unlike :func:`dflt_mirror` it moves and makes nothing, and a folder this process
-    may not list holds none."""
+def mirrors_here(config: str | Path | None = None) -> list[Path]:
+    """Every mirror on this machine: those of the stores its config names now
+    (``[courier] remote``, then ``actions_store``), then any other a courier here has kept.
+    A read: unlike :func:`dflt_mirror` it moves and makes nothing, and a folder this
+    process may not list holds none."""
+    from crowsnest.config import courier_settings
     from crowsnest.paths import data_dir
 
+    try:
+        settings = courier_settings(path=config)
+        stores = [s for s in (settings.remote, settings.actions_store) if s]
+    except (OSError, ValueError):
+        stores = []
+    named = [store_key(store) for store in stores]
     base = data_dir() / "courier"
     try:
         mirrors = (base / MIRRORS).iterdir() if (base / MIRRORS).is_dir() else ()
         found = sorted(p for p in mirrors if p.is_dir())
+        found.sort(key=lambda p: named.index(p.name) if p.name in named else len(named))
         legacy = base / LEGACY_MIRROR
         old = legacy.is_dir() and not legacy.is_symlink()  # a link is to one of these
     except OSError:

@@ -196,3 +196,30 @@ def test_the_copy_kept_before_there_was_one_per_store_is_read_too(machine):
     legacy.mkdir(parents=True)
     path.rename(legacy / path.name)
     assert tools.intent_show(doc["id"])["text"] == LONG
+
+
+@pytest.mark.parametrize("old", [f"someone@old{i}:/srv/db" for i in range(6)])
+def test_the_copy_of_the_configured_store_comes_first(tmp_path, machine, old):
+    """Two copies, as after a store is renamed: the one the next tick carries counts."""
+    path, doc = _doc(_handed(machine))
+    other = data_dir() / "courier" / "mirrors" / courier.store_key(old) / "intents"
+    other.mkdir(parents=True)
+    (other / path.name).write_text(json.dumps({**doc, "text": "an older copy"}))
+    courier.answer(doc["id"], "passed on")
+    assert intent_status(doc["id"]) == "done: passed on"
+    assert tools.intent_show(doc["id"])["text"] == LONG
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="folder modes are POSIX")
+def test_a_store_that_may_not_be_read_is_said(tmp_path, machine):
+    if os.geteuid() == 0:
+        pytest.skip("root reads every folder")
+    shut = tmp_path / "shut"
+    (shut / "store" / "intents").mkdir(parents=True)
+    (tmp_path / "config.toml").write_text(f"[courier]\nremote = '{shut / 'store'}'\n")
+    shut.chmod(0)
+    try:
+        with pytest.raises(ValueError):
+            tools.intent_status("20260101120000-ab12cd34")
+    finally:
+        shut.chmod(0o700)
