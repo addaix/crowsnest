@@ -1632,6 +1632,28 @@ _LINE_LABEL = re.compile(r"(?:\w[\w .-]{0,30})?[\s*_]{0,4}:?")
 _AROUND_A_LABEL = " \t\r\n>*_.!-"
 
 
+def _is_a_report(clause: str) -> bool:
+    """Does one clause say what is done, or nothing, and ask for nothing?
+
+    >>> _is_a_report('#12 landed'), _is_a_report('merge #12'), _is_a_report('a bigger disk')
+    (True, False, False)
+    """
+    if _SECTION_NAME.fullmatch(clause) or _WANTS_NO_ANSWER.fullmatch(clause):
+        return True
+    bare = clause.strip(_AROUND_A_LABEL)
+    if not bare or _NEEDS_NOTHING.fullmatch(clause):
+        return True
+    if _AN_ORDER.search(clause):
+        return False
+    if ":" in bare and _LINE_LABEL.fullmatch(bare):
+        return True
+    clause = _WENT_TO.sub(r"\1", clause)
+    asks = any(found.search(clause) for found in (_STILL_ASKS, _DECISION, _ACTION))
+    if asks or _NOT_JUST_A_REPORT.search(clause):
+        return _opens_with_nothing(clause) or bool(_NOTHING_REALLY.match(clause))
+    return bool(_REPORTS.search(clause))
+
+
 def _only_reports(text: str) -> bool:
     """Does a request's ``text`` hold an all-clear, and nothing beside it that may ask?
 
@@ -1652,24 +1674,6 @@ def _only_reports(text: str) -> bool:
     False
     """
 
-    def reports(clause: str) -> bool:
-        if _SECTION_NAME.fullmatch(clause) or _WANTS_NO_ANSWER.fullmatch(clause):
-            return True
-        bare = clause.strip(_AROUND_A_LABEL)
-        if not bare or _NEEDS_NOTHING.fullmatch(clause):
-            return True
-        if _AN_ORDER.search(clause):
-            return False
-        if ":" in bare and _LINE_LABEL.fullmatch(bare):
-            return True
-        clause = _WENT_TO.sub(r"\1", clause)
-        if _asks_something(clause) or _NOT_JUST_A_REPORT.search(clause):
-            return _opens_with_nothing(clause) or bool(_NOTHING_REALLY.match(clause))
-        return bool(_REPORTS.search(clause))
-
-    def _asks_something(clause: str) -> bool:
-        return any(asks.search(clause) for asks in (_STILL_ASKS, _DECISION, _ACTION))
-
     if len(text) > _MOST_REPORTS:
         return False
     left = [text]
@@ -1681,7 +1685,7 @@ def _only_reports(text: str) -> bool:
             if not found:
                 return False
             rest = f"{one[: found.start()]}\n{one[found.end() :]}"
-            within += [c for c in _CLAUSE_END.split(rest) if not reports(c)]
+            within += [c for c in _CLAUSE_END.split(rest) if not _is_a_report(c)]
         if not within:
             return True
         left = within
@@ -1983,6 +1987,101 @@ def _addressed_to(text: str, owner: str) -> list[str]:
     return found
 
 
+#: Labels under which a session tells what it did, or where something is. Labels are free
+#: words, so a line under any other is taken as an ask, and one under these still asks when
+#: it says so (:data:`_ASKS_ANYWHERE`): a false ask costs a glance, and a missed one lets a
+#: session be closed over its question.
+_TELLING_LABELS = re.compile(
+    r"brief|lane|scope|context|dispatched by|project folder|folder|"
+    r"working folder|scratch|docs|file|files|url|links|repo|plan|log|"
+    r"ledger|handoff|branch|branches|branch at start|worktree|worktrees|"
+    r"commit|commits|pr|prs|backlog|session|sessions|started|ended|resume|"
+    r"to resume|resume from|resume prompt|how to resume|closed|partial|"
+    r"noissue|skipped|not started|needs-deploy|needs-pull|side-effects|"
+    r"write-back|recap|done|landed|merged|shipped|released|deployed|"
+    r"published|fixed|filed|approved|answered|asked|last asked|"
+    r"original ask|decided|decided by|decision taken|decisions taken|"
+    r"reviewed by|changed|updated|tests|ci|gate|checks|checked|verified|"
+    r"baseline|cost|version|result|results|last result|root cause|report|"
+    r"summary|note|notes|state|status"
+)
+#: What makes a line under a label that tells an ask all the same.
+_ASKS_ANYWHERE = re.compile(
+    r"(?i)\?(?=\s|$)|\bplease\b|\byou(?:rs?)?\b|\b(?:needs?|must|awaits?|awaiting)\b"
+    r"|\b(?:waits?|waiting|blocked)[ \t]+(?:on|for)\b(?![ \t]+\S*#\d)"  # an issue's turn
+)
+#: A line that opens with a label, in a list, a quote, a heading or bold too: the label, and
+#: the rest.
+_LABELLED = re.compile(
+    r"[ \t>*_+#\u2022\u2192-]{0,12}(?:\[ ?\][ \t]*)?(?:\(?(?:\d{1,2}|[a-z])[.)][ \t]*)?[*_`]{0,2}"
+    r"(?P<label>[^\W\d_][\w .'\u2019/&-]{0,60})(?:\([^()\n]{0,60}\))?[*_`]{0,2}"
+    r":[*_]{0,2}(?P<said>(?=[^\W\d_]|\s).*|)"
+)
+#: A clause that says the matter is over, and nothing else: "already merged", "fixed in
+#: #12". A report's word may be part of an ask too ("sign: the merged contract", "blocker:
+#: solved with a bigger disk").
+_IT_IS_OVER = re.compile(
+    r"(?i)\s*(?:(?:all|both|already|now)[ \t]+){0,2}"
+    r"(?:merged|landed|closed|done|released|deployed|published|shipped|pushed|fixed"
+    r"|answered|settled|resolved|solved|cleared|granted|given|gone)"
+    r"(?:[ \t]+(?:in|by|with|as)[ \t]+(?:[\w./-]*#\d+|https?://\S{1,300}|v?\d+\.\d\S{0,40}))?[\s.!]*"
+)
+
+
+def _asked_under_a_label(text: str) -> list[str]:
+    """What the lines of ``text`` that open with a label ask, each with the lines below it
+    up to the next label or a blank line, code as "(code)". Under a label that tells
+    (:data:`_TELLING_LABELS`), only what has a word that asks, or an order on a line of its
+    own; under any other, all but a "none", an ask filed as a ``manual-task`` issue, and a
+    report that the matter is over.
+
+    >>> _asked_under_a_label('Brief: x\\n\\ndecision: squash or rebase the branch')
+    ['decision: squash or rebase the branch']
+    >>> _asked_under_a_label('blocker: none left\\n\\nblocker: fixed in #12\\n\\nstatus: green')
+    []
+    >>> _asked_under_a_label('status: the deploy needs a card')
+    ['status: the deploy needs a card']
+    """
+
+    def asks(label: str, said: str) -> bool:
+        if not _substantive(said) or _ONLY_NONE.fullmatch(said) or _all_filed(said):
+            return False
+        if _TELLING_LABELS.fullmatch(label):
+            below = said.split("\n")[1:]
+            return bool(_ASKS_ANYWHERE.search(said) or any(map(_AN_ORDER.match, below)))
+        if len(said) > _MOST_REPORTS:
+            return True
+        first, *rest = _CLAUSE_END.split(said)
+        over = _opens_with_nothing(said) or _IT_IS_OVER.fullmatch(first)
+        return not over or not all(map(_is_a_report, rest))
+
+    found = []
+    for part in re.split(r"\n[ \t]*\n", _FENCE.sub("(code)", text)):
+        opened: list[tuple[str, list[str], list[str]]] = []
+        for line in part.splitlines():
+            if label := _LABELLED.fullmatch(line):
+                name = " ".join(label["label"].lower().split())
+                opened.append((name, [line.strip()], [label["said"].strip()]))
+            elif opened:
+                opened[-1][1].append(line.strip())
+                opened[-1][2].append(line)
+        for name, lines, said in opened:
+            if asks(name, "\n".join(said).strip()):
+                found.append("\n".join(lines).strip())
+    return found
+
+
+def _asked_below_a_nothing(questions: str) -> list[str]:
+    """What ``open questions`` asks under a label (:func:`_asked_under_a_label`) in the
+    paragraphs below a first one that asks nothing, or whose asks are filed."""
+    parts = [p for p in re.split(r"\n[ \t]*\n", questions) if p.strip()]
+    first, *rest = parts or [""]
+    if _substantive(first) and not _says_nothing_first(first) and not _all_filed(first):
+        return []
+    labelled = (p for p in rest if _LABEL_LINE.match(p.lstrip("\n")))
+    return _asked_under_a_label("\n\n".join(labelled))
+
+
 def _asked_after_a_nothing(questions: str, owner: str) -> str:
     """What ``open questions`` asks in a paragraph that opens with "none"; ``""`` when none
     of them does.
@@ -2021,25 +2120,37 @@ def from_ledger(row: Mapping, ledger: Mapping, *, owner: str = "") -> Verdict | 
     A request's ``asks`` are the one its reason quotes and every other "for <person>"
     section in the file (:func:`_asks`): a section appended after the first is still
     something the session needs. What an ``open questions`` that opens with "none" asks
-    after all (:func:`_asked_after_a_nothing`) comes last, and hides none of them.
+    after all (:func:`_asked_after_a_nothing`), and under a label below it
+    (:func:`_asked_below_a_nothing`), comes last, and hides none of them.
     """
     fields = ledger.get("fields") or {}
     owner = owner or DFLT_OWNER
     said = _from_ledger(ledger, fields, owner)
-    late = _asked_after_a_nothing(str(fields.get("open_questions") or ""), owner)
-    if not late:
+    questions = str(fields.get("open_questions") or "")
+    asks = said.asks if said is not None and said.group == "needs_you" else ()
+    known = len(asks)
+    if late := _asked_after_a_nothing(questions, owner):
+        asks = (*asks, Ask(late, *_written(ledger)))
+    told = {line.strip() for ask in asks for line in ask.text.splitlines()}
+    before = frozenset(told)
+    for text in _asked_below_a_nothing(questions):
+        # an ask that another reader quotes, with or without its label, is told once
+        whole, bare = text.splitlines(), text.partition(":")[2].strip().splitlines()
+        if not (told.issuperset(whole) or before.issuperset(bare)):
+            asks = (*asks, Ask(text, *_written(ledger)))
+            told.update(whole)
+    if known:
+        return replace(said, asks=asks)
+    if not asks:
         return said
-    ask = Ask(late, *_written(ledger))
-    if said is not None and said.group == "needs_you":
-        return replace(said, asks=(*said.asks, ask))
     return Verdict(
         "needs_you",
-        _why(late),
-        _one_line(late),
+        _why(asks[0].text),
+        _one_line(asks[0].text),
         "ledger:open questions",
-        ask.said_at,
-        ask.said_at_basis,
-        asks=(ask,),
+        asks[0].said_at,
+        asks[0].said_at_basis,
+        asks=asks,
     )
 
 
@@ -2050,7 +2161,10 @@ _OWN_LABELS = frozenset(
     + ("backlog", "blocker", "blockers")
 )
 #: A "none", with at most a word or two that say of what, and nothing after it.
-_ONLY_NONE = re.compile(r"(?i)\s*(?:none|nothing|n/a)(?:\s+(?:left|to resume))?[\s.!]*")
+_ONLY_NONE = re.compile(
+    r"(?i)\s*(?:none|nothing|nobody|no one|n/a|0)"
+    r"(?:\s+(?:left|known|needed|pending|remaining|so far|to resume|at the moment))?[\s.!]*"
+)
 
 
 def _asks_nothing(line: str) -> bool:
@@ -2073,6 +2187,8 @@ def _apart_from_a_nothing(questions: str) -> str:
 
     >>> _apart_from_a_nothing('none\\nresume from: nothing to resume')
     'none\\n\\nresume from: nothing to resume'
+    >>> _apart_from_a_nothing('none\\n\\nblocker: none')
+    'none\\n\\nblocker: none'
     >>> _apart_from_a_nothing('none\\none thing: squash or rebase?')
     'none\\none thing: squash or rebase?'
     >>> _apart_from_a_nothing('none\\nchoice: squash or rebase')
@@ -2085,7 +2201,7 @@ def _apart_from_a_nothing(questions: str) -> str:
         and below.strip()
         and all(_asks_nothing(line) for line in below.splitlines() if line.strip())
     ):
-        return f"{first}\n\n{below}"
+        return f"{first}\n\n{below.lstrip()}"
     return questions
 
 
@@ -2097,9 +2213,9 @@ def _from_ledger(ledger: Mapping, fields: Mapping, owner: str) -> Verdict | None
 
     # The field's paragraphs. One that opens with a ``Label:`` line (``Brief: ...``,
     # ``For Thor: ...``) is the session's own prose that landed under the field: it is read
-    # for requests as free text is. Every other paragraph is the field's answer, so
-    # ``- none`` + ``Brief: ...`` is not one long question, and ``- none yet`` + a real
-    # question below it still asks.
+    # for requests as free text is (:func:`from_ledger` reads what its labels ask). Every
+    # other paragraph is the field's answer, so ``- none`` + ``Brief: ...`` is not one long
+    # question, and ``- none yet`` + a real question below it still asks.
     raw_asked, *rest = [
         part for part in re.split(r"\n[ \t]*\n", questions) if part.strip()
     ] or [""]

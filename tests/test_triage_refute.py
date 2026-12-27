@@ -330,3 +330,151 @@ def test_a_long_line_of_requests_is_read_in_linear_time():
     began = time.perf_counter()
     classify_row(_row(), ledger=_ledger(line, state="done"))
     assert time.perf_counter() - began < 5  # 12 s and more when each reads it all
+
+
+# --------------------------------------------- a label that asks, under a "none" (#871)
+
+_ALL_DONE = "done — every PR merged, CI green"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "decision: squash or rebase the branch",
+        "sign: the contract in the inbox",
+        "blocker: billing is off",
+        "from you: the API key",
+        "Decision needed: the name of the package",
+        "Blocked on: the staging key",
+        "needs: a bigger disk",
+        "Your call (no hurry): keep the old name",
+        "Brief: see the plan\ndecision: squash or rebase the branch",
+        "decision: squash,\nor rebase the branch",
+        "blocker: #12 is merged, billing is off",
+        "action needed: rotate the token before Friday",
+        "owner: pick a colour for the header",
+        "PR 41: needs a yes, it touches the billing code",
+        "one thing left: the DNS record",
+        "decision:\nsquash or rebase the branch",
+        "decision:\n- squash\n- rebase",
+        "sign: the merged contract",
+        "sign: the paper filed in the inbox",
+        "sign: contract updated on the drive",
+        "decide: live or test mode",
+        "question: is it live",
+        "decision :\u00a0squash or rebase the branch",
+        "Brief: see the plan\nblocker: none (all merged)\nneeds: a bigger disk",
+        "Brief: see the plan\nrotate the staging key today",
+        "Brief: see the plan\n- [ ] decision: squash or rebase",
+        "Brief: see the plan\n### Decision/sign-off: squash or rebase",
+        "Brief: see the plan\n(a) sign: the lease",
+        "Brief: see the plan\ndecision:squash or rebase",
+        "status: the billing is off, it needs a card",
+        "note: please rotate the key",
+        "pr: acme/app#3 waits for your approval",
+        "summary: squash or rebase?",
+        "sign: signed copy of the lease",
+        "confirm: closed on Friday",
+        "blocker: solved with a bigger disk",
+        "blocker: none; the key is stale",
+        "sign the terms: filed as acme/app#5",
+        "needs: #12 merged",
+        "Brief: see the plan\n- decision: squash or rebase the branch",
+        "Brief: see the plan\n**Decision:** squash or rebase the branch",
+    ],
+)
+@pytest.mark.parametrize("gap", ["\n\n", "\n\n\n", "\n\nBrief: see the plan\n\n"])
+def test_a_label_that_asks_is_seen_below_a_blank_line_too(line, gap):
+    ledger = _ledger(state=_ALL_DONE, open_questions=f"none{gap}{line}")
+    got = classify_row(_row(), ledger=ledger)
+    assert got["group"] == "needs_you"
+    asked = line.removeprefix("Brief: see the plan\n")
+    asked = asked.removeprefix("blocker: none (all merged)\n")
+    assert " ".join(asked.split()) in got["reason"]
+    assert triage.ledger_asks(ledger)  # what keeps the session from being closed
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Brief: decide nothing here, see the plan",
+        "closed: acme/app#12 https://github.com/acme/app/pull/13",
+        "partial: acme/app#14 — the names are done",
+        "needs-deploy: acme/app — the new page",
+        "Lane: signatures and approvals",
+        "Last result: the choice of colours is on the page",
+        "decision: none",
+        "blockers: none left",
+        "question: n/a",
+        "blocker: fixed in #12, CI green",
+        "sign: done",
+        "decision: filed as manual-task acme/app#15",
+        "Last result (2026-01-01): the page loads on a phone",
+        "tests: 214 passed, 2 skipped",
+        "blocker: resolved",
+        "blockers: 0",
+        "blockers: none known",
+        "approval: granted, #12 merged",
+        "waiting on: nobody",
+        "question: already answered",
+        "blocker: none\nneeds: nothing\nbranch: main",
+        "closed: acme/app#12\nnoissue: acme/app#13\nside-effects: a scratch folder",
+        "Brief: see the plan\n- branch: main",
+        "partial: acme/app#14 — the filter waits on acme/lib#2",
+        "resume: ```\ndecision: x\n```",
+    ],
+)
+def test_a_label_that_tells_still_asks_nothing(line):
+    ledger = _ledger(state=_ALL_DONE, open_questions=f"none\n\n{line}")
+    assert classify_row(_row(), ledger=ledger)["group"] == "safe_to_close"
+
+
+def test_an_ask_under_a_label_hides_no_other():
+    ledger = _ledger(
+        "## For Thor\n\nwipe the staging bucket today",
+        state=_ALL_DONE,
+        open_questions="none\n\nchoice: a table or a list\nsign: the lease\n\nneeds: a disk",
+    )
+    verdict = triage.from_ledger({}, ledger)
+    assert "wipe the staging bucket" in verdict.reason
+    texts = [ask.text for ask in verdict.asks]
+    assert texts[1:] == ["choice: a table or a list", "sign: the lease", "needs: a disk"]
+
+
+@pytest.mark.parametrize(
+    "questions, asked",
+    [  # one ask is told once, whichever reader finds it, and a longer one is another
+        ("none\n\nThor: wipe prod today", ["Thor: wipe prod today"]),
+        ("none\n\n\ndecision: a or b", ["decision: a or b"]),
+        (
+            "none\n\nsign: the lease amendment\nsign: the lease",
+            ["sign: the lease amendment", "sign: the lease"],
+        ),
+        (
+            "none\n\ncolour:\n- red\n- blue\ntest colour:\n- red\n- blue",
+            ["colour:\n- red\n- blue", "test colour:\n- red\n- blue"],
+        ),
+        ("none\n\nfrom you:\n```\ngh auth login\n```", ["from you:\n(code)"]),
+    ],
+)
+def test_each_ask_is_told_once(questions, asked):
+    ledger = _ledger(state=_ALL_DONE, open_questions=questions)
+    verdict = triage.from_ledger({}, ledger)
+    assert [ask.text for ask in verdict.asks] == asked
+    assert all(ask.said_at == verdict.said_at for ask in verdict.asks)
+
+
+def test_the_labels_are_read_in_a_moment():
+    import time
+
+    for text in (
+        "one open " * 20_000,
+        "sign: a (" * 20_000,
+        "sign:\t" * 30_000,
+        "> *" * 40_000,
+        "sign: fixed in https://a" + "." * 3_900,
+    ):
+        began = time.process_time()
+        triage._asked_under_a_label(text)
+        triage._asked_under_a_label("\n".join(text.split(" ")))
+        assert time.process_time() - began < 2
