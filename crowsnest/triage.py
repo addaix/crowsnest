@@ -394,6 +394,9 @@ def latest_section(text: str) -> str:
     return text[found[-1].start() :] if found else (text or "")
 
 
+#: What stands between two paragraphs: one blank line or more.
+_BLANK_LINES = re.compile(r"\n(?:[ \t]*\n)+")
+
 #: A paragraph that opens with a label and a colon: ``Brief: ...``, ``For Thor: ...``.
 _LABEL_LINE = re.compile(r"[ \t]*[A-Za-z][A-Za-z0-9 ._()-]{0,30}:\s")
 
@@ -1632,6 +1635,28 @@ _LINE_LABEL = re.compile(r"(?:\w[\w .-]{0,30})?[\s*_]{0,4}:?")
 _AROUND_A_LABEL = " \t\r\n>*_.!-"
 
 
+def _is_a_report(clause: str) -> bool:
+    """Does one clause say what is done, or nothing, and ask for nothing?
+
+    >>> _is_a_report('#12 landed'), _is_a_report('merge #12'), _is_a_report('a bigger disk')
+    (True, False, False)
+    """
+    if _SECTION_NAME.fullmatch(clause) or _WANTS_NO_ANSWER.fullmatch(clause):
+        return True
+    bare = clause.strip(_AROUND_A_LABEL)
+    if not bare or _NEEDS_NOTHING.fullmatch(clause):
+        return True
+    if _AN_ORDER.search(clause):
+        return False
+    if ":" in bare and _LINE_LABEL.fullmatch(bare):
+        return True
+    clause = _WENT_TO.sub(r"\1", clause)
+    asks = any(found.search(clause) for found in (_STILL_ASKS, _DECISION, _ACTION))
+    if asks or _NOT_JUST_A_REPORT.search(clause):
+        return _opens_with_nothing(clause) or bool(_NOTHING_REALLY.match(clause))
+    return bool(_REPORTS.search(clause))
+
+
 def _only_reports(text: str) -> bool:
     """Does a request's ``text`` hold an all-clear, and nothing beside it that may ask?
 
@@ -1652,24 +1677,6 @@ def _only_reports(text: str) -> bool:
     False
     """
 
-    def reports(clause: str) -> bool:
-        if _SECTION_NAME.fullmatch(clause) or _WANTS_NO_ANSWER.fullmatch(clause):
-            return True
-        bare = clause.strip(_AROUND_A_LABEL)
-        if not bare or _NEEDS_NOTHING.fullmatch(clause):
-            return True
-        if _AN_ORDER.search(clause):
-            return False
-        if ":" in bare and _LINE_LABEL.fullmatch(bare):
-            return True
-        clause = _WENT_TO.sub(r"\1", clause)
-        if _asks_something(clause) or _NOT_JUST_A_REPORT.search(clause):
-            return _opens_with_nothing(clause) or bool(_NOTHING_REALLY.match(clause))
-        return bool(_REPORTS.search(clause))
-
-    def _asks_something(clause: str) -> bool:
-        return any(asks.search(clause) for asks in (_STILL_ASKS, _DECISION, _ACTION))
-
     if len(text) > _MOST_REPORTS:
         return False
     left = [text]
@@ -1681,7 +1688,7 @@ def _only_reports(text: str) -> bool:
             if not found:
                 return False
             rest = f"{one[: found.start()]}\n{one[found.end() :]}"
-            within += [c for c in _CLAUSE_END.split(rest) if not reports(c)]
+            within += [c for c in _CLAUSE_END.split(rest) if not _is_a_report(c)]
         if not within:
             return True
         left = within
@@ -1975,11 +1982,53 @@ def _addressed_to(text: str, owner: str) -> list[str]:
     """
     label = re.compile(rf"(?i)[ \t]*@?{re.escape(owner)}:[ \t]*(?=\S)")
     found = []
-    for part in re.split(r"\n[ \t]*\n", text):
+    for part in _BLANK_LINES.split(text):
         opened = label.match(part)
         said = part[opened.end() :] if opened else ""
         if _substantive(said) and not _says_nothing_first(said):
             found.append(part.strip())
+    return found
+
+
+#: A label that asks by itself: "decision: squash or rebase the branch". Labels are free
+#: words and most say what was done or where it is ("Brief:", "closed:", "last result:"), so
+#: the ones that ask are named here, whole: "needs" asks, "needs-deploy" is a log line's.
+_ASKING_LABEL = (
+    r"(?:(?:one|open|last|only|your|\d{1,2})[ \t]+){0,2}"
+    r"(?:decisions?|choices?|questions?|asks?|blockers?|approvals?|signatures?|sign[ -]?off"
+    r"|confirmations?|permissions?)"
+    r"(?:[ \t]+(?:needed|required|wanted|pending|left|(?:for|from)[ \t]+you))?"
+    r"|(?:to[ \t]+)?(?:decide|choose|pick|sign|approve|confirm)"
+    r"|blocked(?:[ \t]+(?:on|by))?|waiting(?:[ \t]+(?:on|for))?|still[ \t]+needs?"
+    r"|needs?(?:[ \t]+(?:you|from[ \t]+you))?|needed(?:[ \t]+from[ \t]+you)?|from[ \t]+you"
+    r"|(?:on|up[ \t]+to)[ \t]+you|your[ \t]+(?:call|turn|move|side|answer|yes)"
+)
+#: A line that opens with one, and the rest of its paragraph.
+_ASKING_LINE = re.compile(
+    rf"(?mi)^[ \t]*(?:{_ASKING_LABEL})(?:[ \t]*\([^()\n]{{0,30}}\))?:[ \t]*"
+    r"(?P<said>\S.*(?:\n(?![ \t]*\n).+)*)"
+)
+
+
+def _under_an_asking_label(text: str) -> list[str]:
+    """What ``text`` asks in the lines whose label asks (:data:`_ASKING_LABEL`), each with
+    the rest of its paragraph; not a "none", an ask filed as a ``manual-task`` issue, or a
+    report of what is done.
+
+    >>> _under_an_asking_label('Brief: x\\n\\ndecision: squash or rebase the branch')
+    ['decision: squash or rebase the branch']
+    >>> _under_an_asking_label('blocker: none left\\n\\nblocker: fixed in #12')
+    []
+    """
+    found = []
+    for line in _ASKING_LINE.finditer(text):
+        said = line["said"]
+        nothing = not _substantive(said) or _ONLY_NONE.fullmatch(said)
+        if nothing or _opens_with_nothing(said) or _all_filed(said):
+            continue
+        if len(said) <= _MOST_REPORTS and all(map(_is_a_report, _CLAUSE_END.split(said))):
+            continue
+        found.append(line.group(0).strip())
     return found
 
 
@@ -1995,7 +2044,7 @@ def _asked_after_a_nothing(questions: str, owner: str) -> str:
     label = re.compile(
         rf"(?i)[ \t>*_-]*(?:for[ \t]+)?(?:{re.escape(owner)}|the user|you):[ \t*_]*"
     )
-    for part in re.split(r"\n[ \t]*\n", questions):
+    for part in _BLANK_LINES.split(questions):
         opened = label.match(part)
         said = (part[opened.end() :] if opened else part).strip()
         if _says_nothing_first(said) and not _opens_with_nothing(said):
@@ -2097,11 +2146,11 @@ def _from_ledger(ledger: Mapping, fields: Mapping, owner: str) -> Verdict | None
 
     # The field's paragraphs. One that opens with a ``Label:`` line (``Brief: ...``,
     # ``For Thor: ...``) is the session's own prose that landed under the field: it is read
-    # for requests as free text is. Every other paragraph is the field's answer, so
+    # for requests as free text is, and for a label that asks. Every other paragraph is the field's answer, so
     # ``- none`` + ``Brief: ...`` is not one long question, and ``- none yet`` + a real
     # question below it still asks.
     raw_asked, *rest = [
-        part for part in re.split(r"\n[ \t]*\n", questions) if part.strip()
+        part for part in _BLANK_LINES.split(questions) if part.strip()
     ] or [""]
     stray = "\n\n".join(part for part in rest if _LABEL_LINE.match(part))
     more = "\n\n".join(part for part in rest if not _LABEL_LINE.match(part))
@@ -2154,6 +2203,7 @@ def _from_ledger(ledger: Mapping, fields: Mapping, owner: str) -> Verdict | None
     stray_asks = (
         [r.wanted for r in _requests(_page_of(stray, owner), owner) if r.plain]
         or _addressed_to(stray, owner)
+        or _under_an_asking_label(stray)
         if stray
         else []
     )
