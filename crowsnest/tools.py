@@ -2724,9 +2724,9 @@ def intent_status(
         got = intents.status(intent, store=_console_root(store, config))
     except ValueError as exc:
         trouble = exc
-    if store is None and (got is None or got["status"] == intents.MISSING):
-        if held := _mirrors_with(intent, config):
-            return intents.status(intent, store=held[0])
+    unknown = store is None and (got is None or got["status"] == intents.MISSING)
+    if unknown and (held := _mirrors_with(intent, config)):
+        return intents.status(intent, store=held[0])
     if got is None:
         raise trouble
     return got
