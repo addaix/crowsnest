@@ -1266,6 +1266,7 @@ class _Page(NamedTuple):
     shown: str
     lead_ins: frozenset[int]  # where each line opening a "for <person>" section starts
     fences: tuple[tuple[int, int], ...]  # where each fenced code block lies
+    ends: dict[tuple[int, bool], int]  # what :func:`_block_end` found, by line
 
 
 def _page_of(free, owner: str) -> _Page:
@@ -1277,7 +1278,8 @@ def _page_of(free, owner: str) -> _Page:
         for found in _for_person(owner).finditer(shown)
         if _is_a_lead_in(shown, found)
     )
-    return _Page(raw, shown, lead_ins, tuple(m.span() for m in _FENCE.finditer(raw)))
+    fences = tuple(m.span() for m in _FENCE.finditer(raw))
+    return _Page(raw, shown, lead_ins, fences, {})
 
 
 def _in_fence(page: _Page, pos: int) -> bool:
@@ -1315,9 +1317,15 @@ def _block_end(page: _Page, pos: int) -> int:
     'Blocked on Thor for two things:\\n- approve pull/45\\n- rotate it'
     """
     shown = page.shown
-    _, end = _line_bounds(shown, pos)
+    line_start, end = _line_bounds(shown, pos)
     listing = shown[:end].rstrip().endswith(":")
-    while end < len(shown):
+    # Every line of a block has the block's end, so each line is looked at once however
+    # many statements stand in it.
+    passed = []
+    while (line_start, listing) not in page.ends:
+        passed.append((line_start, listing))
+        if end >= len(shown):
+            break
         start, after = _line_bounds(shown, end + 1)
         line = shown[start:after]
         if _is_blank(page, start, after):
@@ -1326,7 +1334,10 @@ def _block_end(page: _Page, pos: int) -> int:
             page, start, after
         ):
             break
-        end = after
+        line_start, end = start, after
+    else:
+        end = page.ends[line_start, listing]
+    page.ends.update(dict.fromkeys(passed, end))
     return end
 
 
