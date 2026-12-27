@@ -900,7 +900,7 @@ class RelationsSettings:
     page, where, and how that page opens.
 
     >>> RelationsSettings().to, RelationsSettings().entry, RelationsSettings().since
-    ('', 'map', '7d')
+    ('', 'inbox', '7d')
     """
 
     #: Where the relations page goes, as ``[publish] to`` is written. Empty (and no
@@ -909,7 +909,7 @@ class RelationsSettings:
     #: What sends it instead, as ``[publish] command`` is written: argv, ``{page}`` the file.
     command: tuple[str, ...] = ()
     #: The lens it opens on.
-    entry: str = "map"
+    entry: str = "inbox"
     #: How far back the event log is read for who messaged whom.
     since: str = "7d"
     #: The page's title.
@@ -978,7 +978,7 @@ def relations_settings(*, path: str | Path | None = None) -> RelationsSettings:
         [relations]
         to = "me@myserver:/srv/crowsnest/relations.html"   # or a local path
         # command = ["aws", "s3", "cp", "{page}", "s3://my-bucket/relations.html"]  # instead of to
-        entry = "inbox"        # inbox, map, hybrid (the map under the first asks) or board
+        entry = "inbox"        # what the page opens on: inbox, map or board
         since = "7d"           # how far back messages are read
         questions_page = "/all/#questions"   # the full record of your questions
         pile = "/api/openloops"   # the phone board's mount: the bar links to the Pile app

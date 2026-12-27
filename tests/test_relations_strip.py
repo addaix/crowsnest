@@ -409,12 +409,14 @@ def test_what_is_cleared_on_the_map_is_not_brought_back_by_the_details(opened):
 @pytest.mark.parametrize("cleared_there", [False, True])
 def test_back_from_another_place_gives_the_map_its_own_filter(opened, cleared_there):
     page = opened("#lens=map&only=quiet", width=1280, height=760)
-    page.locator("#brief .onward .all").first.click()
+    page.locator("#lenses .pick", has_text="Inbox").click()
     expect(page.locator("#strip")).to_be_hidden()
     if cleared_there:
         page.locator("#lenses .pick", has_text="Sessions").click()
         part(page, "quiet").click()
         assert chosen(page) == []
+        page.go_back()  # to the Inbox: going to the sessions was going somewhere
+        expect(page.locator("#strip")).to_be_hidden()
     else:
         page.go_back()
         assert chosen(page) == ["quiet"]
@@ -433,7 +435,7 @@ def test_a_choice_beside_the_details_outlives_a_reload_and_another_place(opened,
     if between == "reload":
         page.reload()
     else:
-        page.locator("#brief .onward .all").first.click()
+        page.locator("#lenses .pick", has_text="Inbox").click()
         expect(page.locator("#strip")).to_be_hidden()
         page.go_back()
     expect(page.locator("#sheet")).to_be_visible()
@@ -472,13 +474,15 @@ def test_the_details_closed_over_focus_give_focus_back(opened):
 def test_a_place_gone_forward_to_has_its_own_filter(opened):
     page = opened("#lens=map", width=1280, height=760)
     beside(page)
-    page.locator("#brief .onward .all").first.click()
+    page.locator("#lenses .pick", has_text="Inbox").click()
     page.locator("#lenses .pick", has_text="Sessions").click()
     part(page, "quiet").click()
-    page.go_back()
+    page.evaluate("history.go(-2)")  # over the Inbox
+    expect(page.locator("#strip")).to_be_visible()
     expect(page.locator("#sheet")).to_be_visible()
+    assert chosen(page) == []
     part(page, "working").click()
-    page.go_forward()
+    page.evaluate("history.go(2)")
     expect(part(page, "quiet")).to_have_attribute("aria-pressed", "true")
     closed(page)  # the details are part of that place: closing them stays there
     expect(page.locator("#strip")).to_be_visible()
@@ -486,7 +490,7 @@ def test_a_place_gone_forward_to_has_its_own_filter(opened):
 
 
 def in_inbox(page):
-    page.locator("#brief .onward .all").first.click()
+    page.locator("#lenses .pick", has_text="Inbox").click()
     expect(page.locator("#strip")).to_be_hidden()
 
 

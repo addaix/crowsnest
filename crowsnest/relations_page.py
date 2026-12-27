@@ -1,8 +1,8 @@
 """The relations graph as a page: one self-contained file, three lenses over one document.
 
 :mod:`crowsnest.relations` says what relates to what, as data. This module is the half a
-person looks at: it puts that document into a page that opens on the few things worth
-seeing and lets everything else be reached from there.
+person looks at: it puts that document into a page that opens on what waits on that
+person (the inbox) and lets everything else be reached from there.
 
 **Three lenses, one document.** The *inbox* lists what waits on the person: the sessions
 that ask something of them, most pressing first, and the answers to their own questions
@@ -48,9 +48,9 @@ already sanitised where the document was made (the script only sets text). The d
 library (Cytoscape.js, MIT, :data:`LIBRARY`) ships in the package and is inlined, with
 its licence. Colours are the report's own tokens, light and dark.
 
-``entry=`` is which lens the page opens on (:data:`ENTRIES`), and ``nav=`` the links to
-the owner's other pages: both are the embedding's to choose, so they are arguments and
-never read from a global.
+``entry=`` is which lens the page opens on (:data:`ENTRIES`; the inbox when it is not
+given), and ``nav=`` the links to the owner's other pages: both are the embedding's to
+choose, so they are arguments and never read from a global.
 
 >>> from crowsnest.relations import relations
 >>> doc = relations([{'session_id': 'a1', 'label': 'parser', 'cwd': '/w/x', 'project': 'x'}])
@@ -87,8 +87,9 @@ __all__ = [
     "render_relations_page",
 ]
 
-#: The lens a page may open on. ``inbox`` is what waits on the owner; ``hybrid`` is the
-#: map with the first few asks above it; ``docket`` is the inbox's former name.
+#: The lens a page may open on. ``inbox`` is what waits on the owner. ``hybrid`` (the
+#: first few asks above the map, which the inbox lists itself) and ``docket`` are former
+#: names of it, read and never offered.
 ENTRIES = ("inbox", "map", "hybrid", "docket", "board")
 
 #: How much of one answer the page carries. The whole answer is in its session; the page
@@ -150,7 +151,7 @@ _PAGE = """<!doctype html>
 <button id="fresh" class="fresh" type="button"></button></div>
 <main>
 <section id="approvals" aria-label="{approvals}"></section>
-<section id="lens-map" aria-label="Sessions"><div id="brief"></div>
+<section id="lens-map" aria-label="Sessions">
 <div class="stage">
 <div id="strip" class="strip" role="group" aria-label="Show only the sessions that" hidden></div>
 <div class="maphead"><button id="explore-close" class="iconbtn" type="button" aria-label="Close the map" hidden>{icon_x}</button>
@@ -438,7 +439,7 @@ def render_relations_page(
     doc: Mapping,
     *,
     title: str = "crowsnest",
-    entry: str = "map",
+    entry: str = "inbox",
     nav: Sequence[Sequence[str]] | Mapping[str, str] = (),
     current: str = "",
     stale_minutes: int = DFLT_STALE_MINUTES,
@@ -458,7 +459,8 @@ def render_relations_page(
     HTML page.
 
     ``entry`` is the lens it opens on (:data:`ENTRIES`); a lens named in the page's
-    address overrides it, so a link to a view reopens that view. ``nav`` is the links to
+    address overrides it, so a link to a view reopens that view (one that names a view of the map
+    and no lens means the map). ``nav`` is the links to
     show to other pages, as ``(label, href)`` pairs or a mapping, each opened in the top
     window (the page is usually framed); ``current`` is the label of this page among
     them. ``stale_minutes`` is when the page's "as of" turns into a warning, and

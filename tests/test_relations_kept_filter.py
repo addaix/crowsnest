@@ -184,7 +184,7 @@ def test_a_place_gone_to_from_what_was_open_closes_nothing_later(opened, over): 
     else:
         page.locator("#explore").tap()
     assert page.evaluate("history.state") == {"at": 1, "pane": True, "had": ""}
-    page.evaluate("document.querySelector('#brief .onward .all').click()")
+    page.evaluate("document.querySelector('#lenses .pick').click()")
     there(page, inbox=True)
     before = page.evaluate("history.state.at")
     page.keyboard.press("Escape")

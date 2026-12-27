@@ -80,8 +80,9 @@
     ['talk', 'Talk', 'Who messaged whom, and what you asked of a session.'],
     ['free', 'Free', 'Everything shown, pulled together by its links: what clusters around what.']
   ];
-  var OPENS_ON = CFG.entry === 'inbox' || CFG.entry === 'docket' ? 'inbox' : CFG.entry === 'board' ? 'board' : 'map'; /* the lens an address that names none means */
+  var OPENS_ON = CFG.entry === 'map' || CFG.entry === 'board' ? CFG.entry : 'inbox'; /* the lens an address that names none means; docket and hybrid are former names of the inbox */
   var S = { lens: OPENS_ON, box: 'all', view: 'all', show: 'key', focus: '', sel: '', explore: '', only: '', on: [], refs: false, approval: '', find: null }; /* find: what is typed in the search box; null when it is closed */
+  var MAPS_OWN = ['view', 'show', 'focus', 'explore', 'only', 'on', 'refs']; /* what only the sessions' map has: an address that names one of these and no lens means the map */
   var WORD = CFG.approvals || null; /* the one word for the place where a message waits for a yes */
   var APPROVALS_ON = !!(CFG.console && WORD && typeof cnHttpStore !== 'undefined'); /* the store's script declares it; without one the page has no such place */
   var ANSWERS = CFG.answers || null; /* null: the page was made without the person's questions */
@@ -108,6 +109,7 @@
     });
     var unsaid = !given.has('lens'), said = false; /* unsaid: no place, or one this page does not have (#614) */
     if (S.lens === 'docket') { S.lens = 'inbox'; said = true; } /* its former name, in links made before */
+    if (!given.has('lens') && S.lens === 'inbox' && MAPS_OWN.some(function (k) { return given.has(k); })) { S.lens = 'map'; said = true; } /* a link made when the page opened on the map did not have to say so */
     if (S.lens === 'approvals' && !APPROVALS_ON) { S.lens = OPENS_ON; unsaid = true; said = true; }
     if (S.sel && S.sel.indexOf('bundle:') !== 0 && !N.has(S.sel)) { S.sel = ''; said = true; } /* a session gone since the link was made */
     if (S.view === 'needs') { /* the map's former Needs-you view: Inbox › Asks lists the same sessions (#332) */
@@ -118,7 +120,7 @@
       }
       said = true;
     }
-    if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) { S.lens = 'map'; said = true; }
+    if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) { S.lens = OPENS_ON; said = true; }
     if (S.lens !== 'approvals') S.approval = '';
     var lane = ['all', 'asks', 'answers'].indexOf(S.box) >= 0;
     if (lane ? (!ANSWERS && S.box !== 'all') : !(LCFG && LOGIC && S.box.length <= 82 && !/\s/.test(S.box))) S.box = 'all'; /* a label's name is a box too; one nothing holds falls back when the inbox is drawn */
@@ -1707,25 +1709,6 @@
     if (rest.children.length > 1) into.appendChild(rest);
   }
 
-  function drawBrief() {
-    var into = $('brief'), wide = window.matchMedia && window.matchMedia('(min-width: 60rem)').matches, cap = wide ? 8 : 3;
-    into.textContent = '';
-    var first = asks(); /* what waits, less what the owner archived */
-    first.slice(0, cap).forEach(function (n) { into.appendChild(docketRow(n)); });
-    /* The ways on from the brief, on one line: the asks it did not list, and the
-       answers not read yet. Both open the inbox on that list. */
-    var on = [], rest = first.length - cap, unread = unreadCount();
-    function onward(text, box) {
-      var b = el('button', { class: 'all', type: 'button', text: text, on: { click: function () { S.lens = 'inbox'; S.box = box; writeHash(true); render(); window.scrollTo(0, 0); } } });
-      b.insertAdjacentHTML('beforeend', CHEVRON);
-      return b;
-    }
-    if (rest > 0) on.push(onward(ANSWERS ? rest + ' more ' + (rest === 1 ? 'ask' : 'asks') : rest + ' more in the inbox', ANSWERS ? 'asks' : 'all'));
-    if (unread > 0) on.push(onward(unread + ' unread ' + (unread === 1 ? 'answer' : 'answers'), 'answers'));
-    if (!first.length) into.appendChild(el('p', { class: 'calm', text: 'Nothing waits on you.' }));
-    if (on.length) into.appendChild(el('div', { class: 'onward' }, on));
-  }
-
   /* ---------- the board: one card per place ---------- */
   function drawBoard() {
     var into = $('board');
@@ -2033,10 +2016,10 @@
     var form = inSessions() && (v === 'map' || v === 'board' || v === 'sessions'); /* the same place in another form */
     if (v === 'sessions') v = inSessions() ? S.lens : lastForm; /* back to the form last used */
     if (v === 'map' || v === 'board') lastForm = v;
-    var into = v === 'approvals' && S.lens !== v;
+    var into = S.lens !== v && !form; /* another place, not the other form of this one: Back returns to where one was */
     S.lens = v;
     if (v !== 'approvals') S.approval = '';
-    writeHash(into); /* opening Approvals is going somewhere: Back returns to where one was */
+    writeHash(into);
     if (into && v === 'approvals') apRefresh();
     render();
     if (!form) window.scrollTo(0, 0); /* the switch stays where the finger is */
@@ -2296,7 +2279,6 @@
   }
   function render() {
     document.body.setAttribute('data-lens', S.lens);
-    document.body.classList.toggle('hybrid', CFG.entry === 'hybrid');
     if (inSessions()) lastForm = S.lens;
     chips($('lenses'), [['inbox', 'Inbox'], ['sessions', 'Sessions']], inSessions() ? 'sessions' : S.lens, pickLens);
     var forms = $('forms'); forms.textContent = ''; forms.appendChild(formsSwitch());
@@ -2321,8 +2303,7 @@
     if (S.find !== null) showFind(false); else hideFind();
     if (S.lens === 'approvals') drawApprovals();
     else if (S.lens === 'inbox') drawInbox();
-    else { /* Sessions: the same brief and switch over either form (#332) */
-      if (CFG.entry === 'hybrid') drawBrief();
+    else { /* Sessions: the same strip and switch over either form (#332) */
       strip();
       if (S.lens === 'map') drawMap(); else drawBoard();
     }
@@ -2407,15 +2388,13 @@
     else if (ev.key === '/' && !typing && !ev.metaKey && !ev.ctrlKey && !ev.altKey) { ev.preventDefault(); openFind(); }
   });
   document.addEventListener('keydown', function (ev) { if (ev.key !== 'Escape' || ev.defaultPrevented) return; /* a menu that closed on it has used it */ if (S.find !== null) closeFind(); else if (!$('layers').hidden) layersOpen(false); else if (!$('sheet').hidden) closeSheet(); else if (PICK && !document.querySelector('dialog[open]')) $('pick-off').click(); else if (exploring()) explore(false); });
-  var lastWidth = 0, lastWindow = window.innerWidth, lastLeft = null;
+  var lastWidth = 0, lastWindow = window.innerWidth;
   function refit() {
-    var box = $('cy').getBoundingClientRect(), w = $('cy').clientWidth;
-    if (!cy || S.lens !== 'map' || !w || w === lastWidth) { if (w) lastLeft = box.left; return; }
+    var w = $('cy').clientWidth;
+    if (!cy || S.lens !== 'map' || !w || w === lastWidth) return;
     lastWidth = w;
     if (window.innerWidth === lastWindow) { /* a pane opened or closed: same drawing, same zoom */
       cy.resize();
-      if (lastLeft !== null && box.left !== lastLeft) cy.panBy({ x: lastLeft - box.left, y: 0 }); /* it stays where it was on the screen, not under the pointer's move (#614) */
-      lastLeft = box.left;
       var on = cy.$('node:selected');
       if (on.length) { /* a node the sheet now covers is brought back into view */
         var b = on.renderedBoundingBox(), room = cy.width(), pad = 16;
@@ -2423,7 +2402,6 @@
       }
       return;
     }
-    lastLeft = box.left;
     lastWindow = window.innerWidth;
     drawMap();
   }
