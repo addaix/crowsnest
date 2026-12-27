@@ -79,7 +79,7 @@ MAX_KEPT = 20_000
 #: prompt before it was paired wrongly (#236). 5: each question keeps the id of the
 #: record its reply came from and when a typed prompt next arrived (#233). 6: and the
 #: session's own Remote Control link, for a card of a session that has exited (#235).
-CACHE_VERSION = 6
+CACHE_VERSION = 7
 
 #: How much of every other turn the cache keeps, for finding an answer given elsewhere.
 TURN_PROMPT_KEPT = 1500
@@ -169,6 +169,8 @@ def _read(path: Path) -> _Read:
                         "prompt": e.prompt[:TURN_PROMPT_KEPT],
                         "reply": e.reply[:TURN_REPLY_KEPT],
                         "replied_at": e.replied_at,
+                        # a spawned session's first prompt is its brief, not the person's
+                        "first": i == 0,
                     }
                 )
             continue

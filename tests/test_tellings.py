@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from crowsnest.tellings import (
@@ -13,6 +15,7 @@ from crowsnest.tellings import (
     TELLING,
     WRITEBACK,
     ask_sentences,
+    asked_in,
     parts,
     reading,
     replies_in,
@@ -75,6 +78,17 @@ def test_no_words_no_parts(text):
         "Nothing changes until your `go on with the parser`.",
         "Run this when you have time:\n```bash\ncd ~ && make it\n```",
         "Nothing new needs you; the sign-in is still the main thing waiting.",
+        "Nothing needs you except the release, which waits for your yes.",
+        "Nothing needs you apart from the release.",
+        "No reply needed on the menu, the release needs your yes though.",
+        "Nothing is needed until you approve the release.",
+        "The release needs your yes, as you asked.",
+        "Your yes to the menu is in, but the release still waits on you.",
+        "Which colour do you prefer?",
+        "**Want me to merge it?**",
+        "Let me know which one you prefer.",
+        "Pick one: A or B.",
+        "The release is waiting for approval.",
     ],
 )
 def test_a_message_that_asks(text):
@@ -90,7 +104,14 @@ def test_a_message_that_says_nothing_is_needed(text):
 
 
 @pytest.mark.parametrize(
-    "text", ["Merged and live.", "Your yes is recorded.", "The tests are running."]
+    "text",
+    [
+        "Merged and live.",
+        "Your yes is recorded.",
+        "The tests are running.",
+        "Nothing needs you until the design arrives.",
+        "Nothing needs you for now.",
+    ],
 )
 def test_silence_is_its_own_answer_and_never_clear(text):
     assert reading(parts(text)).asks == SILENT
@@ -120,3 +141,47 @@ def test_a_reply_and_a_code_span_of_another_sentence_are_told_apart():
 def test_the_sentence_that_asks_is_found_without_its_link():
     text = f"Merged. The [menu]({LINK}?your=yes) needs your answer. Then I go on."
     assert ask_sentences(text) == ("The [menu] needs your answer.",)
+
+
+def test_each_reply_of_a_sentence_that_needs_them_all_is_its_own_ask():
+    found = asked_in("Reply `yes to the menu` and `yes to the release`.")
+    assert [a.replies for a in found] == [("yes to the menu",), ("yes to the release",)]
+
+
+def test_the_options_of_a_question_are_one_ask():
+    (ask,) = asked_in("Which menu?\n- `menu: left`: near the text\n- `menu: right`: far")
+    assert ask.replies == ("menu: left", "menu: right")
+
+
+def test_a_list_that_a_line_announces_is_asked_item_by_item():
+    found = asked_in("Waiting on you:\n\n- the menu\n- the phone\n\nThe rest is merged.")
+    assert [a.text for a in found] == ["the menu", "the phone"]
+
+
+def test_a_list_under_a_line_that_asks_for_one_thing_is_not_asked():
+    found = asked_in("The menu needs your yes.\n- It is blue.\n- It opens on a tap.")
+    assert [a.text for a in found] == ["The menu needs your yes."]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Say `yes to it`, " * 12_000,
+        "\n" * 200_000,
+        "-" * 200_000 + "x",
+        "](" * 100_000,
+        " " * 200_000 + "x",
+        "`" * 200_000,
+        "your " * 40_000,
+        "nothing for " * 17_000,
+        "```\n" * 50_000,
+        "> **Recap:** a\n```\nb\n```\n" * 7_000,
+        "?" * 200_000,
+        "a?" * 100_000,
+        "- [ ] a: b?\n" * 16_000,
+    ],
+)
+def test_a_very_long_message_is_read_in_a_moment(text):
+    began = time.process_time()
+    reading(parts(text))
+    assert time.process_time() - began < 5

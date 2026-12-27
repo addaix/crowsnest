@@ -15,6 +15,11 @@ beside it (:data:`READER_VERSION` is all of them together).
 say. The rules miss some asks, and a missed one costs far more than one shown needlessly
 (:data:`COSTS`), so *does not say* is never shown as *nothing is needed*.
 
+**What asks is a sentence, not a part** (:func:`asked_in`): two asks of one paragraph are
+two, each with the reply it gives, and only the alternatives of one choice stay together.
+A phrase that says nothing is needed, or that something was answered, covers the words it
+matches and no others: "nothing needs you except the release" asks.
+
 Pure: no file, no network, no model.
 
 >>> found = parts("Merged and live.\\n\\n> **Write-back:** none: no correction.\\n>\\n"
@@ -28,6 +33,7 @@ Pure: no file, no network, no model.
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
@@ -44,10 +50,13 @@ __all__ = [
     "SILENT",
     "TELLING",
     "WRITEBACK",
+    "Asked",
     "Part",
     "Reading",
     "Rule",
     "ask_sentences",
+    "asked_in",
+    "content_words",
     "kinds_of",
     "parts",
     "reading",
@@ -86,8 +95,19 @@ class Part:
 
 
 @dataclass(frozen=True)
+class Asked:
+    """One thing asked in a text. ``text`` is what asks it, as written, links and all;
+    ``replies`` are the alternatives of one choice: any of them answers it."""
+
+    text: str
+    replies: tuple[str, ...] = ()
+    commands: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Rule:
-    """How one kind is read: any of ``when`` in a sentence that no ``unless`` matches."""
+    """How one kind is read: any of ``when`` in a sentence, once the words that an
+    ``unless`` matches are taken out of it."""
 
     kind: str
     version: int
@@ -109,30 +129,44 @@ class Reading:
 # --------------------------------------------------------------------------------------
 # The rules
 
-#: A sentence saying that nothing is needed: it never asks, whatever else it holds.
+#: Words that say nothing is needed. They cover what they match, and the rest of the
+#: sentence can still ask.
 _NOTHING = (
     (
         r"\bnothing (?:new |here |else |more |there |about it )?"
         r"(?:needs?|waits? (?:on|for)|is needed from|is waiting (?:on|for)|for|you need)\b"
-        r"[^.]{0,20}(?:you|the owner|to do)"
+        r"[^.,;:?\n]{0,20}(?:\byou\w*|the owner|to do)"
     ),
-    r"\bneeds? nothing from (?:you|the owner)\b",
-    r"\bnothing is needed\b",
-    r"\bno (?:action|reply) needed\b",
+    r"\bneeds? nothing from (?:you\b|the owner)",
+    r"\bnothing is needed\b(?: from you\b)?",
+    r"\bno (?:action|reply) needed\b(?: from you\b)?",
     r"\bwithout anything from you\b",
     r"\bnothing you need to do\b",
     r"\bdon't run it yet\b",
 )
 
-#: A sentence about an answer already given, which reads like an ask ("your yes is in").
+#: Words that limit it. A sentence with one of them never reads as *nothing is needed*.
+_LIMITS = re.compile(
+    r"\b(?:except|apart from|aside from|other than|besides|beyond|but|though|although|"
+    r"however|until|unless|once|yet|for now|right now|so far|while|if|when)\b",
+    re.IGNORECASE,
+)
+#: Nothing is needed, less something: that something is asked.
+_EXCEPT = re.compile(
+    r"\b(?:except|apart from|aside from|other than|besides|beyond|but (?:the|your|this|that)|"
+    r"(?:until|unless) you)\b",
+    re.IGNORECASE,
+)
+
+#: Words about an answer already given, which read like an ask ("your yes is in").
 _ALREADY = (
     (
-        r"\byour (?:yes|answers?|choice|approval)\b[^.\n]{0,60}"
+        r"\byour (?:yes|answers?|choice|approval)\b[^.,;\n]{0,60}"
         r"\b(?:is|are|was|were|has|have been)\b"
-        r"(?![^.\n]{0,20}\b(?:needed|missing|wanted|due|open|required|all I need)\b)[^.\n]{0,20}"
+        r"(?![^.\n]{0,20}\b(?:needed|missing|wanted|due|open|required|all I need)\b)[^.,;\n]{0,20}"
         r"\b(?:recorded|built|carried|saved|in|on|written|out|set)\b"
     ),
-    r"\bcarrying out\b",
+    r"\bcarrying out[^.,;\n]{0,60}",
     r"\bas you\b",
     r"\byou (?:approved|said|answered|chose|asked|decided)\b",
 )
@@ -142,7 +176,7 @@ _COUNT = r"(?:one|two|three|four|five|a|short)"
 RULES: tuple[Rule, ...] = (
     Rule(
         NEED,
-        3,
+        4,
         when=(
             (
                 rf"\b{_COUNT} (?:\w+[ -]){{0,2}}"
@@ -194,9 +228,11 @@ RULES: tuple[Rule, ...] = (
             r"\bmay (?:I|we)\b[^?\n]{0,120}\?",
             r"\b(?:shall|should|do you want|would you like|can you|could you)\b[^?\n]{3,160}\?",
             r"\bbefore you start\b",
-            r"\bstill (?:open )?(?:for|with) you\b",
-            r"\bneeds a yes\b",
-            r"\bonce you(?:'ve| have)? sa(?:y|id)\b",
+            r"\blet me know\b",
+            r"\b(?:pick|choose) (?:one|a|the|between)\b",
+            r"\b(?:waits?|waiting) for (?:an? )?(?:approval|go-ahead|yes|answer|decision)\b",
+            # a question; it is found by its mark, so a long line without one is cheap
+            r"(?<=[^\s?])\?[\")*_”]{0,4}$",
         ),
         unless=_NOTHING,
     ),
@@ -204,6 +240,22 @@ RULES: tuple[Rule, ...] = (
 
 #: The version of the whole reading: what a cache of readings is stamped with.
 READER_VERSION = "1:" + ",".join(f"{r.kind}{r.version}" for r in RULES)
+
+
+#: Words that ask, or that any ask may hold: they tell no two asks apart.
+_COMMON = """
+a about above after again agree all also am an and answer any anything approval approve
+are as ask asks at be been before being both but by call can choice come command could
+decision do does done each else first for from get give go going has have here how i if
+in into is it its just know last let like ll me minute minutes more my need needs new
+next no not nothing now of ok okay on once one only open or other out owner per please
+prefer question questions re ready reply run s say see settle should so some start step
+steps still sure t take tell than that the them then there these they thing things think
+this three time to too try two type until up use ve wait waiting waits want was way we
+were what when whenever where whether which whichever while who will with without word
+would yes yet you your yours
+"""
+_COMMON_WORDS = frozenset(_COMMON.split())
 
 
 def _any(patterns: Iterable[str]) -> re.Pattern:
@@ -229,16 +281,22 @@ _TIMED = re.compile(
     r"^\W{0,3}\*\*[0-2]?\d:[0-5]\d\*\*\s+(?:\*\*(?P<about>[a-z0-9][\w.-]{2,40})\*\*)?",
     re.MULTILINE,
 )
-_WRITEBACK = re.compile(r"^>?\s*\*\*Write-?back:?\*\*:?", re.MULTILINE | re.IGNORECASE)
-_RECAP = re.compile(r"^>?\s*\*\*Recap:?\*\*:?", re.MULTILINE | re.IGNORECASE)
+_WRITEBACK = re.compile(r"^>?[ \t]*\*\*Write-?back:?\*\*:?", re.MULTILINE | re.IGNORECASE)
+_RECAP = re.compile(r"^>?[ \t]*\*\*Recap:?\*\*:?", re.MULTILINE | re.IGNORECASE)
 _MARKERS = (
     (_TELLING, TELLING),
     (_TIMED, TELLING),
     (_WRITEBACK, WRITEBACK),
     (_RECAP, RECAP),
 )
-_RULE_AT_END = re.compile(r"\n?\s*-{3,}\s*$")
 _QUOTED = re.compile(r"^>[ \t]?", re.MULTILINE)
+
+
+def _less_rule(text: str) -> str:
+    """A text without the rule that ends it."""
+    text = text.strip()
+    head, _, last = text.rpartition("\n")
+    return head.rstrip() if len(last.strip()) >= 3 and not last.strip(" -") else text
 
 
 def parts(text: str) -> tuple[Part, ...]:
@@ -259,7 +317,8 @@ def parts(text: str) -> tuple[Part, ...]:
     for pattern, part in _MARKERS:
         for m in pattern.finditer(text):
             start = text.rfind("\n", 0, m.start() + 1) + 1 if m.start() else 0
-            if any(a <= m.start() < b for a, b in code) or start in cuts:
+            k = bisect_right(code, (m.start(), len(text) + 1)) - 1
+            if start in cuts or (k >= 0 and m.start() < code[k][1]):
                 continue
             named = m.groupdict()
             cuts[start] = (
@@ -272,108 +331,281 @@ def parts(text: str) -> tuple[Part, ...]:
     found = []
     if not starts or text[: starts[0]].strip():
         head = text[: starts[0]] if starts else text
-        found.append(Part(BODY, _RULE_AT_END.sub("", head).strip()))
+        found.append(Part(BODY, _less_rule(head)))
     for start, end in zip(starts, [*starts[1:], len(text)]):
         part, after, about, url = cuts[start]
         footer = part in (WRITEBACK, RECAP)
         said = text[after if footer else start : end]
         said = _QUOTED.sub("", said) if footer else said
-        found.append(Part(part, _RULE_AT_END.sub("", said).strip(), about, url))
+        found.append(Part(part, _less_rule(said), about, url))
     return tuple(p for p in found if p.text)
 
 
 # --------------------------------------------------------------------------------------
 # The reading
 
-_LINKED = re.compile(r"\]\([^)\n]*\)")
-_SENTENCE = re.compile(r"(?<=[.!?;])\s+|\n")
-_COMMAND_BLOCK = re.compile(r"```(?:bash|sh|shell|console)?\n(.*?)\n[ \t]*```", re.DOTALL)
+#: The address of a link: one level of brackets in it, as in ``.../Menu_(food)``.
+_LINKED = re.compile(r"\]\((?:[^()\n]|\([^()\n]*\))*\)")
+_BOUNDARY = re.compile(r"(?<=[.!?;])[)\"*_”]{0,3}\s+")
+_COMMAND_BLOCK = re.compile(
+    r"```(?:bash|sh|shell|console)?[ \t]*\n(.*?)(?:```|\Z)", re.DOTALL
+)
 _ASKS_TO_SAY = re.compile(
-    r"\b(?:repl(?:y|ies|ying)|answer|typ(?:e|ing)|say|yes to|wait(?:ing)? for|"
+    r"\b(?:repl(?:y|ies|ying)|answer|typ(?:e|ing)|say|yes to|wait(?:s|ing)? for|"
     r"until your|the reply|settles?)\b",
     re.IGNORECASE,
 )
 _CODE_SPAN = re.compile(rf"`([^`\n]{{2,{MAX_REPLY}}})`")
-_ALONE = re.compile(rf"\W*`[^`\n]{{2,{MAX_REPLY}}}`\W*")
+_ALONE = re.compile(rf"\W{{0,8}}`[^`\n]{{2,{MAX_REPLY}}}`\W{{0,8}}")
 #: A code span that is a name, a path or a flag, not words to say.
 _IS_CODE = re.compile(r"[/_=<>{}$]|\.(?:py|js|ts|md|txt|json|toml)\b|^\W|\(\)")
 _RUNS = re.compile(r"^cd \S")
+_ITEM = re.compile(r"^\s{0,12}(?:[-*+]|\d{1,3}[.)])\s+(?:\[[ x]\]\s+)?")
+#: What stands between two replies that are alternatives, and a sentence that offers some.
+_OR = re.compile(r"\bor\b|/", re.IGNORECASE)
+_AND = re.compile(r"\band\b|&|\bthen\b", re.IGNORECASE)
+#: A line whose list is what it asks.
+_ANNOUNCES = re.compile(
+    r":\W*$|\b(?:two|three|four|five|six|\d+|few|things|these|following|below)\b",
+    re.IGNORECASE,
+)
+_A_CHOICE = re.compile(
+    r"\?|\b(?:which|either|one of|pick|choose|choice)\b", re.IGNORECASE
+)
+
+
+def _split(line: str) -> list[str]:
+    """The sentences of a line; a stop inside a code span or a link ends none."""
+    held = _CODE_SPAN.sub(lambda m: "x" * len(m.group()), line)
+    held = _LINKED.sub(lambda m: "x" * len(m.group()), held)
+    found, start = [], 0
+    for m in _BOUNDARY.finditer(held):
+        found.append(line[start : m.end()])
+        start = m.end()
+    return [s.strip() for s in (*found, line[start:]) if s.strip()]
 
 
 def _sentences(text: str) -> list[str]:
     """The sentences of a text, links cut to their words."""
-    return [s for s in _SENTENCE.split(_LINKED.sub("]", text)) if s.strip()]
+    return [_LINKED.sub("]", s) for line in text.splitlines() for s in _split(line)]
 
 
 def _asks(sentence: str) -> bool:
+    """Whether a sentence asks, by the rule for :data:`NEED`."""
+    sentence = _LINKED.sub("]", sentence)
     when, unless = _COMPILED[NEED]
-    if unless and unless.search(sentence):
-        return False
-    if _SAYS_ALREADY.search(sentence) and "`" not in sentence:
-        return False
-    return bool(when.search(sentence))
+    rest = unless.sub(" ", sentence)
+    if rest != sentence and _EXCEPT.search(rest):
+        return True
+    return bool(when.search(_SAYS_ALREADY.sub(" ", rest).strip()))
+
+
+def _says_nothing(sentence: str) -> bool:
+    """Whether a sentence says, without a limit, that nothing is needed."""
+    return bool(_SAYS_NOTHING.search(sentence)) and not _LIMITS.search(sentence)
 
 
 def ask_sentences(text: str) -> tuple[str, ...]:
-    """The sentences that ask something of the person.
+    """The sentences that ask something of the person, links cut to their words.
 
     >>> ask_sentences("Merged. The release needs your yes. Nothing else needs you.")
     ('The release needs your yes.',)
     >>> ask_sentences("Your yes is recorded.")
     ()
     """
-    return tuple(s.strip() for s in _sentences(text) if _asks(s))
+    return tuple(s for s in _sentences(text) if _asks(s))
+
+
+def _pasted(sentence: str, *, asks: bool = False) -> tuple[list[str], list[str], bool]:
+    """``(replies, commands, alternatives)`` in the code spans of a sentence. ``asks`` says
+    that what is around it asks, so its words need not."""
+    asks = asks or bool(_ASKS_TO_SAY.search(_CODE_SPAN.sub("…", sentence)))
+    replies, commands, between = [], [], []
+    end = None
+    for m in _CODE_SPAN.finditer(sentence):
+        said = m.group(1).strip().rstrip(".")
+        if _RUNS.match(said):
+            commands.append(said)
+        elif asks and _is_words(said):
+            if end is not None:
+                between.append(sentence[end : m.start()])
+            replies.append(said)
+            end = m.end()
+    either = bool(between) and bool(_OR.search(between[-1]))
+    return replies, commands, either and not any(map(_AND.search, between))
+
+
+def _one_each(
+    text: str, replies: Iterable[str], commands: Iterable[str], *, either: bool
+) -> list[Asked]:
+    """A sentence as what it asks: once when its replies are alternatives, else once per
+    reply and per command, since pasting one of them leaves the others open."""
+    replies, commands = tuple(dict.fromkeys(replies)), tuple(dict.fromkeys(commands))
+    if either or len(replies) + len(commands) < 2:
+        return [Asked(text, replies, commands)]
+    return [
+        *(Asked(text, replies=(r,)) for r in replies),
+        *(Asked(text, commands=(c,)) for c in commands),
+    ]
+
+
+def content_words(text: str) -> frozenset[str]:
+    """The words that tell one ask from another, a plural read as its singular.
+
+    >>> sorted(content_words("Your two phone tests are still yours: `yes to the menu`."))
+    ['menu', 'phone', 'test']
+    """
+    return frozenset(
+        w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w
+        for w in re.findall(r"[^\W_]+", _LINKED.sub("]", text).casefold())
+        if w not in _COMMON_WORDS
+    )
+
+
+@dataclass
+class _Block:
+    """A line of a text with what belongs to it: the items under it, and the code."""
+
+    line: str = ""
+    #: ``("item" | "code" | "command", text)``, in order.
+    under: list[tuple[str, str]] = field(default_factory=list)
+
+
+def _blocks(text: str) -> list[_Block]:
+    found = [_Block()]
+
+    def lines(piece: str) -> None:
+        for line in filter(str.strip, piece.splitlines()):
+            item = _ITEM.match(line)
+            words = line[item.end() :].strip() if item else line.strip()
+            if _ALONE.fullmatch(words) and any(_pasted(words, asks=True)[:2]):
+                found[-1].under.append(("code", words))
+            elif item:
+                found[-1].under.append(("item", words))
+            else:
+                found.append(_Block(words))
+
+    at = 0
+    for m in _FENCE.finditer(text):
+        lines(text[at : m.start()])
+        command = _COMMAND_BLOCK.match(m.group())
+        if command and command.group(1).strip():
+            found[-1].under.append(("command", command.group(1).strip()))
+        at = m.end()
+    lines(text[at:])
+    return found
+
+
+def _asked_of_line(line: str, before: str = "") -> list[Asked]:
+    """What the sentences of one line ask. One that only points ("it needs your yes") is
+    told with the sentence before it, which says what of."""
+    found = []
+    for sentence in _split(line):
+        replies, commands, either = _pasted(sentence)
+        if replies or commands or _asks(sentence):
+            told = sentence if content_words(sentence) else f"{before} {sentence}".strip()
+            found += _one_each(told, replies, commands, either=either)
+        before = sentence
+    return found
+
+
+def _with_code(found: list[Asked], code: str, *, command: bool, before: str) -> None:
+    """Give a reply or a command on a line of its own to the ask above it."""
+    replies, commands = ([], [code]) if command else _pasted(code, asks=True)[:2]
+    above = found.pop() if found else Asked(before or code)
+    if replies and above.replies and not _A_CHOICE.search(above.text):
+        found.append(above)
+        above = Asked(above.text)
+    found.append(
+        Asked(above.text, (*above.replies, *replies), (*above.commands, *commands))
+    )
+
+
+def _asked_of_block(block: _Block, before: str) -> list[Asked]:
+    found = _asked_of_line(block.line, before)
+    before = block.line or before
+    items = [text for kind, text in block.under if kind == "item"]
+    a_choice = bool(found) and bool(_A_CHOICE.search(block.line))
+    announces = bool(found) and not a_choice and bool(_ANNOUNCES.search(block.line))
+    if announces and items and not (found[-1].replies or found[-1].commands):
+        found.pop()  # its items say what it announces
+    for kind, text in block.under:
+        if kind != "item":
+            _with_code(found, text, command=kind == "command", before=before)
+            continue
+        asked = _asked_of_line(text, before)
+        if a_choice and _CODE_SPAN.match(text):
+            _with_code(
+                found, _CODE_SPAN.match(text).group(), command=False, before=before
+            )
+        elif asked or not announces:
+            found += asked
+        else:
+            replies, commands, either = _pasted(text, asks=True)
+            found += _one_each(text, replies, commands, either=either)
+        before = text
+    return found
+
+
+def asked_in(text: str) -> tuple[Asked, ...]:
+    """What a text asks of the person, one entry per thing asked, in order.
+
+    A sentence asks by the rules, or by giving a reply or a command to paste. The items of
+    a list that a line announces ("two things wait on you:") are asked one by one; under a
+    line that offers a choice they are its alternatives.
+
+    >>> [(a.text, a.replies) for a in asked_in(
+    ...     "Two things wait on you:\\n- The menu: reply `yes to the menu`.\\n- The phone test.")]
+    [('The menu: reply `yes to the menu`.', ('yes to the menu',)), ('The phone test.', ())]
+    >>> [a.replies for a in asked_in("Reply `menu: left` or `menu: right`.")]
+    [('menu: left', 'menu: right')]
+    >>> [a.replies for a in asked_in("Reply `yes to the menu` and `yes to the release`.")]
+    [('yes to the menu',), ('yes to the release',)]
+    """
+    found: list[Asked] = []
+    before = ""
+    for block in _blocks(text):
+        found += _asked_of_block(block, before)
+        before = block.under[-1][1] if block.under else block.line
+    return tuple(dict.fromkeys(found))
 
 
 def replies_in(text: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """``(replies, commands)`` a text gives the person to paste, as written.
 
-    A reply is a code span on a line that asks to say it, or alone on its line, and reads
-    as words: a name, a path or a flag in code is none. A command starts with its ``cd``
-    or is a shell block.
+    A reply is a code span in a sentence that asks to say it, or alone on its line, and
+    reads as words: a name, a path or a flag in code is none. A command starts with its
+    ``cd`` or is a shell block.
 
     >>> replies_in("Reply `yes to both`. The fix is in `parser.py` and `main`.")
     (('yes to both',), ())
     >>> replies_in("Run this:\\n```bash\\ncd ~ && make it\\n```")
     ((), ('cd ~ && make it',))
     """
-    commands = [m.strip() for m in _COMMAND_BLOCK.findall(text) if m.strip()]
-    replies: list[str] = []
-    for line in _FENCE.sub("\n", text).splitlines():
-        alone = bool(_ALONE.fullmatch(line.strip()))
-        for m in _CODE_SPAN.finditer(line):
-            said = m.group(1).strip().rstrip(".")
-            if _RUNS.match(said):
-                commands.append(said)
-            elif (alone or _asks_for(line, m)) and _is_words(said):
-                replies.append(said)
-    return tuple(dict.fromkeys(replies)), tuple(dict.fromkeys(commands))
-
-
-def _asks_for(line: str, span: re.Match) -> bool:
-    """Whether the sentence around a code span asks to say it."""
-    before = _SENTENCE.split(line[: span.start()])[-1]
-    after = _SENTENCE.split(line[span.end() :])[0]
-    return bool(_ASKS_TO_SAY.search(f"{before} … {after}"))
+    asked = asked_in(text)
+    return (
+        tuple(dict.fromkeys(r for a in asked for r in a.replies)),
+        tuple(dict.fromkeys(c for a in asked for c in a.commands)),
+    )
 
 
 def _is_words(said: str) -> bool:
     if _IS_CODE.search(said):
         return False
-    return " " in said or said.casefold() in {"yes", "no", "go", "go on", "ok", "stop"}
+    return " " in said or said.casefold() in {"yes", "no", "go", "ok", "stop"}
 
 
 def kinds_of(part: Part) -> frozenset[str]:
     """The kinds of thing a part holds, by :data:`RULES`."""
     found = set()
-    sentences = _sentences(part.text)
     for rule in RULES:
         when, unless = _COMPILED[rule.kind]
         if rule.kind == NEED:
-            held = any(map(_asks, sentences)) or any(replies_in(part.text))
+            held = bool(asked_in(part.text))
         else:
             held = any(
-                when.search(s) and not (unless and unless.search(s)) for s in sentences
+                when.search(unless.sub(" ", s) if unless else s)
+                for s in _sentences(part.text)
             )
         if held:
             found.add(rule.kind)
@@ -393,19 +625,12 @@ def reading(found: Iterable[Part]) -> Reading:
     """
     found = tuple(found)
     kinds = frozenset().union(*(kinds_of(p) for p in found)) if found else frozenset()
-    replies: list[str] = []
-    commands: list[str] = []
-    asked: list[str] = []
-    for p in found:
-        said, run = replies_in(p.text)
-        replies += said
-        commands += run
-        asked += ask_sentences(p.text)
-    clear = any(_SAYS_NOTHING.search(s) for p in found for s in _sentences(p.text))
+    asked = [a for p in found for a in asked_in(p.text)]
+    clear = any(_says_nothing(s) for p in found for s in _sentences(p.text))
     return Reading(
         asks=ASKS if NEED in kinds else CLEAR if clear else SILENT,
         kinds=kinds,
-        ask=tuple(dict.fromkeys(asked)),
-        replies=tuple(dict.fromkeys(replies)),
-        commands=tuple(dict.fromkeys(commands)),
+        ask=tuple(dict.fromkeys(a.text for a in asked)),
+        replies=tuple(dict.fromkeys(r for a in asked for r in a.replies)),
+        commands=tuple(dict.fromkeys(c for a in asked for c in a.commands)),
     )

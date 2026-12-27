@@ -14,6 +14,8 @@ from fixtures import assistant, registry_record, user, write_registry, write_tra
 from crowsnest import __main__ as cli
 from crowsnest import told as t
 from crowsnest import tools
+from crowsnest.lineage import spawn_event
+from crowsnest.refstate import state_of
 from crowsnest.tellings import ASKS, CLEAR, SILENT, parts
 
 ISSUE = "https://github.com/acme/app/issues/7"
@@ -64,6 +66,12 @@ def test_a_report_in_the_middle_of_a_turn_is_told_and_answers_nobody():
     assert [(m.id, m.answers) for m in found] == [("u1-0", False), ("u1-1", True)]
 
 
+def test_an_ask_in_the_middle_of_a_turn_is_told():
+    # a hook can make a session write again after its last message
+    found = t.told([Turn("u1", "Go on.", MENU[1], "Nothing to write back.")])
+    assert [m.id for m in found] == ["u1-0", "u1-1"]
+
+
 def test_a_reply_to_another_session_or_to_a_brief_answers_nobody():
     turns = [
         Turn("u1", "You are parser.", "Started."),
@@ -94,12 +102,75 @@ def test_an_ask_said_four_times_is_one_with_its_first_and_last_time():
     assert ask.state == t.OPEN
 
 
-def test_the_newest_reply_is_the_one_to_copy():
-    (ask,) = asks(
-        (1, f"[acme/app#7]({ISSUE}) needs your yes: reply `yes to 7`."),
-        (5, f"[acme/app#7]({ISSUE}) needs your yes: reply `yes to 7 and 8`."),
+def test_two_replies_about_one_issue_are_two_asks():
+    found = asks(
+        (1, f"The design of [acme/app#7]({ISSUE}): reply `yes to the menu`."),
+        (5, f"The release of [acme/app#7]({ISSUE}): reply `yes to the release`."),
+        said=[wrote(8, "yes to the menu")],
     )
-    assert ask.replies == ("yes to 7 and 8",)
+    assert {a.replies[0]: a.state for a in found} == {
+        "yes to the menu": t.ANSWERED,
+        "yes to the release": t.UNSURE,
+    }
+
+
+def test_asks_about_one_issue_in_other_words_stay_apart():
+    found = asks(
+        (1, f"The design of [acme/app#7]({ISSUE}) needs your yes."),
+        (2, f"The price in [acme/app#7]({ISSUE}) needs your answer."),
+        (3, f"The design of [acme/app#7]({ISSUE}) still waits on you."),
+    )
+    assert sorted(len(a.said_in) for a in found) == [1, 2]
+
+
+def test_a_reply_that_would_do_for_anything_joins_nothing():
+    found = asks(
+        (1, "The menu needs your yes: reply `yes`."),
+        (2, "Deleting the old backups waits on you: reply `yes`."),
+    )
+    assert len(found) == 2
+
+
+def test_two_asks_of_one_message_are_answered_one_by_one():
+    text = (
+        "Two things wait on you.\n- The menu: reply `yes to the menu`.\n"
+        "- The release: reply `yes to the release`."
+    )
+    found = asks((1, text), said=[wrote(3, "yes to the menu")])
+    assert {a.text.split(":")[0]: a.state for a in found} == {
+        "The menu": t.ANSWERED,
+        "The release": t.UNSURE,
+    }
+
+
+def test_an_ask_with_words_of_its_own_is_not_hidden_in_another():
+    found = asks(
+        (1, "Reply `yes to the menu colours` and I build it."),
+        (2, "The menu test is still yours."),
+        said=[wrote(3, "yes to the menu colours")],
+    )
+    assert {a.text: a.state for a in found}["The menu test is still yours."] == t.UNSURE
+
+
+def test_an_ask_that_could_be_either_of_two_joins_neither():
+    found = asks(
+        (1, "Reply `yes to the menu colours`."),
+        (2, "Reply `yes to the menu fonts`."),
+        (3, "The menu still waits on you."),
+    )
+    assert len(found) == 3
+
+
+def test_what_only_points_is_told_with_the_sentence_before_it():
+    (ask,) = asks((1, "The release is ready. It needs your yes."))
+    assert ask.text == "The release is ready. It needs your yes."
+
+
+def test_an_ask_keeps_its_id_as_the_session_goes_on():
+    first = [(1, "The phone test is still yours."), (2, "The invoice needs your answer.")]
+    before = {a.text: a.id for a in asks(*first)}
+    after = {a.text: a.id for a in asks(*first, (3, "The phone test is still yours."))}
+    assert before == after
 
 
 def test_every_reply_of_a_choice_is_kept():
@@ -157,6 +228,77 @@ def test_quoting_the_reply_does_not_answer_it(text):
     assert ask.state == t.UNSURE
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "not yes to the menu",
+        "I will not say yes to the menu until I see it",
+        "yes to the menu? no",
+        "what does `yes to the menu` do?",
+        'what does "yes to the menu" do?',
+        "yes to the menu, except the colours",
+        "Yes to the menu. No wait, let me look first",
+        "yes to the menu bar",
+    ],
+)
+def test_the_reply_in_passing_does_not_answer_it(text):
+    (ask,) = asks(MENU, said=[wrote(3, text)])
+    assert ask.state == t.UNSURE
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "yes to the menu",
+        "`yes to the menu`",
+        "ok, Yes to the menu please.",
+        "yes to the menu and go on the server keys",
+        "The header is fine.\nYes to the menu!",
+    ],
+)
+def test_the_reply_as_a_clause_of_its_own_answers_it(text):
+    (ask,) = asks(MENU, said=[wrote(3, text)])
+    assert ask.state == t.ANSWERED
+
+
+def test_a_shorter_reply_does_not_answer_a_longer_one():
+    (ask,) = asks((1, "Reply `yes to 7 and 8`."), said=[wrote(3, "yes to 7")])
+    assert ask.state == t.UNSURE
+
+
+YES = (1, "The menu needs your yes: reply `yes`.")
+
+
+def test_a_bare_yes_answers_as_the_whole_of_the_next_thing_typed():
+    (ask,) = asks(YES, said=[wrote(3, "Yes, thanks")])
+    assert ask.state == t.ANSWERED
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        {"said_elsewhere": [wrote(3, "yes")]},
+        {"said": [wrote(3, "Hmm yes the header is fine")]},
+        {"said": [wrote(3, "what time is it?"), wrote(4, "yes")]},
+    ],
+)
+def test_a_bare_yes_to_something_else_answers_nothing(said):
+    (ask,) = asks(YES, **said)
+    assert ask.state != t.ANSWERED
+
+
+def test_a_bare_yes_to_two_asks_answers_neither():
+    text = "The menu needs your yes: reply `yes`.\n\nThe backups wait for `yes` too."
+    found = asks((1, text), said=[wrote(3, "yes")])
+    assert [a.state for a in found] == [t.UNSURE, t.UNSURE]
+
+
+def test_answered_asked_again_and_answered_again_is_answered():
+    said = [wrote(3, "yes to the menu"), wrote(9, "yes to the menu")]
+    (ask,) = asks(MENU, (8, MENU[1]), said=said)
+    assert (ask.state, ask.settled_at) == (t.ANSWERED, at(9))
+
+
 def test_asked_again_after_the_answer_it_is_not_answered():
     (ask,) = asks(MENU, (8, MENU[1]), said=[wrote(3, "yes to the menu")])
     assert ask.state == t.OPEN
@@ -194,6 +336,32 @@ def test_an_issue_closed_before_it_was_last_asked_settles_nothing():
 @pytest.mark.parametrize("known", [None, {}, {"state": "open"}, {"state": "closed"}])
 def test_an_issue_not_known_to_be_closed_settles_nothing(known):
     (ask,) = asks(NAMED, ref_state=lambda url: known)
+    assert ask.state == t.OPEN
+
+
+def test_the_store_is_asked_by_address():
+    store = {
+        "acme/app": {
+            "fetched_at": at(10),
+            "items": {"7": {"state": "closed", "closed_at": at(9)}},
+        }
+    }
+    now = datetime.fromisoformat(at(11))
+    (ask,) = asks(NAMED, ref_state=lambda u: state_of(u, store=store, now=now))
+    assert (ask.state, ask.settled_by) == (t.SETTLED, ISSUE)
+
+
+@pytest.mark.parametrize("other", ["acme/app#8", "#8"])
+def test_every_issue_it_names_must_be_closed(other):
+    text = f"Your yes is needed on [acme/app#7]({ISSUE}) and on {other}."
+    known = closed(9)
+    (ask,) = asks((4, text), ref_state=lambda url: known(url) if url == ISSUE else None)
+    assert ask.state == t.OPEN
+
+
+def test_an_issue_closing_does_not_answer_an_ask_that_gives_a_reply():
+    text = f"[acme/app#7]({ISSUE}) waits for `yes to the menu`."
+    (ask,) = asks((4, text), ref_state=closed(9))
     assert ask.state == t.OPEN
 
 
@@ -279,8 +447,33 @@ def test_an_answer_typed_to_the_lookout_answers_the_worker(home, config, tmp_pat
 
 
 def test_without_the_other_sessions_it_still_waits(home, config):
-    (ask,) = read(home, config, elsewhere=False)["asks"]
+    (ask,) = read(home, config, said_elsewhere={})["asks"]
     assert ask["state"] == t.OPEN
+
+
+def test_a_brief_typed_by_another_session_answers_nobody(home, config, tmp_path):
+    # started from a schedule: no parent is named, and its first prompt has no question
+    lines = tmp_path / "lineage.jsonl"
+    spawned = spawn_event("lookout", child_session_id="bbbb2222", parent={})
+    lines.write_text(json.dumps(spawned) + "\n")
+    (ask,) = read(home, config, cache_dir=tmp_path / "c", lineage_path=lines)["asks"]
+    assert ask["state"] == t.OPEN
+
+
+def test_an_open_ask_outlives_the_window(home, config):
+    log = read(home, config, hours=1, said_elsewhere={})
+    assert [a["state"] for a in log["asks"]] == [t.OPEN]
+
+
+def test_a_session_with_no_transcript_yet_told_nothing(home, config):
+    write_registry(home, registry_record(os.getpid(), "cccc3333", name="parser"))
+    assert read(home, config)["messages"] == []
+
+
+@pytest.mark.parametrize("hours", [0, -1, float("inf"), float("nan")])
+def test_hours_that_cannot_be_read_are_refused(home, config, hours):
+    with pytest.raises(ValueError, match="hours is above 0"):
+        read(home, config, hours=hours)
 
 
 def test_messages_before_the_window_are_left_out(home, config):
@@ -292,7 +485,9 @@ def shown(monkeypatch, capsys, home, *argv, asks=True):
     messages = [message(m, text) for m, text in texts]
     log = t.session_log(messages, t.asks_of(messages))
     monkeypatch.setattr(
-        tools, "told", lambda *a, **k: {"session": {"label": "parser"}, "log": log}
+        tools,
+        "told",
+        lambda *a, **k: {"session": {"label": "parser"}, "log": log, "older": 0},
     )
     cli.main(["told", "parser", *argv])
     return capsys.readouterr().out
@@ -302,6 +497,24 @@ def test_the_command_lists_the_ask_with_its_reply(monkeypatch, capsys, home):
     out = shown(monkeypatch, capsys, home)
     assert "Waits on you since 2026-01-01" in out
     assert "\n    yes to the menu\n" in out
+
+
+def test_the_command_shows_an_ask_that_was_followed_by_something_else(
+    monkeypatch, capsys
+):
+    messages = [message(*MENU)]
+    log = t.session_log(
+        messages, t.asks_of(messages, said=[wrote(3, "what time is it?")])
+    )
+    monkeypatch.setattr(
+        tools,
+        "told",
+        lambda *a, **k: {"session": {"label": "parser"}, "log": log, "older": 2},
+    )
+    cli.main(["told", "parser", "--only", "recaps"])
+    out = capsys.readouterr().out
+    assert "May still wait on you" in out and "yes to the menu" in out
+    assert "2 older may still wait" in out
 
 
 def test_the_command_never_says_that_nothing_waits(monkeypatch, capsys, home):
