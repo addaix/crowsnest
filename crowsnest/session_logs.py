@@ -69,6 +69,8 @@ MAX_MESSAGE = 60_000
 MAX_ASKED = 200
 #: The most of a session's name.
 MAX_LABEL = 80
+#: What a head counts for each day: a page offers these as filters before it has the day.
+KINDS = ("answers", "recap", "writeback")
 #: How many days of messages have documents, unless told.
 DFLT_DAYS = 7
 #: How long a run may read and judge before it leaves the rest for the next. The first one
@@ -261,7 +263,12 @@ def documents(
         "asks": log["asks"],
         "older": sum(a.state == _told.UNSURE and a.last < since for a in asks),
         "days": [
-            {"day": day, "document": f"{name}.{day}{SUFFIX}", "messages": len(held)}
+            {
+                "day": day,
+                "document": f"{name}.{day}{SUFFIX}",
+                "messages": len(held),
+                "kinds": {k: sum(bool(m[k]) for m in held) for k in KINDS},
+            }
             for day, held in sorted(days.items(), reverse=True)
         ],
     }
