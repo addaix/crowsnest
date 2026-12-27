@@ -29,7 +29,7 @@ from collections.abc import (
 )
 from dataclasses import replace
 from datetime import datetime, timezone
-from functools import lru_cache
+from functools import lru_cache, partial
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +47,7 @@ from crowsnest.config import (
 )
 from crowsnest.lineage import from_records as _from_records
 from crowsnest.lineage import open_command as _open_command
+from crowsnest.lineage import spawned_sessions
 from crowsnest.registry import (
     STATUSES,
     LiveSession,
@@ -84,8 +85,10 @@ __all__ = [
     "sessions",
     "show",
     "tell",
+    "told",
     "triage",
     "turns",
+    "typed_by_session",
     "undo",
     "unseen",
 ]
@@ -1150,6 +1153,143 @@ def show(
             limit=None,
         )
     return row
+
+
+#: How far back :func:`told` reads, in hours, and how far back other sessions are read for
+#: an answer typed there.
+DFLT_TOLD_HOURS = 48.0
+#: The most it reads back: a year.
+MAX_TOLD_HOURS = 24.0 * 366
+
+
+def typed_by_session(
+    *,
+    hours: float = DFLT_TOLD_HOURS,
+    config: str | Path | None = None,
+    lineage_path: str | Path | None = None,
+    cache_dir: str | Path | None = None,
+    now: float | None = None,
+) -> dict[str, tuple]:
+    """What the person typed in the last ``hours`` in every session, by session id
+    (:class:`crowsnest.told.Typed`), through the cache of :mod:`crowsnest.questions`.
+
+    Read once, it serves :func:`told` for any number of sessions. The brief of a session
+    that crowsnest started is not the person's words. Which sessions were started on
+    another machine is not known here, so no first prompt of a synced copy counts. A
+    prompt that the cache cut is left out: it may have gone on to say the opposite.
+    """
+    from crowsnest import questions as _questions
+    from crowsnest.told import Typed
+
+    now = time.time() if now is None else now
+    spawned = spawned_sessions(lineage_path=lineage_path)
+    read = homes(path=config)
+    far = {h.name for h in read if h.remote}
+    found = _questions.scan(
+        read,
+        now=now,
+        keep_days=float(hours) / 24,
+        cache_dir=None if cache_dir is None else Path(cache_dir),
+    )
+
+    def is_whole(turn) -> bool:
+        cut = _questions.MAX_KEPT if "questions" in turn else _questions.TURN_PROMPT_KEPT
+        return len(str(turn["prompt"])) < cut
+
+    typed: dict[str, dict[str, Typed]] = {}
+    for doc in found:
+        for turn in (*doc["exchanges"], *doc["turns"]):
+            if turn.get("origin", "human") != "human" or not is_whole(turn):
+                continue
+            if turn.get("first") and (doc["session"] in spawned or doc["home"] in far):
+                continue
+            said = Typed(str(turn["uuid"]), str(turn["asked_at"]), str(turn["prompt"]))
+            typed.setdefault(doc["session"], {})[said.id] = said
+    return {session: tuple(by_id.values()) for session, by_id in typed.items()}
+
+
+def told(
+    session: str,
+    *,
+    home: str | Path | None = None,
+    all_homes: bool = False,
+    config: str | Path | None = None,
+    hours: float = DFLT_TOLD_HOURS,
+    said_elsewhere: Mapping[str, Iterable] | None = None,
+    lineage_path: str | Path | None = None,
+    cache_dir: str | Path | None = None,
+    ref_state: Callable[[str], Mapping | None] | None = None,
+    now: float | None = None,
+) -> dict:
+    """What one session told the person in the last ``hours``, newest first, and the asks
+    among it (:mod:`crowsnest.told`): ``{"session", "since", "log", "older"}``.
+
+    An ask last made before the window is kept while it is ``open``; ``older`` counts the
+    other ones that may still wait. ``said_elsewhere`` is what the person typed, by session
+    (:func:`typed_by_session`, read here when it is not given; ``{}`` looks nowhere): an
+    answer to a lookout settles a worker's ask. What issues have become is read from the
+    store (:func:`crowsnest.refstate.state_of`): nothing is fetched. The text is as the
+    session wrote it: a page sanitises it first.
+    """
+    from openloops.exchanges import exchanges, load_records
+
+    from crowsnest import refstate as _refstate
+    from crowsnest import told as _told
+
+    now = time.time() if now is None else now
+    if not 0 < float(hours) <= MAX_TOLD_HOURS:
+        raise ValueError(f"hours is above 0 and at most {MAX_TOLD_HOURS:g}, not {hours}")
+    since = datetime.fromtimestamp(now - float(hours) * 3600, timezone.utc)
+    s = resolve(session, home=home, all_homes=all_homes, config=config)
+    path = Path(s.transcript)
+    found = exchanges(load_records(path)) if path.is_file() else []
+    kept = {"briefed": s.session_id in spawned_sessions(lineage_path=lineage_path)}
+    messages = _told.told(found, **kept)
+    if said_elsewhere is None:
+        said_elsewhere = (
+            typed_by_session(
+                hours=hours,
+                config=config,
+                lineage_path=lineage_path,
+                cache_dir=cache_dir,
+                now=now,
+            )
+            if messages
+            else {}
+        )
+    if ref_state is None:
+        ref_state = partial(_refstate.state_of, store=_refstate.dflt_store())
+    asks = _told.asks_of(
+        messages,
+        said=_told.typed(found, **kept),
+        said_elsewhere=[
+            typed
+            for other, theirs in said_elsewhere.items()
+            if other != s.session_id
+            for typed in theirs
+        ],
+        ref_state=ref_state,
+    )
+    # Every message is threaded, so that an ask keeps its first time and its id; then cut.
+    recent = [a for a in asks if _is_since(a.last, since)]
+    old = [a for a in asks if not _is_since(a.last, since)]
+    return {
+        "session": s.as_dict(),
+        "since": since.isoformat(timespec="seconds"),
+        "log": _told.session_log(
+            [m for m in messages if _is_since(m.at, since)],
+            [*recent, *(a for a in old if a.state == _told.OPEN)],
+            read_to=max((m.at for m in messages), default=""),
+        ),
+        "older": sum(a.state == _told.UNSURE for a in old),
+    }
+
+
+def _is_since(stamp: str, since: datetime) -> bool:
+    try:
+        return datetime.fromisoformat(stamp.replace("Z", "+00:00")) >= since
+    except (ValueError, TypeError):  # no time, or one without its zone: shown
+        return True
 
 
 def _memory_of(session, *, config: str | Path | None = None) -> dict:

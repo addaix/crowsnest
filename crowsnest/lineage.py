@@ -544,6 +544,30 @@ def unrecorded_since(
     return found
 
 
+def spawned_sessions(*, lineage_path: str | Path | None = None) -> frozenset[str]:
+    """The ids of every session crowsnest started, whoever asked for it.
+
+    Wider than the children of :func:`from_records`, which keeps only the lines that name
+    a parent: a session started from a schedule or a shell has a brief too. A session that
+    was resumed is among them, though a person may have started it first.
+    """
+    try:
+        text = _store(lineage_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return frozenset()
+    found = set()
+    for line in text.splitlines():
+        if SPAWN_EVENT not in line:
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(rec, dict) and rec.get("event") == SPAWN_EVENT:
+            found.add(str(rec.get("session_id") or ""))
+    return frozenset(found - {""})
+
+
 def spawn_records(*, lineage_path: str | Path | None = None) -> list[dict]:
     """Every ``spawn`` line that recorded where its session works or whom it reports to
     (``work``, ``reports_to``; #219), oldest first, as written. A malformed line is
