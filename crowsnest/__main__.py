@@ -2032,6 +2032,32 @@ def intent_status(intent: str, *, store: str | None = None, json: bool = False):
     return f"{got['status']}: {got['answer']}"
 
 
+def intent_show(intent: str, *, store: str | None = None, json: bool = False):
+    """One intent whole, for the session that was handed it as a clipped line.
+
+    The first line says what it is (`KIND to SESSION, from SOURCE, asked AT`), the second
+    what became of it, then, unless the page's own buttons sent it, whose words these are,
+    and after a blank line the text with every line it has. It is read from this machine's
+    copy, so it works where `crowsnest watch` printed the line, wherever the store is.
+    `--json` prints `{id, kind, session, home, source, asked_at, text, status, answer}`.
+    """
+    from crowsnest.config import CONSOLE_SOURCE
+    from crowsnest.switchboard import CONNECTOR_NOTE
+
+    got = tools.intent_show(intent, store=store)
+    if json:
+        return _json.dumps(got, ensure_ascii=False)
+    who = f"{got['session']}@{got['home']}" if got["home"] else got["session"]
+    source = got["source"] or "an unknown source"
+    lines = [
+        f"{got['kind']} to {who or '(no session)'}, from {source}, asked {got['asked_at']}",
+        f"{got['status']}: {got['answer']}",
+    ]
+    if got["source"] != CONSOLE_SOURCE:
+        lines.append(CONNECTOR_NOTE)
+    return "\n".join([*lines, "", got["text"]])
+
+
 def intent_held(*, store: str | None = None, json: bool = False):
     """The approvals waiting: messages held for the owner's Approve or Decline on the page.
 
@@ -5185,6 +5211,7 @@ _groups = {
         "put": intent_put,
         "mark": intent_mark,
         "mark-key": intent_mark_key,
+        "show": intent_show,
         "status": intent_status,
         "withdraw": intent_withdraw,
     },

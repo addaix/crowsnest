@@ -109,6 +109,7 @@ __all__ = [
     "put",
     "queued",
     "short_id",
+    "show",
     "status",
     "withdraw",
 ]
@@ -882,6 +883,33 @@ def status(intent: str, *, store: str | Path, now: datetime | None = None) -> di
     if state == "queued" or (state == "handed" and doc.get("delivery") == PENDING):
         line += _courier_note(store, now or datetime.now(timezone.utc))
     return {"id": intent, "status": state, "answer": line}
+
+
+def show(intent: str, *, store: str | Path) -> dict | None:
+    """One intent whole: ``{"id", "kind", "session", "home", "source", "asked_at", "text",
+    "status", "answer"}``, or ``None`` when ``store`` has no such document.
+
+    ``text`` is every line of it, without control characters; ``status`` and ``answer`` are
+    :func:`status`'s, and ``source`` is ``""`` when the document names no valid one. For a
+    session that was handed the intent as one clipped line (``crowsnest watch``, #830);
+    :func:`status` never says the text.
+    """
+    if not DOC_ID.match(intent):
+        raise ValueError(f"{intent!r} is not an intent id")
+    doc = _read(_intents(store) / f"{intent}.json")
+    if doc is None:
+        return None
+    said = status(intent, store=store)
+    lines = str(doc.get("text") or "").splitlines()
+    return {
+        "id": intent,
+        **{k: _printable(str(doc.get(k) or "")) for k in ("kind", "session", "home")},
+        "source": source_of(doc),
+        "asked_at": _printable(str(doc.get("at") or "")),
+        "text": "\n".join(_printable(line).rstrip() for line in lines),
+        "status": said["status"],
+        "answer": said["answer"],
+    }
 
 
 #: The fixed shape of one held intent, as :func:`held` lists it (#137).

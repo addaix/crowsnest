@@ -211,7 +211,8 @@ each one, decide:
 - **busy**, **started**, **exited** → note it; mention it only when asked.
 - **intent** → a button on the page's own-server console (`crowsnest courier`) asked for
   an Ask, a Tell or a Start; `detail` is `<kind> <intent id>: <text>` and `name` the
-  session. Act on it as crowsnest-report section 5 says for that kind, then answer with
+  session. A long text is cut there: run the `crowsnest intent show <intent id>` that ends the
+  line and act on what it prints, never on the cut line. Act on it as crowsnest-report section 5 says for that kind, then answer with
   `crowsnest intent answer <id> "<one line>"` (`--failed` when it could not be done). The
   next courier tick carries the line to the page. A detail with `(from <source>)`, such
   as `(from claude-ai)`, or `(source unknown)`, did not come from the page's own

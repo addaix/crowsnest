@@ -2712,10 +2712,63 @@ def intent_status(
     store: str | Path | None = None,
     config: str | Path | None = None,
 ) -> dict:
-    """``{"id", "status", "answer"}`` for one intent, a fixed shape (:func:`crowsnest.intents.status`)."""
+    """``{"id", "status", "answer"}`` for one intent, a fixed shape (:func:`crowsnest.intents.status`).
+
+    Without ``store``, an intent the configured store does not hold (or whose store is on
+    another machine) is looked up in this machine's own copies of the stores, where the
+    courier keeps the ones it handed out."""
     from crowsnest import intents
 
-    return intents.status(intent, store=_console_root(store, config))
+    got, trouble = None, None
+    try:
+        got = intents.status(intent, store=_console_root(store, config))
+    except ValueError as exc:
+        trouble = exc
+    if store is None and (got is None or got["status"] == intents.MISSING):
+        if held := _mirrors_with(intent, config):
+            return intents.status(intent, store=held[0])
+    if got is None:
+        raise trouble
+    return got
+
+
+def intent_show(
+    intent: str,
+    *,
+    store: str | Path | None = None,
+    config: str | Path | None = None,
+) -> dict:
+    """One intent with its whole text (:func:`crowsnest.intents.show`), from this machine's
+    copies of the stores (the courier's mirrors, which hold every intent it handed out) or
+    the store itself; only from ``store`` when it is given. ``KeyError`` when none has it."""
+    from crowsnest import intents
+
+    places = [store] if store is not None else _mirrors_with(intent, config)
+    for place in places:
+        if (got := intents.show(intent, store=place)) is not None:
+            return got
+    if store is None:
+        try:
+            if (
+                got := intents.show(intent, store=_console_root(None, config))
+            ) is not None:
+                return got
+        except ValueError:  # no store here: said below, with what to do
+            pass
+    raise KeyError(
+        f"no intent {intent!r} on this machine: ask on the one whose `crowsnest watch` "
+        "printed it, or pass --store DIR"
+    )
+
+
+def _mirrors_with(intent: str, config: str | Path | None) -> list[Path]:
+    """The courier's mirrors on this machine that hold ``intent``."""
+    from crowsnest import courier
+
+    if not courier.DOC_ID.match(intent):
+        raise ValueError(f"{intent!r} is not an intent id")
+    mirrors = courier.all_mirrors(config) or [courier.dflt_mirror()]
+    return [m for m in mirrors if (m / "intents" / f"{intent}.json").is_file()]
 
 
 def intent_held(
