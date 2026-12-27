@@ -109,7 +109,7 @@
     });
     var said = false;
     if (S.lens === 'docket') { S.lens = 'inbox'; said = true; } /* its former name, in links made before */
-    if (S.lens === 'log' && !logName(S.log)) { S.lens = OPENS_ON; given.delete('lens'); said = true; } /* a session gone since the link was made, or a page without logs */
+    if (S.lens === 'log' && !(CFG.logs && S.log)) { S.lens = OPENS_ON; given.delete('lens'); said = true; } /* a page without logs; a session gone since the link was made is said there */
     if (S.lens !== 'log') S.log = S.kinds = S.oldest = '';
     if (['map', 'inbox', 'board', 'approvals', 'log'].indexOf(S.lens) < 0) { S.lens = OPENS_ON; given.delete('lens'); said = true; } /* no place of any page: as if none was named */
     var unsaid = !given.has('lens'); /* no place, or one this page does not have (#614) */
@@ -1436,7 +1436,7 @@
       el('span', { class: 'row-say', text: rowAsk(n) || CLASS_WORDS.needs }),
       el('span', { class: 'row-meta' }, [el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null, onMachine(d.machine)])]), cls(n) === 'needs' ? 'ask' : 'session');
   }
-  var INLINE = /\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\(((?:x-safari-)?https?:\/\/[^\s)]+)\)|((?:x-safari-)?https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g;
+  var INLINE = /\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]{1,300})\]\(((?:x-safari-)?https?:\/\/[^\s)\\]{1,2000})\)|((?:x-safari-)?https?:\/\/[^\s\\<>"')\]]+[^\s\\<>"')\].,;:!?])/g;
   var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); /* an iPad says it is a Mac */
   function goesTo(url) { return IOS ? url : url.replace(/^x-safari-/i, ''); } /* "open this in Safari" is a scheme only a phone or an iPad knows */
   function inline(text, into) { /* bold, code, links: built as nodes, never as markup */
@@ -1449,16 +1449,17 @@
       else {
         /* a link a session wrote: its words, and beside them where it really goes, so a label cannot pass for another address */
         into.appendChild(el('a', { href: goesTo(m[4] || m[5]), target: '_blank', rel: 'noopener noreferrer', text: m[3] || m[5] }));
-        if (m[3] && m[3].indexOf(host(m[4])) < 0) into.appendChild(el('span', { class: 'goes', text: ' (' + host(m[4]) + ')' }));
+        if (m[3] && !names(m[3], host(m[4]))) into.appendChild(el('span', { class: 'goes', text: ' (' + host(m[4]) + ')' }));
       }
       last = m.index + m[0].length;
     }
     into.appendChild(linked(text.slice(last)));
     return into;
   }
-  function host(url) { try { return new URL(url).host; } catch (e) { return ''; } }
+  function host(url) { try { return new URL(url.replace(/^x-safari-/i, '')).host; } catch (e) { return ''; } } /* of the address the link opens */
+  function names(label, where) { return !!where && (' ' + label.toLowerCase() + ' ').split(/[^a-z0-9.:-]+/).indexOf(where) >= 0; } /* the whole host, not a part of another one */
   function plain(text) { /* the same words on one line, for a row that shows only their start */
-    return String(text).replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/\[([^\]\n]+)\]\((?:x-safari-)?https?:\/\/[^\s)]+\)/g, '$1').replace(/^\s*#+\s+/gm, '').replace(/\s+/g, ' ').trim();
+    return String(text).replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/\[([^\]\n]{1,300})\]\((?:x-safari-)?https?:\/\/[^\s)]{1,2000}\)/g, '$1').replace(/^\s*#+\s+/gm, '').replace(/\s+/g, ' ').trim();
   }
   function prose(text) { /* paragraphs, list items and headings, as the session wrote them */
     var box = el('div', { class: 'ans-full' }), fence = null;
@@ -2346,7 +2347,7 @@
     if (!LOG) LOG = cnLog({ el: el, prose: prose, plain: plain, copy: copyText, draw: drawn }, { into: $('log'), href: CFG.logs.href,
       go: function (p, push) { S.kinds = p.only.join(','); S.oldest = p.oldest ? '1' : ''; writeHash(push); render(); },
       back: function () { if (depth() > 0) history.back(); else { S.lens = OPENS_ON; S.log = S.kinds = S.oldest = ''; writeHash(); render(); } } });
-    LOG.show({ id: S.log, name: logName(S.log), label: label(S.log), url: ((N.get(S.log) || {}).data || {}).url || '', only: S.kinds ? S.kinds.split(',') : [], oldest: !!S.oldest });
+    LOG.show({ id: S.log, name: logName(S.log), label: N.has(S.log) ? label(S.log) : '', url: ((N.get(S.log) || {}).data || {}).url || '', only: S.kinds ? S.kinds.split(',') : [], oldest: !!S.oldest });
   }
   function render() {
     document.body.setAttribute('data-lens', S.lens);

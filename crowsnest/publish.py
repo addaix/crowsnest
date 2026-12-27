@@ -193,10 +193,12 @@ def rsync_dir_argv(
     to: str,
     *,
     pattern: str = "*.html",
+    leaving: str = "",
     timeout: int = DFLT_TIMEOUT,
     connect_timeout: int = DFLT_CONNECT_TIMEOUT,
 ) -> list[str]:
-    """The rsync command :func:`sync_dir` runs for a remote directory.
+    """The rsync command :func:`sync_dir` runs for a remote directory. ``leaving`` is a
+    file that matches and is neither sent nor removed.
 
     ``--delete`` with ``--include`` of one name pattern and ``--exclude`` of everything
     else: rsync deletes only what the filter includes, so a destination that holds anything
@@ -204,18 +206,24 @@ def rsync_dir_argv(
     """
     to = _check_directory(to)
     ssh = ssh_command(connect_timeout=connect_timeout)
+    left = [f"--exclude={leaving}"] if leaving else []  # the first filter that fits wins
     return [
-        "rsync", "-aq", "--delete", f"--timeout={timeout}", f"--include={pattern}",
+        "rsync", "-aq", "--delete", f"--timeout={timeout}", *left, f"--include={pattern}",
         "--exclude=*", "-e", ssh, "--", str(folder).rstrip("/") + "/", to.rstrip("/") + "/",
     ]  # fmt: skip
 
 
-def sync_dir(folder: str | Path, to: str, *, pattern: str = "*.html") -> str:
+def sync_dir(
+    folder: str | Path, to: str, *, pattern: str = "*.html", last: str = ""
+) -> str:
     """Make the directory ``to`` hold exactly the files of ``folder`` that match ``pattern``.
 
     Whole files are replaced, and a file of that pattern that ``folder`` no longer has is
     removed; nothing of any other name is touched. ``to`` is a remote ``[user@]host:dir``
     (rsync over ssh) or a local directory; files arrive readable by their owner only.
+
+    ``last`` names the file that says something of the others: it is sent when all of them
+    have arrived, and not at all when one did not.
     """
     folder = Path(folder)
     to = _check_directory(to)
@@ -224,12 +232,15 @@ def sync_dir(folder: str | Path, to: str, *, pattern: str = "*.html") -> str:
             raise ValueError(
                 f"publishing to {to!r} needs rsync, which is not on PATH. Install it."
             )
-        _run(rsync_dir_argv(folder, to, pattern=pattern), what=f"rsync to {to}")
+        first = rsync_dir_argv(folder, to, pattern=pattern, leaving=last)
+        _run(first, what=f"rsync to {to}")
+        if last:
+            _run(rsync_dir_argv(folder, to, pattern=last), what=f"rsync to {to}")
         return to
     dest = Path(to).expanduser()
     dest.mkdir(mode=0o700, parents=True, exist_ok=True)
     mine = {f.name for f in folder.glob(pattern)}
-    for name in mine:
+    for name in sorted(mine, key=lambda name: name == last):
         tmp = dest / f".{name}.tmp"
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "wb") as out:

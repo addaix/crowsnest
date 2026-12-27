@@ -11,7 +11,9 @@
 
    What it never says: that nothing waits on the person. The reading can miss an ask, so an
    empty list says what was read and up to when, no filter shows a zero for it, and an older
-   ask that may still wait is always named. */
+   ask that may still wait is always named. A log left open is looked at again each minute
+   and when it is back in sight; what changed is put on the screen only where nobody is
+   reading, else a button offers it. */
 var cnLog = function (kit, opts) {
   'use strict';
   var el = kit.el, READS = 1; /* the version of the documents this can read */
@@ -19,6 +21,8 @@ var cnLog = function (kit, opts) {
   var CHECKED = 'log-checked.json', LATE_MS = 3600000; /* when the logs were last looked at; older than this is said */
   var FIRST_OPEN = 7, FIRST_UNSURE = 3; /* of the asks that wait, and that may: the rest is one tap away */
   var PAGE = 20;
+  var LOOK_MS = 60000; /* how often an open log is looked at again */
+  var LEAD = 2000; /* of a paragraph, what a closed row can show of it is far less */
   var SHORT = 240; /* a message this short, that is nothing else, folds with its neighbours */
   var ICONS = {
     asks: ['M18 11V6a2 2 0 0 0-4 0', 'M14 10V4a2 2 0 0 0-4 0v2', 'M10 10.5V6a2 2 0 0 0-4 0v8', 'M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'],
@@ -38,6 +42,7 @@ var cnLog = function (kit, opts) {
   /* `got` holds each day's document once it came (null: not found); `opened` counts the days shown. */
   var place = null, head = null, checked = null, got = {}, opened = 0, failed = '', busy = false, run = 0;
   var turn = 0, lostWhy = {}; /* `turn` drops a day asked for in the other order */
+  var newer = null, looking = false, drawnOn = '', pages = {}; /* `newer`: a newer log, read and not shown yet; `pages`: how many asks each fold shows */
 
   function icon(name) { return kit.draw(ICONS[name]); }
   function time(iso) { var d = new Date(iso); return isNaN(d) ? '' : two(d.getHours()) + ':' + two(d.getMinutes()); }
@@ -74,18 +79,50 @@ var cnLog = function (kit, opts) {
       throw e;
     }).finally(function () { clearTimeout(timer); });
   }
+  /* A document is made whole before it is drawn. One whose lists are missing is an error, never an empty log. */
+  var BROKEN = 'its file cannot be read';
+  function list(x) { return Array.isArray(x) ? x.filter(function (e) { return e !== null && e !== undefined; }) : []; }
+  function text(x) { return typeof x === 'string' ? x : ''; }
+  function readable(doc, needs) {
+    if (doc.v !== READS) throw new Error('this page is older than the log; reload it');
+    if (!needs.every(function (k) { return Array.isArray(doc[k]); })) throw new Error(BROKEN);
+    return doc;
+  }
+  function headOf(doc) {
+    readable(doc, ['asks', 'days']);
+    return Object.assign({}, doc, {
+      session: doc.session || {}, read_to: text(doc.read_to), since: text(doc.since), older: Number(doc.older) || 0,
+      days: list(doc.days),
+      asks: list(doc.asks).map(function (a) {
+        return Object.assign({}, a, {
+          text: text(a.text), since: text(a.since), last: text(a.last), settled_at: text(a.settled_at), settled_by: text(a.settled_by),
+          said_in: list(a.said_in), also: list(a.also), replies: list(a.replies), commands: list(a.commands), refs: list(a.refs),
+          state: ['open', 'answered', 'settled'].indexOf(a.state) >= 0 ? a.state : 'unsure' /* a state this page does not know closes nothing */
+        });
+      })
+    });
+  }
+  function messagesOf(doc) {
+    if (!doc) return doc;
+    readable(doc, ['messages']);
+    return Object.assign({}, doc, { messages: list(doc.messages).map(function (m) {
+      return Object.assign({}, m, { at: text(m.at), asks: list(m.asks), kinds: list(m.kinds), parts: list(m.parts).map(function (p) { return Object.assign({}, p, { text: text(p.text) }); }) });
+    }) });
+  }
+  function getDay(day) { return get(day.document).then(messagesOf); }
+  function getHead() { return get(place.name + '.json').then(function (doc) { return doc && headOf(doc); }); }
   var NONE = 'No log for this session yet. Open the session to read it';
+  var GONE = 'This session is no longer on this page, and its log went with it';
   function open() {
     var mine = ++run;
-    head = null; checked = null; got = {}; lostWhy = {}; opened = 0; failed = ''; busy = true; turn++;
+    head = null; checked = null; got = {}; lostWhy = {}; opened = 0; failed = ''; busy = true; turn++; newer = null; looking = false; pages = {};
+    if (!place.name) { busy = false; failed = GONE; return draw(); }
     draw();
     get(CHECKED).catch(function () { return null; }).then(function (doc) { if (mine === run) { checked = doc || false; if (head) draw(); } });
-    get(place.name + '.json').then(function (doc) {
+    getHead().then(function (doc) {
       if (mine !== run) return;
       busy = false;
-      if (doc && doc.v !== READS) failed = 'This page is older than the log. Reload it';
-      else if (doc) head = doc;
-      else failed = NONE;
+      if (doc) head = doc; else failed = NONE;
       draw();
       if (head) enough();
     }, function (e) { if (mine === run) { busy = false; failed = 'Could not load the log: ' + e.message; draw(); } });
@@ -102,25 +139,83 @@ var cnLog = function (kit, opts) {
   function dayOf(day) { /* a day's document, asked for once */
     if (came(day)) return Promise.resolve(got[day.document]);
     var held = got;
-    return get(day.document).then(function (doc) { held[day.document] = doc; return doc; });
+    return getDay(day).then(function (doc) { held[day.document] = doc; return doc; });
   }
   function enough() { if (!busy && !failed && !opened && head.days.length) more(); }
   function more() { /* the next day; with a filter on, the days down to the next that has something */
-    var day = unread()[0], mine = turn, found = matching(day || {});
+    var day = unread()[0], mine = turn, late = !!newer;
     if (!day || busy) return;
-    busy = true; failed = ''; tell();
+    busy = true; failed = ''; newer = null; tell();
     dayOf(day).then(function () {
       if (mine !== turn) return;
       busy = false; opened++;
-      if (!found && unread().some(matching)) return more();
+      if (!matching(day) && unread().some(matching)) return more(); /* asked now: a filter may have been pressed meanwhile */
       draw();
+      if (late || unfit()) look();
     }, function (e) { if (mine === turn) { busy = false; failed = 'Could not load ' + inText(dayWord(dayAt(day))) + ': ' + e.message; draw(); } });
   }
   function again(day) { /* a day that was not found */
     var held = got;
-    get(day.document).then(function (doc) { held[day.document] = doc; delete lostWhy[day.document]; }, function (e) { lostWhy[day.document] = e.message; })
+    getDay(day).then(function (doc) { held[day.document] = doc; delete lostWhy[day.document]; }, function (e) { lostWhy[day.document] = e.message; })
       .then(function () { if (held === got) draw(); });
   }
+
+  /* ---------- kept current ----------
+     The head and the days are files of their own, sent one after the other: each day's
+     `rev` stands in the head too, so a pair made in two different runs is seen. */
+  function fits(day, doc) { return !doc || !day.rev || doc.rev === day.rev; }
+  function unfit() { return head.days.some(function (d) { return came(d) && !fits(d, got[d.document]); }); }
+  function changed(doc) { /* whether the last check found another log than the one shown */
+    if (!doc) return !checked;
+    var rev = (doc.revs || {})[place.name];
+    return rev && head.rev ? rev !== head.rev : !checked || doc.at !== checked.at;
+  }
+  function look() {
+    if (!place || !head || document.hidden || looking || busy) return;
+    var mine = run, stop = function () { if (mine === run) looking = false; };
+    looking = true;
+    get(CHECKED).catch(function () { return null; }).then(function (doc) {
+      if (mine !== run) return;
+      if (changed(doc) || unfit()) return renew(mine, doc);
+      if (doc) checked = doc; /* only now: "checked" is never said of a log that is not the one shown */
+      refresh();
+    }).then(stop, stop);
+  }
+  function renew(mine, seen) { /* reads the newer log, with the days that are open; a failure leaves what is shown, and its time */
+    var at = turn, had = opened, last = order()[opened - 1];
+    return getHead().then(function (doc) {
+      if (mine !== run || !doc) return;
+      var days = place.oldest ? doc.days.slice().reverse() : doc.days, upto = Math.min(had, days.length), held = {};
+      days.forEach(function (d, i) { if (last && d.document === last.document) upto = i + 1; });
+      doc.days.forEach(function (d) { if (came(d) && got[d.document] && fits(d, got[d.document])) held[d.document] = got[d.document]; });
+      var needs = days.slice(0, upto).filter(function (d) { return !held[d.document]; });
+      return Promise.all(needs.map(getDay)).then(function (docs) {
+        if (mine !== run || at !== turn || had !== opened || busy) return; /* moved on meanwhile: the next look reads it again */
+        needs.forEach(function (d, i) { held[d.document] = docs[i]; });
+        var same = doc.rev && doc.rev === head.rev && needs.every(function (d, i) { return came(d) && (got[d.document] || {}).rev === (docs[i] || {}).rev; });
+        if (same) { if (seen) checked = seen; return refresh(); }
+        newer = { head: doc, got: held, opened: upto, checked: seen || checked };
+        if (resting()) { take(); draw(); } else offer();
+      });
+    });
+  }
+  function resting() { /* at the top, nothing opened, nothing selected: a new log can take the place of the old one */
+    return window.scrollY < 8 && !opts.into.querySelector('details[open]') && String(window.getSelection()) === '';
+  }
+  function take() { head = newer.head; got = newer.got; opened = newer.opened; checked = newer.checked; newer = null; lostWhy = {}; turn++; }
+  function offer() {
+    var bar = opts.into.querySelector('.log-bar'), was = bar && bar.querySelector('.log-new');
+    if (!bar || was) return;
+    bar.appendChild(el('div', { class: 'log-new', role: 'status' }, [el('button', { type: 'button', class: 'btn', text: 'The log has changed. Show it', on: { click: function () { if (newer) take(); draw(); window.scrollTo(0, 0); } } })]));
+  }
+  function refresh() { /* the line that says how old the log is, and the words for the days once it is another day */
+    if (!head || !place) return;
+    if (drawnOn !== new Date().toDateString()) return draw();
+    var was = opts.into.querySelector('.log-fresh');
+    if (was) was.replaceWith(freshness());
+  }
+  setInterval(function () { refresh(); look(); }, LOOK_MS);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { refresh(); look(); } });
 
   /* ---------- what is shown ---------- */
   function shown() { /* the messages of the days opened, in order; a day not found stands as itself */
@@ -132,8 +227,9 @@ var cnLog = function (kit, opts) {
       return all.concat(place.oldest ? some.slice().reverse() : some);
     }, []);
   }
-  function waiting(state) { /* the last asked first */
-    return head.asks.filter(function (a) { return a.state === state; }).sort(function (a, b) { return a.last < b.last ? 1 : a.last > b.last ? -1 : 0; });
+  function canDo(a) { return !a.typed_after && (a.replies.length || a.commands.length || a.refs.length) ? 1 : 0; }
+  function waiting(state) { /* the last asked first; of those that may wait, first the ones that name what to do and that nothing typed since may have answered */
+    return head.asks.filter(function (a) { return a.state === state; }).sort(function (a, b) { return (state === 'unsure' && canDo(b) - canDo(a)) || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0); });
   }
   function mayWait() { return waiting('unsure').length + (head.older || 0); }
   function count(id) {
@@ -201,11 +297,12 @@ var cnLog = function (kit, opts) {
     some(may, FIRST_UNSURE, 'may', ' more that may still wait');
     function some(asks, first, key, says) { /* the first are cards; the rest is drawn when it is opened, a page of it at a time */
       asks.slice(0, first).forEach(function (a) { box.appendChild(askCard(a)); });
-      if (asks.length > first) box.appendChild(fold('rest:' + key, 'log-rest', [(asks.length - first) + says], function (rest) { page(rest, asks.slice(first)); }));
+      if (asks.length > first) box.appendChild(fold('rest:' + key, 'log-rest', [(asks.length - first) + says], function (rest) { page(rest, asks.slice(first), key, pages[key] || PAGE); }));
     }
-    function page(rest, asks) {
-      asks.slice(0, PAGE).forEach(function (a) { rest.appendChild(askCard(a)); });
-      if (asks.length > PAGE) rest.appendChild(el('button', { type: 'button', class: 'btn', text: 'Show ' + Math.min(PAGE, asks.length - PAGE) + ' more of ' + (asks.length - PAGE), on: { click: function () { this.remove(); page(rest, asks.slice(PAGE)); } } }));
+    function page(rest, asks, key, upto) { /* `pages` keeps how far it was read, for when the log is drawn again */
+      asks.slice(0, upto).forEach(function (a) { rest.appendChild(askCard(a)); });
+      var left = asks.length - upto;
+      if (left > 0) rest.appendChild(el('button', { type: 'button', class: 'btn', text: 'Show ' + Math.min(PAGE, left) + ' more of ' + left, on: { click: function () { this.remove(); pages[key] = (pages[key] || PAGE) + PAGE; page(rest, asks.slice(upto), key, PAGE); } } }));
     }
     if (head.older) {
       box.appendChild(el('p', { class: 'log-older', text: (all.length ? '' : 'No recent ask found. ') + many(head.older, 'older ask') + ' may still wait' + (all.length ? ' too' : '') + ', from before ' + shortDay(head.since) + '. Open the session to read ' + (head.older === 1 ? 'it.' : 'them.') }));
@@ -217,7 +314,7 @@ var cnLog = function (kit, opts) {
   function lead(m) { /* the row's own words: its recap, else what it said first */
     var p = partOf(m, 'recap') || partOf(m, 'telling') || m.parts[0] || { text: '' };
     var para = String(p.text).split(/\n\s*\n/).filter(function (t) { return t.trim(); })[0] || '';
-    return kit.plain(para);
+    return kit.plain(para.slice(0, LEAD));
   }
   function kindOf(m) {
     if (m.says === 'asks') return ['asks', 'Asks you'];
@@ -236,7 +333,11 @@ var cnLog = function (kit, opts) {
     return box;
   }
   function stands(m) { /* how the asks this message holds stand now: what is still open comes first */
-    var found = head.asks.filter(function (a) { return m.asks.indexOf(a.id) >= 0; });
+    /* An ask the head does not know, or that was made again after it was answered, is in a newer log than the head: it may wait. */
+    var found = m.asks.map(function (id) {
+      var a = head.asks.filter(function (a) { return a.id === id; })[0];
+      return !a || (a.settled_at && a.settled_at < m.at) ? { state: 'unsure' } : a;
+    });
     var is = function (state) { return found.filter(function (a) { return a.state === state; }); };
     var over = is('answered').concat(is('settled')), a = over[0], open = is('open').length;
     var closed = !a ? '' : a.state === 'answered' ? 'You answered at ' + when(a.settled_at) + '.' : 'Settled ' + when(a.settled_at) + ': ' + refName(a.settled_by) + ' was closed.';
@@ -284,11 +385,11 @@ var cnLog = function (kit, opts) {
     return fold('quiet:' + ends[0], 'log-quiet', [some.length + ' short updates', el('time', { text: time(ends[0]) + ' to ' + time(ends[1]) })], function (box) { some.map(row).forEach(function (r) { box.appendChild(r); }); });
   }
   function freshness() { /* when the last message came, and when the log was last looked at: a stopped maker is no quiet session */
-    var box = el('p', { class: 'log-says' }, ['Last message ' + when(head.read_to) + '.']);
-    if (checked === false) box.appendChild(document.createTextNode(' When it was last checked is not known.'));
-    if (!checked) return box;
+    var box = el('p', { class: 'log-says log-fresh' }, ['Last message ' + when(head.read_to) + '.']);
+    if (checked === null) return box; /* on its way */
+    if (!checked || isNaN(new Date(checked.at))) { box.appendChild(document.createTextNode(' When it was last checked is not known.')); return box; }
     var ago = Date.now() - new Date(checked.at), hours = Math.round(ago / 3600000);
-    if ((checked.behind || []).indexOf(place.name) >= 0) box.appendChild(el('b', { text: ' This log is behind: the check at ' + when(checked.at) + ' did not get to it.' }));
+    if (list(checked.behind).indexOf(place.name) >= 0) box.appendChild(el('b', { text: ' This log is behind: the check at ' + when(checked.at) + ' did not get to it.' }));
     else if (ago > LATE_MS) box.appendChild(el('b', { text: ' Last checked ' + when(checked.at) + ', ' + many(hours, 'hour') + ' ago: newer messages may be missing.' }));
     else box.appendChild(document.createTextNode(' Checked ' + when(checked.at) + '.'));
     return box;
@@ -331,6 +432,7 @@ var cnLog = function (kit, opts) {
   }
   function foot() {
     var box = el('div', { class: 'log-foot', 'aria-live': 'polite' }), left = head ? unread().filter(matching) : [];
+    if (failed === GONE) return box.appendChild(el('p', { class: 'log-says', text: GONE + '.' })), box;
     if (failed === NONE) return box.appendChild(el('p', { class: 'log-says', text: NONE + '.' })), box.appendChild(el('div', { class: 'log-acts' }, [openSession()])), box;
     if (failed) box.appendChild(el('p', { class: 'log-failed', text: failed + '.' }));
     if (busy) box.appendChild(el('p', { class: 'log-wait', text: 'Loading…' }));
@@ -350,12 +452,22 @@ var cnLog = function (kit, opts) {
       box.dispatchEvent(new Event('toggle')); /* the browser's own comes too late for the next key */
     });
   }
-  function draw() {
+  function draw() { /* a log that cannot be drawn says so: half of one would look like all of it */
+    try { paint(); } catch (e) {
+      opts.into.textContent = '';
+      opts.into.appendChild(el('div', { class: 'log-body' }, [
+        el('button', { type: 'button', class: 'log-back', on: { click: function () { opts.back(); } } }, [icon('back'), 'Back']),
+        el('p', { class: 'log-failed', text: 'Could not show this log: ' + BROKEN + '.' }), el('div', { class: 'log-acts' }, [openSession()])]));
+    }
+  }
+  function paint() {
     var into = opts.into, at = document.activeElement, key = at && into.contains(at) ? at.getAttribute('data-k') : '';
     var unfolded = Array.prototype.map.call(into.querySelectorAll('details[open][data-fold]'), function (r) { return r.getAttribute('data-fold'); });
     var chips = into.querySelector('.log-chips'), across = chips ? chips.scrollLeft : 0;
     into.textContent = '';
+    drawnOn = new Date().toDateString();
     into.appendChild(bar());
+    if (newer) offer();
     var body = el('div', { class: 'log-body' });
     if (head) {
       var list = shown();
@@ -380,11 +492,12 @@ var cnLog = function (kit, opts) {
       var same = place && place.name === next.name && (head || busy), turned = same && place.oldest !== !!next.oldest;
       place = { id: next.id, name: next.name, label: next.label || '', url: next.url || '', only: (next.only || []).filter(function (k) { return FILTERS.some(function (f) { return f[0] === k; }); }), oldest: !!next.oldest };
       if (!same) return open();
+      if (newer) take(); /* it is drawn anew anyway */
       if (turned && head) { turn++; busy = false; opened = 0; failed = ''; } /* from the other end */
       draw();
       if (!head) return;
       if (!opened) enough(); else if (!busy && !failed && !shown().length && unread().some(matching)) more();
     },
-    hide: function () { run++; turn++; place = null; head = null; checked = null; got = {}; opened = 0; busy = false; failed = ''; opts.into.textContent = ''; }
+    hide: function () { run++; turn++; place = null; newer = null; looking = false; head = null; checked = null; got = {}; opened = 0; busy = false; failed = ''; opts.into.textContent = ''; }
   };
 };

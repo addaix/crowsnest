@@ -2114,7 +2114,9 @@ def _send_session_logs(
             ref_state=partial(_refstate.state_of, store=_refstate.dflt_store()),
             root=folder,
         )
-        sent = _publish.sync_dir(folder, to, pattern=_session_logs.PATTERN)
+        sent = _publish.sync_dir(
+            folder, to, pattern=_session_logs.PATTERN, last=_session_logs.CHECKED
+        )
     except Exception as exc:  # noqa: BLE001 -- see above
         return {"error": f"{type(exc).__name__}: {exc}"}
     return {"to": sent, **made}

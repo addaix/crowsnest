@@ -268,6 +268,10 @@ def documents(
             message["asked"] = shown_line(asked.text, limit=MAX_ASKED)
             message["asked_at"] = asked.at
         days.setdefault(message["at"][:10], []).append(message)
+    dated = {
+        day: _with_rev({"v": VERSION, "day": day, "messages": held})
+        for day, held in days.items()
+    }
     head = {
         "v": VERSION,
         "reader": log["reader"],
@@ -286,6 +290,7 @@ def documents(
             {
                 "day": day,
                 "document": f"{name}.{day}{SUFFIX}",
+                "rev": dated[day]["rev"],
                 "messages": len(held),
                 "kinds": {k: sum(bool(m[k]) for m in held) for k in KINDS},
             }
@@ -293,12 +298,16 @@ def documents(
         ],
     }
     return {
-        f"{name}{SUFFIX}": head,
-        **{
-            f"{name}.{day}{SUFFIX}": {"v": VERSION, "day": day, "messages": held}
-            for day, held in days.items()
-        },
+        f"{name}{SUFFIX}": _with_rev(head),
+        **{f"{name}.{day}{SUFFIX}": document for day, document in dated.items()},
     }
+
+
+def _with_rev(document: dict) -> dict:
+    """``document`` with ``rev``, a mark of what it holds. The files of a log are sent one
+    after the other: a day's ``rev`` stands in the head too, and the head's in
+    :data:`CHECKED`, so a page can tell two that were not made in the same run."""
+    return {**document, "rev": _key(_text(document))[:12]}
 
 
 def _text(document: Mapping) -> str:
@@ -461,7 +470,7 @@ def _refresh(
         if clock() > until:
             waiting += 1
             kept.add(name)
-            stamps[name] = {"at": at}
+            stamps[name] = {"at": at, "rev": (before.get(name) or {}).get("rev", "")}
             continue
         session = str(row["session_id"])
         try:
@@ -479,6 +488,7 @@ def _refresh(
             stamps[name] = {
                 "at": time.time(),
                 "stamp": stamp,
+                "rev": document[f"{name}{SUFFIX}"]["rev"],
                 "replies": replies,
                 "typed": elsewhere(replies),
                 "refs": _known(sorted({u for a in asks for u in a.refs}), ref_state),
@@ -489,7 +499,9 @@ def _refresh(
     # a page can tell a quiet session from a log that nothing keeps up any more.
     behind = sorted(kept - {name for name, stamp in stamps.items() if "stamp" in stamp})
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    made.append({CHECKED: _text({"v": VERSION, "at": now, "behind": behind})})
+    revs = {n: s["rev"] for n, s in sorted(stamps.items()) if s.get("rev")}
+    checked = {"v": VERSION, "at": now, "behind": behind, "revs": revs}
+    made.append({CHECKED: _text(checked)})
     result = write(made, keep=kept, root=target)
     replace(folder / MADE, json.dumps(stamps))
     for file in folder.glob(f"*{SUFFIX}"):
