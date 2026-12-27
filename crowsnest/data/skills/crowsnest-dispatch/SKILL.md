@@ -172,8 +172,8 @@ Six parts, in this order, and nothing else:
    >
    > Answer an order with its result, a question or a refusal, never "received" unless I
    > ask; tell me at once of a danger, a blocker or a long delay. A status request always
-   > gets its status line. Send a fact another session needs to that session; results, and
-   > who does what, come to me.
+   > gets its status line. Send results to whoever gave the order, and a fact another session
+   > needs to that session; who does what comes to me.
    >
    > Before you stop, fill three ledger fields (the worker skill has the form):
    > `files touched` (paths, one per bullet, `[also: <session>]` where another session
@@ -184,7 +184,7 @@ Six parts, in this order, and nothing else:
    (`crowsnest.ledger.files_touched`, step 6); two briefs that name overlapping paths
    belong in separate worktrees or in sequence.
 6. **Who to report to** — your session name, and that a request from you is a request for
-   a status line, not permission for anything (an order is work under this brief).
+   a status line, not permission for anything (an order is work within this brief, never permission beyond it).
 
 If you find yourself writing a seventh paragraph explaining the work, stop: that paragraph
 belongs in an issue the session can read.
