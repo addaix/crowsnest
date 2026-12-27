@@ -45,6 +45,8 @@ svg.i{width:1.25rem;height:1.25rem;flex:none;fill:none;stroke:currentColor;strok
 body[data-lens="approvals"] .under,body[data-lens="approvals"] .foot{display:none} /* what waits there is read live: the snapshot's age says nothing about it */
 .sentence{flex:1 1 auto;min-width:0;margin:0;padding:.4rem .75rem;font-size:.875rem;line-height:1.35;color:var(--ink-soft)}
 .sentence b{color:var(--ink);font-weight:600}
+.say{display:inline-flex;align-items:center;min-height:2.75rem;margin:-.4rem 0;padding:.4rem 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.say svg.i{width:1rem;height:1rem;margin-left:.25rem;vertical-align:-.2rem;color:var(--ink)}
 
 /* ---- lenses ---- */
 #lens-map,#inbox,#board,#approvals{display:none}

@@ -24,10 +24,11 @@ def opened(browser, tmp_path):
     """The page at an address: ``opened("#lens=map", entry="map", size=WIDE)``."""
     contexts, errors = [], []
 
-    def open_(address="", *, size=PHONE, **page_kw):
-        doc = R.relations(_rows(), as_of="2026-01-01T12:00:00+00:00")
+    def open_(address="", *, size=PHONE, rows=None, **page_kw):
+        page_kw = {"answers": _answers(), **page_kw}
+        doc = R.relations(rows or _rows(), as_of="2026-01-01T12:00:00+00:00")
         target = tmp_path / "relations.html"
-        html = render_relations_page(doc, answers=_answers(), **page_kw)
+        html = render_relations_page(doc, **page_kw)
         target.write_text(html, encoding="utf-8")
         phone = size is PHONE
         context = browser.new_context(viewport=size, is_mobile=phone, has_touch=phone)
@@ -89,6 +90,7 @@ def test_what_each_entry_opens_on(opened, entry):
         # the map's former list of who waits, and a place no page ever had
         ("#view=needs", "inbox"),
         ("#lens=brief", "inbox"),
+        ("#lens=brief&view=places", "map"),
     ],
 )
 def test_a_link_made_before_leads_where_it_did(opened, link, lens):
@@ -101,6 +103,18 @@ def test_a_link_to_a_session_opens_its_details_over_the_first_page(opened):
     page = opened("#sel=session:s1")
     lens_is(page, "inbox")
     expect(page.locator("#sheet h3")).to_have_text("session-1")
+
+
+def test_a_focus_opened_from_a_link_and_left_leaves_no_empty_one(opened):
+    page = opened("#sel=session:s1", size=WIDE)
+    page.locator("#sheet .btn", has_text="Focus here").click()
+    expect(page.locator("#views")).to_contain_text("Focus on")
+    page.go_back()
+    lens_is(page, "inbox")
+    go(page, "Sessions")
+    lens_is(page, "map")
+    expect(page.locator("#views")).not_to_contain_text("Focus on")
+    assert "view=all" in page.evaluate("location.hash")
 
 
 @pytest.mark.parametrize("lens", ["map", "board"])
@@ -131,3 +145,71 @@ def test_back_goes_from_the_sessions_to_the_inbox_the_page_opened_on(opened):
     go(page, "Inbox")  # already there: no second step
     page.go_back()
     lens_is(page, "board")
+
+
+@pytest.mark.parametrize("size", [PHONE, WIDE], ids=["phone", "wide"])
+def test_what_waits_is_said_over_the_sessions_and_leads_to_the_inbox(opened, size):
+    page = opened("#lens=map&only=quiet", size=size)
+    says = page.locator("#sentence button")
+    expect(says).to_contain_text("wait on you")
+    expect(says).to_contain_text("7 unread answers.")
+    assert says.bounding_box()["height"] >= 44
+    says.click()
+    lens_is(page, "inbox")
+    page.go_back()
+    lens_is(page, "map")
+    assert page.locator("#strip [aria-pressed='true']").count() == 1
+
+
+def test_with_nothing_waiting_the_sentence_leads_nowhere(opened):
+    calm = [r for r in _rows() if r["verdict"]["group"] != "needs_you"]
+    page = opened("#lens=map", rows=calm, answers=None)
+    expect(page.locator("#sentence")).to_have_text("Nothing waits on you.")
+    assert page.locator("#sentence button").count() == 0
+
+
+CY = "document.getElementById('cy')._cyreg.cy"
+
+
+@pytest.mark.parametrize("places", [2, 6, 24])
+def test_the_overview_is_drawn_as_large_as_a_wide_window_lets_it(opened, places):
+    rows = [{**r, "cwd": f"/w/place{i % places}"} for i, r in enumerate(_rows())]
+    page = opened("#lens=map", rows=rows, size=WIDE)
+    page.wait_for_timeout(700)  # the fit is animated
+    drawn = page.evaluate(
+        f"() => {{ const c = {CY}, b = c.elements().renderedBoundingBox();"
+        " return { zoom: c.zoom(), x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2, w: c.width(), h: c.height() }; }"
+    )
+    assert drawn["x1"] >= 0 and drawn["y1"] >= 0
+    assert drawn["x2"] <= drawn["w"] and drawn["y2"] <= drawn["h"]
+    fills = max(
+        (drawn["x2"] - drawn["x1"]) / drawn["w"],
+        (drawn["y2"] - drawn["y1"]) / drawn["h"],
+    )
+    assert drawn["zoom"] == pytest.approx(1.8, abs=0.01) or fills > 0.85, drawn
+
+
+def test_a_mark_of_the_overview_is_named_when_pointed_at(opened):
+    """The marks stand closer than names are long: all named at once, none can be read."""
+    page = opened("#lens=map", size=WIDE)
+    page.wait_for_timeout(700)
+    names = (
+        f"() => {CY}.nodes('[?dot]').filter(n => n.style('label'))"
+        ".map(n => [n.data('label'), Math.round(parseFloat(n.renderedStyle('font-size')))])"
+    )
+    assert page.evaluate(names) == []
+    at = page.evaluate(
+        f"() => {{ const p = {CY}.getElementById('session:s1').renderedPosition(),"
+        " b = document.getElementById('cy').getBoundingClientRect(); return [b.x + p.x, b.y + p.y]; }"
+    )
+    page.mouse.move(*at)
+    page.wait_for_function(f"{CY}.nodes('.named').length === 1")
+    assert page.evaluate(names) == [["session-1", 12]]
+    page.locator("#zoom-in").click()  # the pointer has left the map
+    assert page.evaluate(names) == []
+    # and the one whose details are open keeps its name, at the same size on the screen
+    page.evaluate(f"() => {CY}.getElementById('session:s1').emit('tap')")
+    expect(page.locator("#sheet")).to_be_visible()
+    page.locator("#zoom-in").click()
+    page.wait_for_timeout(400)
+    assert page.evaluate(names) == [["session-1", 12]]

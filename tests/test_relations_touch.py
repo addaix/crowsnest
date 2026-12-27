@@ -736,19 +736,16 @@ def test_a_sheet_on_a_middle_width_window_keeps_the_drawing_still(browser, tmp_p
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.goto(target.as_uri() + "#lens=map&view=places")
     page.wait_for_timeout(600)
-    on_screen = (
-        "() => { const box = document.getElementById('cy');"
-        " return box.getBoundingClientRect().left + Number(box.dataset.pan.split(',')[0]); }"
-    )
+    drawn = "() => { const d = document.getElementById('cy').dataset; return [d.pan, d.zoom]; }"
     width = "() => document.getElementById('cy').clientWidth"
-    before, wide = page.evaluate(on_screen), page.evaluate(width)
+    before, wide = page.evaluate(drawn), page.evaluate(width)
     opener = page.locator(".restb").first  # opens a sheet, no redraw
     assert opener.count(), "no row opens a sheet without redrawing the map"
     opener.click()
     page.wait_for_timeout(600)
     assert page.locator("#sheet").is_visible()
     assert page.evaluate(width) < wide, "the sheet took no room: nothing to refit"
-    assert abs(page.evaluate(on_screen) - before) <= 1
+    assert page.evaluate(drawn) == before
     assert not errors
     context.close()
 

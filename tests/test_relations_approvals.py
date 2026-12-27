@@ -168,7 +168,7 @@ def no_alias(text):
 def test_a_page_made_without_a_store_has_no_approvals_place(served):
     page = served("#approvals/20260101T111400Z-3f9a1c2e", console=None)
     assert page.locator("#lens-approvals").count() == 0
-    lens_is(page, "map")
+    lens_is(page, "inbox")
     assert served.store.added == []
 
 
@@ -228,7 +228,7 @@ def test_the_count_is_the_number_of_cards_even_behind_many_newer_intents(served)
     assert "3f9a" in text  # the short id a person can say
     # Back returns to where one was: opening the place was going somewhere
     page.go_back()
-    lens_is(page, "map")
+    lens_is(page, "inbox")
 
 
 def test_it_fits_a_phone(served):

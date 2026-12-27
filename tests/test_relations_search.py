@@ -61,7 +61,7 @@ def test_the_search_control_is_always_in_the_bar_and_one_tap_puts_the_cursor_in_
     # Back closes the box and leaves the page where it was
     page.go_back()
     expect(page.locator("#finder")).to_be_hidden()
-    lens_is(page, "map")
+    lens_is(page, "inbox")
 
 
 def test_words_find_items_of_every_kind_grouped_and_capped(served):

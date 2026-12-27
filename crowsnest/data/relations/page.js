@@ -107,9 +107,11 @@
       else if (k === 'kept') S.only = v; /* the filter that waits for the map */
       else if (Object.prototype.hasOwnProperty.call(S, k)) S[k] = v;
     });
-    var unsaid = !given.has('lens'), said = false; /* unsaid: no place, or one this page does not have (#614) */
+    var said = false;
     if (S.lens === 'docket') { S.lens = 'inbox'; said = true; } /* its former name, in links made before */
-    if (!given.has('lens') && S.lens === 'inbox' && MAPS_OWN.some(function (k) { return given.has(k); })) { S.lens = 'map'; said = true; } /* a link made when the page opened on the map did not have to say so */
+    if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) { S.lens = OPENS_ON; given.delete('lens'); said = true; } /* no place of any page: as if none was named */
+    var unsaid = !given.has('lens'); /* no place, or one this page does not have (#614) */
+    if (unsaid && S.lens === 'inbox' && MAPS_OWN.some(function (k) { return given.has(k); })) { S.lens = 'map'; said = true; } /* a link made when the page opened on the map did not have to say so */
     if (S.lens === 'approvals' && !APPROVALS_ON) { S.lens = OPENS_ON; unsaid = true; said = true; }
     if (S.sel && S.sel.indexOf('bundle:') !== 0 && !N.has(S.sel)) { S.sel = ''; said = true; } /* a session gone since the link was made */
     if (S.view === 'needs') { /* the map's former Needs-you view: Inbox › Asks lists the same sessions (#332) */
@@ -120,11 +122,10 @@
       }
       said = true;
     }
-    if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) { S.lens = OPENS_ON; said = true; }
     if (S.lens !== 'approvals') S.approval = '';
     var lane = ['all', 'asks', 'answers'].indexOf(S.box) >= 0;
     if (lane ? (!ANSWERS && S.box !== 'all') : !(LCFG && LOGIC && S.box.length <= 82 && !/\s/.test(S.box))) S.box = 'all'; /* a label's name is a box too; one nothing holds falls back when the inbox is drawn */
-    if (!BUILD[S.view]) S.view = 'all';
+    if (!BUILD[S.view] || (S.view === 'focus' && !S.focus)) S.view = 'all'; /* a focus on nothing is what Back leaves of one opened from a link */
     if (!SHOW.hasOwnProperty(S.show)) S.show = 'key';
     if (S.only && (parts().indexOf(S.only) < 0 || parts().length < 2)) { S.only = ''; said = true; } /* none is in that state now, or all are */
     if (S.explore && (S.lens !== 'map' || WIDE.matches)) { S.explore = ''; said = true; } /* exploring is the narrow map's alone (#614) */
@@ -223,9 +224,16 @@
     var mine = [[why.decision, 'decision', 'decisions'], [why.action, 'errand', 'errands']].filter(function (p) { return p[0]; })
       .map(function (p) { return p[0] + ' ' + (p[0] === 1 ? p[1] : p[2]); });
     var lead = mine.length ? mine.join(' and ') + (why.decision + why.action === 1 ? ' waits on you' : ' wait on you') : (why.question ? 'No decision or errand waits on you' : 'Nothing waits on you');
-    box.appendChild(el('b', { text: lead + (why.question ? ', and ' + why.question + (why.question === 1 ? ' question.' : ' questions.') : '.') }));
-    var kept = BY_CLASS.needs.length - asks().length;
-    if (inSessions() && kept) box.appendChild(document.createTextNode(' ' + kept + (kept === 1 ? ' ask' : ' asks') + ' put away.')); /* the strip counts sessions, their asks archived, deleted or not: without this the two numbers disagree */
+    var kept = BY_CLASS.needs.length - asks().length, unread = ANSWERS && inSessions() ? unreadCount() : 0, says = box;
+    if (inSessions() && (asks().length || unread)) { /* over the sessions it is the way to what it counts: the inbox lists it */
+      says = el('button', { type: 'button', class: 'say', on: { click: function () { press(this); goLens('inbox'); } } }, [el('span', {})]);
+      box.appendChild(says);
+      says = says.firstChild;
+    }
+    says.appendChild(el('b', { text: lead + (why.question ? ', and ' + why.question + (why.question === 1 ? ' question.' : ' questions.') : '.') }));
+    if (inSessions() && kept) says.appendChild(document.createTextNode(' ' + kept + (kept === 1 ? ' ask' : ' asks') + ' put away.')); /* the strip counts sessions, their asks archived, deleted or not: without this the two numbers disagree */
+    if (unread) says.appendChild(document.createTextNode(' ' + unread + ' unread ' + (unread === 1 ? 'answer.' : 'answers.')));
+    if (says !== box) says.insertAdjacentHTML('beforeend', CHEVRON);
     if (!inSessions()) box.appendChild(document.createTextNode(' ' + BY_CLASS.working.length + ' working, ' + BY_CLASS.closable.length + ' can be closed, ' + BY_CLASS.quiet.length + ' quiet.')); /* over the sessions, the strip says it */
   }
 
@@ -436,7 +444,7 @@
   }
 
   /* ---------- the map: which nodes a view shows, and where each goes ---------- */
-  var cy = null, bundles = {}, explorePushed = false, lastTall = 0;
+  var cy = null, bundles = {}, explorePushed = false, lastTall = 0, closest = 1.15; /* closest: how large a drawing with room to spare is drawn */
   var WIDE = window.matchMedia ? window.matchMedia('(min-width: 60rem)') : { matches: true };
   function exploring() { return document.body.classList.contains('exploring'); }
   function still() { return !WIDE.matches && !exploring(); } /* the map is a picture: it takes no gesture */
@@ -569,19 +577,39 @@
       calm = calm.concat(groups[p]);
       return false;
     }).sort(function (a, b) { return label(a).toLowerCase() < label(b).toLowerCase() ? -1 : 1; });
-    var order = { needs: 0, working: 1, closable: 2, quiet: 3 }, cell = 24, pad = 30, x = 0, y = 0, rowH = 0;
-    var wrap = Math.max(st.w - 16, 300) * (WIDE.matches ? Math.max(1, Math.sqrt(live.length * 2600 / (st.w * st.h))) : 1);
+    var order = { needs: 0, working: 1, closable: 2, quiet: 3 }, cell = 24, pad = 30, gap = pad + 20, boxes = [];
+    function widthOf(b, wrap) { return Math.max(b.cols * cell, Math.min(6.7 * b.name.length + 8, wrap - pad)); }
+    function flow(wrap, each) { /* the boxes in rows no longer than wrap; how wide and how tall that is */
+      var x = 0, y = 0, rowH = 0, wide = 0;
+      boxes.forEach(function (b) {
+        var w = widthOf(b, wrap);
+        if (x && x + w > wrap) { x = 0; y += rowH + gap; rowH = 0; }
+        if (each) each(b, x, y, w);
+        wide = Math.max(wide, x + w); x += w + pad; rowH = Math.max(rowH, b.rows * cell);
+      });
+      return { w: wide, h: y + rowH };
+    }
+    function best() { /* the wrap that lets a wide window show the drawing largest */
+      var from = 0, to = 0, found = 0, most = 0;
+      boxes.forEach(function (b) { var w = widthOf(b, Infinity); from = Math.max(from, w); to += w + pad; });
+      for (var i = 0; i <= 40; i += 1) {
+        var wrap = from + (to - from) * i / 40, size = flow(wrap), z = Math.min(st.w / (size.w + pad), st.h / (size.h + gap));
+        if (z > most) { most = z; found = wrap; }
+      }
+      return found;
+    }
     function box(id, name, members, of, bare) {
       members.sort(function (a, b) { return (order[cls(a)] - order[cls(b)]) || byInterest(a, b); });
       var cols = Math.min(members.length, Math.max(2, Math.ceil(Math.sqrt(members.length * 1.8)))), rows = Math.ceil(members.length / cols);
-      var w = Math.max(cols * cell, Math.min(6.7 * name.length + 8, wrap - pad)), h = rows * cell;
-      if (x && x + w > wrap) { x = 0; y += rowH + pad + 20; rowH = 0; }
-      out.nodes.push({ id: id, type: 'box', label: name, name: bare || name, of: of, tight: 1, tw: w + 14 });
-      members.forEach(function (n, i) {
+      boxes.push({ id: id, name: name, members: members, of: of, bare: bare || name, cols: cols, rows: rows });
+    }
+    function put(b, x, y, w) {
+      var cols = b.cols;
+      out.nodes.push({ id: b.id, type: 'box', label: b.name, name: b.bare, of: b.of, tight: 1, tw: w + 14 });
+      b.members.forEach(function (n, i) {
         var c = cls(n);
-        addSession(n, x + (w - cols * cell) / 2 + (i % cols) * cell + cell / 2, y + Math.floor(i / cols) * cell + cell / 2, out, id, { dot: 1, size: c === 'needs' ? 17 : c === 'working' ? 15 : 11 });
+        addSession(n, x + (w - cols * cell) / 2 + (i % cols) * cell + cell / 2, y + Math.floor(i / cols) * cell + cell / 2, out, b.id, { dot: 1, px: 12, size: c === 'needs' ? 17 : c === 'working' ? 15 : 11 });
       });
-      x += w + pad; rowH = Math.max(rowH, h);
     }
     keys.forEach(function (p) {
       var asks = tally(groups[p], 'needs'), name = p === 'none' ? 'no folder' : label(p);
@@ -591,7 +619,8 @@
       bundles['bundle:calm'] = { members: calm.map(function (n) { return n.id; }), title: calm.length + ' sessions quiet or done in ' + (Object.keys(groups).length - keys.length) + ' other places' };
       box('box:calm', 'quiet or done elsewhere', calm, 'bundle:calm');
     }
-    out.tall = y + rowH + 60; /* what the drawing needs at its own size: a phone's frame grows to it */
+    out.closest = 1.8;
+    out.tall = flow(WIDE.matches ? best() : Math.max(st.w - 16, 300), put).h + 60; /* what the drawing needs at its own size: a phone's frame grows to it */
     return out;
   }
   function crossLinks(shown, out, types) {
@@ -717,7 +746,8 @@
       { selector: 'node[lv="top"]', style: { 'text-valign': 'top', 'text-margin-y': -4 } },
       { selector: 'node[lh="right"]', style: { 'text-valign': 'center', 'text-halign': 'right', 'text-margin-x': 5, 'text-margin-y': 0 } },
       { selector: 'node[lh="left"]', style: { 'text-valign': 'center', 'text-halign': 'left', 'text-margin-x': -5, 'text-margin-y': 0 } },
-      { selector: 'node[?dot]', style: { 'font-size': 7, 'min-zoomed-font-size': 12 * (window.devicePixelRatio || 1), 'text-max-width': 60, 'text-margin-y': 2 } },
+      { selector: 'node[?dot]', style: { 'label': '', 'text-margin-y': 2 } }, /* the marks stand closer than names are long */
+      { selector: 'node[?dot].named, node[?dot]:selected', style: { 'label': 'data(label)', 'font-size': 'data(px)', 'text-max-width': 240, 'text-background-color': surface, 'text-background-opacity': 1, 'text-background-padding': 2, 'z-compound-depth': 'top', 'z-index': 9 } },
       { selector: 'node[?tight]', style: { 'padding': 7, 'font-size': 11, 'text-max-width': 'data(tw)', 'compound-sizing-wrt-labels': 'exclude' } },
       { selector: 'node[?two]', style: { 'text-wrap': 'wrap', 'line-height': 1.15 } },
       { selector: 'node[?side]', style: { 'text-valign': 'center', 'text-halign': 'right', 'text-margin-x': 6, 'text-margin-y': 0, 'text-max-width': 150 } },
@@ -753,7 +783,7 @@
   function elements(built) {
     var list = built.nodes.map(function (n) {
       var data = { id: n.id, label: n.label, type: n.type, size: n.size || 26 };
-      ['cls', 'why', 'parent', 'side', 'of', 'lh', 'lv', 'w', 'two', 'dot', 'tight', 'tw', 'name'].forEach(function (k) { if (n[k]) data[k] = n[k]; });
+      ['cls', 'why', 'parent', 'side', 'of', 'lh', 'lv', 'w', 'two', 'dot', 'tight', 'tw', 'name', 'px'].forEach(function (k) { if (n[k]) data[k] = n[k]; });
       return n.type === 'box' ? { group: 'nodes', data: data } : { group: 'nodes', data: data, position: { x: n.x, y: n.y } };
     });
     var seen = new Set(built.nodes.map(function (n) { return n.id; })), dup = new Set();
@@ -775,6 +805,12 @@
     if (!cy) {
       cy = window.cytoscape({ container: $('cy'), style: style(), layout: { name: 'preset' }, minZoom: 0.15, maxZoom: 3, boxSelectionEnabled: false, autoungrabify: false });
       cy.on('viewport', function () { var at = cy.pan(), box = $('cy'); box.setAttribute('data-zoom', cy.zoom().toFixed(3)); box.setAttribute('data-pan', Math.round(at.x) + ',' + Math.round(at.y)); });
+      var named = function (n) { n.data('px', 12 / cy.zoom()); }; /* 12 px on the screen, however far one has zoomed */
+      cy.on('mouseover', 'node[?dot]', function (ev) { named(ev.target); ev.target.addClass('named'); });
+      cy.on('mouseout', 'node[?dot]', function (ev) { ev.target.removeClass('named'); });
+      $('cy').addEventListener('mouseleave', function () { cy.nodes('.named').removeClass('named'); });
+      cy.on('select', 'node[?dot]', function (ev) { named(ev.target); });
+      cy.on('zoom', function () { cy.nodes('node[?dot]:selected, node[?dot].named').forEach(named); });
       cy.on('tap', function (ev) {
         if (ev.target !== cy) { if (ev.target.isNode() && ev.target.data('type') !== 'box') select(ev.target.id()); else if (ev.target.isNode() && ev.target.data('of')) select(ev.target.data('of')); return; }
         var near = hit(ev.renderedPosition.x, ev.renderedPosition.y);
@@ -782,6 +818,7 @@
       });
     }
     lastTall = !WIDE.matches && built.tall ? built.tall : 0;
+    closest = WIDE.matches && built.closest || 1.15;
     $('cy').parentNode.style.height = lastTall && still() ? Math.max(280, lastTall) + 'px' : '';
     var next = elements(built);
     cy.batch(function () {
@@ -820,8 +857,8 @@
       return;
     }
     cy.fit(cy.elements(), pad);
-    if (cy.zoom() > 1.15) { cy.zoom(1.15); cy.center(); }
-    setTimeout(function () { if (!lastTall) cy.animate({ fit: { eles: cy.elements(), padding: pad } }, { duration: 200, complete: function () { if (cy.zoom() > 1.15) { cy.zoom(1.15); cy.center(); } } }); }, 360);
+    if (cy.zoom() > closest) { cy.zoom(closest); cy.center(); }
+    setTimeout(function () { if (!lastTall) cy.animate({ fit: { eles: cy.elements(), padding: pad } }, { duration: 200, complete: function () { if (cy.zoom() > closest) { cy.zoom(closest); cy.center(); } } }); }, 360);
   }
 
   /* ---------- rows: the same sessions as a list a thumb can read ---------- */

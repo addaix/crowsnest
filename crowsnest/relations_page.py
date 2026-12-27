@@ -89,7 +89,7 @@ __all__ = [
 
 #: The lens a page may open on. ``inbox`` is what waits on the owner. ``hybrid`` (the
 #: first few asks above the map, which the inbox lists itself) and ``docket`` are former
-#: names of it, read and never offered.
+#: names of it, still accepted so that a config file which holds one opens the inbox.
 ENTRIES = ("inbox", "map", "hybrid", "docket", "board")
 
 #: How much of one answer the page carries. The whole answer is in its session; the page
@@ -459,8 +459,8 @@ def render_relations_page(
     HTML page.
 
     ``entry`` is the lens it opens on (:data:`ENTRIES`); a lens named in the page's
-    address overrides it, so a link to a view reopens that view (one that names a view of the map
-    and no lens means the map). ``nav`` is the links to
+    address overrides it, so a link to a view reopens that view (on a page that opens on the
+    inbox, one that names a view of the map and no lens means the map). ``nav`` is the links to
     show to other pages, as ``(label, href)`` pairs or a mapping, each opened in the top
     window (the page is usually framed); ``current`` is the label of this page among
     them. ``stale_minutes`` is when the page's "as of" turns into a warning, and
