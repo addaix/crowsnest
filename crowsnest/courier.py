@@ -88,6 +88,7 @@ __all__ = [
     "dflt_copy",
     "dflt_mirror",
     "dir_copy",
+    "mirrors_here",
     "rsync_copy",
     "tick",
 ]
@@ -1174,6 +1175,31 @@ def all_mirrors(config: str | Path | None = None) -> list[Path]:
         if store and dflt_mirror(store) not in found:
             found.append(dflt_mirror(store))
     return found
+
+
+def mirrors_here(config: str | Path | None = None) -> list[Path]:
+    """Every mirror on this machine: those of the stores its config names now
+    (``[courier] remote``, then ``actions_store``), then any other a courier here has kept,
+    the one from before there was one per store last. A read: unlike :func:`dflt_mirror` it moves and makes nothing, and a folder this
+    process may not list holds none."""
+    from crowsnest.config import courier_settings
+    from crowsnest.paths import data_dir
+
+    try:
+        settings = courier_settings(path=config)
+        named = [store_key(s) for s in (settings.remote, settings.actions_store) if s]
+    except (OSError, ValueError, RuntimeError):  # RuntimeError: links in a circle
+        named = []
+    base = data_dir() / "courier"
+    try:
+        mirrors = (base / MIRRORS).iterdir() if (base / MIRRORS).is_dir() else ()
+        found = sorted(p for p in mirrors if p.is_dir())
+        found.sort(key=lambda p: named.index(p.name) if p.name in named else len(named))
+        legacy = base / LEGACY_MIRROR
+        old = legacy.is_dir() and not legacy.is_symlink()  # a link is to one of these
+    except OSError:
+        return []
+    return [*found, legacy] if old else found
 
 
 def _stage(mirror: Path, path: Path) -> None:
@@ -5009,6 +5035,7 @@ def hand(
         "kind": kind,
         "session": session,
         "text": text,
+        "source": CONSOLE_SOURCE,  # the owner's own surface, as this function says
         "status": "handed",
         "at": stamp,
         "answer": f"handed to the crowsnest session at {stamp[11:16]} UTC",

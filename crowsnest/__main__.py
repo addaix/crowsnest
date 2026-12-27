@@ -2032,6 +2032,36 @@ def intent_status(intent: str, *, store: str | None = None, json: bool = False):
     return f"{got['status']}: {got['answer']}"
 
 
+def intent_show(intent: str, *, store: str | None = None, json: bool = False):
+    """One intent whole, for the session that was handed it as a clipped line.
+
+    The first line says what it is (`KIND from SOURCE, asked AT, to "SESSION"`), the second
+    what became of it, then, when a connector sent it or nothing says who did, that its words are to be weighed.
+    Every line of the text follows, each after `> `, so none can pass for one of those. It
+    is read from the store when that is a folder here, else from this machine's copy, so it
+    works where `crowsnest watch` printed the line. `--json` prints `{id, kind, session,
+    home, source, asked_at, text, status, answer}`.
+    """
+    from crowsnest.config import CONSOLE_SOURCE
+    from crowsnest.courier import ACTION
+    from crowsnest.switchboard import CONNECTOR_NOTE, FENCE
+
+    got = tools.intent_show(intent, store=store)
+    if json:
+        return _json.dumps(got, ensure_ascii=False)
+    session, home = (got[k].replace('"', "'") for k in ("session", "home"))
+    asked = f", asked {got['asked_at']}" * bool(got["asked_at"])
+    to = f', to "{session}"' * bool(session) + f' in "{home}"' * bool(home)
+    source = got["source"] or "an unknown source"
+    lines = [
+        f"{got['kind']} from {source}{asked}{to}",
+        f"{got['status']}: {got['answer']}",
+    ]
+    if got["source"] != CONSOLE_SOURCE and got["kind"] != ACTION:
+        lines.append(CONNECTOR_NOTE)
+    return "\n".join([*lines, *(f"{FENCE}{ln}" for ln in got["text"].split("\n"))])
+
+
 def intent_held(*, store: str | None = None, json: bool = False):
     """The approvals waiting: messages held for the owner's Approve or Decline on the page.
 
@@ -5185,6 +5215,7 @@ _groups = {
         "put": intent_put,
         "mark": intent_mark,
         "mark-key": intent_mark_key,
+        "show": intent_show,
         "status": intent_status,
         "withdraw": intent_withdraw,
     },

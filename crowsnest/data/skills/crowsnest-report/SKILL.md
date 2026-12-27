@@ -188,7 +188,7 @@ talks to a small JSON store its owner serves behind their own login (the protoco
 (`remote` in `[courier]`), run once a minute as its own scheduled job (never chained after
 `publish`, whose slow runs would hold every message up), does steps 1 to 4 above and answers Recap and Refresh from disk, all without a session. Ask, Tell and
 Start arrive as an `intent` line in `crowsnest watch`: act on it and answer with
-`crowsnest intent answer <id> "<one line>"`. No `/loop` is needed for such a page.
+`crowsnest intent answer <id> "<one line>"`. A long one is cut in that line, which then ends with the command that prints all of it, `crowsnest intent show <id>`: act on what it prints. No `/loop` is needed for such a page.
 
 **Queueing an intent without the page** (#192), on the machine that holds the store:
 `echo "<text>" | crowsnest intent put KIND SESSION` writes what a button writes, except the page's own

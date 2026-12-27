@@ -573,6 +573,9 @@ def hook_event(record: dict) -> dict | None:
         return None
     if kind == "needs-you" and record.get("notification_type") in QUIET_NOTIFICATIONS:
         return None
+    detail = _one_line(str(record.get("detail") or ""))
+    if kind == "intent" and detail.endswith("…"):
+        detail += _where_whole(str(record.get("intent") or ""))
     return {
         "at": str(record.get("at") or _now()),
         "kind": kind,
@@ -581,8 +584,21 @@ def hook_event(record: dict) -> dict | None:
         "project": str(record.get("project") or ""),
         "status": "",
         "waiting_for": str(record.get("notification_type") or ""),
-        "detail": _one_line(str(record.get("detail") or "")),
+        "detail": detail,
     }
+
+
+def _where_whole(intent: str) -> str:
+    """What a clipped intent line ends with: the command that prints all of it (#830).
+
+    >>> _where_whole('20260101120000-ab12cd34'), _where_whole('x; rm y')
+    (' (whole: `crowsnest intent show 20260101120000-ab12cd34`)', '')
+    """
+    from crowsnest.courier import DOC_ID
+
+    if intent.startswith("-") or not DOC_ID.fullmatch(intent):
+        return ""  # an option, or no id at all
+    return f" (whole: `crowsnest intent show {intent}`)"
 
 
 def _held_event(held: str) -> dict:
