@@ -282,7 +282,8 @@ carry no date of their own, so they take the ledger’s last write.
 A request’s `asks` are the one its reason quotes and every other “for <person>”
 section in the file (`_asks()`): a section appended after the first is still
 something the session needs. What an `open questions` that opens with “none” asks
-after all (`_asked_after_a_nothing()`) comes last, and hides none of them.
+after all (`_asked_after_a_nothing()`), and under a label below it
+(`_asked_below_a_nothing()`), comes last, and hides none of them.
 
 * **Return type:**
   [`Verdict`](#crowsnest.triage.Verdict) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
