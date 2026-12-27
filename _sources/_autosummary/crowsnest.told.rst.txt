@@ -1,0 +1,33 @@
+crowsnest.told
+==============
+
+.. automodule:: crowsnest.told
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      OPEN
+      ANSWERED
+      SETTLED
+      UNSURE
+      FILTERS
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      asks_of
+      session_log
+      told
+      typed
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Ask
+      Message
+      Typed
+   

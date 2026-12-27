@@ -94,12 +94,16 @@
 - [crowsnest.rows](crowsnest.rows.html.md): How an item’s row is built and hashed: one value, taken whole by every surface that pins it.
 - [crowsnest.said](crowsnest.said.html.md): When the thing an item quotes was said: its own time, taken from its own source.
 - [crowsnest.schedule](crowsnest.schedule.html.md): Scheduled sessions: a named session started on a calendar, by whenthen (#225).
+- [crowsnest.session_logs](crowsnest.session_logs.html.md): The log of each session as documents a page loads: what it told the person, by day.
 - [crowsnest.skills](crowsnest.skills.html.md): The agent-facing surface: the skills, the subagent, and the command that installs them.
 - [crowsnest.spellings](crowsnest.spellings.html.md): The same shell command, spelled so that the folders it reached can be read off it.
+- [crowsnest.staging](crowsnest.staging.html.md): A folder of files made here before they are sent: one run at a time, whole files only.
 - [crowsnest.standing](crowsnest.standing.html.md): Standing watches: a session’s recurring prompt, kept by whenthen instead of the session.
 - [crowsnest.switchboard](crowsnest.switchboard.html.md): The switchboard: any session or plain process messages a live session, with no model turn.
 - [crowsnest.synopsis](crowsnest.synopsis.html.md): A group’s synopsis: a few lines on what needs the person, what is working, what finished.
+- [crowsnest.tellings](crowsnest.tellings.html.md): What a message to the person says, read by rules: its parts, and the kinds of each.
 - [crowsnest.themes](crowsnest.themes.html.md): Which theme each session belongs to: the person’s &#91;themes&#93; table first, then what
+- [crowsnest.told](crowsnest.told.html.md): What one session told the person: its messages in order, and the asks among them.
 - [crowsnest.tools](crowsnest.tools.html.md): The operations, as plain functions: JSON-able arguments in, JSON-able dicts out.
 - [crowsnest.tree](crowsnest.tree.html.md): The spawn forest as a picture: laid out in Python, drawn as inline SVG.
 - [crowsnest.triage](crowsnest.triage.html.md): Which sessions need you, which are safe to close, and which are still going.

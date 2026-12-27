@@ -96,12 +96,16 @@
 - [crowsnest.rows](_autosummary/crowsnest.rows.html.md): How an item’s row is built and hashed: one value, taken whole by every surface that pins it.
 - [crowsnest.said](_autosummary/crowsnest.said.html.md): When the thing an item quotes was said: its own time, taken from its own source.
 - [crowsnest.schedule](_autosummary/crowsnest.schedule.html.md): Scheduled sessions: a named session started on a calendar, by whenthen (#225).
+- [crowsnest.session_logs](_autosummary/crowsnest.session_logs.html.md): The log of each session as documents a page loads: what it told the person, by day.
 - [crowsnest.skills](_autosummary/crowsnest.skills.html.md): The agent-facing surface: the skills, the subagent, and the command that installs them.
 - [crowsnest.spellings](_autosummary/crowsnest.spellings.html.md): The same shell command, spelled so that the folders it reached can be read off it.
+- [crowsnest.staging](_autosummary/crowsnest.staging.html.md): A folder of files made here before they are sent: one run at a time, whole files only.
 - [crowsnest.standing](_autosummary/crowsnest.standing.html.md): Standing watches: a session’s recurring prompt, kept by whenthen instead of the session.
 - [crowsnest.switchboard](_autosummary/crowsnest.switchboard.html.md): The switchboard: any session or plain process messages a live session, with no model turn.
 - [crowsnest.synopsis](_autosummary/crowsnest.synopsis.html.md): A group’s synopsis: a few lines on what needs the person, what is working, what finished.
+- [crowsnest.tellings](_autosummary/crowsnest.tellings.html.md): What a message to the person says, read by rules: its parts, and the kinds of each.
 - [crowsnest.themes](_autosummary/crowsnest.themes.html.md): Which theme each session belongs to: the person’s &#91;themes&#93; table first, then what
+- [crowsnest.told](_autosummary/crowsnest.told.html.md): What one session told the person: its messages in order, and the asks among them.
 - [crowsnest.tools](_autosummary/crowsnest.tools.html.md): The operations, as plain functions: JSON-able arguments in, JSON-able dicts out.
 - [crowsnest.tree](_autosummary/crowsnest.tree.html.md): The spawn forest as a picture: laid out in Python, drawn as inline SVG.
 - [crowsnest.triage](_autosummary/crowsnest.triage.html.md): Which sessions need you, which are safe to close, and which are still going.
@@ -111,7 +115,7 @@
 - [crowsnest.watch](_autosummary/crowsnest.watch.html.md): A stream of what changed, so a monitor is told instead of made to poll.
 - [crowsnest.words](_autosummary/crowsnest.words.html.md): The words crowsnest prints for its places, each defined once.
 - [For AI agents](ai-agents.html.md): crowsnest ships artifacts for coding agents alongside its code. This page lists
-- [About this build](about-this-build.html.md): This documentation was built on 2026-12-27 14:15 UTC from commit 52d575a on branch main, for crowsne...
+- [About this build](about-this-build.html.md): This documentation was built on 2026-12-27 15:26 UTC from commit bcd1eb9 on branch main, for crowsne...
 
 ## Optional
 

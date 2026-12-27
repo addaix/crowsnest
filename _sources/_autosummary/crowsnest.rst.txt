@@ -126,12 +126,16 @@
    rows
    said
    schedule
+   session_logs
    skills
    spellings
+   staging
    standing
    switchboard
    synopsis
+   tellings
    themes
+   told
    tools
    tree
    triage

@@ -1,4 +1,4 @@
-> built 2026-12-27 14:15 UTC from 52d575a (main) · crowsnest 0.0.506. Details: build_info.json
+> built 2026-12-27 15:26 UTC from bcd1eb9 (main) · crowsnest 0.0.507. Details: build_info.json
 
 # index.html.md
 
@@ -459,6 +459,7 @@ Each Claude Code session takes roughly 250 to 330 MB. On a small server, two doz
   - nothing it touched is unlanded. That means no uncommitted or untracked change, no merge or rebase in progress, and no commit, branch or stash of its own that is not merged into a remote’s default branch (pushed is not landed). It looks in every checkout the session or its subagents named, by `cwd`, by an edit’s path or by a path in a shell command (a relative one read from the folder the command ran in), and in any other worktree of those repositories that moved during the session;
   - its ledger’s all-clear is newer than the last thing it was asked.
 - **Closing by name** (#193). Most ledgers never say “done”, so the reaper alone closes little. `crowsnest close --finished` closes nothing: it sorts every session that passes the reaper’s other checks into *finished* (its ledger says done) and *review* (its ledger says nothing; shown with the opening and end of its last reply), lists apart those whose last message asks you something (kept until you answer), and prints the `crowsnest close -- <ids>` line for the finished ones, carrying the homes it read: `--all-homes`, `--home X` when it was given one, or `--home <its own home>` when a session ran it with neither (by id: by the time someone answers, a name may belong to a new session). `crowsnest close NAME...` then closes exactly those sessions (whole names or ids, never a prefix). Run from a shell or a timer, `reap`, `close` and `close --finished` cover every local home; run by a Claude Code session, they cover that session’s own account unless given `--all-homes` (or `--home`), and their first line says which (#181). Under the lists it shows what a listed session may still have to do: an issue it claimed or said it closes that is still open, and, when `[closeout] deploy_records` names your deploy records, a landed change that no deploy holds yet. That part is only shown: no list and no command depends on it, and `[closeout] enabled = false` hides it. Naming a session stands in for the idle-age and ledger checks and nothing else: a protected session, the caller, a parent of a live session, one that is busy, waiting or running a shell, and one with unlanded work are still kept. It is not capped by `max_closes`, `--dry-run` only plans, and every close is logged like a reap’s, with a resume line that always states the session’s account home (`CLAUDE_CONFIG_DIR`), so it works whatever account the terminal runs. One close that fails never stops the others. When a session in another account’s home has just been starting or closing sessions there, the answer names it (“home iq has a session acting on its sessions: …”), so you can ask it before closing any of them.
+- **What one session told you.** `crowsnest told parser` lists what a session said to you in the last 48 hours, newest first (`--hours`), split into its own words, what a lookout relayed, its write-back and its recap. The asks come first, each once however often it was repeated: “Waits on you since 09:15 (asked 4 times)”, with the reply or the command to paste. An ask ends only on plain evidence: you typed its reply and nothing else, here or in another session, or it asked for an issue to be reviewed or decided and that issue was closed since. An open ask stays listed however old it is. Everything else reads “may still wait”: the reading is by rules and can miss an ask, so it never says that nothing waits on you. `--only asks`, `answers`, `recaps` or `write-backs` keeps one kind, `--here` skips the other sessions, `--json` gives the record.
 - **Recent sessions** (#514). With `recent_days = 30` in `[guard]` (default `0`: off), every session the reaper or `close` ends is first recorded under the data folder’s `recent/`: its name, folder, repository, what its ledger says it did and left open and the files it touched (only when the ledger names that session last: a new session inherits a ledger by name), its resume line and its claude.ai link. It never holds transcript text, not even the ledger’s last reply. The record is written after the close’s resume line is logged, and records older than the window go once per run. `crowsnest recent csv parser` lists the closed sessions holding those words, most first (no words: the window, newest first; `--days`, `--json`): read it before searching every transcript. A record that cannot be written never stops a close; the close’s log line says so.
 - **Sessions waiting on something that has closed** (#215). `crowsnest after-close` lists what this machine’s live sessions wait on (the issues and pull requests their ledgers name under `open questions`, or in a `state` that says *blocked* or *waiting*) and what each is now. Alone it tells nobody. `crowsnest after-close --tell` tells each idle session once, in one message, about what closed since an earlier `--tell` run saw it open; a busy session is told by a later run. The message holds the references and the session’s own ledger line, never an issue’s title or comments; `ol unblocks <ref>` says what a close freed. A session that ended while it waited is listed as `brief` for up to two weeks, and `crowsnest after-close --briefs` prints a text somebody can take its work up from; nothing is started. It is off until you run it, or add `crowsnest after-close --tell` to your scheduler.
 - **Sessions waiting for an answer in a comment** (#628). `crowsnest after-comment` lists the live sessions whose ledgers name an issue or pull request where they ask something, and which of those got a comment since the last look at the session, or since it ended its turn. `crowsnest after-comment --tell` wakes each idle session once with the links; a busy one is told by a later run, and one issue wakes a session at most three times a day and twelve in all. A comment wakes and never authorises: it does not show who wrote it, and the message says so. A pull request’s review counts as a comment, whether it approves, asks for changes or only comments on lines. Claims, bots, people outside the repository, and comments whose id is already in the session’s transcript wake nobody. Off until you run it or schedule it, for example every five minutes (about two GitHub requests per repository waited on).
@@ -1555,12 +1556,16 @@ page is there and cannot be read: a new one would take its place.
 | [`rows`](_autosummary/crowsnest.rows.html.md#module-crowsnest.rows)                     | How an item's row is built and hashed: one value, taken whole by every surface that pins it.                                                                                    |
 | [`said`](_autosummary/crowsnest.said.html.md#module-crowsnest.said)                     | When the thing an item quotes was said: its own time, taken from its own source.                                                                                                |
 | [`schedule`](_autosummary/crowsnest.schedule.html.md#module-crowsnest.schedule)             | Scheduled sessions: a named session started on a calendar, by whenthen (#225).                                                                                                  |
+| [`session_logs`](_autosummary/crowsnest.session_logs.html.md#module-crowsnest.session_logs)     | The log of each session as documents a page loads: what it told the person, by day.                                                                                             |
 | [`skills`](_autosummary/crowsnest.skills.html.md#module-crowsnest.skills)                 | The agent-facing surface: the skills, the subagent, and the command that installs them.                                                                                         |
 | [`spellings`](_autosummary/crowsnest.spellings.html.md#module-crowsnest.spellings)           | The same shell command, spelled so that the folders it reached can be read off it.                                                                                              |
+| [`staging`](_autosummary/crowsnest.staging.html.md#module-crowsnest.staging)               | A folder of files made here before they are sent: one run at a time, whole files only.                                                                                          |
 | [`standing`](_autosummary/crowsnest.standing.html.md#module-crowsnest.standing)             | Standing watches: a session's recurring prompt, kept by whenthen instead of the session.                                                                                        |
 | [`switchboard`](_autosummary/crowsnest.switchboard.html.md#module-crowsnest.switchboard)       | The switchboard: any session or plain process messages a live session, with no model turn.                                                                                      |
 | [`synopsis`](_autosummary/crowsnest.synopsis.html.md#module-crowsnest.synopsis)             | A group's synopsis: a few lines on what needs the person, what is working, what finished.                                                                                       |
+| [`tellings`](_autosummary/crowsnest.tellings.html.md#module-crowsnest.tellings)             | What a message to the person says, read by rules: its parts, and the kinds of each.                                                                                             |
 | [`themes`](_autosummary/crowsnest.themes.html.md#module-crowsnest.themes)                 | Which theme each session belongs to: the person's `[themes]` table first, then what the row itself says (the action-first pass, C1).                                            |
+| [`told`](_autosummary/crowsnest.told.html.md#module-crowsnest.told)                     | What one session told the person: its messages in order, and the asks among them.                                                                                               |
 | [`tools`](_autosummary/crowsnest.tools.html.md#module-crowsnest.tools)                   | The operations, as plain functions: JSON-able arguments in, JSON-able dicts out.                                                                                                |
 | [`tree`](_autosummary/crowsnest.tree.html.md#module-crowsnest.tree)                     | The spawn forest as a picture: laid out in Python, drawn as inline SVG.                                                                                                         |
 | [`triage`](_autosummary/crowsnest.triage.html.md#module-crowsnest.triage)                 | Which sessions need you, which are safe to close, and which are still going.                                                                                                    |
@@ -6322,7 +6327,7 @@ The text a refused merge shows the session: mergeset’s lines, then what to do.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_0a4bc267-da7d-4574-b600-89ccba0a6e8b', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2633', 'RUNNER_NAME': 'GitHub Actions 1000044160', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_0a4bc267-da7d-4574-b600-89ccba0a6e8b', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1864', 'GITHUB_SHA': '52d575a5034d742e818f2a95102e03cbf9ee901a', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_0e942e5b-59ee-4f5e-87a7-311f3cad2245', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_0a4bc267-da7d-4574-b600-89ccba0a6e8b', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_0a4bc267-da7d-4574-b600-89ccba0a6e8b', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '8383f88618ab4475928858fc65a8d3d9', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '52120297891', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_0a4bc267-da7d-4574-b600-89ccba0a6e8b', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': 'b3578b76-b771-896b-9b86-ded7cd14c7e2.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_0a4bc267-da7d-4574-b600-89ccba0a6e8b', 'GITHUB_WORKFLOW_SHA': '52d575a5034d742e818f2a95102e03cbf9ee901a', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'CHROME_BIN': '/usr/bin/google-chrome', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:15994', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_0a4bc267-da7d-4574-b600-89ccba0a6e8b', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-27T14:15:28Z", "package": {"name": "crowsnest", "version": "0.0.506", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "52d575a5034d742e818f2a95102e03cbf9ee901a", "short_commit": "52d575a", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/52d575a5034d742e818f2a95102e03cbf9ee901a", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "52d575a5034d742e818f2a95102e03cbf9ee901a", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "52120297891", "run_url": "https://github.com/addaix/crowsnest/actions/runs/52120297891", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.32", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.506", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout 52d575a5034d742e818f2a95102e03cbf9ee901a\\\\npip install \\\\"epythet==0.2.32\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
+### crowsnest.dependsguard.resolve_target(target, directories, \*, find_pr=<function open_pr_of>, environ=environ({'SHELL': '/bin/bash', 'SELENIUM_JAR_PATH': '/usr/share/java/selenium-server.jar', 'GITHUB_WORKSPACE': '/home/runner/work/crowsnest/crowsnest', 'JAVA_HOME_11_X64': '/usr/lib/jvm/temurin-11-jdk-amd64', 'JAVA_HOME_25_X64': '/usr/lib/jvm/temurin-25-jdk-amd64', 'PROJECT_NAME': 'crowsnest', 'PKG_CONFIG_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib/pkgconfig', 'GITHUB_PATH': '/home/runner/work/_temp/_runner_file_commands/add_path_18c66e4c-ca6d-4511-9e41-5613e0cc1d81', 'GITHUB_ACTION': '_\_i2mint_epythet', 'JAVA_HOME': '/usr/lib/jvm/temurin-25-jdk-amd64', 'GITHUB_RUN_NUMBER': '2652', 'RUNNER_NAME': 'GitHub Actions 1000044300', 'GRADLE_HOME': '/usr/share/gradle-9.9.4', 'GITHUB_REPOSITORY_OWNER_ID': '159425785', 'ACTIONS_RUNNER_ACTION_ARCHIVE_CACHE': '/opt/actionarchivecache', 'XDG_CONFIG_HOME': '/home/runner/.config', 'Python_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'MEMORY_PRESSURE_WRITE': 'c29tZSAyMDAwMDAgMjAwMDAwMAA=', 'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'ANT_HOME': '/usr/share/ant', 'GITHUB_TRIGGERING_ACTOR': 'thorwhalen', 'pythonLocation': '/opt/hostedtoolcache/Python/3.12.16/x64', 'GITHUB_REF_TYPE': 'branch', 'HOMEBREW_CLEANUP_PERIODIC_FULL_DAYS': '3650', 'ACTIONS_RUNNER_RETURN_JOB_RESULT_FOR_HOSTED': '1', 'ANDROID_NDK': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'BOOTSTRAP_HASKELL_NONINTERACTIVE': '1', 'PWD': '/home/runner/work/crowsnest/crowsnest', 'PIPX_BIN_DIR': '/opt/pipx_bin', 'LOGNAME': 'runner', 'GITHUB_ARTIFACTS_LIST': '/home/runner/work/_temp/_runner_file_commands/artifacts_list_18c66e4c-ca6d-4511-9e41-5613e0cc1d81', 'GITHUB_REPOSITORY_ID': '1359083935', 'GITHUB_ACTIONS': 'true', 'USE_BAZEL_FALLBACK_VERSION': 'silent:', 'ANDROID_NDK_LATEST_HOME': '/usr/local/lib/android/sdk/ndk/30.0.16248370', 'SYSTEMD_EXEC_PID': '1862', 'GITHUB_SHA': 'bcd1eb92edf1542128642778f2eddb7066c82ae5', 'GITHUB_WORKFLOW_REF': 'addaix/crowsnest/.github/workflows/ci.yml@refs/heads/main', 'POWERSHELL_DISTRIBUTION_CHANNEL': 'GitHub-Actions-Linux', 'RUNNER_ENVIRONMENT': 'github-hosted', 'DOTNET_MULTILEVEL_LOOKUP': '0', 'GOROOT_1_27_X64': '/opt/hostedtoolcache/go/1.27.5/x64', 'GITHUB_REF': 'refs/heads/main', 'RUNNER_OS': 'Linux', 'GITHUB_REF_PROTECTED': 'false', 'HOME': '/home/runner', 'GITHUB_API_URL': 'https://api.github.com', 'LANG': 'C.UTF-8', 'GOROOT_1_25_X64': '/opt/hostedtoolcache/go/1.25.14/x64', 'RUNNER_TRACKING_ID': 'github_c2added7-4f07-4c0a-b247-f564ba059bfb', 'RUNNER_ARCH': 'X64', 'MEMORY_PRESSURE_WATCH': '/sys/fs/cgroup/system.slice/hosted-compute-agent.service/memory.pressure', 'RUNNER_TEMP': '/home/runner/work/_temp', 'GITHUB_STATE': '/home/runner/work/_temp/_runner_file_commands/save_state_18c66e4c-ca6d-4511-9e41-5613e0cc1d81', 'EDGEWEBDRIVER': '/usr/local/share/edge_driver', 'JAVA_HOME_21_X64': '/usr/lib/jvm/temurin-21-jdk-amd64', 'GITHUB_ENV': '/home/runner/work/_temp/_runner_file_commands/set_env_18c66e4c-ca6d-4511-9e41-5613e0cc1d81', 'GITHUB_EVENT_PATH': '/home/runner/work/_temp/_github_workflow/event.json', 'INVOCATION_ID': '054150d75df6453eaf0f3004bd53b10f', 'GITHUB_EVENT_NAME': 'push', 'GITHUB_RUN_ID': '52128965711', 'JAVA_HOME_17_X64': '/usr/lib/jvm/temurin-17-jdk-amd64', 'ANDROID_NDK_HOME': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_STEP_SUMMARY': '/home/runner/work/_temp/_runner_file_commands/step_summary_18c66e4c-ca6d-4511-9e41-5613e0cc1d81', 'HOMEBREW_NO_AUTO_UPDATE': '1', 'GITHUB_ACTOR': 'thorwhalen', 'NVM_DIR': '/home/runner/.nvm', 'SGX_AESM_ADDR': '1', 'GITHUB_RUN_ATTEMPT': '1', 'ANDROID_HOME': '/usr/local/lib/android/sdk', 'GITHUB_GRAPHQL_URL': 'https://api.github.com/graphql', 'ACCEPT_EULA': 'Y', 'USER': 'runner', 'PSModulePath': '/root/.local/share/powershell/Modules:/usr/local/share/powershell/Modules:/opt/microsoft/powershell/7/Modules:/usr/share/az_15.6.1', 'GITHUB_ACTION_PATH': '/home/runner/work/_actions/i2mint/epythet/master/actions/publish-github-pages', 'GITHUB_SERVER_URL': 'https://github.com', 'PIPX_HOME': '/opt/pipx', 'GECKOWEBDRIVER': '/usr/local/share/gecko_driver', 'CHROMEWEBDRIVER': '/usr/local/share/chromedriver-linux64', 'SHLVL': '1', 'ANDROID_SDK_ROOT': '/usr/local/lib/android/sdk', 'VCPKG_INSTALLATION_ROOT': '/usr/local/share/vcpkg', 'GITHUB_ACTOR_ID': '1906276', 'ACTIONS_ORCHESTRATION_ID': '342feac6-f5f7-8b9e-b80d-e2bed39bbfb8.ci.github-pages._\_default', 'RUNNER_TOOL_CACHE': '/opt/hostedtoolcache', 'ImageVersion': '20261214.36.1', 'Python3_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'DOTNET_NOLOGO': '1', 'GITHUB_ARTIFACTS': '/home/runner/work/_temp/_runner_file_commands/artifacts_18c66e4c-ca6d-4511-9e41-5613e0cc1d81', 'GITHUB_WORKFLOW_SHA': 'bcd1eb92edf1542128642778f2eddb7066c82ae5', 'GITHUB_REF_NAME': 'main', 'GITHUB_JOB': 'github-pages', 'LD_LIBRARY_PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/lib', 'XDG_RUNTIME_DIR': '/run/user/1001', 'AZURE_EXTENSION_DIR': '/opt/az/azcliextensions', 'GOROOT_1_26_X64': '/opt/hostedtoolcache/go/1.26.12/x64', 'GITHUB_REPOSITORY': 'addaix/crowsnest', 'Python2_ROOT_DIR': '/opt/hostedtoolcache/Python/3.12.16/x64', 'CHROME_BIN': '/usr/bin/google-chrome', 'ANDROID_NDK_ROOT': '/usr/local/lib/android/sdk/ndk/27.3.13750724', 'GITHUB_RETENTION_DAYS': '90', 'JOURNAL_STREAM': '10:15292', 'RUNNER_WORKSPACE': '/home/runner/work/crowsnest', 'GITHUB_ACTION_REPOSITORY': '', 'HCA_CLOUD_PROVIDER': 'azure', 'PATH': '/opt/hostedtoolcache/Python/3.12.16/x64/bin:/opt/hostedtoolcache/Python/3.12.16/x64:/snap/bin:/home/runner/.local/bin:/opt/pipx_bin:/home/runner/.cargo/bin:/home/runner/.config/composer/vendor/bin:/usr/local/.ghcup/bin:/home/runner/.dotnet/tools:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin', 'GITHUB_BASE_REF': '', 'GHCUP_INSTALL_BASE_PREFIX': '/usr/local', 'CI': 'true', 'SWIFT_PATH': '/usr/share/swift/usr/bin', 'ImageOS': 'ubuntu26', 'GITHUB_REPOSITORY_OWNER': 'addaix', 'GITHUB_HEAD_REF': '', 'GITHUB_ACTION_REF': '', 'ENABLE_RUNNER_TRACING': 'true', 'GITHUB_WORKFLOW': 'Continuous Integration', 'DEBIAN_FRONTEND': 'noninteractive', 'GITHUB_OUTPUT': '/home/runner/work/_temp/_runner_file_commands/set_output_18c66e4c-ca6d-4511-9e41-5613e0cc1d81', 'AGENT_TOOLSDIRECTORY': '/opt/hostedtoolcache', '_': '/opt/hostedtoolcache/Python/3.12.16/x64/bin/epythet', 'EPYTHET_PROJECT_DIR': '/home/runner/work/crowsnest/crowsnest', 'EPYTHET_OVERRIDES': '{"api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"]}', 'EPYTHET_BUILD_INFO': '{"schema_version": 1, "built_at": "2026-12-27T15:26:21Z", "package": {"name": "crowsnest", "version": "0.0.507", "display_name": "crowsnest", "source": "pyproject.toml"}, "git": {"available": true, "commit": "bcd1eb92edf1542128642778f2eddb7066c82ae5", "short_commit": "bcd1eb9", "branch": "main", "tags": [], "dirty": false, "remote_url": "https://github.com/addaix/crowsnest", "commit_url": "https://github.com/addaix/crowsnest/commit/bcd1eb92edf1542128642778f2eddb7066c82ae5", "error": null}, "ci": {"provider": "github", "repository": "addaix/crowsnest", "sha": "bcd1eb92edf1542128642778f2eddb7066c82ae5", "sha_in_history": true, "ref": "refs/heads/main", "ref_name": "main", "run_id": "52128965711", "run_url": "https://github.com/addaix/crowsnest/actions/runs/52128965711", "server_url": "https://github.com"}, "tools": {"epythet": "0.2.32", "sphinx": "9.1.1", "docutils": "0.22.4", "python": "3.12.16"}, "config": {"theme": "auto", "html_theme": "shibuya", "accent": "#91390a", "mode": "auto", "api_generator": "autosummary", "ignore": ["tests/", "scrap/", "examples/"], "agent_outputs": true, "aggregates": ["md"], "ai_artifacts": true, "provenance": true, "docs_dir": "docsrc"}, "site": {"modules_documented": null, "objects_documented": null}, "pypi": {"checked": true, "latest": "0.0.507", "relation": "same", "error": null}, "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\\\\ngit checkout bcd1eb92edf1542128642778f2eddb7066c82ae5\\\\npip install \\\\"epythet==0.2.32\\\\"\\\\nepythet quickstart . --ignore tests/ scrap/ examples/", "warnings": [], "alignment": {"aligned": true, "notes": []}}', 'DOCUTILSCONFIG': '/home/runner/work/crowsnest/crowsnest/docsrc/docutils.conf', 'SPHINX_LLM_SUMMARY_EXTRA_BODY': '{"reasoning_effort": "none"}'}))
 
 `(owner/name, number)` of the PR a merge names, or `None`.
 
@@ -15803,7 +15808,7 @@ environment variable (`CROWSNEST_PAGE`, `CROWSNEST_STORE`, `CROWSNEST_HOSTS`,
 
 Endpoints: GET /health · GET /hosts · GET /stamp · GET /page · GET /relations ·
 GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · GET
-/sessions/{name} · GET /claims/{session_id}, and the seven stamp-to-POST ones again under `/hosts/{host}/`.
+/sessions/{name} · GET /logs/{name} · GET /claims/{session_id}, and the seven stamp-to-POST ones again under `/hosts/{host}/`.
 
 ```pycon
 >>> sorted(COLLECTIONS)
@@ -15814,15 +15819,20 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 
 ### Module Attributes
 
-| [`SPENT_AFTER`](_autosummary/crowsnest.page_server.html.md#crowsnest.page_server.SPENT_AFTER)    | How long a document that only says "no label any more" is kept when the store is full.          |
-|-----------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
-| [`VERSION_HEADER`](_autosummary/crowsnest.page_server.html.md#crowsnest.page_server.VERSION_HEADER) | a proxy that compresses the answer rewrites that one, and the next `If-Match` would never hold. |
+| [`SPENT_AFTER`](_autosummary/crowsnest.page_server.html.md#crowsnest.page_server.SPENT_AFTER)    | How long a document that only says "no label any more" is kept when the store is full.                                                     |
+|-----------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| [`VERSION_HEADER`](_autosummary/crowsnest.page_server.html.md#crowsnest.page_server.VERSION_HEADER) | a proxy that compresses the answer rewrites that one, and the next `If-Match` would never hold.                                            |
+| [`LOG_RE`](_autosummary/crowsnest.page_server.html.md#crowsnest.page_server.LOG_RE)         | A session's log, or one day of it ([`crowsnest.session_logs`](_autosummary/crowsnest.session_logs.html.md#module-crowsnest.session_logs)). |
 
 ### Functions
 
 | [`mk_app`](_autosummary/crowsnest.page_server.html.md#crowsnest.page_server.mk_app)(\*[, root, page, store, hosts, ...])   | The page server, as a FastAPI app.                                             |
 |------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
 | [`render_card`](_autosummary/crowsnest.page_server.html.md#crowsnest.page_server.render_card)(card, \*, host)                   | The resolver page for one session's card (`crowsnest.ghclaims.session_cards`). |
+
+### crowsnest.page_server.LOG_RE *= re.compile('log-[A-Za-z0-9_-]{1,150}(?:\\\\.\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)?\\\\.json', re.ASCII)*
+
+A session’s log, or one day of it ([`crowsnest.session_logs`](_autosummary/crowsnest.session_logs.html.md#module-crowsnest.session_logs)).
 
 ### crowsnest.page_server.SPENT_AFTER *= datetime.timedelta(days=90)*
 
@@ -15837,7 +15847,7 @@ answer rewrites that one, and the next `If-Match` would never hold.
 * **Type:**
   Where a read says the document’s version. Not `ETag`
 
-### crowsnest.page_server.mk_app(`*`, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None, mark_destination=None)
+### crowsnest.page_server.mk_app(`*`, root=None, page=None, store=None, hosts=None, sessions=None, logs=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None, mark_destination=None)
 
 The page server, as a FastAPI app.
 
@@ -15851,6 +15861,8 @@ request, so a test or a running process may change the environment.
   * **store** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the legacy host’s store (`$CROWSNEST_STORE`, `<root>/db`).
   * **hosts** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – one subdirectory per other host (`$CROWSNEST_HOSTS`, `<root>/hosts`).
   * **sessions** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the folder of session pages (`$CROWSNEST_SESSIONS`, `<root>/sessions`).
+  * **logs** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the folder of the sessions’ logs (`$CROWSNEST_LOGS`, `<root>/logs`),
+    which `[relations] logs_to` fills.
   * **legacy_host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the host served at the unprefixed routes (`$CROWSNEST_LEGACY_HOST`, `mac`).
   * **auth** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – a FastAPI dependency run before every route (raise `HTTPException` to refuse).
   * **max_body_bytes** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – the largest request body accepted (413 above it).
@@ -20358,6 +20370,140 @@ True
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
+# _autosummary/crowsnest.session_logs.html.md
+
+# crowsnest.session_logs
+
+The log of each session as documents a page loads: what it told the person, by day.
+
+A page that held every message of every session would weigh megabytes, so it loads them as
+they are looked at. For each session there is one *head* (`log-<id>.json`: its asks, and
+which days it has) and one document per day (`log-<id>.2026-01-31.json`: that day’s
+messages, newest first). The days are UTC days: the names of the documents, not what a page
+says to the person.
+
+**A message is private, and is judged before it is split** ([`clean()`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.clean)): the page’s
+sanitiser reads the whole text, then [`crowsnest.told`](_autosummary/crowsnest.told.html.md#module-crowsnest.told) takes it apart. The judged text of
+a message is remembered, since a message never changes and judging one costs more than
+everything else here; [`read()`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.read) keeps what a transcript told in one file, and reads the
+transcript again only when it has changed.
+
+[`write()`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.write) keeps the documents in a folder of this machine, private to its owner, and
+takes away those of sessions that are gone. Sending the folder is
+[`crowsnest.publish.sync_dir()`](_autosummary/crowsnest.publish.html.md#crowsnest.publish.sync_dir)’s work, to a place that only the person can read, which
+the config names and nothing here assumes.
+
+[`refresh()`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.refresh) does it for every session, on a schedule: one that nothing changed for is
+not worked out again, and a run that has used its time leaves the rest as it was for the
+next one.
+
+Seams, one keyword each: `clean` (the sanitiser), `cache_dir` and `root` (the two
+folders), `ref_state` (what an issue has become).
+
+### Functions
+
+| [`clean`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.clean)(text)                                       | A message as a page may show it, judged whole, its lines kept.                                                                                                                    |
+|----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`dflt_root`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.dflt_root)()                                       | `<data dir>/logs/documents`: where the documents are made before they are sent.                                                                                                   |
+| [`documents`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.documents)(row, found, asks, \*, since)            | `{file name: document}` for one session: its head, and a document for each day since `since` (an ISO time) that has a message.                                                    |
+| [`name_of`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.name_of)(home, session_id)                         | The name of a session's head, without its suffix: two homes never share one.                                                                                                      |
+| [`read`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.read)(transcript, \*[, briefed, cache_dir, clean]) | What a transcript told the person, cleaned, and what they typed in it.                                                                                                            |
+| [`refresh`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.refresh)(rows, \*, locate, typed[, briefed, ...])  | Make the documents of the sessions of `rows`, and take away those of any other.                                                                                                   |
+| [`write`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.write)(made, \*[, keep, root])                     | Make `root` hold exactly the documents `made` (one mapping per session), and those it has of the sessions in `keep` ([`name_of()`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.name_of)). |
+
+### Classes
+
+| [`Told`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.Told)([messages, typed])   | What one transcript holds for a log: what was told, and what the person typed.   |
+|----------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+
+### *class* crowsnest.session_logs.Told(messages=(), typed=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What one transcript holds for a log: what was told, and what the person typed.
+
+### crowsnest.session_logs.clean(text)
+
+A message as a page may show it, judged whole, its lines kept.
+
+```pycon
+>>> clean("Merged.\n\nThe notes are in /Users/ana/notes.md")
+'Merged.\n\nThe notes are in ~other/notes.md'
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.session_logs.dflt_root()
+
+`<data dir>/logs/documents`: where the documents are made before they are sent.
+
+* **Return type:**
+  [`Path`](https://docs.python.org/3/library/pathlib.html#pathlib.Path)
+
+### crowsnest.session_logs.documents(row, found, asks, `*`, since)
+
+`{file name: document}` for one session: its head, and a document for each day
+since `since` (an ISO time) that has a message.
+
+`row` is the session’s roster row. The head holds the asks last made since then, and
+any that nothing answered however old; `older` counts the others that may still wait.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
+
+### crowsnest.session_logs.name_of(home, session_id)
+
+The name of a session’s head, without its suffix: two homes never share one.
+
+```pycon
+>>> name_of("", "ab-1"), name_of("work", "ab-1")
+('log-ab-1', 'log-work-ab-1')
+```
+
+* **Return type:**
+  [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### crowsnest.session_logs.read(transcript, \*, briefed=False, cache_dir=None, clean=<function clean>)
+
+What a transcript told the person, cleaned, and what they typed in it.
+
+Kept in `cache_dir` until the transcript changes; then it is read again, and only the
+messages that are new are judged.
+
+* **Return type:**
+  [`Told`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.Told)
+
+### crowsnest.session_logs.refresh(rows, \*, locate, typed, briefed=(), ref_state=<function <lambda>>, since='', seconds=45.0, root=None, cache_dir=None, clock=<built-in function monotonic>)
+
+Make the documents of the sessions of `rows`, and take away those of any other.
+
+`locate` says where a row’s transcript is, `typed` what the person typed by session
+([`crowsnest.tools.typed_by_session()`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.typed_by_session)), `briefed` which sessions another one
+started, `since` the first day to make (`DFLT_DAYS` ago).
+
+A session is worked out again only when something it rests on changed: its transcript,
+a reply it asked for typed in another session, what an issue it names has become, the
+day. After `seconds` no other session is begun: those are `waiting`, keep the
+documents they have, and are the first of the next run. One session with a long history
+may take longer than that alone. One that cannot be read is in `failed`, and keeps
+what it had.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.session_logs.write(made, `*`, keep=(), root=None)
+
+Make `root` hold exactly the documents `made` (one mapping per session), and
+those it has of the sessions in `keep` ([`name_of()`](_autosummary/crowsnest.session_logs.html.md#crowsnest.session_logs.name_of)).
+
+A document that did not change is not rewritten, so sending the folder copies nothing
+for it. Returns `{"documents": how many it holds, "removed": n}`.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+
 # _autosummary/crowsnest.skills.html.md
 
 # crowsnest.skills
@@ -20496,6 +20642,35 @@ say nothing more. `may_look(folder)` is asked before a glob is looked up there.
 
 * **Return type:**
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+
+# _autosummary/crowsnest.staging.html.md
+
+# crowsnest.staging
+
+A folder of files made here before they are sent: one run at a time, whole files only.
+
+What [`crowsnest.question_pages`](_autosummary/crowsnest.question_pages.html.md#module-crowsnest.question_pages) and [`crowsnest.session_logs`](_autosummary/crowsnest.session_logs.html.md#module-crowsnest.session_logs) share. The files are
+private: they are made readable by their owner alone, and never seen half written.
+
+### Functions
+
+| [`one_at_a_time`](_autosummary/crowsnest.staging.html.md#crowsnest.staging.one_at_a_time)(folder)   | An exclusive lock on the folder for one run, where the platform has one: a scheduled publish and a manual one would otherwise sweep each other's pages.   |
+|--------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`replace`](_autosummary/crowsnest.staging.html.md#crowsnest.staging.replace)(target, text)   | Write `text` to `target` through a private temp file of this run's own (mode 0600), unless it already says exactly that.                                  |
+
+### crowsnest.staging.one_at_a_time(folder)
+
+An exclusive lock on the folder for one run, where the platform has one: a
+scheduled publish and a manual one would otherwise sweep each other’s pages.
+
+### crowsnest.staging.replace(target, text)
+
+Write `text` to `target` through a private temp file of this run’s own (mode
+0600), unless it already says exactly that.
+
+* **Return type:**
+  [`None`](https://docs.python.org/3/builtins/constants.html#None)
 
 
 # _autosummary/crowsnest.standing.html.md
@@ -21279,6 +21454,265 @@ time of reading. An ask is quoted on one line, up to `text_limit` characters.
   [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)]
 
 
+# _autosummary/crowsnest.tellings.html.md
+
+# crowsnest.tellings
+
+What a message to the person says, read by rules: its parts, and the kinds of each.
+
+A session’s message is one text with several parts: what it says itself (`body`), what a
+lookout relays about another session (`telling`, a paragraph that opens with a time and
+the session’s link), and the footer’s `writeback` and `recap`. [`parts()`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.parts) splits it.
+[`kinds_of()`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.kinds_of) reads which kinds of thing a part holds, by the rules in `RULES`,
+and [`reading()`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.reading) joins the parts into what a list of messages needs.
+
+**A rule is data**: a kind, a version and patterns. A new kind is a new row, and its version
+lets it be run alone over old text; a reader that keeps what a rule said keeps the version
+beside it ([`READER_VERSION`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.READER_VERSION) is all of them together).
+
+**Whether a message needs the person has three answers, never two** ([`ASKS`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.ASKS),
+[`CLEAR`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.CLEAR), [`SILENT`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.SILENT)): it asks, it says that nothing is needed, or it does not
+say. The rules miss some asks, and a missed one costs far more than one shown needlessly
+([`COSTS`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.COSTS)), so *does not say* is never shown as *nothing is needed*.
+
+**What asks is a sentence, not a part** ([`asked_in()`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.asked_in)): two asks of one paragraph are
+two, each with the reply it gives, and only the alternatives of one choice stay together.
+A phrase that says nothing is needed, or that something was answered, covers the words it
+matches and no others: “nothing needs you except the release” asks.
+
+Pure: no file, no network, no model.
+
+```pycon
+>>> found = parts("Merged and live.\n\n> **Write-back:** none: no correction.\n>\n"
+...               "> **Recap:** The parser is live. Reply `go on` to start the next one.")
+>>> [(p.part, p.text) for p in found]
+[('body', 'Merged and live.'), ('writeback', 'none: no correction.'), ('recap', 'The parser is live. Reply `go on` to start the next one.')]
+>>> reading(found).asks, reading(found).replies
+('asks', ('go on',))
+```
+
+### Module Attributes
+
+| [`BODY`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.BODY)           | The parts of a message.                                                     |
+|-----------------------------------------------------------------|-----------------------------------------------------------------------------|
+| [`TELLING`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.TELLING)        | The parts of a message.                                                     |
+| [`WRITEBACK`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.WRITEBACK)      | The parts of a message.                                                     |
+| [`RECAP`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.RECAP)          | The parts of a message.                                                     |
+| [`ASKS`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.ASKS)           | it asks, it says nothing is needed, or neither.                             |
+| [`CLEAR`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.CLEAR)          | it asks, it says nothing is needed, or neither.                             |
+| [`SILENT`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.SILENT)         | it asks, it says nothing is needed, or neither.                             |
+| [`NEED`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.NEED)           | The kind the three answers are about.                                       |
+| [`COSTS`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.COSTS)          | What each error of the reading costs, relative to one row shown needlessly. |
+| [`READER_VERSION`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.READER_VERSION) | what a cache of readings is stamped with.                                   |
+
+### Functions
+
+| [`ask_sentences`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.ask_sentences)(text)   | The sentences that ask something of the person, links cut to their words.      |
+|------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`asked_in`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.asked_in)(text)        | What a text asks of the person, one entry per thing asked, in order.           |
+| [`content_words`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.content_words)(text)   | The words that tell one ask from another, a plural read as its singular.       |
+| [`kinds_of`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.kinds_of)(part)        | The kinds of thing a part holds, by `RULES`.                                   |
+| [`parts`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.parts)(text)           | The parts of a message, in order; what is before the first marker is the body. |
+| [`reading`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.reading)(found)        | What the parts of one message say together.                                    |
+| [`replies_in`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.replies_in)(text)      | `(replies, commands)` a text gives the person to paste, as written.            |
+
+### Classes
+
+| [`Asked`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.Asked)(text[, replies, commands])               | One thing asked in a text.                                                                                      |
+|-------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|
+| [`Part`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.Part)(part, text[, about, about_url])           | One part of a message.                                                                                          |
+| [`Reading`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.Reading)([asks, kinds, ask, replies, commands]) | What one message says, for a list of messages.                                                                  |
+| [`Rule`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.Rule)(kind, version, when[, unless])            | How one kind is read: any of `when` in a sentence, once the words that an `unless` matches are taken out of it. |
+
+### crowsnest.tellings.ASKS *= 'asks'*
+
+it asks, it says nothing is needed, or neither.
+
+* **Type:**
+  Whether a message needs the person
+
+### *class* crowsnest.tellings.Asked(text, replies=(), commands=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One thing asked in a text. `text` is what asks it, as written, links and all;
+`replies` are the alternatives of one choice: any of them answers it.
+
+### crowsnest.tellings.BODY *= 'body'*
+
+The parts of a message.
+
+### crowsnest.tellings.CLEAR *= 'clear'*
+
+it asks, it says nothing is needed, or neither.
+
+* **Type:**
+  Whether a message needs the person
+
+### crowsnest.tellings.COSTS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [float](https://docs.python.org/3/builtins/functions.html#float)]* *= mappingproxy({'ask_shown_needlessly': 1.0, 'ask_not_seen': 20.0, 'ask_read_as_clear': 50.0})*
+
+What each error of the reading costs, relative to one row shown needlessly. PROPOSED:
+the person whose attention it is decides. A missed ask waits unseen until somebody asks
+again; a message read as *nothing is needed* that did ask is worse, since the page then
+says so in words. Rules are judged by these, never by a plain accuracy.
+
+### crowsnest.tellings.NEED *= 'need'*
+
+The kind the three answers are about.
+
+### *class* crowsnest.tellings.Part(part, text, about='', about_url='')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One part of a message. `about` is the session a telling names, with its link.
+
+### crowsnest.tellings.READER_VERSION *= '1:need4'*
+
+what a cache of readings is stamped with.
+
+* **Type:**
+  The version of the whole reading
+
+### crowsnest.tellings.RECAP *= 'recap'*
+
+The parts of a message.
+
+### *class* crowsnest.tellings.Reading(asks='silent', kinds=frozenset(), ask=(), replies=(), commands=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+What one message says, for a list of messages.
+
+### *class* crowsnest.tellings.Rule(kind, version, when, unless=())
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+How one kind is read: any of `when` in a sentence, once the words that an
+`unless` matches are taken out of it.
+
+### crowsnest.tellings.SILENT *= 'silent'*
+
+it asks, it says nothing is needed, or neither.
+
+* **Type:**
+  Whether a message needs the person
+
+### crowsnest.tellings.TELLING *= 'telling'*
+
+The parts of a message.
+
+### crowsnest.tellings.WRITEBACK *= 'writeback'*
+
+The parts of a message.
+
+### crowsnest.tellings.ask_sentences(text)
+
+The sentences that ask something of the person, links cut to their words.
+
+```pycon
+>>> ask_sentences("Merged. The release needs your yes. Nothing else needs you.")
+('The release needs your yes.',)
+>>> ask_sentences("Your yes is recorded.")
+()
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### crowsnest.tellings.asked_in(text)
+
+What a text asks of the person, one entry per thing asked, in order.
+
+A sentence asks by the rules, or by giving a reply or a command to paste. The items of
+a list that a line announces (“two things wait on you:”) are asked one by one; under a
+line that offers a choice they are its alternatives.
+
+```pycon
+>>> [(a.text, a.replies) for a in asked_in(
+...     "Two things wait on you:\n- The menu: reply `yes to the menu`.\n- The phone test.")]
+[('The menu: reply `yes to the menu`.', ('yes to the menu',)), ('The phone test.', ())]
+>>> [a.replies for a in asked_in("Reply `menu: left` or `menu: right`.")]
+[('menu: left', 'menu: right')]
+>>> [a.replies for a in asked_in("Reply `yes to the menu` and `yes to the release`.")]
+[('yes to the menu',), ('yes to the release',)]
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Asked`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.Asked), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### crowsnest.tellings.content_words(text)
+
+The words that tell one ask from another, a plural read as its singular.
+
+```pycon
+>>> sorted(content_words("Your two phone tests are still yours: `yes to the menu`."))
+['menu', 'phone', 'test']
+```
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.tellings.kinds_of(part)
+
+The kinds of thing a part holds, by `RULES`.
+
+* **Return type:**
+  [`frozenset`](https://docs.python.org/3/builtins/stdtypes.html#frozenset)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
+
+### crowsnest.tellings.parts(text)
+
+The parts of a message, in order; what is before the first marker is the body.
+
+A marker inside a code block is text. A footer loses its quote marks and its rule.
+
+```pycon
+>>> [(p.part, p.about) for p in parts(
+...     "**09:15** **[parser](https://claude.ai/code/session_1)**: merged.\n\n"
+...     "**09:16** The build is green.")]
+[('telling', 'parser'), ('telling', '')]
+>>> parts("  ")
+()
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Part`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.Part), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### crowsnest.tellings.reading(found)
+
+What the parts of one message say together.
+
+One part that asks makes the message ask; *nothing is needed* counts only when no part
+asks, and saying neither is its own answer.
+
+```pycon
+>>> reading(parts("Nothing needs you.")).asks, reading(parts("All merged.")).asks
+('clear', 'silent')
+>>> reading(parts("Nothing new needs you; the key is still the main thing waiting.")).asks
+'asks'
+```
+
+* **Return type:**
+  [`Reading`](_autosummary/crowsnest.tellings.html.md#crowsnest.tellings.Reading)
+
+### crowsnest.tellings.replies_in(text)
+
+`(replies, commands)` a text gives the person to paste, as written.
+
+A reply is a code span in a sentence that asks to say it, or alone on its line, and
+reads as words: a name, a path or a flag in code is none. A command starts with its
+`cd` or is a shell block.
+
+```pycon
+>>> replies_in("Reply `yes to both`. The fix is in `parser.py` and `main`.")
+(('yes to both',), ())
+>>> replies_in("Run this:\n```bash\ncd ~ && make it\n```")
+((), ('cd ~ && make it',))
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)], [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]]
+
+
 # _autosummary/crowsnest.themes.html.md
 
 # crowsnest.themes
@@ -21389,6 +21823,166 @@ among `rows` is not climbed to.
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
 
 
+# _autosummary/crowsnest.told.html.md
+
+# crowsnest.told
+
+What one session told the person: its messages in order, and the asks among them.
+
+The page’s Log shows a session’s story: what it said, newest first, and what is still
+open. This module makes that record out of one transcript.
+
+**openloops reads the transcript** (`openloops.exchanges.exchanges()`);
+[`crowsnest.tellings`](_autosummary/crowsnest.tellings.html.md#module-crowsnest.tellings) reads a message. What is added here:
+
+- which texts were *told*: the last of a turn, and any earlier one that asks, or has a
+  lookout’s telling or a footer in it (a lookout reports in the middle of a long turn);
+- **an ask is one entry however often it is said** ([`asks_of()`](_autosummary/crowsnest.told.html.md#crowsnest.told.asks_of)): messages join when
+  they give the same reply or command, or when they say the same in like words
+  (`_same()`), and the entry keeps every wording. Sharing an issue is not enough, nor
+  is a reply that would do for anything (“yes”, “go ahead”);
+- what became of it, in four states ([`OPEN`](_autosummary/crowsnest.told.html.md#crowsnest.told.OPEN), [`ANSWERED`](_autosummary/crowsnest.told.html.md#crowsnest.told.ANSWERED), [`SETTLED`](_autosummary/crowsnest.told.html.md#crowsnest.told.SETTLED),
+  [`UNSURE`](_autosummary/crowsnest.told.html.md#crowsnest.told.UNSURE)). **Only plain evidence closes an ask**: a thing typed that is its reply
+  > and nothing else, or the closing of the very issue it asked about. A doubt, a word more,
+  > and it stays *unsure*, which the page shows as “may still wait”. Silence settles nothing,
+  > and neither does a later “nothing needs you”.
+
+The text is a session’s own words and the person’s: it stays on this machine until a page
+that is behind the person’s login takes it, through the page’s sanitiser
+(`crowsnest.live.publishable_lines()`). Nothing here writes a file.
+
+### Module Attributes
+
+| [`OPEN`](_autosummary/crowsnest.told.html.md#crowsnest.told.OPEN)     | it names its reply, command or issue, and the person has typed nothing in the session since it was last asked.       |
+|-----------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------|
+| [`ANSWERED`](_autosummary/crowsnest.told.html.md#crowsnest.told.ANSWERED) | The person typed the reply after it was last asked, as an answer and not in passing.                                 |
+| [`SETTLED`](_autosummary/crowsnest.told.html.md#crowsnest.told.SETTLED)  | It gives no reply or command, and every issue or pull request it names was closed or merged after it was last asked. |
+| [`UNSURE`](_autosummary/crowsnest.told.html.md#crowsnest.told.UNSURE)   | the page says it *may* still wait.                                                                                   |
+| [`FILTERS`](_autosummary/crowsnest.told.html.md#crowsnest.told.FILTERS)  | what the page and the command offer.                                                                                 |
+
+### Functions
+
+| [`asks_of`](_autosummary/crowsnest.told.html.md#crowsnest.told.asks_of)(messages, \*[, said, said_elsewhere, ...])   | The asks among the messages, the one asked last first.                  |
+|-------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------|
+| [`session_log`](_autosummary/crowsnest.told.html.md#crowsnest.told.session_log)(messages, asks, \*[, read_to])           | The record of one session as data: `messages` newest first, and `asks`. |
+| [`told`](_autosummary/crowsnest.told.html.md#crowsnest.told.told)(exchanges, \*[, briefed, clean])                | The messages of a session's exchanges (`openloops.exchanges.Exchange`). |
+| [`typed`](_autosummary/crowsnest.told.html.md#crowsnest.told.typed)(exchanges, \*[, briefed])                      | What the person typed in a session, oldest first.                       |
+
+### Classes
+
+| [`Ask`](_autosummary/crowsnest.told.html.md#crowsnest.told.Ask)(id, text, since, last, said_in[, also, ...])   | One thing asked, however often.   |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------|
+| [`Message`](_autosummary/crowsnest.told.html.md#crowsnest.told.Message)(id, at, turn, answers, parts)              | One message to the person.        |
+| [`Typed`](_autosummary/crowsnest.told.html.md#crowsnest.told.Typed)(id, at, text)                                | Something the person typed.       |
+
+### crowsnest.told.ANSWERED *= 'answered'*
+
+The person typed the reply after it was last asked, as an answer and not in passing.
+
+### *class* crowsnest.told.Ask(id, text, since, last, said_in, also=(), state='unsure', replies=(), commands=(), refs=(), settled_at='', settled_by='', typed_after='')
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One thing asked, however often. `id` is the first message that asked it, with its
+place among what that message asks: it stays the same as the session goes on, and may
+change with the version of the rules. `said_in` holds every message, oldest first;
+`refs` are the addresses it names.
+
+#### also *: [tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), ...]* *= ()*
+
+what was joined is never hidden.
+
+* **Type:**
+  The other ways it was put, newest first
+
+#### typed_after *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+When the person next typed in the session after it was last asked. An unsure ask with
+this may well be settled, in words that cannot be matched.
+
+### crowsnest.told.FILTERS *: [Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)], [bool](https://docs.python.org/3/builtins/functions.html#bool)]]* *= mappingproxy({'asks': <function <lambda>>, 'answers': <function <lambda>>, 'recaps': <function <lambda>>, 'write-backs': <function <lambda>>})*
+
+what the page
+and the command offer. A new kind of `crowsnest.tellings.RULES` is a row here.
+
+* **Type:**
+  The filters of a session’s log, over the rows [`session_log()`](_autosummary/crowsnest.told.html.md#crowsnest.told.session_log) makes
+
+### *class* crowsnest.told.Message(id, at, turn, answers, parts)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+One message to the person. `id` is its record’s, the same in a forked copy;
+`turn` is the prompt it answers, and `answers` whether the person typed that.
+
+### crowsnest.told.OPEN *= 'open'*
+
+it names its reply, command or issue,
+and the person has typed nothing in the session since it was last asked.
+
+* **Type:**
+  Nobody answered yet, and the ask can be checked
+
+### crowsnest.told.SETTLED *= 'settled'*
+
+It gives no reply or command, and every issue or pull request it names was closed or
+merged after it was last asked. One asked again after that asks for something else too.
+
+### *class* crowsnest.told.Typed(id, at, text)
+
+Bases: [`object`](https://docs.python.org/3/builtins/functions.html#object)
+
+Something the person typed.
+
+### crowsnest.told.UNSURE *= 'unsure'*
+
+the page says it *may* still wait.
+
+* **Type:**
+  Everything else
+
+### crowsnest.told.asks_of(messages, \*, said=(), said_elsewhere=(), ref_state=<function <lambda>>)
+
+The asks among the messages, the one asked last first.
+
+`said` is what the person typed in this session, `said_elsewhere` in others (an
+answer to a lookout settles it too). `ref_state(url)` is
+[`crowsnest.refstate.state_of()`](_autosummary/crowsnest.refstate.html.md#crowsnest.refstate.state_of): what the store knows, `None` when it does not.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Ask`](_autosummary/crowsnest.told.html.md#crowsnest.told.Ask), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### crowsnest.told.session_log(messages, asks, `*`, read_to='')
+
+The record of one session as data: `messages` newest first, and `asks`.
+
+A message says which of the page’s filters it belongs to (`answers`, `recap`,
+`writeback`: one that says there is none does not count), whether it asks, and which
+asks it holds. `read_to` is when the last record read was written: an empty list of
+asks can only be claimed up to then.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.told.told(exchanges, \*, briefed=False, clean=<class 'str'>)
+
+The messages of a session’s exchanges (`openloops.exchanges.Exchange`).
+
+`briefed`: the first prompt is the brief of the session that started this one, so
+the reply to it answers nobody. `clean` is given each message that is told, whole:
+a page’s sanitiser must judge a text before it is split into parts.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Message`](_autosummary/crowsnest.told.html.md#crowsnest.told.Message), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+### crowsnest.told.typed(exchanges, `*`, briefed=False)
+
+What the person typed in a session, oldest first.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`Typed`](_autosummary/crowsnest.told.html.md#crowsnest.told.Typed), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]
+
+
 # _autosummary/crowsnest.tools.html.md
 
 # crowsnest.tools
@@ -21406,38 +22000,40 @@ here prints, exits, or knows which surface called it.
 
 ### Functions
 
-| [`attention_export`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.attention_export)(\*[, since, store])               | Every attention record as its document, oldest change first; `since` (an ISO time or date) keeps only those changed after it.                                                                                                             |
-|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`attention_import`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.attention_import)(docs, \*[, store])                | Take attention documents into the store, last write winning by `updated_at`.                                                                                                                                                              |
-| [`backfill_lineage`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.backfill_lineage)(\*[, home, all_homes, ...])       | Recover parentage from transcripts, once, and write it into the lineage log.                                                                                                                                                              |
-| [`brief`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.brief)(session, \*[, home, all_homes, config, ...]) | openloops' digest for one live session: what it has been doing, dated, in its words.                                                                                                                                                      |
-| [`close`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.close)(names, \*[, apply, archivable, home, ...])   | Close the named sessions (whole name or id), each through the reaper's checks.                                                                                                                                                            |
-| [`done`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.done)(session, \*[, home, all_homes, config, ...])  | Mark `session`'s item handled: hidden until what it asks for changes.                                                                                                                                                                     |
-| [`finished`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.finished)(\*[, idle_hours, home, config, ...])      | Which sessions look finished (ledger says done), which to review (it says nothing) and which ask the person something in their last message (kept), with the `crowsnest close` line for the finished.                                     |
-| [`guard_tick`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.guard_tick)(\*[, home, config, nice, lock])         | The OOM pass, then the reaper in the mode `[guard] reap` names (report by default).                                                                                                                                                       |
-| [`guard_units`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.guard_units)(\*[, to, force, running])              | The systemd units that run the guard, rendered for this machine; written to `to` (a directory, e.g. `/etc/systemd/system`) when given.                                                                                                    |
-| [`later`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.later)(session[, preset, until, plan, ...])         | Put `session`'s item off until a preset time, or until it changes, whichever first.                                                                                                                                                       |
-| [`lineage`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.lineage)(\*[, home, all_homes, config, ...])        | Who started whom: the live sessions as a forest of `parent -> child` edges.                                                                                                                                                               |
-| [`live`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.live)(\*[, home, all_homes, config, activity, ...]) | What every live session is doing now, as the page's `live/roster` document.                                                                                                                                                               |
-| [`log`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.log)(\*[, since, sessions, events, limit, ...])     | The event log's records, oldest first: `{"path", "files", "records"}`.                                                                                                                                                                    |
-| [`note`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.note)(session, text, \*[, home, all_homes, ...])    | Set the note on `session`'s item; empty text removes it.                                                                                                                                                                                  |
-| [`publish`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.publish)(\*[, to, command, publisher, ...])         | Render the report as a whole page and deliver it where its owner reads it.                                                                                                                                                                |
-| [`reap`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.reap)(\*[, apply, home, config, why, peek, ...])    | Which sessions the reaper would close, and why every other one is kept.                                                                                                                                                                   |
-| [`recap`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.recap)(session, \*[, home, all_homes, config, ...]) | Five lines about one live session, read from disk: the answer to a `recap` intent.                                                                                                                                                        |
-| [`repo_url`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.repo_url)(cwd)                                      | The browser URL of the repository at `cwd`'s `origin`, or `''`.                                                                                                                                                                           |
-| [`report`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.report)(\*[, home, all_homes, config, ...])         | The roster as one self-contained HTML page: [`crowsnest.report.render_report()`](_autosummary/crowsnest.report.html.md#crowsnest.report.render_report) over what [`roster()`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.roster) returns. |
-| [`resolve`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.resolve)(session, \*[, home, all_homes, ...])       | The live session a human means by `session`.                                                                                                                                                                                              |
-| [`revive`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.revive)(name, \*, cwd[, prompt, model, ...])        | Make sure a session named `name` runs -- the one it was, when that is possible.                                                                                                                                                           |
-| [`revive_killed`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.revive_killed)(\*[, home, config, statuses, ...])   | Resume every unfinished session a reboot killed, each on its own model and effort.                                                                                                                                                        |
-| [`roster`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.roster)(\*[, home, all_homes, config, ...])         | Every live session, most urgent first, each with a clipped view of its activity.                                                                                                                                                          |
-| [`seen`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.seen)(session, \*[, home, all_homes, config, ...])  | Mark `session`'s item seen at its current revision: it dims until it changes.                                                                                                                                                             |
-| [`sessions`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.sessions)(\*[, home, all_homes, config])            | The live sessions of one home, or of every configured home when `all_homes`.                                                                                                                                                              |
-| [`show`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.show)(session, \*[, home, all_homes, config, ...])  | One session in full: its registry record, its activity unclipped, and its links.                                                                                                                                                          |
-| [`tell`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.tell)(session, text, \*[, busy_ok, sender, ...])    | Message a live session through its inbox socket, from any session or process.                                                                                                                                                             |
-| [`triage`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.triage)(\*[, home, all_homes, config, ...])         | Every live session grouped by what it needs: the three-line answer to "where are we".                                                                                                                                                     |
-| [`turns`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.turns)(session, \*[, last, before, home, ...])      | The last `last` turns of a session, oldest first; `before=N` pages back from turn N.                                                                                                                                                      |
-| [`undo`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.undo)(session, \*[, home, all_homes, config, ...])  | Restore `session`'s attention record to before its last change.                                                                                                                                                                           |
-| [`unseen`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.unseen)(session, \*[, home, all_homes, ...])        | Mark `session`'s item unread: it shows as new again.                                                                                                                                                                                      |
+| [`attention_export`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.attention_export)(\*[, since, store])               | Every attention record as its document, oldest change first; `since` (an ISO time or date) keeps only those changed after it.                                                                                                                                                                 |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`attention_import`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.attention_import)(docs, \*[, store])                | Take attention documents into the store, last write winning by `updated_at`.                                                                                                                                                                                                                  |
+| [`backfill_lineage`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.backfill_lineage)(\*[, home, all_homes, ...])       | Recover parentage from transcripts, once, and write it into the lineage log.                                                                                                                                                                                                                  |
+| [`brief`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.brief)(session, \*[, home, all_homes, config, ...]) | openloops' digest for one live session: what it has been doing, dated, in its words.                                                                                                                                                                                                          |
+| [`close`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.close)(names, \*[, apply, archivable, home, ...])   | Close the named sessions (whole name or id), each through the reaper's checks.                                                                                                                                                                                                                |
+| [`done`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.done)(session, \*[, home, all_homes, config, ...])  | Mark `session`'s item handled: hidden until what it asks for changes.                                                                                                                                                                                                                         |
+| [`finished`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.finished)(\*[, idle_hours, home, config, ...])      | Which sessions look finished (ledger says done), which to review (it says nothing) and which ask the person something in their last message (kept), with the `crowsnest close` line for the finished.                                                                                         |
+| [`guard_tick`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.guard_tick)(\*[, home, config, nice, lock])         | The OOM pass, then the reaper in the mode `[guard] reap` names (report by default).                                                                                                                                                                                                           |
+| [`guard_units`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.guard_units)(\*[, to, force, running])              | The systemd units that run the guard, rendered for this machine; written to `to` (a directory, e.g. `/etc/systemd/system`) when given.                                                                                                                                                        |
+| [`later`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.later)(session[, preset, until, plan, ...])         | Put `session`'s item off until a preset time, or until it changes, whichever first.                                                                                                                                                                                                           |
+| [`lineage`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.lineage)(\*[, home, all_homes, config, ...])        | Who started whom: the live sessions as a forest of `parent -> child` edges.                                                                                                                                                                                                                   |
+| [`live`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.live)(\*[, home, all_homes, config, activity, ...]) | What every live session is doing now, as the page's `live/roster` document.                                                                                                                                                                                                                   |
+| [`log`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.log)(\*[, since, sessions, events, limit, ...])     | The event log's records, oldest first: `{"path", "files", "records"}`.                                                                                                                                                                                                                        |
+| [`note`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.note)(session, text, \*[, home, all_homes, ...])    | Set the note on `session`'s item; empty text removes it.                                                                                                                                                                                                                                      |
+| [`publish`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.publish)(\*[, to, command, publisher, ...])         | Render the report as a whole page and deliver it where its owner reads it.                                                                                                                                                                                                                    |
+| [`reap`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.reap)(\*[, apply, home, config, why, peek, ...])    | Which sessions the reaper would close, and why every other one is kept.                                                                                                                                                                                                                       |
+| [`recap`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.recap)(session, \*[, home, all_homes, config, ...]) | Five lines about one live session, read from disk: the answer to a `recap` intent.                                                                                                                                                                                                            |
+| [`repo_url`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.repo_url)(cwd)                                      | The browser URL of the repository at `cwd`'s `origin`, or `''`.                                                                                                                                                                                                                               |
+| [`report`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.report)(\*[, home, all_homes, config, ...])         | The roster as one self-contained HTML page: [`crowsnest.report.render_report()`](_autosummary/crowsnest.report.html.md#crowsnest.report.render_report) over what [`roster()`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.roster) returns.                                                     |
+| [`resolve`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.resolve)(session, \*[, home, all_homes, ...])       | The live session a human means by `session`.                                                                                                                                                                                                                                                  |
+| [`revive`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.revive)(name, \*, cwd[, prompt, model, ...])        | Make sure a session named `name` runs -- the one it was, when that is possible.                                                                                                                                                                                                               |
+| [`revive_killed`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.revive_killed)(\*[, home, config, statuses, ...])   | Resume every unfinished session a reboot killed, each on its own model and effort.                                                                                                                                                                                                            |
+| [`roster`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.roster)(\*[, home, all_homes, config, ...])         | Every live session, most urgent first, each with a clipped view of its activity.                                                                                                                                                                                                              |
+| [`seen`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.seen)(session, \*[, home, all_homes, config, ...])  | Mark `session`'s item seen at its current revision: it dims until it changes.                                                                                                                                                                                                                 |
+| [`sessions`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.sessions)(\*[, home, all_homes, config])            | The live sessions of one home, or of every configured home when `all_homes`.                                                                                                                                                                                                                  |
+| [`show`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.show)(session, \*[, home, all_homes, config, ...])  | One session in full: its registry record, its activity unclipped, and its links.                                                                                                                                                                                                              |
+| [`tell`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.tell)(session, text, \*[, busy_ok, sender, ...])    | Message a live session through its inbox socket, from any session or process.                                                                                                                                                                                                                 |
+| [`told`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.told)(session, \*[, home, all_homes, config, ...])  | What one session told the person in the last `hours`, newest first, and the asks among it ([`crowsnest.told`](_autosummary/crowsnest.told.html.md#module-crowsnest.told)): `{"session", "since", "log", "older"}`.                                                                    |
+| [`triage`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.triage)(\*[, home, all_homes, config, ...])         | Every live session grouped by what it needs: the three-line answer to "where are we".                                                                                                                                                                                                         |
+| [`turns`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.turns)(session, \*[, last, before, home, ...])      | The last `last` turns of a session, oldest first; `before=N` pages back from turn N.                                                                                                                                                                                                          |
+| [`typed_by_session`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.typed_by_session)(\*[, hours, config, ...])         | What the person typed in the last `hours` in every session, by session id ([`crowsnest.told.Typed`](_autosummary/crowsnest.told.html.md#crowsnest.told.Typed)), through the cache of [`crowsnest.questions`](_autosummary/crowsnest.questions.html.md#module-crowsnest.questions). |
+| [`undo`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.undo)(session, \*[, home, all_homes, config, ...])  | Restore `session`'s attention record to before its last change.                                                                                                                                                                                                                               |
+| [`unseen`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.unseen)(session, \*[, home, all_homes, ...])        | Mark `session`'s item unread: it shows as new again.                                                                                                                                                                                                                                          |
 
 ### crowsnest.tools.attention_export(`*`, since=None, store=None)
 
@@ -21647,7 +22243,7 @@ instruction.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
-### crowsnest.tools.publish(`*`, to=None, command=None, publisher=None, relations_publisher=None, home=None, all_homes=False, config=None, tz=None, plain=False, row_context=None, page_path=None, console=None, refs=None, actions=None, owed=None, owed_check=None, blocked=None, questions=None, pages_root=None, generation_budget=None)
+### crowsnest.tools.publish(`*`, to=None, command=None, publisher=None, relations_publisher=None, home=None, all_homes=False, config=None, tz=None, plain=False, row_context=None, page_path=None, console=None, refs=None, actions=None, owed=None, owed_check=None, blocked=None, questions=None, pages_root=None, logs_root=None, generation_budget=None)
 
 Render the report as a whole page and deliver it where its owner reads it.
 
@@ -22027,6 +22623,21 @@ receiver’s own (`mark_check()`), since any process here can write a note.
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
 
+### crowsnest.tools.told(session, `*`, home=None, all_homes=False, config=None, hours=48.0, said_elsewhere=None, lineage_path=None, cache_dir=None, ref_state=None, now=None)
+
+What one session told the person in the last `hours`, newest first, and the asks
+among it ([`crowsnest.told`](_autosummary/crowsnest.told.html.md#module-crowsnest.told)): `{"session", "since", "log", "older"}`.
+
+An ask last made before the window is kept while it is `open`; `older` counts the
+other ones that may still wait. `said_elsewhere` is what the person typed, by session
+([`typed_by_session()`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.typed_by_session), read here when it is not given; `{}` looks nowhere): an
+answer to a lookout settles a worker’s ask. What issues have become is read from the
+store ([`crowsnest.refstate.state_of()`](_autosummary/crowsnest.refstate.html.md#crowsnest.refstate.state_of)): nothing is fetched. The text is as the
+session wrote it: a page sanitises it first.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
 ### crowsnest.tools.triage(`*`, home=None, all_homes=False, config=None, ledger_dir=None, verdicts=None, owner='', activity=True, landers=None)
 
 Every live session grouped by what it needs: the three-line answer to “where are we”.
@@ -22058,6 +22669,19 @@ order, a long one cut to its start (`TURN_TEXT_CHARS`, less when there are many)
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)
+
+### crowsnest.tools.typed_by_session(`*`, hours=48.0, config=None, lineage_path=None, cache_dir=None, now=None)
+
+What the person typed in the last `hours` in every session, by session id
+([`crowsnest.told.Typed`](_autosummary/crowsnest.told.html.md#crowsnest.told.Typed)), through the cache of [`crowsnest.questions`](_autosummary/crowsnest.questions.html.md#module-crowsnest.questions).
+
+Read once, it serves [`told()`](_autosummary/crowsnest.tools.html.md#crowsnest.tools.told) for any number of sessions. The brief of a session
+that crowsnest started is not the person’s words. Which sessions were started on
+another machine is not known here, so no first prompt of a synced copy counts. A
+prompt that the cache cut is left out: it may have gone on to say the opposite.
+
+* **Return type:**
+  [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)]
 
 ### crowsnest.tools.undo(session, `*`, home=None, all_homes=False, config=None, row_context=None, store=None)
 
@@ -23806,7 +24430,7 @@ This site publishes the same documentation in forms that fit an agent’s contex
 
 # About this build
 
-This documentation was built on **2026-12-27 14:15 UTC** from commit 52d575a on branch main, for **crowsnest 0.0.506** (from pyproject.toml).
+This documentation was built on **2026-12-27 15:26 UTC** from commit bcd1eb9 on branch main, for **crowsnest 0.0.507** (from pyproject.toml).
 
 #### NOTE
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -23815,7 +24439,7 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 |                     |                                          |
 |---------------------|------------------------------------------|
-| Commit              | 52d575a5034d742e818f2a95102e03cbf9ee901a |
+| Commit              | bcd1eb92edf1542128642778f2eddb7066c82ae5 |
 | Branch              | main                                     |
 | Tags at this commit | none                                     |
 | Working tree        | clean                                    |
@@ -23826,9 +24450,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 |              |                                                                               |
 |--------------|-------------------------------------------------------------------------------|
 | Repository   | addaix/crowsnest                                                              |
-| Run          | 52120297891                                                                   |
+| Run          | 52128965711                                                                   |
 | Ref          | refs/heads/main                                                               |
-| Event commit | 52d575a5034d742e818f2a95102e03cbf9ee901a (in the history of the built commit) |
+| Event commit | bcd1eb92edf1542128642778f2eddb7066c82ae5 (in the history of the built commit) |
 
 ## Tools
 
@@ -23853,13 +24477,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: 0.0.506, the same as the documented version.
+Latest release: 0.0.507, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 52d575a5034d742e818f2a95102e03cbf9ee901a
+git checkout bcd1eb92edf1542128642778f2eddb7066c82ae5
 pip install "epythet==0.2.32"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```

@@ -10,6 +10,7 @@ crowsnest.page\_server
    
       SPENT_AFTER
       VERSION_HEADER
+      LOG_RE
    
    .. rubric:: Functions
 

@@ -47,7 +47,7 @@ environment variable (`CROWSNEST_PAGE`, `CROWSNEST_STORE`, `CROWSNEST_HOSTS`,
 
 Endpoints: GET /health · GET /hosts · GET /stamp · GET /page · GET /relations ·
 GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · GET
-/sessions/{name} · GET /claims/{session_id}, and the seven stamp-to-POST ones again under `/hosts/{host}/`.
+/sessions/{name} · GET /logs/{name} · GET /claims/{session_id}, and the seven stamp-to-POST ones again under `/hosts/{host}/`.
 
 ```pycon
 >>> sorted(COLLECTIONS)
@@ -58,15 +58,20 @@ GET /docs/{c} · GET /docs/{c}/{id} · PUT /docs/{c}/{id} · POST /docs/{c} · G
 
 ### Module Attributes
 
-| [`SPENT_AFTER`](#crowsnest.page_server.SPENT_AFTER)    | How long a document that only says "no label any more" is kept when the store is full.          |
-|-----------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
-| [`VERSION_HEADER`](#crowsnest.page_server.VERSION_HEADER) | a proxy that compresses the answer rewrites that one, and the next `If-Match` would never hold. |
+| [`SPENT_AFTER`](#crowsnest.page_server.SPENT_AFTER)    | How long a document that only says "no label any more" is kept when the store is full.                                                     |
+|-----------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------|
+| [`VERSION_HEADER`](#crowsnest.page_server.VERSION_HEADER) | a proxy that compresses the answer rewrites that one, and the next `If-Match` would never hold.                                            |
+| [`LOG_RE`](#crowsnest.page_server.LOG_RE)         | A session's log, or one day of it ([`crowsnest.session_logs`](crowsnest.session_logs.html.md#module-crowsnest.session_logs)). |
 
 ### Functions
 
 | [`mk_app`](#crowsnest.page_server.mk_app)(\*[, root, page, store, hosts, ...])   | The page server, as a FastAPI app.                                             |
 |------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
 | [`render_card`](#crowsnest.page_server.render_card)(card, \*, host)                   | The resolver page for one session's card (`crowsnest.ghclaims.session_cards`). |
+
+### crowsnest.page_server.LOG_RE *= re.compile('log-[A-Za-z0-9_-]{1,150}(?:\\\\.\\\\d{4}-\\\\d\\\\d-\\\\d\\\\d)?\\\\.json', re.ASCII)*
+
+A session’s log, or one day of it ([`crowsnest.session_logs`](crowsnest.session_logs.html.md#module-crowsnest.session_logs)).
 
 ### crowsnest.page_server.SPENT_AFTER *= datetime.timedelta(days=90)*
 
@@ -81,7 +86,7 @@ answer rewrites that one, and the next `If-Match` would never hold.
 * **Type:**
   Where a read says the document’s version. Not `ETag`
 
-### crowsnest.page_server.mk_app(`*`, root=None, page=None, store=None, hosts=None, sessions=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None, mark_destination=None)
+### crowsnest.page_server.mk_app(`*`, root=None, page=None, store=None, hosts=None, sessions=None, logs=None, legacy_host=None, auth=None, max_body_bytes=65536, max_docs_per_collection=5000, session_page_headers=None, title="crow's nest", page_key=None, mark_destination=None)
 
 The page server, as a FastAPI app.
 
@@ -95,6 +100,8 @@ request, so a test or a running process may change the environment.
   * **store** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the legacy host’s store (`$CROWSNEST_STORE`, `<root>/db`).
   * **hosts** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – one subdirectory per other host (`$CROWSNEST_HOSTS`, `<root>/hosts`).
   * **sessions** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the folder of session pages (`$CROWSNEST_SESSIONS`, `<root>/sessions`).
+  * **logs** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`PathLike`](https://docs.python.org/3/library/os.html#os.PathLike) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the folder of the sessions’ logs (`$CROWSNEST_LOGS`, `<root>/logs`),
+    which `[relations] logs_to` fills.
   * **legacy_host** ([`str`](https://docs.python.org/3/builtins/stdtypes.html#str) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – the host served at the unprefixed routes (`$CROWSNEST_LEGACY_HOST`, `mac`).
   * **auth** ([`Callable`](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable) | [`None`](https://docs.python.org/3/builtins/constants.html#None)) – a FastAPI dependency run before every route (raise `HTTPException` to refuse).
   * **max_body_bytes** ([`int`](https://docs.python.org/3/builtins/functions.html#int)) – the largest request body accepted (413 above it).

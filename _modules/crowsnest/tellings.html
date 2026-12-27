@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="orange" data-content_root="../../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>crowsnest.tellings - crowsnest</title><link rel="index" title="Index" href="../../genindex.html" /><link rel="search" title="Search" href="../../search.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d88b86f9" />
+    <link rel="stylesheet" type="text/css" href="../../_static/shibuya.css?v=2ceb65ce" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx_autodoc_typehints.css?v=057ac668" />
+    <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+    <link media="print" rel="stylesheet" type="text/css" href="../../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="crowsnest.tellings"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../../index.html">
+      
+      
+      <strong>crowsnest</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="0"><ul>
+<li class="toctree-l1"><a class="reference internal" href="../../api.html">API reference</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../_autosummary/crowsnest.html">crowsnest</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.account.html">crowsnest.account</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.actions.html">crowsnest.actions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.activity.html">crowsnest.activity</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.afterclose.html">crowsnest.afterclose</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.aftercomment.html">crowsnest.aftercomment</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.agents.html">crowsnest.agents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.assistant.html">crowsnest.assistant</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.attention.html">crowsnest.attention</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.autotrust.html">crowsnest.autotrust</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.beacon.html">crowsnest.beacon</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.blocked.html">crowsnest.blocked</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cadence.html">crowsnest.cadence</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.canary.html">crowsnest.canary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cards.html">crowsnest.cards</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.changeset.html">crowsnest.changeset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.claims.html">crowsnest.claims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.closeout.html">crowsnest.closeout</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.cloudevent.html">crowsnest.cloudevent</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.config.html">crowsnest.config</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.configget.html">crowsnest.configget</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.configset.html">crowsnest.configset</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.conflictwarn.html">crowsnest.conflictwarn</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.courier.html">crowsnest.courier</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.day.html">crowsnest.day</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.dependsguard.html">crowsnest.dependsguard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.digest.html">crowsnest.digest</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.diskio.html">crowsnest.diskio</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.edits.html">crowsnest.edits</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.egress.html">crowsnest.egress</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.envelope_cache.html">crowsnest.envelope_cache</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.eventlog.html">crowsnest.eventlog</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.find.html">crowsnest.find</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.gatehost.html">crowsnest.gatehost</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.generated.html">crowsnest.generated</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ghclaims.html">crowsnest.ghclaims</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.gists.html">crowsnest.gists</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.groupings.html">crowsnest.groupings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.guard.html">crowsnest.guard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.halves.html">crowsnest.halves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.history.html">crowsnest.history</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.hook.html">crowsnest.hook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.inboxes.html">crowsnest.inboxes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.increments.html">crowsnest.increments</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.init.html">crowsnest.init</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.intents.html">crowsnest.intents</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.jsonl.html">crowsnest.jsonl</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.keep.html">crowsnest.keep</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.labels.html">crowsnest.labels</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.lander.html">crowsnest.lander</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ledger.html">crowsnest.ledger</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ledger_mirror.html">crowsnest.ledger_mirror</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.lineage.html">crowsnest.lineage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.links.html">crowsnest.links</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.live.html">crowsnest.live</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.local_app.html">crowsnest.local_app</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.locks.html">crowsnest.locks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.login.html">crowsnest.login</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.mdlite.html">crowsnest.mdlite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.memlimit.html">crowsnest.memlimit</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.memory.html">crowsnest.memory</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.messages.html">crowsnest.messages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.modelscreen.html">crowsnest.modelscreen</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.offload.html">crowsnest.offload</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.open.html">crowsnest.open</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.overlap.html">crowsnest.overlap</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.owed.html">crowsnest.owed</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ownermark.html">crowsnest.ownermark</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.ownwork.html">crowsnest.ownwork</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.pace.html">crowsnest.pace</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.page_server.html">crowsnest.page_server</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.pressure.html">crowsnest.pressure</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.prompt.html">crowsnest.prompt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.publish.html">crowsnest.publish</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.question_pages.html">crowsnest.question_pages</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.questions.html">crowsnest.questions</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.queues.html">crowsnest.queues</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.recent.html">crowsnest.recent</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.records.html">crowsnest.records</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.refstate.html">crowsnest.refstate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.registry.html">crowsnest.registry</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.relations.html">crowsnest.relations</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.relations_page.html">crowsnest.relations_page</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.repeats.html">crowsnest.repeats</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.report.html">crowsnest.report</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.resources.html">crowsnest.resources</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.rows.html">crowsnest.rows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.said.html">crowsnest.said</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.schedule.html">crowsnest.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.session_logs.html">crowsnest.session_logs</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.skills.html">crowsnest.skills</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.spellings.html">crowsnest.spellings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.staging.html">crowsnest.staging</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.standing.html">crowsnest.standing</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.switchboard.html">crowsnest.switchboard</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tellings.html">crowsnest.tellings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.told.html">crowsnest.told</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tools.html">crowsnest.tools</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.tree.html">crowsnest.tree</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.triage.html">crowsnest.triage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.usage.html">crowsnest.usage</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.vanished.html">crowsnest.vanished</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.waitpush.html">crowsnest.waitpush</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.watch.html">crowsnest.watch</a></li>
+<li class="toctree-l3"><a class="reference internal" href="../../_autosummary/crowsnest.words.html">crowsnest.words</a></li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../ai-agents.html">For AI agents</a></li>
+</ul>
+
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../../index.html"><span itemprop="name">crowsnest</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">Module code</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">crowsnest.tellings</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue dark-code" role="main">
+          <h1>Source code for crowsnest.tellings</h1><div class="highlight"><pre>
+<span></span><span data-line="1"><span class="sd">"""What a message to the person says, read by rules: its parts, and the kinds of each.</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="sd">A session's message is one text with several parts: what it says itself (``body``), what a</span>
+</span><span data-line="4"><span class="sd">lookout relays about another session (``telling``, a paragraph that opens with a time and</span>
+</span><span data-line="5"><span class="sd">the session's link), and the footer's ``writeback`` and ``recap``. :func:`parts` splits it.</span>
+</span><span data-line="6"><span class="sd">:func:`kinds_of` reads which kinds of thing a part holds, by the rules in :data:`RULES`,</span>
+</span><span data-line="7"><span class="sd">and :func:`reading` joins the parts into what a list of messages needs.</span>
+</span><span data-line="8">
+</span><span data-line="9"><span class="sd">**A rule is data**: a kind, a version and patterns. A new kind is a new row, and its version</span>
+</span><span data-line="10"><span class="sd">lets it be run alone over old text; a reader that keeps what a rule said keeps the version</span>
+</span><span data-line="11"><span class="sd">beside it (:data:`READER_VERSION` is all of them together).</span>
+</span><span data-line="12">
+</span><span data-line="13"><span class="sd">**Whether a message needs the person has three answers, never two** (:data:`ASKS`,</span>
+</span><span data-line="14"><span class="sd">:data:`CLEAR`, :data:`SILENT`): it asks, it says that nothing is needed, or it does not</span>
+</span><span data-line="15"><span class="sd">say. The rules miss some asks, and a missed one costs far more than one shown needlessly</span>
+</span><span data-line="16"><span class="sd">(:data:`COSTS`), so *does not say* is never shown as *nothing is needed*.</span>
+</span><span data-line="17">
+</span><span data-line="18"><span class="sd">**What asks is a sentence, not a part** (:func:`asked_in`): two asks of one paragraph are</span>
+</span><span data-line="19"><span class="sd">two, each with the reply it gives, and only the alternatives of one choice stay together.</span>
+</span><span data-line="20"><span class="sd">A phrase that says nothing is needed, or that something was answered, covers the words it</span>
+</span><span data-line="21"><span class="sd">matches and no others: "nothing needs you except the release" asks.</span>
+</span><span data-line="22">
+</span><span data-line="23"><span class="sd">Pure: no file, no network, no model.</span>
+</span><span data-line="24">
+</span><span data-line="25"><span class="sd">&gt;&gt;&gt; found = parts("Merged and live.\\n\\n&gt; **Write-back:** none: no correction.\\n&gt;\\n"</span>
+</span><span data-line="26"><span class="sd">...               "&gt; **Recap:** The parser is live. Reply `go on` to start the next one.")</span>
+</span><span data-line="27"><span class="sd">&gt;&gt;&gt; [(p.part, p.text) for p in found]</span>
+</span><span data-line="28"><span class="sd">[('body', 'Merged and live.'), ('writeback', 'none: no correction.'), ('recap', 'The parser is live. Reply `go on` to start the next one.')]</span>
+</span><span data-line="29"><span class="sd">&gt;&gt;&gt; reading(found).asks, reading(found).replies</span>
+</span><span data-line="30"><span class="sd">('asks', ('go on',))</span>
+</span><span data-line="31"><span class="sd">"""</span>
+</span><span data-line="32">
+</span><span data-line="33"><span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+</span><span data-line="34">
+</span><span data-line="35"><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+</span><span data-line="36"><span class="kn">from</span><span class="w"> </span><span class="nn">bisect</span><span class="w"> </span><span class="kn">import</span> <span class="n">bisect_right</span>
+</span><span data-line="37"><span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span>
+</span><span data-line="38"><span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+</span><span data-line="39"><span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">MappingProxyType</span>
+</span><span data-line="40">
+</span><span data-line="41"><span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="42">    <span class="s2">"ASKS"</span><span class="p">,</span>
+</span><span data-line="43">    <span class="s2">"BODY"</span><span class="p">,</span>
+</span><span data-line="44">    <span class="s2">"CLEAR"</span><span class="p">,</span>
+</span><span data-line="45">    <span class="s2">"COSTS"</span><span class="p">,</span>
+</span><span data-line="46">    <span class="s2">"NEED"</span><span class="p">,</span>
+</span><span data-line="47">    <span class="s2">"READER_VERSION"</span><span class="p">,</span>
+</span><span data-line="48">    <span class="s2">"RECAP"</span><span class="p">,</span>
+</span><span data-line="49">    <span class="s2">"RULES"</span><span class="p">,</span>
+</span><span data-line="50">    <span class="s2">"SILENT"</span><span class="p">,</span>
+</span><span data-line="51">    <span class="s2">"TELLING"</span><span class="p">,</span>
+</span><span data-line="52">    <span class="s2">"WRITEBACK"</span><span class="p">,</span>
+</span><span data-line="53">    <span class="s2">"Asked"</span><span class="p">,</span>
+</span><span data-line="54">    <span class="s2">"Part"</span><span class="p">,</span>
+</span><span data-line="55">    <span class="s2">"Reading"</span><span class="p">,</span>
+</span><span data-line="56">    <span class="s2">"Rule"</span><span class="p">,</span>
+</span><span data-line="57">    <span class="s2">"ask_sentences"</span><span class="p">,</span>
+</span><span data-line="58">    <span class="s2">"asked_in"</span><span class="p">,</span>
+</span><span data-line="59">    <span class="s2">"content_words"</span><span class="p">,</span>
+</span><span data-line="60">    <span class="s2">"kinds_of"</span><span class="p">,</span>
+</span><span data-line="61">    <span class="s2">"parts"</span><span class="p">,</span>
+</span><span data-line="62">    <span class="s2">"reading"</span><span class="p">,</span>
+</span><span data-line="63">    <span class="s2">"replies_in"</span><span class="p">,</span>
+</span><span data-line="64"><span class="p">]</span>
+</span><span data-line="65">
+</span><span data-line="66"><span class="c1">#: The parts of a message.</span>
+</span><span data-line="67"><span class="n">BODY</span><span class="p">,</span> <span class="n">TELLING</span><span class="p">,</span> <span class="n">WRITEBACK</span><span class="p">,</span> <span class="n">RECAP</span> <span class="o">=</span> <span class="s2">"body"</span><span class="p">,</span> <span class="s2">"telling"</span><span class="p">,</span> <span class="s2">"writeback"</span><span class="p">,</span> <span class="s2">"recap"</span>
+</span><span data-line="68">
+</span><span data-line="69"><span class="c1">#: Whether a message needs the person: it asks, it says nothing is needed, or neither.</span>
+</span><span data-line="70"><span class="n">ASKS</span><span class="p">,</span> <span class="n">CLEAR</span><span class="p">,</span> <span class="n">SILENT</span> <span class="o">=</span> <span class="s2">"asks"</span><span class="p">,</span> <span class="s2">"clear"</span><span class="p">,</span> <span class="s2">"silent"</span>
+</span><span data-line="71">
+</span><span data-line="72"><span class="c1">#: The kind the three answers are about.</span>
+</span><span data-line="73"><span class="n">NEED</span> <span class="o">=</span> <span class="s2">"need"</span>
+</span><span data-line="74">
+</span><span data-line="75"><span class="c1">#: What each error of the reading costs, relative to one row shown needlessly. PROPOSED:</span>
+</span><span data-line="76"><span class="c1">#: the person whose attention it is decides. A missed ask waits unseen until somebody asks</span>
+</span><span data-line="77"><span class="c1">#: again; a message read as *nothing is needed* that did ask is worse, since the page then</span>
+</span><span data-line="78"><span class="c1">#: says so in words. Rules are judged by these, never by a plain accuracy.</span>
+</span><span data-line="79"><span class="n">COSTS</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">(</span>
+</span><span data-line="80">    <span class="p">{</span><span class="s2">"ask_shown_needlessly"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">,</span> <span class="s2">"ask_not_seen"</span><span class="p">:</span> <span class="mf">20.0</span><span class="p">,</span> <span class="s2">"ask_read_as_clear"</span><span class="p">:</span> <span class="mf">50.0</span><span class="p">}</span>
+</span><span data-line="81"><span class="p">)</span>
+</span><span data-line="82">
+</span><span data-line="83"><span class="c1">#: The longest reply or command offered to copy. Longer is a passage, not a reply.</span>
+</span><span data-line="84"><span class="n">MAX_REPLY</span> <span class="o">=</span> <span class="mi">160</span>
+</span><span data-line="85">
+</span><span data-line="86">
+<div class="viewcode-block" id="Part">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.tellings.html#crowsnest.tellings.Part">[docs]</a>
+</span><span data-line="87"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="88"><span class="k">class</span><span class="w"> </span><span class="nc">Part</span><span class="p">:</span>
+</span><span data-line="89"><span class="w">    </span><span class="sd">"""One part of a message. ``about`` is the session a telling names, with its link."""</span>
+</span><span data-line="90">
+</span><span data-line="91">    <span class="n">part</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="92">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="93">    <span class="n">about</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="94">    <span class="n">about_url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
+
+</span><span data-line="95">
+</span><span data-line="96">
+<div class="viewcode-block" id="Asked">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.tellings.html#crowsnest.tellings.Asked">[docs]</a>
+</span><span data-line="97"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="98"><span class="k">class</span><span class="w"> </span><span class="nc">Asked</span><span class="p">:</span>
+</span><span data-line="99"><span class="w">    </span><span class="sd">"""One thing asked in a text. ``text`` is what asks it, as written, links and all;</span>
+</span><span data-line="100"><span class="sd">    ``replies`` are the alternatives of one choice: any of them answers it."""</span>
+</span><span data-line="101">
+</span><span data-line="102">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="103">    <span class="n">replies</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="104">    <span class="n">commands</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span></div>
+
+</span><span data-line="105">
+</span><span data-line="106">
+<div class="viewcode-block" id="Rule">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.tellings.html#crowsnest.tellings.Rule">[docs]</a>
+</span><span data-line="107"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="108"><span class="k">class</span><span class="w"> </span><span class="nc">Rule</span><span class="p">:</span>
+</span><span data-line="109"><span class="w">    </span><span class="sd">"""How one kind is read: any of ``when`` in a sentence, once the words that an</span>
+</span><span data-line="110"><span class="sd">    ``unless`` matches are taken out of it."""</span>
+</span><span data-line="111">
+</span><span data-line="112">    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span>
+</span><span data-line="113">    <span class="n">version</span><span class="p">:</span> <span class="nb">int</span>
+</span><span data-line="114">    <span class="n">when</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+</span><span data-line="115">    <span class="n">unless</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span></div>
+
+</span><span data-line="116">
+</span><span data-line="117">
+<div class="viewcode-block" id="Reading">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.tellings.html#crowsnest.tellings.Reading">[docs]</a>
+</span><span data-line="118"><span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="119"><span class="k">class</span><span class="w"> </span><span class="nc">Reading</span><span class="p">:</span>
+</span><span data-line="120"><span class="w">    </span><span class="sd">"""What one message says, for a list of messages."""</span>
+</span><span data-line="121">
+</span><span data-line="122">    <span class="n">asks</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">SILENT</span>
+</span><span data-line="123">    <span class="n">kinds</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">frozenset</span><span class="p">)</span>
+</span><span data-line="124">    <span class="n">ask</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="125">    <span class="n">replies</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+</span><span data-line="126">    <span class="n">commands</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span></div>
+
+</span><span data-line="127">
+</span><span data-line="128">
+</span><span data-line="129"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="130"><span class="c1"># The rules</span>
+</span><span data-line="131">
+</span><span data-line="132"><span class="c1">#: Words that say nothing is needed. They cover what they match, and the rest of the</span>
+</span><span data-line="133"><span class="c1">#: sentence can still ask.</span>
+</span><span data-line="134"><span class="n">_NOTHING</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="135">    <span class="p">(</span>
+</span><span data-line="136">        <span class="sa">r</span><span class="s2">"\bnothing (?:new |here |else |more |there |about it )?"</span>
+</span><span data-line="137">        <span class="sa">r</span><span class="s2">"(?:needs?|waits? (?:on|for)|is needed from|is waiting (?:on|for)|for|you need)\b"</span>
+</span><span data-line="138">        <span class="sa">r</span><span class="s2">"[^.,;:?\n]{0,20}(?:\byou\w*|the owner|to do)"</span>
+</span><span data-line="139">    <span class="p">),</span>
+</span><span data-line="140">    <span class="sa">r</span><span class="s2">"\bneeds? nothing from (?:you\b|the owner)"</span><span class="p">,</span>
+</span><span data-line="141">    <span class="sa">r</span><span class="s2">"\bnothing is needed\b(?: from you\b)?"</span><span class="p">,</span>
+</span><span data-line="142">    <span class="sa">r</span><span class="s2">"\bno (?:action|reply) needed\b(?: from you\b)?"</span><span class="p">,</span>
+</span><span data-line="143">    <span class="sa">r</span><span class="s2">"\bwithout anything from you\b"</span><span class="p">,</span>
+</span><span data-line="144">    <span class="sa">r</span><span class="s2">"\bnothing you need to do\b"</span><span class="p">,</span>
+</span><span data-line="145">    <span class="sa">r</span><span class="s2">"\bdon't run it yet\b"</span><span class="p">,</span>
+</span><span data-line="146"><span class="p">)</span>
+</span><span data-line="147">
+</span><span data-line="148"><span class="c1">#: The whole of a sentence that says it, with nothing that qualifies it ("nothing *else*",</span>
+</span><span data-line="149"><span class="c1">#: "nothing *new*", "nothing needs you *now*").</span>
+</span><span data-line="150"><span class="n">_PLAINLY_NOTHING</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="151">    <span class="sa">r</span><span class="s2">"\W*(?:(?:so|ok|and),? )?(?:nothing (?:needs|waits (?:on|for)|is waiting (?:on|for)) you|"</span>
+</span><span data-line="152">    <span class="sa">r</span><span class="s2">"(?:nothing|no (?:action|reply))(?: is)? needed(?: from you)?|(?:it|this) needs nothing "</span>
+</span><span data-line="153">    <span class="sa">r</span><span class="s2">"from you|nothing (?:for you|you need) to do|nothing is needed from you)\W*"</span><span class="p">,</span>
+</span><span data-line="154">    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+</span><span data-line="155"><span class="p">)</span>
+</span><span data-line="156"><span class="c1">#: Words of something that is not finished. A message with one is never read as *nothing is</span>
+</span><span data-line="157"><span class="c1">#: needed*: it may be the person who is waited for.</span>
+</span><span data-line="158"><span class="n">_UNFINISHED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="159">    <span class="sa">r</span><span class="s2">"\b(?:still|open|blocked|urgent|undecided|unanswered|expired|yours?|you|wait\w*|until|"</span>
+</span><span data-line="160">    <span class="sa">r</span><span class="s2">"unless|please|only|due|gone|fail\w*|not|cannot|can't|no access|pending|stuck|held|missing|needs?|decide|decision|before)\b"</span><span class="p">,</span>
+</span><span data-line="161">    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+</span><span data-line="162"><span class="p">)</span>
+</span><span data-line="163"><span class="c1">#: Nothing is needed, less something: that something is asked.</span>
+</span><span data-line="164"><span class="n">_EXCEPT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="165">    <span class="sa">r</span><span class="s2">"\b(?:except|apart from|aside from|other than|besides|beyond|but (?:the|your|this|that)|"</span>
+</span><span data-line="166">    <span class="sa">r</span><span class="s2">"(?:until|unless) you)\b"</span><span class="p">,</span>
+</span><span data-line="167">    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+</span><span data-line="168"><span class="p">)</span>
+</span><span data-line="169">
+</span><span data-line="170"><span class="c1">#: Words about an answer already given, which read like an ask ("your yes is in").</span>
+</span><span data-line="171"><span class="n">_ALREADY</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="172">    <span class="p">(</span>
+</span><span data-line="173">        <span class="sa">r</span><span class="s2">"\byour (?:yes|answers?|choice|approval)\b[^.,;\n]{0,60}"</span>
+</span><span data-line="174">        <span class="sa">r</span><span class="s2">"\b(?:is|are|was|were|has|have been)\b"</span>
+</span><span data-line="175">        <span class="sa">r</span><span class="s2">"(?![^.\n]{0,20}\b(?:needed|missing|wanted|due|open|required|all I need)\b)[^.,;\n]{0,20}"</span>
+</span><span data-line="176">        <span class="sa">r</span><span class="s2">"\b(?:recorded|built|carried|saved|in|on|written|out|set)\b"</span>
+</span><span data-line="177">    <span class="p">),</span>
+</span><span data-line="178">    <span class="sa">r</span><span class="s2">"\bcarrying out[^.,;\n]{0,60}"</span><span class="p">,</span>
+</span><span data-line="179">    <span class="sa">r</span><span class="s2">"\bas you\b"</span><span class="p">,</span>
+</span><span data-line="180">    <span class="sa">r</span><span class="s2">"\byou (?:approved|said|answered|chose|asked|decided)\b"</span><span class="p">,</span>
+</span><span data-line="181"><span class="p">)</span>
+</span><span data-line="182">
+</span><span data-line="183"><span class="n">_COUNT</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"(?:one|two|three|four|five|a|short)"</span>
+</span><span data-line="184">
+</span><span data-line="185"><span class="n">RULES</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Rule</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="186">    <span class="n">Rule</span><span class="p">(</span>
+</span><span data-line="187">        <span class="n">NEED</span><span class="p">,</span>
+</span><span data-line="188">        <span class="mi">4</span><span class="p">,</span>
+</span><span data-line="189">        <span class="n">when</span><span class="o">=</span><span class="p">(</span>
+</span><span data-line="190">            <span class="p">(</span>
+</span><span data-line="191">                <span class="sa">rf</span><span class="s2">"\b</span><span class="si">{</span><span class="n">_COUNT</span><span class="si">}</span><span class="s2"> (?:\w+[ -])</span><span class="se">{{</span><span class="s2">0,2</span><span class="se">}}</span><span class="s2">"</span>
+</span><span data-line="192">                <span class="sa">r</span><span class="s2">"(?:repl(?:y|ies)|yes|answers?|word|commands?|sitting|sign-in)\b[^.\n]{0,40}"</span>
+</span><span data-line="193">                <span class="sa">r</span><span class="s2">"\b(?:from you|here|starts?|gets?|settles?|covers?|sends?|for you|is open|are open)"</span>
+</span><span data-line="194">            <span class="p">),</span>
+</span><span data-line="195">            <span class="sa">r</span><span class="s2">"\bfrom you\b"</span><span class="p">,</span>
+</span><span data-line="196">            <span class="sa">r</span><span class="s2">"\bquestions? (?:is |are |still )?(?:for|to) you\b"</span><span class="p">,</span>
+</span><span data-line="197">            <span class="sa">r</span><span class="s2">"\buntil your\b"</span><span class="p">,</span>
+</span><span data-line="198">            <span class="sa">r</span><span class="s2">"\byour (?:yes\b|answers?\b|ok\b|go-ahead|approval|phone test|sign-in|word\b)"</span><span class="p">,</span>
+</span><span data-line="199">            <span class="sa">r</span><span class="s2">"\bstill yours\b"</span><span class="p">,</span>
+</span><span data-line="200">            <span class="sa">r</span><span class="s2">"\bphone test\b"</span><span class="p">,</span>
+</span><span data-line="201">            <span class="sa">r</span><span class="s2">"\bopen decision"</span><span class="p">,</span>
+</span><span data-line="202">            <span class="sa">r</span><span class="s2">"\byou can (?:decide|settle)\b"</span><span class="p">,</span>
+</span><span data-line="203">            <span class="sa">r</span><span class="s2">"\bon your list\b"</span><span class="p">,</span>
+</span><span data-line="204">            <span class="sa">r</span><span class="s2">"\bthe same (?:yes|\w+ test|two \w+ steps|question)\b"</span><span class="p">,</span>
+</span><span data-line="205">            <span class="sa">r</span><span class="s2">"\b(?:first thing|thing to do first|next step for you)\b"</span><span class="p">,</span>
+</span><span data-line="206">            <span class="sa">r</span><span class="s2">"\bif you agree\b"</span><span class="p">,</span>
+</span><span data-line="207">            <span class="sa">r</span><span class="s2">"\bopen for you\b"</span><span class="p">,</span>
+</span><span data-line="208">            <span class="sa">r</span><span class="s2">"\bfor you\b[^.\n]{0,12}`"</span><span class="p">,</span>
+</span><span data-line="209">            <span class="sa">r</span><span class="s2">"\bstill (?:open|waiting)\b[^.\n]{0,40}\byou\b"</span><span class="p">,</span>
+</span><span data-line="210">            <span class="p">(</span>
+</span><span data-line="211">                <span class="sa">r</span><span class="s2">"\bstill the (?:main|only|new|first)?[^.\n]{0,20}\b(?:thing|question)"</span>
+</span><span data-line="212">                <span class="sa">r</span><span class="s2">"[^.\n]{0,20}\b(?:waiting|open|for you)"</span>
+</span><span data-line="213">            <span class="p">),</span>
+</span><span data-line="214">            <span class="p">(</span>
+</span><span data-line="215">                <span class="sa">r</span><span class="s2">"\b(?:reply|answer|type|say|tell (?:me|that session|it|them))\b"</span>
+</span><span data-line="216">                <span class="sa">r</span><span class="s2">"[^.\n]{0,60}`[^`\n]+`"</span>
+</span><span data-line="217">            <span class="p">),</span>
+</span><span data-line="218">            <span class="sa">r</span><span class="s2">"`[^`\n]+`[^.\n]{0,60}\b(?:settles|starts|sends|when(?:ever)? you)"</span><span class="p">,</span>
+</span><span data-line="219">            <span class="sa">r</span><span class="s2">"\bwait(?:s|ing)?(?: still)? (?:for|on) (?:you\b|your\b|the owner)"</span><span class="p">,</span>
+</span><span data-line="220">            <span class="sa">r</span><span class="s2">"\bneeds? you\b"</span><span class="p">,</span>
+</span><span data-line="221">            <span class="sa">r</span><span class="s2">"\bneeds? your\b"</span><span class="p">,</span>
+</span><span data-line="222">            <span class="sa">r</span><span class="s2">"\bstill need from you\b"</span><span class="p">,</span>
+</span><span data-line="223">            <span class="p">(</span>
+</span><span data-line="224">                <span class="sa">r</span><span class="s2">"\byour (?:one |two |three |\w+ )?"</span>
+</span><span data-line="225">                <span class="sa">r</span><span class="s2">"(?:step|steps|part|call|choice|move|turn|decision to make)\b"</span>
+</span><span data-line="226">            <span class="p">),</span>
+</span><span data-line="227">            <span class="sa">r</span><span class="s2">"\byours to (?:decide|make)\b"</span><span class="p">,</span>
+</span><span data-line="228">            <span class="sa">r</span><span class="s2">"\b(?:are|is) yours\b"</span><span class="p">,</span>
+</span><span data-line="229">            <span class="sa">r</span><span class="s2">"\bstays with you\b"</span><span class="p">,</span>
+</span><span data-line="230">            <span class="sa">r</span><span class="s2">"\bheld for you\b"</span><span class="p">,</span>
+</span><span data-line="231">            <span class="sa">r</span><span class="s2">"\bplease (?:check|open|run|listen|try|tell|answer|don't)\b"</span><span class="p">,</span>
+</span><span data-line="232">            <span class="sa">r</span><span class="s2">"\bready to (?:listen|try|read)\b"</span><span class="p">,</span>
+</span><span data-line="233">            <span class="sa">r</span><span class="s2">"\bfor you to (?:decide|answer|run|try|read|listen|do)\b"</span><span class="p">,</span>
+</span><span data-line="234">            <span class="sa">r</span><span class="s2">"\bone command (?:switches|here|publishes|for you)\b"</span><span class="p">,</span>
+</span><span data-line="235">            <span class="sa">r</span><span class="s2">"\bonly you can\b"</span><span class="p">,</span>
+</span><span data-line="236">            <span class="sa">r</span><span class="s2">"\bwhen you have (?:time|a minute)\b"</span><span class="p">,</span>
+</span><span data-line="237">            <span class="sa">r</span><span class="s2">"\bmay (?:I|we)\b[^?\n]{0,120}\?"</span><span class="p">,</span>
+</span><span data-line="238">            <span class="sa">r</span><span class="s2">"\b(?:shall|should|do you want|would you like|can you|could you)\b[^?\n]{3,160}\?"</span><span class="p">,</span>
+</span><span data-line="239">            <span class="sa">r</span><span class="s2">"\bbefore you start\b"</span><span class="p">,</span>
+</span><span data-line="240">            <span class="sa">r</span><span class="s2">"\bstill (?:open )?(?:for|with) you\b"</span><span class="p">,</span>
+</span><span data-line="241">            <span class="sa">r</span><span class="s2">"\bneeds a yes\b"</span><span class="p">,</span>
+</span><span data-line="242">            <span class="sa">r</span><span class="s2">"\bonce you(?:'ve| have)? sa(?:y|id)\b"</span><span class="p">,</span>
+</span><span data-line="243">            <span class="sa">r</span><span class="s2">"\b(?:let me know|tell me)\b"</span><span class="p">,</span>
+</span><span data-line="244">            <span class="sa">r</span><span class="s2">"\b(?:do you (?:want|prefer)|would you (?:like|prefer))\b"</span><span class="p">,</span>
+</span><span data-line="245">            <span class="sa">r</span><span class="s2">"\bI need (?:an? |the )?[^.\n]{0,60}\bbefore I\b"</span><span class="p">,</span>
+</span><span data-line="246">            <span class="sa">r</span><span class="s2">"\b(?:pick|choose) (?:one|a|the|between)\b"</span><span class="p">,</span>
+</span><span data-line="247">            <span class="sa">r</span><span class="s2">"\b(?:waits?|waiting) for (?:an? )?(?:approval|go-ahead|yes|answer|decision)\b"</span><span class="p">,</span>
+</span><span data-line="248">            <span class="c1"># a question; it is found by its mark, so a long line without one is cheap</span>
+</span><span data-line="249">            <span class="sa">r</span><span class="s2">"(?&lt;=[^\s?])\?[</span><span class="se">\"</span><span class="s2">)*_”]{0,4}$"</span><span class="p">,</span>
+</span><span data-line="250">        <span class="p">),</span>
+</span><span data-line="251">        <span class="n">unless</span><span class="o">=</span><span class="n">_NOTHING</span><span class="p">,</span>
+</span><span data-line="252">    <span class="p">),</span>
+</span><span data-line="253"><span class="p">)</span>
+</span><span data-line="254">
+</span><span data-line="255"><span class="c1">#: The version of the whole reading: what a cache of readings is stamped with.</span>
+</span><span data-line="256"><span class="n">READER_VERSION</span> <span class="o">=</span> <span class="s2">"1:"</span> <span class="o">+</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">r</span><span class="o">.</span><span class="n">kind</span><span class="si">}{</span><span class="n">r</span><span class="o">.</span><span class="n">version</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">RULES</span><span class="p">)</span>
+</span><span data-line="257">
+</span><span data-line="258">
+</span><span data-line="259"><span class="c1">#: Words that ask, or that any ask may hold: they tell no two asks apart.</span>
+</span><span data-line="260"><span class="n">_COMMON</span> <span class="o">=</span> <span class="s2">"""</span>
+</span><span data-line="261"><span class="s2">needed wanted waited still a about above after again agree all also am an and answer any anything approval approve</span>
+</span><span data-line="262"><span class="s2">are as ask asks at be been before being both but by call can choice come command could</span>
+</span><span data-line="263"><span class="s2">decision do does done each else first for from get give go going has have here how i if</span>
+</span><span data-line="264"><span class="s2">in into is it its just know last let like ll me minute minutes more my need needs new</span>
+</span><span data-line="265"><span class="s2">next no not nothing now of ok okay on once one only open or other out owner per please</span>
+</span><span data-line="266"><span class="s2">prefer question questions re ready reply run s say see settle should so some start step</span>
+</span><span data-line="267"><span class="s2">steps still sure t take tell than that the them then there these they thing things think</span>
+</span><span data-line="268"><span class="s2">this three time to too try two type until up use ve wait waiting waits want was way we</span>
+</span><span data-line="269"><span class="s2">were what when whenever where whether which whichever while who will with without word</span>
+</span><span data-line="270"><span class="s2">would yes yet you your yours</span>
+</span><span data-line="271"><span class="s2">"""</span>
+</span><span data-line="272"><span class="n">_COMMON_WORDS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">_COMMON</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+</span><span data-line="273">
+</span><span data-line="274">
+</span><span data-line="275"><span class="k">def</span><span class="w"> </span><span class="nf">_any</span><span class="p">(</span><span class="n">patterns</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">re</span><span class="o">.</span><span class="n">Pattern</span><span class="p">:</span>
+</span><span data-line="276">    <span class="k">return</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="s2">"|"</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"(?:</span><span class="si">{</span><span class="n">p</span><span class="si">}</span><span class="s2">)"</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">patterns</span><span class="p">),</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+</span><span data-line="277">
+</span><span data-line="278">
+</span><span data-line="279"><span class="n">_COMPILED</span> <span class="o">=</span> <span class="p">{</span><span class="n">r</span><span class="o">.</span><span class="n">kind</span><span class="p">:</span> <span class="p">(</span><span class="n">_any</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">when</span><span class="p">),</span> <span class="n">_any</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">unless</span><span class="p">)</span> <span class="k">if</span> <span class="n">r</span><span class="o">.</span><span class="n">unless</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">RULES</span><span class="p">}</span>
+</span><span data-line="280"><span class="n">_SAYS_ALREADY</span> <span class="o">=</span> <span class="n">_any</span><span class="p">(</span><span class="n">_ALREADY</span><span class="p">)</span>
+</span><span data-line="281">
+</span><span data-line="282"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="283"><span class="c1"># The parts</span>
+</span><span data-line="284">
+</span><span data-line="285"><span class="n">_FENCE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[ \t]*```.*?(?:^[ \t]*```|\Z)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">)</span>
+</span><span data-line="286"><span class="n">_SESSION_URL</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[^)\s]*claude\.ai/code/[^)\s]*"</span>
+</span><span data-line="287"><span class="c1">#: "**09:15** **[parser](https://claude.ai/code/...)** (main): ...": a lookout's telling.</span>
+</span><span data-line="288"><span class="n">_TELLING</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="289">    <span class="sa">r</span><span class="s2">"^\W{0,3}(?:\d{1,2} \w{3,9}[ ,]+)?[0-2]?\d:[0-5]\d(?: ?UTC)?\*{0,2}[ :,]*\*{0,2}"</span>
+</span><span data-line="290">    <span class="sa">rf</span><span class="s2">"\[(?P&lt;about&gt;[^\]\n]</span><span class="se">{{</span><span class="s2">2,60</span><span class="se">}}</span><span class="s2">)\]\((?P&lt;url&gt;</span><span class="si">{</span><span class="n">_SESSION_URL</span><span class="si">}</span><span class="s2">)\)"</span><span class="p">,</span>
+</span><span data-line="291">    <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">,</span>
+</span><span data-line="292"><span class="p">)</span>
+</span><span data-line="293"><span class="c1">#: "**09:15** ...": a telling that names no session, or names it without a link.</span>
+</span><span data-line="294"><span class="n">_TIMED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="295">    <span class="sa">r</span><span class="s2">"^\W{0,3}\*\*[0-2]?\d:[0-5]\d\*\*\s+(?:\*\*(?P&lt;about&gt;[a-z0-9][\w.-]{2,40})\*\*)?"</span><span class="p">,</span>
+</span><span data-line="296">    <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">,</span>
+</span><span data-line="297"><span class="p">)</span>
+</span><span data-line="298"><span class="n">_WRITEBACK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^&gt;?[ \t]*\*\*Write-?back:?\*\*:?"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+</span><span data-line="299"><span class="n">_RECAP</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^&gt;?[ \t]*\*\*Recap:?\*\*:?"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span> <span class="o">|</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+</span><span data-line="300"><span class="n">_MARKERS</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="301">    <span class="p">(</span><span class="n">_TELLING</span><span class="p">,</span> <span class="n">TELLING</span><span class="p">),</span>
+</span><span data-line="302">    <span class="p">(</span><span class="n">_TIMED</span><span class="p">,</span> <span class="n">TELLING</span><span class="p">),</span>
+</span><span data-line="303">    <span class="p">(</span><span class="n">_WRITEBACK</span><span class="p">,</span> <span class="n">WRITEBACK</span><span class="p">),</span>
+</span><span data-line="304">    <span class="p">(</span><span class="n">_RECAP</span><span class="p">,</span> <span class="n">RECAP</span><span class="p">),</span>
+</span><span data-line="305"><span class="p">)</span>
+</span><span data-line="306"><span class="n">_QUOTED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^&gt;[ \t]?"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">MULTILINE</span><span class="p">)</span>
+</span><span data-line="307">
+</span><span data-line="308">
+</span><span data-line="309"><span class="k">def</span><span class="w"> </span><span class="nf">_less_rule</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="310"><span class="w">    </span><span class="sd">"""A text without the rule that ends it."""</span>
+</span><span data-line="311">    <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="312">    <span class="n">head</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">last</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="313">    <span class="k">return</span> <span class="n">head</span><span class="o">.</span><span class="n">rstrip</span><span class="p">()</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">last</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span> <span class="o">&gt;=</span> <span class="mi">3</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">last</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">" -"</span><span class="p">)</span> <span class="k">else</span> <span class="n">text</span>
+</span><span data-line="314">
+</span><span data-line="315">
+<div class="viewcode-block" id="parts">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.tellings.html#crowsnest.tellings.parts">[docs]</a>
+</span><span data-line="316"><span class="k">def</span><span class="w"> </span><span class="nf">parts</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Part</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+</span><span data-line="317"><span class="w">    </span><span class="sd">"""The parts of a message, in order; what is before the first marker is the body.</span>
+</span><span data-line="318">
+</span><span data-line="319"><span class="sd">    A marker inside a code block is text. A footer loses its quote marks and its rule.</span>
+</span><span data-line="320">
+</span><span data-line="321"><span class="sd">    &gt;&gt;&gt; [(p.part, p.about) for p in parts(</span>
+</span><span data-line="322"><span class="sd">    ...     "**09:15** **[parser](https://claude.ai/code/session_1)**: merged.\\n\\n"</span>
+</span><span data-line="323"><span class="sd">    ...     "**09:16** The build is green.")]</span>
+</span><span data-line="324"><span class="sd">    [('telling', 'parser'), ('telling', '')]</span>
+</span><span data-line="325"><span class="sd">    &gt;&gt;&gt; parts("  ")</span>
+</span><span data-line="326"><span class="sd">    ()</span>
+</span><span data-line="327"><span class="sd">    """</span>
+</span><span data-line="328">    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="329">    <span class="n">code</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">span</span><span class="p">()</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_FENCE</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
+</span><span data-line="330">    <span class="n">cuts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span data-line="331">    <span class="k">for</span> <span class="n">pattern</span><span class="p">,</span> <span class="n">part</span> <span class="ow">in</span> <span class="n">_MARKERS</span><span class="p">:</span>
+</span><span data-line="332">        <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">pattern</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+</span><span data-line="333">            <span class="n">start</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">rfind</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="k">else</span> <span class="mi">0</span>
+</span><span data-line="334">            <span class="n">k</span> <span class="o">=</span> <span class="n">bisect_right</span><span class="p">(</span><span class="n">code</span><span class="p">,</span> <span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">(),</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span> <span class="o">-</span> <span class="mi">1</span>
+</span><span data-line="335">            <span class="k">if</span> <span class="n">start</span> <span class="ow">in</span> <span class="n">cuts</span> <span class="ow">or</span> <span class="p">(</span><span class="n">k</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="o">&lt;</span> <span class="n">code</span><span class="p">[</span><span class="n">k</span><span class="p">][</span><span class="mi">1</span><span class="p">]):</span>
+</span><span data-line="336">                <span class="k">continue</span>
+</span><span data-line="337">            <span class="n">named</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">groupdict</span><span class="p">()</span>
+</span><span data-line="338">            <span class="n">cuts</span><span class="p">[</span><span class="n">start</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="339">                <span class="n">part</span><span class="p">,</span>
+</span><span data-line="340">                <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">(),</span>
+</span><span data-line="341">                <span class="n">named</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"about"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="342">                <span class="n">named</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="343">            <span class="p">)</span>
+</span><span data-line="344">    <span class="n">starts</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">cuts</span><span class="p">)</span>
+</span><span data-line="345">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="346">    <span class="k">if</span> <span class="ow">not</span> <span class="n">starts</span> <span class="ow">or</span> <span class="n">text</span><span class="p">[:</span> <span class="n">starts</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="347">        <span class="n">head</span> <span class="o">=</span> <span class="n">text</span><span class="p">[:</span> <span class="n">starts</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="k">if</span> <span class="n">starts</span> <span class="k">else</span> <span class="n">text</span>
+</span><span data-line="348">        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Part</span><span class="p">(</span><span class="n">BODY</span><span class="p">,</span> <span class="n">_less_rule</span><span class="p">(</span><span class="n">head</span><span class="p">)))</span>
+</span><span data-line="349">    <span class="k">for</span> <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">starts</span><span class="p">,</span> <span class="p">[</span><span class="o">*</span><span class="n">starts</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)]):</span>
+</span><span data-line="350">        <span class="n">part</span><span class="p">,</span> <span class="n">after</span><span class="p">,</span> <span class="n">about</span><span class="p">,</span> <span class="n">url</span> <span class="o">=</span> <span class="n">cuts</span><span class="p">[</span><span class="n">start</span><span class="p">]</span>
+</span><span data-line="351">        <span class="n">footer</span> <span class="o">=</span> <span class="n">part</span> <span class="ow">in</span> <span class="p">(</span><span class="n">WRITEBACK</span><span class="p">,</span> <span class="n">RECAP</span><span class="p">)</span>
+</span><span data-line="352">        <span class="n">said</span> <span class="o">=</span> <span class="n">text</span><span class="p">[</span><span class="n">after</span> <span class="k">if</span> <span class="n">footer</span> <span class="k">else</span> <span class="n">start</span> <span class="p">:</span> <span class="n">end</span><span class="p">]</span>
+</span><span data-line="353">        <span class="n">said</span> <span class="o">=</span> <span class="n">_QUOTED</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">said</span><span class="p">)</span> <span class="k">if</span> <span class="n">footer</span> <span class="k">else</span> <span class="n">said</span>
+</span><span data-line="354">        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Part</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">_less_rule</span><span class="p">(</span><span class="n">said</span><span class="p">),</span> <span class="n">about</span><span class="p">,</span> <span class="n">url</span><span class="p">))</span>
+</span><span data-line="355">    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">text</span><span class="p">)</span></div>
+
+</span><span data-line="356">
+</span><span data-line="357">
+</span><span data-line="358"><span class="c1"># --------------------------------------------------------------------------------------</span>
+</span><span data-line="359"><span class="c1"># The reading</span>
+</span><span data-line="360">
+</span><span data-line="361"><span class="c1">#: The address of a link: one level of brackets in it, as in ``.../Menu_(food)``.</span>
+</span><span data-line="362"><span class="n">_LINKED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\]\((?:[^()\n]|\([^()\n]*\))*\)"</span><span class="p">)</span>
+</span><span data-line="363"><span class="n">_BOUNDARY</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?&lt;=[.!?;])[)</span><span class="se">\"</span><span class="s2">*_”]{0,3}\s+"</span><span class="p">)</span>
+</span><span data-line="364"><span class="n">_COMMAND_BLOCK</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="365">    <span class="sa">r</span><span class="s2">"\s*```(?:bash|sh|shell|console|text)?[ \t]*\n(.*?)(?:```|\Z)"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span>
+</span><span data-line="366"><span class="p">)</span>
+</span><span data-line="367"><span class="n">_ASKS_TO_SAY</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="368">    <span class="sa">r</span><span class="s2">"\b(?:repl(?:y|ies|ying)|answer|typ(?:e|ing)|say|yes to|wait(?:s|ing)? for|"</span>
+</span><span data-line="369">    <span class="sa">r</span><span class="s2">"until your|the reply)\b"</span><span class="p">,</span>
+</span><span data-line="370">    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+</span><span data-line="371"><span class="p">)</span>
+</span><span data-line="372"><span class="c1">#: What follows a reply that is offered for what it does.</span>
+</span><span data-line="373"><span class="n">_DOES</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="374">    <span class="sa">r</span><span class="s2">"\W{0,4}(?:\w+ )?(?:settles?|starts?|sends?|covers?)\b"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span>
+</span><span data-line="375"><span class="p">)</span>
+</span><span data-line="376"><span class="c1">#: How far before a reply the word may stand that asks to say it.</span>
+</span><span data-line="377"><span class="n">_REACH</span> <span class="o">=</span> <span class="mi">80</span>
+</span><span data-line="378"><span class="n">_CODE_SPAN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"`([^`\n]</span><span class="se">{{</span><span class="s2">2,</span><span class="si">{</span><span class="n">MAX_REPLY</span><span class="si">}</span><span class="se">}}</span><span class="s2">)`"</span><span class="p">)</span>
+</span><span data-line="379"><span class="n">_ALONE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"\W</span><span class="se">{{</span><span class="s2">0,8</span><span class="se">}}</span><span class="s2">`[^`\n]</span><span class="se">{{</span><span class="s2">2,</span><span class="si">{</span><span class="n">MAX_REPLY</span><span class="si">}</span><span class="se">}}</span><span class="s2">`\W</span><span class="se">{{</span><span class="s2">0,8</span><span class="se">}}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="380"><span class="c1">#: A code span that is a name, a path or a flag, not words to say.</span>
+</span><span data-line="381"><span class="n">_IS_CODE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[/_=&lt;&gt;</span><span class="si">{}</span><span class="s2">$]|\.(?:py|js|ts|md|txt|json|toml)\b|^\W|\(\)"</span><span class="p">)</span>
+</span><span data-line="382"><span class="n">_RUNS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^cd \S"</span><span class="p">)</span>
+</span><span data-line="383"><span class="n">_ITEM</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s{0,12}(?:[-*+]|\d{1,3}[.)])\s+(?:\[[ x]\]\s+)?"</span><span class="p">)</span>
+</span><span data-line="384"><span class="n">_ROW</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\s{0,12}\|"</span><span class="p">)</span>
+</span><span data-line="385"><span class="n">_ROW_RULE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[\s|:-]+$"</span><span class="p">)</span>
+</span><span data-line="386"><span class="c1">#: What stands between two replies that are alternatives: "or", and commas before it.</span>
+</span><span data-line="387"><span class="n">_OR</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\W*(?:or|/)(?: just| simply| else)?\W*"</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">)</span>
+</span><span data-line="388"><span class="n">_COMMA</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\W*,\W*"</span><span class="p">)</span>
+</span><span data-line="389"><span class="c1">#: What stands between two replies of one list.</span>
+</span><span data-line="390"><span class="n">_LISTED</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^.;\n]{0,24}"</span><span class="p">)</span>
+</span><span data-line="391"><span class="c1">#: A line that offers alternatives, and one that wants them all whatever else it says.</span>
+</span><span data-line="392"><span class="n">_ONE_OF</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="393">    <span class="sa">r</span><span class="s2">"\b(?:either|one of|pick|choose|which (?:one|(?:do|would|should|shall) (?:you|I|we)|"</span>
+</span><span data-line="394">    <span class="sa">r</span><span class="s2">"(?!(?:i|we|you|he|she|it|they|is|are|was|were|has|have|had|can|can't|could|will|would|"</span>
+</span><span data-line="395">    <span class="sa">r</span><span class="s2">"should|must|may|might|do|does|did|of|waits?|needs?|starts?|sends?|the|a|an)\b)\w+))\b"</span><span class="p">,</span>
+</span><span data-line="396">    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+</span><span data-line="397"><span class="p">)</span>
+</span><span data-line="398"><span class="n">_ALL_OF</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="399">    <span class="sa">r</span><span class="s2">"\b(?:both|all|each|every|these|those|things?|two|three|four|five|six|\d+)\b"</span><span class="p">,</span>
+</span><span data-line="400">    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+</span><span data-line="401"><span class="p">)</span>
+</span><span data-line="402"><span class="c1">#: A line that only counts what follows it, or leads into it.</span>
+</span><span data-line="403"><span class="n">_LEADS_IN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+</span><span data-line="404">    <span class="sa">r</span><span class="s2">":\W*$|\b(?:things?|one|two|three|four|five|six|\d+|these|following)\b"</span><span class="p">,</span>
+</span><span data-line="405">    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+</span><span data-line="406"><span class="p">)</span>
+</span><span data-line="407"><span class="c1">#: The most alternatives of one choice.</span>
+</span><span data-line="408"><span class="n">_MOST_OPTIONS</span> <span class="o">=</span> <span class="mi">12</span>
+</span><span data-line="409">
+</span><span data-line="410">
+</span><span data-line="411"><span class="k">def</span><span class="w"> </span><span class="nf">_is_a_choice</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="412">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_ONE_OF</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">line</span><span class="p">))</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_ALL_OF</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="413">
+</span><span data-line="414">
+</span><span data-line="415"><span class="k">def</span><span class="w"> </span><span class="nf">_split</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="416"><span class="w">    </span><span class="sd">"""The sentences of a line; a stop inside a code span or a link ends none."""</span>
+</span><span data-line="417">    <span class="n">held</span> <span class="o">=</span> <span class="n">_CODE_SPAN</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="s2">"x"</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">()),</span> <span class="n">line</span><span class="p">)</span>
+</span><span data-line="418">    <span class="n">held</span> <span class="o">=</span> <span class="n">_LINKED</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="k">lambda</span> <span class="n">m</span><span class="p">:</span> <span class="s2">"x"</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">()),</span> <span class="n">held</span><span class="p">)</span>
+</span><span data-line="419">    <span class="n">found</span><span class="p">,</span> <span class="n">start</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
+</span><span data-line="420">    <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_BOUNDARY</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">held</span><span class="p">):</span>
+</span><span data-line="421">        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">line</span><span class="p">[</span><span class="n">start</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()])</span>
+</span><span data-line="422">        <span class="n">start</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+</span><span data-line="423">    <span class="k">return</span> <span class="p">[</span><span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">(</span><span class="o">*</span><span class="n">found</span><span class="p">,</span> <span class="n">line</span><span class="p">[</span><span class="n">start</span><span class="p">:])</span> <span class="k">if</span> <span class="n">s</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span>
+</span><span data-line="424">
+</span><span data-line="425">
+</span><span data-line="426"><span class="k">def</span><span class="w"> </span><span class="nf">_sentences</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="427"><span class="w">    </span><span class="sd">"""The sentences of a text, links cut to their words."""</span>
+</span><span data-line="428">    <span class="k">return</span> <span class="p">[</span><span class="n">_LINKED</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"]"</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_split</span><span class="p">(</span><span class="n">line</span><span class="p">)]</span>
+</span><span data-line="429">
+</span><span data-line="430">
+</span><span data-line="431"><span class="k">def</span><span class="w"> </span><span class="nf">_asks</span><span class="p">(</span><span class="n">sentence</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="432"><span class="w">    </span><span class="sd">"""Whether a sentence asks, by the rule for :data:`NEED`."""</span>
+</span><span data-line="433">    <span class="n">sentence</span> <span class="o">=</span> <span class="n">_LINKED</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"]"</span><span class="p">,</span> <span class="n">sentence</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\u2019</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"'"</span><span class="p">)</span>
+</span><span data-line="434">    <span class="n">when</span><span class="p">,</span> <span class="n">unless</span> <span class="o">=</span> <span class="n">_COMPILED</span><span class="p">[</span><span class="n">NEED</span><span class="p">]</span>
+</span><span data-line="435">    <span class="n">rest</span> <span class="o">=</span> <span class="n">unless</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="n">sentence</span><span class="p">)</span>
+</span><span data-line="436">    <span class="k">if</span> <span class="n">rest</span> <span class="o">!=</span> <span class="n">sentence</span> <span class="ow">and</span> <span class="n">_EXCEPT</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">rest</span><span class="p">):</span>
+</span><span data-line="437">        <span class="k">return</span> <span class="kc">True</span>
+</span><span data-line="438">    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">when</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">_SAYS_ALREADY</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="n">rest</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()))</span>
+</span><span data-line="439">
+</span><span data-line="440">
+</span><span data-line="441"><span class="k">def</span><span class="w"> </span><span class="nf">_is_clear</span><span class="p">(</span><span class="n">sentences</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="442"><span class="w">    </span><span class="sd">"""Whether a message says plainly that nothing is needed, and nothing else in it may."""</span>
+</span><span data-line="443">    <span class="n">plain</span> <span class="o">=</span> <span class="p">[</span><span class="nb">bool</span><span class="p">(</span><span class="n">_PLAINLY_NOTHING</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">s</span><span class="p">))</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sentences</span><span class="p">]</span>
+</span><span data-line="444">    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="n">plain</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span>
+</span><span data-line="445">        <span class="n">_UNFINISHED</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">says</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">sentences</span><span class="p">,</span> <span class="n">plain</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">says</span>
+</span><span data-line="446">    <span class="p">)</span>
+</span><span data-line="447">
+</span><span data-line="448">
+<div class="viewcode-block" id="ask_sentences">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.tellings.html#crowsnest.tellings.ask_sentences">[docs]</a>
+</span><span data-line="449"><span class="k">def</span><span class="w"> </span><span class="nf">ask_sentences</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+</span><span data-line="450"><span class="w">    </span><span class="sd">"""The sentences that ask something of the person, links cut to their words.</span>
+</span><span data-line="451">
+</span><span data-line="452"><span class="sd">    &gt;&gt;&gt; ask_sentences("Merged. The release needs your yes. Nothing else needs you.")</span>
+</span><span data-line="453"><span class="sd">    ('The release needs your yes.',)</span>
+</span><span data-line="454"><span class="sd">    &gt;&gt;&gt; ask_sentences("Your yes is recorded.")</span>
+</span><span data-line="455"><span class="sd">    ()</span>
+</span><span data-line="456"><span class="sd">    """</span>
+</span><span data-line="457">    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_sentences</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">_asks</span><span class="p">(</span><span class="n">s</span><span class="p">))</span></div>
+
+</span><span data-line="458">
+</span><span data-line="459">
+</span><span data-line="460"><span class="k">def</span><span class="w"> </span><span class="nf">_pasted</span><span class="p">(</span><span class="n">sentence</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">asks</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">bool</span><span class="p">]:</span>
+</span><span data-line="461"><span class="w">    </span><span class="sd">"""``(replies, commands, alternatives)`` in the code spans of a sentence. A reply is one</span>
+</span><span data-line="462"><span class="sd">    the sentence asks to say: the word that asks stands before it. ``asks`` says that what</span>
+</span><span data-line="463"><span class="sd">    is around the sentence asks."""</span>
+</span><span data-line="464">    <span class="n">replies</span><span class="p">,</span> <span class="n">commands</span><span class="p">,</span> <span class="n">between</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="p">[]</span>
+</span><span data-line="465">    <span class="n">end</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="466">    <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_CODE_SPAN</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">sentence</span><span class="p">):</span>
+</span><span data-line="467">        <span class="n">said</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
+</span><span data-line="468">        <span class="k">if</span> <span class="n">_RUNS</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">said</span><span class="p">):</span>
+</span><span data-line="469">            <span class="n">commands</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">said</span><span class="p">)</span>
+</span><span data-line="470">            <span class="k">continue</span>
+</span><span data-line="471">        <span class="n">before</span> <span class="o">=</span> <span class="n">_CODE_SPAN</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span>
+</span><span data-line="472">            <span class="s2">"</span><span class="se">\u2026</span><span class="s2">"</span><span class="p">,</span> <span class="n">sentence</span><span class="p">[</span><span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()</span> <span class="o">-</span> <span class="n">_REACH</span><span class="p">)</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()]</span>
+</span><span data-line="473">        <span class="p">)</span>
+</span><span data-line="474">        <span class="n">listed</span> <span class="o">=</span> <span class="n">end</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_LISTED</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">sentence</span><span class="p">[</span><span class="n">end</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()])</span>
+</span><span data-line="475">        <span class="n">offered</span> <span class="o">=</span> <span class="n">_ASKS_TO_SAY</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">before</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_DOES</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">sentence</span><span class="p">[</span><span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:][:</span><span class="mi">40</span><span class="p">])</span>
+</span><span data-line="476">        <span class="k">if</span> <span class="p">(</span><span class="n">asks</span> <span class="ow">or</span> <span class="n">listed</span> <span class="ow">or</span> <span class="n">offered</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_words</span><span class="p">(</span><span class="n">said</span><span class="p">):</span>
+</span><span data-line="477">            <span class="k">if</span> <span class="n">end</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="478">                <span class="n">between</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">sentence</span><span class="p">[</span><span class="n">end</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()])</span>
+</span><span data-line="479">            <span class="n">replies</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">said</span><span class="p">)</span>
+</span><span data-line="480">            <span class="n">end</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+</span><span data-line="481">    <span class="n">either</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">between</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_OR</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">between</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]))</span>
+</span><span data-line="482">    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="483">        <span class="n">replies</span><span class="p">,</span>
+</span><span data-line="484">        <span class="n">commands</span><span class="p">,</span>
+</span><span data-line="485">        <span class="n">either</span> <span class="ow">and</span> <span class="nb">all</span><span class="p">(</span><span class="n">_OR</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_COMMA</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">b</span><span class="p">)</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">between</span><span class="p">),</span>
+</span><span data-line="486">    <span class="p">)</span>
+</span><span data-line="487">
+</span><span data-line="488">
+</span><span data-line="489"><span class="k">def</span><span class="w"> </span><span class="nf">_one_each</span><span class="p">(</span>
+</span><span data-line="490">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">replies</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">commands</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="o">*</span><span class="p">,</span> <span class="n">either</span><span class="p">:</span> <span class="nb">bool</span>
+</span><span data-line="491"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Asked</span><span class="p">]:</span>
+</span><span data-line="492"><span class="w">    </span><span class="sd">"""A sentence as what it asks: once when its replies are alternatives, else once per</span>
+</span><span data-line="493"><span class="sd">    reply and per command, since pasting one of them leaves the others open."""</span>
+</span><span data-line="494">    <span class="n">replies</span><span class="p">,</span> <span class="n">commands</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">replies</span><span class="p">)),</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">commands</span><span class="p">))</span>
+</span><span data-line="495">    <span class="k">if</span> <span class="n">either</span> <span class="ow">or</span> <span class="nb">len</span><span class="p">(</span><span class="n">replies</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">commands</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+</span><span data-line="496">        <span class="k">return</span> <span class="p">[</span><span class="n">Asked</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">replies</span><span class="p">,</span> <span class="n">commands</span><span class="p">)]</span>
+</span><span data-line="497">    <span class="k">return</span> <span class="p">[</span>
+</span><span data-line="498">        <span class="o">*</span><span class="p">(</span><span class="n">Asked</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">replies</span><span class="o">=</span><span class="p">(</span><span class="n">r</span><span class="p">,))</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">replies</span><span class="p">),</span>
+</span><span data-line="499">        <span class="o">*</span><span class="p">(</span><span class="n">Asked</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">commands</span><span class="o">=</span><span class="p">(</span><span class="n">c</span><span class="p">,))</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">commands</span><span class="p">),</span>
+</span><span data-line="500">    <span class="p">]</span>
+</span><span data-line="501">
+</span><span data-line="502">
+<div class="viewcode-block" id="content_words">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.tellings.html#crowsnest.tellings.content_words">[docs]</a>
+</span><span data-line="503"><span class="k">def</span><span class="w"> </span><span class="nf">content_words</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="504"><span class="w">    </span><span class="sd">"""The words that tell one ask from another, a plural read as its singular.</span>
+</span><span data-line="505">
+</span><span data-line="506"><span class="sd">    &gt;&gt;&gt; sorted(content_words("Your two phone tests are still yours: `yes to the menu`."))</span>
+</span><span data-line="507"><span class="sd">    ['menu', 'phone', 'test']</span>
+</span><span data-line="508"><span class="sd">    """</span>
+</span><span data-line="509">    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span>
+</span><span data-line="510">        <span class="n">w</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">w</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">3</span> <span class="ow">and</span> <span class="n">w</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"s"</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">w</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"ss"</span><span class="p">)</span> <span class="k">else</span> <span class="n">w</span>
+</span><span data-line="511">        <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">re</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^\W_]+"</span><span class="p">,</span> <span class="n">_LINKED</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"]"</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">casefold</span><span class="p">())</span>
+</span><span data-line="512">        <span class="k">if</span> <span class="n">w</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_COMMON_WORDS</span>
+</span><span data-line="513">    <span class="p">)</span></div>
+
+</span><span data-line="514">
+</span><span data-line="515">
+</span><span data-line="516"><span class="nd">@dataclass</span>
+</span><span data-line="517"><span class="k">class</span><span class="w"> </span><span class="nc">_Block</span><span class="p">:</span>
+</span><span data-line="518"><span class="w">    </span><span class="sd">"""A line of a text with what belongs to it: the items under it, and the code."""</span>
+</span><span data-line="519">
+</span><span data-line="520">    <span class="n">line</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="521">    <span class="c1">#: The head of the table under it.</span>
+</span><span data-line="522">    <span class="n">header</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="523">    <span class="c1">#: ``("item" | "code" | "command", text)``, in order.</span>
+</span><span data-line="524">    <span class="n">under</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+</span><span data-line="525">
+</span><span data-line="526">
+</span><span data-line="527"><span class="k">def</span><span class="w"> </span><span class="nf">_blocks</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">_Block</span><span class="p">]:</span>
+</span><span data-line="528"><span class="w">    </span><span class="sd">"""The lines of a text, each with the items, the table rows and the code under it."""</span>
+</span><span data-line="529">    <span class="n">found</span> <span class="o">=</span> <span class="p">[</span><span class="n">_Block</span><span class="p">()]</span>
+</span><span data-line="530">
+</span><span data-line="531">    <span class="k">def</span><span class="w"> </span><span class="nf">lines</span><span class="p">(</span><span class="n">piece</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="532">        <span class="n">held</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">filter</span><span class="p">(</span><span class="nb">str</span><span class="o">.</span><span class="n">strip</span><span class="p">,</span> <span class="n">piece</span><span class="o">.</span><span class="n">splitlines</span><span class="p">()))</span>
+</span><span data-line="533">        <span class="k">for</span> <span class="n">line</span><span class="p">,</span> <span class="n">following</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">held</span><span class="p">,</span> <span class="p">[</span><span class="o">*</span><span class="n">held</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="s2">""</span><span class="p">]):</span>
+</span><span data-line="534">            <span class="n">item</span> <span class="o">=</span> <span class="n">_ITEM</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="535">            <span class="n">words</span> <span class="o">=</span> <span class="n">line</span><span class="p">[</span><span class="n">item</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">if</span> <span class="n">item</span> <span class="k">else</span> <span class="n">line</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="536">            <span class="k">if</span> <span class="n">_ROW</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+</span><span data-line="537">                <span class="k">if</span> <span class="n">_ROW_RULE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+</span><span data-line="538">                    <span class="k">continue</span>
+</span><span data-line="539">                <span class="k">if</span> <span class="n">_ROW</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">following</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_ROW_RULE</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">following</span><span class="p">):</span>
+</span><span data-line="540">                    <span class="n">found</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">header</span> <span class="o">=</span> <span class="n">words</span>
+</span><span data-line="541">                <span class="k">else</span><span class="p">:</span>
+</span><span data-line="542">                    <span class="n">found</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">under</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"item"</span><span class="p">,</span> <span class="n">words</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"| "</span><span class="p">)))</span>
+</span><span data-line="543">            <span class="k">elif</span> <span class="n">_ALONE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">words</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">_pasted</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">asks</span><span class="o">=</span><span class="kc">True</span><span class="p">)[:</span><span class="mi">2</span><span class="p">]):</span>
+</span><span data-line="544">                <span class="n">found</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">under</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"code"</span><span class="p">,</span> <span class="n">words</span><span class="p">))</span>
+</span><span data-line="545">            <span class="k">elif</span> <span class="n">item</span><span class="p">:</span>
+</span><span data-line="546">                <span class="n">found</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">under</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"item"</span><span class="p">,</span> <span class="n">words</span><span class="p">))</span>
+</span><span data-line="547">            <span class="k">else</span><span class="p">:</span>
+</span><span data-line="548">                <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_Block</span><span class="p">(</span><span class="n">words</span><span class="p">))</span>
+</span><span data-line="549">
+</span><span data-line="550">    <span class="n">at</span> <span class="o">=</span> <span class="mi">0</span>
+</span><span data-line="551">    <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">_FENCE</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+</span><span data-line="552">        <span class="n">lines</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">at</span> <span class="p">:</span> <span class="n">m</span><span class="o">.</span><span class="n">start</span><span class="p">()])</span>
+</span><span data-line="553">        <span class="n">command</span> <span class="o">=</span> <span class="n">_COMMAND_BLOCK</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">())</span>
+</span><span data-line="554">        <span class="k">if</span> <span class="n">command</span> <span class="ow">and</span> <span class="n">command</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+</span><span data-line="555">            <span class="n">found</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">under</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"command"</span><span class="p">,</span> <span class="n">command</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()))</span>
+</span><span data-line="556">        <span class="n">at</span> <span class="o">=</span> <span class="n">m</span><span class="o">.</span><span class="n">end</span><span class="p">()</span>
+</span><span data-line="557">    <span class="n">lines</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">at</span><span class="p">:])</span>
+</span><span data-line="558">    <span class="k">return</span> <span class="n">found</span>
+</span><span data-line="559">
+</span><span data-line="560">
+</span><span data-line="561"><span class="k">def</span><span class="w"> </span><span class="nf">_asked_of_line</span><span class="p">(</span><span class="n">line</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">before</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Asked</span><span class="p">]:</span>
+</span><span data-line="562"><span class="w">    </span><span class="sd">"""What the sentences of one line ask. One that only points ("it needs your yes") is</span>
+</span><span data-line="563"><span class="sd">    told with the sentence before it, which says what of."""</span>
+</span><span data-line="564">    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="565">    <span class="k">for</span> <span class="n">sentence</span> <span class="ow">in</span> <span class="n">_split</span><span class="p">(</span><span class="n">line</span><span class="p">):</span>
+</span><span data-line="566">        <span class="n">replies</span><span class="p">,</span> <span class="n">commands</span><span class="p">,</span> <span class="n">either</span> <span class="o">=</span> <span class="n">_pasted</span><span class="p">(</span><span class="n">sentence</span><span class="p">)</span>
+</span><span data-line="567">        <span class="k">if</span> <span class="n">replies</span> <span class="ow">or</span> <span class="n">commands</span> <span class="ow">or</span> <span class="n">_asks</span><span class="p">(</span><span class="n">sentence</span><span class="p">):</span>
+</span><span data-line="568">            <span class="n">told</span> <span class="o">=</span> <span class="n">sentence</span> <span class="k">if</span> <span class="n">content_words</span><span class="p">(</span><span class="n">sentence</span><span class="p">)</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">before</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">sentence</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="569">            <span class="n">found</span> <span class="o">+=</span> <span class="n">_one_each</span><span class="p">(</span><span class="n">told</span><span class="p">,</span> <span class="n">replies</span><span class="p">,</span> <span class="n">commands</span><span class="p">,</span> <span class="n">either</span><span class="o">=</span><span class="n">either</span><span class="p">)</span>
+</span><span data-line="570">        <span class="n">before</span> <span class="o">=</span> <span class="n">sentence</span>
+</span><span data-line="571">    <span class="k">return</span> <span class="n">found</span>
+</span><span data-line="572">
+</span><span data-line="573">
+</span><span data-line="574"><span class="k">def</span><span class="w"> </span><span class="nf">_with_code</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Asked</span><span class="p">],</span> <span class="n">code</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">command</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span> <span class="n">before</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="575"><span class="w">    </span><span class="sd">"""Give a reply or a command on a line of its own to the ask above it."""</span>
+</span><span data-line="576">    <span class="n">replies</span><span class="p">,</span> <span class="n">commands</span> <span class="o">=</span> <span class="p">([],</span> <span class="p">[</span><span class="n">code</span><span class="p">])</span> <span class="k">if</span> <span class="n">command</span> <span class="k">else</span> <span class="n">_pasted</span><span class="p">(</span><span class="n">code</span><span class="p">,</span> <span class="n">asks</span><span class="o">=</span><span class="kc">True</span><span class="p">)[:</span><span class="mi">2</span><span class="p">]</span>
+</span><span data-line="577">    <span class="n">above</span> <span class="o">=</span> <span class="n">found</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="n">Asked</span><span class="p">(</span><span class="n">before</span> <span class="ow">or</span> <span class="n">code</span><span class="p">)</span>
+</span><span data-line="578">    <span class="n">more</span> <span class="o">=</span> <span class="n">_is_a_choice</span><span class="p">(</span><span class="n">above</span><span class="o">.</span><span class="n">text</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">above</span><span class="o">.</span><span class="n">replies</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">_MOST_OPTIONS</span>
+</span><span data-line="579">    <span class="k">if</span> <span class="n">replies</span> <span class="ow">and</span> <span class="n">above</span><span class="o">.</span><span class="n">replies</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">more</span><span class="p">:</span>
+</span><span data-line="580">        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">above</span><span class="p">)</span>
+</span><span data-line="581">        <span class="n">above</span> <span class="o">=</span> <span class="n">Asked</span><span class="p">(</span><span class="n">above</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="582">    <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="583">        <span class="n">Asked</span><span class="p">(</span><span class="n">above</span><span class="o">.</span><span class="n">text</span><span class="p">,</span> <span class="p">(</span><span class="o">*</span><span class="n">above</span><span class="o">.</span><span class="n">replies</span><span class="p">,</span> <span class="o">*</span><span class="n">replies</span><span class="p">),</span> <span class="p">(</span><span class="o">*</span><span class="n">above</span><span class="o">.</span><span class="n">commands</span><span class="p">,</span> <span class="o">*</span><span class="n">commands</span><span class="p">))</span>
+</span><span data-line="584">    <span class="p">)</span>
+</span><span data-line="585">
+</span><span data-line="586">
+</span><span data-line="587"><span class="k">def</span><span class="w"> </span><span class="nf">_points</span><span class="p">(</span><span class="n">asked</span><span class="p">:</span> <span class="n">Asked</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="588"><span class="w">    </span><span class="sd">"""Whether an ask only says that something waits: "two things wait on you"."""</span>
+</span><span data-line="589">    <span class="k">return</span> <span class="ow">not</span> <span class="p">(</span><span class="n">asked</span><span class="o">.</span><span class="n">replies</span> <span class="ow">or</span> <span class="n">asked</span><span class="o">.</span><span class="n">commands</span> <span class="ow">or</span> <span class="n">content_words</span><span class="p">(</span><span class="n">asked</span><span class="o">.</span><span class="n">text</span><span class="p">))</span>
+</span><span data-line="590">
+</span><span data-line="591">
+</span><span data-line="592"><span class="k">def</span><span class="w"> </span><span class="nf">_is_lead_in</span><span class="p">(</span><span class="n">asked</span><span class="p">:</span> <span class="n">Asked</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="593"><span class="w">    </span><span class="sd">"""Whether what follows an ask says what it asks: "one thing waits on you"."""</span>
+</span><span data-line="594">    <span class="n">said</span> <span class="o">=</span> <span class="n">asked</span><span class="o">.</span><span class="n">text</span>
+</span><span data-line="595">    <span class="n">heading</span> <span class="o">=</span> <span class="n">said</span><span class="o">.</span><span class="n">startswith</span><span class="p">((</span><span class="s2">"**"</span><span class="p">,</span> <span class="s2">"#"</span><span class="p">))</span>
+</span><span data-line="596">    <span class="n">leads</span> <span class="o">=</span> <span class="n">heading</span> <span class="ow">or</span> <span class="nb">bool</span><span class="p">(</span><span class="n">_LEADS_IN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">said</span><span class="p">))</span>
+</span><span data-line="597">    <span class="k">return</span> <span class="s2">"?"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">said</span> <span class="ow">and</span> <span class="n">leads</span> <span class="ow">and</span> <span class="n">_points</span><span class="p">(</span><span class="n">asked</span><span class="p">)</span>
+</span><span data-line="598">
+</span><span data-line="599">
+</span><span data-line="600"><span class="k">def</span><span class="w"> </span><span class="nf">_asked_of_block</span><span class="p">(</span><span class="n">block</span><span class="p">:</span> <span class="n">_Block</span><span class="p">,</span> <span class="n">before</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Asked</span><span class="p">]:</span>
+</span><span data-line="601">    <span class="n">found</span> <span class="o">=</span> <span class="n">_asked_of_line</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">line</span><span class="p">,</span> <span class="n">before</span><span class="p">)</span>
+</span><span data-line="602">    <span class="n">before</span> <span class="o">=</span> <span class="n">block</span><span class="o">.</span><span class="n">line</span> <span class="ow">or</span> <span class="n">before</span>
+</span><span data-line="603">    <span class="n">has_items</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"item"</span> <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">block</span><span class="o">.</span><span class="n">under</span><span class="p">)</span>
+</span><span data-line="604">    <span class="n">a_choice</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="ow">and</span> <span class="n">_is_a_choice</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">line</span><span class="p">)</span>
+</span><span data-line="605">    <span class="n">announces</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="606">        <span class="nb">bool</span><span class="p">(</span><span class="n">_ASKS_TO_SAY</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">header</span><span class="p">))</span>
+</span><span data-line="607">        <span class="ow">or</span> <span class="n">_asks</span><span class="p">(</span><span class="n">block</span><span class="o">.</span><span class="n">header</span><span class="p">)</span>
+</span><span data-line="608">        <span class="ow">or</span> <span class="p">(</span>
+</span><span data-line="609">            <span class="nb">bool</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
+</span><span data-line="610">            <span class="ow">and</span> <span class="ow">not</span> <span class="n">a_choice</span>
+</span><span data-line="611">            <span class="ow">and</span> <span class="p">(</span><span class="n">_points</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="ow">or</span> <span class="n">block</span><span class="o">.</span><span class="n">line</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"*_ "</span><span class="p">)</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">":"</span><span class="p">))</span>
+</span><span data-line="612">        <span class="p">)</span>
+</span><span data-line="613">    <span class="p">)</span>
+</span><span data-line="614">    <span class="k">if</span> <span class="n">announces</span> <span class="ow">and</span> <span class="n">has_items</span> <span class="ow">and</span> <span class="n">found</span> <span class="ow">and</span> <span class="n">_is_lead_in</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]):</span>
+</span><span data-line="615">        <span class="n">found</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>  <span class="c1"># its items say what it announces</span>
+</span><span data-line="616">    <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">block</span><span class="o">.</span><span class="n">under</span><span class="p">:</span>
+</span><span data-line="617">        <span class="k">if</span> <span class="n">kind</span> <span class="o">!=</span> <span class="s2">"item"</span><span class="p">:</span>
+</span><span data-line="618">            <span class="n">_with_code</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">command</span><span class="o">=</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"command"</span><span class="p">,</span> <span class="n">before</span><span class="o">=</span><span class="n">before</span><span class="p">)</span>
+</span><span data-line="619">            <span class="k">continue</span>
+</span><span data-line="620">        <span class="n">code</span> <span class="o">=</span> <span class="n">_CODE_SPAN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="621">        <span class="k">if</span> <span class="n">a_choice</span> <span class="ow">and</span> <span class="n">code</span><span class="p">:</span>
+</span><span data-line="622">            <span class="n">_with_code</span><span class="p">(</span><span class="n">found</span><span class="p">,</span> <span class="n">code</span><span class="o">.</span><span class="n">group</span><span class="p">(),</span> <span class="n">command</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">before</span><span class="o">=</span><span class="n">before</span><span class="p">)</span>
+</span><span data-line="623">            <span class="n">found</span> <span class="o">+=</span> <span class="n">_asked_of_line</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">code</span><span class="o">.</span><span class="n">end</span><span class="p">()</span> <span class="p">:],</span> <span class="n">before</span><span class="p">)</span>
+</span><span data-line="624">        <span class="k">elif</span> <span class="n">asked</span> <span class="o">:=</span> <span class="n">_asked_of_line</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">before</span><span class="p">):</span>
+</span><span data-line="625">            <span class="n">found</span> <span class="o">+=</span> <span class="n">asked</span>
+</span><span data-line="626">        <span class="k">elif</span> <span class="n">announces</span> <span class="ow">or</span> <span class="p">(</span><span class="n">code</span> <span class="ow">and</span> <span class="n">found</span><span class="p">):</span>
+</span><span data-line="627">            <span class="n">replies</span><span class="p">,</span> <span class="n">commands</span><span class="p">,</span> <span class="n">either</span> <span class="o">=</span> <span class="n">_pasted</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">asks</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="628">            <span class="n">found</span> <span class="o">+=</span> <span class="n">_one_each</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">replies</span><span class="p">,</span> <span class="n">commands</span><span class="p">,</span> <span class="n">either</span><span class="o">=</span><span class="n">either</span><span class="p">)</span>
+</span><span data-line="629">        <span class="n">before</span> <span class="o">=</span> <span class="n">text</span>
+</span><span data-line="630">    <span class="k">return</span> <span class="n">found</span>
+</span><span data-line="631">
+</span><span data-line="632">
+<div class="viewcode-block" id="asked_in">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.tellings.html#crowsnest.tellings.asked_in">[docs]</a>
+</span><span data-line="633"><span class="k">def</span><span class="w"> </span><span class="nf">asked_in</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Asked</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+</span><span data-line="634"><span class="w">    </span><span class="sd">"""What a text asks of the person, one entry per thing asked, in order.</span>
+</span><span data-line="635">
+</span><span data-line="636"><span class="sd">    A sentence asks by the rules, or by giving a reply or a command to paste. The items of</span>
+</span><span data-line="637"><span class="sd">    a list that a line announces ("two things wait on you:") are asked one by one; under a</span>
+</span><span data-line="638"><span class="sd">    line that offers a choice they are its alternatives.</span>
+</span><span data-line="639">
+</span><span data-line="640"><span class="sd">    &gt;&gt;&gt; [(a.text, a.replies) for a in asked_in(</span>
+</span><span data-line="641"><span class="sd">    ...     "Two things wait on you:\\n- The menu: reply `yes to the menu`.\\n- The phone test.")]</span>
+</span><span data-line="642"><span class="sd">    [('The menu: reply `yes to the menu`.', ('yes to the menu',)), ('The phone test.', ())]</span>
+</span><span data-line="643"><span class="sd">    &gt;&gt;&gt; [a.replies for a in asked_in("Reply `menu: left` or `menu: right`.")]</span>
+</span><span data-line="644"><span class="sd">    [('menu: left', 'menu: right')]</span>
+</span><span data-line="645"><span class="sd">    &gt;&gt;&gt; [a.replies for a in asked_in("Reply `yes to the menu` and `yes to the release`.")]</span>
+</span><span data-line="646"><span class="sd">    [('yes to the menu',), ('yes to the release',)]</span>
+</span><span data-line="647"><span class="sd">    """</span>
+</span><span data-line="648">    <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">Asked</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="649">    <span class="n">before</span><span class="p">,</span> <span class="n">just_said</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">False</span>
+</span><span data-line="650">    <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">_blocks</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+</span><span data-line="651">        <span class="n">asked</span> <span class="o">=</span> <span class="n">_asked_of_block</span><span class="p">(</span><span class="n">block</span><span class="p">,</span> <span class="n">before</span><span class="p">)</span>
+</span><span data-line="652">        <span class="k">if</span> <span class="n">asked</span> <span class="ow">and</span> <span class="n">found</span> <span class="ow">and</span> <span class="n">just_said</span> <span class="ow">and</span> <span class="n">_is_lead_in</span><span class="p">(</span><span class="n">found</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]):</span>
+</span><span data-line="653">            <span class="n">found</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>  <span class="c1"># "One thing waits on you.", and the next line says which</span>
+</span><span data-line="654">        <span class="n">found</span> <span class="o">+=</span> <span class="n">asked</span>
+</span><span data-line="655">        <span class="n">just_said</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">asked</span><span class="p">)</span>
+</span><span data-line="656">        <span class="n">before</span> <span class="o">=</span> <span class="n">block</span><span class="o">.</span><span class="n">under</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">block</span><span class="o">.</span><span class="n">under</span> <span class="k">else</span> <span class="n">block</span><span class="o">.</span><span class="n">line</span>
+</span><span data-line="657">    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">found</span><span class="p">))</span></div>
+
+</span><span data-line="658">
+</span><span data-line="659">
+<div class="viewcode-block" id="replies_in">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.tellings.html#crowsnest.tellings.replies_in">[docs]</a>
+</span><span data-line="660"><span class="k">def</span><span class="w"> </span><span class="nf">replies_in</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">],</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]:</span>
+</span><span data-line="661"><span class="w">    </span><span class="sd">"""``(replies, commands)`` a text gives the person to paste, as written.</span>
+</span><span data-line="662">
+</span><span data-line="663"><span class="sd">    A reply is a code span in a sentence that asks to say it, or alone on its line, and</span>
+</span><span data-line="664"><span class="sd">    reads as words: a name, a path or a flag in code is none. A command starts with its</span>
+</span><span data-line="665"><span class="sd">    ``cd`` or is a shell block.</span>
+</span><span data-line="666">
+</span><span data-line="667"><span class="sd">    &gt;&gt;&gt; replies_in("Reply `yes to both`. The fix is in `parser.py` and `main`.")</span>
+</span><span data-line="668"><span class="sd">    (('yes to both',), ())</span>
+</span><span data-line="669"><span class="sd">    &gt;&gt;&gt; replies_in("Run this:\\n```bash\\ncd ~ &amp;&amp; make it\\n```")</span>
+</span><span data-line="670"><span class="sd">    ((), ('cd ~ &amp;&amp; make it',))</span>
+</span><span data-line="671"><span class="sd">    """</span>
+</span><span data-line="672">    <span class="n">asked</span> <span class="o">=</span> <span class="n">asked_in</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="673">    <span class="k">return</span> <span class="p">(</span>
+</span><span data-line="674">        <span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">r</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">asked</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">a</span><span class="o">.</span><span class="n">replies</span><span class="p">)),</span>
+</span><span data-line="675">        <span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">c</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">asked</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">a</span><span class="o">.</span><span class="n">commands</span><span class="p">)),</span>
+</span><span data-line="676">    <span class="p">)</span></div>
+
+</span><span data-line="677">
+</span><span data-line="678">
+</span><span data-line="679"><span class="k">def</span><span class="w"> </span><span class="nf">_is_words</span><span class="p">(</span><span class="n">said</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="680">    <span class="k">if</span> <span class="n">_IS_CODE</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">said</span><span class="p">):</span>
+</span><span data-line="681">        <span class="k">return</span> <span class="kc">False</span>
+</span><span data-line="682">    <span class="k">return</span> <span class="s2">" "</span> <span class="ow">in</span> <span class="n">said</span> <span class="ow">or</span> <span class="n">said</span><span class="o">.</span><span class="n">casefold</span><span class="p">()</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">"yes"</span><span class="p">,</span> <span class="s2">"no"</span><span class="p">,</span> <span class="s2">"go"</span><span class="p">,</span> <span class="s2">"ok"</span><span class="p">,</span> <span class="s2">"stop"</span><span class="p">}</span>
+</span><span data-line="683">
+</span><span data-line="684">
+<div class="viewcode-block" id="kinds_of">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.tellings.html#crowsnest.tellings.kinds_of">[docs]</a>
+</span><span data-line="685"><span class="k">def</span><span class="w"> </span><span class="nf">kinds_of</span><span class="p">(</span><span class="n">part</span><span class="p">:</span> <span class="n">Part</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+</span><span data-line="686"><span class="w">    </span><span class="sd">"""The kinds of thing a part holds, by :data:`RULES`."""</span>
+</span><span data-line="687">    <span class="n">found</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+</span><span data-line="688">    <span class="k">for</span> <span class="n">rule</span> <span class="ow">in</span> <span class="n">RULES</span><span class="p">:</span>
+</span><span data-line="689">        <span class="n">when</span><span class="p">,</span> <span class="n">unless</span> <span class="o">=</span> <span class="n">_COMPILED</span><span class="p">[</span><span class="n">rule</span><span class="o">.</span><span class="n">kind</span><span class="p">]</span>
+</span><span data-line="690">        <span class="k">if</span> <span class="n">rule</span><span class="o">.</span><span class="n">kind</span> <span class="o">==</span> <span class="n">NEED</span><span class="p">:</span>
+</span><span data-line="691">            <span class="n">held</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">asked_in</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">text</span><span class="p">))</span>
+</span><span data-line="692">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="693">            <span class="n">held</span> <span class="o">=</span> <span class="nb">any</span><span class="p">(</span>
+</span><span data-line="694">                <span class="n">when</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">unless</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="n">s</span><span class="p">)</span> <span class="k">if</span> <span class="n">unless</span> <span class="k">else</span> <span class="n">s</span><span class="p">)</span>
+</span><span data-line="695">                <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_sentences</span><span class="p">(</span><span class="n">part</span><span class="o">.</span><span class="n">text</span><span class="p">)</span>
+</span><span data-line="696">            <span class="p">)</span>
+</span><span data-line="697">        <span class="k">if</span> <span class="n">held</span><span class="p">:</span>
+</span><span data-line="698">            <span class="n">found</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">rule</span><span class="o">.</span><span class="n">kind</span><span class="p">)</span>
+</span><span data-line="699">    <span class="k">return</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">found</span><span class="p">)</span></div>
+
+</span><span data-line="700">
+</span><span data-line="701">
+<div class="viewcode-block" id="reading">
+<a class="viewcode-back" href="../../_autosummary/crowsnest.tellings.html#crowsnest.tellings.reading">[docs]</a>
+</span><span data-line="702"><span class="k">def</span><span class="w"> </span><span class="nf">reading</span><span class="p">(</span><span class="n">found</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Part</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Reading</span><span class="p">:</span>
+</span><span data-line="703"><span class="w">    </span><span class="sd">"""What the parts of one message say together.</span>
+</span><span data-line="704">
+</span><span data-line="705"><span class="sd">    One part that asks makes the message ask; *nothing is needed* counts only when no part</span>
+</span><span data-line="706"><span class="sd">    asks, and saying neither is its own answer.</span>
+</span><span data-line="707">
+</span><span data-line="708"><span class="sd">    &gt;&gt;&gt; reading(parts("Nothing needs you.")).asks, reading(parts("All merged.")).asks</span>
+</span><span data-line="709"><span class="sd">    ('clear', 'silent')</span>
+</span><span data-line="710"><span class="sd">    &gt;&gt;&gt; reading(parts("Nothing new needs you; the key is still the main thing waiting.")).asks</span>
+</span><span data-line="711"><span class="sd">    'asks'</span>
+</span><span data-line="712"><span class="sd">    """</span>
+</span><span data-line="713">    <span class="n">found</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
+</span><span data-line="714">    <span class="n">kinds</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span><span class="o">.</span><span class="n">union</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="n">kinds_of</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">found</span><span class="p">))</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="nb">frozenset</span><span class="p">()</span>
+</span><span data-line="715">    <span class="n">asked</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">asked_in</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">text</span><span class="p">)]</span>
+</span><span data-line="716">    <span class="n">clear</span> <span class="o">=</span> <span class="n">_is_clear</span><span class="p">([</span><span class="n">s</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">found</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">_sentences</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">text</span><span class="p">)])</span>
+</span><span data-line="717">    <span class="k">return</span> <span class="n">Reading</span><span class="p">(</span>
+</span><span data-line="718">        <span class="n">asks</span><span class="o">=</span><span class="n">ASKS</span> <span class="k">if</span> <span class="n">NEED</span> <span class="ow">in</span> <span class="n">kinds</span> <span class="k">else</span> <span class="n">CLEAR</span> <span class="k">if</span> <span class="n">clear</span> <span class="k">else</span> <span class="n">SILENT</span><span class="p">,</span>
+</span><span data-line="719">        <span class="n">kinds</span><span class="o">=</span><span class="n">kinds</span><span class="p">,</span>
+</span><span data-line="720">        <span class="n">ask</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">a</span><span class="o">.</span><span class="n">text</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">asked</span><span class="p">)),</span>
+</span><span data-line="721">        <span class="n">replies</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">r</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">asked</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">a</span><span class="o">.</span><span class="n">replies</span><span class="p">)),</span>
+</span><span data-line="722">        <span class="n">commands</span><span class="o">=</span><span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">c</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">asked</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">a</span><span class="o">.</span><span class="n">commands</span><span class="p">)),</span>
+</span><span data-line="723">    <span class="p">)</span></div>
+
+</span></pre></div>
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright">
+  <p>
+    Made with
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/addaix/crowsnest" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../../_static/documentation_options.js?v=77800281"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+      <script src="../../_static/copybutton.js?v=fd10adb8"></script>
+      <script src="../../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script></body>
+</html>

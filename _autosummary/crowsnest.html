@@ -155,12 +155,16 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.rows.html">crowsnest.rows</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.said.html">crowsnest.said</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.schedule.html">crowsnest.schedule</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.session_logs.html">crowsnest.session_logs</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.skills.html">crowsnest.skills</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.spellings.html">crowsnest.spellings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.staging.html">crowsnest.staging</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.standing.html">crowsnest.standing</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.switchboard.html">crowsnest.switchboard</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.synopsis.html">crowsnest.synopsis</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.tellings.html">crowsnest.tellings</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.themes.html">crowsnest.themes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.told.html">crowsnest.told</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.tools.html">crowsnest.tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.tree.html">crowsnest.tree</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.triage.html">crowsnest.triage</a></li>
@@ -1188,11 +1192,17 @@ page is there and cannot be read: a new one would take its place.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.schedule.html#module-crowsnest.schedule" title="crowsnest.schedule"><code class="xref py py-obj docutils literal notranslate"><span class="pre">schedule</span></code></a></p></td>
 <td><p>Scheduled sessions: a named session started on a calendar, by whenthen (#225).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.skills.html#module-crowsnest.skills" title="crowsnest.skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.session_logs.html#module-crowsnest.session_logs" title="crowsnest.session_logs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">session_logs</span></code></a></p></td>
+<td><p>The log of each session as documents a page loads: what it told the person, by day.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.skills.html#module-crowsnest.skills" title="crowsnest.skills"><code class="xref py py-obj docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
 <td><p>The agent-facing surface: the skills, the subagent, and the command that installs them.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.spellings.html#module-crowsnest.spellings" title="crowsnest.spellings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spellings</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.spellings.html#module-crowsnest.spellings" title="crowsnest.spellings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">spellings</span></code></a></p></td>
 <td><p>The same shell command, spelled so that the folders it reached can be read off it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.staging.html#module-crowsnest.staging" title="crowsnest.staging"><code class="xref py py-obj docutils literal notranslate"><span class="pre">staging</span></code></a></p></td>
+<td><p>A folder of files made here before they are sent: one run at a time, whole files only.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="crowsnest.standing.html#module-crowsnest.standing" title="crowsnest.standing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">standing</span></code></a></p></td>
 <td><p>Standing watches: a session's recurring prompt, kept by whenthen instead of the session.</p></td>
@@ -1203,8 +1213,14 @@ page is there and cannot be read: a new one would take its place.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="crowsnest.synopsis.html#module-crowsnest.synopsis" title="crowsnest.synopsis"><code class="xref py py-obj docutils literal notranslate"><span class="pre">synopsis</span></code></a></p></td>
 <td><p>A group's synopsis: a few lines on what needs the person, what is working, what finished.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.themes.html#module-crowsnest.themes" title="crowsnest.themes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">themes</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.tellings.html#module-crowsnest.tellings" title="crowsnest.tellings"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tellings</span></code></a></p></td>
+<td><p>What a message to the person says, read by rules: its parts, and the kinds of each.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="crowsnest.themes.html#module-crowsnest.themes" title="crowsnest.themes"><code class="xref py py-obj docutils literal notranslate"><span class="pre">themes</span></code></a></p></td>
 <td><p>Which theme each session belongs to: the person's <code class="docutils literal notranslate"><span class="pre">[themes]</span></code> table first, then what the row itself says (the action-first pass, C1).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="crowsnest.told.html#module-crowsnest.told" title="crowsnest.told"><code class="xref py py-obj docutils literal notranslate"><span class="pre">told</span></code></a></p></td>
+<td><p>What one session told the person: its messages in order, and the asks among them.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="crowsnest.tools.html#module-crowsnest.tools" title="crowsnest.tools"><code class="xref py py-obj docutils literal notranslate"><span class="pre">tools</span></code></a></p></td>
 <td><p>The operations, as plain functions: JSON-able arguments in, JSON-able dicts out.</p></td>
@@ -1275,7 +1291,7 @@ page is there and cannot be read: a new one would take its place.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=d3f88698"></script>
+      <script src="../_static/documentation_options.js?v=77800281"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

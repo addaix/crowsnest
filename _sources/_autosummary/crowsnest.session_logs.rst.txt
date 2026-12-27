@@ -1,0 +1,24 @@
+crowsnest.session\_logs
+=======================
+
+.. automodule:: crowsnest.session_logs
+
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      clean
+      dflt_root
+      documents
+      name_of
+      read
+      refresh
+      write
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Told
+   

@@ -35,8 +35,10 @@ crowsnest.tools
       sessions
       show
       tell
+      told
       triage
       turns
+      typed_by_session
       undo
       unseen
    

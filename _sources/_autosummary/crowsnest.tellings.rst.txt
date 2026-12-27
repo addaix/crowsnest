@@ -1,0 +1,42 @@
+crowsnest.tellings
+==================
+
+.. automodule:: crowsnest.tellings
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      BODY
+      TELLING
+      WRITEBACK
+      RECAP
+      ASKS
+      CLEAR
+      SILENT
+      NEED
+      COSTS
+      READER_VERSION
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      ask_sentences
+      asked_in
+      content_words
+      kinds_of
+      parts
+      reading
+      replies_in
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Asked
+      Part
+      Reading
+      Rule
+   
