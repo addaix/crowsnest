@@ -351,6 +351,21 @@ _ALL_DONE = "done — every PR merged, CI green"
         "Brief: see the plan\ndecision: squash or rebase the branch",
         "decision: squash,\nor rebase the branch",
         "blocker: #12 is merged, billing is off",
+        "action needed: rotate the token before Friday",
+        "owner: pick a colour for the header",
+        "PR 41: needs a yes, it touches the billing code",
+        "one thing left: the DNS record",
+        "decision:\nsquash or rebase the branch",
+        "decision:\n- squash\n- rebase",
+        "sign: the merged contract",
+        "sign: the paper filed in the inbox",
+        "sign: contract updated on the drive",
+        "decide: live or test mode",
+        "question: is it live",
+        "decision :\u00a0squash or rebase the branch",
+        "Brief: see the plan\nblocker: none (all merged)\nneeds: a bigger disk",
+        "Brief: see the plan\n- decision: squash or rebase the branch",
+        "Brief: see the plan\n**Decision:** squash or rebase the branch",
     ],
 )
 @pytest.mark.parametrize("gap", ["\n\n", "\n\n\n", "\n\nBrief: see the plan\n\n"])
@@ -359,6 +374,7 @@ def test_a_label_that_asks_is_seen_below_a_blank_line_too(line, gap):
     got = classify_row(_row(), ledger=ledger)
     assert got["group"] == "needs_you"
     asked = line.removeprefix("Brief: see the plan\n")
+    asked = asked.removeprefix("blocker: none (all merged)\n")
     assert " ".join(asked.split()) in got["reason"]
     assert triage.ledger_asks(ledger)  # what keeps the session from being closed
 
@@ -378,6 +394,17 @@ def test_a_label_that_asks_is_seen_below_a_blank_line_too(line, gap):
         "blocker: fixed in #12, CI green",
         "sign: done",
         "decision: filed as manual-task acme/app#15",
+        "Last result (2026-01-01): the page loads on a phone",
+        "tests: 214 passed, 2 skipped",
+        "blocker: resolved",
+        "blockers: 0",
+        "blockers: none known",
+        "approval: granted, #12 merged",
+        "waiting on: nobody",
+        "question: already answered",
+        "blocker: none\nneeds: nothing\nbranch: main",
+        "closed: acme/app#12\nnoissue: acme/app#13\nside-effects: a scratch folder",
+        "Brief: see the plan\n- branch: main",
     ],
 )
 @pytest.mark.parametrize("gap", ["\n\n", "\n\n\n"])
@@ -386,11 +413,31 @@ def test_a_label_that_tells_still_asks_nothing(line, gap):
     assert classify_row(_row(), ledger=ledger)["group"] == "safe_to_close"
 
 
+def test_an_ask_under_a_label_hides_no_other():
+    ledger = _ledger(
+        "## For Thor\n\nwipe the staging bucket today",
+        state=_ALL_DONE,
+        open_questions="none\n\nchoice: a table or a list\nsign: the lease\n\nneeds: a disk",
+    )
+    verdict = triage.from_ledger({}, ledger)
+    assert "wipe the staging bucket" in verdict.reason
+    texts = [ask.text for ask in verdict.asks]
+    assert texts[1:] == ["choice: a table or a list", "sign: the lease", "needs: a disk"]
+    # one ask is told once, whichever reader finds it
+    ledger = _ledger(state=_ALL_DONE, open_questions="none\n\nThor: wipe prod today")
+    assert len(triage.from_ledger({}, ledger).asks) == 1
+
+
 def test_the_labels_are_read_in_a_moment():
     import time
 
-    for text in ("one open " * 20_000, "your call (" * 20_000, "sign:\t" * 30_000):
+    for text in (
+        "one open " * 20_000,
+        "sign: a (" * 20_000,
+        "sign:\t" * 30_000,
+        "> *" * 40_000,
+    ):
         began = time.process_time()
-        triage._under_an_asking_label(text)
-        triage._under_an_asking_label("\n".join(text.split(" ")))
+        triage._asked_under_a_label(text)
+        triage._asked_under_a_label("\n".join(text.split(" ")))
         assert time.process_time() - began < 2
