@@ -1833,6 +1833,11 @@ def publish(
     # A destination for the register's own page, or session pages, ask for the register.
     session_settings = questions_settings(path=config)
     questions = bool(questions or asked_to or session_settings.pages)
+    publishes_as_configured = (
+        publisher is None
+        and (to or settings.to) == settings.to
+        and list(command or settings.command) == list(settings.command)
+    )
     sends_by_to = False
     if publisher is None:
         if not to and not command:
@@ -1928,15 +1933,6 @@ def publish(
             as_of=made["made_at"],
             row_context=row_context,
         )
-    if wanted.logs_to:
-        result["logs"] = _send_session_logs(
-            wanted.logs_to,
-            rows=made["rows"],
-            home=home,
-            all_homes=all_homes,
-            config=config,
-            root=logs_root,
-        )
     if sent_pages is not None:
         result["pages"] = sent_pages
     # Cards go where the page went, so only when the page went by `to` (a `command` or a
@@ -1968,6 +1964,17 @@ def publish(
         result["seconds"] = run["seconds"]
     except OSError as exc:
         result["record"] = f"not written: {exc}"
+    # Last, since it may take its whole time budget: everything else is already where it
+    # goes. A page made for another place (a try) leaves the config's logs alone.
+    if wanted.logs_to and publishes_as_configured:
+        result["logs"] = _send_session_logs(
+            wanted.logs_to,
+            rows=made["rows"],
+            home=home,
+            all_homes=all_homes,
+            config=config,
+            root=logs_root,
+        )
     return result
 
 

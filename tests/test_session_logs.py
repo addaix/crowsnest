@@ -54,7 +54,7 @@ def test_an_open_ask_is_in_the_head_when_its_day_is_not(tmp_path, read):
     docs = made(read(path), since="2026-01-05")
     assert list(docs) == [f"log-{SID}.json"]
     (ask,) = docs[f"log-{SID}.json"]["asks"]
-    assert ask["state"] == told.OPEN
+    assert ask["replies"] == ("yes to the menu",)
 
 
 def test_a_secret_wrapped_over_two_lines_reaches_no_document(tmp_path, read):
@@ -150,6 +150,7 @@ def refresh(tmp_path):
         p.name.split(".")[0] for p in (tmp_path / "docs").glob("log-*")
     }
     refresh.paths = paths
+    refresh.docs, refresh.read = tmp_path / "docs", tmp_path / "read"
     return refresh
 
 
@@ -250,3 +251,115 @@ def test_logs_that_cannot_be_sent_are_a_result(tmp_path, only_here):
         "/", rows=[], home=tmp_path, config=only_here, root=tmp_path / "docs"
     )
     assert "error" in sent
+
+
+def strings(value):
+    if isinstance(value, dict):
+        for v in value.values():
+            yield from strings(v)
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            yield from strings(v)
+    elif isinstance(value, str):
+        yield value
+
+
+def test_no_string_of_any_document_holds_a_secret_or_a_home_path(tmp_path, read):
+    token = "ghp_" + "A1b2C3d4" * 5
+    path_ = "/Users/ana/clients/acme"
+    text = (
+        f"Moved {path_} with {token}. Reply `yes to {path_}`.\n\n"
+        f"```bash\ncd {path_} && ./run {token}\n```\n\nIt needs your yes: {path_}.\n\n"
+        f"> **Write-back:** {token}\n>\n> **Recap:** {path_} needs your answer."
+    )
+    path = transcript(tmp_path, (1, f"Use {token} in {path_}", text))
+    row = {
+        **ROW,
+        "label": f"fix {path_} {token}",
+        "session_url": f"https://claude.ai/code/{token}",
+    }
+    found = read(path)
+    docs = logs.documents(row, found, told.asks_of(found.messages), since="2026-01-01")
+    said = [*strings(docs), *docs]
+    assert len(docs) == 2 and docs[f"log-{SID}.json"]["asks"]
+    assert [s for s in said if token in s or "/Users/ana" in s] == []
+
+
+@pytest.mark.parametrize("url", ["javascript:alert(1)", "", None, "file:///etc/passwd"])
+def test_a_session_link_that_is_no_web_address_is_none(tmp_path, read, url):
+    found = read(transcript(tmp_path, (1, "Draw it.", MENU)))
+    docs = logs.documents({**ROW, "session_url": url}, found, (), since="2026-01-01")
+    assert docs[f"log-{SID}.json"]["session"]["session_url"] == ""
+
+
+def test_the_sanitiser_of_openloops_is_part_of_the_version(monkeypatch):
+    import openloops.egress
+
+    logs._judge_version.cache_clear()
+    before = logs._judge_version()
+    real = logs.inspect.getsource
+    monkeypatch.setattr(
+        logs.inspect,
+        "getsource",
+        lambda m: real(m) + ("# more" if m is openloops.egress else ""),
+    )
+    logs._judge_version.cache_clear()
+    assert logs._judge_version() != before
+    logs._judge_version.cache_clear()
+
+
+def test_one_document_that_cannot_be_written_costs_no_other(refresh, monkeypatch):
+    real = logs.documents
+
+    def documents(row, *args, **kw):
+        docs = real(row, *args, **kw)
+        if row["session_id"] == SID:
+            docs[f"log-{SID}.json"]["odd"] = "\ud83d"
+        return docs
+
+    monkeypatch.setattr(logs, "documents", documents)
+    found = refresh()
+    assert (found["failed"], found["made"]) == ([f"{SID}: UnicodeEncodeError"], 1)
+    assert refresh.names() == {f"log-{OTHER}"}
+
+
+def test_what_is_typed_elsewhere_counts_only_when_it_holds_a_reply(refresh):
+    refresh()
+    words = told.Typed("t1", "2026-01-01T11:00:00Z", "Draw the other page.")
+    assert refresh(typed={"cccc3333": [words]})["unchanged"] == 2
+    yes = told.Typed("t2", "2026-01-01T11:00:00Z", "Yes to the menu!")
+    assert refresh(typed={"cccc3333": [words, yes]})["made"] == 1
+
+
+def test_the_one_made_longest_ago_is_the_first_of_the_next_run(refresh):
+    made = []
+    for day in ("2025-12-31", "2025-12-30", "2025-12-29", "2025-12-28"):
+        ticks = iter(range(0, 1000, 10))
+        found = refresh(since=day, seconds=15, clock=lambda ticks=ticks: next(ticks))
+        assert (found["made"], found["waiting"]) == (1, 1)
+        stamps = json.loads((refresh.read / logs.MADE).read_text())
+        made.append(max(stamps, key=lambda n: stamps[n]["at"]))
+    assert made[0] != made[1] and made[:2] == made[2:]
+
+
+def test_an_open_ask_from_before_what_was_read_elsewhere_is_unsure(tmp_path, read):
+    path = transcript(tmp_path, (1, "Draw it.", MENU))
+    docs = made(read(path), since="2026-01-05")
+    assert docs[f"log-{SID}.json"]["asks"][0]["state"] == told.UNSURE
+
+
+def test_a_run_that_is_stopped_keeps_what_it_judged(tmp_path, read, monkeypatch):
+    monkeypatch.setattr(logs, "SAVE_EVERY", 1)
+    path = transcript(tmp_path, (1, "Draw it.", MENU), (2, "And now?", "Merged."))
+    judged = []
+
+    def clean(text):
+        if text == "Merged.":
+            raise KeyboardInterrupt
+        judged.append(text)
+        return text
+
+    with pytest.raises(KeyboardInterrupt):
+        read(path, clean=clean)
+    read(path, clean=lambda text: judged.append(text) or text)
+    assert judged == [MENU, "Merged."]

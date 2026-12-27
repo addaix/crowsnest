@@ -28,12 +28,14 @@ folders), ``ref_state`` (what an issue has become).
 from __future__ import annotations
 
 import hashlib
+import html as _html
 import inspect
 import json
 import time
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
-from functools import lru_cache
+from dataclasses import replace as replace_fields
+from functools import cache, lru_cache
 from pathlib import Path
 
 from crowsnest import told as _told
@@ -65,6 +67,8 @@ CACHE_VERSION = 1
 MAX_MESSAGE = 60_000
 #: The most of the person's own words that is shown over the message that answers them.
 MAX_ASKED = 200
+#: The most of a session's name.
+MAX_LABEL = 80
 #: How many days of messages have documents, unless told.
 DFLT_DAYS = 7
 #: How long a run may read and judge before it leaves the rest for the next. The first one
@@ -74,6 +78,8 @@ DFLT_SECONDS = 45.0
 KEEP_READ_S = 7 * 24 * 3600.0
 #: What :func:`refresh` remembers of the documents it made, beside what was read.
 MADE = "made.json"
+#: How many newly judged messages of one transcript are kept at a time.
+SAVE_EVERY = 100
 
 
 @dataclass(frozen=True)
@@ -109,9 +115,13 @@ def clean(text: str) -> str:
 @lru_cache(maxsize=1)
 def _judge_version() -> str:
     """What the sanitiser is now: a text judged by another one is judged again."""
+    import openloops.dashboard
+    import openloops.egress
+
     from crowsnest import egress, live
 
-    source = "".join(map(inspect.getsource, (egress, live)))
+    judges = (egress, live, openloops.egress, openloops.dashboard)
+    source = "".join(map(inspect.getsource, judges))
     return hashlib.sha1(source.encode("utf-8")).hexdigest()[:12]
 
 
@@ -167,15 +177,18 @@ def read(
             else:
                 shown = clean(text)
                 now[key] = None if shown == text else shown
+                if len(now) % SAVE_EVERY == 0:  # a run that is stopped loses no more
+                    part = {"stamp": [*versions, 0, 0], "judged": {**judged, **now}}
+                    replace(target, json.dumps(part))
         kept = now[key]
         return text if kept is None else kept
 
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     found = exchanges(load_records(path))
     result = Told(
         _told.told(found, briefed=briefed, clean=remembered),
         _told.typed(found, briefed=briefed),
     )
-    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     kept = {
         "stamp": stamp,
         "judged": now,
@@ -208,13 +221,21 @@ def documents(
     since ``since`` (an ISO time) that has a message.
 
     ``row`` is the session's roster row. The head holds the asks last made since then, and
-    any still open however old; ``older`` counts the others that may still wait.
+    any that nothing answered however old; ``older`` counts the others that may still wait.
     """
+    from openloops.dashboard import Sanitizer
+
     from crowsnest.live import shown_line
 
     name = name_of(str(row.get("home") or ""), str(row["session_id"]))
     recent = [m for m in found.messages if m.at >= since]
-    kept = [a for a in asks if a.last >= since or a.state == _told.OPEN]
+    # What was typed before `since` in the other sessions was not read: an ask older than
+    # that may have been answered there.
+    kept = [
+        a if a.last >= since else replace_fields(a, state=_told.UNSURE)
+        for a in asks
+        if a.last >= since or a.state == _told.OPEN
+    ]
     log = _told.session_log(
         recent, kept, read_to=max((m.at for m in found.messages), default="")
     )
@@ -230,8 +251,11 @@ def documents(
         "v": VERSION,
         "reader": log["reader"],
         "session": {
-            key: str(row.get(key) or "")
-            for key in ("session_id", "label", "home", "session_url")
+            "session_id": str(row["session_id"]),
+            # a session's name can be a title made from what was said in it
+            "label": shown_line(row.get("label") or "", limit=MAX_LABEL),
+            "home": shown_line(row.get("home") or "", limit=MAX_LABEL),
+            "session_url": _html.unescape(Sanitizer().url(row.get("session_url"))),
         },
         "read_to": log["read_to"],
         "asks": log["asks"],
@@ -250,8 +274,15 @@ def documents(
     }
 
 
+def _text(document: Mapping) -> str:
+    """A document as it is written. One that no file could hold is an error here."""
+    text = json.dumps(document, ensure_ascii=False, separators=(",", ":"))
+    text.encode("utf-8")
+    return text
+
+
 def write(
-    made: Iterable[Mapping[str, Mapping]],
+    made: Iterable[Mapping[str, Mapping | str]],
     *,
     keep: Container[str] = (),
     root: str | Path | None = None,
@@ -268,7 +299,7 @@ def write(
         written = set()
         for each in made:
             for name, document in each.items():
-                text = json.dumps(document, ensure_ascii=False, separators=(",", ":"))
+                text = document if isinstance(document, str) else _text(document)
                 replace(folder / name, text)
                 written.add(name)
         removed = held = 0
@@ -291,10 +322,22 @@ def _maker_version() -> str:
     return _key(source)[:12]
 
 
-def _known(states: Iterable[str], ref_state: Callable[[str], Mapping | None]) -> list:
+def _known(urls: Iterable[str], ref_state: Callable[[str], Mapping | None]) -> list:
     """What is known now of some issues, as far as an ask's state depends on it."""
-    found = ((url, ref_state(url) or {}) for url in states)
+    found = ((url, ref_state(url) or {}) for url in urls)
     return [[url, s.get("state"), s.get("closed_at")] for url, s in found]
+
+
+def _elsewhere(typed: Mapping[str, Sequence[_told.Typed]]) -> Callable:
+    """``replies -> a mark``: which texts typed in any session hold one of these replies. A
+    session's log changes with those alone, and not with every word typed anywhere."""
+    said = [(t.id, _told._norm(t.text)) for theirs in typed.values() for t in theirs]
+
+    @cache
+    def holding(reply: str) -> tuple[str, ...]:
+        return tuple(sorted(id_ for id_, text in said if reply in text))
+
+    return lambda replies: _key(json.dumps([holding(r) for r in sorted(replies)]))
 
 
 def refresh(
@@ -317,52 +360,84 @@ def refresh(
     started, ``since`` the first day to make (:data:`DFLT_DAYS` ago).
 
     A session is worked out again only when something it rests on changed: its transcript,
-    what was typed in other sessions, what an issue it names has become, the day. After
-    ``seconds`` no other session is begun: those are ``waiting``, and keep the documents they
-    have. So does one that cannot be read, in ``failed``.
+    a reply it asked for typed in another session, what an issue it names has become, the
+    day. After ``seconds`` no other session is begun: those are ``waiting``, keep the
+    documents they have, and are the first of the next run. One session with a long history
+    may take longer than that alone. One that cannot be read is in ``failed``, and keeps
+    what it had.
     """
     folder = _data() / "read" if cache_dir is None else Path(cache_dir)
-    target = Path(dflt_root() if root is None else root).expanduser()
-    if not since:
-        since = time.strftime("%Y-%m-%d", time.gmtime(time.time() - DFLT_DAYS * 86400))
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with one_at_a_time(folder):  # what was made and what is remembered of it are one
+        return _refresh(
+            list(rows),
+            locate=locate,
+            typed=typed,
+            briefed=briefed,
+            ref_state=lru_cache(maxsize=None)(ref_state),
+            since=since
+            or time.strftime("%Y-%m-%d", time.gmtime(time.time() - DFLT_DAYS * 86400)),
+            until=clock() + seconds,
+            target=Path(dflt_root() if root is None else root).expanduser(),
+            folder=folder,
+            clock=clock,
+        )
+
+
+def _refresh(
+    rows, *, locate, typed, briefed, ref_state, since, until, target, folder, clock
+) -> dict:
     try:
         before = json.loads((folder / MADE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         before = {}
     before = before if isinstance(before, dict) else {}
-    began = clock()
-    made, stamps, transcripts = [], {}, set()
-    kept, waiting, failed = set(), [], []
-    all_typed = sorted(t.id for theirs in typed.values() for t in theirs)
-    elsewhere = _key(json.dumps(all_typed))
+    elsewhere = _elsewhere(typed)
+    made, stamps, transcripts, due = [], {}, set(), []
+    kept, failed, unchanged = set(), [], 0
+
+    def fail(label: str, name: str, exc: Exception) -> None:
+        failed.append(f"{label}: {type(exc).__name__}")
+        kept.add(name)
+
     for row in rows:
         path = locate(row)
         if path is None:
             continue
-        session = str(row["session_id"])
-        name = name_of(str(row.get("home") or ""), session)
+        name = name_of(str(row.get("home") or ""), str(row["session_id"]))
         transcripts.add(f"{_key(str(path))}.json")
-        label = str(row.get("label") or session)
+        label = str(row.get("label") or row["session_id"])
         old = before.get(name) or {}
         try:
             stat = Path(path).stat()
             stamp = [
-                *(_maker_version(), _judge_version(), since, elsewhere),
-                *(stat.st_size, stat.st_mtime_ns, session in briefed),
-                *(str(row.get(key) or "") for key in ("label", "session_url")),
+                *(_maker_version(), _judge_version(), since),
+                *(stat.st_size, stat.st_mtime_ns, str(row["session_id"]) in briefed),
+                *(_key(str(row.get(key) or "")) for key in ("label", "session_url")),
             ]
             if (
                 old.get("stamp") == stamp
+                and old.get("typed") == elsewhere(old["replies"])
                 and old.get("refs") == _known((u for u, *_ in old["refs"]), ref_state)
                 and (target / f"{name}{SUFFIX}").is_file()
             ):
                 kept.add(name)
                 stamps[name] = old
-                continue
-            if clock() - began > seconds:
-                waiting.append(label)
-                kept.add(name)
-                continue
+                unchanged += 1
+            else:
+                due.append((float(old.get("at") or 0), name, label, stamp, row, path))
+        except Exception as exc:  # noqa: BLE001 -- one session's log costs no other
+            fail(label, name, exc)
+    waiting = 0
+    # The one made longest ago first: a run that is cut short never leaves the same ones.
+    for at, name, label, stamp, row, path in sorted(due, key=lambda d: d[:2]):
+        if clock() > until:
+            waiting += 1
+            kept.add(name)
+            stamps[name] = {"at": at}
+            continue
+        session = str(row["session_id"])
+        try:
             found = read(path, briefed=session in briefed, cache_dir=folder)
             others = [t for s, theirs in typed.items() if s != session for t in theirs]
             asks = _told.asks_of(
@@ -371,14 +446,19 @@ def refresh(
                 said_elsewhere=others,
                 ref_state=ref_state,
             )
-            made.append(documents(row, found, asks, since=since))
-            refs = sorted({url for ask in asks for url in ask.refs})
-            stamps[name] = {"stamp": stamp, "refs": _known(refs, ref_state)}
-        except Exception as exc:  # noqa: BLE001 -- one session's log costs no other
-            failed.append(f"{label}: {type(exc).__name__}")
-            kept.add(name)
+            document = documents(row, found, asks, since=since)
+            made.append({n: _text(d) for n, d in document.items()})
+            replies = sorted({_told._norm(r) for ask in asks for r in ask.replies})
+            stamps[name] = {
+                "at": time.time(),
+                "stamp": stamp,
+                "replies": replies,
+                "typed": elsewhere(replies),
+                "refs": _known(sorted({u for a in asks for u in a.refs}), ref_state),
+            }
+        except Exception as exc:  # noqa: BLE001 -- as above
+            fail(label, name, exc)
     result = write(made, keep=kept, root=target)
-    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     replace(folder / MADE, json.dumps(stamps))
     for file in folder.glob(f"*{SUFFIX}"):
         gone = file.name not in transcripts and file.name != MADE
@@ -387,7 +467,7 @@ def refresh(
     return {
         **result,
         "made": len(made),
-        "unchanged": len(kept) - len(waiting) - len(failed),
-        "waiting": len(waiting),
+        "unchanged": unchanged,
+        "waiting": waiting,
         "failed": failed,
     }
