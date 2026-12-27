@@ -46,7 +46,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from functools import wraps
 from pathlib import Path, PurePosixPath
@@ -3911,7 +3911,7 @@ class Ledger:
     #: source with the owner screen on. A rule that answers :class:`Tap` asks only then.
     can_tap: Callable[[str], bool] = lambda source: False
     #: The sessions, per source, whose first message waits for the owner's tap (#445).
-    asking: Mapping[str, frozenset[str]] = MappingProxyType({})
+    asking: Mapping[str, frozenset[str]] = field(default_factory=lambda: MappingProxyType({}))
 
     def within(self, stamps: Iterable[str], window: timedelta) -> list[datetime]:
         """The times in ``stamps`` that fall in the ``window`` before now, oldest first."""
