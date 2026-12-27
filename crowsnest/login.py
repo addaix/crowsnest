@@ -49,13 +49,12 @@ def session_env(
         ACCOUNT_VARS,
         SANDBOX_VAR,
         SESSION_VARS,
-        TOKEN_VARS,
-        _account_of,
         _iterm_spawner,
         _tmux_spawner,
         child_env,
         default_spawner,
         tmux_environment,
+        tokens_to_unset,
     )
 
     controlled = {*SESSION_VARS, *ACCOUNT_VARS, *DROPPED_VARS, SANDBOX_VAR}
@@ -68,9 +67,8 @@ def session_env(
             return env, False
         if held is not None:  # else no server runs: the spawn starts one with env
             # The session gets the server's whole environment (a cloud provider's switch,
-            # a proxy, its own account's token), less what `_line_prefix` sets or unsets.
-            other = _account_of(held) != _account_of(env)
-            unset = {*controlled, *(TOKEN_VARS if other else ())}
+            # a proxy, its own account's token), less what the command line sets or unsets.
+            unset = {*controlled, *tokens_to_unset(env, held)}
             env = {
                 **{k: v for k, v in held.items() if k not in unset},
                 **{k: v for k, v in env.items() if k in controlled},

@@ -113,7 +113,7 @@ ACCOUNT_VARS = (HOME_ENV_VAR, "CLAUDE_PROFILE")
 #: token sat in the service's environment). It travels with the spawner's own account, so
 #: :func:`child_env` keeps it, but drops it when ``home`` names a *different* account. A
 #: command line is run by a shell with an environment of its own, which may hold the token
-#: of the account *it* belongs to: :func:`_line_prefix` unsets one that is not the child's.
+#: of another account: :func:`tokens_to_unset` says which the line unsets.
 TOKEN_VARS = ("CLAUDE_CODE_OAUTH_TOKEN",)
 _PROFILE_VAR = "CLAUDE_PROFILE"
 
@@ -1013,7 +1013,7 @@ def child_env(
     if home is None:
         return env
     target = _resolved(home)
-    if target != _account_of(environ):
+    if not _one_home(target, _account_of(environ)):
         env.pop(_PROFILE_VAR, None)
         for k in TOKEN_VARS:  # a token is one account's: not the other home's
             env.pop(k, None)
@@ -1031,7 +1031,21 @@ def _resolved(home: str | Path) -> Path:
 
 def _account_of(environ: Mapping[str, str]) -> Path:
     """The home of the account an environment selects."""
-    return _resolved(environ.get(HOME_ENV_VAR) or DFLT_HOME)
+    home = environ.get(HOME_ENV_VAR) or DFLT_HOME
+    try:
+        return _resolved(home)
+    except (RuntimeError, OSError):  # a "~name" nobody has, links in a circle
+        return Path(home)
+
+
+def _one_home(home: Path, other: Path) -> bool:
+    """Whether two paths are one folder, in whatever letter case the disk takes for one."""
+    if home == other:
+        return True
+    try:
+        return os.path.samefile(home, other)
+    except OSError:  # one is not there yet
+        return False
 
 
 def env_prefix(
@@ -1091,23 +1105,43 @@ def env_prefix(
     return tokens + assignments
 
 
-def _line_prefix(env: dict[str, str], *, held: Mapping[str, str]) -> list[str]:
-    """:func:`env_prefix` for a shell that starts with the environment ``held``.
+def tokens_to_unset(
+    env: Mapping[str, str], held: Mapping[str, str] | None
+) -> tuple[str, ...]:
+    """The login tokens (:data:`TOKEN_VARS`) that a session of ``env`` (:func:`child_env`)
+    must not take from the shell or tmux server that starts it, whose environment is
+    ``held`` (``None``: not known).
 
-    A login token there (:data:`TOKEN_VARS`) belongs to the account of ``held``. It is left
-    alone for a session of that account, which may have no other login, and unset for one of
-    another account, which then signs in as its own home says.
+    A token that is this process's own stays when :func:`child_env` kept it. Any other
+    belongs to the account ``held`` selects, and stays for a session of that account,
+    which may have no other login. One that is not seen may still come from the shell's
+    own files: it is taken for the default account's, so it stays for that one, and for a
+    session that brings a token itself. The names are all there is to go by: a server
+    that holds one account's home and another's token is taken at its home.
 
-    >>> ours, theirs = {'CLAUDE_CONFIG_DIR': '/h/a'}, {'CLAUDE_CONFIG_DIR': '/h/b'}
-    >>> 'CLAUDE_CODE_OAUTH_TOKEN' in _line_prefix(ours, held=theirs)
-    True
-    >>> 'CLAUDE_CODE_OAUTH_TOKEN' in _line_prefix(ours, held=ours)
-    False
+    >>> token, b = {'CLAUDE_CODE_OAUTH_TOKEN': 't'}, {'CLAUDE_CONFIG_DIR': '/h/b'}
+    >>> tokens_to_unset(b, token), tokens_to_unset(b, {**b, **token})
+    (('CLAUDE_CODE_OAUTH_TOKEN',), ())
+    >>> tokens_to_unset(b, None), tokens_to_unset({}, None)
+    (('CLAUDE_CODE_OAUTH_TOKEN',), ())
     """
-    if _account_of(held) == _account_of(env):
-        return env_prefix(env)
-    env = {k: v for k, v in env.items() if k not in TOKEN_VARS}  # never written on a line
-    return env_prefix(env, drop=(*DROPPED_VARS, *TOKEN_VARS))
+
+    def stays(name: str) -> bool:
+        theirs = (held or {}).get(name)
+        if not theirs:
+            return name in env or _one_home(_account_of(env), _account_of({}))
+        if theirs == os.environ.get(name):
+            return name in env
+        return _one_home(_account_of(env), _account_of(held))
+
+    return tuple(name for name in TOKEN_VARS if not stays(name))
+
+
+def _line_prefix(env: dict[str, str], held: Mapping[str, str] | None) -> list[str]:
+    """:func:`env_prefix` with :func:`tokens_to_unset` unset as well."""
+    unset = tokens_to_unset(env, held)
+    env = {k: v for k, v in env.items() if k not in unset}  # else it would be written
+    return env_prefix(env, drop=(*DROPPED_VARS, *unset))
 
 
 def tmux_environment(
@@ -1116,9 +1150,10 @@ def tmux_environment(
     """What the running tmux server hands every session it opens; ``None`` when no server
     runs. One that does not answer raises, as ``run`` (``subprocess.run``) does."""
     shown = (run or subprocess.run)(
-        ["tmux", "show-environment", "-g"],
+        ["tmux", "-u", "show-environment", "-g"],  # -u: names as they are, in any locale
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="surrogateescape",  # a value may be any bytes
         timeout=TMUX_TIMEOUT_S,
         check=False,
     )
@@ -1177,8 +1212,9 @@ def _tmux_spawner(
         held = tmux_environment()
     except (OSError, subprocess.SubprocessError):
         held = None
-    prefix = _line_prefix(env, held=os.environ if held is None else held)
-    command = shlex.join(prefix + [*before, *local_argv(argv, config=config)])
+    command = shlex.join(
+        _line_prefix(env, held) + [*before, *local_argv(argv, config=config)]
+    )
     result = subprocess.run(
         ["tmux", "new-session", "-d", "-s", name, "-c", cwd, command],
         capture_output=True,
@@ -1204,8 +1240,7 @@ def _iterm_spawner(
     config: str | Path | None = None,
     before: Sequence[str] = (),
 ) -> None:
-    # The tab's shell cannot be asked what it holds: this process's account stands for it.
-    prefix = _line_prefix(child_env(home=home), held=os.environ)
+    prefix = _line_prefix(child_env(home=home), None)  # a tab's shell cannot be asked
     command = shlex.join(prefix + [*before, *local_argv(argv, config=config)])
     line = _applescript_string(f"cd {shlex.quote(cwd)} && {command}")
     script = (

@@ -1,6 +1,7 @@
 """A spawned session signs in as the account it is started for, whatever login token the
 shell or the tmux server that runs its command line holds."""
 
+import os
 import subprocess
 import sys
 from itertools import pairwise
@@ -33,13 +34,17 @@ def _server(held, calls=None):
     def run(argv, **kw):
         if calls is not None:
             calls.append((argv, kw))
-        if argv[1] != "show-environment":
+        if "show-environment" not in argv:
             return subprocess.CompletedProcess(argv, 0, "", "")
+        assert argv[-1] == "-g" and kw["timeout"]  # what every session gets, and no hang
         if isinstance(held, Exception):
             raise held
         if held is None:
             return subprocess.CompletedProcess(argv, 1, "", "no server running")
-        shown = "".join(f"{k}={v}\n" for k, v in held.items()) + "-GONE\n"
+        shown = b"".join(
+            b"%s=%s\n" % (k.encode(), os.fsencode(v)) for k, v in held.items()
+        )
+        shown = (shown + b"-GONE\n").decode(kw["encoding"], kw["errors"])
         return subprocess.CompletedProcess(argv, 0, shown, "")
 
     return run
@@ -90,7 +95,7 @@ def test_the_servers_token_stays_for_a_session_of_its_own_account(
 
 
 @pytest.mark.parametrize("held", [None, subprocess.TimeoutExpired("tmux", 5), OSError()])
-def test_with_no_answer_from_a_server_the_spawners_own_account_decides(
+def test_with_no_answer_from_a_server_the_spawners_own_token_decides(
     monkeypatch, tmp_path, held
 ):
     monkeypatch.setenv(TOKEN, "mine")
@@ -108,7 +113,37 @@ def test_no_token_is_ever_written_on_the_command_line(monkeypatch, tmp_path, hel
     assert not any("mine" in w or "theirs" in w or f"{TOKEN}=" in w for w in words)
 
 
-def test_a_terminal_tab_for_another_account_unsets_the_token(monkeypatch, tmp_path):
+def test_the_spawners_own_token_goes_where_its_own_account_goes(monkeypatch, tmp_path):
+    """The server holds the very token this process has, under another home or none: it is
+    this process's account's, whatever the server's home says."""
+    monkeypatch.setenv(TOKEN, "mine")
+    monkeypatch.setenv(HOME, str(tmp_path / "work"))
+    words, _ = _tmux_line(monkeypatch, {TOKEN: "mine"}, None)
+    assert not _unsets(words, TOKEN)
+    words, _ = _tmux_line(monkeypatch, {TOKEN: "mine"}, tmp_path / ".claude")
+    assert _unsets(words, TOKEN)
+
+
+def test_one_home_in_two_spellings_is_one_account(monkeypatch, tmp_path):
+    (tmp_path / "work").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "work", target_is_directory=True)
+    homes = [tmp_path / "link"]
+    if (tmp_path / "WORK").exists():  # a disk that does not tell letter case apart
+        homes.append(tmp_path / "WORK")
+    for home in homes:
+        held = {TOKEN: "t", HOME: str(home)}
+        words, _ = _tmux_line(monkeypatch, held, tmp_path / "work")
+        assert not _unsets(words, TOKEN)
+
+
+@pytest.mark.parametrize("odd", [{"ODD": os.fsdecode(b"caf\xe9")}, {HOME: "~nobody-x/h"}])
+def test_an_odd_value_on_the_server_stops_no_spawn(monkeypatch, tmp_path, odd):
+    words, _ = _tmux_line(monkeypatch, {**odd, TOKEN: "t"}, tmp_path / "work")
+    assert _unsets(words, TOKEN)
+
+
+def test_a_terminal_tab_takes_no_token_into_another_account(monkeypatch, tmp_path):
+    """The tab's shell may read a token from its own files: the default account's."""
     scripts = []
 
     def run(argv, **kw):
@@ -116,10 +151,18 @@ def test_a_terminal_tab_for_another_account_unsets_the_token(monkeypatch, tmp_pa
         return subprocess.CompletedProcess(argv, 0, "", "")
 
     monkeypatch.setattr(spawn_module.subprocess, "run", run)
-    for home in (tmp_path / "work", None):
+
+    def line(home):
         spawn_module._iterm_spawner(["claude"], cwd="/repo", name="demo", home=home)
-    assert f"-u {TOKEN}" in scripts[0]
-    assert TOKEN not in scripts[1]
+        return scripts[-1]
+
+    assert f"-u {TOKEN}" in line(tmp_path / "work")
+    assert TOKEN not in line(None)
+    monkeypatch.setenv(HOME, str(tmp_path / "work"))  # started by a session of "work"
+    assert f"-u {TOKEN}" in line(None)
+    assert TOKEN not in line(tmp_path / ".claude")
+    monkeypatch.setenv(TOKEN, "mine")  # which has a token of its own
+    assert TOKEN not in line(None)
 
 
 def test_the_login_that_is_asked_about_is_the_one_the_session_gets(monkeypatch, tmp_path):
