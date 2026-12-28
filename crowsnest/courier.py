@@ -4860,8 +4860,11 @@ def _route(
         far_failed = False
 
         def attempt(target, asked: str = ""):
-            """Post to ``target`` if it can take it; the handed outcome, else ``None``."""
+            """Post to ``target`` if it can take it; the handed outcome, else ``None``.
+            Only a watcher named in the settings (``asked``) gets the owner's note: a
+            session found by its folder is a guess (#892), as for ``lookout``."""
             nonlocal lasting, far_failed
+            as_owner = owners_own and bool(asked)
             who = _said_name(target, asked)
             if not _accepts(target, far):
                 missed.append(f"{who} would hold it for approval")
@@ -4879,12 +4882,12 @@ def _route(
                     # takes no more); the owner's proven message is acted on as theirs
                     own=_own_lines(
                         intent,
-                        "" if far_one else CONSOLE_SOURCE if owners_own else source,
+                        "" if far_one else CONSOLE_SOURCE if as_owner else source,
                     ),
                     sender=_origin(source),
                     # a far hop swaps OWNER_NOTE for FAR_NOTE itself (#474)
                     note=OWNER_NOTE
-                    if owners_own
+                    if as_owner
                     else CONSOLE_NOTE
                     if source == CONSOLE_SOURCE
                     else CONNECTOR_NOTE,

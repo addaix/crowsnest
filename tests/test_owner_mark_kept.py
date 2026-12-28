@@ -306,3 +306,28 @@ def test_a_successor_named_by_a_ledger_is_marked_unchecked(remote, tmp_path):
     put(remote, "intents", "k1", _signed(session="bosun-comms"))
     (text,) = _to_watcher(_tick(remote, tmp_path))
     assert "a ledger's word, unchecked" in text
+
+
+def test_a_lookout_found_by_its_folder_never_gets_the_owners_note(remote, tmp_path):
+    """No named watcher is live: the session in a lookout's folder is a guess, which any
+    local process can make, so the owner's message reaches it as a connector's."""
+    guessed = _session("guessed", socket_path="/tmp/guessed.sock")
+    find, delivered, deliver = _board({})
+    put(remote, "intents", "k1", _signed(session="bosun-comms"))
+    courier.tick(
+        str(remote),
+        mirror=tmp_path / "mirror",
+        copy=courier.dir_copy,
+        recap=fake_recap,
+        live=fake_live,
+        events_path=tmp_path / "events.jsonl",
+        now=NOW,
+        find=find,
+        deliver=deliver,
+        watcher=("cn-mac",),
+        lookouts=lambda: [guessed],
+        **KEYED,
+    )
+    texts = [t for sock, t in delivered if sock == "/tmp/guessed.sock"]
+    assert texts and all(courier.OWNER_NOTE not in t for t in texts)
+    assert all(courier.CONNECTOR_NOTE in t for t in texts)
