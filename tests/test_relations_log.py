@@ -111,6 +111,10 @@ def site(browser):
     context.close()
 
 
+def out_of_sight(page):
+    page.evaluate("Object.defineProperty(document, 'hidden', {get: () => true})")
+
+
 def says(page):
     return page.locator(".log-says").first
 
@@ -332,6 +336,7 @@ def test_a_day_that_is_not_there_is_named_and_can_be_asked_for_again(site):
     older = site.docs["log-s1.json"]["days"][-1]["document"]
     good = site.docs.pop(older)
     site.log()
+    out_of_sight(site)  # so it does not find the day by itself first
     site.locator("button", has_text="earlier message").click()
     expect(site.locator(".log-lost")).to_contain_text("2 messages")
     site.docs[older] = good
@@ -497,6 +502,17 @@ def comes_back(page):
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
 
 
+def looks_until(page, seen):
+    """Back in sight until ``seen()``: a look that began before the files changed may
+    still be under way, and then this one is not made."""
+    for _ in range(100):
+        comes_back(page)
+        page.wait_for_timeout(50)
+        if seen():
+            return
+    raise AssertionError("no look found what changed")
+
+
 def test_a_log_left_open_takes_what_is_new_when_it_is_back_in_sight(site):
     site.docs = served(EARLY)
     site.log()
@@ -573,7 +589,7 @@ def test_an_ask_the_head_does_not_know_yet_may_wait(site):
     asks = site.locator(".log-row", has_text="Rotate the key")
     expect(asks).to_contain_text("May still wait on you")
     site.docs = whole
-    comes_back(site)
+    looks_until(site, lambda: "Still waits on you" in asks.inner_text())
     expect(asks).to_contain_text("Still waits on you")
 
 
@@ -698,9 +714,7 @@ def test_nothing_is_asked_for_while_the_page_is_out_of_sight(site):
     site.docs = served(EARLY)
     site.log()
     expect(site.locator(".log-ask")).to_have_count(1)
-    site.evaluate(
-        "Object.defineProperty(document, 'hidden', {get: () => true, configurable: true})"
-    )
+    out_of_sight(site)
     asked = len(site.asked)
     comes_back(site)
     site.wait_for_timeout(200)
@@ -725,8 +739,7 @@ def test_a_check_made_for_another_log_than_the_one_read_is_not_claimed(site):
     site.wait_for_timeout(100)
     expect(site.locator(".log-fresh")).not_to_contain_text("Checked")
     site.docs = new
-    comes_back(site)
-    expect(site.locator(".log-fresh")).to_contain_text("Checked")
+    looks_until(site, lambda: "Checked" in site.locator(".log-fresh").inner_text())
     expect(site.locator(".log-row", has_text="Rotate the key")).to_be_visible()
 
 
@@ -768,8 +781,7 @@ def test_a_day_that_arrives_after_its_head_is_found_without_a_tap(site):
     site.log()
     expect(site.locator(".log-lost")).to_have_count(1)
     site.docs = new
-    comes_back(site)
-    expect(site.locator(".log-row")).to_have_count(1)
+    looks_until(site, lambda: site.locator(".log-row").count() == 1)
     expect(site.locator(".log-lost")).to_have_count(0)
 
 
