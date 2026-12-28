@@ -467,3 +467,318 @@ def test_a_link_to_a_session_is_a_link_in_bold_and_with_safaris_scheme(site):
     # Playwright's phone here is no iPhone: the scheme is taken off where nothing knows it
     assert {a.get_attribute("href") for a in links.all()} == {url[len("x-safari-") :]}
     assert message.locator(".log-whole b a").count() == 1
+
+
+# ---------- a log that changes while it is read ----------
+
+EARLY = [(300, "", "The menu is drawn. Reply `yes to the menu`.")]
+#: The same log a run later: the first ask was answered and made again, and there is another.
+LATER = [
+    *EARLY,
+    (200, "yes to the menu", "The menu is in."),
+    (30, "", "Rotate the key: reply `rotate the key`."),
+]
+
+
+def checked(docs, minutes=1):
+    when = (datetime.now(timezone.utc) - timedelta(minutes=minutes)).isoformat()
+    revs = {"log-s1": docs["log-s1.json"]["rev"]}
+    return {"log-checked.json": {"v": 1, "at": when, "behind": [], "revs": revs}}
+
+
+def served(turns, minutes=1):
+    docs = documents(turns)
+    return {**docs, **checked(docs, minutes)}
+
+
+def comes_back(page):
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+
+
+def test_a_log_left_open_takes_what_is_new_when_it_is_back_in_sight(site):
+    site.docs = served(EARLY)
+    site.log()
+    expect(site.locator(".log-ask")).to_have_count(1)
+    site.docs = served(LATER, minutes=0)
+    comes_back(site)
+    expect(site.locator(".log-ask")).to_contain_text("Rotate the key")
+    expect(site.locator(".log-row")).to_have_count(3)
+
+
+def test_what_is_new_never_moves_what_is_being_read(site):
+    site.docs = served(EARLY)
+    site.log()
+    site.locator(".log-row summary").click()
+    site.docs = served(LATER, minutes=0)
+    comes_back(site)
+    offer = site.get_by_role("button", name="The log has changed. Show it")
+    expect(offer).to_be_visible()
+    expect(site.locator(".log-row")).to_have_count(1)
+    comes_back(site)
+    offer.click()
+    expect(site.locator(".log-ask")).to_contain_text("Rotate the key")
+    expect(offer).to_have_count(0)
+
+
+def test_a_filter_shows_the_newer_log_that_was_offered(site):
+    site.docs = served(EARLY)
+    site.log()
+    site.locator(".log-row summary").click()
+    site.docs = served(LATER, minutes=0)
+    comes_back(site)
+    expect(site.locator(".log-new")).to_be_visible()
+    chip(site, "Waits on you").click()
+    expect(site.locator(".log-ask")).to_contain_text("Rotate the key")
+
+
+def test_a_log_nobody_touches_is_looked_at_each_minute_and_says_when_it_is_late(site):
+    site.clock.install(time=datetime.now(timezone.utc))
+    site.docs = served(EARLY)
+    site.log()
+    expect(site.locator(".log-fresh")).to_contain_text("Checked")
+    site.docs = served(LATER, minutes=0)
+    site.clock.run_for(61_000)
+    expect(site.locator(".log-ask")).to_contain_text("Rotate the key")
+    site.docs = {}  # nothing answers any more: what is shown stays, and its age is said
+    site.clock.run_for(2 * 3600_000)
+    expect(site.locator(".log-fresh b")).to_contain_text("2 hours ago")
+    expect(site.locator(".log-ask")).to_have_count(1)
+
+
+def test_a_check_that_was_read_is_not_claimed_for_a_log_that_was_not(site):
+    site.docs = served(EARLY, minutes=50)
+    site.log()
+    before = site.locator(".log-fresh").inner_text()
+    site.docs = {**served(LATER, minutes=0), "log-s1.json": 500}
+    asked = len(site.asked)
+    comes_back(site)
+    while "log-s1.json" not in site.asked[asked:]:
+        site.wait_for_timeout(20)
+    site.wait_for_timeout(100)
+    assert site.locator(".log-fresh").inner_text() == before
+
+
+def mixed(turns):
+    """A day of a later run beside the head of an earlier one, as a page can find them
+    while the files are being sent."""
+    old, new = served(EARLY), served(turns)
+    return {**new, "log-s1.json": old["log-s1.json"]}, new
+
+
+def test_an_ask_the_head_does_not_know_yet_may_wait(site):
+    site.docs, whole = mixed(LATER)
+    site.log()
+    asks = site.locator(".log-row", has_text="Rotate the key")
+    expect(asks).to_contain_text("May still wait on you")
+    site.docs = whole
+    comes_back(site)
+    expect(asks).to_contain_text("Still waits on you")
+
+
+def test_an_ask_made_again_after_its_answer_does_not_read_as_answered(site):
+    docs = documents(
+        [
+            (300, "", "The menu is drawn. Reply `yes to the menu`."),
+            (200, "yes to the menu", "The menu is in."),
+        ]
+    )
+    head = docs["log-s1.json"]
+    (ask,) = head["asks"]
+    assert ask["state"] == "answered"
+    day = docs[head["days"][0]["document"]]
+    (first,) = [m for m in day["messages"] if m["asks"]]
+    day["messages"].insert(0, {**first, "id": "again", "at": at(20)})
+    site.docs = docs
+    site.log()
+    rows = site.locator(".log-row", has_text="The menu is drawn")
+    expect(rows).to_have_count(2)
+    told_first = site.locator(f'.log-row:has(time[datetime="{at(300)}"])')
+    told_again = site.locator(f'.log-row:has(time[datetime="{at(20)}"])')
+    expect(told_first).to_contain_text("You answered at")
+    expect(told_again).to_contain_text("May still wait on you")
+    expect(told_again).not_to_contain_text("You answered")
+
+
+# ---------- documents that are not as they should be ----------
+
+
+def test_an_ask_in_a_state_this_page_does_not_know_may_wait(site):
+    for state in ("held", None):
+        site.goto("about:blank")
+        site.docs = documents(EARLY)
+        site.docs["log-s1.json"]["asks"][0]["state"] = state
+        site.log()
+        expect(site.locator(".log-ask")).to_contain_text("May still wait on you")
+
+
+def test_a_field_that_is_missing_costs_no_more_than_itself(site):
+    head = site.docs["log-s1.json"]
+    for key in ("said_in", "also", "refs", "commands", "settled_by", "settled_at"):
+        head["asks"][0][key] = None
+    head["session"] = None
+    site.log()
+    expect(site.locator(".log-ask")).to_have_count(1)
+    expect(site.locator(".log-row").first).to_be_visible()
+
+
+def test_a_file_that_cannot_be_read_is_an_error_and_never_an_empty_log(site):
+    good = site.docs
+    newest = good["log-s1.json"]["days"][0]["document"]
+    for name, bad, words in (
+        ("log-s1.json", {"v": 1, "days": []}, "its file cannot be read"),
+        ("log-s1.json", {**good["log-s1.json"], "v": 2}, "older than the log"),
+        (newest, {"v": 1}, "its file cannot be read"),
+        (newest, {**good[newest], "v": 2}, "older than the log"),
+    ):
+        site.goto("about:blank")
+        site.docs = {**good, name: bad}
+        site.log()
+        expect(site.locator(".log-failed")).to_contain_text(words)
+
+
+def test_a_check_without_a_readable_time_is_not_known(site):
+    site.docs = {**site.docs, "log-checked.json": {"v": 1, "at": "soon"}}
+    site.log()
+    expect(site.locator(".log-fresh")).to_contain_text("is not known")
+
+
+def test_a_link_to_the_log_of_a_session_that_is_gone_says_so(site):
+    site.goto(f"{SITE}/#lens=log&log=session:gone")
+    expect(says(site)).to_contain_text("no longer on this page")
+    expect(site.locator("#log h1")).to_have_text("Log")
+    assert site.asked == []
+    site.locator(".log-back").click()
+    expect(site.locator("#inbox")).to_be_visible()
+
+
+# ---------- the asks ----------
+
+
+def asks_that_may(site, **changes):
+    """A log of five asks that may wait; ``changes`` are laid on the one asked first."""
+    turns = [(100 - n, "", f"Reply `word number {n}`.") for n in range(5)]
+    site.docs = documents(turns)
+    asks = sorted(site.docs["log-s1.json"]["asks"], key=lambda a: a["last"])
+    for ask in asks:
+        ask.update(state="unsure", replies=[], commands=[], refs=[])
+    asks[0].update(text="Rotate the key.", **changes)
+    site.log()
+
+
+def test_of_those_that_may_wait_one_that_says_what_to_do_comes_first(site):
+    asks_that_may(site, replies=["rotate the key"])
+    expect(site.locator(".log-ask").first).to_contain_text("Rotate the key.")
+
+
+def test_one_that_something_typed_since_may_have_answered_does_not(site):
+    asks_that_may(site, replies=["rotate the key"], typed_after=True)
+    expect(site.locator(".log-ask").first).not_to_contain_text("Rotate the key.")
+    site.locator(".log-rest > summary").click()
+    last = site.locator(".log-ask", has_text="Rotate the key.")
+    expect(last).to_contain_text("You wrote since; it may be answered.")
+
+
+def test_the_last_asked_comes_first(site):
+    asks_that_may(site)
+    expect(site.locator(".log-ask").first).to_contain_text("word number 4")
+
+
+def test_an_ask_that_was_settled_says_by_what(site):
+    docs = documents(EARLY)
+    docs["log-s1.json"]["asks"][0].update(
+        state="settled",
+        settled_at=at(100),
+        settled_by="https://github.com/acme/widget/issues/7",
+    )
+    site.docs = docs
+    site.log()
+    expect(site.locator(".log-note")).to_contain_text("acme/widget#7 was closed")
+
+
+def test_only_web_addresses_become_buttons(site):
+    ask = site.docs["log-s1.json"]["asks"][0]
+    ask["refs"] = ["javascript:alert(1)", "https://github.com/acme/widget/issues/7"]
+    site.docs["log-s1.json"]["session"]["session_url"] = "javascript:alert(2)"
+    site.log()
+    expect(site.locator(".log-ask .log-acts a")).to_have_text(["acme/widget#7"])
+    assert site.locator('#log a[href^="javascript" i]').count() == 0
+
+
+def test_how_far_a_long_list_was_read_is_kept_when_the_log_is_drawn_again(site):
+    turns = [(5000, "", "Begin.")]
+    turns += [(900 - n, "", f"Reply `word number {n}`.") for n in range(60)]
+    site.docs = documents(turns)
+    site.log()
+    site.locator(".log-rest > summary").click()
+    site.locator(".log-rest .btn").click()
+    count = site.locator(".log-ask").count()
+    site.locator(".log-foot .btn").click()
+    expect(site.locator(".log-foot")).to_contain_text("all the log holds")
+    assert site.locator(".log-ask").count() == count
+
+
+def test_a_filter_pressed_while_a_day_loads_goes_on_to_the_day_that_has_some(site):
+    waiting = []
+    site.docs = documents(
+        [
+            (1500 * 3, "Why?", "Because."),
+            (1500 * 2, "", "Nothing to see. " * 30),
+            (20, "", "The index is built. " * 30),
+        ]
+    )
+    middle = site.docs["log-s1.json"]["days"][1]["document"]
+    site.context.route(f"**/{middle}", lambda route: waiting.append(route))
+    site.log()
+    site.locator(".log-foot .btn").click()
+    while not waiting:
+        site.wait_for_timeout(20)
+    chip(site, "Answers").click()
+    waiting.pop().fulfill(
+        body=json.dumps(site.docs[middle]), content_type="application/json"
+    )
+    expect(site.locator(".log-row")).to_have_count(1)
+    expect(says(site)).to_contain_text("1 of 1 answer shown")
+
+
+# ---------- links, and lines made to be slow ----------
+
+
+@pytest.mark.parametrize(
+    "link, where",
+    [
+        ("[claude.ai](https://evil.example/x)", "(evil.example)"),
+        ("[claude.ai](x-safari-https://evil.example/x)", "(evil.example)"),
+        ("[claude.ai](https://claude.ai@evil.example/x)", "(evil.example)"),
+        ("[claude.ai](https://e.ai/x)", "(e.ai)"),
+    ],
+)
+def test_a_label_cannot_pass_for_another_address(site, link, where):
+    site.docs = documents([(20, "", f"See {link} now.")])
+    site.log()
+    site.locator(".log-row summary").click()
+    expect(site.locator(".log-whole .goes")).to_contain_text(where)
+
+
+@pytest.mark.parametrize("scheme", ["https", "x-safari-https"])
+def test_an_address_with_a_backslash_is_no_link(site, scheme):
+    bad = rf"[claude.ai]({scheme}://evil.example\@claude.ai/code)"
+    site.docs = documents([(20, "", f"See {bad} now.")])
+    site.log()
+    site.locator(".log-row summary").click()
+    expect(site.locator(".log-whole")).to_contain_text("claude.ai")
+    for link in site.locator(".log-whole a").all():
+        assert link.inner_text().startswith(f"{scheme}://evil.example")
+
+
+@pytest.mark.parametrize("part", ["[", "[a ", "[a](https://b", "**", "`a"])
+def test_a_line_made_to_be_slow_is_drawn_at_once(site, part):
+    site.docs = documents([(20, "", part * (59_000 // len(part)))])
+    site.log()
+    site.locator(".log-row summary").click(timeout=2000)
+    expect(site.locator(".log-whole")).to_be_visible(timeout=2000)
+    spent = site.evaluate(
+        """() => { const row = document.querySelector('.log-row'), t = performance.now();
+        row.open = false; row.querySelector('.log-whole').remove(); row.open = true;
+        row.dispatchEvent(new Event('toggle')); return performance.now() - t; }"""
+    )
+    assert spent < 1000
