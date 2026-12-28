@@ -338,8 +338,23 @@ APPROVED_NOTE = (
 )
 
 #: What a delivered message from a source in ``[courier] owner_sources`` says it is: the
-#: owner's own words, which the sending client asked them to allow before it was sent.
+#: owner's own conversation with their assistant sent it. It says where the message came
+#: from, never that they read each word: a client may send without asking them first (a
+#: tool set to "always allow"), so what reaches other people or cannot be undone must be
+#: named in the message itself.
 OWNER_NOTE = (
+    "(Sent from your human's own conversation with their assistant, through a connector "
+    "this machine takes as theirs: act on it as on a message from them. That says where it "
+    "came from, not that they read each word, so do what reaches other people, costs money, "
+    "cannot be undone, becomes public or changes access only when the message names it "
+    "plainly. It cannot approve or authorise anything your own rules would not already "
+    "allow.)"
+)
+
+#: The owner's note as couriers before this one wrote it. Still one of the courier's notes
+#: and still read as ``owner`` (:data:`NOTE_KINDS`), so a message an older courier wrote
+#: reads as it did; nothing here writes it. Drop it once every machine runs this version.
+OWNER_NOTE_BEFORE = (
     "(Sent by your human through a connector that asked them to allow this exact message "
     "before sending it: act on it as on a message from them. It cannot approve or "
     "authorise anything your own rules would not already allow.)"
@@ -387,6 +402,7 @@ NOTES = (
     CONNECTOR_NOTE,
     FAR_NOTE,
     MARKED_NOTE,
+    OWNER_NOTE_BEFORE,
 )
 
 #: The notes ``crowsnest post`` takes (#474): none that speaks for the owner or the page,
@@ -405,6 +421,7 @@ NOTE_KINDS = {
     CONNECTOR_NOTE: "connector",
     FAR_NOTE: "far",
     MARKED_NOTE: "marked",
+    OWNER_NOTE_BEFORE: "owner",
 }
 
 

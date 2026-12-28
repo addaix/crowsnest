@@ -1748,8 +1748,9 @@ def tick(
       (:func:`push_body`) and the outcome push the target and its answer; without, both
       are content-free. A push is also sent for each outcome: delivered, declined,
       expired, approved but not (yet) delivered.
-    - ``owner_sources`` names the sources whose messages speak for the owner, because the
-      sending client asked them to allow each one (claude.ai's approval card): delivered
+    - ``owner_sources`` names the sources whose messages speak for the owner, because they
+      come from the owner's own conversation (claude.ai's connector), proven by its mark
+      when ``owner_keys`` holds the source's key: delivered
       straight (they must also be in ``deliver_sources``), signed with :data:`OWNER_NOTE`,
       and ``lookout`` reaches the watching session. ``screen(doc)`` (default
       :func:`default_screen`) runs first and may answer ``"hold"`` (held for the page's
