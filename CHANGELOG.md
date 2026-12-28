@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.515] - 2026-12-28
+
+- A session's log on the relations page: what waits, and what it told you ([#887](https://github.com/addaix/crowsnest/pull/887))
+
 ## [0.0.514] - 2026-12-28
 
 - The canary checks where each message landed and as whose words, and counts the second yeses ([#895](https://github.com/addaix/crowsnest/pull/895))
