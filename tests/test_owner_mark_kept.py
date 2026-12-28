@@ -1,4 +1,4 @@
-"""One yes is enough (#542 of the owner's tracker): a message the owner marked keeps their
+"""One yes is enough (#892): a message the owner marked keeps their
 yes whatever name it was sent to, and a message without a valid mark is exactly as before.
 
 A message for a session that is not live goes to the watching session. Before this, such a

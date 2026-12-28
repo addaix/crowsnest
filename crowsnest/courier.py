@@ -327,7 +327,7 @@ def is_lookout_name(name: str, watcher: Iterable[str] = ()) -> bool:
     )
 
 
-#: A successor's name as a ledger writes a handover: "handed over to <name>" (#542).
+#: A successor's name as a ledger writes a handover: "handed over to <name>" (#892).
 _HANDED_OVER = re.compile(
     r"\bhand(?:ed|ing|s)?[ -]?over to [`\"'*]*([A-Za-z0-9][A-Za-z0-9._-]{0,79})"
 )
@@ -354,7 +354,7 @@ def _why_not_live(
     find: Callable[[str], object],
     ledger_of: Callable[[str], Mapping] | None = None,
 ) -> str:
-    """Why an owner's message for ``name`` came to the watching session instead (#542): no
+    """Why an owner's message for ``name`` came to the watching session instead (#892): no
     session of that name, one that ended, or one that ended and handed over to another,
     which is named with whether it is live, so the watching session can pass it on.
     Nothing here is ever a reason to deliver anywhere: it is said, not followed."""
@@ -4360,7 +4360,7 @@ def _origin(source: str) -> str:
 def _detail(kind: str, intent: str, doc: Mapping, mark: str = "") -> str:
     """The ``intent`` event's detail: ``<kind> <id>: <text>``, saying the source unless it
     is the page's own, so the watching session knows whose words it is relaying, and for a
-    source that signs (``mark``) whether its owner mark checked, and why not (#542).
+    source that signs (``mark``) whether its owner mark checked, and why not (#892).
 
     >>> _detail('tell', 'n1', {'text': 'go', 'source': 'claude-ai'}, 'owner mark valid')
     'tell n1 (from claude-ai, owner mark valid): go'
@@ -4775,7 +4775,7 @@ def _route(
     mark is missing or does not check, #486): it then goes to the watching session,
     never straight to its session, unless the owner approved it on the page.
 
-    ``marked`` says the message's source signs and its owner mark checked (#542). Such a
+    ``marked`` says the message's source signs and its owner mark checked (#892). Such a
     message that comes to the watching session (no session of that name, one that ended:
     :func:`_why_not_live` says which, from its ledger through ``ledger_of``, and names a
     successor it handed over to) keeps :data:`OWNER_NOTE` and the lookout's act there, as
@@ -4791,7 +4791,7 @@ def _route(
     where = str(doc.get("home") or "")
     text = str(doc.get("text") or "")
     held_since = _since(doc.get("held_since"), now)
-    # The owner's own words, proven by their mark (#542): kept as theirs wherever they go,
+    # The owner's own words, proven by their mark (#892): kept as theirs wherever they go,
     # but only where a right name would have delivered them as theirs (the switch on, the
     # source delivered, an ask or tell), so a wrong name opens nothing a right one would not.
     owners_own = (
