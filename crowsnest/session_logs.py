@@ -35,6 +35,7 @@ import time
 from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from dataclasses import replace as replace_fields
+from datetime import datetime, timedelta, timezone
 from functools import cache, lru_cache
 from pathlib import Path
 
@@ -67,8 +68,12 @@ CACHE_VERSION = 1
 MAX_MESSAGE = 60_000
 #: The most of the person's own words that is shown over the message that answers them.
 MAX_ASKED = 200
+#: Hours before a session's last message in which an unanswered ask is surely open.
+FRESH_H = 24
 #: The most of a session's name.
 MAX_LABEL = 80
+#: What a head counts for each day: a page offers these as filters before it has the day.
+KINDS = ("answers", "recap", "writeback")
 #: How many days of messages have documents, unless told.
 DFLT_DAYS = 7
 #: How long a run may read and judge before it leaves the rest for the next. The first one
@@ -78,6 +83,8 @@ DFLT_SECONDS = 45.0
 KEEP_READ_S = 7 * 24 * 3600.0
 #: What :func:`refresh` remembers of the documents it made, beside what was read.
 MADE = "made.json"
+#: The document that says when the logs were last looked at, and which are behind.
+CHECKED = f"log-checked{SUFFIX}"
 #: How many newly judged messages of one transcript are kept at a time.
 SAVE_EVERY = 100
 
@@ -210,6 +217,17 @@ def name_of(home: str, session_id: str) -> str:
     return PREFIX + page_name(home, session_id).removeprefix("session-")
 
 
+def _fresh_since(messages: Sequence[_told.Message]) -> str:
+    """The time from which an ask that nothing answered is surely open: :data:`FRESH_H`
+    before the session's last message. One made earlier, and not again since, was dropped
+    by the session itself: it may have been done where no transcript shows it."""
+    last = max((m.at for m in messages), default="")
+    if not last:
+        return ""
+    ended = datetime.fromisoformat(last.replace("Z", "+00:00"))
+    return (ended - timedelta(hours=FRESH_H)).isoformat().replace("+00:00", "Z")
+
+
 def documents(
     row: Mapping,
     found: Told,
@@ -229,10 +247,13 @@ def documents(
 
     name = name_of(str(row.get("home") or ""), str(row["session_id"]))
     recent = [m for m in found.messages if m.at >= since]
+    fresh = _fresh_since(found.messages)
     # What was typed before `since` in the other sessions was not read: an ask older than
     # that may have been answered there.
     kept = [
-        a if a.last >= since else replace_fields(a, state=_told.UNSURE)
+        a
+        if a.state != _told.OPEN or a.last >= max(since, fresh)
+        else replace_fields(a, state=_told.UNSURE)
         for a in asks
         if a.last >= since or a.state == _told.OPEN
     ]
@@ -247,6 +268,10 @@ def documents(
             message["asked"] = shown_line(asked.text, limit=MAX_ASKED)
             message["asked_at"] = asked.at
         days.setdefault(message["at"][:10], []).append(message)
+    dated = {
+        day: _with_rev({"v": VERSION, "day": day, "messages": held})
+        for day, held in days.items()
+    }
     head = {
         "v": VERSION,
         "reader": log["reader"],
@@ -258,20 +283,31 @@ def documents(
             "session_url": _html.unescape(Sanitizer().url(row.get("session_url"))),
         },
         "read_to": log["read_to"],
+        "since": since[:10],
         "asks": log["asks"],
         "older": sum(a.state == _told.UNSURE and a.last < since for a in asks),
         "days": [
-            {"day": day, "document": f"{name}.{day}{SUFFIX}", "messages": len(held)}
+            {
+                "day": day,
+                "document": f"{name}.{day}{SUFFIX}",
+                "rev": dated[day]["rev"],
+                "messages": len(held),
+                "kinds": {k: sum(bool(m[k]) for m in held) for k in KINDS},
+            }
             for day, held in sorted(days.items(), reverse=True)
         ],
     }
     return {
-        f"{name}{SUFFIX}": head,
-        **{
-            f"{name}.{day}{SUFFIX}": {"v": VERSION, "day": day, "messages": held}
-            for day, held in days.items()
-        },
+        f"{name}{SUFFIX}": _with_rev(head),
+        **{f"{name}.{day}{SUFFIX}": document for day, document in dated.items()},
     }
+
+
+def _with_rev(document: dict) -> dict:
+    """``document`` with ``rev``, a mark of what it holds. The files of a log are sent one
+    after the other: a day's ``rev`` stands in the head too, and the head's in
+    :data:`CHECKED`, so a page can tell two that were not made in the same run."""
+    return {**document, "rev": _key(_text(document))[:12]}
 
 
 def _text(document: Mapping) -> str:
@@ -434,7 +470,7 @@ def _refresh(
         if clock() > until:
             waiting += 1
             kept.add(name)
-            stamps[name] = {"at": at}
+            stamps[name] = {"at": at, "rev": (before.get(name) or {}).get("rev", "")}
             continue
         session = str(row["session_id"])
         try:
@@ -452,12 +488,20 @@ def _refresh(
             stamps[name] = {
                 "at": time.time(),
                 "stamp": stamp,
+                "rev": document[f"{name}{SUFFIX}"]["rev"],
                 "replies": replies,
                 "typed": elsewhere(replies),
                 "refs": _known(sorted({u for a in asks for u in a.refs}), ref_state),
             }
         except Exception as exc:  # noqa: BLE001 -- as above
             fail(label, name, exc)
+    # A log that did not change keeps its documents, so when it was looked at is said here:
+    # a page can tell a quiet session from a log that nothing keeps up any more.
+    behind = sorted(kept - {name for name, stamp in stamps.items() if "stamp" in stamp})
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    revs = {n: s["rev"] for n, s in sorted(stamps.items()) if s.get("rev")}
+    checked = {"v": VERSION, "at": now, "behind": behind, "revs": revs}
+    made.append({CHECKED: _text(checked)})
     result = write(made, keep=kept, root=target)
     replace(folder / MADE, json.dumps(stamps))
     for file in folder.glob(f"*{SUFFIX}"):
@@ -466,7 +510,7 @@ def _refresh(
             file.unlink(missing_ok=True)
     return {
         **result,
-        "made": len(made),
+        "made": len(made) - 1,
         "unchanged": unchanged,
         "waiting": waiting,
         "failed": failed,

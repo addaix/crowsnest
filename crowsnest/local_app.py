@@ -268,10 +268,11 @@ def making_page(tool: str, *, every: int = MAKING_RELOAD_S) -> str:
 
 
 def dflt_relations() -> str:
-    """The relations page, made now, its navigation pointing at this app's pages."""
+    """The relations page, made now, its navigation pointing at this app's pages. It
+    offers no session's log: this app does not serve them."""
     from crowsnest import tools
 
-    return tools.relations_page(nav=NAV)["html"]
+    return tools.relations_page(nav=NAV, logs="")["html"]
 
 
 def dflt_loops() -> str:

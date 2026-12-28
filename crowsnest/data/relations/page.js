@@ -81,7 +81,7 @@
     ['free', 'Free', 'Everything shown, pulled together by its links: what clusters around what.']
   ];
   var OPENS_ON = CFG.entry === 'map' || CFG.entry === 'board' ? CFG.entry : 'inbox'; /* the lens an address that names none means; docket and hybrid are former names of the inbox */
-  var S = { lens: OPENS_ON, box: 'all', view: 'all', show: 'key', focus: '', sel: '', explore: '', only: '', on: [], refs: false, approval: '', find: null }; /* find: what is typed in the search box; null when it is closed */
+  var S = { lens: OPENS_ON, box: 'all', view: 'all', show: 'key', focus: '', sel: '', explore: '', only: '', on: [], refs: false, approval: '', log: '', kinds: '', oldest: '', find: null }; /* find: what is typed in the search box; null when it is closed */
   var MAPS_OWN = ['view', 'show', 'focus', 'explore', 'only', 'on', 'refs']; /* what only the sessions' map has: an address that names one of these and no lens means the map */
   var WORD = CFG.approvals || null; /* the one word for the place where a message waits for a yes */
   var APPROVALS_ON = !!(CFG.console && WORD && typeof cnHttpStore !== 'undefined'); /* the store's script declares it; without one the page has no such place */
@@ -109,7 +109,9 @@
     });
     var said = false;
     if (S.lens === 'docket') { S.lens = 'inbox'; said = true; } /* its former name, in links made before */
-    if (['map', 'inbox', 'board', 'approvals'].indexOf(S.lens) < 0) { S.lens = OPENS_ON; given.delete('lens'); said = true; } /* no place of any page: as if none was named */
+    if (S.lens === 'log' && !(CFG.logs && S.log)) { S.lens = OPENS_ON; given.delete('lens'); said = true; } /* a page without logs; a session gone since the link was made is said there */
+    if (S.lens !== 'log') S.log = S.kinds = S.oldest = '';
+    if (['map', 'inbox', 'board', 'approvals', 'log'].indexOf(S.lens) < 0) { S.lens = OPENS_ON; given.delete('lens'); said = true; } /* no place of any page: as if none was named */
     var unsaid = !given.has('lens'); /* no place, or one this page does not have (#614) */
     if (unsaid && S.lens === 'inbox' && MAPS_OWN.some(function (k) { return given.has(k); })) { S.lens = 'map'; said = true; } /* a link made when the page opened on the map did not have to say so */
     if (S.lens === 'approvals' && !APPROVALS_ON) { S.lens = OPENS_ON; unsaid = true; said = true; }
@@ -140,6 +142,7 @@
     if (S.refs) p.set('refs', '1');
     if (S.lens === 'inbox' && S.box !== 'all') p.set('box', S.box);
     if (S.lens === 'approvals' && S.approval) p.set('approval', S.approval);
+    if (S.lens === 'log') ['log', 'kinds', 'oldest'].forEach(function (k) { if (S[k]) p.set(k, S[k]); });
     if (S.find !== null) p.set('find', S.find);
     var url = '#' + p.toString();
     if (url === location.hash) return false;
@@ -162,7 +165,7 @@
     var chosen = S.only, kept = closed && S.only !== was.had ? S.only : null; /* what was chosen or cleared beside a pane stays so when it closes */
     var followed = !(now && typeof now.at === 'number'); /* an address, not a step in the page's own history */
     if (followed) stamp({ at: depth() + 1 }); else here = now;
-    S.sel = ''; S.focus = ''; S.explore = ''; S.only = ''; S.box = 'all'; S.lens = OPENS_ON; S.approval = ''; S.find = null;
+    S.sel = ''; S.focus = ''; S.explore = ''; S.only = ''; S.box = 'all'; S.lens = OPENS_ON; S.approval = ''; S.log = S.kinds = S.oldest = ''; S.find = null;
     if (S.view === 'focus') S.view = 'all'; /* an address made in a focus says so: one that does not was made before it */
     readHash();
     var over = !!here.pane; /* what Close closes by going back: a place may show the details too, and Close leaves it where it is */
@@ -387,6 +390,7 @@
     /* Only a web address becomes a link: a reference is text a session wrote. */
     if (/^https?:\/\//i.test(d.url || '')) { acts.appendChild(el('a', { class: 'btn', href: d.url, target: '_blank', rel: 'noopener noreferrer', text: n.type === 'session' ? 'Open session' : 'Open' })); acts.lastChild.insertAdjacentHTML('beforeend', EXTERNAL); }
     acts.appendChild(el('button', { class: 'btn', type: 'button', text: 'Focus here', on: { click: function () { press(this); hideSheet(); sheetPushed = false; S.lens = 'map'; S.view = 'focus'; S.focus = id; focusPushed = writeHash('pane'); render(); } } }));
+    if (logName(id)) acts.appendChild(el('button', { class: 'btn', type: 'button', id: 'to-log', text: 'Log', on: { click: function () { press(this); openLog(id); } } }));
     body.appendChild(acts);
     var t = function (type, dir) { return (dir === 'in' ? ins(type, id).map(function (l) { return l.source; }) : outs(type, id).map(function (l) { return l.target; })); };
     var linkAge = function (type, dir) { return function (other) { var l = (dir === 'in' ? ins(type, id) : outs(type, id)).filter(function (x) { return (dir === 'in' ? x.source : x.target) === other; })[0]; return l && l.data.at ? age(l.data.at) : (l && l.data.count ? l.data.count + '×' : ''); }; };
@@ -933,8 +937,9 @@
     'check': ['M20 6 9 17l-5-5']
   };
   function icon(name) { /* undefined for a name the page does not draw: the component then shows the words alone */
-    var paths = ICON[name];
-    if (!paths) return undefined;
+    return ICON[name] && drawn(ICON[name]);
+  }
+  function drawn(paths) {
     var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'i'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
     paths.forEach(function (d) { var path = document.createElementNS(NS, 'path'); path.setAttribute('d', d); svg.appendChild(path); });
@@ -1431,27 +1436,30 @@
       el('span', { class: 'row-say', text: rowAsk(n) || CLASS_WORDS.needs }),
       el('span', { class: 'row-meta' }, [el('b', { text: d.label }), where ? el('span', { class: 'row-place', text: label(where) }) : null, onMachine(d.machine)])]), cls(n) === 'needs' ? 'ask' : 'session');
   }
-  var INLINE = /\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?])/g;
+  var INLINE = /\*\*([^*\n]+)\*\*|`([^`\n]+)`|\[([^\]\n]{1,300})\]\(((?:x-safari-)?https?:\/\/[^\s)\\]{1,2000})\)|((?:x-safari-)?https?:\/\/[^\s\\<>"')\]]+[^\s\\<>"')\].,;:!?])/g;
+  var IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); /* an iPad says it is a Mac */
+  function goesTo(url) { return IOS ? url : url.replace(/^x-safari-/i, ''); } /* "open this in Safari" is a scheme only a phone or an iPad knows */
   function inline(text, into) { /* bold, code, links: built as nodes, never as markup */
     var last = 0, m;
     INLINE.lastIndex = 0;
     while ((m = INLINE.exec(text))) {
       into.appendChild(linked(text.slice(last, m.index)));
-      if (m[1]) into.appendChild(el('b', { text: m[1] }));
+      if (m[1]) { into.appendChild(inline(m[1], el('b'))); INLINE.lastIndex = m.index + m[0].length; } /* a link in bold is a link */
       else if (m[2]) into.appendChild(el('code', { text: m[2] }));
       else {
         /* a link a session wrote: its words, and beside them where it really goes, so a label cannot pass for another address */
-        into.appendChild(el('a', { href: m[4] || m[5], target: '_blank', rel: 'noopener noreferrer', text: m[3] || m[5] }));
-        if (m[3] && m[3].indexOf(host(m[4])) < 0) into.appendChild(el('span', { class: 'goes', text: ' (' + host(m[4]) + ')' }));
+        into.appendChild(el('a', { href: goesTo(m[4] || m[5]), target: '_blank', rel: 'noopener noreferrer', text: m[3] || m[5] }));
+        if (m[3] && !names(m[3], host(m[4]))) into.appendChild(el('span', { class: 'goes', text: ' (' + host(m[4]) + ')' }));
       }
       last = m.index + m[0].length;
     }
     into.appendChild(linked(text.slice(last)));
     return into;
   }
-  function host(url) { try { return new URL(url).host; } catch (e) { return ''; } }
+  function host(url) { try { return new URL(url.replace(/^x-safari-/i, '')).host; } catch (e) { return ''; } } /* of the address the link opens */
+  function names(label, where) { return !!where && (' ' + label.toLowerCase() + ' ').split(/[^a-z0-9.:-]+/).indexOf(where) >= 0; } /* the whole host, not a part of another one */
   function plain(text) { /* the same words on one line, for a row that shows only their start */
-    return String(text).replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/g, '$1').replace(/^\s*#+\s+/gm, '').replace(/\s+/g, ' ').trim();
+    return String(text).replace(/\*\*([^*\n]+)\*\*/g, '$1').replace(/`([^`\n]+)`/g, '$1').replace(/\[([^\]\n]{1,300})\]\((?:x-safari-)?https?:\/\/[^\s)]{1,2000}\)/g, '$1').replace(/^\s*#+\s+/gm, '').replace(/\s+/g, ' ').trim();
   }
   function prose(text) { /* paragraphs, list items and headings, as the session wrote them */
     var box = el('div', { class: 'ans-full' }), fence = null;
@@ -2331,6 +2339,16 @@
       box.appendChild(el('p', { class: 'key' }, [el('span', { class: k[0] }), k[1]]));
     });
   }
+  /* ---------- one session's log (log.js): a place of its own, opened from its details ---------- */
+  var LOG = null;
+  function logName(id) { return id && CFG.logs && Object.prototype.hasOwnProperty.call(CFG.logs.names, id) ? CFG.logs.names[id] : ''; }
+  function openLog(id) { leaveFind(); hideSheet(); sheetPushed = false; S.sel = ''; S.log = id; S.kinds = S.oldest = ''; S.lens = 'log'; writeHash(true); render(); window.scrollTo(0, 0); }
+  function drawLog() {
+    if (!LOG) LOG = cnLog({ el: el, prose: prose, plain: plain, copy: copyText, draw: drawn }, { into: $('log'), href: CFG.logs.href,
+      go: function (p, push) { S.kinds = p.only.join(','); S.oldest = p.oldest ? '1' : ''; writeHash(push); render(); },
+      back: function () { if (depth() > 0) history.back(); else { S.lens = OPENS_ON; S.log = S.kinds = S.oldest = ''; writeHash(); render(); } } });
+    LOG.show({ id: S.log, name: logName(S.log), label: N.has(S.log) ? label(S.log) : '', url: ((N.get(S.log) || {}).data || {}).url || '', only: S.kinds ? S.kinds.split(',') : [], oldest: !!S.oldest });
+  }
   function render() {
     document.body.setAttribute('data-lens', S.lens);
     if (inSessions()) lastForm = S.lens;
@@ -2355,7 +2373,9 @@
     sentence();
     layers();
     if (S.find !== null) showFind(false); else hideFind();
+    if (S.lens !== 'log' && LOG) LOG.hide();
     if (S.lens === 'approvals') drawApprovals();
+    else if (S.lens === 'log') drawLog();
     else if (S.lens === 'inbox') drawInbox();
     else { /* Sessions: the same strip and switch over either form (#332) */
       strip();

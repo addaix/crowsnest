@@ -381,6 +381,71 @@ def test_rsync_publishing_runs_rsync_and_returns_where_it_went(tmp_path, monkeyp
     assert ran[0][0][0] == "rsync"
 
 
+def test_the_file_that_vouches_for_the_others_goes_last(tmp_path, monkeypatch):
+    ran = []
+    monkeypatch.setattr(publish.shutil, "which", lambda name: "/usr/bin/rsync")
+    monkeypatch.setattr(publish, "_run", lambda argv, *, what: ran.append(argv))
+    publish.sync_dir(
+        tmp_path, "me@host:/srv/logs", pattern="log-*.json", last="log-c.json"
+    )
+    first, second = ran
+    assert first.index("--exclude=log-c.json") < first.index("--include=log-*.json")
+    assert "--include=log-c.json" in second and "--include=log-*.json" not in second
+
+    def refuse(argv, *, what):
+        ran.append(argv)
+        raise ValueError("cut")
+
+    ran.clear()
+    monkeypatch.setattr(publish, "_run", refuse)
+    with pytest.raises(ValueError):
+        publish.sync_dir(tmp_path, "me@host:/srv/logs", last="log-c.json")
+    assert len(ran) == 1
+
+
+def test_in_a_folder_here_too_it_goes_last_and_a_day_before_its_head(
+    tmp_path, monkeypatch
+):
+    ours = tmp_path / "ours"
+    ours.mkdir()
+    names = ["log-checked.json", "log-x.json", "log-x.2026-01-01.json", "log-a.json"]
+    for name in names:
+        (ours / name).write_text("new")
+    put, order = publish.Path.replace, []
+    monkeypatch.setattr(
+        publish.Path, "replace", lambda a, b: order.append(b.name) or put(a, b)
+    )
+    there = str(tmp_path / "theirs")
+    publish.sync_dir(ours, there, pattern="log-*.json", last="log-checked.json")
+    assert order == [
+        "log-a.json",
+        "log-x.2026-01-01.json",
+        "log-x.json",
+        "log-checked.json",
+    ]
+
+
+@pytest.mark.skipif(not publish.shutil.which("rsync"), reason="needs rsync")
+def test_rsync_neither_sends_nor_removes_the_one_it_leaves(tmp_path):
+    """The real program, between two folders here: what its filters do with the names."""
+    ours, theirs = tmp_path / "ours", tmp_path / "theirs"
+    ours.mkdir(), theirs.mkdir()
+    for name in ("log-a.json", "log-c.json"):
+        (ours / name).write_text("new")
+    for name in ("log-c.json", "log-gone.json", "page.html"):
+        (theirs / name).write_text("old")
+    argv = publish.rsync_dir_argv(
+        ours, "me@host:/x", pattern="log-*.json", leaving="log-c.json"
+    )
+    at = argv.index("-e")
+    publish._run([*argv[:at], f"{ours}/", f"{theirs}/"], what="rsync")
+    assert {f.name: f.read_text() for f in theirs.iterdir()} == {
+        "log-a.json": "new",
+        "log-c.json": "old",
+        "page.html": "old",
+    }
+
+
 def test_a_run_record_with_a_garbled_length_still_reads(tmp_path):
     (tmp_path / publish.STATUS_NAME).write_text(
         '{"made_at": "2026-01-01T12:00:00+00:00", "seconds": "slow"}'

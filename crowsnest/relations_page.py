@@ -135,7 +135,7 @@ _PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <title>{title}</title>
-<style>{tokens}{css}{toast_css}</style></head>
+<style>{tokens}{css}{log_css}{toast_css}</style></head>
 <body data-lens="map">
 <header class="top">
 <div class="bar"><span class="brand">{title}</span>
@@ -170,6 +170,7 @@ _PAGE = """<!doctype html>
 <div id="rest" class="rest" hidden></div>
 </div></section>
 <section id="inbox" aria-label="Inbox"></section>
+<section id="log" aria-label="Log"></section>
 </main>
 <footer id="foot" class="foot"></footer>
 <div id="backdrop" class="backdrop" hidden></div>
@@ -186,6 +187,7 @@ _PAGE = """<!doctype html>
 <script>{library}</script>{store}{pile_kit}
 <script>{labels_library}</script>
 <script>{toast_library}</script>
+<script>{log}</script>
 <script>{script}</script>
 </body></html>
 """
@@ -451,6 +453,7 @@ def render_relations_page(
     reference: str = "",
     pile: str = "",
     pile_app: str = "",
+    logs: str = "",
     machine: str = "",
     machines: Sequence[Mapping] = (),
     copied_asks: Collection[str] = (),
@@ -566,6 +569,21 @@ def render_relations_page(
         ]
     if copied_asks:
         config["copied_asks"] = sorted(_text(i, limit=200) for i in copied_asks)
+    if logs:
+        from crowsnest.config import is_same_site_path
+        from crowsnest.session_logs import name_of
+
+        if not is_same_site_path(logs):
+            raise ValueError(f"logs must be a path on this site, not {logs!r}")
+        config["logs"] = {
+            "href": logs.rstrip("/") + "/",
+            "names": {
+                n["id"]: name_of(n["data"].get("home") or "", n["id"].partition(":")[2])
+                for n in doc["nodes"]
+                if n["type"] == "session"
+                and n["data"].get("machine", machine) in ("", machine)
+            },
+        }
     store = ""
     if console is not None:
         from crowsnest.report import HTTP_STORE_SCRIPT, ConsoleStore
@@ -606,6 +624,8 @@ def render_relations_page(
         labels_library=(_DATA / LABELS_LIBRARY).read_text(encoding="utf-8"),
         toast_library=(_DATA / TOAST_LIBRARY).read_text(encoding="utf-8"),
         toast_css=(_DATA / TOAST_STYLES).read_text(encoding="utf-8"),
+        log=(_DATA / "log.js").read_text(encoding="utf-8"),
+        log_css=(_DATA / "log.css").read_text(encoding="utf-8"),
         script=(_DATA / "page.js").read_text(encoding="utf-8"),
         store=store,
         pile_kit=kit,

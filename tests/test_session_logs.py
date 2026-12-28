@@ -11,6 +11,7 @@ from fixtures import assistant, user, write_transcript
 
 from crowsnest import session_logs as logs
 from crowsnest import told
+from crowsnest.tellings import parts
 
 SID = "aaaa1111"
 ROW = {"session_id": SID, "home": "", "label": "parser", "session_url": "", "cwd": "/w"}
@@ -147,7 +148,9 @@ def refresh(tmp_path):
 
     refresh.head = lambda: json.loads((tmp_path / f"docs/log-{SID}.json").read_text())
     refresh.names = lambda: {
-        p.name.split(".")[0] for p in (tmp_path / "docs").glob("log-*")
+        p.name.split(".")[0]
+        for p in (tmp_path / "docs").glob("log-*")
+        if p.name != logs.CHECKED
     }
     refresh.paths = paths
     refresh.docs, refresh.read = tmp_path / "docs", tmp_path / "read"
@@ -158,7 +161,7 @@ def test_a_session_nothing_changed_for_is_not_worked_out_again(refresh):
     assert refresh()["made"] == 2
     again = refresh()
     assert (again["made"], again["unchanged"]) == (0, 2)
-    assert again["documents"] == 4  # held, not only those written now
+    assert again["documents"] == 5  # held, not only those written now
     assert refresh.head()["asks"][0]["state"] == told.OPEN
 
 
@@ -241,7 +244,11 @@ def test_logs_are_sent_only_when_the_config_names_a_place(tmp_path, only_here):
         root=tmp_path / "docs",
     )
     assert (sent["to"], sent["failed"]) == (str(out), [])
-    assert {p.name for p in out.iterdir()} == {f"log-{SID}.json", "notes.json"}
+    assert {p.name for p in out.iterdir()} == {
+        f"log-{SID}.json",
+        logs.CHECKED,
+        "notes.json",
+    }
 
 
 def test_logs_that_cannot_be_sent_are_a_result(tmp_path, only_here):
@@ -267,6 +274,29 @@ def test_what_was_typed_is_read_from_before_the_first_day_shown(
         str(tmp_path / "out"), rows=[], config=only_here, root=tmp_path / "docs"
     )
     assert asked == [(logs.DFLT_DAYS + 1) * 24]
+
+
+def test_a_run_says_when_it_looked_and_which_logs_are_behind(refresh):
+    from datetime import datetime
+
+    def checked():
+        return json.loads((refresh.docs / logs.CHECKED).read_text())
+
+    ticks = iter(range(0, 1000, 10))
+    refresh(seconds=5, clock=lambda: next(ticks))
+    first = checked()
+    assert datetime.fromisoformat(first["at"]).tzinfo and len(first["behind"]) >= 1
+    refresh()
+    assert checked()["behind"] == []
+    # which log each head is: a page compares them with the ones it shows
+    heads = {
+        f.stem: json.loads(f.read_text())["rev"]
+        for f in refresh.docs.glob("log-*.json")
+        if f.stem.count(".") == 0 and f.name != logs.CHECKED
+    }
+    assert heads and checked()["revs"] == heads
+    refresh(since="2025-12-01", seconds=-1)  # no time for any: each keeps its own
+    assert checked()["behind"] == sorted(heads) and checked()["revs"] == heads
 
 
 def strings(value):
@@ -362,6 +392,23 @@ def test_an_open_ask_from_before_what_was_read_elsewhere_is_unsure(tmp_path, rea
     path = transcript(tmp_path, (1, "Draw it.", MENU))
     docs = made(read(path), since="2026-01-05")
     assert docs[f"log-{SID}.json"]["asks"][0]["state"] == told.UNSURE
+
+
+@pytest.mark.parametrize(
+    "later, state", [("02T09:00", told.OPEN), ("03T11:00", told.UNSURE)]
+)
+def test_an_ask_the_session_dropped_a_day_ago_is_no_longer_sure(later, state):
+    def said(id_, at, text):
+        return told.Message(id=id_, at=at, turn="p", answers=False, parts=parts(text))
+
+    messages = (
+        said("a", "2026-01-01T10:00:00Z", MENU),
+        said("b", f"2026-01-{later}:00Z", "Merged."),
+    )
+    found, asks = logs.Told(messages, ()), told.asks_of(messages)
+    assert [a.state for a in asks] == [told.OPEN]
+    docs = logs.documents(ROW, found, asks, since="2026-01-01")
+    assert [a["state"] for a in docs[f"log-{SID}.json"]["asks"]] == [state]
 
 
 def test_a_run_that_is_stopped_keeps_what_it_judged(tmp_path, read, monkeypatch):
