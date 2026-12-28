@@ -858,13 +858,22 @@ def _courier_note(store: str | Path, now: datetime) -> str:
 
 
 def status(intent: str, *, store: str | Path, now: datetime | None = None) -> dict:
-    """What became of one intent: ``{"id", "status", "answer"}``, a fixed shape.
+    """What became of one intent: ``{"id", "status", "answer"}``, a fixed shape, plus
+    ``delivery`` and ``as`` once the courier delivered it (below).
 
     ``status`` is one of :data:`STATUSES`, ``unknown``, or ``missing`` (no such document);
     ``answer`` is one sanitised line, the courier's or a session's answer when there is
     one, else :data:`WAITING`'s line for the status. A message the courier has not
     settled (queued, or held) also says when the courier last ran, once that is more
     than :data:`COURIER_LATE` ago (#561): nothing moves while it does not run.
+
+    Once the courier has delivered it, two more keys say how (the canary reads them):
+    ``delivery``, ``delivered`` (to its session) or ``watcher`` (to the watching session),
+    and ``as``, the note it went under (:data:`crowsnest.switchboard.NOTE_KINDS`: ``owner``
+    is taken as the owner's words, ``connector`` is weighed and confirmed: a second yes).
+    Each only when the message was handed or answered and the document holds one of those
+    words. The courier writes them; whoever else can write the store could too, so they
+    say what happened, never who may act.
     """
     if not DOC_ID.match(intent):
         raise ValueError(f"{intent!r} is not an intent id")
@@ -882,7 +891,18 @@ def status(intent: str, *, store: str | Path, now: datetime | None = None) -> di
     line = line or WAITING[state]
     if state == "queued" or (state == "handed" and doc.get("delivery") == PENDING):
         line += _courier_note(store, now or datetime.now(timezone.utc))
-    return {"id": intent, "status": state, "answer": line}
+    out = {"id": intent, "status": state, "answer": line}
+    if state in ("handed", "done") and doc.get("delivery") in _DELIVERED_BY:
+        out["delivery"] = doc["delivery"]
+        if doc.get("delivered_as") in _NOTE_WORDS:
+            out["as"] = doc["delivered_as"]
+    return out
+
+
+#: How a delivered message went, as :func:`status` shows it: to its session or to the
+#: watching session (the courier's ``POSTED`` and ``WATCHER``), and the note's words.
+_DELIVERED_BY = ("delivered", "watcher")
+_NOTE_WORDS = ("owner", "approved", "console", "connector", "far", "marked")
 
 
 def show(intent: str, *, store: str | Path) -> dict | None:

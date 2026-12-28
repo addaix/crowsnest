@@ -2119,7 +2119,8 @@ def intent_status(intent: str, *, store: str | None = None, json: bool = False):
     """One line: what became of an intent, as `STATUS: ANSWER`.
 
     STATUS is one of queued, handed, done, failed, unknown, missing; ANSWER is one
-    sanitised line. `--json` prints `{"id", "status", "answer"}` instead.
+    sanitised line. `--json` prints `{"id", "status", "answer"}` instead, plus `delivery` and
+    `as` once a message was delivered (to its session or the watcher, and under which note).
     """
     got = tools.intent_status(intent, store=store)
     if json:
@@ -4813,21 +4814,49 @@ def canary(
     wait: float = 300.0,
     notify: str = "",
     json: bool = False,
+    cases: str = "",
+    key_file: str = "",
+    dest: str = "",
+    ended: str = "",
+    no_tell: bool = False,
 ):
     """Send one canary message to SESSION through `hatchway gate --profile PROFILE` (on
     HOST over ssh) and wait for it to answer with the word it was given.
 
     One line: `ok: answered in the path's own words` or `FAILED at STAGE: DETAIL`, where
-    STAGE is send, held, failed, delivery or answer; exits 1 on a failure, after a push
-    to `--notify` (default the courier's approve_notify, else [guard] notify). Meant for
-    a daily schedule, so a broken message path is found before a real message is lost.
-    When the sender's per-hour limit is used up it prints `skipped: ...` and exits 75.
+    STAGE is send, held, failed, delivery, landed or answer; exits 1 on a failure, after a
+    push to `--notify` (default the courier's approve_notify, else [guard] notify) and a
+    message to the first live `[courier] watcher` (unless `--no-tell`). Meant for a
+    schedule, so a broken message path is found before a real message is lost. When the
+    sender's per-hour limit is used up it prints `skipped: ...` and exits 75.
+
+    `--cases direct,wrong-name,gone,ended,unmarked` sends one message per case instead and
+    checks where each landed and as whose words, one line each, then the second yeses
+    the signed cases cost (0 is the rule). The signed cases need `--key-file`, the private
+    key the connector signs with (`--dest` its mark destination), so they run where that
+    key is, as its owner; `ended` needs `--ended NAME`, a session that ended; `unmarked` is
+    the control, which must reach the watching session as a connector's request.
     """
+    names = [n.strip() for n in cases.split(",") if n.strip()]
     got = tools.canary(
-        session, profile=profile, host=host, wait=float(wait), notify=notify or None
+        session,
+        profile=profile,
+        host=host,
+        wait=float(wait),
+        notify=notify or None,
+        cases=names,
+        key_file=key_file,
+        dest=dest,
+        ended=ended,
+        tell_lookout=not no_tell,
     )
     if json:
         line = _json.dumps(got, ensure_ascii=False)
+    elif names:
+        line = "\n".join(
+            [_canary_case_line(r) for r in got["cases"]]
+            + [f"second yeses (signed cases): {got['yeses']}"]
+        )
     elif got["ok"]:
         line = f"ok: {session} answered {got['word']} (intent {got['intent']})"
     else:
@@ -4839,6 +4868,22 @@ def canary(
         print(line)
         raise SystemExit(1)
     return line
+
+
+def _canary_case_line(record: dict) -> str:
+    """One case of a canary run, as one line.
+
+    >>> _canary_case_line({'case': 'gone', 'ok': True, 'to': 'x', 'delivery': 'watcher',
+    ...                    'as': 'owner', 'yeses': 0, 'stage': 'done', 'detail': '', 'intent': 'i'})
+    'ok gone (to x): watcher, as owner, 0 second yeses (intent i)'
+    """
+    head = "ok" if record["ok"] else f"FAILED at {record['stage']}"
+    how = f"{record.get('delivery') or '?'}, as {record.get('as') or '?'}"
+    tail = "" if record["ok"] else f": {record['detail']}"
+    return (
+        f"{head} {record['case']} (to {record['to']}): {how}, {record['yeses']} second "
+        f"yeses{tail} (intent {record['intent'] or 'none'})"
+    )
 
 
 def land(*numbers: int, repo: str = "", json: bool = False) -> str:

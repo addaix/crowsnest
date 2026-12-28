@@ -73,7 +73,7 @@ def test_the_gate_gets_one_quoted_line_over_ssh():
     )
     assert "'\"'\"'" in remote  # the text's quote survives two shells
     status("i9")
-    assert calls[1][0][-1].endswith("'crowsnest intent status i9'")
+    assert calls[1][0][-1].endswith("'crowsnest intent status --json i9'")
 
 
 def test_a_failure_is_pushed_and_a_pass_is_not(monkeypatch):
@@ -83,7 +83,13 @@ def test_a_failure_is_pushed_and_a_pass_is_not(monkeypatch):
     )
     monkeypatch.setattr(canary, "DFLT_WAIT", 0.0)
     fail = (lambda s, t: "i1", lambda i: "queued: queued")
-    got = tools.canary("sink", profile="p", notify="https://ntfy.example/t", runner=fail)
+    got = tools.canary(
+        "sink",
+        profile="p",
+        notify="https://ntfy.example/t",
+        runner=fail,
+        teller=lambda *a, **kw: None,  # never the real lookout
+    )
     assert (
         got["stage"] == "delivery"
         and got["pushed"]

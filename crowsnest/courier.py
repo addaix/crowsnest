@@ -4816,9 +4816,20 @@ def _route(
         else ""
     )
 
+    # How it was delivered is said only by the delivery that sets it: a ``delivered_as``
+    # the document already holds (an earlier tick's, or one a local writer put there) never
+    # survives a path that delivers nothing, or delivers under another note.
+    base = {k: v for k, v in doc.items() if k != "delivered_as"}
+
     def answered(reply: str, **fields) -> dict:
         line = publishable(reply, limit=ANSWER_LIMIT)
-        return {**doc, "status": "handed", **fields, "answer": line, "answered_at": stamp}
+        return {
+            **base,
+            "status": "handed",
+            **fields,
+            "answer": line,
+            "answered_at": stamp,
+        }
 
     def to_watcher(why: str = "", *, owners_own: bool = False) -> dict:
         # ``owners_own``: the owner's proven message, for a name no session has (#892).
@@ -4841,7 +4852,7 @@ def _route(
             reply = f"{reply} ({why})" if why else reply
             line = publishable(reply, limit=ANSWER_LIMIT)
             new = {
-                **doc,
+                **base,
                 "status": "handed",
                 **fields,
                 "answer": line,
@@ -4874,6 +4885,14 @@ def _route(
                 missed.append(reason)
                 return None
             far_one = _is_far(target, far)
+            # a far hop swaps OWNER_NOTE for FAR_NOTE itself (#474)
+            note = (
+                OWNER_NOTE
+                if as_owner
+                else CONSOLE_NOTE
+                if source == CONSOLE_SOURCE
+                else CONNECTOR_NOTE
+            )
             try:
                 switchboard.tell(
                     target,
@@ -4885,12 +4904,7 @@ def _route(
                         "" if far_one else CONSOLE_SOURCE if as_owner else source,
                     ),
                     sender=_origin(source),
-                    # a far hop swaps OWNER_NOTE for FAR_NOTE itself (#474)
-                    note=OWNER_NOTE
-                    if as_owner
-                    else CONSOLE_NOTE
-                    if source == CONSOLE_SOURCE
-                    else CONNECTOR_NOTE,
+                    note=note,
                     busy_ok=True,
                     deliver=deliver,
                     events_path=events_path,
@@ -4913,6 +4927,7 @@ def _route(
                 f"handed to {who}, the watching session, at {stamp[11:16]} UTC; "
                 "no answer yet",
                 delivery=WATCHER,
+                delivered_as=switchboard.note_kind(note, far=far_one),
             )
             return {**out, "posted": True}
 
@@ -5082,21 +5097,22 @@ def _route(
         # An approved message keeps the signature of whoever wrote it, with the owner's yes
         # beside it (#285): the connector wrote it, the page only approved it.
         signer = sent_by if approved else source
+        note = (
+            OWNER_NOTE
+            if owners
+            else APPROVED_NOTE
+            if approved and sent_by != CONSOLE_SOURCE
+            else CONSOLE_NOTE
+            if source == CONSOLE_SOURCE
+            else CONNECTOR_NOTE
+        )
         try:
             switchboard.tell(
                 target,
                 _brief(intent, kind, text, signer),
                 own=_own_lines(intent),
                 sender=_origin(signer),
-                note=(
-                    OWNER_NOTE
-                    if owners
-                    else APPROVED_NOTE
-                    if approved and sent_by != CONSOLE_SOURCE
-                    else CONSOLE_NOTE
-                    if source == CONSOLE_SOURCE
-                    else CONNECTOR_NOTE
-                ),
+                note=note,
                 busy_ok=owners or approved,
                 deliver=deliver,
                 events_path=events_path,
@@ -5136,6 +5152,7 @@ def _route(
                 delivery=POSTED,
                 delivered_to=target.session_id,
                 delivered_at=stamp,
+                delivered_as=switchboard.note_kind(note, far=_is_far(target, far)),
             ),
             "counted": "delivered",
         }

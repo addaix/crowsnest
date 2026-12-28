@@ -67,11 +67,13 @@ from crowsnest.registry import LiveSession, is_local, shown_status
 
 __all__ = [
     "MAX_TEXT",
+    "NOTE_KINDS",
     "Refused",
     "clean",
     "deliverable",
     "envelope",
     "inbound_of",
+    "note_kind",
     "post_here",
     "same_process",
     "sender_name",
@@ -391,6 +393,35 @@ NOTES = (
 #: since any local caller can run it. :func:`via_hosts` swaps the others for
 #: :data:`FAR_NOTE` before the hop.
 POSTED_NOTES = (CONNECTOR_NOTE, FAR_NOTE)
+
+#: Each note the courier delivers under, as one word: what the receiving session was told
+#: about whose words these are. The courier keeps it on the intent as ``delivered_as``, so
+#: a reader (the canary) can tell a message taken as the owner's from one the session
+#: will weigh and confirm with its human first: a second yes. Stored data: add only.
+NOTE_KINDS = {
+    OWNER_NOTE: "owner",
+    APPROVED_NOTE: "approved",
+    CONSOLE_NOTE: "console",
+    CONNECTOR_NOTE: "connector",
+    FAR_NOTE: "far",
+    MARKED_NOTE: "marked",
+}
+
+
+def note_kind(note: str, *, far: bool = False) -> str:
+    """What ``note`` tells the session, as one of :data:`NOTE_KINDS`' words; ``""`` for no
+    note. ``far``: the message hops to another machine, where :func:`far_text` swaps any
+    note ``crowsnest post`` does not take for :data:`FAR_NOTE`.
+
+    >>> note_kind(OWNER_NOTE), note_kind(OWNER_NOTE, far=True), note_kind(CONNECTOR_NOTE, far=True)
+    ('owner', 'far', 'connector')
+    >>> note_kind(''), note_kind('', far=True)
+    ('', 'far')
+    """
+    if far and note not in POSTED_NOTES:
+        return NOTE_KINDS[FAR_NOTE]
+    return NOTE_KINDS.get(note, "")
+
 
 #: The courier's own instructions to the session it hands a message to (#488): lines it
 #: writes beside the note, unfenced, so no text, whatever its words, is the same kind of
