@@ -710,13 +710,69 @@ def test_an_offer_is_not_read_again_each_minute_and_a_later_one_is(site):
     expect(site.locator(".log-ask")).to_have_count(2)
 
 
+def test_what_was_offered_takes_its_place_once_nobody_reads(site):
+    site.docs = served(EARLY)
+    site.log()
+    site.locator(".log-row summary").click()
+    site.docs = served(LATER, minutes=0)
+    comes_back(site)
+    expect(offered(site)).to_be_visible()
+    site.locator(".log-row summary").click()
+    looks_until(site, lambda: offered(site).count() == 0)
+    expect(site.locator(".log-ask")).to_contain_text("Rotate the key")
+
+
+def test_a_filter_shows_its_list_from_the_top_and_back_returns_to_the_place(site):
+    turns = [(100 - n, "", f"Message number {n}. " * 30) for n in range(12)]
+    site.docs = documents([(110, "Why?", "Because."), *turns])
+    site.log()
+    expect(site.locator(".log-row")).to_have_count(13)
+    site.evaluate("window.scrollTo(0, 800)")
+    chip(site, "Answers").click()
+    expect(site.locator(".log-row")).to_have_count(1)
+    assert site.evaluate("window.scrollY") == 0
+    site.go_back()
+    expect(site.locator(".log-row")).to_have_count(13)
+    site.wait_for_function("Math.abs(window.scrollY - 800) < 2")
+
+
+def test_a_day_asked_for_while_the_newer_log_is_read_is_shown(site):
+    turns = [(1500, "", "Older thing. " * 40), *EARLY]
+    site.docs = served(turns)
+    site.log()
+    expect(site.locator(".log-ask")).to_have_count(1)
+    new = served([*turns, (30, "", "Rotate the key: reply `rotate it`.")], minutes=0)
+    held = {day["document"]: [] for day in new["log-s1.json"]["days"]}
+    site.context.route(
+        re.compile("|".join(map(re.escape, held))),
+        lambda route: held[route.request.url.rpartition("/")[2]].append(route),
+    )
+    site.docs = new
+    comes_back(site)
+    newest, older = held
+    for name in (newest, older):
+        while not held[name]:
+            site.wait_for_timeout(20)
+        if name == newest:
+            site.evaluate("document.querySelector('.log-foot .btn').click()")
+    for name in (newest, older):
+        held[name][0].fulfill(body=json.dumps(new[name]), content_type="application/json")
+        site.wait_for_timeout(200)
+    site.context.unroute(re.compile("|".join(map(re.escape, held))))
+    expect(site.locator(".log-row", has_text="Older thing")).to_be_visible()
+    looks_until(site, lambda: site.locator(".log-ask").count() == 2)
+    expect(site.locator(".log-foot")).to_contain_text("all the log holds")
+
+
 def test_nothing_is_asked_for_while_the_page_is_out_of_sight(site):
+    site.clock.install(time=datetime.now(timezone.utc))
     site.docs = served(EARLY)
     site.log()
     expect(site.locator(".log-ask")).to_have_count(1)
     out_of_sight(site)
     asked = len(site.asked)
     comes_back(site)
+    site.clock.run_for(3 * 60_000)
     site.wait_for_timeout(200)
     assert len(site.asked) == asked
 

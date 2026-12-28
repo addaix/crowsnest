@@ -189,7 +189,7 @@ var cnLog = function (kit, opts) {
       if (mine !== run) return;
       if (changed(doc) || unfit()) return renew(mine, doc);
       if (doc) seenAt(doc); /* only now: "checked" is never said of a log that is not the one shown */
-      refresh();
+      if (newer && resting()) { take(); draw(); } else refresh(); /* nobody reads any more: what was offered takes its place */
     }).then(stop, stop);
   }
   function seenAt(doc) { if (newer) newer.checked = doc; else checked = doc; }
@@ -204,7 +204,7 @@ var cnLog = function (kit, opts) {
       return Promise.all(needs.map(getDay)).then(function (docs) {
         if (mine !== run || at !== turn || had !== opened || busy) return; /* moved on meanwhile: the next look reads it again */
         needs.forEach(function (d, i) { held[d.document] = docs[i]; });
-        var same = doc.rev && doc.rev === read.head.rev && needs.every(function (d, i) { return has(read.got, d) && (read.got[d.document] || {}).rev === (docs[i] || {}).rev; });
+        var same = (doc.rev ? doc.rev === read.head.rev : JSON.stringify(doc) === JSON.stringify(read.head)) && needs.every(function (d, i) { return has(read.got, d) && (read.got[d.document] || {}).rev === (docs[i] || {}).rev; });
         if (same) { if (seen) seenAt(seen); return refresh(); }
         newer = { head: doc, got: held, opened: upto, checked: seen || checked };
         if (resting()) { take(); draw(); } else offer();
@@ -427,7 +427,7 @@ var cnLog = function (kit, opts) {
     }
     return box;
   }
-  function go(change, push) { opts.go(Object.assign({}, place, change), push); }
+  function go(change, push) { opts.go(Object.assign({}, place, change), push); if (push) window.scrollTo(0, 0); } /* a filter is another list: from its top, with the words that say what it shows */
   function toggle(id) {
     var next = FILTERS.map(function (f) { return f[0]; }).filter(function (f) { return f === id ? !on(f) : on(f); });
     go({ only: next }, true);
