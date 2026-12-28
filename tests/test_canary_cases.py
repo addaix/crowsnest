@@ -492,11 +492,16 @@ def test_a_forced_gate_is_sent_the_request_alone_with_the_key_it_names():
         return subprocess.CompletedProcess(argv, 0, "i1\n", "")
 
     reach = canary.ssh_command(identity="/k/id", known_hosts="/k/known")
-    send, status = canary.gate_runner(host="root@box", profile="p", ssh=reach, forced=True, run=fake)
+    send, status = canary.gate_runner(
+        host="root@box", profile="p", ssh=reach, forced=True, run=fake
+    )
     send("sink", "say ok")
     status("i1")
     sent, asked = calls
-    assert sent[: len(reach)] == list(reach) and sent[len(reach) : len(reach) + 2] == ["--", "root@box"]
+    assert sent[: len(reach)] == list(reach) and sent[len(reach) : len(reach) + 2] == [
+        "--",
+        "root@box",
+    ]
     assert sent[-1].startswith(canary._labelled("crowsnest intent put sink", "canary"))
     assert "hatchway gate" not in sent[-1]
     assert "-i" in sent and "StrictHostKeyChecking=yes" in sent

@@ -398,7 +398,12 @@ def ssh_command(*, identity: str = "", known_hosts: str = "") -> tuple[str, ...]
     if identity:
         argv += ["-i", identity, "-o", "IdentitiesOnly=yes"]
     if known_hosts:
-        argv += ["-o", f"UserKnownHostsFile={known_hosts}", "-o", "StrictHostKeyChecking=yes"]
+        argv += [
+            "-o",
+            f"UserKnownHostsFile={known_hosts}",
+            "-o",
+            "StrictHostKeyChecking=yes",
+        ]
     return tuple(argv)
 
 

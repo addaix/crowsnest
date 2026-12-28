@@ -6365,7 +6365,9 @@ def canary(
             "yeses": sum(r["yeses"] for r in records if r["case"] != "unmarked"),
         }
     else:
-        send, status = (runner or _canary.gate_runner(host=host, profile=profile, **reach))[:2]
+        send, status = (
+            runner or _canary.gate_runner(host=host, profile=profile, **reach)
+        )[:2]
         got = _canary.run_canary(session, send=send, status=status, wait=kept)
     got["pushed"] = got["told"] = False
     if not got["ok"] and got["stage"] != "busy":
