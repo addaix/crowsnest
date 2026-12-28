@@ -1156,9 +1156,9 @@ class CourierSettings:
     #: the owner before sending: with the tool set to allow without asking, the mark, the
     #: screen and the hourly limit are what stand (README, "The trade").
     owner_sources: tuple[str, ...] = ()
-    #: Whether ``owner_sources`` messages pass that screen first. Off: the client's card
-    #: is the only yes, and nothing from them is held (the per-hour limit and the target
-    #: session's own permission rules still apply). The owner's choice for voice, where a
+    #: Whether ``owner_sources`` messages pass that screen first. Off: nothing from them is
+    #: held, and the mark (where ``owner_keys`` holds the source's key), the per-hour limit
+    #: and the target session's own permission rules are what stand. The owner's choice for voice, where a
     #: second tap on a page cannot be made.
     owner_screen: bool = True
     #: Each owner source's public key (#486), ``{claude-ai = "<32 bytes, base64>"}``: a
