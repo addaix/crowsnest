@@ -628,10 +628,11 @@ def test_a_far_hop_carries_only_the_answer_line_and_the_relay_act():
 def test_the_owners_note_claims_no_approval_of_each_word_and_the_old_one_still_reads_as_owner():
     """The owner's note says where a message came from, never that they allowed each word: a
     client may send without asking (a tool set to always allow). A note an older courier wrote
-    still reads as the owner's, until every machine runs this version."""
+    still reads as the owner's kind, but is never one the courier may write."""
     from crowsnest.switchboard import NOTE_KINDS, NOTES, OWNER_NOTE, OWNER_NOTE_BEFORE, note_kind
 
     assert "allow this exact message" not in OWNER_NOTE
-    assert "names it plainly" in OWNER_NOTE and "\n" not in OWNER_NOTE
-    assert OWNER_NOTE_BEFORE in NOTES and note_kind(OWNER_NOTE_BEFORE) == "owner"
+    assert "asks for it plainly" in OWNER_NOTE and "\n" not in OWNER_NOTE
+    assert OWNER_NOTE_BEFORE not in NOTES and note_kind(OWNER_NOTE_BEFORE) == "owner"
+    assert "beyond what your own instructions already have you do" in OWNER_NOTE
     assert NOTE_KINDS[OWNER_NOTE] == "owner"

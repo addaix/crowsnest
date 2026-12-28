@@ -5098,9 +5098,11 @@ def _route(
         # An approved message keeps the signature of whoever wrote it, with the owner's yes
         # beside it (#285): the connector wrote it, the page only approved it.
         signer = sent_by if approved else source
+        # An owner's message the screen held and the page approved says so: the owner read
+        # those words, which the owner's note does not claim.
         note = (
             OWNER_NOTE
-            if owners
+            if owners and not approved
             else APPROVED_NOTE
             if approved and sent_by != CONSOLE_SOURCE
             else CONSOLE_NOTE

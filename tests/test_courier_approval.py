@@ -1083,7 +1083,7 @@ def test_an_outcome_push_closes_the_loop(remote, tmp_path):
     assert sent == [("Declined: nothing was sent", "Declined: nothing was sent")]
 
 
-# --- owner sources: the client's own approval card is the yes (#175) -------------------
+# --- owner sources: the owner's own conversation is the yes (#175) ---------------------
 
 OWNER = {
     "deliver_intents": True,
