@@ -59,6 +59,7 @@ one.
 | [`run_canary`](#crowsnest.canary.run_canary)(session, \*, send, status[, word, ...]) | Send one canary message to `session` and follow it to its answer.                                                                                                                                                                                                      |
 | [`run_cases`](#crowsnest.canary.run_cases)(names, \*, session, send[, ...])         | Run each case named in `names` ([`CASES`](#crowsnest.canary.CASES)), in order, and return their records.                                                                                                                                           |
 | [`second_yeses`](#crowsnest.canary.second_yeses)(stage, as_)                           | How many more yeses the owner would be asked for after this delivery: one for a message held for a tap, one for a note that tells the session to confirm with its human first; none for one taken as the owner's words.                                                |
+| [`ssh_command`](#crowsnest.canary.ssh_command)(\*[, identity, known_hosts])           | `SSH`, with `identity` (the only key offered) and `known_hosts` (the host's key checked strictly against it) when given: what a user with no home of its own, such as a connector's, needs to reach its gate.                                                          |
 
 ### Classes
 
@@ -101,7 +102,7 @@ The message a canary sends: a plain request for one word, no work.
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-### crowsnest.canary.gate_runner(\*, host='', profile, agent='canary', timeout=60.0, private='', dest='', source='claude-ai', run=<function run>)
+### crowsnest.canary.gate_runner(\*, host='', profile, agent='canary', timeout=60.0, private='', dest='', source='claude-ai', ssh=('ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=6', '-o', 'ServerAliveInterval=5', '-o', 'ServerAliveCountMax=2'), forced=False, run=<function run>)
 
 `(send, status)` for [`run_canary()`](#crowsnest.canary.run_canary) through `hatchway gate`: the rule a
 connector’s `message_session` and `intent_status` use, on `host` over ssh (empty:
@@ -114,6 +115,13 @@ signed canary is only as good as the place it runs: where the connector’s key 
 the key’s owner. `status` asks for `--json` (how the message was delivered), and
 for the plain line from then on when the gate’s rule refuses it.
 
+`ssh` is the command that reaches `host` ([`ssh_command()`](#crowsnest.canary.ssh_command) adds a key and a
+known-hosts file). `forced`: the key’s forced command on `host` is the gate itself
+(a connector’s key), which reads the request from the ssh command line, so the request
+goes alone; the gate’s own `--agent` and `--profile` then apply, not these, so the
+request is led by hatchway’s marker naming `agent` as its client (`mark_request`,
+when hatchway is importable here), which the gate logs and which allows nothing more.
+
 ```pycon
 >>> calls = []
 >>> fake = lambda argv, **kw: calls.append(argv) or subprocess.CompletedProcess(argv, 0, 'i1\n', '')
@@ -124,6 +132,10 @@ for the plain line from then on when the gate’s rule refuses it.
 ('ssh', 'box', True)
 >>> '--mark' in calls[0][-1]
 False
+>>> send, _ = gate_runner(host='box', profile='p', forced=True, run=fake)
+>>> _ = send('sink', 'say ok')
+>>> calls[-1][-3:-1], 'crowsnest intent put sink' in calls[-1][-1]
+(['--', 'box'], True)
 ```
 
 * **Return type:**
@@ -202,3 +214,19 @@ human first; none for one taken as the owner’s words.
 
 * **Return type:**
   [`int`](https://docs.python.org/3/builtins/functions.html#int)
+
+### crowsnest.canary.ssh_command(`*`, identity='', known_hosts='')
+
+`SSH`, with `identity` (the only key offered) and `known_hosts` (the host’s
+key checked strictly against it) when given: what a user with no home of its own, such
+as a connector’s, needs to reach its gate.
+
+```pycon
+>>> ssh_command() == SSH
+True
+>>> ssh_command(identity='/k/id', known_hosts='/k/known')[len(SSH):]
+('-i', '/k/id', '-o', 'IdentitiesOnly=yes', '-o', 'UserKnownHostsFile=/k/known', '-o', 'StrictHostKeyChecking=yes')
+```
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str), [`...`](https://docs.python.org/3/builtins/constants.html#Ellipsis)]

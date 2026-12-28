@@ -21,6 +21,7 @@ crowsnest.canary
       run_canary
       run_cases
       second_yeses
+      ssh_command
    
    .. rubric:: Classes
 
