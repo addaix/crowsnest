@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.514] - 2026-12-28
+
+- The canary checks where each message landed and as whose words, and counts the second yeses ([#895](https://github.com/addaix/crowsnest/pull/895))
+
 ## [0.0.513] - 2026-12-28
 
 - A marked message keeps the owner's yes whatever name it was sent to ([#893](https://github.com/addaix/crowsnest/pull/893))
