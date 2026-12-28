@@ -478,3 +478,27 @@ def test_every_note_the_switchboard_can_write_has_a_kind():
     assert set(switchboard.NOTES) <= set(
         switchboard.NOTE_KINDS
     )  # a retired note keeps its kind
+
+
+def test_a_forced_gate_is_sent_the_request_alone_with_the_key_it_names():
+    """A connector's key runs the gate as its forced command, which reads the request from
+    the ssh command line: the canary sends the request itself, through that key."""
+    import subprocess
+
+    calls = []
+
+    def fake(argv, **kw):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, "i1\n", "")
+
+    reach = canary.ssh_command(identity="/k/id", known_hosts="/k/known")
+    send, status = canary.gate_runner(host="root@box", profile="p", ssh=reach, forced=True, run=fake)
+    send("sink", "say ok")
+    status("i1")
+    sent, asked = calls
+    assert sent[: len(reach)] == list(reach) and sent[len(reach) : len(reach) + 2] == ["--", "root@box"]
+    assert sent[-1].startswith("crowsnest intent put sink") and "hatchway" not in sent[-1]
+    assert "-i" in sent and "StrictHostKeyChecking=yes" in sent
+    assert asked[-1] == "crowsnest intent status --json i1"
+    with pytest.raises(ValueError):
+        canary.gate_runner(profile="p", forced=True, run=fake)

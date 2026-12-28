@@ -49,7 +49,7 @@ import secrets
 import shlex
 import subprocess
 import time
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 
 from crowsnest.intents import QUEUE_MARK
@@ -60,6 +60,7 @@ __all__ = [
     "Case",
     "canary_text",
     "gate_runner",
+    "ssh_command",
     "read_private",
     "run_canary",
     "run_cases",
@@ -367,6 +368,28 @@ def _read_status(said: str) -> dict:
     return {"status": state, "answer": answer}
 
 
+#: How the canary reaches a gate on another host: no prompt, ever.
+SSH = ("ssh", "-o", "BatchMode=yes")
+
+
+def ssh_command(*, identity: str = "", known_hosts: str = "") -> tuple[str, ...]:
+    """:data:`SSH`, with ``identity`` (the only key offered) and ``known_hosts`` (the host's
+    key checked strictly against it) when given: what a user with no home of its own, such
+    as a connector's, needs to reach its gate.
+
+    >>> ssh_command()
+    ('ssh', '-o', 'BatchMode=yes')
+    >>> ssh_command(identity='/k/id', known_hosts='/k/known')[3:]
+    ('-i', '/k/id', '-o', 'IdentitiesOnly=yes', '-o', 'UserKnownHostsFile=/k/known', '-o', 'StrictHostKeyChecking=yes')
+    """
+    argv = list(SSH)
+    if identity:
+        argv += ["-i", identity, "-o", "IdentitiesOnly=yes"]
+    if known_hosts:
+        argv += ["-o", f"UserKnownHostsFile={known_hosts}", "-o", "StrictHostKeyChecking=yes"]
+    return tuple(argv)
+
+
 def gate_runner(
     *,
     host: str = "",
@@ -376,6 +399,8 @@ def gate_runner(
     private: str = "",
     dest: str = "",
     source: str = SOURCE,
+    ssh: Sequence[str] = SSH,
+    forced: bool = False,
     run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
 ) -> tuple[Callable[[str, str], str], Callable[[str], str]]:
     """``(send, status)`` for :func:`run_canary` through ``hatchway gate``: the rule a
@@ -389,6 +414,11 @@ def gate_runner(
     the key's owner. ``status`` asks for ``--json`` (how the message was delivered), and
     for the plain line from then on when the gate's rule refuses it.
 
+    ``ssh`` is the command that reaches ``host`` (:func:`ssh_command` adds a key and a
+    known-hosts file). ``forced``: the key's forced command on ``host`` is the gate itself
+    (a connector's key), which reads the request from the ssh command line, so the request
+    goes alone; the gate's own ``--agent`` and ``--profile`` then apply, not these.
+
     >>> calls = []
     >>> fake = lambda argv, **kw: calls.append(argv) or subprocess.CompletedProcess(argv, 0, 'i1\\n', '')
     >>> send, status = gate_runner(host='box', profile='p', run=fake)
@@ -398,14 +428,23 @@ def gate_runner(
     ('ssh', 'box', True)
     >>> '--mark' in calls[0][-1]
     False
+    >>> send, _ = gate_runner(host='box', profile='p', forced=True, run=fake)
+    >>> _ = send('sink', 'say ok')
+    >>> calls[-1][-3:-1], calls[-1][-1].startswith('crowsnest intent put sink')
+    (['--', 'box'], True)
     """
     plain = []  # set once the gate refused --json
+
+    if forced and not host:
+        raise ValueError("a forced gate is reached over ssh: name its host")
 
     def gate(request: str) -> str:
         argv = ["hatchway", "gate", "--agent", agent, "--profile", profile]
         argv += ["--request", request]
-        if host:  # the remote shell splits the line again: quote it as one
-            argv = ["ssh", "-o", "BatchMode=yes", host, shlex.join(argv)]
+        if forced:  # sshd hands the gate the command line as $SSH_ORIGINAL_COMMAND
+            argv = [*ssh, "--", host, request]
+        elif host:  # the remote shell splits the line again: quote it as one
+            argv = [*ssh, "--", host, shlex.join(argv)]
         done = run(argv, capture_output=True, text=True, timeout=timeout)
         if done.returncode:
             raise RuntimeError(_one_line(done.stderr or done.stdout or "gate failed"))
