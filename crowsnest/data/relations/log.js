@@ -59,7 +59,7 @@ var cnLog = function (kit, opts) {
     if (isNaN(d)) return '';
     return d.toDateString() === new Date().toDateString() ? time(iso) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + time(iso);
   }
-  function shortDay(day) { return new Date(day + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); }
+  function shortDay(day) { var d = new Date(day + 'T12:00:00Z'); return isNaN(d) ? 'it began' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }); }
   function many(n, one, more) { return n + ' ' + (n === 1 ? one : more || one + 's'); }
   function on(id) { return place.only.indexOf(id) >= 0; }
   function web(url) { return /^https?:\/\//i.test(url || ''); }
@@ -90,9 +90,10 @@ var cnLog = function (kit, opts) {
   }
   function headOf(doc) {
     readable(doc, ['asks', 'days']);
+    var days = list(doc.days), oldest = days[days.length - 1] || {};
     return Object.assign({}, doc, {
-      session: doc.session || {}, read_to: text(doc.read_to), since: text(doc.since), older: Number(doc.older) || 0,
-      days: list(doc.days),
+      session: doc.session || {}, read_to: text(doc.read_to), since: text(doc.since) || text(oldest.day), older: Number(doc.older) || 0,
+      days: days,
       asks: list(doc.asks).map(function (a) {
         return Object.assign({}, a, {
           text: text(a.text), since: text(a.since), last: text(a.last), settled_at: text(a.settled_at), settled_by: text(a.settled_by),
@@ -118,13 +119,15 @@ var cnLog = function (kit, opts) {
     head = null; checked = null; got = {}; lostWhy = {}; opened = 0; failed = ''; busy = true; turn++; newer = null; looking = false; pages = {};
     if (!place.name) { busy = false; failed = GONE; return draw(); }
     draw();
-    get(CHECKED).catch(function () { return null; }).then(function (doc) { if (mine === run) { checked = doc || false; if (head) draw(); } });
+    get(CHECKED).catch(function () { return null; }).then(function (doc) { if (mine === run) { checked = doc || false; if (head) { draw(); if (apart()) look(); } } });
     getHead().then(function (doc) {
       if (mine !== run) return;
       busy = false;
       if (doc) head = doc; else failed = NONE;
       draw();
-      if (head) enough();
+      if (!head) return;
+      enough();
+      if (apart()) look();
     }, function (e) { if (mine === run) { busy = false; failed = 'Could not load the log: ' + e.message; draw(); } });
   }
   function order() { return place.oldest ? head.days.slice().reverse() : head.days; }
@@ -133,9 +136,10 @@ var cnLog = function (kit, opts) {
   function kinds() { return place.only.filter(function (k) { return k !== 'asks'; }); }
   function matching(day) { /* whether a day has a message the filters keep, as the head counts them */
     if (!kinds().length) return !place.only.length;
-    return kinds().some(function (k) { return (day.kinds || {})[k]; });
+    if (!day.kinds) return true; /* a head that does not count them, from an older maker: the day has to be read */
+    return kinds().some(function (k) { return day.kinds[k]; });
   }
-  function came(day) { return Object.prototype.hasOwnProperty.call(got, day.document); }
+  function came(day) { return has(got, day); }
   function dayOf(day) { /* a day's document, asked for once */
     if (came(day)) return Promise.resolve(got[day.document]);
     var held = got;
@@ -151,7 +155,7 @@ var cnLog = function (kit, opts) {
       busy = false; opened++;
       if (!matching(day) && unread().some(matching)) return more(); /* asked now: a filter may have been pressed meanwhile */
       draw();
-      if (late || unfit()) look();
+      if (late || unfit() || apart()) look();
     }, function (e) { if (mine === turn) { busy = false; failed = 'Could not load ' + inText(dayWord(dayAt(day))) + ': ' + e.message; draw(); } });
   }
   function again(day) { /* a day that was not found */
@@ -163,37 +167,45 @@ var cnLog = function (kit, opts) {
   /* ---------- kept current ----------
      The head and the days are files of their own, sent one after the other: each day's
      `rev` stands in the head too, so a pair made in two different runs is seen. */
-  function fits(day, doc) { return !doc || !day.rev || doc.rev === day.rev; }
-  function unfit() { return head.days.some(function (d) { return came(d) && !fits(d, got[d.document]); }); }
-  function changed(doc) { /* whether the last check found another log than the one shown */
-    if (!doc) return !checked;
-    var rev = (doc.revs || {})[place.name];
-    return rev && head.rev ? rev !== head.rev : !checked || doc.at !== checked.at;
+  function fits(day, doc) { return !!doc && (!day.rev || doc.rev === day.rev); } /* a day the head lists and that was not found does not fit either */
+  function latest() { return newer || { head: head, got: got, checked: checked }; } /* what was read last, shown or only offered */
+  function has(held, day) { return Object.prototype.hasOwnProperty.call(held, day.document); }
+  function unfit() { var at = latest(); return at.head.days.some(function (d) { return has(at.got, d) && !fits(d, at.got[d.document]); }); }
+  function apart() { /* the log shown and the check that was read are of two runs: the check says nothing of this log */
+    var rev = checked && (checked.revs || {})[place.name];
+    return !!(rev && head.rev && rev !== head.rev);
+  }
+  function changed(doc) { /* whether the last check found another log than the one read last */
+    var at = latest(), rev = doc && (doc.revs || {})[place.name];
+    if (!doc) return !at.checked;
+    return rev && at.head.rev ? rev !== at.head.rev : !at.checked || doc.at !== at.checked.at;
   }
   function look() {
-    if (!place || !head || document.hidden || looking || busy) return;
+    if (!place || !place.name || document.hidden || looking || busy) return;
     var mine = run, stop = function () { if (mine === run) looking = false; };
     looking = true;
+    if (!head) return void getHead().then(function (doc) { if (mine === run && doc && !busy) open(); }).then(stop, stop); /* there was none, or it could not be read: it may be there now */
     get(CHECKED).catch(function () { return null; }).then(function (doc) {
       if (mine !== run) return;
       if (changed(doc) || unfit()) return renew(mine, doc);
-      if (doc) checked = doc; /* only now: "checked" is never said of a log that is not the one shown */
+      if (doc) seenAt(doc); /* only now: "checked" is never said of a log that is not the one shown */
       refresh();
     }).then(stop, stop);
   }
+  function seenAt(doc) { if (newer) newer.checked = doc; else checked = doc; }
   function renew(mine, seen) { /* reads the newer log, with the days that are open; a failure leaves what is shown, and its time */
     var at = turn, had = opened, last = order()[opened - 1];
     return getHead().then(function (doc) {
       if (mine !== run || !doc) return;
-      var days = place.oldest ? doc.days.slice().reverse() : doc.days, upto = Math.min(had, days.length), held = {};
+      var days = place.oldest ? doc.days.slice().reverse() : doc.days, upto = Math.min(Math.max(had, 1), days.length), held = {}, read = latest();
       days.forEach(function (d, i) { if (last && d.document === last.document) upto = i + 1; });
-      doc.days.forEach(function (d) { if (came(d) && got[d.document] && fits(d, got[d.document])) held[d.document] = got[d.document]; });
+      doc.days.forEach(function (d) { [got, read.got].forEach(function (from) { if (fits(d, from[d.document])) held[d.document] = from[d.document]; }); });
       var needs = days.slice(0, upto).filter(function (d) { return !held[d.document]; });
       return Promise.all(needs.map(getDay)).then(function (docs) {
         if (mine !== run || at !== turn || had !== opened || busy) return; /* moved on meanwhile: the next look reads it again */
         needs.forEach(function (d, i) { held[d.document] = docs[i]; });
-        var same = doc.rev && doc.rev === head.rev && needs.every(function (d, i) { return came(d) && (got[d.document] || {}).rev === (docs[i] || {}).rev; });
-        if (same) { if (seen) checked = seen; return refresh(); }
+        var same = doc.rev && doc.rev === read.head.rev && needs.every(function (d, i) { return has(read.got, d) && (read.got[d.document] || {}).rev === (docs[i] || {}).rev; });
+        if (same) { if (seen) seenAt(seen); return refresh(); }
         newer = { head: doc, got: held, opened: upto, checked: seen || checked };
         if (resting()) { take(); draw(); } else offer();
       });
@@ -202,7 +214,7 @@ var cnLog = function (kit, opts) {
   function resting() { /* at the top, nothing opened, nothing selected: a new log can take the place of the old one */
     return window.scrollY < 8 && !opts.into.querySelector('details[open]') && String(window.getSelection()) === '';
   }
-  function take() { head = newer.head; got = newer.got; opened = newer.opened; checked = newer.checked; newer = null; lostWhy = {}; turn++; }
+  function take() { head = newer.head; got = newer.got; opened = newer.opened; checked = newer.checked; newer = null; lostWhy = {}; failed = ''; turn++; }
   function offer() {
     var bar = opts.into.querySelector('.log-bar'), was = bar && bar.querySelector('.log-new');
     if (!bar || was) return;
@@ -234,7 +246,8 @@ var cnLog = function (kit, opts) {
   function mayWait() { return waiting('unsure').length + (head.older || 0); }
   function count(id) {
     if (id === 'asks') return (waiting('open').length || '') + (mayWait() ? '+' : ''); /* never a zero: the reading can miss one */
-    return head.days.reduce(function (n, d) { return n + ((d.kinds || {})[id] || 0); }, 0);
+    if (!head.days.every(function (d) { return d.kinds; })) return ''; /* not counted: no zero is claimed */
+    return head.days.reduce(function (n, d) { return n + (d.kinds[id] || 0); }, 0);
   }
 
   /* ---------- the parts ---------- */
@@ -391,7 +404,7 @@ var cnLog = function (kit, opts) {
     var ago = Date.now() - new Date(checked.at), hours = Math.round(ago / 3600000);
     if (list(checked.behind).indexOf(place.name) >= 0) box.appendChild(el('b', { text: ' This log is behind: the check at ' + when(checked.at) + ' did not get to it.' }));
     else if (ago > LATE_MS) box.appendChild(el('b', { text: ' Last checked ' + when(checked.at) + ', ' + many(hours, 'hour') + ' ago: newer messages may be missing.' }));
-    else box.appendChild(document.createTextNode(' Checked ' + when(checked.at) + '.'));
+    else if (!apart()) box.appendChild(document.createTextNode(' Checked ' + when(checked.at) + '.'));
     return box;
   }
   function waits() { /* the first question, first */
@@ -408,7 +421,7 @@ var cnLog = function (kit, opts) {
     else {
       var names = FILTERS.filter(function (f) { return on(f[0]); }).map(function (f) { return f[2]; });
       var said = names.length > 1 ? names.slice(0, -1).join(', ') + ' or ' + names[names.length - 1] : names[0];
-      var of = kinds().length === 1 ? some + ' of ' + many(count(kinds()[0]), ONE[kinds()[0]]) + ' shown' : many(some, 'message') + ' shown';
+      var of = kinds().length === 1 && count(kinds()[0]) !== '' ? some + ' of ' + many(count(kinds()[0]), ONE[kinds()[0]]) + ' shown' : many(some, 'message') + ' shown';
       box.appendChild(document.createTextNode('Only ' + said + (kinds().length ? ': ' + of : '') + '. '));
       box.appendChild(el('button', { type: 'button', class: 'log-link', text: 'Clear', on: { click: function () { go({ only: [] }, true); } } }));
     }
@@ -433,7 +446,7 @@ var cnLog = function (kit, opts) {
   function foot() {
     var box = el('div', { class: 'log-foot', 'aria-live': 'polite' }), left = head ? unread().filter(matching) : [];
     if (failed === GONE) return box.appendChild(el('p', { class: 'log-says', text: GONE + '.' })), box;
-    if (failed === NONE) return box.appendChild(el('p', { class: 'log-says', text: NONE + '.' })), box.appendChild(el('div', { class: 'log-acts' }, [openSession()])), box;
+    if (failed === NONE) return box.appendChild(el('p', { class: 'log-says', text: NONE + '.' })), box.appendChild(el('div', { class: 'log-acts' }, [openSession(), el('button', { type: 'button', class: 'btn', text: 'Try again', on: { click: open } })])), box;
     if (failed) box.appendChild(el('p', { class: 'log-failed', text: failed + '.' }));
     if (busy) box.appendChild(el('p', { class: 'log-wait', text: 'Loading…' }));
     else if (failed) box.appendChild(el('button', { type: 'button', class: 'btn', text: 'Try again', on: { click: function () { failed = ''; if (head) more(); else open(); } } }));
@@ -461,7 +474,7 @@ var cnLog = function (kit, opts) {
     }
   }
   function paint() {
-    var into = opts.into, at = document.activeElement, key = at && into.contains(at) ? at.getAttribute('data-k') : '';
+    var into = opts.into, y = window.scrollY, at = document.activeElement, key = at && into.contains(at) ? at.getAttribute('data-k') : '';
     var unfolded = Array.prototype.map.call(into.querySelectorAll('details[open][data-fold]'), function (r) { return r.getAttribute('data-fold'); });
     var chips = into.querySelector('.log-chips'), across = chips ? chips.scrollLeft : 0;
     into.textContent = '';
@@ -483,16 +496,17 @@ var cnLog = function (kit, opts) {
     }
     if (!head || place.only.join() !== 'asks') body.appendChild(foot());
     into.appendChild(body);
+    unfold(unfolded); /* before anything that measures: a page with its folds closed is shorter, and would be scrolled up */
     if (chips && into.querySelector('.log-chips')) into.querySelector('.log-chips').scrollLeft = across;
-    unfold(unfolded);
+    if (window.scrollY !== y) window.scrollTo(0, y);
     if (key) { var k = into.querySelector('[data-k="' + key + '"]'); if (k) k.focus({ preventScroll: true }); }
   }
   return {
     show: function (next) {
-      var same = place && place.name === next.name && (head || busy), turned = same && place.oldest !== !!next.oldest;
+      var same = place && place.name === next.name && (head || busy), turned = same && place.oldest !== !!next.oldest, was = same && place.only.join();
       place = { id: next.id, name: next.name, label: next.label || '', url: next.url || '', only: (next.only || []).filter(function (k) { return FILTERS.some(function (f) { return f[0] === k; }); }), oldest: !!next.oldest };
       if (!same) return open();
-      if (newer) take(); /* it is drawn anew anyway */
+      if (newer && (turned || was !== place.only.join())) take(); /* the person asked for another view; a drawing for any other reason moves nothing */
       if (turned && head) { turn++; busy = false; opened = 0; failed = ''; } /* from the other end */
       draw();
       if (!head) return;

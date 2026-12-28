@@ -403,6 +403,28 @@ def test_the_file_that_vouches_for_the_others_goes_last(tmp_path, monkeypatch):
     assert len(ran) == 1
 
 
+def test_in_a_folder_here_too_it_goes_last_and_a_day_before_its_head(
+    tmp_path, monkeypatch
+):
+    ours = tmp_path / "ours"
+    ours.mkdir()
+    names = ["log-checked.json", "log-x.json", "log-x.2026-01-01.json", "log-a.json"]
+    for name in names:
+        (ours / name).write_text("new")
+    put, order = publish.Path.replace, []
+    monkeypatch.setattr(
+        publish.Path, "replace", lambda a, b: order.append(b.name) or put(a, b)
+    )
+    there = str(tmp_path / "theirs")
+    publish.sync_dir(ours, there, pattern="log-*.json", last="log-checked.json")
+    assert order == [
+        "log-a.json",
+        "log-x.2026-01-01.json",
+        "log-x.json",
+        "log-checked.json",
+    ]
+
+
 @pytest.mark.skipif(not publish.shutil.which("rsync"), reason="needs rsync")
 def test_rsync_neither_sends_nor_removes_the_one_it_leaves(tmp_path):
     """The real program, between two folders here: what its filters do with the names."""

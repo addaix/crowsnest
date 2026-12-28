@@ -3854,6 +3854,7 @@ def relations_page(
     action_store: Mapping[str, dict] | None = None,
     row_context: RowContext | None = None,
     inboxes: Sequence[Mapping] | None = None,
+    logs: str | None = None,
     **read,
 ) -> dict:
     """The relations document as one self-contained page: ``{"html", "made_at", "counts"}``.
@@ -3890,6 +3891,9 @@ def relations_page(
     asks and answers the page lists with its own, each row naming its machine. By default
     they are read from the folder ``[relations] inboxes`` names, and there are none when
     it names none.
+
+    ``logs`` is where the page loads each session's log from, ``[relations] logs_href``
+    by default; ``""`` for a page whose site does not serve them.
     """
     from crowsnest import inboxes as _inboxes
     from crowsnest import labels as _labels
@@ -3963,7 +3967,7 @@ def relations_page(
         reference=ITEM_COMMAND,
         pile=settings.pile,
         pile_app=settings.pile_app,
-        logs=settings.logs_href,
+        logs=settings.logs_href if logs is None else logs,
         machine=me,
         machines=_inboxes.notices(inboxes),
         copied_asks=[] if inboxes else _copied_asks(rows, far),

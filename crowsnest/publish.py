@@ -240,7 +240,7 @@ def sync_dir(
     dest = Path(to).expanduser()
     dest.mkdir(mode=0o700, parents=True, exist_ok=True)
     mine = {f.name for f in folder.glob(pattern)}
-    for name in sorted(mine, key=lambda name: name == last):
+    for name in sorted(mine, key=lambda name: (name == last, name)):
         tmp = dest / f".{name}.tmp"
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "wb") as out:

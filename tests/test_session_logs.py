@@ -288,6 +288,15 @@ def test_a_run_says_when_it_looked_and_which_logs_are_behind(refresh):
     assert datetime.fromisoformat(first["at"]).tzinfo and len(first["behind"]) >= 1
     refresh()
     assert checked()["behind"] == []
+    # which log each head is: a page compares them with the ones it shows
+    heads = {
+        f.stem: json.loads(f.read_text())["rev"]
+        for f in refresh.docs.glob("log-*.json")
+        if f.stem.count(".") == 0 and f.name != logs.CHECKED
+    }
+    assert heads and checked()["revs"] == heads
+    refresh(since="2025-12-01", seconds=-1)  # no time for any: each keeps its own
+    assert checked()["behind"] == sorted(heads) and checked()["revs"] == heads
 
 
 def strings(value):
