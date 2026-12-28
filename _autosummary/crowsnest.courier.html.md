@@ -230,7 +230,7 @@ unless the config file’s `[courier]` table turns them on (read by
 - A `kind: withdraw` document (`WITHDRAW`) from the source that queued an
   intent, or from the page, settles that intent `withdrawn` while it is still queued
   or waiting for a tap; nothing is sent. It can never approve.
-- An approved `ask` or `tell` addressed to a name in `LOOKOUT_NAMES` that is
+- An approved `ask` or `tell` addressed to a name `is_lookout_name()` takes that is
   no live session’s goes to the watching session (`watcher`, then `lookouts`).
 - **The hourly limit** (#288): a queued message that carries a `rate`
   (its sender’s hourly limit, pinned by [`crowsnest.intents.put()`](crowsnest.intents.html.md#crowsnest.intents.put)) is released

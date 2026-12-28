@@ -523,7 +523,7 @@ to allow without asking, and the screen is the floor, not the gate.</p>
 <li><p>A <code class="docutils literal notranslate"><span class="pre">kind:</span> <span class="pre">withdraw</span></code> document (<code class="xref py py-data docutils literal notranslate"><span class="pre">WITHDRAW</span></code>) from the source that queued an
 intent, or from the page, settles that intent <code class="docutils literal notranslate"><span class="pre">withdrawn</span></code> while it is still queued
 or waiting for a tap; nothing is sent. It can never approve.</p></li>
-<li><p>An approved <code class="docutils literal notranslate"><span class="pre">ask</span></code> or <code class="docutils literal notranslate"><span class="pre">tell</span></code> addressed to a name in <code class="xref py py-data docutils literal notranslate"><span class="pre">LOOKOUT_NAMES</span></code> that is
+<li><p>An approved <code class="docutils literal notranslate"><span class="pre">ask</span></code> or <code class="docutils literal notranslate"><span class="pre">tell</span></code> addressed to a name <code class="xref py py-func docutils literal notranslate"><span class="pre">is_lookout_name()</span></code> takes that is
 no live session’s goes to the watching session (<code class="docutils literal notranslate"><span class="pre">watcher</span></code>, then <code class="docutils literal notranslate"><span class="pre">lookouts</span></code>).</p></li>
 <li><p><strong>The hourly limit</strong> (#288): a queued message that carries a <code class="docutils literal notranslate"><span class="pre">rate</span></code>
 (its sender’s hourly limit, pinned by <a class="reference internal" href="crowsnest.intents.html#crowsnest.intents.put" title="crowsnest.intents.put"><code class="xref py py-func docutils literal notranslate"><span class="pre">crowsnest.intents.put()</span></code></a>) is released
@@ -684,7 +684,7 @@ nothing runs without an approve.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=7cbec611"></script>
+      <script src="../_static/documentation_options.js?v=4b464c7b"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
