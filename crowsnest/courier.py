@@ -284,8 +284,100 @@ WITHDRAW = "withdraw"
 #: The names a connector uses for "whoever is watching" rather than for one session:
 #: an approved message addressed to one of these goes to the watching session (the
 #: first live name in ``[courier] watcher``, else a session in a lookout's directory),
-#: unless a session really has that name. Compared without case.
-LOOKOUT_NAMES = ("lookout", "the lookout", "bosun")
+#: unless a session really has that name. Compared by :func:`is_lookout_name`: without
+#: case, a curly apostrophe read as a straight one, runs of spaces as one. The names in
+#: ``[courier] watcher`` count too, so a message to the watcher's own name, after that
+#: session was replaced, still reaches the one watching now.
+LOOKOUT_NAMES = (
+    "lookout",
+    "the lookout",
+    "bosun",
+    "crowsnest",
+    "crow's nest",
+    "crows nest",
+    "the crowsnest",
+    "the crow's nest",
+    "cn",
+)
+
+
+def _name_key(name: str) -> str:
+    """A name as :func:`is_lookout_name` compares it.
+
+    >>> _name_key("  Crow\u2019s   Nest ")
+    "crow's nest"
+    """
+    return " ".join(str(name).replace("\u2019", "'").casefold().split())
+
+
+def is_lookout_name(name: str, watcher: Iterable[str] = ()) -> bool:
+    """Whether a message addressed to ``name`` means the watching session, not one session:
+    one of :data:`LOOKOUT_NAMES`, or a name in ``watcher`` (``[courier] watcher``).
+
+    >>> is_lookout_name("crowsnest"), is_lookout_name("Crow\u2019s nest"), is_lookout_name("CN")
+    (True, True, True)
+    >>> is_lookout_name("cn-mac"), is_lookout_name("cn-mac", ("cn-mac",))
+    (False, True)
+    >>> is_lookout_name(""), is_lookout_name("parser-tests")
+    (False, False)
+    """
+    key = _name_key(name)
+    return bool(key) and (
+        key in LOOKOUT_NAMES or any(key == _name_key(w) for w in watcher if w)
+    )
+
+
+#: A successor's name as a ledger writes a handover: "handed over to <name>" (#542).
+_HANDED_OVER = re.compile(
+    r"\bhand(?:ed|ing|s)?[ -]?over to [`\"'*]*([A-Za-z0-9][A-Za-z0-9._-]{0,79})"
+)
+
+
+def handed_over_to(ledger: Mapping) -> str:
+    """The session a ledger says it handed its work over to (the last one it names), or
+    ``""``. Read from its ``state`` and its notes; only a name-shaped word is taken.
+
+    >>> handed_over_to({'fields': {'state': 'done; handed over to `parser-2`.'}, 'free': ''})
+    'parser-2'
+    >>> handed_over_to({'fields': {'state': 'working'}, 'free': 'no handover yet'})
+    ''
+    """
+    fields = ledger.get("fields") or {}
+    text = f"{fields.get('state') or ''}\n{ledger.get('free') or ''}"
+    found = _HANDED_OVER.findall(text)
+    return found[-1].rstrip(".") if found else ""
+
+
+def _why_not_live(
+    name: str,
+    *,
+    find: Callable[[str], object],
+    ledger_of: Callable[[str], Mapping] | None = None,
+) -> str:
+    """Why an owner's message for ``name`` came to the watching session instead (#542): no
+    session of that name, one that ended, or one that ended and handed over to another,
+    which is named with whether it is live, so the watching session can pass it on.
+    Nothing here is ever a reason to deliver anywhere: it is said, not followed."""
+    if ledger_of is None:
+        from crowsnest.ledger import read_ledger as ledger_of
+    try:
+        page = ledger_of(name)
+    except Exception:  # noqa: BLE001 -- an unreadable ledger says no more than none
+        page = {}
+    if not page or not page.get("exists"):
+        return "no session of that name is live, and none had a ledger"
+    successor = handed_over_to(page)
+    if not successor or _name_key(successor) == _name_key(name):
+        return "that session has ended"
+    try:
+        find(successor)
+        live = "which is live"
+    except Exception:  # noqa: BLE001 -- gone, ambiguous or unreadable: not live here
+        live = "which is not live either"
+    return (
+        f'that session has ended; its ledger says it handed over to "{successor}", {live}'
+    )
+
 
 #: How long a held intent waits for its owner's tap before it expires, never delivered.
 DFLT_APPROVE_HOLD = timedelta(hours=12)
@@ -1667,7 +1759,7 @@ def tick(
     - A ``kind: withdraw`` document (:data:`WITHDRAW`) from the source that queued an
       intent, or from the page, settles that intent ``withdrawn`` while it is still queued
       or waiting for a tap; nothing is sent. It can never approve.
-    - An approved ``ask`` or ``tell`` addressed to a name in :data:`LOOKOUT_NAMES` that is
+    - An approved ``ask`` or ``tell`` addressed to a name :func:`is_lookout_name` takes that is
       no live session's goes to the watching session (``watcher``, then ``lookouts``).
     - **The hourly limit** (#288): a queued message that carries a ``rate``
       (its sender's hourly limit, pinned by :func:`crowsnest.intents.put`) is released
@@ -2302,11 +2394,13 @@ def tick(
         # tick still writes the heartbeat, the live roster and the push-back.
         was_approved = owner_approved(intent, doc)
         try:
+            why_unproven = unproven(intent, doc)
             routed = _route(
                 intent,
                 doc,
                 give_up=give_up,
-                unproven=unproven(intent, doc),
+                unproven=why_unproven,
+                marked=keyed(doc) and not why_unproven,
                 deliver_intents=deliver_intents,
                 deliver_sources=deliver_sources,
                 owner_sources=owner_sources,
@@ -3837,7 +3931,7 @@ def resolved_target(
 ) -> str:
     """The session a message is for as the courier will resolve it (as :func:`_route`
     does): that session's id, so one session addressed by its name, by ``name@home`` or,
-    for the lookout, by any of :data:`LOOKOUT_NAMES` is one target. A name no session has,
+    for the lookout, by any name :func:`is_lookout_name` takes is one target. A name no session has,
     an ambiguous one or a roster that cannot be read is its address (:func:`target_of`).
 
     >>> class S:
@@ -3856,11 +3950,7 @@ def resolved_target(
         found = find(f"{name}@{where}" if where and all_homes else name)
     except KeyError as exc:
         found = None
-        if (
-            not is_ambiguous(exc)
-            and not where
-            and name.strip().casefold() in LOOKOUT_NAMES
-        ):
+        if not is_ambiguous(exc) and not where and is_lookout_name(name, watcher):
             try:
                 found = _the_lookout(
                     tuple(watcher), lookouts if not owners else None, find
@@ -4267,9 +4357,13 @@ def _origin(source: str) -> str:
     return f"the {source} connector, through {CONSOLE_SENDER}"
 
 
-def _detail(kind: str, intent: str, doc: Mapping) -> str:
+def _detail(kind: str, intent: str, doc: Mapping, mark: str = "") -> str:
     """The ``intent`` event's detail: ``<kind> <id>: <text>``, saying the source unless it
-    is the page's own, so the watching session knows whose words it is relaying.
+    is the page's own, so the watching session knows whose words it is relaying, and for a
+    source that signs (``mark``) whether its owner mark checked, and why not (#542).
+
+    >>> _detail('tell', 'n1', {'text': 'go', 'source': 'claude-ai'}, 'owner mark valid')
+    'tell n1 (from claude-ai, owner mark valid): go'
 
     >>> _detail('tell', 'n1', {'text': 'go', 'source': 'claude-ai'})
     'tell n1 (from claude-ai): go'
@@ -4282,7 +4376,8 @@ def _detail(kind: str, intent: str, doc: Mapping) -> str:
     if source == CONSOLE_SOURCE:
         tag = ""
     else:
-        tag = f" (from {source})" if source else " (source unknown)"
+        mark = f", {mark}" if mark else ""
+        tag = f" (from {source}{mark})" if source else " (source unknown)"
     return _one_line(f"{kind} {intent}{tag}: {doc.get('text') or ''}")
 
 
@@ -4630,6 +4725,8 @@ def _route(
     rehop: str | None = None,
     give_up: str = "",
     unproven: str = "",
+    marked: bool = False,
+    ledger_of: Callable[[str], Mapping] | None = None,
 ) -> dict:
     """Where an ``ask``, ``tell`` or ``start`` intent goes this tick: ``{"doc", "counted"}``,
     plus ``logged`` when the event log has its line now and ``posted`` when it was posted
@@ -4677,6 +4774,13 @@ def _route(
     ``unproven`` says why a message that claims an owner source is not the owner's (its
     mark is missing or does not check, #486): it then goes to the watching session,
     never straight to its session, unless the owner approved it on the page.
+
+    ``marked`` says the message's source signs and its owner mark checked (#542). Such a
+    message that comes to the watching session (no session of that name, one that ended:
+    :func:`_why_not_live` says which, from its ledger through ``ledger_of``, and names a
+    successor it handed over to) keeps :data:`OWNER_NOTE` and the lookout's act there, as
+    it would have at its session: a wrong name never takes the owner's yes away. Without
+    a valid mark nothing changes. The event line says which it was, and why a mark failed.
     """
     from crowsnest import switchboard
     from crowsnest.hook import append_event
@@ -4687,6 +4791,25 @@ def _route(
     where = str(doc.get("home") or "")
     text = str(doc.get("text") or "")
     held_since = _since(doc.get("held_since"), now)
+    # The owner's own words, proven by their mark (#542): kept as theirs wherever they go,
+    # but only where a right name would have delivered them as theirs (the switch on, the
+    # source delivered, an ask or tell), so a wrong name opens nothing a right one would not.
+    owners_own = (
+        marked
+        and not unproven
+        and not approved
+        and deliver_intents
+        and kind in DELIVERED
+        and source_of(doc) in deliver_sources
+        and source_of(doc) in owner_sources
+    )
+    mark_said = (
+        "owner mark valid"
+        if owners_own
+        else f"owner mark not proven: {unproven}"
+        if unproven
+        else ""
+    )
 
     def answered(reply: str, **fields) -> dict:
         line = publishable(reply, limit=ANSWER_LIMIT)
@@ -4702,7 +4825,7 @@ def _route(
                     "at": stamp,
                     "name": name,
                     "intent": intent,
-                    "detail": _detail(kind, intent, doc),
+                    "detail": _detail(kind, intent, doc, mark_said),
                 },
                 events_path=events_path,
             )
@@ -4741,14 +4864,24 @@ def _route(
             if reason := switchboard.deliverable(replace(target, name=who), busy_ok=True):
                 missed.append(reason)
                 return None
+            far_one = _is_far(target, far)
             try:
                 switchboard.tell(
                     target,
                     _watcher_brief(intent, kind, name, text, source, why),
-                    # only the restraining act crosses to another machine (the far side takes no more)
-                    own=_own_lines(intent, "" if _is_far(target, far) else source),
+                    # only the restraining act crosses to another machine (the far side
+                    # takes no more); the owner's proven message is acted on as theirs
+                    own=_own_lines(
+                        intent,
+                        "" if far_one else CONSOLE_SOURCE if owners_own else source,
+                    ),
                     sender=_origin(source),
-                    note=CONSOLE_NOTE if source == CONSOLE_SOURCE else CONNECTOR_NOTE,
+                    # a far hop swaps OWNER_NOTE for FAR_NOTE itself (#474)
+                    note=OWNER_NOTE
+                    if owners_own
+                    else CONSOLE_NOTE
+                    if source == CONSOLE_SOURCE
+                    else CONNECTOR_NOTE,
                     busy_ok=True,
                     deliver=deliver,
                     events_path=events_path,
@@ -4896,9 +5029,7 @@ def _route(
                 f"from {source}, but {unproven}: read by the watching session first"
             )
     owners = not approved and source in owner_sources
-    alias = (
-        (approved or owners) and not where and name.strip().casefold() in LOOKOUT_NAMES
-    )
+    alias = (approved or owners) and not where and is_lookout_name(name, watcher)
     try:
         target = find(f"{name}@{where}" if where and all_homes else name)
         alias = False  # a session really has that name: it is the target
@@ -4915,7 +5046,9 @@ def _route(
                 "that name belongs to more than one live session"
                 if is_ambiguous(exc)
                 else "no lookout session is live to deliver to"
-                if name.strip().casefold() in LOOKOUT_NAMES
+                if is_lookout_name(name, watcher)
+                else _why_not_live(name, find=find, ledger_of=ledger_of)
+                if owners_own
                 else "no live session of that name to deliver to"
             )
     except Exception as exc:  # noqa: BLE001 -- nothing was sent: the old path still works
