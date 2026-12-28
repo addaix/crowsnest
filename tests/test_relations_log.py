@@ -638,6 +638,8 @@ def test_the_offer_moves_nothing_and_neither_does_a_drawing_nobody_asked_for(sit
     comes_back(site)
     expect(offered(site)).to_be_visible()
     assert top_of(site, "The menu is drawn") == before
+    words, button = says(site).bounding_box(), offered(site).bounding_box()
+    assert button["y"] > words["y"] + words["height"]  # what waits is never covered
     site.keyboard.press("Control+k")  # the search, opened and closed again
     site.keyboard.press("Escape")
     site.wait_for_timeout(200)
