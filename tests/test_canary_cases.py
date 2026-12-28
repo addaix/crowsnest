@@ -289,7 +289,7 @@ def test_the_status_falls_back_to_the_plain_line_once_the_gate_refuses_json():
         calls.append(argv)
         request = argv[argv.index("--request") + 1]
         if "--json" in request:
-            return subprocess.CompletedProcess(argv, 1, "", "refused: --json")
+            return subprocess.CompletedProcess(argv, 1, "", "hatchway: refused: --json")
         return subprocess.CompletedProcess(argv, 0, "queued: queued\n", "")
 
     _, status = canary.gate_runner(profile="p", run=run)
@@ -397,7 +397,11 @@ def test_a_gate_call_that_fails_for_another_reason_keeps_asking_for_json():
     import subprocess
 
     answers = iter(
-        [(255, "ssh: connect to host box: timed out"), (0, '{"status": "queued"}')]
+        [
+            (255, "ssh: connect to host box: timed out"),
+            (255, "ssh: connect to host box port 22: Connection refused"),
+            (0, '{"status": "queued"}'),
+        ]
     )
 
     def run(argv, **kw):
@@ -405,8 +409,9 @@ def test_a_gate_call_that_fails_for_another_reason_keeps_asking_for_json():
         return subprocess.CompletedProcess(argv, code, said if code == 0 else "", said)
 
     _, status = canary.gate_runner(profile="p", run=run)
-    with pytest.raises(RuntimeError):
-        status("i1")
+    for _ in range(2):
+        with pytest.raises(RuntimeError):
+            status("i1")
     assert status("i1") == '{"status": "queued"}'
 
 

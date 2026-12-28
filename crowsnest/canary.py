@@ -44,6 +44,7 @@ one.
 from __future__ import annotations
 
 import json
+import re
 import secrets
 import shlex
 import subprocess
@@ -107,6 +108,10 @@ _ASKS_AGAIN = {"connector": 1, "far": 1, "approved": 1}
 #: What the connector's ``message_session`` rule pins (``bosun_fleet.mark``): the source
 #: the gate puts on the intent, and its kind. A mark must cover the same.
 SOURCE, KIND = "claude-ai", "tell"
+
+#: How the gate says it refused a request (``hatchway: refused: ...``), and nothing else
+#: that fails: an ssh "Connection refused" is a failed call, tried again.
+_GATE_REFUSED = re.compile(r"(?:hatchway: )?refused: ")
 
 #: A word only for the doctest above.
 WORD = "canary-0000"
@@ -430,8 +435,8 @@ def gate_runner(
                     shlex.join(["crowsnest", "intent", "status", "--json", intent])
                 )
             except RuntimeError as exc:
-                if "refused" not in str(exc).lower():
-                    raise  # a failed call, not the rule: the poll tries again
+                if not _GATE_REFUSED.match(str(exc)):
+                    raise  # a failed call (ssh too says "refused"): the poll tries again
                 plain.append(True)
         return gate(shlex.join(["crowsnest", "intent", "status", intent]))
 
@@ -448,7 +453,12 @@ def read_private(path: str) -> str:
 
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
     fd = os.open(os.path.expanduser(path), flags)
-    with os.fdopen(fd, encoding="utf-8") as file:
+    try:
+        file = os.fdopen(fd, encoding="utf-8")
+    except BaseException:
+        os.close(fd)
+        raise
+    with file:
         st = os.fstat(file.fileno())
         if not stat.S_ISREG(st.st_mode):
             raise PermissionError(f"{path} is not a regular file")
