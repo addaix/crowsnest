@@ -4819,6 +4819,9 @@ def canary(
     dest: str = "",
     ended: str = "",
     no_tell: bool = False,
+    identity: str = "",
+    known_hosts: str = "",
+    forced_gate: bool = False,
 ):
     """Send one canary message to SESSION through `hatchway gate --profile PROFILE` (on
     HOST over ssh) and wait for it to answer with the word it was given.
@@ -4836,6 +4839,11 @@ def canary(
     key the connector signs with (`--dest` its mark destination), so they run where that
     key is, as its owner; `ended` needs `--ended NAME`, a session that ended; `unmarked` is
     the control, which must reach the watching session as a connector's request.
+
+    `--identity FILE` and `--known-hosts FILE` are the ssh key and known-hosts file for
+    HOST (for a user with no home, such as a connector's). `--forced-gate`: that key's
+    forced command on HOST is the gate itself, so each request is sent alone and the
+    gate's own `--agent` and `--profile` apply; PROFILE is then only a label.
     """
     names = [n.strip() for n in cases.split(",") if n.strip()]
     got = tools.canary(
@@ -4849,6 +4857,9 @@ def canary(
         dest=dest,
         ended=ended,
         tell_lookout=not no_tell,
+        identity=identity,
+        known_hosts=known_hosts,
+        forced_gate=forced_gate,
     )
     if json:
         line = _json.dumps(got, ensure_ascii=False)

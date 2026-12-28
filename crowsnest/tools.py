@@ -6290,9 +6290,17 @@ def canary(
     ended: str = "",
     tell_lookout: bool = True,
     teller: Callable[..., Any] | None = None,
+    identity: str = "",
+    known_hosts: str = "",
+    forced_gate: bool = False,
 ) -> dict:
     """Send one canary message to ``session`` through ``hatchway gate`` (``profile``, on
     ``host`` over ssh) and follow it to its answer (:func:`crowsnest.canary.run_canary`).
+
+    ``identity`` and ``known_hosts`` are the ssh key and known-hosts file to reach ``host``
+    with; ``forced_gate``: that key's forced command on ``host`` is the gate (a connector's
+    key), so each request goes alone and the gate's own agent and profile apply
+    (:func:`crowsnest.canary.gate_runner`).
 
     With ``cases`` (names of :data:`crowsnest.canary.CASES`), one message per case instead,
     each checked for where it landed and under which note, and the record holds ``cases``
@@ -6315,6 +6323,10 @@ def canary(
     from crowsnest.config import courier_settings, guard_settings
 
     kept = _canary.DFLT_WAIT if wait is None else wait
+    reach = {
+        "ssh": _canary.ssh_command(identity=identity, known_hosts=known_hosts),
+        "forced": forced_gate,
+    }
     if cases:
         private = _canary.read_private(key_file) if key_file else ""
         if runner is not None:
@@ -6322,9 +6334,9 @@ def canary(
             unsigned = rest[0] if rest else None
         else:
             send, status = _canary.gate_runner(
-                host=host, profile=profile, private=private, dest=dest
+                host=host, profile=profile, private=private, dest=dest, **reach
             )
-            unsigned = _canary.gate_runner(host=host, profile=profile)[0]
+            unsigned = _canary.gate_runner(host=host, profile=profile, **reach)[0]
         signed = [n for n in cases if n in _canary.CASES and _canary.CASES[n].signed]
         if signed and not private and runner is None:
             raise ValueError(
@@ -6353,7 +6365,7 @@ def canary(
             "yeses": sum(r["yeses"] for r in records if r["case"] != "unmarked"),
         }
     else:
-        send, status = (runner or _canary.gate_runner(host=host, profile=profile))[:2]
+        send, status = (runner or _canary.gate_runner(host=host, profile=profile, **reach))[:2]
         got = _canary.run_canary(session, send=send, status=status, wait=kept)
     got["pushed"] = got["told"] = False
     if not got["ok"] and got["stage"] != "busy":
