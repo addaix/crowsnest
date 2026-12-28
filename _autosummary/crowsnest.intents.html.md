@@ -88,7 +88,7 @@ confined surface that offers only [`put()`](#crowsnest.intents.put) cannot queue
 | [`queued`](#crowsnest.intents.queued)(\*, store[, source])                      | The messages waiting behind their source's hourly or burst limit, oldest first (#435): what [`held()`](#crowsnest.intents.held) is for the ones waiting for a tap, so a sender that lost an id can find it and [`withdraw()`](#crowsnest.intents.withdraw) it. |
 | [`short_id`](#crowsnest.intents.short_id)(intent)                                 | The few characters of an intent's id a person can say or type: the start of its random tail (ids begin with a time, which many share).                                                                                                                                                             |
 | [`show`](#crowsnest.intents.show)(intent, \*, store)                          | One intent whole: `{"id", "kind", "session", "home", "source", "asked_at", "text", "status", "answer"}`, or `None` when `store` has no such document.                                                                                                                                              |
-| [`status`](#crowsnest.intents.status)(intent, \*, store[, now])                 | What became of one intent: `{"id", "status", "answer"}`, a fixed shape.                                                                                                                                                                                                                            |
+| [`status`](#crowsnest.intents.status)(intent, \*, store[, now])                 | What became of one intent: `{"id", "status", "answer"}`, a fixed shape, plus `delivery` and `as` once the courier delivered it (below).                                                                                                                                                            |
 | [`withdraw`](#crowsnest.intents.withdraw)(intent, \*, store[, source, now])       | Queue the withdrawal of a message still waiting; `{"id", "doc", "reused"}`.                                                                                                                                                                                                                        |
 
 ### Exceptions
@@ -455,13 +455,22 @@ the text.
 
 ### crowsnest.intents.status(intent, `*`, store, now=None)
 
-What became of one intent: `{"id", "status", "answer"}`, a fixed shape.
+What became of one intent: `{"id", "status", "answer"}`, a fixed shape, plus
+`delivery` and `as` once the courier delivered it (below).
 
 `status` is one of [`STATUSES`](#crowsnest.intents.STATUSES), `unknown`, or `missing` (no such document);
 `answer` is one sanitised line, the courier’s or a session’s answer when there is
 one, else `WAITING`’s line for the status. A message the courier has not
 settled (queued, or held) also says when the courier last ran, once that is more
 than `COURIER_LATE` ago (#561): nothing moves while it does not run.
+
+Once the courier has delivered it, two more keys say how (the canary reads them):
+`delivery`, `delivered` (to its session) or `watcher` (to the watching session),
+and `as`, the note it went under ([`crowsnest.switchboard.NOTE_KINDS`](crowsnest.switchboard.html.md#crowsnest.switchboard.NOTE_KINDS): `owner`
+is taken as the owner’s words, `connector` is weighed and confirmed: a second yes).
+Each only when the message was handed or answered and the document holds one of those
+words. The courier writes them; whoever else can write the store could too, so they
+say what happened, never who may act.
 
 * **Return type:**
   [`dict`](https://docs.python.org/3/builtins/stdtypes.html#dict)

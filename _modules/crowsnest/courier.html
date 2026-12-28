@@ -5059,446 +5059,463 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="4816">        <span class="k">else</span> <span class="s2">""</span>
 </span><span data-line="4817">    <span class="p">)</span>
 </span><span data-line="4818">
-</span><span data-line="4819">    <span class="k">def</span><span class="w"> </span><span class="nf">answered</span><span class="p">(</span><span class="n">reply</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">fields</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="4820">        <span class="n">line</span> <span class="o">=</span> <span class="n">publishable</span><span class="p">(</span><span class="n">reply</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span>
-</span><span data-line="4821">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">doc</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"handed"</span><span class="p">,</span> <span class="o">**</span><span class="n">fields</span><span class="p">,</span> <span class="s2">"answer"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span> <span class="s2">"answered_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">}</span>
-</span><span data-line="4822">
-</span><span data-line="4823">    <span class="k">def</span><span class="w"> </span><span class="nf">to_watcher</span><span class="p">(</span><span class="n">why</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">owners_own</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="4824">        <span class="c1"># ``owners_own``: the owner's proven message, for a name no session has (#892).</span>
-</span><span data-line="4825">        <span class="c1"># Logged once per intent, as the courier's own state says, never as the document</span>
-</span><span data-line="4826">        <span class="c1"># does: a page-written field cannot drop the log line.</span>
-</span><span data-line="4827">        <span class="k">if</span> <span class="ow">not</span> <span class="n">logged</span><span class="p">:</span>
-</span><span data-line="4828">            <span class="n">append_event</span><span class="p">(</span>
-</span><span data-line="4829">                <span class="p">{</span>
-</span><span data-line="4830">                    <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"intent"</span><span class="p">,</span>
-</span><span data-line="4831">                    <span class="s2">"at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
-</span><span data-line="4832">                    <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-</span><span data-line="4833">                    <span class="s2">"intent"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span>
-</span><span data-line="4834">                    <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_detail</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">intent</span><span class="p">,</span> <span class="n">doc</span><span class="p">,</span> <span class="n">mark_said</span><span class="p">),</span>
-</span><span data-line="4835">                <span class="p">},</span>
-</span><span data-line="4836">                <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
-</span><span data-line="4837">            <span class="p">)</span>
-</span><span data-line="4838">        <span class="n">why</span> <span class="o">=</span> <span class="n">_one_line</span><span class="p">(</span><span class="n">why</span><span class="p">)</span>
-</span><span data-line="4839">
-</span><span data-line="4840">        <span class="k">def</span><span class="w"> </span><span class="nf">handed</span><span class="p">(</span><span class="n">reply</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">counted</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"handed"</span><span class="p">,</span> <span class="o">**</span><span class="n">fields</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="4841">            <span class="n">reply</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">reply</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">why</span> <span class="k">else</span> <span class="n">reply</span>
-</span><span data-line="4842">            <span class="n">line</span> <span class="o">=</span> <span class="n">publishable</span><span class="p">(</span><span class="n">reply</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span>
-</span><span data-line="4843">            <span class="n">new</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="4844">                <span class="o">**</span><span class="n">doc</span><span class="p">,</span>
-</span><span data-line="4845">                <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"handed"</span><span class="p">,</span>
-</span><span data-line="4846">                <span class="o">**</span><span class="n">fields</span><span class="p">,</span>
-</span><span data-line="4847">                <span class="s2">"answer"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span>
-</span><span data-line="4848">                <span class="s2">"answered_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
-</span><span data-line="4849">            <span class="p">}</span>
-</span><span data-line="4850">            <span class="k">return</span> <span class="p">{</span><span class="s2">"doc"</span><span class="p">:</span> <span class="n">new</span><span class="p">,</span> <span class="s2">"counted"</span><span class="p">:</span> <span class="n">counted</span><span class="p">,</span> <span class="s2">"logged"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
-</span><span data-line="4851">
-</span><span data-line="4852">        <span class="k">if</span> <span class="ow">not</span> <span class="n">watcher</span><span class="p">:</span>
-</span><span data-line="4853">            <span class="k">return</span> <span class="n">handed</span><span class="p">(</span>
-</span><span data-line="4854">                <span class="sa">f</span><span class="s2">"handed to the crowsnest session at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC"</span><span class="p">,</span> <span class="n">delivery</span><span class="o">=</span><span class="n">WATCHER</span>
-</span><span data-line="4855">            <span class="p">)</span>
-</span><span data-line="4856">        <span class="n">source</span> <span class="o">=</span> <span class="n">source_of</span><span class="p">(</span><span class="n">doc</span><span class="p">)</span>
-</span><span data-line="4857">        <span class="n">since</span> <span class="o">=</span> <span class="n">_since</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"watcher_since"</span><span class="p">),</span> <span class="n">now</span><span class="p">)</span>
-</span><span data-line="4858">        <span class="n">missed</span><span class="p">,</span> <span class="n">lasting</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
-</span><span data-line="4859">        <span class="n">told</span> <span class="o">=</span> <span class="n">why</span>  <span class="c1"># the reason the brief carries: kept for a retry of a far hop (#452)</span>
-</span><span data-line="4860">        <span class="n">far_failed</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="4861">
-</span><span data-line="4862">        <span class="k">def</span><span class="w"> </span><span class="nf">attempt</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">asked</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">):</span>
-</span><span data-line="4863"><span class="w">            </span><span class="sd">"""Post to ``target`` if it can take it; the handed outcome, else ``None``.</span>
-</span><span data-line="4864"><span class="sd">            Only a watcher named in the settings (``asked``) gets the owner's note: a</span>
-</span><span data-line="4865"><span class="sd">            session found by its folder is a guess (#892), as for ``lookout``."""</span>
-</span><span data-line="4866">            <span class="k">nonlocal</span> <span class="n">lasting</span><span class="p">,</span> <span class="n">far_failed</span>
-</span><span data-line="4867">            <span class="n">as_owner</span> <span class="o">=</span> <span class="n">owners_own</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">asked</span><span class="p">)</span>
-</span><span data-line="4868">            <span class="n">who</span> <span class="o">=</span> <span class="n">_said_name</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">asked</span><span class="p">)</span>
-</span><span data-line="4869">            <span class="k">if</span> <span class="ow">not</span> <span class="n">_accepts</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">):</span>
-</span><span data-line="4870">                <span class="n">missed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2"> would hold it for approval"</span><span class="p">)</span>
-</span><span data-line="4871">                <span class="n">lasting</span> <span class="o">+=</span> <span class="mi">1</span>
-</span><span data-line="4872">                <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="4873">            <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">switchboard</span><span class="o">.</span><span class="n">deliverable</span><span class="p">(</span><span class="n">replace</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">who</span><span class="p">),</span> <span class="n">busy_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
-</span><span data-line="4874">                <span class="n">missed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">reason</span><span class="p">)</span>
-</span><span data-line="4875">                <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="4876">            <span class="n">far_one</span> <span class="o">=</span> <span class="n">_is_far</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">)</span>
-</span><span data-line="4877">            <span class="k">try</span><span class="p">:</span>
-</span><span data-line="4878">                <span class="n">switchboard</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span>
-</span><span data-line="4879">                    <span class="n">target</span><span class="p">,</span>
-</span><span data-line="4880">                    <span class="n">_watcher_brief</span><span class="p">(</span><span class="n">intent</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">why</span><span class="p">),</span>
-</span><span data-line="4881">                    <span class="c1"># only the restraining act crosses to another machine (the far side</span>
-</span><span data-line="4882">                    <span class="c1"># takes no more); the owner's proven message is acted on as theirs</span>
-</span><span data-line="4883">                    <span class="n">own</span><span class="o">=</span><span class="n">_own_lines</span><span class="p">(</span>
-</span><span data-line="4884">                        <span class="n">intent</span><span class="p">,</span>
-</span><span data-line="4885">                        <span class="s2">""</span> <span class="k">if</span> <span class="n">far_one</span> <span class="k">else</span> <span class="n">CONSOLE_SOURCE</span> <span class="k">if</span> <span class="n">as_owner</span> <span class="k">else</span> <span class="n">source</span><span class="p">,</span>
-</span><span data-line="4886">                    <span class="p">),</span>
-</span><span data-line="4887">                    <span class="n">sender</span><span class="o">=</span><span class="n">_origin</span><span class="p">(</span><span class="n">source</span><span class="p">),</span>
-</span><span data-line="4888">                    <span class="c1"># a far hop swaps OWNER_NOTE for FAR_NOTE itself (#474)</span>
-</span><span data-line="4889">                    <span class="n">note</span><span class="o">=</span><span class="n">OWNER_NOTE</span>
-</span><span data-line="4890">                    <span class="k">if</span> <span class="n">as_owner</span>
-</span><span data-line="4891">                    <span class="k">else</span> <span class="n">CONSOLE_NOTE</span>
-</span><span data-line="4892">                    <span class="k">if</span> <span class="n">source</span> <span class="o">==</span> <span class="n">CONSOLE_SOURCE</span>
-</span><span data-line="4893">                    <span class="k">else</span> <span class="n">CONNECTOR_NOTE</span><span class="p">,</span>
-</span><span data-line="4894">                    <span class="n">busy_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="4895">                    <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span>
-</span><span data-line="4896">                    <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
-</span><span data-line="4897">                    <span class="n">extra</span><span class="o">=</span><span class="p">{</span><span class="s2">"intent"</span><span class="p">:</span> <span class="n">intent</span><span class="p">},</span>
-</span><span data-line="4898">                <span class="p">)</span>
-</span><span data-line="4899">            <span class="k">except</span> <span class="n">switchboard</span><span class="o">.</span><span class="n">Refused</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="4900">                <span class="c1"># The refusal's own words are not published: they name the session by its</span>
-</span><span data-line="4901">                <span class="c1"># label, or another machine's address. They stay in this machine's log.</span>
-</span><span data-line="4902">                <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
-</span><span data-line="4903">
-</span><span data-line="4904">                <span class="n">log_failure</span><span class="p">(</span><span class="sa">f</span><span class="s2">"courier: intent </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">target</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="4905">                <span class="n">far_failed</span> <span class="o">=</span> <span class="n">far_failed</span> <span class="ow">or</span> <span class="n">_is_far</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">)</span>
-</span><span data-line="4906">                <span class="n">missed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="4907">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">, on another machine, did not take it"</span>
-</span><span data-line="4908">                    <span class="k">if</span> <span class="n">_is_far</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">)</span>
-</span><span data-line="4909">                    <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">'s inbox did not take it"</span>
-</span><span data-line="4910">                <span class="p">)</span>
-</span><span data-line="4911">                <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="4912">            <span class="n">out</span> <span class="o">=</span> <span class="n">handed</span><span class="p">(</span>
-</span><span data-line="4913">                <span class="sa">f</span><span class="s2">"handed to </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">, the watching session, at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC; "</span>
-</span><span data-line="4914">                <span class="s2">"no answer yet"</span><span class="p">,</span>
-</span><span data-line="4915">                <span class="n">delivery</span><span class="o">=</span><span class="n">WATCHER</span><span class="p">,</span>
-</span><span data-line="4916">            <span class="p">)</span>
-</span><span data-line="4917">            <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"posted"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
-</span><span data-line="4918">
-</span><span data-line="4919">        <span class="n">total</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">watcher</span><span class="p">)</span>
-</span><span data-line="4920">        <span class="k">for</span> <span class="n">who</span> <span class="ow">in</span> <span class="n">watcher</span><span class="p">:</span>
-</span><span data-line="4921">            <span class="k">try</span><span class="p">:</span>
-</span><span data-line="4922">                <span class="n">target</span> <span class="o">=</span> <span class="n">find</span><span class="p">(</span><span class="n">who</span><span class="p">)</span>
-</span><span data-line="4923">            <span class="k">except</span> <span class="ne">KeyError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># gone, or a name that matches several</span>
-</span><span data-line="4924">                <span class="c1"># not the resolver's words: they offer the names of other sessions</span>
-</span><span data-line="4925">                <span class="n">several</span> <span class="o">=</span> <span class="n">is_ambiguous</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
-</span><span data-line="4926">                <span class="n">missed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
-</span><span data-line="4927">                    <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">' is ambiguous: more than one live session has that name"</span>
-</span><span data-line="4928">                    <span class="k">if</span> <span class="n">several</span>
-</span><span data-line="4929">                    <span class="k">else</span> <span class="sa">f</span><span class="s2">"no live session matches '</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">'"</span>
-</span><span data-line="4930">                <span class="p">)</span>
-</span><span data-line="4931">                <span class="n">lasting</span> <span class="o">+=</span> <span class="n">several</span>
-</span><span data-line="4932">                <span class="k">continue</span>
-</span><span data-line="4933">            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the roster could not be read</span>
-</span><span data-line="4934">                <span class="n">missed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the roster could not be read for </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="4935">                <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
-</span><span data-line="4936">
-</span><span data-line="4937">                <span class="n">log_failure</span><span class="p">(</span><span class="sa">f</span><span class="s2">"courier: intent </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">: watcher </span><span class="si">{</span><span class="n">who</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="4938">                <span class="k">continue</span>
-</span><span data-line="4939">            <span class="k">if</span> <span class="n">out</span> <span class="o">:=</span> <span class="n">attempt</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">who</span><span class="p">):</span>
-</span><span data-line="4940">                <span class="k">return</span> <span class="n">out</span>
-</span><span data-line="4941">        <span class="c1"># No name took it (or none is current: a lookout is replaced and renamed):</span>
-</span><span data-line="4942">        <span class="c1"># the live sessions started where `crowsnest init` set a lookout up (#240).</span>
-</span><span data-line="4943">        <span class="k">if</span> <span class="n">lookouts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="4944">            <span class="k">try</span><span class="p">:</span>
-</span><span data-line="4945">                <span class="n">found</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">lookouts</span><span class="p">())</span>
-</span><span data-line="4946">            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
-</span><span data-line="4947">                <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="4948">                <span class="n">missed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"the roster could not be read for the lookout"</span><span class="p">)</span>
-</span><span data-line="4949">                <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
-</span><span data-line="4950">
-</span><span data-line="4951">                <span class="n">log_failure</span><span class="p">(</span><span class="sa">f</span><span class="s2">"courier: intent </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">: finding the lookout: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="4952">            <span class="n">total</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
-</span><span data-line="4953">            <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
-</span><span data-line="4954">                <span class="k">if</span> <span class="n">out</span> <span class="o">:=</span> <span class="n">attempt</span><span class="p">(</span><span class="n">target</span><span class="p">):</span>
-</span><span data-line="4955">                    <span class="k">return</span> <span class="n">out</span>
-</span><span data-line="4956">        <span class="n">why</span> <span class="o">=</span> <span class="s2">""</span>  <span class="c1"># the misses say it now</span>
-</span><span data-line="4957">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
-</span><span data-line="4958">
-</span><span data-line="4959">        <span class="n">log_failure</span><span class="p">(</span>
-</span><span data-line="4960">            <span class="sa">f</span><span class="s2">"courier: no named or found watcher is live to take intents: </span><span class="si">{</span><span class="n">missed</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="4961">        <span class="p">)</span>
-</span><span data-line="4962">        <span class="k">if</span> <span class="n">lasting</span> <span class="o">==</span> <span class="n">total</span> <span class="ow">or</span> <span class="n">now</span> <span class="o">-</span> <span class="n">since</span> <span class="o">&gt;=</span> <span class="n">hold</span><span class="p">:</span>
-</span><span data-line="4963">            <span class="c1"># No session has it: a dead letter, said as one and pushed, never "handed"</span>
-</span><span data-line="4964">            <span class="c1"># (#561). The event log keeps its line for a watch armed later.</span>
-</span><span data-line="4965">            <span class="k">return</span> <span class="n">handed</span><span class="p">(</span>
-</span><span data-line="4966">                <span class="sa">f</span><span class="s2">"not delivered: no watching session took it (</span><span class="si">{</span><span class="s1">'; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missed</span><span class="p">)</span><span class="si">}</span><span class="s2">); "</span>
-</span><span data-line="4967">                <span class="s2">"it is only in the event log"</span><span class="p">,</span>
-</span><span data-line="4968">                <span class="s2">"answered"</span><span class="p">,</span>
-</span><span data-line="4969">                <span class="n">status</span><span class="o">=</span><span class="s2">"failed"</span><span class="p">,</span>
-</span><span data-line="4970">                <span class="n">delivery</span><span class="o">=</span><span class="n">UNDELIVERED</span><span class="p">,</span>
-</span><span data-line="4971">            <span class="p">)</span>
-</span><span data-line="4972">        <span class="n">out</span> <span class="o">=</span> <span class="n">handed</span><span class="p">(</span>
-</span><span data-line="4973">            <span class="sa">f</span><span class="s2">"held for the watching session (</span><span class="si">{</span><span class="s1">'; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missed</span><span class="p">)</span><span class="si">}</span><span class="s2">); "</span>
-</span><span data-line="4974">            <span class="sa">f</span><span class="s2">"tried at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC"</span><span class="p">,</span>
-</span><span data-line="4975">            <span class="s2">"held"</span><span class="p">,</span>
-</span><span data-line="4976">            <span class="n">delivery</span><span class="o">=</span><span class="n">PENDING</span><span class="p">,</span>
-</span><span data-line="4977">            <span class="n">to</span><span class="o">=</span><span class="n">WATCHER</span><span class="p">,</span>
-</span><span data-line="4978">            <span class="n">watcher_since</span><span class="o">=</span><span class="n">_iso</span><span class="p">(</span><span class="n">since</span><span class="p">),</span>
-</span><span data-line="4979">        <span class="p">)</span>
-</span><span data-line="4980">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"hop_failed"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"hop_why"</span><span class="p">:</span> <span class="n">told</span><span class="p">}</span> <span class="k">if</span> <span class="n">far_failed</span> <span class="k">else</span> <span class="n">out</span>
-</span><span data-line="4981">
-</span><span data-line="4982">    <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"to"</span><span class="p">)</span> <span class="o">==</span> <span class="n">WATCHER</span> <span class="ow">or</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">DELIVERED</span><span class="p">:</span>
-</span><span data-line="4983">        <span class="k">return</span> <span class="n">to_watcher</span><span class="p">(</span><span class="n">rehop</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="4984">    <span class="n">source</span> <span class="o">=</span> <span class="n">source_of</span><span class="p">(</span><span class="n">doc</span><span class="p">)</span>
-</span><span data-line="4985">
-</span><span data-line="4986">    <span class="k">def</span><span class="w"> </span><span class="nf">undelivered</span><span class="p">(</span><span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="4987">        <span class="c1"># An approved message goes to the target the owner saw, or nowhere: never to the</span>
-</span><span data-line="4988">        <span class="c1"># watching session, which runs with more reach than the card promised.</span>
-</span><span data-line="4989">        <span class="n">line</span> <span class="o">=</span> <span class="n">publishable</span><span class="p">(</span>
-</span><span data-line="4990">            <span class="sa">f</span><span class="s2">"approved on the page, but not delivered: </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span>
-</span><span data-line="4991">        <span class="p">)</span>
-</span><span data-line="4992">        <span class="n">new</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="4993">            <span class="o">**</span><span class="n">doc</span><span class="p">,</span>
-</span><span data-line="4994">            <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"failed"</span><span class="p">,</span>
-</span><span data-line="4995">            <span class="s2">"delivery"</span><span class="p">:</span> <span class="n">UNDELIVERED</span><span class="p">,</span>
-</span><span data-line="4996">            <span class="s2">"answer"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span>
-</span><span data-line="4997">            <span class="s2">"answered_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
-</span><span data-line="4998">        <span class="p">}</span>
-</span><span data-line="4999">        <span class="k">return</span> <span class="p">{</span><span class="s2">"doc"</span><span class="p">:</span> <span class="n">new</span><span class="p">,</span> <span class="s2">"counted"</span><span class="p">:</span> <span class="s2">"answered"</span><span class="p">}</span>
+</span><span data-line="4819">    <span class="c1"># How it was delivered is said only by the delivery that sets it: a ``delivered_as``</span>
+</span><span data-line="4820">    <span class="c1"># the document already holds (an earlier tick's, or one a local writer put there) never</span>
+</span><span data-line="4821">    <span class="c1"># survives a path that delivers nothing, or delivers under another note.</span>
+</span><span data-line="4822">    <span class="n">base</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">doc</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"delivered_as"</span><span class="p">}</span>
+</span><span data-line="4823">
+</span><span data-line="4824">    <span class="k">def</span><span class="w"> </span><span class="nf">answered</span><span class="p">(</span><span class="n">reply</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">fields</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="4825">        <span class="n">line</span> <span class="o">=</span> <span class="n">publishable</span><span class="p">(</span><span class="n">reply</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span>
+</span><span data-line="4826">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="4827">            <span class="o">**</span><span class="n">base</span><span class="p">,</span>
+</span><span data-line="4828">            <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"handed"</span><span class="p">,</span>
+</span><span data-line="4829">            <span class="o">**</span><span class="n">fields</span><span class="p">,</span>
+</span><span data-line="4830">            <span class="s2">"answer"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span>
+</span><span data-line="4831">            <span class="s2">"answered_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
+</span><span data-line="4832">        <span class="p">}</span>
+</span><span data-line="4833">
+</span><span data-line="4834">    <span class="k">def</span><span class="w"> </span><span class="nf">to_watcher</span><span class="p">(</span><span class="n">why</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">owners_own</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="4835">        <span class="c1"># ``owners_own``: the owner's proven message, for a name no session has (#892).</span>
+</span><span data-line="4836">        <span class="c1"># Logged once per intent, as the courier's own state says, never as the document</span>
+</span><span data-line="4837">        <span class="c1"># does: a page-written field cannot drop the log line.</span>
+</span><span data-line="4838">        <span class="k">if</span> <span class="ow">not</span> <span class="n">logged</span><span class="p">:</span>
+</span><span data-line="4839">            <span class="n">append_event</span><span class="p">(</span>
+</span><span data-line="4840">                <span class="p">{</span>
+</span><span data-line="4841">                    <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"intent"</span><span class="p">,</span>
+</span><span data-line="4842">                    <span class="s2">"at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
+</span><span data-line="4843">                    <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+</span><span data-line="4844">                    <span class="s2">"intent"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span>
+</span><span data-line="4845">                    <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_detail</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">intent</span><span class="p">,</span> <span class="n">doc</span><span class="p">,</span> <span class="n">mark_said</span><span class="p">),</span>
+</span><span data-line="4846">                <span class="p">},</span>
+</span><span data-line="4847">                <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
+</span><span data-line="4848">            <span class="p">)</span>
+</span><span data-line="4849">        <span class="n">why</span> <span class="o">=</span> <span class="n">_one_line</span><span class="p">(</span><span class="n">why</span><span class="p">)</span>
+</span><span data-line="4850">
+</span><span data-line="4851">        <span class="k">def</span><span class="w"> </span><span class="nf">handed</span><span class="p">(</span><span class="n">reply</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">counted</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"handed"</span><span class="p">,</span> <span class="o">**</span><span class="n">fields</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="4852">            <span class="n">reply</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">reply</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">why</span><span class="si">}</span><span class="s2">)"</span> <span class="k">if</span> <span class="n">why</span> <span class="k">else</span> <span class="n">reply</span>
+</span><span data-line="4853">            <span class="n">line</span> <span class="o">=</span> <span class="n">publishable</span><span class="p">(</span><span class="n">reply</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span>
+</span><span data-line="4854">            <span class="n">new</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="4855">                <span class="o">**</span><span class="n">base</span><span class="p">,</span>
+</span><span data-line="4856">                <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"handed"</span><span class="p">,</span>
+</span><span data-line="4857">                <span class="o">**</span><span class="n">fields</span><span class="p">,</span>
+</span><span data-line="4858">                <span class="s2">"answer"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span>
+</span><span data-line="4859">                <span class="s2">"answered_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
+</span><span data-line="4860">            <span class="p">}</span>
+</span><span data-line="4861">            <span class="k">return</span> <span class="p">{</span><span class="s2">"doc"</span><span class="p">:</span> <span class="n">new</span><span class="p">,</span> <span class="s2">"counted"</span><span class="p">:</span> <span class="n">counted</span><span class="p">,</span> <span class="s2">"logged"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+</span><span data-line="4862">
+</span><span data-line="4863">        <span class="k">if</span> <span class="ow">not</span> <span class="n">watcher</span><span class="p">:</span>
+</span><span data-line="4864">            <span class="k">return</span> <span class="n">handed</span><span class="p">(</span>
+</span><span data-line="4865">                <span class="sa">f</span><span class="s2">"handed to the crowsnest session at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC"</span><span class="p">,</span> <span class="n">delivery</span><span class="o">=</span><span class="n">WATCHER</span>
+</span><span data-line="4866">            <span class="p">)</span>
+</span><span data-line="4867">        <span class="n">source</span> <span class="o">=</span> <span class="n">source_of</span><span class="p">(</span><span class="n">doc</span><span class="p">)</span>
+</span><span data-line="4868">        <span class="n">since</span> <span class="o">=</span> <span class="n">_since</span><span class="p">(</span><span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"watcher_since"</span><span class="p">),</span> <span class="n">now</span><span class="p">)</span>
+</span><span data-line="4869">        <span class="n">missed</span><span class="p">,</span> <span class="n">lasting</span> <span class="o">=</span> <span class="p">[],</span> <span class="mi">0</span>
+</span><span data-line="4870">        <span class="n">told</span> <span class="o">=</span> <span class="n">why</span>  <span class="c1"># the reason the brief carries: kept for a retry of a far hop (#452)</span>
+</span><span data-line="4871">        <span class="n">far_failed</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="4872">
+</span><span data-line="4873">        <span class="k">def</span><span class="w"> </span><span class="nf">attempt</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">asked</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">):</span>
+</span><span data-line="4874"><span class="w">            </span><span class="sd">"""Post to ``target`` if it can take it; the handed outcome, else ``None``.</span>
+</span><span data-line="4875"><span class="sd">            Only a watcher named in the settings (``asked``) gets the owner's note: a</span>
+</span><span data-line="4876"><span class="sd">            session found by its folder is a guess (#892), as for ``lookout``."""</span>
+</span><span data-line="4877">            <span class="k">nonlocal</span> <span class="n">lasting</span><span class="p">,</span> <span class="n">far_failed</span>
+</span><span data-line="4878">            <span class="n">as_owner</span> <span class="o">=</span> <span class="n">owners_own</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">asked</span><span class="p">)</span>
+</span><span data-line="4879">            <span class="n">who</span> <span class="o">=</span> <span class="n">_said_name</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">asked</span><span class="p">)</span>
+</span><span data-line="4880">            <span class="k">if</span> <span class="ow">not</span> <span class="n">_accepts</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">):</span>
+</span><span data-line="4881">                <span class="n">missed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2"> would hold it for approval"</span><span class="p">)</span>
+</span><span data-line="4882">                <span class="n">lasting</span> <span class="o">+=</span> <span class="mi">1</span>
+</span><span data-line="4883">                <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="4884">            <span class="k">if</span> <span class="n">reason</span> <span class="o">:=</span> <span class="n">switchboard</span><span class="o">.</span><span class="n">deliverable</span><span class="p">(</span><span class="n">replace</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="n">who</span><span class="p">),</span> <span class="n">busy_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+</span><span data-line="4885">                <span class="n">missed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">reason</span><span class="p">)</span>
+</span><span data-line="4886">                <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="4887">            <span class="n">far_one</span> <span class="o">=</span> <span class="n">_is_far</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">)</span>
+</span><span data-line="4888">            <span class="c1"># a far hop swaps OWNER_NOTE for FAR_NOTE itself (#474)</span>
+</span><span data-line="4889">            <span class="n">note</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="4890">                <span class="n">OWNER_NOTE</span>
+</span><span data-line="4891">                <span class="k">if</span> <span class="n">as_owner</span>
+</span><span data-line="4892">                <span class="k">else</span> <span class="n">CONSOLE_NOTE</span>
+</span><span data-line="4893">                <span class="k">if</span> <span class="n">source</span> <span class="o">==</span> <span class="n">CONSOLE_SOURCE</span>
+</span><span data-line="4894">                <span class="k">else</span> <span class="n">CONNECTOR_NOTE</span>
+</span><span data-line="4895">            <span class="p">)</span>
+</span><span data-line="4896">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="4897">                <span class="n">switchboard</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span>
+</span><span data-line="4898">                    <span class="n">target</span><span class="p">,</span>
+</span><span data-line="4899">                    <span class="n">_watcher_brief</span><span class="p">(</span><span class="n">intent</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">why</span><span class="p">),</span>
+</span><span data-line="4900">                    <span class="c1"># only the restraining act crosses to another machine (the far side</span>
+</span><span data-line="4901">                    <span class="c1"># takes no more); the owner's proven message is acted on as theirs</span>
+</span><span data-line="4902">                    <span class="n">own</span><span class="o">=</span><span class="n">_own_lines</span><span class="p">(</span>
+</span><span data-line="4903">                        <span class="n">intent</span><span class="p">,</span>
+</span><span data-line="4904">                        <span class="s2">""</span> <span class="k">if</span> <span class="n">far_one</span> <span class="k">else</span> <span class="n">CONSOLE_SOURCE</span> <span class="k">if</span> <span class="n">as_owner</span> <span class="k">else</span> <span class="n">source</span><span class="p">,</span>
+</span><span data-line="4905">                    <span class="p">),</span>
+</span><span data-line="4906">                    <span class="n">sender</span><span class="o">=</span><span class="n">_origin</span><span class="p">(</span><span class="n">source</span><span class="p">),</span>
+</span><span data-line="4907">                    <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span>
+</span><span data-line="4908">                    <span class="n">busy_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="4909">                    <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span>
+</span><span data-line="4910">                    <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
+</span><span data-line="4911">                    <span class="n">extra</span><span class="o">=</span><span class="p">{</span><span class="s2">"intent"</span><span class="p">:</span> <span class="n">intent</span><span class="p">},</span>
+</span><span data-line="4912">                <span class="p">)</span>
+</span><span data-line="4913">            <span class="k">except</span> <span class="n">switchboard</span><span class="o">.</span><span class="n">Refused</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="4914">                <span class="c1"># The refusal's own words are not published: they name the session by its</span>
+</span><span data-line="4915">                <span class="c1"># label, or another machine's address. They stay in this machine's log.</span>
+</span><span data-line="4916">                <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
+</span><span data-line="4917">
+</span><span data-line="4918">                <span class="n">log_failure</span><span class="p">(</span><span class="sa">f</span><span class="s2">"courier: intent </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">target</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="4919">                <span class="n">far_failed</span> <span class="o">=</span> <span class="n">far_failed</span> <span class="ow">or</span> <span class="n">_is_far</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">)</span>
+</span><span data-line="4920">                <span class="n">missed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="4921">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">, on another machine, did not take it"</span>
+</span><span data-line="4922">                    <span class="k">if</span> <span class="n">_is_far</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">)</span>
+</span><span data-line="4923">                    <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">'s inbox did not take it"</span>
+</span><span data-line="4924">                <span class="p">)</span>
+</span><span data-line="4925">                <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="4926">            <span class="n">out</span> <span class="o">=</span> <span class="n">handed</span><span class="p">(</span>
+</span><span data-line="4927">                <span class="sa">f</span><span class="s2">"handed to </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">, the watching session, at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC; "</span>
+</span><span data-line="4928">                <span class="s2">"no answer yet"</span><span class="p">,</span>
+</span><span data-line="4929">                <span class="n">delivery</span><span class="o">=</span><span class="n">WATCHER</span><span class="p">,</span>
+</span><span data-line="4930">                <span class="n">delivered_as</span><span class="o">=</span><span class="n">switchboard</span><span class="o">.</span><span class="n">note_kind</span><span class="p">(</span><span class="n">note</span><span class="p">,</span> <span class="n">far</span><span class="o">=</span><span class="n">far_one</span><span class="p">),</span>
+</span><span data-line="4931">            <span class="p">)</span>
+</span><span data-line="4932">            <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"posted"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+</span><span data-line="4933">
+</span><span data-line="4934">        <span class="n">total</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">watcher</span><span class="p">)</span>
+</span><span data-line="4935">        <span class="k">for</span> <span class="n">who</span> <span class="ow">in</span> <span class="n">watcher</span><span class="p">:</span>
+</span><span data-line="4936">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="4937">                <span class="n">target</span> <span class="o">=</span> <span class="n">find</span><span class="p">(</span><span class="n">who</span><span class="p">)</span>
+</span><span data-line="4938">            <span class="k">except</span> <span class="ne">KeyError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># gone, or a name that matches several</span>
+</span><span data-line="4939">                <span class="c1"># not the resolver's words: they offer the names of other sessions</span>
+</span><span data-line="4940">                <span class="n">several</span> <span class="o">=</span> <span class="n">is_ambiguous</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+</span><span data-line="4941">                <span class="n">missed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span data-line="4942">                    <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">' is ambiguous: more than one live session has that name"</span>
+</span><span data-line="4943">                    <span class="k">if</span> <span class="n">several</span>
+</span><span data-line="4944">                    <span class="k">else</span> <span class="sa">f</span><span class="s2">"no live session matches '</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">'"</span>
+</span><span data-line="4945">                <span class="p">)</span>
+</span><span data-line="4946">                <span class="n">lasting</span> <span class="o">+=</span> <span class="n">several</span>
+</span><span data-line="4947">                <span class="k">continue</span>
+</span><span data-line="4948">            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- the roster could not be read</span>
+</span><span data-line="4949">                <span class="n">missed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the roster could not be read for </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="4950">                <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
+</span><span data-line="4951">
+</span><span data-line="4952">                <span class="n">log_failure</span><span class="p">(</span><span class="sa">f</span><span class="s2">"courier: intent </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">: watcher </span><span class="si">{</span><span class="n">who</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="4953">                <span class="k">continue</span>
+</span><span data-line="4954">            <span class="k">if</span> <span class="n">out</span> <span class="o">:=</span> <span class="n">attempt</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">who</span><span class="p">):</span>
+</span><span data-line="4955">                <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="4956">        <span class="c1"># No name took it (or none is current: a lookout is replaced and renamed):</span>
+</span><span data-line="4957">        <span class="c1"># the live sessions started where `crowsnest init` set a lookout up (#240).</span>
+</span><span data-line="4958">        <span class="k">if</span> <span class="n">lookouts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="4959">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="4960">                <span class="n">found</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">lookouts</span><span class="p">())</span>
+</span><span data-line="4961">            <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001</span>
+</span><span data-line="4962">                <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="4963">                <span class="n">missed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"the roster could not be read for the lookout"</span><span class="p">)</span>
+</span><span data-line="4964">                <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
+</span><span data-line="4965">
+</span><span data-line="4966">                <span class="n">log_failure</span><span class="p">(</span><span class="sa">f</span><span class="s2">"courier: intent </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">: finding the lookout: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="4967">            <span class="n">total</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span>
+</span><span data-line="4968">            <span class="k">for</span> <span class="n">target</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
+</span><span data-line="4969">                <span class="k">if</span> <span class="n">out</span> <span class="o">:=</span> <span class="n">attempt</span><span class="p">(</span><span class="n">target</span><span class="p">):</span>
+</span><span data-line="4970">                    <span class="k">return</span> <span class="n">out</span>
+</span><span data-line="4971">        <span class="n">why</span> <span class="o">=</span> <span class="s2">""</span>  <span class="c1"># the misses say it now</span>
+</span><span data-line="4972">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
+</span><span data-line="4973">
+</span><span data-line="4974">        <span class="n">log_failure</span><span class="p">(</span>
+</span><span data-line="4975">            <span class="sa">f</span><span class="s2">"courier: no named or found watcher is live to take intents: </span><span class="si">{</span><span class="n">missed</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="4976">        <span class="p">)</span>
+</span><span data-line="4977">        <span class="k">if</span> <span class="n">lasting</span> <span class="o">==</span> <span class="n">total</span> <span class="ow">or</span> <span class="n">now</span> <span class="o">-</span> <span class="n">since</span> <span class="o">&gt;=</span> <span class="n">hold</span><span class="p">:</span>
+</span><span data-line="4978">            <span class="c1"># No session has it: a dead letter, said as one and pushed, never "handed"</span>
+</span><span data-line="4979">            <span class="c1"># (#561). The event log keeps its line for a watch armed later.</span>
+</span><span data-line="4980">            <span class="k">return</span> <span class="n">handed</span><span class="p">(</span>
+</span><span data-line="4981">                <span class="sa">f</span><span class="s2">"not delivered: no watching session took it (</span><span class="si">{</span><span class="s1">'; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missed</span><span class="p">)</span><span class="si">}</span><span class="s2">); "</span>
+</span><span data-line="4982">                <span class="s2">"it is only in the event log"</span><span class="p">,</span>
+</span><span data-line="4983">                <span class="s2">"answered"</span><span class="p">,</span>
+</span><span data-line="4984">                <span class="n">status</span><span class="o">=</span><span class="s2">"failed"</span><span class="p">,</span>
+</span><span data-line="4985">                <span class="n">delivery</span><span class="o">=</span><span class="n">UNDELIVERED</span><span class="p">,</span>
+</span><span data-line="4986">            <span class="p">)</span>
+</span><span data-line="4987">        <span class="n">out</span> <span class="o">=</span> <span class="n">handed</span><span class="p">(</span>
+</span><span data-line="4988">            <span class="sa">f</span><span class="s2">"held for the watching session (</span><span class="si">{</span><span class="s1">'; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missed</span><span class="p">)</span><span class="si">}</span><span class="s2">); "</span>
+</span><span data-line="4989">            <span class="sa">f</span><span class="s2">"tried at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC"</span><span class="p">,</span>
+</span><span data-line="4990">            <span class="s2">"held"</span><span class="p">,</span>
+</span><span data-line="4991">            <span class="n">delivery</span><span class="o">=</span><span class="n">PENDING</span><span class="p">,</span>
+</span><span data-line="4992">            <span class="n">to</span><span class="o">=</span><span class="n">WATCHER</span><span class="p">,</span>
+</span><span data-line="4993">            <span class="n">watcher_since</span><span class="o">=</span><span class="n">_iso</span><span class="p">(</span><span class="n">since</span><span class="p">),</span>
+</span><span data-line="4994">        <span class="p">)</span>
+</span><span data-line="4995">        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">out</span><span class="p">,</span> <span class="s2">"hop_failed"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"hop_why"</span><span class="p">:</span> <span class="n">told</span><span class="p">}</span> <span class="k">if</span> <span class="n">far_failed</span> <span class="k">else</span> <span class="n">out</span>
+</span><span data-line="4996">
+</span><span data-line="4997">    <span class="k">if</span> <span class="n">doc</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"to"</span><span class="p">)</span> <span class="o">==</span> <span class="n">WATCHER</span> <span class="ow">or</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">DELIVERED</span><span class="p">:</span>
+</span><span data-line="4998">        <span class="k">return</span> <span class="n">to_watcher</span><span class="p">(</span><span class="n">rehop</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="4999">    <span class="n">source</span> <span class="o">=</span> <span class="n">source_of</span><span class="p">(</span><span class="n">doc</span><span class="p">)</span>
 </span><span data-line="5000">
-</span><span data-line="5001">    <span class="k">def</span><span class="w"> </span><span class="nf">dead</span><span class="p">(</span><span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="5002">        <span class="c1"># The owner's message that could not reach its session: a dead letter, pushed.</span>
-</span><span data-line="5003">        <span class="n">line</span> <span class="o">=</span> <span class="n">publishable</span><span class="p">(</span><span class="sa">f</span><span class="s2">"not delivered: </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span>
-</span><span data-line="5004">        <span class="n">new</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="5005">            <span class="o">**</span><span class="n">doc</span><span class="p">,</span>
-</span><span data-line="5006">            <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"failed"</span><span class="p">,</span>
-</span><span data-line="5007">            <span class="s2">"delivery"</span><span class="p">:</span> <span class="n">UNDELIVERED</span><span class="p">,</span>
-</span><span data-line="5008">            <span class="s2">"answer"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span>
-</span><span data-line="5009">            <span class="s2">"answered_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
-</span><span data-line="5010">        <span class="p">}</span>
-</span><span data-line="5011">        <span class="k">return</span> <span class="p">{</span><span class="s2">"doc"</span><span class="p">:</span> <span class="n">new</span><span class="p">,</span> <span class="s2">"counted"</span><span class="p">:</span> <span class="s2">"answered"</span><span class="p">}</span>
-</span><span data-line="5012">
-</span><span data-line="5013">    <span class="n">miss</span> <span class="o">=</span> <span class="n">undelivered</span> <span class="k">if</span> <span class="n">approved</span> <span class="k">else</span> <span class="n">to_watcher</span>
-</span><span data-line="5014">    <span class="c1"># The owner's own message whose hold ran out is never demoted to a brief for the</span>
-</span><span data-line="5015">    <span class="c1"># watching session to weigh, which an hour later reached the same session anyway: it</span>
-</span><span data-line="5016">    <span class="c1"># is a dead letter, pushed (#561). One its session cannot take at all (no such</span>
-</span><span data-line="5017">    <span class="c1"># session, no inbox here) still goes to the watching session, which can start it.</span>
-</span><span data-line="5018">    <span class="n">proven</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">approved</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">unproven</span> <span class="ow">and</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">owner_sources</span>
-</span><span data-line="5019">    <span class="n">expire</span> <span class="o">=</span> <span class="n">dead</span> <span class="k">if</span> <span class="n">proven</span> <span class="k">else</span> <span class="n">miss</span>
-</span><span data-line="5020">    <span class="k">if</span> <span class="n">give_up</span><span class="p">:</span>  <span class="c1"># the caller decided it is not delivered to its session (#453)</span>
-</span><span data-line="5021">        <span class="k">return</span> <span class="p">(</span><span class="n">miss</span> <span class="k">if</span> <span class="n">give_up</span> <span class="o">==</span> <span class="n">LIMIT_BROKEN</span> <span class="k">else</span> <span class="n">expire</span><span class="p">)(</span><span class="n">give_up</span><span class="p">)</span>
-</span><span data-line="5022">    <span class="n">sent_by</span> <span class="o">=</span> <span class="n">source</span>  <span class="c1"># who wrote it, kept for an approved message sent by alias</span>
-</span><span data-line="5023">    <span class="k">if</span> <span class="n">approved</span><span class="p">:</span>
-</span><span data-line="5024">        <span class="n">source</span> <span class="o">=</span> <span class="n">CONSOLE_SOURCE</span>
-</span><span data-line="5025">        <span class="k">if</span> <span class="n">where</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">all_homes</span><span class="p">:</span>
-</span><span data-line="5026">            <span class="k">return</span> <span class="n">undelivered</span><span class="p">(</span><span class="s2">"it is in another home this courier does not read"</span><span class="p">)</span>
-</span><span data-line="5027">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="5028">        <span class="k">if</span> <span class="ow">not</span> <span class="n">deliver_intents</span><span class="p">:</span>
-</span><span data-line="5029">            <span class="k">return</span> <span class="n">to_watcher</span><span class="p">()</span>
-</span><span data-line="5030">        <span class="k">if</span> <span class="n">source</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">deliver_sources</span><span class="p">:</span>
-</span><span data-line="5031">            <span class="k">return</span> <span class="n">to_watcher</span><span class="p">(</span>
-</span><span data-line="5032">                <span class="sa">f</span><span class="s2">"from </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">, read by the watching session first"</span>
-</span><span data-line="5033">                <span class="k">if</span> <span class="n">source</span>
-</span><span data-line="5034">                <span class="k">else</span> <span class="s2">"no known source, read by the watching session first"</span>
-</span><span data-line="5035">            <span class="p">)</span>
-</span><span data-line="5036">        <span class="k">if</span> <span class="n">unproven</span><span class="p">:</span>
-</span><span data-line="5037">            <span class="k">return</span> <span class="n">to_watcher</span><span class="p">(</span>
-</span><span data-line="5038">                <span class="sa">f</span><span class="s2">"from </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">, but </span><span class="si">{</span><span class="n">unproven</span><span class="si">}</span><span class="s2">: read by the watching session first"</span>
-</span><span data-line="5039">            <span class="p">)</span>
-</span><span data-line="5040">    <span class="n">owners</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">approved</span> <span class="ow">and</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">owner_sources</span>
-</span><span data-line="5041">    <span class="n">alias</span> <span class="o">=</span> <span class="p">(</span><span class="n">approved</span> <span class="ow">or</span> <span class="n">owners</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">where</span> <span class="ow">and</span> <span class="n">is_lookout_name</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">watcher</span><span class="p">)</span>
-</span><span data-line="5042">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="5043">        <span class="n">target</span> <span class="o">=</span> <span class="n">find</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">where</span> <span class="ow">and</span> <span class="n">all_homes</span> <span class="k">else</span> <span class="n">name</span><span class="p">)</span>
-</span><span data-line="5044">        <span class="n">alias</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># a session really has that name: it is the target</span>
-</span><span data-line="5045">    <span class="k">except</span> <span class="ne">KeyError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="5046">        <span class="c1"># Only a name no session has is an alias: an ambiguous one stays undelivered.</span>
-</span><span data-line="5047">        <span class="k">if</span> <span class="n">is_ambiguous</span><span class="p">(</span><span class="n">exc</span><span class="p">):</span>
-</span><span data-line="5048">            <span class="n">alias</span> <span class="o">=</span> <span class="kc">False</span>
-</span><span data-line="5049">        <span class="c1"># An owner source's "lookout" is a named watcher only: never a guess.</span>
-</span><span data-line="5050">        <span class="n">target</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="5051">            <span class="n">_the_lookout</span><span class="p">(</span><span class="n">watcher</span><span class="p">,</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">owners</span> <span class="k">else</span> <span class="n">lookouts</span><span class="p">,</span> <span class="n">find</span><span class="p">)</span> <span class="k">if</span> <span class="n">alias</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="5052">        <span class="p">)</span>
-</span><span data-line="5053">        <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="5054">            <span class="k">return</span> <span class="n">miss</span><span class="p">(</span>
-</span><span data-line="5055">                <span class="s2">"that name belongs to more than one live session"</span>
-</span><span data-line="5056">                <span class="k">if</span> <span class="n">is_ambiguous</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
-</span><span data-line="5057">                <span class="k">else</span> <span class="s2">"no lookout session is live to deliver to"</span>
-</span><span data-line="5058">                <span class="k">if</span> <span class="n">alias</span>
-</span><span data-line="5059">                <span class="k">else</span> <span class="s2">"no live session of that name to deliver to"</span>
-</span><span data-line="5060">                <span class="k">if</span> <span class="ow">not</span> <span class="n">may_own</span>
-</span><span data-line="5061">                <span class="k">else</span> <span class="n">_why_not_live</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">find</span><span class="o">=</span><span class="n">find</span><span class="p">,</span> <span class="n">ledger_of</span><span class="o">=</span><span class="n">ledger_of</span><span class="p">),</span>
-</span><span data-line="5062">                <span class="o">**</span><span class="p">({</span><span class="s2">"owners_own"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="k">if</span> <span class="n">may_own</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_ambiguous</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}),</span>
-</span><span data-line="5063">            <span class="p">)</span>
-</span><span data-line="5064">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- nothing was sent: the old path still works</span>
-</span><span data-line="5065">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
-</span><span data-line="5066">
-</span><span data-line="5067">        <span class="n">log_failure</span><span class="p">(</span><span class="sa">f</span><span class="s2">"courier: intent </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">: the roster could not be read: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="5068">        <span class="k">return</span> <span class="n">miss</span><span class="p">(</span><span class="s2">"the roster could not be read"</span><span class="p">)</span>
-</span><span data-line="5069">    <span class="c1"># as the message named it: the answer goes to who wrote it, and into a push (#795)</span>
-</span><span data-line="5070">    <span class="n">who</span> <span class="o">=</span> <span class="n">_said_name</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">watcher</span> <span class="k">if</span> <span class="n">alias</span> <span class="k">else</span> <span class="p">()))</span>
-</span><span data-line="5071">    <span class="k">if</span> <span class="ow">not</span> <span class="n">_accepts</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">):</span>
-</span><span data-line="5072">        <span class="k">return</span> <span class="n">miss</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2"> would hold a message for approval"</span><span class="p">)</span>
-</span><span data-line="5073">    <span class="c1"># The owner's own message (proven, or approved on the page) goes between a busy</span>
-</span><span data-line="5074">    <span class="c1"># session's tool calls, as the owner's own typing does: holding it protected nothing</span>
-</span><span data-line="5075">    <span class="c1"># and an hour later it went anyway, demoted (#561). It waits only for a session</span>
-</span><span data-line="5076">    <span class="c1"># waiting on its person.</span>
-</span><span data-line="5077">    <span class="n">why</span> <span class="o">=</span> <span class="n">switchboard</span><span class="o">.</span><span class="n">deliverable</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">busy_ok</span><span class="o">=</span><span class="n">owners</span> <span class="ow">or</span> <span class="n">approved</span><span class="p">)</span>
-</span><span data-line="5078">    <span class="k">if</span> <span class="n">why</span> <span class="ow">and</span> <span class="n">rehop</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_is_far</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">):</span>
-</span><span data-line="5079">        <span class="c1"># The copy is not the judge after a lost hop: the far side is (see the docstring).</span>
-</span><span data-line="5080">        <span class="n">target</span><span class="p">,</span> <span class="n">why</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">status</span><span class="o">=</span><span class="n">switchboard</span><span class="o">.</span><span class="n">TAKES</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="s2">""</span>
-</span><span data-line="5081">    <span class="k">if</span> <span class="ow">not</span> <span class="n">why</span><span class="p">:</span>
-</span><span data-line="5082">        <span class="c1"># An approved message keeps the signature of whoever wrote it, with the owner's yes</span>
-</span><span data-line="5083">        <span class="c1"># beside it (#285): the connector wrote it, the page only approved it.</span>
-</span><span data-line="5084">        <span class="n">signer</span> <span class="o">=</span> <span class="n">sent_by</span> <span class="k">if</span> <span class="n">approved</span> <span class="k">else</span> <span class="n">source</span>
-</span><span data-line="5085">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="5086">            <span class="n">switchboard</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span>
-</span><span data-line="5087">                <span class="n">target</span><span class="p">,</span>
-</span><span data-line="5088">                <span class="n">_brief</span><span class="p">(</span><span class="n">intent</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">signer</span><span class="p">),</span>
-</span><span data-line="5089">                <span class="n">own</span><span class="o">=</span><span class="n">_own_lines</span><span class="p">(</span><span class="n">intent</span><span class="p">),</span>
-</span><span data-line="5090">                <span class="n">sender</span><span class="o">=</span><span class="n">_origin</span><span class="p">(</span><span class="n">signer</span><span class="p">),</span>
-</span><span data-line="5091">                <span class="n">note</span><span class="o">=</span><span class="p">(</span>
-</span><span data-line="5092">                    <span class="n">OWNER_NOTE</span>
-</span><span data-line="5093">                    <span class="k">if</span> <span class="n">owners</span>
-</span><span data-line="5094">                    <span class="k">else</span> <span class="n">APPROVED_NOTE</span>
-</span><span data-line="5095">                    <span class="k">if</span> <span class="n">approved</span> <span class="ow">and</span> <span class="n">sent_by</span> <span class="o">!=</span> <span class="n">CONSOLE_SOURCE</span>
-</span><span data-line="5096">                    <span class="k">else</span> <span class="n">CONSOLE_NOTE</span>
-</span><span data-line="5097">                    <span class="k">if</span> <span class="n">source</span> <span class="o">==</span> <span class="n">CONSOLE_SOURCE</span>
-</span><span data-line="5098">                    <span class="k">else</span> <span class="n">CONNECTOR_NOTE</span>
-</span><span data-line="5099">                <span class="p">),</span>
-</span><span data-line="5100">                <span class="n">busy_ok</span><span class="o">=</span><span class="n">owners</span> <span class="ow">or</span> <span class="n">approved</span><span class="p">,</span>
-</span><span data-line="5101">                <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span>
-</span><span data-line="5102">                <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
-</span><span data-line="5103">                <span class="n">extra</span><span class="o">=</span><span class="p">{</span><span class="s2">"intent"</span><span class="p">:</span> <span class="n">intent</span><span class="p">},</span>
-</span><span data-line="5104">            <span class="p">)</span>
-</span><span data-line="5105">        <span class="k">except</span> <span class="n">switchboard</span><span class="o">.</span><span class="n">Refused</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="5106">            <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_far</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">):</span>
-</span><span data-line="5107">                <span class="k">return</span> <span class="n">miss</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">'s inbox did not take it"</span><span class="p">)</span>
-</span><span data-line="5108">            <span class="c1"># Another machine's refusal or a failed hop holds the message, as a busy</span>
-</span><span data-line="5109">            <span class="c1"># session does: the far side posts a repeat once, so a retry is safe. Its</span>
-</span><span data-line="5110">            <span class="c1"># words stay in this machine's log, never in the store the page reads.</span>
-</span><span data-line="5111">            <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
-</span><span data-line="5112">
-</span><span data-line="5113">            <span class="n">log_failure</span><span class="p">(</span><span class="sa">f</span><span class="s2">"courier: intent </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">target</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="5114">            <span class="n">lost</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="n">switchboard</span><span class="o">.</span><span class="n">Unanswered</span><span class="p">)</span>
-</span><span data-line="5115">            <span class="k">if</span> <span class="n">now</span> <span class="o">-</span> <span class="n">held_since</span> <span class="o">&gt;=</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">hold</span> <span class="k">if</span> <span class="n">lost</span> <span class="k">else</span> <span class="n">hold</span><span class="p">):</span>
-</span><span data-line="5116">                <span class="k">return</span> <span class="n">expire</span><span class="p">(</span>
-</span><span data-line="5117">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">, on another machine, gave no answer, so it may "</span>
-</span><span data-line="5118">                    <span class="s2">"or may not have arrived"</span>
-</span><span data-line="5119">                    <span class="k">if</span> <span class="n">lost</span>
-</span><span data-line="5120">                    <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">, on another machine, did not take it"</span>
-</span><span data-line="5121">                <span class="p">)</span>
-</span><span data-line="5122">            <span class="n">reply</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="5123">                <span class="sa">f</span><span class="s2">"held for </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">, on another machine, which did not take it; "</span>
-</span><span data-line="5124">                <span class="sa">f</span><span class="s2">"tried at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC"</span>
-</span><span data-line="5125">            <span class="p">)</span>
-</span><span data-line="5126">            <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="5127">                <span class="s2">"doc"</span><span class="p">:</span> <span class="n">answered</span><span class="p">(</span><span class="n">reply</span><span class="p">,</span> <span class="n">delivery</span><span class="o">=</span><span class="n">PENDING</span><span class="p">,</span> <span class="n">held_since</span><span class="o">=</span><span class="n">_iso</span><span class="p">(</span><span class="n">held_since</span><span class="p">)),</span>
-</span><span data-line="5128">                <span class="s2">"counted"</span><span class="p">:</span> <span class="s2">"held"</span><span class="p">,</span>
-</span><span data-line="5129">                <span class="s2">"hop_failed"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-</span><span data-line="5130">            <span class="p">}</span>
-</span><span data-line="5131">        <span class="n">called</span> <span class="o">=</span> <span class="s2">" (the lookout)"</span> <span class="k">if</span> <span class="n">alias</span> <span class="k">else</span> <span class="s2">""</span>
-</span><span data-line="5132">        <span class="n">reply</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"delivered to </span><span class="si">{</span><span class="n">who</span><span class="si">}{</span><span class="n">called</span><span class="si">}</span><span class="s2"> at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC</span><span class="si">{</span><span class="n">NO_ANSWER_YET</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="5133">        <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="5134">            <span class="s2">"doc"</span><span class="p">:</span> <span class="n">answered</span><span class="p">(</span>
-</span><span data-line="5135">                <span class="n">reply</span><span class="p">,</span>
-</span><span data-line="5136">                <span class="n">delivery</span><span class="o">=</span><span class="n">POSTED</span><span class="p">,</span>
-</span><span data-line="5137">                <span class="n">delivered_to</span><span class="o">=</span><span class="n">target</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
-</span><span data-line="5138">                <span class="n">delivered_at</span><span class="o">=</span><span class="n">stamp</span><span class="p">,</span>
-</span><span data-line="5139">            <span class="p">),</span>
-</span><span data-line="5140">            <span class="s2">"counted"</span><span class="p">:</span> <span class="s2">"delivered"</span><span class="p">,</span>
-</span><span data-line="5141">        <span class="p">}</span>
-</span><span data-line="5142">    <span class="n">shown</span> <span class="o">=</span> <span class="n">shown_status</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">status</span><span class="p">)</span>
-</span><span data-line="5143">    <span class="k">if</span> <span class="n">now</span> <span class="o">-</span> <span class="n">held_since</span> <span class="o">&gt;=</span> <span class="n">hold</span><span class="p">:</span>
-</span><span data-line="5144">        <span class="k">return</span> <span class="n">expire</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2"> stayed </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="n">_minutes</span><span class="p">(</span><span class="n">hold</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="5145">    <span class="n">reply</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"held for </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">, which is </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">; tried at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC"</span>
-</span><span data-line="5146">    <span class="k">return</span> <span class="p">{</span>
-</span><span data-line="5147">        <span class="s2">"doc"</span><span class="p">:</span> <span class="n">answered</span><span class="p">(</span><span class="n">reply</span><span class="p">,</span> <span class="n">delivery</span><span class="o">=</span><span class="n">PENDING</span><span class="p">,</span> <span class="n">held_since</span><span class="o">=</span><span class="n">_iso</span><span class="p">(</span><span class="n">held_since</span><span class="p">)),</span>
-</span><span data-line="5148">        <span class="s2">"counted"</span><span class="p">:</span> <span class="s2">"held"</span><span class="p">,</span>
-</span><span data-line="5149">    <span class="p">}</span>
-</span><span data-line="5150">
-</span><span data-line="5151">
-</span><span data-line="5152"><span class="k">def</span><span class="w"> </span><span class="nf">hand</span><span class="p">(</span>
-</span><span data-line="5153">    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="5154">    <span class="n">session</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="5155">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="5156">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="5157">    <span class="n">mirror</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="5158">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="5159">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="5160"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="5161"><span class="w">    </span><span class="sd">"""Hand an intent to the watching session, as a page button would, from this machine.</span>
-</span><span data-line="5162">
-</span><span data-line="5163"><span class="sd">    For a local surface that the owner already passed the gate of (a phone app behind their</span>
-</span><span data-line="5164"><span class="sd">    login), so it needs no store to travel through. The intent lands in the mirror, where</span>
-</span><span data-line="5165"><span class="sd">    :func:`answer` finds it and the next tick carries the answer, and as an ``intent`` line</span>
-</span><span data-line="5166"><span class="sd">    in the event log, which ``crowsnest watch`` streams. ``kind`` is one of :data:`HANDED`.</span>
-</span><span data-line="5167"><span class="sd">    """</span>
-</span><span data-line="5168">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">append_event</span>
-</span><span data-line="5169">
-</span><span data-line="5170">    <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">HANDED</span><span class="p">:</span>
-</span><span data-line="5171">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="5172">            <span class="sa">f</span><span class="s2">"an intent handed to a session is one of </span><span class="si">{</span><span class="n">HANDED</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">"</span>
-</span><span data-line="5173">        <span class="p">)</span>
-</span><span data-line="5174">    <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
-</span><span data-line="5175">    <span class="n">stamp</span> <span class="o">=</span> <span class="n">_iso</span><span class="p">(</span><span class="n">moment</span><span class="p">)</span>
-</span><span data-line="5176">    <span class="n">intent</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">moment</span><span class="si">:</span><span class="s2">%Y%m%d%H%M%S</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="5177">    <span class="n">mirror</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">mirror</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">mirror</span> <span class="k">else</span> <span class="n">_configured_mirror</span><span class="p">()</span>
-</span><span data-line="5178">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="5179">        <span class="s2">"id"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span>
-</span><span data-line="5180">        <span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span>
-</span><span data-line="5181">        <span class="s2">"session"</span><span class="p">:</span> <span class="n">session</span><span class="p">,</span>
-</span><span data-line="5182">        <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">,</span>
-</span><span data-line="5183">        <span class="s2">"source"</span><span class="p">:</span> <span class="n">CONSOLE_SOURCE</span><span class="p">,</span>  <span class="c1"># the owner's own surface, as this function says</span>
-</span><span data-line="5184">        <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"handed"</span><span class="p">,</span>
-</span><span data-line="5185">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
-</span><span data-line="5186">        <span class="s2">"answer"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"handed to the crowsnest session at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC"</span><span class="p">,</span>
-</span><span data-line="5187">        <span class="s2">"answered_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
-</span><span data-line="5188">    <span class="p">}</span>
-</span><span data-line="5189">    <span class="p">(</span><span class="n">mirror</span> <span class="o">/</span> <span class="s2">"intents"</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="5190">    <span class="n">_write</span><span class="p">(</span><span class="n">mirror</span> <span class="o">/</span> <span class="s2">"intents"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">,</span> <span class="n">doc</span><span class="p">)</span>
-</span><span data-line="5191">    <span class="n">_stage</span><span class="p">(</span><span class="n">mirror</span><span class="p">,</span> <span class="n">mirror</span> <span class="o">/</span> <span class="s2">"intents"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span>
-</span><span data-line="5192">    <span class="n">append_event</span><span class="p">(</span>
-</span><span data-line="5193">        <span class="p">{</span>
-</span><span data-line="5194">            <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"intent"</span><span class="p">,</span>
-</span><span data-line="5195">            <span class="s2">"at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
-</span><span data-line="5196">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">session</span><span class="p">,</span>
-</span><span data-line="5197">            <span class="s2">"intent"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span>
-</span><span data-line="5198">            <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_one_line</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
-</span><span data-line="5199">        <span class="p">},</span>
-</span><span data-line="5200">        <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
-</span><span data-line="5201">    <span class="p">)</span>
-</span><span data-line="5202">    <span class="k">return</span> <span class="n">doc</span>
-</span><span data-line="5203">
-</span><span data-line="5204">
+</span><span data-line="5001">    <span class="k">def</span><span class="w"> </span><span class="nf">undelivered</span><span class="p">(</span><span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="5002">        <span class="c1"># An approved message goes to the target the owner saw, or nowhere: never to the</span>
+</span><span data-line="5003">        <span class="c1"># watching session, which runs with more reach than the card promised.</span>
+</span><span data-line="5004">        <span class="n">line</span> <span class="o">=</span> <span class="n">publishable</span><span class="p">(</span>
+</span><span data-line="5005">            <span class="sa">f</span><span class="s2">"approved on the page, but not delivered: </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span>
+</span><span data-line="5006">        <span class="p">)</span>
+</span><span data-line="5007">        <span class="n">new</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="5008">            <span class="o">**</span><span class="n">doc</span><span class="p">,</span>
+</span><span data-line="5009">            <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"failed"</span><span class="p">,</span>
+</span><span data-line="5010">            <span class="s2">"delivery"</span><span class="p">:</span> <span class="n">UNDELIVERED</span><span class="p">,</span>
+</span><span data-line="5011">            <span class="s2">"answer"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span>
+</span><span data-line="5012">            <span class="s2">"answered_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
+</span><span data-line="5013">        <span class="p">}</span>
+</span><span data-line="5014">        <span class="k">return</span> <span class="p">{</span><span class="s2">"doc"</span><span class="p">:</span> <span class="n">new</span><span class="p">,</span> <span class="s2">"counted"</span><span class="p">:</span> <span class="s2">"answered"</span><span class="p">}</span>
+</span><span data-line="5015">
+</span><span data-line="5016">    <span class="k">def</span><span class="w"> </span><span class="nf">dead</span><span class="p">(</span><span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="5017">        <span class="c1"># The owner's message that could not reach its session: a dead letter, pushed.</span>
+</span><span data-line="5018">        <span class="n">line</span> <span class="o">=</span> <span class="n">publishable</span><span class="p">(</span><span class="sa">f</span><span class="s2">"not delivered: </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span>
+</span><span data-line="5019">        <span class="n">new</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="5020">            <span class="o">**</span><span class="n">doc</span><span class="p">,</span>
+</span><span data-line="5021">            <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"failed"</span><span class="p">,</span>
+</span><span data-line="5022">            <span class="s2">"delivery"</span><span class="p">:</span> <span class="n">UNDELIVERED</span><span class="p">,</span>
+</span><span data-line="5023">            <span class="s2">"answer"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span>
+</span><span data-line="5024">            <span class="s2">"answered_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
+</span><span data-line="5025">        <span class="p">}</span>
+</span><span data-line="5026">        <span class="k">return</span> <span class="p">{</span><span class="s2">"doc"</span><span class="p">:</span> <span class="n">new</span><span class="p">,</span> <span class="s2">"counted"</span><span class="p">:</span> <span class="s2">"answered"</span><span class="p">}</span>
+</span><span data-line="5027">
+</span><span data-line="5028">    <span class="n">miss</span> <span class="o">=</span> <span class="n">undelivered</span> <span class="k">if</span> <span class="n">approved</span> <span class="k">else</span> <span class="n">to_watcher</span>
+</span><span data-line="5029">    <span class="c1"># The owner's own message whose hold ran out is never demoted to a brief for the</span>
+</span><span data-line="5030">    <span class="c1"># watching session to weigh, which an hour later reached the same session anyway: it</span>
+</span><span data-line="5031">    <span class="c1"># is a dead letter, pushed (#561). One its session cannot take at all (no such</span>
+</span><span data-line="5032">    <span class="c1"># session, no inbox here) still goes to the watching session, which can start it.</span>
+</span><span data-line="5033">    <span class="n">proven</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">approved</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">unproven</span> <span class="ow">and</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">owner_sources</span>
+</span><span data-line="5034">    <span class="n">expire</span> <span class="o">=</span> <span class="n">dead</span> <span class="k">if</span> <span class="n">proven</span> <span class="k">else</span> <span class="n">miss</span>
+</span><span data-line="5035">    <span class="k">if</span> <span class="n">give_up</span><span class="p">:</span>  <span class="c1"># the caller decided it is not delivered to its session (#453)</span>
+</span><span data-line="5036">        <span class="k">return</span> <span class="p">(</span><span class="n">miss</span> <span class="k">if</span> <span class="n">give_up</span> <span class="o">==</span> <span class="n">LIMIT_BROKEN</span> <span class="k">else</span> <span class="n">expire</span><span class="p">)(</span><span class="n">give_up</span><span class="p">)</span>
+</span><span data-line="5037">    <span class="n">sent_by</span> <span class="o">=</span> <span class="n">source</span>  <span class="c1"># who wrote it, kept for an approved message sent by alias</span>
+</span><span data-line="5038">    <span class="k">if</span> <span class="n">approved</span><span class="p">:</span>
+</span><span data-line="5039">        <span class="n">source</span> <span class="o">=</span> <span class="n">CONSOLE_SOURCE</span>
+</span><span data-line="5040">        <span class="k">if</span> <span class="n">where</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">all_homes</span><span class="p">:</span>
+</span><span data-line="5041">            <span class="k">return</span> <span class="n">undelivered</span><span class="p">(</span><span class="s2">"it is in another home this courier does not read"</span><span class="p">)</span>
+</span><span data-line="5042">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="5043">        <span class="k">if</span> <span class="ow">not</span> <span class="n">deliver_intents</span><span class="p">:</span>
+</span><span data-line="5044">            <span class="k">return</span> <span class="n">to_watcher</span><span class="p">()</span>
+</span><span data-line="5045">        <span class="k">if</span> <span class="n">source</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">deliver_sources</span><span class="p">:</span>
+</span><span data-line="5046">            <span class="k">return</span> <span class="n">to_watcher</span><span class="p">(</span>
+</span><span data-line="5047">                <span class="sa">f</span><span class="s2">"from </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">, read by the watching session first"</span>
+</span><span data-line="5048">                <span class="k">if</span> <span class="n">source</span>
+</span><span data-line="5049">                <span class="k">else</span> <span class="s2">"no known source, read by the watching session first"</span>
+</span><span data-line="5050">            <span class="p">)</span>
+</span><span data-line="5051">        <span class="k">if</span> <span class="n">unproven</span><span class="p">:</span>
+</span><span data-line="5052">            <span class="k">return</span> <span class="n">to_watcher</span><span class="p">(</span>
+</span><span data-line="5053">                <span class="sa">f</span><span class="s2">"from </span><span class="si">{</span><span class="n">source</span><span class="si">}</span><span class="s2">, but </span><span class="si">{</span><span class="n">unproven</span><span class="si">}</span><span class="s2">: read by the watching session first"</span>
+</span><span data-line="5054">            <span class="p">)</span>
+</span><span data-line="5055">    <span class="n">owners</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">approved</span> <span class="ow">and</span> <span class="n">source</span> <span class="ow">in</span> <span class="n">owner_sources</span>
+</span><span data-line="5056">    <span class="n">alias</span> <span class="o">=</span> <span class="p">(</span><span class="n">approved</span> <span class="ow">or</span> <span class="n">owners</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">where</span> <span class="ow">and</span> <span class="n">is_lookout_name</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">watcher</span><span class="p">)</span>
+</span><span data-line="5057">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="5058">        <span class="n">target</span> <span class="o">=</span> <span class="n">find</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">where</span> <span class="ow">and</span> <span class="n">all_homes</span> <span class="k">else</span> <span class="n">name</span><span class="p">)</span>
+</span><span data-line="5059">        <span class="n">alias</span> <span class="o">=</span> <span class="kc">False</span>  <span class="c1"># a session really has that name: it is the target</span>
+</span><span data-line="5060">    <span class="k">except</span> <span class="ne">KeyError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="5061">        <span class="c1"># Only a name no session has is an alias: an ambiguous one stays undelivered.</span>
+</span><span data-line="5062">        <span class="k">if</span> <span class="n">is_ambiguous</span><span class="p">(</span><span class="n">exc</span><span class="p">):</span>
+</span><span data-line="5063">            <span class="n">alias</span> <span class="o">=</span> <span class="kc">False</span>
+</span><span data-line="5064">        <span class="c1"># An owner source's "lookout" is a named watcher only: never a guess.</span>
+</span><span data-line="5065">        <span class="n">target</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="5066">            <span class="n">_the_lookout</span><span class="p">(</span><span class="n">watcher</span><span class="p">,</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">owners</span> <span class="k">else</span> <span class="n">lookouts</span><span class="p">,</span> <span class="n">find</span><span class="p">)</span> <span class="k">if</span> <span class="n">alias</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="5067">        <span class="p">)</span>
+</span><span data-line="5068">        <span class="k">if</span> <span class="n">target</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="5069">            <span class="k">return</span> <span class="n">miss</span><span class="p">(</span>
+</span><span data-line="5070">                <span class="s2">"that name belongs to more than one live session"</span>
+</span><span data-line="5071">                <span class="k">if</span> <span class="n">is_ambiguous</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+</span><span data-line="5072">                <span class="k">else</span> <span class="s2">"no lookout session is live to deliver to"</span>
+</span><span data-line="5073">                <span class="k">if</span> <span class="n">alias</span>
+</span><span data-line="5074">                <span class="k">else</span> <span class="s2">"no live session of that name to deliver to"</span>
+</span><span data-line="5075">                <span class="k">if</span> <span class="ow">not</span> <span class="n">may_own</span>
+</span><span data-line="5076">                <span class="k">else</span> <span class="n">_why_not_live</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">find</span><span class="o">=</span><span class="n">find</span><span class="p">,</span> <span class="n">ledger_of</span><span class="o">=</span><span class="n">ledger_of</span><span class="p">),</span>
+</span><span data-line="5077">                <span class="o">**</span><span class="p">({</span><span class="s2">"owners_own"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="k">if</span> <span class="n">may_own</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">is_ambiguous</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}),</span>
+</span><span data-line="5078">            <span class="p">)</span>
+</span><span data-line="5079">    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- nothing was sent: the old path still works</span>
+</span><span data-line="5080">        <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
+</span><span data-line="5081">
+</span><span data-line="5082">        <span class="n">log_failure</span><span class="p">(</span><span class="sa">f</span><span class="s2">"courier: intent </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">: the roster could not be read: </span><span class="si">{</span><span class="n">exc</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="5083">        <span class="k">return</span> <span class="n">miss</span><span class="p">(</span><span class="s2">"the roster could not be read"</span><span class="p">)</span>
+</span><span data-line="5084">    <span class="c1"># as the message named it: the answer goes to who wrote it, and into a push (#795)</span>
+</span><span data-line="5085">    <span class="n">who</span> <span class="o">=</span> <span class="n">_said_name</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">watcher</span> <span class="k">if</span> <span class="n">alias</span> <span class="k">else</span> <span class="p">()))</span>
+</span><span data-line="5086">    <span class="k">if</span> <span class="ow">not</span> <span class="n">_accepts</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">):</span>
+</span><span data-line="5087">        <span class="k">return</span> <span class="n">miss</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2"> would hold a message for approval"</span><span class="p">)</span>
+</span><span data-line="5088">    <span class="c1"># The owner's own message (proven, or approved on the page) goes between a busy</span>
+</span><span data-line="5089">    <span class="c1"># session's tool calls, as the owner's own typing does: holding it protected nothing</span>
+</span><span data-line="5090">    <span class="c1"># and an hour later it went anyway, demoted (#561). It waits only for a session</span>
+</span><span data-line="5091">    <span class="c1"># waiting on its person.</span>
+</span><span data-line="5092">    <span class="n">why</span> <span class="o">=</span> <span class="n">switchboard</span><span class="o">.</span><span class="n">deliverable</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">busy_ok</span><span class="o">=</span><span class="n">owners</span> <span class="ow">or</span> <span class="n">approved</span><span class="p">)</span>
+</span><span data-line="5093">    <span class="k">if</span> <span class="n">why</span> <span class="ow">and</span> <span class="n">rehop</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_is_far</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">):</span>
+</span><span data-line="5094">        <span class="c1"># The copy is not the judge after a lost hop: the far side is (see the docstring).</span>
+</span><span data-line="5095">        <span class="n">target</span><span class="p">,</span> <span class="n">why</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">status</span><span class="o">=</span><span class="n">switchboard</span><span class="o">.</span><span class="n">TAKES</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="s2">""</span>
+</span><span data-line="5096">    <span class="k">if</span> <span class="ow">not</span> <span class="n">why</span><span class="p">:</span>
+</span><span data-line="5097">        <span class="c1"># An approved message keeps the signature of whoever wrote it, with the owner's yes</span>
+</span><span data-line="5098">        <span class="c1"># beside it (#285): the connector wrote it, the page only approved it.</span>
+</span><span data-line="5099">        <span class="n">signer</span> <span class="o">=</span> <span class="n">sent_by</span> <span class="k">if</span> <span class="n">approved</span> <span class="k">else</span> <span class="n">source</span>
+</span><span data-line="5100">        <span class="n">note</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="5101">            <span class="n">OWNER_NOTE</span>
+</span><span data-line="5102">            <span class="k">if</span> <span class="n">owners</span>
+</span><span data-line="5103">            <span class="k">else</span> <span class="n">APPROVED_NOTE</span>
+</span><span data-line="5104">            <span class="k">if</span> <span class="n">approved</span> <span class="ow">and</span> <span class="n">sent_by</span> <span class="o">!=</span> <span class="n">CONSOLE_SOURCE</span>
+</span><span data-line="5105">            <span class="k">else</span> <span class="n">CONSOLE_NOTE</span>
+</span><span data-line="5106">            <span class="k">if</span> <span class="n">source</span> <span class="o">==</span> <span class="n">CONSOLE_SOURCE</span>
+</span><span data-line="5107">            <span class="k">else</span> <span class="n">CONNECTOR_NOTE</span>
+</span><span data-line="5108">        <span class="p">)</span>
+</span><span data-line="5109">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="5110">            <span class="n">switchboard</span><span class="o">.</span><span class="n">tell</span><span class="p">(</span>
+</span><span data-line="5111">                <span class="n">target</span><span class="p">,</span>
+</span><span data-line="5112">                <span class="n">_brief</span><span class="p">(</span><span class="n">intent</span><span class="p">,</span> <span class="n">kind</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">signer</span><span class="p">),</span>
+</span><span data-line="5113">                <span class="n">own</span><span class="o">=</span><span class="n">_own_lines</span><span class="p">(</span><span class="n">intent</span><span class="p">),</span>
+</span><span data-line="5114">                <span class="n">sender</span><span class="o">=</span><span class="n">_origin</span><span class="p">(</span><span class="n">signer</span><span class="p">),</span>
+</span><span data-line="5115">                <span class="n">note</span><span class="o">=</span><span class="n">note</span><span class="p">,</span>
+</span><span data-line="5116">                <span class="n">busy_ok</span><span class="o">=</span><span class="n">owners</span> <span class="ow">or</span> <span class="n">approved</span><span class="p">,</span>
+</span><span data-line="5117">                <span class="n">deliver</span><span class="o">=</span><span class="n">deliver</span><span class="p">,</span>
+</span><span data-line="5118">                <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
+</span><span data-line="5119">                <span class="n">extra</span><span class="o">=</span><span class="p">{</span><span class="s2">"intent"</span><span class="p">:</span> <span class="n">intent</span><span class="p">},</span>
+</span><span data-line="5120">            <span class="p">)</span>
+</span><span data-line="5121">        <span class="k">except</span> <span class="n">switchboard</span><span class="o">.</span><span class="n">Refused</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="5122">            <span class="k">if</span> <span class="ow">not</span> <span class="n">_is_far</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">):</span>
+</span><span data-line="5123">                <span class="k">return</span> <span class="n">miss</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">'s inbox did not take it"</span><span class="p">)</span>
+</span><span data-line="5124">            <span class="c1"># Another machine's refusal or a failed hop holds the message, as a busy</span>
+</span><span data-line="5125">            <span class="c1"># session does: the far side posts a repeat once, so a retry is safe. Its</span>
+</span><span data-line="5126">            <span class="c1"># words stay in this machine's log, never in the store the page reads.</span>
+</span><span data-line="5127">            <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">log_failure</span>
+</span><span data-line="5128">
+</span><span data-line="5129">            <span class="n">log_failure</span><span class="p">(</span><span class="sa">f</span><span class="s2">"courier: intent </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">target</span><span class="o">.</span><span class="n">label</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="5130">            <span class="n">lost</span> <span class="o">=</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="n">switchboard</span><span class="o">.</span><span class="n">Unanswered</span><span class="p">)</span>
+</span><span data-line="5131">            <span class="k">if</span> <span class="n">now</span> <span class="o">-</span> <span class="n">held_since</span> <span class="o">&gt;=</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="n">hold</span> <span class="k">if</span> <span class="n">lost</span> <span class="k">else</span> <span class="n">hold</span><span class="p">):</span>
+</span><span data-line="5132">                <span class="k">return</span> <span class="n">expire</span><span class="p">(</span>
+</span><span data-line="5133">                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">, on another machine, gave no answer, so it may "</span>
+</span><span data-line="5134">                    <span class="s2">"or may not have arrived"</span>
+</span><span data-line="5135">                    <span class="k">if</span> <span class="n">lost</span>
+</span><span data-line="5136">                    <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">, on another machine, did not take it"</span>
+</span><span data-line="5137">                <span class="p">)</span>
+</span><span data-line="5138">            <span class="n">reply</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="5139">                <span class="sa">f</span><span class="s2">"held for </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">, on another machine, which did not take it; "</span>
+</span><span data-line="5140">                <span class="sa">f</span><span class="s2">"tried at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC"</span>
+</span><span data-line="5141">            <span class="p">)</span>
+</span><span data-line="5142">            <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="5143">                <span class="s2">"doc"</span><span class="p">:</span> <span class="n">answered</span><span class="p">(</span><span class="n">reply</span><span class="p">,</span> <span class="n">delivery</span><span class="o">=</span><span class="n">PENDING</span><span class="p">,</span> <span class="n">held_since</span><span class="o">=</span><span class="n">_iso</span><span class="p">(</span><span class="n">held_since</span><span class="p">)),</span>
+</span><span data-line="5144">                <span class="s2">"counted"</span><span class="p">:</span> <span class="s2">"held"</span><span class="p">,</span>
+</span><span data-line="5145">                <span class="s2">"hop_failed"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+</span><span data-line="5146">            <span class="p">}</span>
+</span><span data-line="5147">        <span class="n">called</span> <span class="o">=</span> <span class="s2">" (the lookout)"</span> <span class="k">if</span> <span class="n">alias</span> <span class="k">else</span> <span class="s2">""</span>
+</span><span data-line="5148">        <span class="n">reply</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"delivered to </span><span class="si">{</span><span class="n">who</span><span class="si">}{</span><span class="n">called</span><span class="si">}</span><span class="s2"> at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC</span><span class="si">{</span><span class="n">NO_ANSWER_YET</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="5149">        <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="5150">            <span class="s2">"doc"</span><span class="p">:</span> <span class="n">answered</span><span class="p">(</span>
+</span><span data-line="5151">                <span class="n">reply</span><span class="p">,</span>
+</span><span data-line="5152">                <span class="n">delivery</span><span class="o">=</span><span class="n">POSTED</span><span class="p">,</span>
+</span><span data-line="5153">                <span class="n">delivered_to</span><span class="o">=</span><span class="n">target</span><span class="o">.</span><span class="n">session_id</span><span class="p">,</span>
+</span><span data-line="5154">                <span class="n">delivered_at</span><span class="o">=</span><span class="n">stamp</span><span class="p">,</span>
+</span><span data-line="5155">                <span class="n">delivered_as</span><span class="o">=</span><span class="n">switchboard</span><span class="o">.</span><span class="n">note_kind</span><span class="p">(</span><span class="n">note</span><span class="p">,</span> <span class="n">far</span><span class="o">=</span><span class="n">_is_far</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">far</span><span class="p">)),</span>
+</span><span data-line="5156">            <span class="p">),</span>
+</span><span data-line="5157">            <span class="s2">"counted"</span><span class="p">:</span> <span class="s2">"delivered"</span><span class="p">,</span>
+</span><span data-line="5158">        <span class="p">}</span>
+</span><span data-line="5159">    <span class="n">shown</span> <span class="o">=</span> <span class="n">shown_status</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">status</span><span class="p">)</span>
+</span><span data-line="5160">    <span class="k">if</span> <span class="n">now</span> <span class="o">-</span> <span class="n">held_since</span> <span class="o">&gt;=</span> <span class="n">hold</span><span class="p">:</span>
+</span><span data-line="5161">        <span class="k">return</span> <span class="n">expire</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2"> stayed </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="n">_minutes</span><span class="p">(</span><span class="n">hold</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="5162">    <span class="n">reply</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"held for </span><span class="si">{</span><span class="n">who</span><span class="si">}</span><span class="s2">, which is </span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">; tried at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC"</span>
+</span><span data-line="5163">    <span class="k">return</span> <span class="p">{</span>
+</span><span data-line="5164">        <span class="s2">"doc"</span><span class="p">:</span> <span class="n">answered</span><span class="p">(</span><span class="n">reply</span><span class="p">,</span> <span class="n">delivery</span><span class="o">=</span><span class="n">PENDING</span><span class="p">,</span> <span class="n">held_since</span><span class="o">=</span><span class="n">_iso</span><span class="p">(</span><span class="n">held_since</span><span class="p">)),</span>
+</span><span data-line="5165">        <span class="s2">"counted"</span><span class="p">:</span> <span class="s2">"held"</span><span class="p">,</span>
+</span><span data-line="5166">    <span class="p">}</span>
+</span><span data-line="5167">
+</span><span data-line="5168">
+</span><span data-line="5169"><span class="k">def</span><span class="w"> </span><span class="nf">hand</span><span class="p">(</span>
+</span><span data-line="5170">    <span class="n">kind</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="5171">    <span class="n">session</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="5172">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="5173">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="5174">    <span class="n">mirror</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="5175">    <span class="n">events_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="5176">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="5177"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="5178"><span class="w">    </span><span class="sd">"""Hand an intent to the watching session, as a page button would, from this machine.</span>
+</span><span data-line="5179">
+</span><span data-line="5180"><span class="sd">    For a local surface that the owner already passed the gate of (a phone app behind their</span>
+</span><span data-line="5181"><span class="sd">    login), so it needs no store to travel through. The intent lands in the mirror, where</span>
+</span><span data-line="5182"><span class="sd">    :func:`answer` finds it and the next tick carries the answer, and as an ``intent`` line</span>
+</span><span data-line="5183"><span class="sd">    in the event log, which ``crowsnest watch`` streams. ``kind`` is one of :data:`HANDED`.</span>
+</span><span data-line="5184"><span class="sd">    """</span>
+</span><span data-line="5185">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.hook</span><span class="w"> </span><span class="kn">import</span> <span class="n">append_event</span>
+</span><span data-line="5186">
+</span><span data-line="5187">    <span class="k">if</span> <span class="n">kind</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">HANDED</span><span class="p">:</span>
+</span><span data-line="5188">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="5189">            <span class="sa">f</span><span class="s2">"an intent handed to a session is one of </span><span class="si">{</span><span class="n">HANDED</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">kind</span><span class="si">!r}</span><span class="s2">"</span>
+</span><span data-line="5190">        <span class="p">)</span>
+</span><span data-line="5191">    <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span data-line="5192">    <span class="n">stamp</span> <span class="o">=</span> <span class="n">_iso</span><span class="p">(</span><span class="n">moment</span><span class="p">)</span>
+</span><span data-line="5193">    <span class="n">intent</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">moment</span><span class="si">:</span><span class="s2">%Y%m%d%H%M%S</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">[:</span><span class="mi">8</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="5194">    <span class="n">mirror</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">mirror</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span> <span class="k">if</span> <span class="n">mirror</span> <span class="k">else</span> <span class="n">_configured_mirror</span><span class="p">()</span>
+</span><span data-line="5195">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="5196">        <span class="s2">"id"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span>
+</span><span data-line="5197">        <span class="s2">"kind"</span><span class="p">:</span> <span class="n">kind</span><span class="p">,</span>
+</span><span data-line="5198">        <span class="s2">"session"</span><span class="p">:</span> <span class="n">session</span><span class="p">,</span>
+</span><span data-line="5199">        <span class="s2">"text"</span><span class="p">:</span> <span class="n">text</span><span class="p">,</span>
+</span><span data-line="5200">        <span class="s2">"source"</span><span class="p">:</span> <span class="n">CONSOLE_SOURCE</span><span class="p">,</span>  <span class="c1"># the owner's own surface, as this function says</span>
+</span><span data-line="5201">        <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"handed"</span><span class="p">,</span>
+</span><span data-line="5202">        <span class="s2">"at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
+</span><span data-line="5203">        <span class="s2">"answer"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"handed to the crowsnest session at </span><span class="si">{</span><span class="n">stamp</span><span class="p">[</span><span class="mi">11</span><span class="p">:</span><span class="mi">16</span><span class="p">]</span><span class="si">}</span><span class="s2"> UTC"</span><span class="p">,</span>
+</span><span data-line="5204">        <span class="s2">"answered_at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
+</span><span data-line="5205">    <span class="p">}</span>
+</span><span data-line="5206">    <span class="p">(</span><span class="n">mirror</span> <span class="o">/</span> <span class="s2">"intents"</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="5207">    <span class="n">_write</span><span class="p">(</span><span class="n">mirror</span> <span class="o">/</span> <span class="s2">"intents"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">,</span> <span class="n">doc</span><span class="p">)</span>
+</span><span data-line="5208">    <span class="n">_stage</span><span class="p">(</span><span class="n">mirror</span><span class="p">,</span> <span class="n">mirror</span> <span class="o">/</span> <span class="s2">"intents"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span>
+</span><span data-line="5209">    <span class="n">append_event</span><span class="p">(</span>
+</span><span data-line="5210">        <span class="p">{</span>
+</span><span data-line="5211">            <span class="s2">"event"</span><span class="p">:</span> <span class="s2">"intent"</span><span class="p">,</span>
+</span><span data-line="5212">            <span class="s2">"at"</span><span class="p">:</span> <span class="n">stamp</span><span class="p">,</span>
+</span><span data-line="5213">            <span class="s2">"name"</span><span class="p">:</span> <span class="n">session</span><span class="p">,</span>
+</span><span data-line="5214">            <span class="s2">"intent"</span><span class="p">:</span> <span class="n">intent</span><span class="p">,</span>
+</span><span data-line="5215">            <span class="s2">"detail"</span><span class="p">:</span> <span class="n">_one_line</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">kind</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">text</span><span class="si">}</span><span class="s2">"</span><span class="p">),</span>
+</span><span data-line="5216">        <span class="p">},</span>
+</span><span data-line="5217">        <span class="n">events_path</span><span class="o">=</span><span class="n">events_path</span><span class="p">,</span>
+</span><span data-line="5218">    <span class="p">)</span>
+</span><span data-line="5219">    <span class="k">return</span> <span class="n">doc</span>
+</span><span data-line="5220">
+</span><span data-line="5221">
 <div class="viewcode-block" id="answer">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.courier.html#crowsnest.courier.answer">[docs]</a>
-</span><span data-line="5205"><span class="k">def</span><span class="w"> </span><span class="nf">answer</span><span class="p">(</span>
-</span><span data-line="5206">    <span class="n">intent</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="5207">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="5208">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="5209">    <span class="n">status</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"done"</span><span class="p">,</span>
-</span><span data-line="5210">    <span class="n">mirror</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="5211">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="5212"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-</span><span data-line="5213"><span class="w">    </span><span class="sd">"""Write a session's one-line answer to a handed intent; the next tick carries it.</span>
-</span><span data-line="5214">
-</span><span data-line="5215"><span class="sd">    ``status`` is ``done`` or ``failed``. The text is kept to one line of at most</span>
-</span><span data-line="5216"><span class="sd">    :data:`ANSWER_LIMIT` characters, scrubbed of credentials and home paths before it is</span>
-</span><span data-line="5217"><span class="sd">    clipped. It is published to whoever can open the page, so it</span>
-</span><span data-line="5218"><span class="sd">    says what happened in the page's own terms, never a command's output.</span>
-</span><span data-line="5219"><span class="sd">    """</span>
-</span><span data-line="5220">    <span class="k">if</span> <span class="n">status</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"done"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">):</span>
-</span><span data-line="5221">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"an answer's status is done or failed, not </span><span class="si">{</span><span class="n">status</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="5222">    <span class="k">if</span> <span class="ow">not</span> <span class="n">DOC_ID</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">intent</span><span class="p">):</span>
-</span><span data-line="5223">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">!r}</span><span class="s2"> is not an intent id"</span><span class="p">)</span>
-</span><span data-line="5224">    <span class="k">if</span> <span class="n">mirror</span><span class="p">:</span>
-</span><span data-line="5225">        <span class="n">mirror</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">mirror</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
-</span><span data-line="5226">    <span class="k">else</span><span class="p">:</span>  <span class="c1"># the mirror that holds it: each store has its own</span>
-</span><span data-line="5227">        <span class="n">held</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">all_mirrors</span><span class="p">()</span> <span class="k">if</span> <span class="p">(</span><span class="n">m</span> <span class="o">/</span> <span class="s2">"intents"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">()]</span>
-</span><span data-line="5228">        <span class="n">mirror</span> <span class="o">=</span> <span class="n">held</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">held</span> <span class="k">else</span> <span class="n">_configured_mirror</span><span class="p">()</span>
-</span><span data-line="5229">    <span class="n">path</span> <span class="o">=</span> <span class="n">mirror</span> <span class="o">/</span> <span class="s2">"intents"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span>
-</span><span data-line="5230">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="5231">        <span class="n">doc</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
-</span><span data-line="5232">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="5233">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no intent </span><span class="si">{</span><span class="n">intent</span><span class="si">!r}</span><span class="s2"> in the courier's mirror"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span data-line="5234">    <span class="c1"># Sanitised, then clipped: this text is published as given, and a clip made first</span>
-</span><span data-line="5235">    <span class="c1"># could cut a credential to a prefix no pattern recognises (#83).</span>
-</span><span data-line="5236">    <span class="n">line</span> <span class="o">=</span> <span class="n">publishable_line</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span>
-</span><span data-line="5237">    <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="p">:</span>
-</span><span data-line="5238">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"an answer needs some text"</span><span class="p">)</span>
-</span><span data-line="5239">    <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
-</span><span data-line="5240">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">doc</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="n">status</span><span class="p">,</span> <span class="s2">"answer"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span> <span class="s2">"answered_at"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">moment</span><span class="p">)}</span>
-</span><span data-line="5241">    <span class="n">_write</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">doc</span><span class="p">)</span>
-</span><span data-line="5242">    <span class="n">_stage</span><span class="p">(</span><span class="n">mirror</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
-</span><span data-line="5243">    <span class="k">return</span> <span class="n">doc</span></div>
+</span><span data-line="5222"><span class="k">def</span><span class="w"> </span><span class="nf">answer</span><span class="p">(</span>
+</span><span data-line="5223">    <span class="n">intent</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="5224">    <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="5225">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="5226">    <span class="n">status</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"done"</span><span class="p">,</span>
+</span><span data-line="5227">    <span class="n">mirror</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="5228">    <span class="n">now</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="5229"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+</span><span data-line="5230"><span class="w">    </span><span class="sd">"""Write a session's one-line answer to a handed intent; the next tick carries it.</span>
+</span><span data-line="5231">
+</span><span data-line="5232"><span class="sd">    ``status`` is ``done`` or ``failed``. The text is kept to one line of at most</span>
+</span><span data-line="5233"><span class="sd">    :data:`ANSWER_LIMIT` characters, scrubbed of credentials and home paths before it is</span>
+</span><span data-line="5234"><span class="sd">    clipped. It is published to whoever can open the page, so it</span>
+</span><span data-line="5235"><span class="sd">    says what happened in the page's own terms, never a command's output.</span>
+</span><span data-line="5236"><span class="sd">    """</span>
+</span><span data-line="5237">    <span class="k">if</span> <span class="n">status</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"done"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">):</span>
+</span><span data-line="5238">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"an answer's status is done or failed, not </span><span class="si">{</span><span class="n">status</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="5239">    <span class="k">if</span> <span class="ow">not</span> <span class="n">DOC_ID</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">intent</span><span class="p">):</span>
+</span><span data-line="5240">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">!r}</span><span class="s2"> is not an intent id"</span><span class="p">)</span>
+</span><span data-line="5241">    <span class="k">if</span> <span class="n">mirror</span><span class="p">:</span>
+</span><span data-line="5242">        <span class="n">mirror</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">mirror</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+</span><span data-line="5243">    <span class="k">else</span><span class="p">:</span>  <span class="c1"># the mirror that holds it: each store has its own</span>
+</span><span data-line="5244">        <span class="n">held</span> <span class="o">=</span> <span class="p">[</span><span class="n">m</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">all_mirrors</span><span class="p">()</span> <span class="k">if</span> <span class="p">(</span><span class="n">m</span> <span class="o">/</span> <span class="s2">"intents"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">()]</span>
+</span><span data-line="5245">        <span class="n">mirror</span> <span class="o">=</span> <span class="n">held</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">held</span> <span class="k">else</span> <span class="n">_configured_mirror</span><span class="p">()</span>
+</span><span data-line="5246">    <span class="n">path</span> <span class="o">=</span> <span class="n">mirror</span> <span class="o">/</span> <span class="s2">"intents"</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">intent</span><span class="si">}</span><span class="s2">.json"</span>
+</span><span data-line="5247">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="5248">        <span class="n">doc</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">))</span>
+</span><span data-line="5249">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="5250">        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no intent </span><span class="si">{</span><span class="n">intent</span><span class="si">!r}</span><span class="s2"> in the courier's mirror"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span data-line="5251">    <span class="c1"># Sanitised, then clipped: this text is published as given, and a clip made first</span>
+</span><span data-line="5252">    <span class="c1"># could cut a credential to a prefix no pattern recognises (#83).</span>
+</span><span data-line="5253">    <span class="n">line</span> <span class="o">=</span> <span class="n">publishable_line</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">limit</span><span class="o">=</span><span class="n">ANSWER_LIMIT</span><span class="p">)</span>
+</span><span data-line="5254">    <span class="k">if</span> <span class="ow">not</span> <span class="n">line</span><span class="p">:</span>
+</span><span data-line="5255">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"an answer needs some text"</span><span class="p">)</span>
+</span><span data-line="5256">    <span class="n">moment</span> <span class="o">=</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span> <span class="k">if</span> <span class="n">now</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">now</span>
+</span><span data-line="5257">    <span class="n">doc</span> <span class="o">=</span> <span class="p">{</span><span class="o">**</span><span class="n">doc</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="n">status</span><span class="p">,</span> <span class="s2">"answer"</span><span class="p">:</span> <span class="n">line</span><span class="p">,</span> <span class="s2">"answered_at"</span><span class="p">:</span> <span class="n">_iso</span><span class="p">(</span><span class="n">moment</span><span class="p">)}</span>
+</span><span data-line="5258">    <span class="n">_write</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">doc</span><span class="p">)</span>
+</span><span data-line="5259">    <span class="n">_stage</span><span class="p">(</span><span class="n">mirror</span><span class="p">,</span> <span class="n">path</span><span class="p">)</span>
+</span><span data-line="5260">    <span class="k">return</span> <span class="n">doc</span></div>
 
-</span><span data-line="5244">
-</span><span data-line="5245">
-</span><span data-line="5246"><span class="k">def</span><span class="w"> </span><span class="nf">_configured_mirror</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-</span><span data-line="5247"><span class="w">    </span><span class="sd">"""The mirror of the store this machine's config names (``[courier] remote``), else</span>
-</span><span data-line="5248"><span class="sd">    the old shared place."""</span>
-</span><span data-line="5249">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">courier_settings</span>
-</span><span data-line="5250">
-</span><span data-line="5251">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="5252">        <span class="n">remote</span> <span class="o">=</span> <span class="n">courier_settings</span><span class="p">()</span><span class="o">.</span><span class="n">remote</span>
-</span><span data-line="5253">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
-</span><span data-line="5254">        <span class="n">remote</span> <span class="o">=</span> <span class="s2">""</span>
-</span><span data-line="5255">    <span class="k">return</span> <span class="n">dflt_mirror</span><span class="p">(</span><span class="n">remote</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span>
+</span><span data-line="5261">
+</span><span data-line="5262">
+</span><span data-line="5263"><span class="k">def</span><span class="w"> </span><span class="nf">_configured_mirror</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+</span><span data-line="5264"><span class="w">    </span><span class="sd">"""The mirror of the store this machine's config names (``[courier] remote``), else</span>
+</span><span data-line="5265"><span class="sd">    the old shared place."""</span>
+</span><span data-line="5266">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">courier_settings</span>
+</span><span data-line="5267">
+</span><span data-line="5268">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="5269">        <span class="n">remote</span> <span class="o">=</span> <span class="n">courier_settings</span><span class="p">()</span><span class="o">.</span><span class="n">remote</span>
+</span><span data-line="5270">    <span class="k">except</span> <span class="p">(</span><span class="ne">OSError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+</span><span data-line="5271">        <span class="n">remote</span> <span class="o">=</span> <span class="s2">""</span>
+</span><span data-line="5272">    <span class="k">return</span> <span class="n">dflt_mirror</span><span class="p">(</span><span class="n">remote</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">)</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -5526,7 +5543,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=4b464c7b"></script>
+      <script src="../../_static/documentation_options.js?v=24b758af"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>

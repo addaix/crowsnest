@@ -9,6 +9,7 @@ crowsnest.canary
    .. autosummary::
    
       STAGES
+      CASES
    
    .. rubric:: Functions
 
@@ -16,5 +17,14 @@ crowsnest.canary
    
       canary_text
       gate_runner
+      read_private
       run_canary
+      run_cases
+      second_yeses
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+   
+      Case
    

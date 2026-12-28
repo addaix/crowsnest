@@ -395,7 +395,7 @@ confined surface that offers only <a class="reference internal" href="#crowsnest
 <td><p>One intent whole: <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;kind&quot;,</span> <span class="pre">&quot;session&quot;,</span> <span class="pre">&quot;home&quot;,</span> <span class="pre">&quot;source&quot;,</span> <span class="pre">&quot;asked_at&quot;,</span> <span class="pre">&quot;text&quot;,</span> <span class="pre">&quot;status&quot;,</span> <span class="pre">&quot;answer&quot;}</span></code>, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when <code class="docutils literal notranslate"><span class="pre">store</span></code> has no such document.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.intents.status" title="crowsnest.intents.status"><code class="xref py py-obj docutils literal notranslate"><span class="pre">status</span></code></a>(intent, *, store[, now])</p></td>
-<td><p>What became of one intent: <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;status&quot;,</span> <span class="pre">&quot;answer&quot;}</span></code>, a fixed shape.</p></td>
+<td><p>What became of one intent: <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;status&quot;,</span> <span class="pre">&quot;answer&quot;}</span></code>, a fixed shape, plus <code class="docutils literal notranslate"><span class="pre">delivery</span></code> and <code class="docutils literal notranslate"><span class="pre">as</span></code> once the courier delivered it (below).</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.intents.withdraw" title="crowsnest.intents.withdraw"><code class="xref py py-obj docutils literal notranslate"><span class="pre">withdraw</span></code></a>(intent, *, store[, source, now])</p></td>
 <td><p>Queue the withdrawal of a message still waiting; <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;doc&quot;,</span> <span class="pre">&quot;reused&quot;}</span></code>.</p></td>
@@ -841,12 +841,20 @@ the text.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.intents.status">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.intents.</span></span><span class="sig-name descname"><span class="pre">status</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">intent</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/intents.html#status"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.intents.status" title="Link to this definition">#</a></dt>
-<dd><p>What became of one intent: <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;status&quot;,</span> <span class="pre">&quot;answer&quot;}</span></code>, a fixed shape.</p>
+<dd><p>What became of one intent: <code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;status&quot;,</span> <span class="pre">&quot;answer&quot;}</span></code>, a fixed shape, plus
+<code class="docutils literal notranslate"><span class="pre">delivery</span></code> and <code class="docutils literal notranslate"><span class="pre">as</span></code> once the courier delivered it (below).</p>
 <p><code class="docutils literal notranslate"><span class="pre">status</span></code> is one of <a class="reference internal" href="#crowsnest.intents.STATUSES" title="crowsnest.intents.STATUSES"><code class="xref py py-data docutils literal notranslate"><span class="pre">STATUSES</span></code></a>, <code class="docutils literal notranslate"><span class="pre">unknown</span></code>, or <code class="docutils literal notranslate"><span class="pre">missing</span></code> (no such document);
 <code class="docutils literal notranslate"><span class="pre">answer</span></code> is one sanitised line, the courier’s or a session’s answer when there is
 one, else <code class="xref py py-data docutils literal notranslate"><span class="pre">WAITING</span></code>’s line for the status. A message the courier has not
 settled (queued, or held) also says when the courier last ran, once that is more
 than <code class="xref py py-data docutils literal notranslate"><span class="pre">COURIER_LATE</span></code> ago (#561): nothing moves while it does not run.</p>
+<p>Once the courier has delivered it, two more keys say how (the canary reads them):
+<code class="docutils literal notranslate"><span class="pre">delivery</span></code>, <code class="docutils literal notranslate"><span class="pre">delivered</span></code> (to its session) or <code class="docutils literal notranslate"><span class="pre">watcher</span></code> (to the watching session),
+and <code class="docutils literal notranslate"><span class="pre">as</span></code>, the note it went under (<a class="reference internal" href="crowsnest.switchboard.html#crowsnest.switchboard.NOTE_KINDS" title="crowsnest.switchboard.NOTE_KINDS"><code class="xref py py-data docutils literal notranslate"><span class="pre">crowsnest.switchboard.NOTE_KINDS</span></code></a>: <code class="docutils literal notranslate"><span class="pre">owner</span></code>
+is taken as the owner’s words, <code class="docutils literal notranslate"><span class="pre">connector</span></code> is weighed and confirmed: a second yes).
+Each only when the message was handed or answered and the document holds one of those
+words. The courier writes them; whoever else can write the store could too, so they
+say what happened, never who may act.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a></span></p>
@@ -914,7 +922,7 @@ twice reuses the first document (its id is derived from the intent’s), whose
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=4b464c7b"></script>
+      <script src="../_static/documentation_options.js?v=24b758af"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
