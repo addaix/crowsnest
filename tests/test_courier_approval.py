@@ -1113,7 +1113,10 @@ def test_the_screen_holds_risky_text_for_a_tap(remote, tmp_path):
     run(remote, tmp_path, find=find, deliver=deliver, **OWNER)
     assert len(delivered) == 1  # the page's Approve still sends it
     # the owner read those words on the page: the approved note says so, the owner's does not
-    assert courier.APPROVED_NOTE in delivered[0][1] and courier.OWNER_NOTE not in delivered[0][1]
+    assert (
+        courier.APPROVED_NOTE in delivered[0][1]
+        and courier.OWNER_NOTE not in delivered[0][1]
+    )
 
 
 def test_a_screen_can_refuse_and_a_failing_screen_holds(remote, tmp_path):

@@ -629,7 +629,13 @@ def test_the_owners_note_claims_no_approval_of_each_word_and_the_old_one_still_r
     """The owner's note says where a message came from, never that they allowed each word: a
     client may send without asking (a tool set to always allow). A note an older courier wrote
     still reads as the owner's kind, but is never one the courier may write."""
-    from crowsnest.switchboard import NOTE_KINDS, NOTES, OWNER_NOTE, OWNER_NOTE_BEFORE, note_kind
+    from crowsnest.switchboard import (
+        NOTE_KINDS,
+        NOTES,
+        OWNER_NOTE,
+        OWNER_NOTE_BEFORE,
+        note_kind,
+    )
 
     assert "allow this exact message" not in OWNER_NOTE
     assert "asks for it plainly" in OWNER_NOTE and "\n" not in OWNER_NOTE

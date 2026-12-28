@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.516] - 2026-12-28
+
+- The owner's note says where a message came from, not that each word was allowed ([#896](https://github.com/addaix/crowsnest/pull/896))
+
 ## [0.0.515] - 2026-12-28
 
 - A session's log on the relations page: what waits, and what it told you ([#887](https://github.com/addaix/crowsnest/pull/887))
