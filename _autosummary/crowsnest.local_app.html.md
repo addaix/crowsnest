@@ -163,7 +163,8 @@ The openloops dashboard, made now (it asks GitHub through `gh`).
 
 ### crowsnest.local_app.dflt_relations()
 
-The relations page, made now, its navigation pointing at this app’s pages.
+The relations page, made now, its navigation pointing at this app’s pages. It
+offers no session’s log: this app does not serve them.
 
 * **Return type:**
   [`str`](https://docs.python.org/3/builtins/stdtypes.html#str)

@@ -174,7 +174,7 @@ readable time is listed last and never ahead of today’s.
 * **Return type:**
   [`float`](https://docs.python.org/3/builtins/functions.html#float)
 
-### crowsnest.relations_page.render_relations_page(doc, `*`, title='crowsnest', entry='inbox', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None, asks=None, reference='', pile='', pile_app='', machine='', machines=(), copied_asks=())
+### crowsnest.relations_page.render_relations_page(doc, `*`, title='crowsnest', entry='inbox', nav=(), current='', stale_minutes=10, every=None, answers=None, questions_href='', console=None, asks=None, reference='', pile='', pile_app='', logs='', machine='', machines=(), copied_asks=())
 
 `doc` ([`crowsnest.relations.relations()`](crowsnest.relations.html.md#crowsnest.relations.relations)’s document) as one self-contained
 HTML page.

@@ -519,323 +519,324 @@ data-aria-dark="Switch to auto color mode">
 <div class="viewcode-block" id="dflt_relations">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.dflt_relations">[docs]</a>
 </span><span data-line="270"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_relations</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="271"><span class="w">    </span><span class="sd">"""The relations page, made now, its navigation pointing at this app's pages."""</span>
-</span><span data-line="272">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span>
-</span><span data-line="273">
-</span><span data-line="274">    <span class="k">return</span> <span class="n">tools</span><span class="o">.</span><span class="n">relations_page</span><span class="p">(</span><span class="n">nav</span><span class="o">=</span><span class="n">NAV</span><span class="p">)[</span><span class="s2">"html"</span><span class="p">]</span></div>
+</span><span data-line="271"><span class="w">    </span><span class="sd">"""The relations page, made now, its navigation pointing at this app's pages. It</span>
+</span><span data-line="272"><span class="sd">    offers no session's log: this app does not serve them."""</span>
+</span><span data-line="273">    <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span>
+</span><span data-line="274">
+</span><span data-line="275">    <span class="k">return</span> <span class="n">tools</span><span class="o">.</span><span class="n">relations_page</span><span class="p">(</span><span class="n">nav</span><span class="o">=</span><span class="n">NAV</span><span class="p">,</span> <span class="n">logs</span><span class="o">=</span><span class="s2">""</span><span class="p">)[</span><span class="s2">"html"</span><span class="p">]</span></div>
 
-</span><span data-line="275">
 </span><span data-line="276">
+</span><span data-line="277">
 <div class="viewcode-block" id="dflt_loops">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.dflt_loops">[docs]</a>
-</span><span data-line="277"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_loops</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="278"><span class="w">    </span><span class="sd">"""The openloops dashboard, made now (it asks GitHub through ``gh``)."""</span>
-</span><span data-line="279">    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">loops_tools</span>
-</span><span data-line="280">
-</span><span data-line="281">    <span class="k">return</span> <span class="n">loops_tools</span><span class="o">.</span><span class="n">dashboard</span><span class="p">()[</span><span class="s2">"html"</span><span class="p">]</span></div>
+</span><span data-line="278"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_loops</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="279"><span class="w">    </span><span class="sd">"""The openloops dashboard, made now (it asks GitHub through ``gh``)."""</span>
+</span><span data-line="280">    <span class="kn">from</span><span class="w"> </span><span class="nn">openloops</span><span class="w"> </span><span class="kn">import</span> <span class="n">tools</span> <span class="k">as</span> <span class="n">loops_tools</span>
+</span><span data-line="281">
+</span><span data-line="282">    <span class="k">return</span> <span class="n">loops_tools</span><span class="o">.</span><span class="n">dashboard</span><span class="p">()[</span><span class="s2">"html"</span><span class="p">]</span></div>
 
-</span><span data-line="282">
 </span><span data-line="283">
+</span><span data-line="284">
 <div class="viewcode-block" id="dflt_annals">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.dflt_annals">[docs]</a>
-</span><span data-line="284"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_annals</span><span class="p">():</span>
-</span><span data-line="285"><span class="w">    </span><span class="sd">"""annals' own app, mounted at ``/annals``, linking back to the other pages; ``None``</span>
-</span><span data-line="286"><span class="sd">    when annals is not installed."""</span>
-</span><span data-line="287">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="288">        <span class="kn">from</span><span class="w"> </span><span class="nn">annals.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">mk_app</span> <span class="k">as</span> <span class="n">annals_app</span>
-</span><span data-line="289">    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
-</span><span data-line="290">        <span class="k">return</span> <span class="kc">None</span>
-</span><span data-line="291">    <span class="n">links</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"label"</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span> <span class="s2">"href"</span><span class="p">:</span> <span class="n">href</span><span class="p">}</span> <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">href</span> <span class="ow">in</span> <span class="n">NAV</span> <span class="k">if</span> <span class="n">href</span> <span class="o">!=</span> <span class="s2">"/annals/"</span><span class="p">]</span>
-</span><span data-line="292">    <span class="k">return</span> <span class="n">annals_app</span><span class="p">(</span><span class="n">base_path</span><span class="o">=</span><span class="s2">"/annals"</span><span class="p">,</span> <span class="n">links</span><span class="o">=</span><span class="n">links</span><span class="p">)</span></div>
+</span><span data-line="285"><span class="k">def</span><span class="w"> </span><span class="nf">dflt_annals</span><span class="p">():</span>
+</span><span data-line="286"><span class="w">    </span><span class="sd">"""annals' own app, mounted at ``/annals``, linking back to the other pages; ``None``</span>
+</span><span data-line="287"><span class="sd">    when annals is not installed."""</span>
+</span><span data-line="288">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="289">        <span class="kn">from</span><span class="w"> </span><span class="nn">annals.api</span><span class="w"> </span><span class="kn">import</span> <span class="n">mk_app</span> <span class="k">as</span> <span class="n">annals_app</span>
+</span><span data-line="290">    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+</span><span data-line="291">        <span class="k">return</span> <span class="kc">None</span>
+</span><span data-line="292">    <span class="n">links</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">"label"</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span> <span class="s2">"href"</span><span class="p">:</span> <span class="n">href</span><span class="p">}</span> <span class="k">for</span> <span class="n">label</span><span class="p">,</span> <span class="n">href</span> <span class="ow">in</span> <span class="n">NAV</span> <span class="k">if</span> <span class="n">href</span> <span class="o">!=</span> <span class="s2">"/annals/"</span><span class="p">]</span>
+</span><span data-line="293">    <span class="k">return</span> <span class="n">annals_app</span><span class="p">(</span><span class="n">base_path</span><span class="o">=</span><span class="s2">"/annals"</span><span class="p">,</span> <span class="n">links</span><span class="o">=</span><span class="n">links</span><span class="p">)</span></div>
 
-</span><span data-line="293">
 </span><span data-line="294">
-</span><span data-line="295"><span class="k">def</span><span class="w"> </span><span class="nf">_under_annals</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-</span><span data-line="296"><span class="w">    </span><span class="sd">"""Whether a request path is annals' (``/annals`` or below, never ``/annalsx``)."""</span>
-</span><span data-line="297">    <span class="k">return</span> <span class="n">path</span> <span class="o">==</span> <span class="n">ANNALS_PATH</span> <span class="ow">or</span> <span class="n">path</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">ANNALS_PATH</span> <span class="o">+</span> <span class="s2">"/"</span><span class="p">)</span>
-</span><span data-line="298">
+</span><span data-line="295">
+</span><span data-line="296"><span class="k">def</span><span class="w"> </span><span class="nf">_under_annals</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+</span><span data-line="297"><span class="w">    </span><span class="sd">"""Whether a request path is annals' (``/annals`` or below, never ``/annalsx``)."""</span>
+</span><span data-line="298">    <span class="k">return</span> <span class="n">path</span> <span class="o">==</span> <span class="n">ANNALS_PATH</span> <span class="ow">or</span> <span class="n">path</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">ANNALS_PATH</span> <span class="o">+</span> <span class="s2">"/"</span><span class="p">)</span>
 </span><span data-line="299">
-</span><span data-line="300"><span class="c1">#: The most given-up runs of one page that may still be running (#600): each holds a</span>
-</span><span data-line="301"><span class="c1">#: thread and maybe a ``gh``; past this, a new try waits for one to end. More than one,</span>
-</span><span data-line="302"><span class="c1">#: so two runs that never end (a ``gh`` hung for good) do not freeze the page: it takes</span>
-</span><span data-line="303"><span class="c1">#: this many before the kept page stays as it is until one ends or the app restarts.</span>
-</span><span data-line="304"><span class="n">MAX_HUNG</span> <span class="o">=</span> <span class="mi">3</span>
-</span><span data-line="305">
+</span><span data-line="300">
+</span><span data-line="301"><span class="c1">#: The most given-up runs of one page that may still be running (#600): each holds a</span>
+</span><span data-line="302"><span class="c1">#: thread and maybe a ``gh``; past this, a new try waits for one to end. More than one,</span>
+</span><span data-line="303"><span class="c1">#: so two runs that never end (a ``gh`` hung for good) do not freeze the page: it takes</span>
+</span><span data-line="304"><span class="c1">#: this many before the kept page stays as it is until one ends or the app restarts.</span>
+</span><span data-line="305"><span class="n">MAX_HUNG</span> <span class="o">=</span> <span class="mi">3</span>
 </span><span data-line="306">
-</span><span data-line="307"><span class="k">def</span><span class="w"> </span><span class="nf">_in_thread</span><span class="p">(</span><span class="n">work</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="308">    <span class="n">threading</span><span class="o">.</span><span class="n">Thread</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">work</span><span class="p">,</span> <span class="n">daemon</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"crowsnest-serve-page"</span><span class="p">)</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
-</span><span data-line="309">
+</span><span data-line="307">
+</span><span data-line="308"><span class="k">def</span><span class="w"> </span><span class="nf">_in_thread</span><span class="p">(</span><span class="n">work</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="kc">None</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="309">    <span class="n">threading</span><span class="o">.</span><span class="n">Thread</span><span class="p">(</span><span class="n">target</span><span class="o">=</span><span class="n">work</span><span class="p">,</span> <span class="n">daemon</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"crowsnest-serve-page"</span><span class="p">)</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
 </span><span data-line="310">
-</span><span data-line="311"><span class="k">def</span><span class="w"> </span><span class="nf">_kept</span><span class="p">(</span>
-</span><span data-line="312">    <span class="n">make</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">],</span>
-</span><span data-line="313">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="314">    <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
-</span><span data-line="315">    <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">],</span>
-</span><span data-line="316">    <span class="n">wait_s</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
-</span><span data-line="317">    <span class="n">start</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Callable</span><span class="p">[[],</span> <span class="kc">None</span><span class="p">]],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">_in_thread</span><span class="p">,</span>
-</span><span data-line="318">    <span class="n">deadline_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">MAKE_DEADLINE_S</span><span class="p">,</span>
-</span><span data-line="319"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
-</span><span data-line="320"><span class="w">    </span><span class="sd">"""``make``'s page, kept ``seconds``, and never a long wait (#582: the openloops</span>
-</span><span data-line="321"><span class="sd">    dashboard took 56 s to make). Past ``seconds`` the kept page is still served while</span>
-</span><span data-line="322"><span class="sd">    ``start`` makes a fresh one, one at a time; one that has run ``deadline_s`` is given</span>
-</span><span data-line="323"><span class="sd">    up for a new try (a hung ``gh`` must not freeze the page). With no page yet a request</span>
-</span><span data-line="324"><span class="sd">    waits up to ``wait_s`` for the first, then gets ``None`` (its route says the page is</span>
-</span><span data-line="325"><span class="sd">    being made). A failure with no page to show is raised to the request that finds it,</span>
-</span><span data-line="326"><span class="sd">    once; with a page, the page stays and the next request past ``seconds`` tries again.</span>
-</span><span data-line="327"><span class="sd">    The page states when it was made, so a kept copy never passes for a new one."""</span>
-</span><span data-line="328">    <span class="n">lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">RLock</span><span class="p">()</span>
-</span><span data-line="329">    <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span>
-</span><span data-line="330">        <span class="s2">"page"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="331">        <span class="s2">"at"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="332">        <span class="s2">"error"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="333">        <span class="s2">"making"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="334">        <span class="s2">"since"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
-</span><span data-line="335">        <span class="s2">"runs"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>  <span class="c1"># runs started so far: each run's number orders its page</span>
-</span><span data-line="336">        <span class="s2">"page_run"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>  <span class="c1"># the number of the run that made the kept page</span>
-</span><span data-line="337">    <span class="p">}</span>
-</span><span data-line="338">    <span class="n">hung</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>  <span class="c1"># given-up runs still running</span>
-</span><span data-line="339">
-</span><span data-line="340">    <span class="k">def</span><span class="w"> </span><span class="nf">refresh</span><span class="p">(</span><span class="n">done</span><span class="p">:</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">,</span> <span class="n">run</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="341">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="342">            <span class="n">page</span> <span class="o">=</span> <span class="n">make</span><span class="p">()</span>
-</span><span data-line="343">        <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a thread's SystemExit would vanish</span>
-</span><span data-line="344">            <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
-</span><span data-line="345">                <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span> <span class="ow">is</span> <span class="n">done</span><span class="p">:</span>
-</span><span data-line="346">                    <span class="n">state</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-</span><span data-line="347">                        <span class="n">exc</span>
-</span><span data-line="348">                        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="ne">Exception</span><span class="p">)</span>
-</span><span data-line="349">                        <span class="k">else</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> while making the page"</span><span class="p">)</span>
-</span><span data-line="350">                    <span class="p">)</span>
-</span><span data-line="351">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="352">            <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
-</span><span data-line="353">                <span class="c1"># a run given up for a newer one must not put an older page back, and</span>
-</span><span data-line="354">                <span class="c1"># one that started after the kept page's run is newer (#600)</span>
-</span><span data-line="355">                <span class="k">if</span> <span class="n">run</span> <span class="o">&gt;</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page_run"</span><span class="p">]:</span>
-</span><span data-line="356">                    <span class="n">state</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">page</span><span class="o">=</span><span class="n">page</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">clock</span><span class="p">(),</span> <span class="n">error</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">page_run</span><span class="o">=</span><span class="n">run</span><span class="p">)</span>
-</span><span data-line="357">        <span class="k">finally</span><span class="p">:</span>
-</span><span data-line="358">            <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
-</span><span data-line="359">                <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span> <span class="ow">is</span> <span class="n">done</span><span class="p">:</span>
-</span><span data-line="360">                    <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-</span><span data-line="361">                <span class="n">hung</span><span class="o">.</span><span class="n">discard</span><span class="p">(</span><span class="n">done</span><span class="p">)</span>
-</span><span data-line="362">            <span class="n">done</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
-</span><span data-line="363">
-</span><span data-line="364">    <span class="k">def</span><span class="w"> </span><span class="nf">making</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">:</span>
-</span><span data-line="365">        <span class="n">running</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span>
-</span><span data-line="366">        <span class="k">if</span> <span class="n">running</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">clock</span><span class="p">()</span> <span class="o">-</span> <span class="n">state</span><span class="p">[</span><span class="s2">"since"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">deadline_s</span><span class="p">:</span>
-</span><span data-line="367">            <span class="k">return</span> <span class="n">running</span>
-</span><span data-line="368">        <span class="k">if</span> <span class="n">running</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="369">            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">hung</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">MAX_HUNG</span><span class="p">:</span>
-</span><span data-line="370">                <span class="k">return</span> <span class="n">running</span>  <span class="c1"># enough hung tries at once: no thread pile-up</span>
-</span><span data-line="371">            <span class="n">hung</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">running</span><span class="p">)</span>
-</span><span data-line="372">        <span class="n">done</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
-</span><span data-line="373">        <span class="n">state</span><span class="p">[</span><span class="s2">"since"</span><span class="p">]</span> <span class="o">=</span> <span class="n">clock</span><span class="p">()</span>
-</span><span data-line="374">        <span class="n">state</span><span class="p">[</span><span class="s2">"runs"</span><span class="p">]</span> <span class="o">=</span> <span class="n">run</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"runs"</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span>
-</span><span data-line="375">        <span class="n">start</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">refresh</span><span class="p">(</span><span class="n">done</span><span class="p">,</span> <span class="n">run</span><span class="p">))</span>
-</span><span data-line="376">        <span class="k">return</span> <span class="n">done</span>
-</span><span data-line="377">
-</span><span data-line="378">    <span class="k">def</span><span class="w"> </span><span class="nf">failed</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="ne">Exception</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="379">        <span class="n">error</span><span class="p">,</span> <span class="n">state</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"error"</span><span class="p">],</span> <span class="kc">None</span>
-</span><span data-line="380">        <span class="k">return</span> <span class="n">error</span> <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
-</span><span data-line="381">
-</span><span data-line="382">    <span class="k">def</span><span class="w"> </span><span class="nf">page</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="383">        <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
-</span><span data-line="384">            <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">clock</span><span class="p">()</span> <span class="o">-</span> <span class="n">state</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">seconds</span><span class="p">:</span>
-</span><span data-line="385">                <span class="k">return</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span>
-</span><span data-line="386">            <span class="k">if</span> <span class="p">(</span><span class="n">error</span> <span class="o">:=</span> <span class="n">failed</span><span class="p">())</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="387">                <span class="k">raise</span> <span class="n">error</span>
-</span><span data-line="388">            <span class="n">done</span> <span class="o">=</span> <span class="n">making</span><span class="p">()</span>
-</span><span data-line="389">            <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="390">                <span class="k">return</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span>
-</span><span data-line="391">        <span class="n">done</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">wait_s</span><span class="p">)</span>
-</span><span data-line="392">        <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
-</span><span data-line="393">            <span class="k">if</span> <span class="p">(</span><span class="n">error</span> <span class="o">:=</span> <span class="n">failed</span><span class="p">())</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="394">                <span class="k">raise</span> <span class="n">error</span>
-</span><span data-line="395">            <span class="k">return</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span>
-</span><span data-line="396">
-</span><span data-line="397">    <span class="k">return</span> <span class="n">page</span>
-</span><span data-line="398">
+</span><span data-line="311">
+</span><span data-line="312"><span class="k">def</span><span class="w"> </span><span class="nf">_kept</span><span class="p">(</span>
+</span><span data-line="313">    <span class="n">make</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">],</span>
+</span><span data-line="314">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="315">    <span class="n">seconds</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+</span><span data-line="316">    <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">],</span>
+</span><span data-line="317">    <span class="n">wait_s</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+</span><span data-line="318">    <span class="n">start</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Callable</span><span class="p">[[],</span> <span class="kc">None</span><span class="p">]],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">_in_thread</span><span class="p">,</span>
+</span><span data-line="319">    <span class="n">deadline_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">MAKE_DEADLINE_S</span><span class="p">,</span>
+</span><span data-line="320"><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+</span><span data-line="321"><span class="w">    </span><span class="sd">"""``make``'s page, kept ``seconds``, and never a long wait (#582: the openloops</span>
+</span><span data-line="322"><span class="sd">    dashboard took 56 s to make). Past ``seconds`` the kept page is still served while</span>
+</span><span data-line="323"><span class="sd">    ``start`` makes a fresh one, one at a time; one that has run ``deadline_s`` is given</span>
+</span><span data-line="324"><span class="sd">    up for a new try (a hung ``gh`` must not freeze the page). With no page yet a request</span>
+</span><span data-line="325"><span class="sd">    waits up to ``wait_s`` for the first, then gets ``None`` (its route says the page is</span>
+</span><span data-line="326"><span class="sd">    being made). A failure with no page to show is raised to the request that finds it,</span>
+</span><span data-line="327"><span class="sd">    once; with a page, the page stays and the next request past ``seconds`` tries again.</span>
+</span><span data-line="328"><span class="sd">    The page states when it was made, so a kept copy never passes for a new one."""</span>
+</span><span data-line="329">    <span class="n">lock</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">RLock</span><span class="p">()</span>
+</span><span data-line="330">    <span class="n">state</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="331">        <span class="s2">"page"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="332">        <span class="s2">"at"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="333">        <span class="s2">"error"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="334">        <span class="s2">"making"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="335">        <span class="s2">"since"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span>
+</span><span data-line="336">        <span class="s2">"runs"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>  <span class="c1"># runs started so far: each run's number orders its page</span>
+</span><span data-line="337">        <span class="s2">"page_run"</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span>  <span class="c1"># the number of the run that made the kept page</span>
+</span><span data-line="338">    <span class="p">}</span>
+</span><span data-line="339">    <span class="n">hung</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>  <span class="c1"># given-up runs still running</span>
+</span><span data-line="340">
+</span><span data-line="341">    <span class="k">def</span><span class="w"> </span><span class="nf">refresh</span><span class="p">(</span><span class="n">done</span><span class="p">:</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">,</span> <span class="n">run</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="342">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="343">            <span class="n">page</span> <span class="o">=</span> <span class="n">make</span><span class="p">()</span>
+</span><span data-line="344">        <span class="k">except</span> <span class="ne">BaseException</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- a thread's SystemExit would vanish</span>
+</span><span data-line="345">            <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span data-line="346">                <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span> <span class="ow">is</span> <span class="n">done</span><span class="p">:</span>
+</span><span data-line="347">                    <span class="n">state</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+</span><span data-line="348">                        <span class="n">exc</span>
+</span><span data-line="349">                        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="ne">Exception</span><span class="p">)</span>
+</span><span data-line="350">                        <span class="k">else</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> while making the page"</span><span class="p">)</span>
+</span><span data-line="351">                    <span class="p">)</span>
+</span><span data-line="352">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="353">            <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span data-line="354">                <span class="c1"># a run given up for a newer one must not put an older page back, and</span>
+</span><span data-line="355">                <span class="c1"># one that started after the kept page's run is newer (#600)</span>
+</span><span data-line="356">                <span class="k">if</span> <span class="n">run</span> <span class="o">&gt;</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page_run"</span><span class="p">]:</span>
+</span><span data-line="357">                    <span class="n">state</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">page</span><span class="o">=</span><span class="n">page</span><span class="p">,</span> <span class="n">at</span><span class="o">=</span><span class="n">clock</span><span class="p">(),</span> <span class="n">error</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">page_run</span><span class="o">=</span><span class="n">run</span><span class="p">)</span>
+</span><span data-line="358">        <span class="k">finally</span><span class="p">:</span>
+</span><span data-line="359">            <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span data-line="360">                <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span> <span class="ow">is</span> <span class="n">done</span><span class="p">:</span>
+</span><span data-line="361">                    <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+</span><span data-line="362">                <span class="n">hung</span><span class="o">.</span><span class="n">discard</span><span class="p">(</span><span class="n">done</span><span class="p">)</span>
+</span><span data-line="363">            <span class="n">done</span><span class="o">.</span><span class="n">set</span><span class="p">()</span>
+</span><span data-line="364">
+</span><span data-line="365">    <span class="k">def</span><span class="w"> </span><span class="nf">making</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">:</span>
+</span><span data-line="366">        <span class="n">running</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span>
+</span><span data-line="367">        <span class="k">if</span> <span class="n">running</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">clock</span><span class="p">()</span> <span class="o">-</span> <span class="n">state</span><span class="p">[</span><span class="s2">"since"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">deadline_s</span><span class="p">:</span>
+</span><span data-line="368">            <span class="k">return</span> <span class="n">running</span>
+</span><span data-line="369">        <span class="k">if</span> <span class="n">running</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="370">            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">hung</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">MAX_HUNG</span><span class="p">:</span>
+</span><span data-line="371">                <span class="k">return</span> <span class="n">running</span>  <span class="c1"># enough hung tries at once: no thread pile-up</span>
+</span><span data-line="372">            <span class="n">hung</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">running</span><span class="p">)</span>
+</span><span data-line="373">        <span class="n">done</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"making"</span><span class="p">]</span> <span class="o">=</span> <span class="n">threading</span><span class="o">.</span><span class="n">Event</span><span class="p">()</span>
+</span><span data-line="374">        <span class="n">state</span><span class="p">[</span><span class="s2">"since"</span><span class="p">]</span> <span class="o">=</span> <span class="n">clock</span><span class="p">()</span>
+</span><span data-line="375">        <span class="n">state</span><span class="p">[</span><span class="s2">"runs"</span><span class="p">]</span> <span class="o">=</span> <span class="n">run</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"runs"</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span>
+</span><span data-line="376">        <span class="n">start</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">refresh</span><span class="p">(</span><span class="n">done</span><span class="p">,</span> <span class="n">run</span><span class="p">))</span>
+</span><span data-line="377">        <span class="k">return</span> <span class="n">done</span>
+</span><span data-line="378">
+</span><span data-line="379">    <span class="k">def</span><span class="w"> </span><span class="nf">failed</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="ne">Exception</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="380">        <span class="n">error</span><span class="p">,</span> <span class="n">state</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="s2">"error"</span><span class="p">],</span> <span class="kc">None</span>
+</span><span data-line="381">        <span class="k">return</span> <span class="n">error</span> <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+</span><span data-line="382">
+</span><span data-line="383">    <span class="k">def</span><span class="w"> </span><span class="nf">page</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="384">        <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span data-line="385">            <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">clock</span><span class="p">()</span> <span class="o">-</span> <span class="n">state</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">seconds</span><span class="p">:</span>
+</span><span data-line="386">                <span class="k">return</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span>
+</span><span data-line="387">            <span class="k">if</span> <span class="p">(</span><span class="n">error</span> <span class="o">:=</span> <span class="n">failed</span><span class="p">())</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="388">                <span class="k">raise</span> <span class="n">error</span>
+</span><span data-line="389">            <span class="n">done</span> <span class="o">=</span> <span class="n">making</span><span class="p">()</span>
+</span><span data-line="390">            <span class="k">if</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="391">                <span class="k">return</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span>
+</span><span data-line="392">        <span class="n">done</span><span class="o">.</span><span class="n">wait</span><span class="p">(</span><span class="n">wait_s</span><span class="p">)</span>
+</span><span data-line="393">        <span class="k">with</span> <span class="n">lock</span><span class="p">:</span>
+</span><span data-line="394">            <span class="k">if</span> <span class="p">(</span><span class="n">error</span> <span class="o">:=</span> <span class="n">failed</span><span class="p">())</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="395">                <span class="k">raise</span> <span class="n">error</span>
+</span><span data-line="396">            <span class="k">return</span> <span class="n">state</span><span class="p">[</span><span class="s2">"page"</span><span class="p">]</span>
+</span><span data-line="397">
+</span><span data-line="398">    <span class="k">return</span> <span class="n">page</span>
 </span><span data-line="399">
+</span><span data-line="400">
 <div class="viewcode-block" id="mk_app">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.mk_app">[docs]</a>
-</span><span data-line="400"><span class="k">def</span><span class="w"> </span><span class="nf">mk_app</span><span class="p">(</span>
-</span><span data-line="401">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="402">    <span class="n">relations</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="403">    <span class="n">loops</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="404">    <span class="n">annals</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="405">    <span class="n">loops_cache_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">LOOPS_CACHE_S</span><span class="p">,</span>
-</span><span data-line="406">    <span class="n">loops_wait_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">LOOPS_FIRST_WAIT_S</span><span class="p">,</span>
-</span><span data-line="407">    <span class="n">start</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Callable</span><span class="p">[[],</span> <span class="kc">None</span><span class="p">]],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">_in_thread</span><span class="p">,</span>
-</span><span data-line="408">    <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">,</span>
-</span><span data-line="409">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">APP_NAME</span><span class="p">,</span>
-</span><span data-line="410">    <span class="n">allowed_hosts</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span data-line="411"><span class="p">):</span>
-</span><span data-line="412"><span class="w">    </span><span class="sd">"""The local app (#582). ``relations`` and ``loops`` are ``() -&gt; html`` (defaults:</span>
-</span><span data-line="413"><span class="sd">    :func:`dflt_relations`, :func:`dflt_loops`); ``annals`` is annals' app, whose routes</span>
-</span><span data-line="414"><span class="sd">    carry ``/annals`` (default :func:`dflt_annals`; ``False``: none). A renderer that</span>
-</span><span data-line="415"><span class="sd">    raises answers its route with a 500 page naming the error, never a crash of the app.</span>
-</span><span data-line="416">
-</span><span data-line="417"><span class="sd">    Every request, annals' included, must name a loopback host or one of</span>
-</span><span data-line="418"><span class="sd">    ``allowed_hosts`` (:func:`host_allowed`: a page elsewhere that points its own name</span>
-</span><span data-line="419"><span class="sd">    here gets 400), and this app's own answers carry :data:`PRIVATE_HEADERS` (annals'</span>
-</span><span data-line="420"><span class="sd">    keep annals' headers, decided on the request's own path, never one the Host built)."""</span>
-</span><span data-line="421">    <span class="kn">from</span><span class="w"> </span><span class="nn">fastapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">FastAPI</span>
-</span><span data-line="422">    <span class="kn">from</span><span class="w"> </span><span class="nn">fastapi.responses</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
-</span><span data-line="423">        <span class="n">HTMLResponse</span><span class="p">,</span>
-</span><span data-line="424">        <span class="n">JSONResponse</span><span class="p">,</span>
-</span><span data-line="425">        <span class="n">PlainTextResponse</span><span class="p">,</span>
-</span><span data-line="426">        <span class="n">RedirectResponse</span><span class="p">,</span>
-</span><span data-line="427">        <span class="n">Response</span><span class="p">,</span>
-</span><span data-line="428">    <span class="p">)</span>
-</span><span data-line="429">
-</span><span data-line="430">    <span class="n">app</span> <span class="o">=</span> <span class="n">FastAPI</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">docs_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">redoc_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">openapi_url</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
-</span><span data-line="431">    <span class="n">allowed</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">allowed_hosts</span><span class="p">)</span>
-</span><span data-line="432">    <span class="n">mounted</span> <span class="o">=</span> <span class="n">dflt_annals</span><span class="p">()</span> <span class="k">if</span> <span class="n">annals</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">annals</span> <span class="ow">or</span> <span class="kc">None</span>
-</span><span data-line="433">    <span class="n">annals_why</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">annals</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span> <span class="k">else</span> <span class="n">ANNALS_OFF</span>
-</span><span data-line="434">
-</span><span data-line="435">    <span class="nd">@app</span><span class="o">.</span><span class="n">middleware</span><span class="p">(</span><span class="s2">"http"</span><span class="p">)</span>
-</span><span data-line="436">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">private</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">call_next</span><span class="p">):</span>
-</span><span data-line="437">        <span class="n">refused</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">host_allowed</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"host"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="n">allowed</span><span class="p">)</span>
-</span><span data-line="438">        <span class="k">if</span> <span class="n">refused</span><span class="p">:</span>
-</span><span data-line="439">            <span class="n">answer</span> <span class="o">=</span> <span class="n">PlainTextResponse</span><span class="p">(</span><span class="s2">"not a host this app answers to"</span><span class="p">,</span> <span class="mi">400</span><span class="p">)</span>
-</span><span data-line="440">        <span class="k">else</span><span class="p">:</span>
-</span><span data-line="441">            <span class="n">answer</span> <span class="o">=</span> <span class="k">await</span> <span class="n">call_next</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
-</span><span data-line="442">        <span class="n">path</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">scope</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
-</span><span data-line="443">        <span class="k">if</span> <span class="n">refused</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">(</span><span class="n">mounted</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_under_annals</span><span class="p">(</span><span class="n">path</span><span class="p">)):</span>
-</span><span data-line="444">            <span class="c1"># annals' answers keep annals' own headers: it frames its documents, and its</span>
-</span><span data-line="445">            <span class="c1"># raw files carry a sandbox that must not be replaced (#582 review 2)</span>
-</span><span data-line="446">            <span class="n">answer</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">PRIVATE_HEADERS</span><span class="p">)</span>
-</span><span data-line="447">        <span class="k">return</span> <span class="n">answer</span>
-</span><span data-line="448">
-</span><span data-line="449">    <span class="n">make_relations</span> <span class="o">=</span> <span class="n">relations</span> <span class="ow">or</span> <span class="n">dflt_relations</span>
-</span><span data-line="450">    <span class="n">make_loops</span> <span class="o">=</span> <span class="n">_kept</span><span class="p">(</span>
-</span><span data-line="451">        <span class="n">loops</span> <span class="ow">or</span> <span class="n">dflt_loops</span><span class="p">,</span>
-</span><span data-line="452">        <span class="n">seconds</span><span class="o">=</span><span class="n">loops_cache_s</span><span class="p">,</span>
-</span><span data-line="453">        <span class="n">clock</span><span class="o">=</span><span class="n">clock</span><span class="p">,</span>
-</span><span data-line="454">        <span class="n">wait_s</span><span class="o">=</span><span class="n">loops_wait_s</span><span class="p">,</span>
-</span><span data-line="455">        <span class="n">start</span><span class="o">=</span><span class="n">start</span><span class="p">,</span>
-</span><span data-line="456">    <span class="p">)</span>
-</span><span data-line="457">
-</span><span data-line="458">    <span class="k">def</span><span class="w"> </span><span class="nf">page_of</span><span class="p">(</span><span class="n">make</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">],</span> <span class="n">tool</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">extra</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">HTMLResponse</span><span class="p">:</span>
-</span><span data-line="459">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="460">            <span class="n">page</span> <span class="o">=</span> <span class="n">make</span><span class="p">()</span>
-</span><span data-line="461">        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="462">            <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span><span class="n">missing_page</span><span class="p">(</span><span class="n">tool</span><span class="p">,</span> <span class="n">extra</span><span class="o">=</span><span class="n">extra</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)),</span> <span class="mi">503</span><span class="p">)</span>
-</span><span data-line="463">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- one page failing is that page's answer</span>
-</span><span data-line="464">            <span class="n">said</span> <span class="o">=</span> <span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-</span><span data-line="465">            <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span>
-</span><span data-line="466">                <span class="n">with_head_links</span><span class="p">(</span>
-</span><span data-line="467">                    <span class="sa">f</span><span class="s2">"&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;title&gt;</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">tool</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/title&gt;"</span>
-</span><span data-line="468">                    <span class="sa">f</span><span class="s2">"&lt;/head&gt;&lt;body&gt;&lt;h1&gt;</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">tool</span><span class="p">)</span><span class="si">}</span><span class="s2"> could not be made&lt;/h1&gt;"</span>
-</span><span data-line="469">                    <span class="sa">f</span><span class="s2">"&lt;p&gt;&lt;code&gt;</span><span class="si">{</span><span class="n">said</span><span class="si">}</span><span class="s2">&lt;/code&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;"</span>
-</span><span data-line="470">                <span class="p">),</span>
-</span><span data-line="471">                <span class="mi">500</span><span class="p">,</span>
-</span><span data-line="472">            <span class="p">)</span>
-</span><span data-line="473">        <span class="k">if</span> <span class="n">page</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="474">            <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span><span class="n">with_head_links</span><span class="p">(</span><span class="n">making_page</span><span class="p">(</span><span class="n">tool</span><span class="p">)),</span> <span class="mi">202</span><span class="p">)</span>
-</span><span data-line="475">        <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span><span class="n">with_head_links</span><span class="p">(</span><span class="n">page</span><span class="p">))</span>
-</span><span data-line="476">
-</span><span data-line="477">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">],</span> <span class="n">response_class</span><span class="o">=</span><span class="n">HTMLResponse</span><span class="p">)</span>
-</span><span data-line="478">    <span class="k">def</span><span class="w"> </span><span class="nf">relations_route</span><span class="p">():</span>
-</span><span data-line="479">        <span class="k">return</span> <span class="n">page_of</span><span class="p">(</span><span class="n">make_relations</span><span class="p">,</span> <span class="s2">"relations"</span><span class="p">,</span> <span class="s2">"crowsnest"</span><span class="p">)</span>
-</span><span data-line="480">
-</span><span data-line="481">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/loops"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">],</span> <span class="n">include_in_schema</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span data-line="482">    <span class="k">def</span><span class="w"> </span><span class="nf">loops_bare</span><span class="p">():</span>
-</span><span data-line="483">        <span class="k">return</span> <span class="n">RedirectResponse</span><span class="p">(</span><span class="s2">"/loops/"</span><span class="p">)</span>
-</span><span data-line="484">
-</span><span data-line="485">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/loops/"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">],</span> <span class="n">response_class</span><span class="o">=</span><span class="n">HTMLResponse</span><span class="p">)</span>
-</span><span data-line="486">    <span class="k">def</span><span class="w"> </span><span class="nf">loops_route</span><span class="p">():</span>
-</span><span data-line="487">        <span class="k">return</span> <span class="n">page_of</span><span class="p">(</span><span class="n">make_loops</span><span class="p">,</span> <span class="s2">"open loops"</span><span class="p">,</span> <span class="s2">"openloops"</span><span class="p">)</span>
-</span><span data-line="488">
-</span><span data-line="489">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/manifest.webmanifest"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">])</span>
-</span><span data-line="490">    <span class="k">def</span><span class="w"> </span><span class="nf">manifest_route</span><span class="p">():</span>
-</span><span data-line="491">        <span class="k">return</span> <span class="n">JSONResponse</span><span class="p">(</span><span class="n">manifest</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">),</span> <span class="n">media_type</span><span class="o">=</span><span class="s2">"application/manifest+json"</span><span class="p">)</span>
-</span><span data-line="492">
-</span><span data-line="493">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/icon.svg"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">])</span>
-</span><span data-line="494">    <span class="k">def</span><span class="w"> </span><span class="nf">svg_route</span><span class="p">():</span>
-</span><span data-line="495">        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">svg_icon</span><span class="p">(),</span> <span class="n">media_type</span><span class="o">=</span><span class="s2">"image/svg+xml"</span><span class="p">)</span>
-</span><span data-line="496">
-</span><span data-line="497">    <span class="k">for</span> <span class="n">size</span> <span class="ow">in</span> <span class="n">ICON_SIZES</span><span class="p">:</span>
-</span><span data-line="498">
-</span><span data-line="499">        <span class="k">def</span><span class="w"> </span><span class="nf">png_route</span><span class="p">(</span><span class="n">size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">size</span><span class="p">):</span>
-</span><span data-line="500">            <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">png_icon</span><span class="p">(</span><span class="n">size</span><span class="p">),</span> <span class="n">media_type</span><span class="o">=</span><span class="s2">"image/png"</span><span class="p">)</span>
-</span><span data-line="501">
-</span><span data-line="502">        <span class="n">app</span><span class="o">.</span><span class="n">add_api_route</span><span class="p">(</span><span class="sa">f</span><span class="s2">"/icon-</span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2">.png"</span><span class="p">,</span> <span class="n">png_route</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">])</span>
-</span><span data-line="503">
-</span><span data-line="504">    <span class="k">if</span> <span class="n">mounted</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="505">
-</span><span data-line="506">        <span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/annals/"</span><span class="p">,</span> <span class="n">response_class</span><span class="o">=</span><span class="n">HTMLResponse</span><span class="p">)</span>
-</span><span data-line="507">        <span class="k">def</span><span class="w"> </span><span class="nf">annals_missing</span><span class="p">():</span>
-</span><span data-line="508">            <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span>
-</span><span data-line="509">                <span class="n">missing_page</span><span class="p">(</span><span class="s2">"annals"</span><span class="p">,</span> <span class="n">extra</span><span class="o">=</span><span class="s2">"annals"</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="n">annals_why</span><span class="p">),</span> <span class="mi">503</span>
-</span><span data-line="510">            <span class="p">)</span>
-</span><span data-line="511">
-</span><span data-line="512">        <span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/annals"</span><span class="p">,</span> <span class="n">include_in_schema</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
-</span><span data-line="513">        <span class="k">def</span><span class="w"> </span><span class="nf">annals_bare</span><span class="p">():</span>
-</span><span data-line="514">            <span class="k">return</span> <span class="n">RedirectResponse</span><span class="p">(</span><span class="s2">"/annals/"</span><span class="p">)</span>
-</span><span data-line="515">
-</span><span data-line="516">    <span class="k">else</span><span class="p">:</span>
-</span><span data-line="517">        <span class="c1"># annals' app routes under its own base path (``/annals/...``), so it is mounted</span>
-</span><span data-line="518">        <span class="c1"># at the root, last: this app's routes above answer first, and every other path</span>
-</span><span data-line="519">        <span class="c1"># is annals'.</span>
-</span><span data-line="520">        <span class="n">app</span><span class="o">.</span><span class="n">mount</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">mounted</span><span class="p">)</span>
-</span><span data-line="521">    <span class="k">return</span> <span class="n">app</span></div>
+</span><span data-line="401"><span class="k">def</span><span class="w"> </span><span class="nf">mk_app</span><span class="p">(</span>
+</span><span data-line="402">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="403">    <span class="n">relations</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="404">    <span class="n">loops</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="405">    <span class="n">annals</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="406">    <span class="n">loops_cache_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">LOOPS_CACHE_S</span><span class="p">,</span>
+</span><span data-line="407">    <span class="n">loops_wait_s</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">LOOPS_FIRST_WAIT_S</span><span class="p">,</span>
+</span><span data-line="408">    <span class="n">start</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Callable</span><span class="p">[[],</span> <span class="kc">None</span><span class="p">]],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="n">_in_thread</span><span class="p">,</span>
+</span><span data-line="409">    <span class="n">clock</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">,</span>
+</span><span data-line="410">    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">APP_NAME</span><span class="p">,</span>
+</span><span data-line="411">    <span class="n">allowed_hosts</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="412"><span class="p">):</span>
+</span><span data-line="413"><span class="w">    </span><span class="sd">"""The local app (#582). ``relations`` and ``loops`` are ``() -&gt; html`` (defaults:</span>
+</span><span data-line="414"><span class="sd">    :func:`dflt_relations`, :func:`dflt_loops`); ``annals`` is annals' app, whose routes</span>
+</span><span data-line="415"><span class="sd">    carry ``/annals`` (default :func:`dflt_annals`; ``False``: none). A renderer that</span>
+</span><span data-line="416"><span class="sd">    raises answers its route with a 500 page naming the error, never a crash of the app.</span>
+</span><span data-line="417">
+</span><span data-line="418"><span class="sd">    Every request, annals' included, must name a loopback host or one of</span>
+</span><span data-line="419"><span class="sd">    ``allowed_hosts`` (:func:`host_allowed`: a page elsewhere that points its own name</span>
+</span><span data-line="420"><span class="sd">    here gets 400), and this app's own answers carry :data:`PRIVATE_HEADERS` (annals'</span>
+</span><span data-line="421"><span class="sd">    keep annals' headers, decided on the request's own path, never one the Host built)."""</span>
+</span><span data-line="422">    <span class="kn">from</span><span class="w"> </span><span class="nn">fastapi</span><span class="w"> </span><span class="kn">import</span> <span class="n">FastAPI</span>
+</span><span data-line="423">    <span class="kn">from</span><span class="w"> </span><span class="nn">fastapi.responses</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+</span><span data-line="424">        <span class="n">HTMLResponse</span><span class="p">,</span>
+</span><span data-line="425">        <span class="n">JSONResponse</span><span class="p">,</span>
+</span><span data-line="426">        <span class="n">PlainTextResponse</span><span class="p">,</span>
+</span><span data-line="427">        <span class="n">RedirectResponse</span><span class="p">,</span>
+</span><span data-line="428">        <span class="n">Response</span><span class="p">,</span>
+</span><span data-line="429">    <span class="p">)</span>
+</span><span data-line="430">
+</span><span data-line="431">    <span class="n">app</span> <span class="o">=</span> <span class="n">FastAPI</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="n">name</span><span class="p">,</span> <span class="n">docs_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">redoc_url</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">openapi_url</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+</span><span data-line="432">    <span class="n">allowed</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">allowed_hosts</span><span class="p">)</span>
+</span><span data-line="433">    <span class="n">mounted</span> <span class="o">=</span> <span class="n">dflt_annals</span><span class="p">()</span> <span class="k">if</span> <span class="n">annals</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">annals</span> <span class="ow">or</span> <span class="kc">None</span>
+</span><span data-line="434">    <span class="n">annals_why</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">annals</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span> <span class="k">else</span> <span class="n">ANNALS_OFF</span>
+</span><span data-line="435">
+</span><span data-line="436">    <span class="nd">@app</span><span class="o">.</span><span class="n">middleware</span><span class="p">(</span><span class="s2">"http"</span><span class="p">)</span>
+</span><span data-line="437">    <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">private</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">call_next</span><span class="p">):</span>
+</span><span data-line="438">        <span class="n">refused</span> <span class="o">=</span> <span class="ow">not</span> <span class="n">host_allowed</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"host"</span><span class="p">,</span> <span class="s2">""</span><span class="p">),</span> <span class="n">allowed</span><span class="p">)</span>
+</span><span data-line="439">        <span class="k">if</span> <span class="n">refused</span><span class="p">:</span>
+</span><span data-line="440">            <span class="n">answer</span> <span class="o">=</span> <span class="n">PlainTextResponse</span><span class="p">(</span><span class="s2">"not a host this app answers to"</span><span class="p">,</span> <span class="mi">400</span><span class="p">)</span>
+</span><span data-line="441">        <span class="k">else</span><span class="p">:</span>
+</span><span data-line="442">            <span class="n">answer</span> <span class="o">=</span> <span class="k">await</span> <span class="n">call_next</span><span class="p">(</span><span class="n">request</span><span class="p">)</span>
+</span><span data-line="443">        <span class="n">path</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">scope</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"path"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+</span><span data-line="444">        <span class="k">if</span> <span class="n">refused</span> <span class="ow">or</span> <span class="ow">not</span> <span class="p">(</span><span class="n">mounted</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">_under_annals</span><span class="p">(</span><span class="n">path</span><span class="p">)):</span>
+</span><span data-line="445">            <span class="c1"># annals' answers keep annals' own headers: it frames its documents, and its</span>
+</span><span data-line="446">            <span class="c1"># raw files carry a sandbox that must not be replaced (#582 review 2)</span>
+</span><span data-line="447">            <span class="n">answer</span><span class="o">.</span><span class="n">headers</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">PRIVATE_HEADERS</span><span class="p">)</span>
+</span><span data-line="448">        <span class="k">return</span> <span class="n">answer</span>
+</span><span data-line="449">
+</span><span data-line="450">    <span class="n">make_relations</span> <span class="o">=</span> <span class="n">relations</span> <span class="ow">or</span> <span class="n">dflt_relations</span>
+</span><span data-line="451">    <span class="n">make_loops</span> <span class="o">=</span> <span class="n">_kept</span><span class="p">(</span>
+</span><span data-line="452">        <span class="n">loops</span> <span class="ow">or</span> <span class="n">dflt_loops</span><span class="p">,</span>
+</span><span data-line="453">        <span class="n">seconds</span><span class="o">=</span><span class="n">loops_cache_s</span><span class="p">,</span>
+</span><span data-line="454">        <span class="n">clock</span><span class="o">=</span><span class="n">clock</span><span class="p">,</span>
+</span><span data-line="455">        <span class="n">wait_s</span><span class="o">=</span><span class="n">loops_wait_s</span><span class="p">,</span>
+</span><span data-line="456">        <span class="n">start</span><span class="o">=</span><span class="n">start</span><span class="p">,</span>
+</span><span data-line="457">    <span class="p">)</span>
+</span><span data-line="458">
+</span><span data-line="459">    <span class="k">def</span><span class="w"> </span><span class="nf">page_of</span><span class="p">(</span><span class="n">make</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="nb">str</span><span class="p">],</span> <span class="n">tool</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">extra</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">HTMLResponse</span><span class="p">:</span>
+</span><span data-line="460">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="461">            <span class="n">page</span> <span class="o">=</span> <span class="n">make</span><span class="p">()</span>
+</span><span data-line="462">        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="463">            <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span><span class="n">missing_page</span><span class="p">(</span><span class="n">tool</span><span class="p">,</span> <span class="n">extra</span><span class="o">=</span><span class="n">extra</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)),</span> <span class="mi">503</span><span class="p">)</span>
+</span><span data-line="464">        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># noqa: BLE001 -- one page failing is that page's answer</span>
+</span><span data-line="465">            <span class="n">said</span> <span class="o">=</span> <span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</span><span data-line="466">            <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span>
+</span><span data-line="467">                <span class="n">with_head_links</span><span class="p">(</span>
+</span><span data-line="468">                    <span class="sa">f</span><span class="s2">"&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;&lt;title&gt;</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">tool</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/title&gt;"</span>
+</span><span data-line="469">                    <span class="sa">f</span><span class="s2">"&lt;/head&gt;&lt;body&gt;&lt;h1&gt;</span><span class="si">{</span><span class="n">html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">tool</span><span class="p">)</span><span class="si">}</span><span class="s2"> could not be made&lt;/h1&gt;"</span>
+</span><span data-line="470">                    <span class="sa">f</span><span class="s2">"&lt;p&gt;&lt;code&gt;</span><span class="si">{</span><span class="n">said</span><span class="si">}</span><span class="s2">&lt;/code&gt;&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;"</span>
+</span><span data-line="471">                <span class="p">),</span>
+</span><span data-line="472">                <span class="mi">500</span><span class="p">,</span>
+</span><span data-line="473">            <span class="p">)</span>
+</span><span data-line="474">        <span class="k">if</span> <span class="n">page</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="475">            <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span><span class="n">with_head_links</span><span class="p">(</span><span class="n">making_page</span><span class="p">(</span><span class="n">tool</span><span class="p">)),</span> <span class="mi">202</span><span class="p">)</span>
+</span><span data-line="476">        <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span><span class="n">with_head_links</span><span class="p">(</span><span class="n">page</span><span class="p">))</span>
+</span><span data-line="477">
+</span><span data-line="478">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">],</span> <span class="n">response_class</span><span class="o">=</span><span class="n">HTMLResponse</span><span class="p">)</span>
+</span><span data-line="479">    <span class="k">def</span><span class="w"> </span><span class="nf">relations_route</span><span class="p">():</span>
+</span><span data-line="480">        <span class="k">return</span> <span class="n">page_of</span><span class="p">(</span><span class="n">make_relations</span><span class="p">,</span> <span class="s2">"relations"</span><span class="p">,</span> <span class="s2">"crowsnest"</span><span class="p">)</span>
+</span><span data-line="481">
+</span><span data-line="482">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/loops"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">],</span> <span class="n">include_in_schema</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="483">    <span class="k">def</span><span class="w"> </span><span class="nf">loops_bare</span><span class="p">():</span>
+</span><span data-line="484">        <span class="k">return</span> <span class="n">RedirectResponse</span><span class="p">(</span><span class="s2">"/loops/"</span><span class="p">)</span>
+</span><span data-line="485">
+</span><span data-line="486">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/loops/"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">],</span> <span class="n">response_class</span><span class="o">=</span><span class="n">HTMLResponse</span><span class="p">)</span>
+</span><span data-line="487">    <span class="k">def</span><span class="w"> </span><span class="nf">loops_route</span><span class="p">():</span>
+</span><span data-line="488">        <span class="k">return</span> <span class="n">page_of</span><span class="p">(</span><span class="n">make_loops</span><span class="p">,</span> <span class="s2">"open loops"</span><span class="p">,</span> <span class="s2">"openloops"</span><span class="p">)</span>
+</span><span data-line="489">
+</span><span data-line="490">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/manifest.webmanifest"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">])</span>
+</span><span data-line="491">    <span class="k">def</span><span class="w"> </span><span class="nf">manifest_route</span><span class="p">():</span>
+</span><span data-line="492">        <span class="k">return</span> <span class="n">JSONResponse</span><span class="p">(</span><span class="n">manifest</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">),</span> <span class="n">media_type</span><span class="o">=</span><span class="s2">"application/manifest+json"</span><span class="p">)</span>
+</span><span data-line="493">
+</span><span data-line="494">    <span class="nd">@app</span><span class="o">.</span><span class="n">api_route</span><span class="p">(</span><span class="s2">"/icon.svg"</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">])</span>
+</span><span data-line="495">    <span class="k">def</span><span class="w"> </span><span class="nf">svg_route</span><span class="p">():</span>
+</span><span data-line="496">        <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">svg_icon</span><span class="p">(),</span> <span class="n">media_type</span><span class="o">=</span><span class="s2">"image/svg+xml"</span><span class="p">)</span>
+</span><span data-line="497">
+</span><span data-line="498">    <span class="k">for</span> <span class="n">size</span> <span class="ow">in</span> <span class="n">ICON_SIZES</span><span class="p">:</span>
+</span><span data-line="499">
+</span><span data-line="500">        <span class="k">def</span><span class="w"> </span><span class="nf">png_route</span><span class="p">(</span><span class="n">size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">size</span><span class="p">):</span>
+</span><span data-line="501">            <span class="k">return</span> <span class="n">Response</span><span class="p">(</span><span class="n">png_icon</span><span class="p">(</span><span class="n">size</span><span class="p">),</span> <span class="n">media_type</span><span class="o">=</span><span class="s2">"image/png"</span><span class="p">)</span>
+</span><span data-line="502">
+</span><span data-line="503">        <span class="n">app</span><span class="o">.</span><span class="n">add_api_route</span><span class="p">(</span><span class="sa">f</span><span class="s2">"/icon-</span><span class="si">{</span><span class="n">size</span><span class="si">}</span><span class="s2">.png"</span><span class="p">,</span> <span class="n">png_route</span><span class="p">,</span> <span class="n">methods</span><span class="o">=</span><span class="p">[</span><span class="s2">"GET"</span><span class="p">,</span> <span class="s2">"HEAD"</span><span class="p">])</span>
+</span><span data-line="504">
+</span><span data-line="505">    <span class="k">if</span> <span class="n">mounted</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="506">
+</span><span data-line="507">        <span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/annals/"</span><span class="p">,</span> <span class="n">response_class</span><span class="o">=</span><span class="n">HTMLResponse</span><span class="p">)</span>
+</span><span data-line="508">        <span class="k">def</span><span class="w"> </span><span class="nf">annals_missing</span><span class="p">():</span>
+</span><span data-line="509">            <span class="k">return</span> <span class="n">HTMLResponse</span><span class="p">(</span>
+</span><span data-line="510">                <span class="n">missing_page</span><span class="p">(</span><span class="s2">"annals"</span><span class="p">,</span> <span class="n">extra</span><span class="o">=</span><span class="s2">"annals"</span><span class="p">,</span> <span class="n">why</span><span class="o">=</span><span class="n">annals_why</span><span class="p">),</span> <span class="mi">503</span>
+</span><span data-line="511">            <span class="p">)</span>
+</span><span data-line="512">
+</span><span data-line="513">        <span class="nd">@app</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"/annals"</span><span class="p">,</span> <span class="n">include_in_schema</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</span><span data-line="514">        <span class="k">def</span><span class="w"> </span><span class="nf">annals_bare</span><span class="p">():</span>
+</span><span data-line="515">            <span class="k">return</span> <span class="n">RedirectResponse</span><span class="p">(</span><span class="s2">"/annals/"</span><span class="p">)</span>
+</span><span data-line="516">
+</span><span data-line="517">    <span class="k">else</span><span class="p">:</span>
+</span><span data-line="518">        <span class="c1"># annals' app routes under its own base path (``/annals/...``), so it is mounted</span>
+</span><span data-line="519">        <span class="c1"># at the root, last: this app's routes above answer first, and every other path</span>
+</span><span data-line="520">        <span class="c1"># is annals'.</span>
+</span><span data-line="521">        <span class="n">app</span><span class="o">.</span><span class="n">mount</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">mounted</span><span class="p">)</span>
+</span><span data-line="522">    <span class="k">return</span> <span class="n">app</span></div>
 
-</span><span data-line="522">
 </span><span data-line="523">
+</span><span data-line="524">
 <div class="viewcode-block" id="address">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.address">[docs]</a>
-</span><span data-line="524"><span class="k">def</span><span class="w"> </span><span class="nf">address</span><span class="p">(</span><span class="n">host</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">port</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="525"><span class="w">    </span><span class="sd">"""Where the app answers.</span>
-</span><span data-line="526">
-</span><span data-line="527"><span class="sd">    &gt;&gt;&gt; address("127.0.0.1", 8765), address("::1", 80)</span>
-</span><span data-line="528"><span class="sd">    ('http://127.0.0.1:8765/', 'http://[::1]:80/')</span>
-</span><span data-line="529"><span class="sd">    """</span>
-</span><span data-line="530">    <span class="n">shown</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">host</span><span class="si">}</span><span class="s2">]"</span> <span class="k">if</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">host</span> <span class="k">else</span> <span class="n">host</span>
-</span><span data-line="531">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"http://</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">port</span><span class="si">}</span><span class="s2">/"</span></div>
+</span><span data-line="525"><span class="k">def</span><span class="w"> </span><span class="nf">address</span><span class="p">(</span><span class="n">host</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">port</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="526"><span class="w">    </span><span class="sd">"""Where the app answers.</span>
+</span><span data-line="527">
+</span><span data-line="528"><span class="sd">    &gt;&gt;&gt; address("127.0.0.1", 8765), address("::1", 80)</span>
+</span><span data-line="529"><span class="sd">    ('http://127.0.0.1:8765/', 'http://[::1]:80/')</span>
+</span><span data-line="530"><span class="sd">    """</span>
+</span><span data-line="531">    <span class="n">shown</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">host</span><span class="si">}</span><span class="s2">]"</span> <span class="k">if</span> <span class="s2">":"</span> <span class="ow">in</span> <span class="n">host</span> <span class="k">else</span> <span class="n">host</span>
+</span><span data-line="532">    <span class="k">return</span> <span class="sa">f</span><span class="s2">"http://</span><span class="si">{</span><span class="n">shown</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">port</span><span class="si">}</span><span class="s2">/"</span></div>
 
-</span><span data-line="532">
 </span><span data-line="533">
+</span><span data-line="534">
 <div class="viewcode-block" id="serve">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.local_app.html#crowsnest.local_app.serve">[docs]</a>
-</span><span data-line="534"><span class="k">def</span><span class="w"> </span><span class="nf">serve</span><span class="p">(</span>
-</span><span data-line="535">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="536">    <span class="n">host</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_HOST</span><span class="p">,</span>
-</span><span data-line="537">    <span class="n">port</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_PORT</span><span class="p">,</span>
-</span><span data-line="538">    <span class="n">beyond_loopback</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="539">    <span class="n">allowed_hosts</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
-</span><span data-line="540">    <span class="n">app</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-</span><span data-line="541">    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-</span><span data-line="542">    <span class="n">announce</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="nb">print</span><span class="p">,</span>
-</span><span data-line="543"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="544"><span class="w">    </span><span class="sd">"""Run the app until interrupted; ``announce`` says where first. ``run`` is</span>
-</span><span data-line="545"><span class="sd">    ``uvicorn.run`` unless given (a test passes its own).</span>
-</span><span data-line="546">
-</span><span data-line="547"><span class="sd">    Beyond loopback (``beyond_loopback``) the app answers only the names in</span>
-</span><span data-line="548"><span class="sd">    ``allowed_hosts`` besides loopback ones, and annals is left out: annals refuses to be</span>
-</span><span data-line="549"><span class="sd">    served open beyond loopback without its own login, and this app has none."""</span>
-</span><span data-line="550">    <span class="n">host</span> <span class="o">=</span> <span class="n">check_host</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">beyond_loopback</span><span class="o">=</span><span class="n">beyond_loopback</span><span class="p">)</span>
-</span><span data-line="551">    <span class="k">if</span> <span class="n">allowed_hosts</span> <span class="ow">and</span> <span class="n">_is_loopback</span><span class="p">(</span><span class="n">host</span><span class="p">):</span>
-</span><span data-line="552">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="553">            <span class="s2">"--allow-host is for --beyond-loopback with another --host; a proxy in front "</span>
-</span><span data-line="554">            <span class="s2">"of a loopback bind should send Host: 127.0.0.1 (annals would otherwise be "</span>
-</span><span data-line="555">            <span class="s2">"open to it without a login)"</span>
-</span><span data-line="556">        <span class="p">)</span>
-</span><span data-line="557">    <span class="k">if</span> <span class="n">run</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="558">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="559">            <span class="kn">import</span><span class="w"> </span><span class="nn">uvicorn</span>
-</span><span data-line="560">        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="561">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-</span><span data-line="562">                <span class="s2">"crowsnest serve needs the local extra: pip install 'crowsnest[local]'"</span>
-</span><span data-line="563">            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
-</span><span data-line="564">        <span class="n">run</span> <span class="o">=</span> <span class="n">uvicorn</span><span class="o">.</span><span class="n">run</span>
-</span><span data-line="565">    <span class="k">if</span> <span class="n">app</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span data-line="566">        <span class="n">here</span> <span class="o">=</span> <span class="n">_is_loopback</span><span class="p">(</span><span class="n">host</span><span class="p">)</span>
-</span><span data-line="567">        <span class="n">app</span> <span class="o">=</span> <span class="n">mk_app</span><span class="p">(</span>
-</span><span data-line="568">            <span class="n">annals</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">here</span> <span class="k">else</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="569">            <span class="n">allowed_hosts</span><span class="o">=</span><span class="p">()</span> <span class="k">if</span> <span class="n">here</span> <span class="k">else</span> <span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="o">*</span><span class="n">allowed_hosts</span><span class="p">),</span>
-</span><span data-line="570">        <span class="p">)</span>
-</span><span data-line="571">    <span class="n">announce</span><span class="p">(</span><span class="sa">f</span><span class="s2">"crowsnest: serving </span><span class="si">{</span><span class="n">address</span><span class="p">(</span><span class="n">host</span><span class="p">,</span><span class="w"> </span><span class="n">port</span><span class="p">)</span><span class="si">}</span><span class="s2"> (Ctrl-C stops it)"</span><span class="p">)</span>
-</span><span data-line="572">    <span class="n">run</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">host</span><span class="o">=</span><span class="n">host</span><span class="p">,</span> <span class="n">port</span><span class="o">=</span><span class="n">port</span><span class="p">,</span> <span class="n">log_level</span><span class="o">=</span><span class="s2">"warning"</span><span class="p">)</span></div>
+</span><span data-line="535"><span class="k">def</span><span class="w"> </span><span class="nf">serve</span><span class="p">(</span>
+</span><span data-line="536">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="537">    <span class="n">host</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">DFLT_HOST</span><span class="p">,</span>
+</span><span data-line="538">    <span class="n">port</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="n">DFLT_PORT</span><span class="p">,</span>
+</span><span data-line="539">    <span class="n">beyond_loopback</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="540">    <span class="n">allowed_hosts</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+</span><span data-line="541">    <span class="n">app</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span data-line="542">    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span data-line="543">    <span class="n">announce</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="nb">print</span><span class="p">,</span>
+</span><span data-line="544"><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="545"><span class="w">    </span><span class="sd">"""Run the app until interrupted; ``announce`` says where first. ``run`` is</span>
+</span><span data-line="546"><span class="sd">    ``uvicorn.run`` unless given (a test passes its own).</span>
+</span><span data-line="547">
+</span><span data-line="548"><span class="sd">    Beyond loopback (``beyond_loopback``) the app answers only the names in</span>
+</span><span data-line="549"><span class="sd">    ``allowed_hosts`` besides loopback ones, and annals is left out: annals refuses to be</span>
+</span><span data-line="550"><span class="sd">    served open beyond loopback without its own login, and this app has none."""</span>
+</span><span data-line="551">    <span class="n">host</span> <span class="o">=</span> <span class="n">check_host</span><span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="n">beyond_loopback</span><span class="o">=</span><span class="n">beyond_loopback</span><span class="p">)</span>
+</span><span data-line="552">    <span class="k">if</span> <span class="n">allowed_hosts</span> <span class="ow">and</span> <span class="n">_is_loopback</span><span class="p">(</span><span class="n">host</span><span class="p">):</span>
+</span><span data-line="553">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="554">            <span class="s2">"--allow-host is for --beyond-loopback with another --host; a proxy in front "</span>
+</span><span data-line="555">            <span class="s2">"of a loopback bind should send Host: 127.0.0.1 (annals would otherwise be "</span>
+</span><span data-line="556">            <span class="s2">"open to it without a login)"</span>
+</span><span data-line="557">        <span class="p">)</span>
+</span><span data-line="558">    <span class="k">if</span> <span class="n">run</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="559">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="560">            <span class="kn">import</span><span class="w"> </span><span class="nn">uvicorn</span>
+</span><span data-line="561">        <span class="k">except</span> <span class="ne">ImportError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="562">            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+</span><span data-line="563">                <span class="s2">"crowsnest serve needs the local extra: pip install 'crowsnest[local]'"</span>
+</span><span data-line="564">            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+</span><span data-line="565">        <span class="n">run</span> <span class="o">=</span> <span class="n">uvicorn</span><span class="o">.</span><span class="n">run</span>
+</span><span data-line="566">    <span class="k">if</span> <span class="n">app</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span data-line="567">        <span class="n">here</span> <span class="o">=</span> <span class="n">_is_loopback</span><span class="p">(</span><span class="n">host</span><span class="p">)</span>
+</span><span data-line="568">        <span class="n">app</span> <span class="o">=</span> <span class="n">mk_app</span><span class="p">(</span>
+</span><span data-line="569">            <span class="n">annals</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">here</span> <span class="k">else</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="570">            <span class="n">allowed_hosts</span><span class="o">=</span><span class="p">()</span> <span class="k">if</span> <span class="n">here</span> <span class="k">else</span> <span class="p">(</span><span class="n">host</span><span class="p">,</span> <span class="o">*</span><span class="n">allowed_hosts</span><span class="p">),</span>
+</span><span data-line="571">        <span class="p">)</span>
+</span><span data-line="572">    <span class="n">announce</span><span class="p">(</span><span class="sa">f</span><span class="s2">"crowsnest: serving </span><span class="si">{</span><span class="n">address</span><span class="p">(</span><span class="n">host</span><span class="p">,</span><span class="w"> </span><span class="n">port</span><span class="p">)</span><span class="si">}</span><span class="s2"> (Ctrl-C stops it)"</span><span class="p">)</span>
+</span><span data-line="573">    <span class="n">run</span><span class="p">(</span><span class="n">app</span><span class="p">,</span> <span class="n">host</span><span class="o">=</span><span class="n">host</span><span class="p">,</span> <span class="n">port</span><span class="o">=</span><span class="n">port</span><span class="p">,</span> <span class="n">log_level</span><span class="o">=</span><span class="s2">"warning"</span><span class="p">)</span></div>
 
 </span></pre></div>
         </article><button class="back-to-top" type="button">
