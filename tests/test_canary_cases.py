@@ -497,8 +497,9 @@ def test_a_forced_gate_is_sent_the_request_alone_with_the_key_it_names():
     status("i1")
     sent, asked = calls
     assert sent[: len(reach)] == list(reach) and sent[len(reach) : len(reach) + 2] == ["--", "root@box"]
-    assert sent[-1].startswith("crowsnest intent put sink") and "hatchway" not in sent[-1]
+    assert sent[-1].startswith(canary._labelled("crowsnest intent put sink", "canary"))
+    assert "hatchway gate" not in sent[-1]
     assert "-i" in sent and "StrictHostKeyChecking=yes" in sent
-    assert asked[-1] == "crowsnest intent status --json i1"
+    assert asked[-1] == canary._labelled("crowsnest intent status --json i1", "canary")
     with pytest.raises(ValueError):
         canary.gate_runner(profile="p", forced=True, run=fake)

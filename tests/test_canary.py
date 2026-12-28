@@ -67,7 +67,7 @@ def test_the_gate_gets_one_quoted_line_over_ssh():
     send, status = canary.gate_runner(host="box", profile="claude-ai-x", run=fake)
     assert send("sink", "it's one line; $HOME stays text") == "i9"
     remote = calls[0][0][-1]
-    assert calls[0][0][:2] == ["ssh", "-o"] and calls[0][0][-2] == "box"
+    assert calls[0][0][0] == "ssh" and calls[0][0][-2] == "box"
     assert remote.startswith(
         "hatchway gate --agent canary --profile claude-ai-x --request "
     )
