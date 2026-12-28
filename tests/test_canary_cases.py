@@ -11,6 +11,7 @@ so the canary can count the second yeses. Every session here is invented.
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timezone
 
 import pytest
@@ -456,6 +457,7 @@ def test_a_busy_case_never_hides_a_real_failure_after_it(tmp_path):
     assert got["stage"] == "landed" and "wrong-name" in got["detail"]
 
 
+@pytest.mark.skipif(os.name != "posix", reason="file modes and links are POSIX's")
 def test_the_key_is_refused_when_others_can_read_it_or_it_is_a_link(tmp_path):
     key = tmp_path / "k"
     key.write_text("secret\n")
