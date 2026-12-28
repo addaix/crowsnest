@@ -851,7 +851,7 @@ data-aria-dark="Switch to auto color mode">
 <p><strong>Name the watching session, or nothing reaches it unless a watch is armed.</strong> What goes to the watching session is always one <code class="docutils literal notranslate"><span class="pre">intent</span></code> line in the event log, which only a <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">watch</span></code> that session runs reads: when no watch runs, the intent says “handed” and nobody has read it. <code class="docutils literal notranslate"><span class="pre">watcher</span></code> names the lookout (exact session names, first live one wins), and the courier then also posts each such intent to it through the switchboard, between its tool calls if it is busy, as a message saying whom it was for and why it came to the lookout, under the same sender and note as a direct delivery. While no named watcher can take it (gone, waiting on its person, a home that would hold it for approval) it is held, for at most <code class="docutils literal notranslate"><span class="pre">hold_minutes</span></code>, and then its status says it is only in the event log. Rename the lookout, and update <code class="docutils literal notranslate"><span class="pre">watcher</span></code> with it.</p>
 <section id="a-connector-that-speaks-for-you-one-yes-and-a-canary">
 <h3>A connector that speaks for you: one yes, and a canary<a class="headerlink" href="#a-connector-that-speaks-for-you-one-yes-and-a-canary" title="Link to this heading">#</a></h3>
-<p>A connector whose client asks the person before each call (claude.ai’s approval card for an MCP tool) can be listed in <code class="docutils literal notranslate"><span class="pre">[courier]</span> <span class="pre">owner_sources</span></code>. Its messages then go straight to the session they name, signed as the person’s own words under a note that they authorise nothing the session’s own rules would not. The path, end to end:</p>
+<p>A connector the person speaks through (claude.ai’s MCP tools, whose client may or may not ask before each call) can be listed in <code class="docutils literal notranslate"><span class="pre">[courier]</span> <span class="pre">owner_sources</span></code>. Its messages then go straight to the session they name, as the person’s own words, under a note that says where they came from (not that each word was read) and that they authorise nothing the session’s own rules would not. The path, end to end:</p>
 <ol class="arabic simple">
 <li><p>The client calls the connector’s message tool. The connector marks that tool <code class="docutils literal notranslate"><span class="pre">destructiveHint:</span> <span class="pre">true</span></code>, so a client that honours it can ask first; <strong>whether it asks is the client’s per-tool setting, which the server cannot see.</strong> Set to always allow, no card appears and the call goes through.</p></li>
 <li><p>The connector’s confined gate (hatchway) runs <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">intent</span> <span class="pre">put</span> <span class="pre">tell</span> <span class="pre">SESSION</span> <span class="pre">--source</span> <span class="pre">&lt;connector&gt;</span> <span class="pre">--max-per-hour</span> <span class="pre">N</span></code>: the source is pinned, and so is its hourly limit N, which the courier enforces (step 3).</p></li>
@@ -1027,7 +1027,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-28 19:09 UTC from <a href="https://github.com/addaix/crowsnest/commit/5de42ea0a31edfae076c8a7ad0571b466be83db5">5de42ea</a> (main) · crowsnest 0.0.514 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-28 19:33 UTC from <a href="https://github.com/addaix/crowsnest/commit/cc828bfb1b9fe7dae4977d20dfbc5e0ad0364bb0">cc828bf</a> (main) · crowsnest 0.0.515 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -1062,7 +1062,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=24b758af"></script>
+      <script src="_static/documentation_options.js?v=80cfdcb6"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

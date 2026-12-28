@@ -1,32 +1,32 @@
 {
   "schema_version": 1,
-  "built_at": "2026-12-28T19:09:22Z",
+  "built_at": "2026-12-28T19:33:01Z",
   "package": {
     "name": "crowsnest",
-    "version": "0.0.514",
+    "version": "0.0.515",
     "display_name": "crowsnest",
     "source": "pyproject.toml"
   },
   "git": {
     "available": true,
-    "commit": "5de42ea0a31edfae076c8a7ad0571b466be83db5",
-    "short_commit": "5de42ea",
+    "commit": "cc828bfb1b9fe7dae4977d20dfbc5e0ad0364bb0",
+    "short_commit": "cc828bf",
     "branch": "main",
     "tags": [],
     "dirty": false,
     "remote_url": "https://github.com/addaix/crowsnest",
-    "commit_url": "https://github.com/addaix/crowsnest/commit/5de42ea0a31edfae076c8a7ad0571b466be83db5",
+    "commit_url": "https://github.com/addaix/crowsnest/commit/cc828bfb1b9fe7dae4977d20dfbc5e0ad0364bb0",
     "error": null
   },
   "ci": {
     "provider": "github",
     "repository": "addaix/crowsnest",
-    "sha": "5de42ea0a31edfae076c8a7ad0571b466be83db5",
+    "sha": "cc828bfb1b9fe7dae4977d20dfbc5e0ad0364bb0",
     "sha_in_history": true,
     "ref": "refs/heads/main",
     "ref_name": "main",
-    "run_id": "52364069250",
-    "run_url": "https://github.com/addaix/crowsnest/actions/runs/52364069250",
+    "run_id": "52368169563",
+    "run_url": "https://github.com/addaix/crowsnest/actions/runs/52368169563",
     "server_url": "https://github.com"
   },
   "tools": {
@@ -60,11 +60,11 @@
   },
   "pypi": {
     "checked": true,
-    "latest": "0.0.514",
+    "latest": "0.0.515",
     "relation": "same",
     "error": null
   },
-  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout 5de42ea0a31edfae076c8a7ad0571b466be83db5\npip install \"epythet==0.2.36\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
+  "reproduce": "git clone https://github.com/addaix/crowsnest && cd crowsnest\ngit checkout cc828bfb1b9fe7dae4977d20dfbc5e0ad0364bb0\npip install \"epythet==0.2.36\"\nepythet quickstart . --ignore tests/ scrap/ examples/",
   "warnings": [],
   "alignment": {
     "aligned": true,

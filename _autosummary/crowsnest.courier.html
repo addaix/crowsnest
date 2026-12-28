@@ -508,8 +508,9 @@ tap. Held intents whose line predates it get the new line on the next tick.</p><
 (<code class="xref py py-func docutils literal notranslate"><span class="pre">push_body()</span></code>) and the outcome push the target and its answer; without, both
 are content-free. A push is also sent for each outcome: delivered, declined,
 expired, approved but not (yet) delivered.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">owner_sources</span></code> names the sources whose messages speak for the owner, because the
-sending client asked them to allow each one (claude.ai’s approval card): delivered
+<li><p><code class="docutils literal notranslate"><span class="pre">owner_sources</span></code> names the sources whose messages speak for the owner, because they
+come from the owner’s own conversation (claude.ai’s connector), proven by its mark
+when <code class="docutils literal notranslate"><span class="pre">owner_keys</span></code> holds the source’s key: delivered
 straight (they must also be in <code class="docutils literal notranslate"><span class="pre">deliver_sources</span></code>), signed with <code class="xref py py-data docutils literal notranslate"><span class="pre">OWNER_NOTE</span></code>,
 and <code class="docutils literal notranslate"><span class="pre">lookout</span></code> reaches the watching session. <code class="docutils literal notranslate"><span class="pre">screen(doc)</span></code> (default
 <code class="xref py py-func docutils literal notranslate"><span class="pre">default_screen()</span></code>) runs first and may answer <code class="docutils literal notranslate"><span class="pre">&quot;hold&quot;</span></code> (held for the page’s</p>
@@ -684,7 +685,7 @@ nothing runs without an approve.</p>
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=24b758af"></script>
+      <script src="../_static/documentation_options.js?v=80cfdcb6"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

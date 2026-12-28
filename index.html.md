@@ -678,7 +678,7 @@ With `deliver_intents`, an intent reaches its session without a watching session
 
 ### A connector that speaks for you: one yes, and a canary
 
-A connector whose client asks the person before each call (claude.ai’s approval card for an MCP tool) can be listed in `[courier] owner_sources`. Its messages then go straight to the session they name, signed as the person’s own words under a note that they authorise nothing the session’s own rules would not. The path, end to end:
+A connector the person speaks through (claude.ai’s MCP tools, whose client may or may not ask before each call) can be listed in `[courier] owner_sources`. Its messages then go straight to the session they name, as the person’s own words, under a note that says where they came from (not that each word was read) and that they authorise nothing the session’s own rules would not. The path, end to end:
 
 1. The client calls the connector’s message tool. The connector marks that tool `destructiveHint: true`, so a client that honours it can ask first; **whether it asks is the client’s per-tool setting, which the server cannot see.** Set to always allow, no card appears and the call goes through.
 2. The connector’s confined gate (hatchway) runs `crowsnest intent put tell SESSION --source <connector> --max-per-hour N`: the source is pinned, and so is its hourly limit N, which the courier enforces (step 3).
