@@ -468,3 +468,9 @@ def test_the_key_is_refused_when_others_can_read_it_or_it_is_a_link(tmp_path):
     link.symlink_to(key)
     with pytest.raises(OSError):
         canary.read_private(str(link))
+
+
+def test_every_note_the_switchboard_can_write_has_a_kind():
+    """A note is what a session is told about whose words it reads: each is a guard, and
+    the one list of guards (kept with the connector) checks it by its kind."""
+    assert set(switchboard.NOTE_KINDS) == set(switchboard.NOTES)

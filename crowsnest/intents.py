@@ -902,7 +902,7 @@ def status(intent: str, *, store: str | Path, now: datetime | None = None) -> di
 #: How a delivered message went, as :func:`status` shows it: to its session or to the
 #: watching session (the courier's ``POSTED`` and ``WATCHER``), and the note's words.
 _DELIVERED_BY = ("delivered", "watcher")
-_NOTE_WORDS = ("owner", "approved", "console", "connector", "far")
+_NOTE_WORDS = ("owner", "approved", "console", "connector", "far", "marked")
 
 
 def show(intent: str, *, store: str | Path) -> dict | None:

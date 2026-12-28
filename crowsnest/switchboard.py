@@ -404,6 +404,7 @@ NOTE_KINDS = {
     CONSOLE_NOTE: "console",
     CONNECTOR_NOTE: "connector",
     FAR_NOTE: "far",
+    MARKED_NOTE: "marked",
 }
 
 
