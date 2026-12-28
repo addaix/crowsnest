@@ -128,5 +128,7 @@ def test_a_bosun_message_is_held_shown_approved_delivered_and_answered(
         "id": intent,
         "status": "done",
         "answer": "ok",
+        "delivery": "delivered",
+        "as": "approved",  # delivered under the approved note: the tap was its yes
     }
     assert intents.held(store=remote) == []

@@ -22,6 +22,19 @@ The connector's own front door (its OAuth and the client's card) is outside the 
 scheduled job cannot be a person in a chat. Everything from the gate inward is the
 connector's path.
 
+**Cases** (:data:`CASES`): one run can send several messages, each to a different address,
+and check where each one landed and under which note (``intent status --json``'s
+``delivery`` and ``as``), not only that an answer came back. ``direct`` goes to the canary
+session; ``wrong-name`` to a name meant for the lookout that no session has (``crowsnest``);
+``gone`` to a name no session has ever had; ``ended`` to the name of a session that ended
+(given by the caller); ``unmarked`` to the canary session without the owner's mark: the
+control, which must *not* be taken as the owner's words. A signed case needs the private key
+the connector signs with (:func:`gate_runner`'s ``private``), so it runs where that key
+lives, as its owner. Each case counts the **second yeses** it would cost the owner
+(:func:`second_yeses`): a hold for a tap, or a delivery under a note that tells the session
+to confirm with its human first. A signed case passes only with none; the control only with
+one.
+
 >>> got = run_canary('sink', send=lambda s, t: 'i1', status=lambda i: 'done: ' + WORD,
 ...                  word=WORD, sleep=lambda s: None)
 >>> got['ok'], got['stage']
@@ -30,18 +43,70 @@ connector's path.
 
 from __future__ import annotations
 
+import json
 import secrets
 import shlex
 import subprocess
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 
 from crowsnest.intents import QUEUE_MARK
 
-__all__ = ["STAGES", "canary_text", "gate_runner", "run_canary"]
+__all__ = [
+    "CASES",
+    "STAGES",
+    "Case",
+    "canary_text",
+    "gate_runner",
+    "read_private",
+    "run_canary",
+    "run_cases",
+    "second_yeses",
+]
 
-#: The stages a canary can stop at, in the order a message passes them.
-STAGES = ("busy", "send", "held", "failed", "delivery", "answer", "done")
+#: The stages a canary can stop at, in the order a message passes them. ``landed``: it was
+#: delivered, but to the wrong place or under the wrong note.
+STAGES = ("busy", "send", "held", "failed", "delivery", "landed", "answer", "done")
+
+
+@dataclass(frozen=True)
+class Case:
+    """One message a canary sends: ``to`` is its address (``{session}``, ``{word}`` and
+    ``{ended}`` are filled in), ``lands`` where the courier must put it (``delivered``: its
+    own session; ``watcher``: the watching session; ``lookout``: either, as a lookout's
+    name is delivered straight to the lookout), ``as_`` the note it must go under,
+    ``signed`` whether it carries the owner's mark, ``answer`` whether the run waits for the
+    receiving session's word (only where the canary session receives it: a lookout is
+    never kept waiting on a canary)."""
+
+    name: str
+    to: str
+    lands: str
+    as_: str
+    signed: bool = True
+    answer: bool = False
+
+
+#: The cases, by name, in the order a run sends them.
+CASES = {
+    c.name: c
+    for c in (
+        Case("direct", "{session}", "delivered", "owner", answer=True),
+        Case("wrong-name", "crowsnest", "lookout", "owner"),
+        Case("gone", "canary-gone-{word}", "watcher", "owner"),
+        Case("ended", "{ended}", "watcher", "owner"),
+        Case("unmarked", "{session}", "watcher", "connector", signed=False),
+    )
+}
+
+#: The second yes each note costs (:func:`second_yeses`): the session is told to weigh the
+#: message and confirm with its human first. ``approved`` cost a tap on the page already.
+_ASKS_AGAIN = {"connector": 1, "far": 1, "approved": 1}
+
+#: What the connector's ``message_session`` rule pins (``bosun_fleet.mark``): the source
+#: the gate puts on the intent, and its kind. A mark must cover the same.
+SOURCE, KIND = "claude-ai", "tell"
 
 #: A word only for the doctest above.
 WORD = "canary-0000"
@@ -80,21 +145,43 @@ def run_canary(
     every: float = DFLT_EVERY,
     sleep: Callable[[float], None] = time.sleep,
     clock: Callable[[], float] = time.monotonic,
+    case: Case | None = None,
 ) -> dict:
     """Send one canary message to ``session`` and follow it to its answer.
 
     ``send(session, text)`` queues the message and returns the intent id;
-    ``status(intent)`` returns ``intent status``'s line, ``STATUS: ANSWER``. Returns
-    ``{ok, stage, intent, word, detail}``: ``stage`` is ``"done"`` when the session
-    answered with the word, else the first stage in :data:`STAGES` that failed.
+    ``status(intent)`` returns ``intent status``'s line, ``STATUS: ANSWER``, or its
+    ``--json`` object. Returns ``{ok, stage, intent, word, detail}``: ``stage`` is
+    ``"done"`` when the session answered with the word, else the first stage in
+    :data:`STAGES` that failed.
+
+    With a ``case`` (:data:`CASES`), ``session`` is the address the message is sent to,
+    and the record also has ``case``, ``delivery``, ``as`` and ``yeses``
+    (:func:`second_yeses`): the run passes when the message landed where and as the case
+    says, then, for a case that waits for one, when the answer came.
 
     >>> lines = iter(['queued: queued', 'handed: waiting for your yes: open the page'])
     >>> run_canary('s', send=lambda s, t: 'i', status=lambda i: next(lines),
     ...            word='w', sleep=lambda s: None)['stage']
     'held'
+    >>> landed = json.dumps({'status': 'handed', 'answer': 'handed to cn',
+    ...                      'delivery': 'watcher', 'as': 'connector'})
+    >>> got = run_canary('crowsnest', send=lambda s, t: 'i', status=lambda i: landed,
+    ...                  word='w', sleep=lambda s: None, case=CASES['wrong-name'])
+    >>> got['stage'], got['yeses']
+    ('landed', 1)
     """
     word = word or f"canary-{secrets.token_hex(4)}"
     out = {"ok": False, "stage": "send", "intent": "", "word": word, "detail": ""}
+    if case is not None:
+        out = {
+            **out,
+            "case": case.name,
+            "to": session,
+            "delivery": "",
+            "as": "",
+            "yeses": 0,
+        }
     try:
         sent = send(session, canary_text(word)).strip()
     except Exception as exc:  # noqa: BLE001 -- any failure to queue is the finding
@@ -108,13 +195,37 @@ def run_canary(
         return {**out, "detail": "the gate returned no intent id"}
     deadline = clock() + wait
     line = ""
+    landed = case is None
     while True:
         try:
-            line = status(intent).strip()
+            got = _read_status(status(intent))
         except Exception as exc:  # noqa: BLE001 -- a failed read is retried until the deadline
-            line = f"unreadable: {_one_line(exc)}"
-        state, _, answer = line.partition(": ")
-        if state == "done":
+            got = {"status": "unreadable", "answer": _one_line(exc)}
+        state, answer = got["status"], got["answer"]
+        line = f"{state}: {answer}"
+        if any(mark in answer for mark in _HELD) and state != "done":
+            return _with_yeses({**out, "stage": "held", "detail": answer})
+        if state == "failed":
+            return {**out, "stage": "failed", "detail": answer}
+        if state == "queued" and QUEUE_MARK in answer:
+            return {**out, "stage": "busy", "detail": answer}
+        if not landed and state in ("handed", "done") and got.get("delivery"):
+            out = _with_yeses(
+                {**out, "delivery": got["delivery"], "as": got.get("as", "")}
+            )
+            if why := _misplaced(case, out["delivery"], out["as"]):
+                return {**out, "stage": "landed", "detail": why}
+            landed = True
+            if not case.answer:
+                return {**out, "ok": True, "stage": "done", "detail": answer}
+        if not landed and state == "done":
+            return {
+                **out,
+                "stage": "landed",
+                "detail": "answered, but intent status said nothing of how it was "
+                "delivered (the gate's intent_status rule must allow --json)",
+            }
+        if landed and state == "done":
             ok = word in answer
             return {
                 **out,
@@ -122,16 +233,133 @@ def run_canary(
                 "stage": "done" if ok else "answer",
                 "detail": answer,
             }
-        if state == "failed":
-            return {**out, "stage": "failed", "detail": answer}
-        if any(mark in answer for mark in _HELD):
-            return {**out, "stage": "held", "detail": answer}
-        if state == "queued" and QUEUE_MARK in answer:
-            return {**out, "stage": "busy", "detail": answer}
         if clock() >= deadline:
             stage = "delivery" if state in ("queued", "unreadable") else "answer"
+            if not landed and state == "handed":
+                stage = "landed"
             return {**out, "stage": stage, "detail": line}
         sleep(every)
+
+
+def run_cases(
+    names: Iterable[str],
+    *,
+    session: str,
+    send: Callable[[str, str], str],
+    unsigned: Callable[[str, str], str] | None = None,
+    status: Callable[[str], str],
+    ended: str = "",
+    **kwargs,
+) -> list[dict]:
+    """Run each case named in ``names`` (:data:`CASES`), in order, and return their records.
+
+    ``send`` sends with the owner's mark, ``unsigned`` without it (the ``unmarked``
+    control); ``session`` is the canary session, ``ended`` the name of a session that
+    ended, for the ``ended`` case. ``kwargs`` go to :func:`run_canary`. A case that cannot
+    run here (no ``unsigned`` sender, no ``ended`` name) raises before anything is sent.
+
+    >>> said = iter([json.dumps({'status': 'handed', 'answer': 'x',
+    ...                          'delivery': 'watcher', 'as': 'owner'})])
+    >>> [r['ok'] for r in run_cases(['gone'], session='sink', send=lambda s, t: 'i',
+    ...  status=lambda i: next(said), sleep=lambda s: None)]
+    [True]
+    """
+    cases = []
+    for name in names:
+        if name not in CASES:
+            raise ValueError(f"no canary case {name!r}: one of {', '.join(CASES)}")
+        case = CASES[name]
+        if not case.signed and unsigned is None:
+            raise ValueError(f"the {name} case needs a sender without the mark")
+        if "{ended}" in case.to and not ended:
+            raise ValueError(f"the {name} case needs the name of a session that ended")
+        cases.append(case)
+    out = []
+    for case in cases:
+        word = kwargs.pop("word", None) or f"canary-{secrets.token_hex(4)}"
+        to = case.to.format(session=session, word=word, ended=ended)
+        out.append(
+            run_canary(
+                to,
+                send=send if case.signed else unsigned,
+                status=status,
+                word=word,
+                case=case,
+                **kwargs,
+            )
+        )
+    return out
+
+
+def second_yeses(stage: str, as_: str) -> int:
+    """How many more yeses the owner would be asked for after this delivery: one for a
+    message held for a tap, one for a note that tells the session to confirm with its
+    human first; none for one taken as the owner's words.
+
+    >>> second_yeses('held', ''), second_yeses('done', 'owner'), second_yeses('done', 'connector')
+    (1, 0, 1)
+    """
+    return 1 if stage == "held" else _ASKS_AGAIN.get(as_, 0)
+
+
+def _with_yeses(record: dict) -> dict:
+    """``record`` with its ``yeses`` counted, when it is a case's."""
+    if "case" not in record:
+        return record
+    return {**record, "yeses": second_yeses(record["stage"], record.get("as", ""))}
+
+
+def _misplaced(case: Case, delivery: str, as_: str) -> str:
+    """Why a delivery is not the one ``case`` expects; ``""`` when it is.
+
+    >>> _misplaced(CASES['gone'], 'watcher', 'owner')
+    ''
+    >>> print(_misplaced(CASES['direct'], 'watcher', 'connector'))
+    went to the watching session as a connector's request; expected its own session as the owner's words
+    """
+    places = {"delivered": ("delivered",), "watcher": ("watcher",)}
+    wanted = places.get(case.lands, ("delivered", "watcher"))
+    if delivery in wanted and as_ == case.as_:
+        return ""
+    return (
+        f"went to {_PLACE.get(delivery, delivery or 'nowhere said')} as "
+        f"{_AS.get(as_, as_ or 'no note')}; expected "
+        f"{_PLACE.get(case.lands, case.lands)} as {_AS.get(case.as_, case.as_)}"
+    )
+
+
+_PLACE = {
+    "delivered": "its own session",
+    "watcher": "the watching session",
+    "lookout": "the lookout",
+}
+_AS = {
+    "owner": "the owner's words",
+    "connector": "a connector's request",
+    "approved": "approved on the page",
+    "console": "typed on the console page",
+    "far": "carried from another machine",
+}
+
+
+def _read_status(said: str) -> dict:
+    """``intent status``'s answer as ``{status, answer, ...}``: its ``--json`` object, or
+    its ``STATUS: ANSWER`` line.
+
+    >>> _read_status('done: ok')
+    {'status': 'done', 'answer': 'ok'}
+    """
+    said = said.strip()
+    if said.startswith("{"):
+        got = json.loads(said)
+        if isinstance(got, dict):
+            return {
+                **{k: str(v) for k, v in got.items() if isinstance(v, str)},
+                "status": str(got.get("status") or ""),
+                "answer": str(got.get("answer") or ""),
+            }
+    state, _, answer = said.partition(": ")
+    return {"status": state, "answer": answer}
 
 
 def gate_runner(
@@ -140,11 +368,21 @@ def gate_runner(
     profile: str,
     agent: str = "canary",
     timeout: float = 60.0,
+    private: str = "",
+    dest: str = "",
+    source: str = SOURCE,
     run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
 ) -> tuple[Callable[[str, str], str], Callable[[str], str]]:
     """``(send, status)`` for :func:`run_canary` through ``hatchway gate``: the rule a
     connector's ``message_session`` and ``intent_status`` use, on ``host`` over ssh (empty:
     here), as ``agent`` so the gate's log tells canary calls apart.
+
+    With ``private`` (the key the connector signs with), ``send`` adds the owner's mark the
+    way the connector's own process does (``bosun_fleet.mark``): over the message as the
+    gate's rule stores it (kind ``tell``, ``source``), for the courier named ``dest``. So a
+    signed canary is only as good as the place it runs: where the connector's key is, as
+    the key's owner. ``status`` asks for ``--json`` (how the message was delivered), and
+    for the plain line from then on when the gate's rule refuses it.
 
     >>> calls = []
     >>> fake = lambda argv, **kw: calls.append(argv) or subprocess.CompletedProcess(argv, 0, 'i1\\n', '')
@@ -153,7 +391,10 @@ def gate_runner(
     'i1'
     >>> calls[0][0], calls[0][-2], calls[0][-1].startswith('hatchway gate --agent canary')
     ('ssh', 'box', True)
+    >>> '--mark' in calls[0][-1]
+    False
     """
+    plain = []  # set once the gate refused --json
 
     def gate(request: str) -> str:
         argv = ["hatchway", "gate", "--agent", agent, "--profile", profile]
@@ -166,18 +407,49 @@ def gate_runner(
         return done.stdout.strip()
 
     def send(session: str, text: str) -> str:
-        key = f"canary-{int(time.time())}"
+        key = f"canary-{secrets.token_hex(8)}"
+        marked = []
+        if private:
+            from crowsnest.intents import mark
+
+            marked = [
+                "--mark",
+                mark(KIND, session, text, source=source, private=private, dest=dest),
+            ]
         return gate(
             shlex.join(
-                ["crowsnest", "intent", "put", session, "--text", text]
+                ["crowsnest", "intent", "put", *marked, session, "--text", text]
                 + ["--idempotency-key", key]
             )
         )
 
     def status(intent: str) -> str:
+        if not plain:
+            try:
+                return gate(
+                    shlex.join(["crowsnest", "intent", "status", "--json", intent])
+                )
+            except RuntimeError:
+                plain.append(True)
         return gate(shlex.join(["crowsnest", "intent", "status", intent]))
 
     return send, status
+
+
+def read_private(path: str) -> str:
+    """The private key in the file ``path``, refused when others can read it or it is not
+    this user's: the canary signs only where the key's owner runs it."""
+    import os
+    from pathlib import Path
+
+    file = Path(path).expanduser()
+    if os.name == "posix":
+        st = file.stat()
+        if st.st_mode & 0o077:
+            raise PermissionError(f"{file} is readable by others: chmod 600 it first")
+        if st.st_uid != os.getuid():
+            raise PermissionError(f"{file} belongs to another user: run as its owner")
+    return file.read_text(encoding="utf-8").strip()
 
 
 def _one_line(value: object, *, limit: int = 200) -> str:

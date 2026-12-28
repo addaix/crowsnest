@@ -4874,6 +4874,14 @@ def _route(
                 missed.append(reason)
                 return None
             far_one = _is_far(target, far)
+            # a far hop swaps OWNER_NOTE for FAR_NOTE itself (#474)
+            note = (
+                OWNER_NOTE
+                if as_owner
+                else CONSOLE_NOTE
+                if source == CONSOLE_SOURCE
+                else CONNECTOR_NOTE
+            )
             try:
                 switchboard.tell(
                     target,
@@ -4885,12 +4893,7 @@ def _route(
                         "" if far_one else CONSOLE_SOURCE if as_owner else source,
                     ),
                     sender=_origin(source),
-                    # a far hop swaps OWNER_NOTE for FAR_NOTE itself (#474)
-                    note=OWNER_NOTE
-                    if as_owner
-                    else CONSOLE_NOTE
-                    if source == CONSOLE_SOURCE
-                    else CONNECTOR_NOTE,
+                    note=note,
                     busy_ok=True,
                     deliver=deliver,
                     events_path=events_path,
@@ -4913,6 +4916,7 @@ def _route(
                 f"handed to {who}, the watching session, at {stamp[11:16]} UTC; "
                 "no answer yet",
                 delivery=WATCHER,
+                delivered_as=switchboard.note_kind(note, far=far_one),
             )
             return {**out, "posted": True}
 
@@ -5082,21 +5086,22 @@ def _route(
         # An approved message keeps the signature of whoever wrote it, with the owner's yes
         # beside it (#285): the connector wrote it, the page only approved it.
         signer = sent_by if approved else source
+        note = (
+            OWNER_NOTE
+            if owners
+            else APPROVED_NOTE
+            if approved and sent_by != CONSOLE_SOURCE
+            else CONSOLE_NOTE
+            if source == CONSOLE_SOURCE
+            else CONNECTOR_NOTE
+        )
         try:
             switchboard.tell(
                 target,
                 _brief(intent, kind, text, signer),
                 own=_own_lines(intent),
                 sender=_origin(signer),
-                note=(
-                    OWNER_NOTE
-                    if owners
-                    else APPROVED_NOTE
-                    if approved and sent_by != CONSOLE_SOURCE
-                    else CONSOLE_NOTE
-                    if source == CONSOLE_SOURCE
-                    else CONNECTOR_NOTE
-                ),
+                note=note,
                 busy_ok=owners or approved,
                 deliver=deliver,
                 events_path=events_path,
@@ -5136,6 +5141,7 @@ def _route(
                 delivery=POSTED,
                 delivered_to=target.session_id,
                 delivered_at=stamp,
+                delivered_as=switchboard.note_kind(note, far=_is_far(target, far)),
             ),
             "counted": "delivered",
         }

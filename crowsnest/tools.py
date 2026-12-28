@@ -6277,39 +6277,115 @@ def canary(
     notify: str | None = None,
     config: str | Path | None = None,
     runner: tuple[Callable[..., Any], Callable[..., Any]] | None = None,
+    cases: Sequence[str] = (),
+    key_file: str = "",
+    dest: str = "",
+    ended: str = "",
+    tell_lookout: bool = True,
+    teller: Callable[..., Any] | None = None,
 ) -> dict:
     """Send one canary message to ``session`` through ``hatchway gate`` (``profile``, on
     ``host`` over ssh) and follow it to its answer (:func:`crowsnest.canary.run_canary`).
 
+    With ``cases`` (names of :data:`crowsnest.canary.CASES`), one message per case instead,
+    each checked for where it landed and under which note, and the record holds ``cases``
+    (each case's record), ``yeses`` (the second yeses the signed cases cost: 0 is the
+    owner's rule) and ``ok`` when every case passed. The signed cases need ``key_file``,
+    the private key the connector signs with (``dest``: its mark destination), read only
+    when it is the running user's own and no one else's; the ``ended`` case needs the name
+    of a session that ended. ``runner`` replaces the gate: ``(send, status)``, or
+    ``(send, status, unsigned)`` for the ``unmarked`` case.
+
     A failure is pushed to ``notify`` (an ntfy-style URL or ``keychain:SERVICE``; default
     the courier's ``approve_notify``, else ``[guard] notify``): title "Canary failed:
-    STAGE". A pass, or ``busy`` (the per-hour limit used up), sends nothing. Returns the canary's record, plus ``pushed``.
+    STAGE", and, with ``tell_lookout``, told to the first live session the courier's
+    ``[courier] watcher`` names (``teller``, default :func:`tell`), so the lookout hears of
+    it before the owner meets it. A pass, or ``busy`` (the per-hour limit used up), sends
+    nothing. Returns the canary's record, plus ``pushed`` and ``told``.
     """
     from crowsnest import canary as _canary
     from crowsnest import guard as _guard
     from crowsnest.config import courier_settings, guard_settings
 
-    send, status = runner or _canary.gate_runner(host=host, profile=profile)
-    got = _canary.run_canary(
-        session,
-        send=send,
-        status=status,
-        wait=_canary.DFLT_WAIT if wait is None else wait,
-    )
-    got["pushed"] = False
+    kept = _canary.DFLT_WAIT if wait is None else wait
+    if cases:
+        private = _canary.read_private(key_file) if key_file else ""
+        if runner is not None:
+            send, status, *rest = runner
+            unsigned = rest[0] if rest else None
+        else:
+            send, status = _canary.gate_runner(
+                host=host, profile=profile, private=private, dest=dest
+            )
+            unsigned = _canary.gate_runner(host=host, profile=profile)[0]
+        signed = [n for n in cases if n in _canary.CASES and _canary.CASES[n].signed]
+        if signed and not private and runner is None:
+            raise ValueError(
+                "a signed canary case needs --key-file, the key the connector signs "
+                "with: run it where that key is, as its owner"
+            )
+        records = _canary.run_cases(
+            cases,
+            session=session,
+            send=send,
+            unsigned=unsigned,
+            status=status,
+            ended=ended,
+            wait=kept,
+        )
+        failed = [r for r in records if not r["ok"]]
+        first = failed[0] if failed else {}
+        got = {
+            "ok": not failed,
+            "stage": first.get("stage", "done"),
+            "detail": f"{first['case']}: {first['detail']}" if failed else "",
+            "intent": first.get("intent", ""),
+            "word": "",
+            "cases": records,
+            "yeses": sum(r["yeses"] for r in records if r["case"] != "unmarked"),
+        }
+        if all(r["stage"] == "busy" for r in failed) and failed:
+            got["stage"] = "busy"
+    else:
+        send, status = (runner or _canary.gate_runner(host=host, profile=profile))[:2]
+        got = _canary.run_canary(session, send=send, status=status, wait=kept)
+    got["pushed"] = got["told"] = False
     if not got["ok"] and got["stage"] != "busy":
         named = notify
+        courier = courier_settings(path=config)
         if named is None:
-            named = courier_settings(path=config).approve_notify
-            named = named or guard_settings(path=config).notify
+            named = courier.approve_notify or guard_settings(path=config).notify
+        title = f"Canary failed: {got['stage']}"
+        said = f"To {session}: {got['detail'] or 'no detail'}"
         if named:
             got["pushed"] = _guard.notify(
-                _guard.notify_url(named),
-                f"Canary failed: {got['stage']}",
-                f"To {session}: {got['detail'] or 'no detail'}",
-                priority="high",
+                _guard.notify_url(named), title, said, priority="high"
+            )
+        if tell_lookout:
+            got["told"] = _tell_watcher(
+                courier.watcher,
+                f"{title}. {said}. Run `crowsnest canary` again after a fix; the "
+                "message path is broken until it passes.",
+                teller=teller or tell,
+                config=config,
             )
     return got
+
+
+def _tell_watcher(
+    names: Sequence[str], text: str, *, teller: Callable[..., Any], config
+) -> str:
+    """Tell the first of ``names`` that takes it; its name, or ``""`` when none did."""
+    for name in names:
+        try:
+            teller(name, text, busy_ok=True, sender="canary", config=config)
+        except Exception as exc:  # noqa: BLE001 -- the next watcher, or the push alone
+            from crowsnest.hook import log_failure
+
+            log_failure(f"canary: could not tell {name!r}: {exc!r}")
+            continue
+        return name
+    return ""
 
 
 # --------------------------------------------------------------------------- integration modes
