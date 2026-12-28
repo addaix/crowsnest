@@ -375,7 +375,8 @@ def _why_not_live(
     except Exception:  # noqa: BLE001 -- gone, ambiguous or unreadable: not live here
         live = "which is not live either"
     return (
-        f'that session has ended; its ledger says it handed over to "{successor}", {live}'
+        f'that session has ended; its ledger says it handed over to "{successor}", {live} '
+        "(a ledger's word, unchecked: confirm it before passing the message on)"
     )
 
 
@@ -4791,21 +4792,25 @@ def _route(
     where = str(doc.get("home") or "")
     text = str(doc.get("text") or "")
     held_since = _since(doc.get("held_since"), now)
-    # The owner's own words, proven by their mark (#892): kept as theirs wherever they go,
-    # but only where a right name would have delivered them as theirs (the switch on, the
-    # source delivered, an ask or tell), so a wrong name opens nothing a right one would not.
-    owners_own = (
+    # The owner's own words, proven by their mark (#892), may keep their note at the
+    # watching session only where a right name would have delivered them as theirs (the
+    # switch on, the source delivered, an ask or tell), and only when the courier itself
+    # found that no session has the name: never on the document's own ``to``, which the
+    # mark does not cover and any local writer can set, nor for any other miss (an
+    # ambiguous name, a home that holds messages, a refused inbox, an unreadable roster).
+    may_own = (
         marked
         and not unproven
         and not approved
         and deliver_intents
         and kind in DELIVERED
+        and doc.get("to") != WATCHER
         and source_of(doc) in deliver_sources
         and source_of(doc) in owner_sources
     )
     mark_said = (
         "owner mark valid"
-        if owners_own
+        if marked and not unproven
         else f"owner mark not proven: {unproven}"
         if unproven
         else ""
@@ -4815,7 +4820,8 @@ def _route(
         line = publishable(reply, limit=ANSWER_LIMIT)
         return {**doc, "status": "handed", **fields, "answer": line, "answered_at": stamp}
 
-    def to_watcher(why: str = "") -> dict:
+    def to_watcher(why: str = "", *, owners_own: bool = False) -> dict:
+        # ``owners_own``: the owner's proven message, for a name no session has (#892).
         # Logged once per intent, as the courier's own state says, never as the document
         # does: a page-written field cannot drop the log line.
         if not logged:
@@ -5046,10 +5052,11 @@ def _route(
                 "that name belongs to more than one live session"
                 if is_ambiguous(exc)
                 else "no lookout session is live to deliver to"
-                if is_lookout_name(name, watcher)
-                else _why_not_live(name, find=find, ledger_of=ledger_of)
-                if owners_own
+                if alias
                 else "no live session of that name to deliver to"
+                if not may_own
+                else _why_not_live(name, find=find, ledger_of=ledger_of),
+                **({"owners_own": True} if may_own and not is_ambiguous(exc) else {}),
             )
     except Exception as exc:  # noqa: BLE001 -- nothing was sent: the old path still works
         from crowsnest.hook import log_failure
