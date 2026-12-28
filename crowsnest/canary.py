@@ -60,11 +60,11 @@ __all__ = [
     "Case",
     "canary_text",
     "gate_runner",
-    "ssh_command",
     "read_private",
     "run_canary",
     "run_cases",
     "second_yeses",
+    "ssh_command",
 ]
 
 #: The stages a canary can stop at, in the order a message passes them. ``landed``: it was
