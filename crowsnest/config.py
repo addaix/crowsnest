@@ -1148,15 +1148,17 @@ class CourierSettings:
     #: push says only that something waits. The push service (ntfy.sh) is a public relay
     #: whose topics are secret only by obscurity, so turning it on is the owner's choice.
     approve_reveal: bool = False
-    #: The sources whose messages speak for the owner, because the sending client asks
-    #: them to allow each one before it is sent (claude.ai's approval card): delivered
-    #: straight (list them in ``deliver_sources`` too) and signed as the owner's words,
-    #: after a screen that holds risky text for the page's Approve. The courier cannot see
-    #: whether the client asked: never set the sending tool to allow without asking.
+    #: The sources whose messages speak for the owner, because they come from the owner's
+    #: own conversation (claude.ai's connector): delivered straight (list them in
+    #: ``deliver_sources`` too) under the owner's note, after a screen that holds risky text
+    #: for the page's Approve. Proven by the mark where ``owner_keys`` holds the source's
+    #: key, else taken on the source alone. The courier cannot see whether the client asked
+    #: the owner before sending: with the tool set to allow without asking, the mark, the
+    #: screen and the hourly limit are what stand (README, "The trade").
     owner_sources: tuple[str, ...] = ()
-    #: Whether ``owner_sources`` messages pass that screen first. Off: the client's card
-    #: is the only yes, and nothing from them is held (the per-hour limit and the target
-    #: session's own permission rules still apply). The owner's choice for voice, where a
+    #: Whether ``owner_sources`` messages pass that screen first. Off: nothing from them is
+    #: held, and the mark (where ``owner_keys`` holds the source's key), the per-hour limit
+    #: and the target session's own permission rules are what stand. The owner's choice for voice, where a
     #: second tap on a page cannot be made.
     owner_screen: bool = True
     #: Each owner source's public key (#486), ``{claude-ai = "<32 bytes, base64>"}``: a
