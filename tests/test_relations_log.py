@@ -785,12 +785,12 @@ def test_a_log_that_comes_late_is_not_shown_in_the_place_of_another(site):
     while not late:
         site.wait_for_timeout(20)
     site.evaluate("location.hash = '#lens=log&log=session:s2'")
-    expect(site.locator(".log-ask")).to_contain_text("The kite flies")
+    expect(site.locator(".log-ask")).to_contain_text("higher")
     late[0].fulfill(
         body=json.dumps(site.docs["log-s1.json"]), content_type="application/json"
     )
     site.wait_for_timeout(200)
-    expect(site.locator(".log-ask")).to_contain_text("The kite flies")
+    expect(site.locator(".log-ask")).to_contain_text("higher")
     expect(site.locator(".log-ask")).to_have_count(1)
 
 
@@ -983,16 +983,19 @@ def test_an_address_with_a_backslash_is_no_link(site, scheme):
 
 @pytest.mark.parametrize("part", ["[", "[a ", "[a](https://b", "**", "`a"])
 def test_a_line_made_to_be_slow_is_drawn_at_once(site, part):
+    """The page's own work on it. How long the browser takes to lay out such a line is the
+    browser's and the font's: Chromium on a Mac needs seconds for 59,000 asterisks."""
     site.docs = documents([(20, "", part * (59_000 // len(part)))])
     site.log()
-    site.locator(".log-row summary").click(timeout=2000)
-    expect(site.locator(".log-whole")).to_be_visible(timeout=2000)
-    spent = site.evaluate(
+    expect(site.locator(".log-row")).to_have_count(1)
+    spent, drawn = site.evaluate(
         """() => { const row = document.querySelector('.log-row'), t = performance.now();
-        row.open = false; row.querySelector('.log-whole').remove(); row.open = true;
-        row.dispatchEvent(new Event('toggle')); return performance.now() - t; }"""
+        row.open = true; row.dispatchEvent(new Event('toggle'));
+        const spent = performance.now() - t, whole = row.querySelector('.log-whole');
+        const drawn = whole.textContent.length;
+        whole.remove(); row.open = false; return [spent, drawn]; }"""
     )
-    assert spent < 1000
+    assert drawn > 25_000 and spent < 1000
 
 
 def test_an_iphone_gets_the_link_that_opens_in_safari(browser):

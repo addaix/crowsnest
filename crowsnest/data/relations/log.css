@@ -75,7 +75,7 @@ body[data-lens="log"] :is(.top,.under,.foot,#lens-map,#brief,#boxes){display:non
 .log-whole{padding:0 0 .75rem 3.25rem}
 .log-ask .log-whole{padding:0 0 .25rem .75rem;border-left:2px solid var(--rule)}
 .log-of{margin:.75rem 0 0;font-size:.75rem;font-weight:600;color:var(--ink-soft)}
-.log-foot{padding:1rem 0}
+.log-foot{padding:1rem 0;min-height:4.75rem} /* as high as its button: the page does not get shorter while a day loads */
 .log-failed{margin:.5rem 0;font-size:.875rem;color:var(--unsure);font-weight:600}
 @media (hover:hover){.log-row>summary:hover .log-say,.log-copy:hover{text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:.2em}}
 @media (min-width:60rem){body[data-lens="log"]{overflow:auto;height:auto}}
