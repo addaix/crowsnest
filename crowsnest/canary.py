@@ -203,10 +203,10 @@ def run_canary(
             got = {"status": "unreadable", "answer": _one_line(exc)}
         state, answer = got["status"], got["answer"]
         line = f"{state}: {answer}"
-        if any(mark in answer for mark in _HELD) and state != "done":
-            return _with_yeses({**out, "stage": "held", "detail": answer})
         if state == "failed":
             return {**out, "stage": "failed", "detail": answer}
+        if any(mark in answer for mark in _HELD) and state != "done":
+            return _with_yeses({**out, "stage": "held", "detail": answer})
         if state == "queued" and QUEUE_MARK in answer:
             return {**out, "stage": "busy", "detail": answer}
         if not landed and state in ("handed", "done") and got.get("delivery"):
@@ -429,7 +429,9 @@ def gate_runner(
                 return gate(
                     shlex.join(["crowsnest", "intent", "status", "--json", intent])
                 )
-            except RuntimeError:
+            except RuntimeError as exc:
+                if "refused" not in str(exc).lower():
+                    raise  # a failed call, not the rule: the poll tries again
                 plain.append(True)
         return gate(shlex.join(["crowsnest", "intent", "status", intent]))
 
@@ -437,19 +439,25 @@ def gate_runner(
 
 
 def read_private(path: str) -> str:
-    """The private key in the file ``path``, refused when others can read it or it is not
-    this user's: the canary signs only where the key's owner runs it."""
+    """The private key in the file ``path``, refused when it is not a regular file of this
+    user's that no one else can read: the canary signs only where the key's owner runs
+    it. The file is opened once, without following a link, and checked on what was opened.
+    """
     import os
-    from pathlib import Path
+    import stat
 
-    file = Path(path).expanduser()
-    if os.name == "posix":
-        st = file.stat()
-        if st.st_mode & 0o077:
-            raise PermissionError(f"{file} is readable by others: chmod 600 it first")
-        if st.st_uid != os.getuid():
-            raise PermissionError(f"{file} belongs to another user: run as its owner")
-    return file.read_text(encoding="utf-8").strip()
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    fd = os.open(os.path.expanduser(path), flags)
+    with os.fdopen(fd, encoding="utf-8") as file:
+        st = os.fstat(file.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            raise PermissionError(f"{path} is not a regular file")
+        if os.name == "posix":
+            if st.st_mode & 0o077:
+                raise PermissionError(f"{path} is readable by others: chmod 600 it first")
+            if st.st_uid != os.getuid():
+                raise PermissionError(f"{path} belongs to another user: run as its owner")
+        return file.read().strip()
 
 
 def _one_line(value: object, *, limit: int = 200) -> str:

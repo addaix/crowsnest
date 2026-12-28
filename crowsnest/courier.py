@@ -4816,9 +4816,20 @@ def _route(
         else ""
     )
 
+    # How it was delivered is said only by the delivery that sets it: a ``delivered_as``
+    # the document already holds (an earlier tick's, or one a local writer put there) never
+    # survives a path that delivers nothing, or delivers under another note.
+    base = {k: v for k, v in doc.items() if k != "delivered_as"}
+
     def answered(reply: str, **fields) -> dict:
         line = publishable(reply, limit=ANSWER_LIMIT)
-        return {**doc, "status": "handed", **fields, "answer": line, "answered_at": stamp}
+        return {
+            **base,
+            "status": "handed",
+            **fields,
+            "answer": line,
+            "answered_at": stamp,
+        }
 
     def to_watcher(why: str = "", *, owners_own: bool = False) -> dict:
         # ``owners_own``: the owner's proven message, for a name no session has (#892).
@@ -4841,7 +4852,7 @@ def _route(
             reply = f"{reply} ({why})" if why else reply
             line = publishable(reply, limit=ANSWER_LIMIT)
             new = {
-                **doc,
+                **base,
                 "status": "handed",
                 **fields,
                 "answer": line,

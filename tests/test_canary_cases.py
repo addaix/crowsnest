@@ -351,3 +351,115 @@ def test_a_pass_tells_no_one(tmp_path):
 def test_a_signed_case_without_the_key_is_refused_before_sending(tmp_path):
     with pytest.raises(ValueError, match="key-file"):
         tools.canary("s", profile="p", cases=["gone"], config=tmp_path / "none.toml")
+
+
+# --- a carried word never speaks for a delivery that did not make it (review of #895) ----
+
+
+@pytest.mark.parametrize("session", ["sink", "nobody-has-this"])
+def test_a_delivered_as_written_into_the_document_never_survives_the_courier(
+    remote, tmp_path, session
+):
+    # a local writer puts `owner` on an unmarked message: the courier says what it did
+    put(remote, "intents", "k1", _doc(session=session, delivered_as="owner"))
+    _tick(remote, tmp_path)
+    assert intents.status("k1", store=remote)["as"] == "connector"
+
+
+def test_a_message_held_for_a_waiting_session_shows_no_note_though_one_was_written(
+    remote, tmp_path
+):
+    put(remote, "intents", "k1", _signed(session="sink") | {"delivered_as": "owner"})
+    _tick(
+        remote,
+        tmp_path,
+        board={
+            "sink": _session("sink", status="waiting"),
+            "cn-mac": _session("cn-mac", socket_path=WATCHER_SOCK),
+        },
+    )
+    doc = read(remote, "intents", "k1")
+    assert "delivered_as" not in doc
+    assert "as" not in intents.status("k1", store=remote)
+
+
+def test_a_failed_document_shows_no_delivery_whatever_it_holds(remote):
+    put(
+        remote,
+        "intents",
+        "k1",
+        _doc(status="failed", delivery="delivered", delivered_as="owner"),
+    )
+    assert set(intents.status("k1", store=remote)) == {"id", "status", "answer"}
+
+
+def test_a_gate_call_that_fails_for_another_reason_keeps_asking_for_json():
+    import subprocess
+
+    answers = iter(
+        [(255, "ssh: connect to host box: timed out"), (0, '{"status": "queued"}')]
+    )
+
+    def run(argv, **kw):
+        code, said = next(answers)
+        return subprocess.CompletedProcess(argv, code, said if code == 0 else "", said)
+
+    _, status = canary.gate_runner(profile="p", run=run)
+    with pytest.raises(RuntimeError):
+        status("i1")
+    assert status("i1") == '{"status": "queued"}'
+
+
+def test_a_failed_status_is_failed_even_when_its_answer_speaks_of_a_yes():
+    said = iter(['{"status": "failed", "answer": "refused: was waiting for your yes"}'])
+    (got,) = canary.run_cases(
+        ["gone"],
+        session="s",
+        send=lambda s, t: "i1",
+        status=lambda i: next(said),
+        sleep=lambda s: None,
+    )
+    assert got["stage"] == "failed"
+
+
+def test_a_busy_case_never_hides_a_real_failure_after_it(tmp_path):
+    from crowsnest.intents import QUEUE_MARK
+
+    said = iter(
+        [
+            f'{{"status": "queued", "answer": "{QUEUE_MARK}"}}',
+            json.dumps(
+                {
+                    "status": "handed",
+                    "answer": "x",
+                    "delivery": "watcher",
+                    "as": "connector",
+                }
+            ),
+        ]
+    )
+    got = tools.canary(
+        "s",
+        profile="p",
+        cases=["gone", "wrong-name"],
+        config=tmp_path / "none.toml",
+        notify="",
+        runner=(lambda s, t: "i1", lambda i: next(said)),
+        teller=lambda *a, **kw: None,
+        wait=0,
+    )
+    assert got["stage"] == "landed" and "wrong-name" in got["detail"]
+
+
+def test_the_key_is_refused_when_others_can_read_it_or_it_is_a_link(tmp_path):
+    key = tmp_path / "k"
+    key.write_text("secret\n")
+    key.chmod(0o644)
+    with pytest.raises(PermissionError, match="readable by others"):
+        canary.read_private(str(key))
+    key.chmod(0o600)
+    assert canary.read_private(str(key)) == "secret"
+    link = tmp_path / "link"
+    link.symlink_to(key)
+    with pytest.raises(OSError):
+        canary.read_private(str(link))

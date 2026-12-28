@@ -2906,8 +2906,8 @@ def intent_status(
     store: str | Path | None = None,
     config: str | Path | None = None,
 ) -> dict:
-    """``{"id", "status", "answer"}`` for one intent, a fixed shape
-    (:func:`crowsnest.intents.status`), from the place :func:`_place_of_intent` finds."""
+    """``{"id", "status", "answer"}`` for one intent, a fixed shape (plus ``delivery`` and
+    ``as`` once delivered: :func:`crowsnest.intents.status`), from the place :func:`_place_of_intent` finds."""
     from crowsnest import intents
 
     return intents.status(intent, store=_place_of_intent(intent, store, config))
@@ -6334,7 +6334,8 @@ def canary(
             wait=kept,
         )
         failed = [r for r in records if not r["ok"]]
-        first = failed[0] if failed else {}
+        real = [r for r in failed if r["stage"] != "busy"]  # busy checked nothing
+        first = (real or failed or [{}])[0]
         got = {
             "ok": not failed,
             "stage": first.get("stage", "done"),
@@ -6344,8 +6345,6 @@ def canary(
             "cases": records,
             "yeses": sum(r["yeses"] for r in records if r["case"] != "unmarked"),
         }
-        if all(r["stage"] == "busy" for r in failed) and failed:
-            got["stage"] = "busy"
     else:
         send, status = (runner or _canary.gate_runner(host=host, profile=profile))[:2]
         got = _canary.run_canary(session, send=send, status=status, wait=kept)
@@ -6362,10 +6361,12 @@ def canary(
                 _guard.notify_url(named), title, said, priority="high"
             )
         if tell_lookout:
+            # the stage and the intent only: a detail can hold a session's own words
             got["told"] = _tell_watcher(
                 courier.watcher,
-                f"{title}. {said}. Run `crowsnest canary` again after a fix; the "
-                "message path is broken until it passes.",
+                f"{title}, intent {got['intent'] or 'none'}. Its record: `crowsnest "
+                "intent show` of that intent, or the run's `--json`. The message path is "
+                "broken until a run passes.",
                 teller=teller or tell,
                 config=config,
             )

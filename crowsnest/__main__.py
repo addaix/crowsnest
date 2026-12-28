@@ -2119,7 +2119,8 @@ def intent_status(intent: str, *, store: str | None = None, json: bool = False):
     """One line: what became of an intent, as `STATUS: ANSWER`.
 
     STATUS is one of queued, handed, done, failed, unknown, missing; ANSWER is one
-    sanitised line. `--json` prints `{"id", "status", "answer"}` instead.
+    sanitised line. `--json` prints `{"id", "status", "answer"}` instead, plus `delivery` and
+    `as` once a message was delivered (to its session or the watcher, and under which note).
     """
     got = tools.intent_status(intent, store=store)
     if json:
