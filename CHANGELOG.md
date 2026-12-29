@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.524] - 2026-12-29
+
+- One reply contract, and a time test that a slow runner does not fail ([#905](https://github.com/addaix/crowsnest/pull/905))
+
 ## [0.0.523] - 2026-12-29
 
 - The variables that go with an account are read from one list ([#907](https://github.com/addaix/crowsnest/pull/907))
