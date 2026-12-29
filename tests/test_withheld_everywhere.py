@@ -13,6 +13,7 @@ from test_halves import drawn
 
 from crowsnest import actions, digest, gists, halves
 from crowsnest.live import (
+    publishable,
     publishable_line,
     publishable_lines,
     recap_lines,
@@ -748,3 +749,104 @@ def test_the_beginning_of_a_long_branch_is_shown():
 
     branch = "a-session-that-asks-its-owner-something-is-kept"
     assert shown_line(branch, limit=20).startswith("a-session-that")
+
+
+#: What stands around each part of a cut secret, one entry for each kind of mark.
+LISTED = {
+    "bar": "{n} | {}",
+    "arrow": "  {n}\u2192{}",
+    "file": "src/a.py:{n}:{}",
+    "context": "src/a.py-{n}-{}",
+    "bracket": "[{n}] {}",
+    "prompt": ">>> {}",
+    "c comment": "/* {} */",
+    "html comment": "<!-- {} -->",
+    "shell string": "$'{}'",
+    "title": "\x1b]0;a window\x07{}",
+    "character set": "\x1b(B{}",
+    "cursor": "\x1b[>4;2m{}\x1b[2 q",
+    "shell prompt": "$ {}",
+    "file without an ending": "Makefile:{n}:{}",
+    "bar and comment": "{n} | /* {} */",
+    "quoted arrow": "> {n}\u2192{}",
+    "listed bar": "- {n} | {}",
+    "changed arrow": "+{n}\u2192{}",
+    "file and arrow": "src/a.py:{n}:{n}\u2192{}",
+}
+
+
+@pytest.mark.parametrize("mark", LISTED.values(), ids=LISTED)
+@pytest.mark.parametrize("on_one_line", [False, True], ids=["lines", "one line"])
+def test_a_part_of_a_secret_behind_a_mark(mark, on_one_line):
+    parts = [mark.replace("{n}", str(12 + i)).format(x) for i, x in enumerate((A, B))]
+    if on_one_line:
+        shown = publishable_line("see " + " ".join(parts) + " there")
+    else:
+        shown = withhold_lines("\n".join(["see", *parts, "there"]))
+    assert "withheld" in shown and A not in shown and B not in shown
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "\x1b]0;password:\x07" + A + B,
+        "\x1b]0;password:\x07\n" + A + B,
+        "\x1b]0;" + A + "\x07" + B,
+        "\x1b]8;;http://x/" + A + "\x08" + B + "\x1b\\here",
+        "\x1b]0;password: " + A + "\x01" + B + "\x07",
+        "\x1b[ " + A + "\x1b[0m" + B,
+        "\x1b[=" + A + B,
+    ],
+)
+@pytest.mark.parametrize("shows", [withhold_lines, publishable_line, publishable])
+def test_what_a_terminals_code_holds_is_judged_too(shows, text):
+    if shows is not withhold_lines:
+        text = text.replace("\n", " ")
+    assert B not in shows(text)
+
+
+@pytest.mark.parametrize("mark", ["{n} | > {}", ">>> {}", "{n} | {}"])
+@pytest.mark.parametrize("width", [8, 12, 20])
+def test_no_part_of_a_secret_of_many_lines_is_left_on_one(mark, width):
+    from crowsnest.live import shown_line
+
+    long = "sk-" + "ant-api03-" + (A[4:] + B) * 3
+    parts = [long[i : i + width] for i in range(0, len(long), width)]
+    lines = [mark.replace("{n}", str(12 + i)).format(x) for i, x in enumerate(parts)]
+    for limit in (None, 200):
+        shown = shown_line("\n".join(["see", *lines, "there"]), limit=limit)
+        assert "withheld" in shown and not any(x in shown for x in parts if len(x) > 5)
+
+
+@pytest.mark.parametrize("mark", ["{n} | > {}", ">>> {}", "{n} | {}", "{}"])
+@pytest.mark.parametrize("width", [8, 12, 20])
+def test_no_part_of_a_secret_of_many_lines_is_left_in_a_ledgers_entry(mark, width):
+    from crowsnest.day import _items, _line
+
+    long = "sk-" + "ant-api03-" + (A[4:] + B) * 3
+    parts = [long[i : i + width] for i in range(0, len(long), width)]
+    lines = [mark.replace("{n}", str(12 + i)).format(x) for i, x in enumerate(parts)]
+    entry = "\n".join(
+        ["- is this one used:", *(f"  {x}" for x in lines), "- squash\n  it?"]
+    )
+    shown = [_line(x) for x in _items(entry)]
+    assert shown[-1] == "squash it?" and "withheld" in str(shown[:-1])
+    assert not any(x in str(shown) for x in parts if len(x) > 5)
+
+
+@pytest.mark.parametrize("run", ["x" + " " * 40_000 + "x", "x" + "*" * 40_000 + "/x"])
+def test_a_long_run_of_one_mark_is_judged_in_a_moment(run):
+    import time
+
+    began = time.process_time()
+    withhold_lines(run)
+    squeezed_note(run)
+    assert time.process_time() - began < 5
+
+
+@pytest.mark.parametrize("mark", LISTED.values(), ids=LISTED)
+def test_ordinary_text_behind_a_mark_is_shown(mark):
+    said = ["def read(path, *, limit=None):", "return path.read_text()[:limit]"]
+    lines = [mark.replace("{n}", str(12 + i)).format(x) for i, x in enumerate(said)]
+    assert withhold_lines("\n".join(lines)) == "\n".join(lines)
+    assert squeezed_note(" ".join(lines)) == ""

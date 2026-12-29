@@ -137,6 +137,13 @@ _CONTROLS = re.compile(r"[\x00-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]")
 #: A terminal's colour or cursor code.
 _TERMINAL_CODE = re.compile(r"\x1b\[[0-9;?]{0,40}[A-Za-z]")
 
+#: Any code of a terminal: a window's title or a link and a character set too. A title is
+#: text, so what is left without it is only one more way to read (:func:`_notes`).
+_ANY_TERMINAL_CODE = re.compile(
+    r"\x1b\[[0-?]{0,40}[ -/]{0,4}[@-~]|\x1b\][^\x07\x1b]{0,2000}(?:\x07|\x1b\\)"
+    r"|\x1b[()*+][0-9A-Za-z]|\x1b[=>78cDEHMNOZ]"
+)
+
 
 def _is_unseen(char: str) -> bool:
     return not char.isascii() and bool(
@@ -639,16 +646,75 @@ def _notes(lines: list[str], *, ahead: int = 0) -> list[str]:
     """For each of ``lines`` the note that stands in its place, or ``""`` for one that may
     be shown: judged by itself, without its markdown, and with the lines around it. The
     last ``ahead`` are only read for a wrapped secret that began above them."""
-    read = [_as_read(line) for line in lines]
     notes = [""] * len(lines)
+    for ways in _readings(lines):
+        notes = _noted(notes, ways, ahead=ahead)
+    return _squeezed_too(notes, lines, ahead=ahead)
+
+
+def _readings(lines: list[str]) -> tuple[list[list[str]], list[list[str]]]:
+    """The ways ``lines`` are read, each once: as they are and without their markdown, then
+    also without what a listing or a terminal puts around a line."""
+    read = [_as_read(line) for line in lines]
     # a colour may cut a secret, and may mark one: judged both ways; so may a line's number
-    for given in (lines, read) if read != lines else (lines,):
+    ways = [lines, read]
+    for marked in (read, [_without_codes(line) for line in lines]):
+        ways += [marked, [_unlisted(line) for line in marked]]
+    first = [lines] if read == lines else [lines, read]
+    return first, [w for at, w in enumerate(ways) if at > 1 and w not in ways[:at]]
+
+
+def _noted(notes: list[str], ways: list[list[str]], *, ahead: int = 0) -> list[str]:
+    """``notes``, and one for each line that any of ``ways`` finds a secret in."""
+    for given in ways:
         for marks in _marks_of(given):
             found = _notes_as_written(given, ahead=ahead, marks=marks)
             notes = [x or y for x, y in zip(notes, found)]
-    # and each may be several that were squeezed into one before this
+    return notes
+
+
+def _squeezed_too(notes: list[str], lines: list[str], *, ahead: int = 0) -> list[str]:
+    """``notes``, and one for each line that may be several squeezed into one before this."""
     shown = zip(notes[: len(lines) - ahead], lines)
     return [x or squeezed_note(line) for x, line in shown] + notes[len(lines) - ahead :]
+
+
+#: More that a line may open with: a listing's number (``12 | ``, ``12\u2192``, ``[12] ``), a
+#: file and its line (``a.py:12:``), a prompt, a comment's opening; and what closes a comment.
+_LISTED = (
+    r"\d{1,6}(?:[ \t]{1,3}[|\u2502](?=\s|$)|\u2192)|\[\d{1,6}\](?=\s)|(?:>>>|\.\.\.|\$)(?=\s)"
+    r"|[\w./+-]{1,200}\.\w{1,8}([:-])\d{1,6}\1|[A-Za-z][\w./+-]{0,200}:\d{1,6}:|/\*+|<!--"
+)
+_LISTS_A_LINE = re.compile(rf"^\s*(?:[-+*>$%]\s+|[+>])?(?:{_LISTED})\s*")
+_LISTS_A_WORD = re.compile(rf"(?<!\S)[+>]?(?:{_LISTED})|(?<!\*)\*+/(?!\S)|-->(?!\S)")
+_CLOSES_A_COMMENT = re.compile(r"(?<!\s)\s*(?:(?<!\*)\*+/|-->)\s*$")
+#: How many of these marks may stand before one line: ``> 12 | /* ab */``.
+_MARKS_IN_A_ROW = 4
+#: A shell's string with escapes, ``$'ab'``: only its quote may be a mark.
+_SHELL_STRING = re.compile(r"(?<![\w$])\$(?=')")
+
+
+def _unlisted(line: str) -> str:
+    """``line`` without what a listing, a prompt or a comment puts around it. Judged beside
+    the line as it is, never instead of it: a number may be a part of a secret.
+
+    >>> _unlisted("  12\u2192\tab"), _unlisted("src/a.py:7:ab"), _unlisted("/* ab */")
+    ('ab', 'ab', 'ab')
+    >>> _unlisted("12 of them"), _unlisted("[ab] c"), _unlisted("$'ab'")
+    ('12 of them', '[ab] c', "'ab'")
+    """
+    for _ in range(_MARKS_IN_A_ROW):
+        if (shorter := _LISTS_A_LINE.sub("", line, count=1)) == line:
+            break
+        line = shorter
+    return _SHELL_STRING.sub("", _CLOSES_A_COMMENT.sub("", line))
+
+
+def _without_codes(text: str) -> str:
+    """:func:`_as_read`, without any code of a terminal."""
+    return (
+        _as_read(_ANY_TERMINAL_CODE.sub("", text)) if "\x1b" in text else _as_read(text)
+    )
 
 
 def _marks_of(lines: list[str]) -> tuple[_Marks, ...]:
@@ -745,7 +811,14 @@ def squeezed_note(text: str) -> str:
     >>> squeezed_note("merge `a_b` - then **ship**")
     ''
     """
-    for given in dict.fromkeys((_as_read(text), text)):  # both, as in _notes
+    read = _as_read(text)
+    ways = [read, text]
+    for marked in (read, _without_codes(text)):
+        listed = marked
+        for _ in range(_MARKS_IN_A_ROW):
+            listed = _LISTS_A_WORD.sub(" ", listed)
+        ways += [marked, _SHELL_STRING.sub("", listed)]
+    for given in dict.fromkeys(ways):  # each, as in _notes
         bare = [_squeezed(given, marks) for marks in (_MARKS, _FEWER_MARKS)]
         ways = list(dict.fromkeys((given, *bare)))
         for judged in (_note, _glued_words):
@@ -868,9 +941,15 @@ def shown_line(value, *, limit: int | None = None) -> str:
     text = withhold_blocks(value)
     if limit is not None:
         text = _first_of(text, limit + _READ_ON)
-    one = " ".join(withhold_lines(text).split())
-    if note := squeezed_note(one):
-        return note
+    lines = text.splitlines()
+    notes, one = [""] * len(lines), ""
+    for ways in _readings(lines):
+        # a note in place of a secret's first lines may hide what the rest of it is: so
+        # the line is judged with fewer of them first
+        notes = _squeezed_too(_noted(notes, ways), lines)
+        one = " ".join(" ".join(note or x for note, x in zip(notes, lines)).split())
+        if note := squeezed_note(one):
+            return note
     if limit is None or len(one) <= limit:
         return publishable(one)
     cut = cut_short(one, limit)
