@@ -498,18 +498,18 @@ def test_a_file_of_long_answers_is_read_in_a_few_seconds(answer):
 @pytest.mark.parametrize("unit", ["word ", "| a | b |\n", "a\n"])
 @pytest.mark.parametrize("times, limit", [(300, None), (10_000, 400)])
 def test_one_line_of_a_long_text_is_shown_in_a_moment(unit, times, limit):
-    """Twice the text takes at most about twice the time, on a slow machine as on a fast one:
-    a cost that grew with the square would take four times. All of the text is judged where
-    no ``limit`` is given."""
+    """Four times the text takes about four times the time, on a slow machine as on a fast
+    one: a cost that grew with the square would take sixteen. All of the text is judged
+    where no ``limit`` is given."""
     from crowsnest.live import shown_line
 
     line = unit * times
     assert shown_line(line, limit=limit)
-    assert _times_longer(lambda text: shown_line(text, limit=limit), line) < 3
+    assert _times_longer(lambda text: shown_line(text, limit=limit), line) < 8
 
 
 def _times_longer(run, text, tries=3):
-    """How many times longer ``run`` takes for ``text`` twice than for ``text``: the least
+    """How many times longer ``run`` takes for four of ``text`` than for one: the least
     of a few tries, since another process can only make one look slower. No answer kept
     from before is used."""
     import time
@@ -529,16 +529,16 @@ def _times_longer(run, text, tries=3):
     rounds = 1  # as many as a coarse clock can tell (Windows: 16 ms)
     while took(text, rounds) < 0.2:
         rounds *= 2
-    pairs = [(took(text, rounds), took(text * 2, rounds)) for _ in range(tries)]
-    once, twice = map(min, zip(*pairs, strict=True))
-    return twice / once
+    pairs = [(took(text, rounds), took(text * 4, rounds)) for _ in range(tries)]
+    once, four = map(min, zip(*pairs, strict=True))
+    return four / once
 
 
 def test_a_cost_that_grows_with_the_square_is_seen():
     def squares(text):
         return sum(1 for _ in text for _ in text)
 
-    assert _times_longer(squares, "x" * 1000) > 3
+    assert _times_longer(squares, "x" * 1000) > 8
 
 
 def test_a_cost_behind_a_kept_answer_is_seen(monkeypatch):
@@ -549,7 +549,7 @@ def test_a_cost_behind_a_kept_answer_is_seen(monkeypatch):
         return ""
 
     monkeypatch.setattr(live, "_squeezed_table", squares)
-    assert _times_longer(live.squeezed_note, "a word " * 400) > 3
+    assert _times_longer(live.squeezed_note, "a word " * 400) > 8
 
 
 HALVES = f"use {A} {B} for the upload"
