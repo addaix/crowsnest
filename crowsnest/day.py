@@ -145,15 +145,26 @@ def _items(value: str) -> list[str]:
     >>> _items('1. squash?\\n2) rebase?\\nwhich key?')
     ['squash?', 'rebase?', 'which key?']
     """
-    from crowsnest.live import withhold_lines
+    from crowsnest.live import squeezed_note, withhold_blocks, withhold_lines
 
-    found = [""]
-    for line in withhold_lines(value or "").splitlines():  # judged before they part
+    written = withhold_blocks(value or "").splitlines()
+    judged = withhold_lines(value or "").splitlines()  # while its lines are together
+    entries: list[list[tuple[str, str]]] = [[]]
+    for line, shown in zip(written, judged):
+        # told apart by the line as written: a note in its place has no indent
         bullet = re.match(r"\s*(?:[-*]|\d+[.)])\s+", line)
         if bullet or not line[:1].isspace():
-            found.append("")
-        found[-1] += " " + line[bullet.end() if bullet else 0 :].strip()
-    return [x.strip() for x in found if not _says_nothing(x.strip())]
+            entries.append([])
+        text = line[bullet.end() if bullet else 0 :].strip()
+        entries[-1].append((text, text if shown == line else shown.strip()))
+    # an entry is one line from here on, so it is judged as one too, before the notes in it
+    # hide what the rest of it is
+    found = (
+        squeezed_note(" ".join(text for text, _ in entry))
+        or " ".join(shown for _, shown in entry).strip()
+        for entry in entries
+    )
+    return [x for x in found if not _says_nothing(x)]
 
 
 def _outside_fences(text: str) -> str:

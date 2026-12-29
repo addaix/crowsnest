@@ -774,6 +774,22 @@ def test_no_part_of_a_secret_of_many_lines_is_left_on_one(mark, width):
         assert "withheld" in shown and not any(x in shown for x in parts if len(x) > 5)
 
 
+@pytest.mark.parametrize("mark", ["{n} | > {}", ">>> {}", "{n} | {}", "{}"])
+@pytest.mark.parametrize("width", [8, 12, 20])
+def test_no_part_of_a_secret_of_many_lines_is_left_in_a_ledgers_entry(mark, width):
+    from crowsnest.day import _items, _line
+
+    long = "sk-" + "ant-api03-" + (A[4:] + B) * 3
+    parts = [long[i : i + width] for i in range(0, len(long), width)]
+    lines = [mark.replace("{n}", str(12 + i)).format(x) for i, x in enumerate(parts)]
+    entry = "\n".join(
+        ["- is this one used:", *(f"  {x}" for x in lines), "- squash\n  it?"]
+    )
+    shown = [_line(x) for x in _items(entry)]
+    assert shown[-1] == "squash it?" and "withheld" in str(shown[:-1])
+    assert not any(x in str(shown) for x in parts if len(x) > 5)
+
+
 @pytest.mark.parametrize("run", ["x" + " " * 40_000 + "x", "x" + "*" * 40_000 + "/x"])
 def test_a_long_run_of_one_mark_is_judged_in_a_moment(run):
     import time
