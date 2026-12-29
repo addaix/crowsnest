@@ -676,40 +676,119 @@ def surely_only_looks(text: str) -> bool:
     ...  for do in ("git remote $(echo $b)", "git -c x=y log", "awk -f a $b", "$do $b")]
     [False, False, False, False]
     """
+    commands = _commands(text)
+    return commands is not None and all(map(_looks, commands))
+
+
+def _commands(text: str, *, count: str = "0") -> list[list[str]] | None:
+    """The words of each command in ``text``, those in a ``$(...)`` first; ``None`` where a
+    doubt is left about where one begins or ends. ``count`` stands for each ``$((...))``."""
     text = re.sub(r"(?<=\s)\\\n", " ", text)
     if len(text) > _LONGEST_LOOK or _GAVE in text:
-        return False
-    text = _COUNTS.sub("0", text)
+        return None
+    text = _COUNTS.sub(count, text)
     if _ODD.search(text) or "$((" in text:
-        return False
+        return None
     text = _TO_NOWHERE.sub("", text)
+    commands: list[list[str]] = []
     while found := _INNER.search(text):
-        if not _each_looks(found.group(1)):
-            return False
+        if (inner := _split_in_words(found.group(1))) is None:
+            return None
+        commands += inner
         text = text[: found.start()] + _GAVE + text[found.end() :]
-    return "$(" not in text and _each_looks(text)
+    outer = None if "$(" in text else _split_in_words(text)
+    return None if outer is None else commands + outer
 
 
-def _each_looks(text: str) -> bool:
-    """:func:`surely_only_looks` of a text whose substitutions were judged. What no word
-    and no end of a command begins with is a doubt: a redirect, a quote that never closes."""
-    words: list[str] = []
+def _split_in_words(text: str) -> list[list[str]] | None:
+    """:func:`_commands` of a text whose substitutions were taken out. What no word and no
+    end of a command begins with is a doubt: a redirect, a quote that never closes."""
+    commands: list[list[str]] = [[]]
     at = 0
     while at < len(text):
         found = _WORD_OR_END.match(text, at)
         if not found or (found["word"] or "").startswith("#"):
-            return False
+            return None
         at = found.end()
         if found["word"]:
-            words.append(found["word"])
+            commands[-1].append(found["word"])
         elif found["end"] == "(":
-            if any(w not in _OPENERS for w in words):
-                return False  # `f ()` makes a function, `a=(...)` a list
+            if any(w not in _OPENERS for w in commands[-1]):
+                return None  # `f ()` makes a function, `a=(...)` a list
         elif found["end"]:
-            if not _looks(words):
-                return False
-            words = []
-    return _looks(words)
+            commands.append([])
+    return commands
+
+
+#: The :data:`_LOOKERS` whose words name no folder and no file.
+_NAMES_NO_PLACE = frozenset(
+    ("echo", "printf", "tr", "true", "false", ":", "break", "continue", "sleep", "gh")
+)
+
+
+#: What ``test`` asks about a file: ``-d``, not ``-n`` (a text) or ``-eq`` (a number).
+_OF_A_FILE = re.compile(r"-(?:[a-mo-yA-Z]|nt|ot|ef)$")
+
+#: A variable where it is used, and the ones whose value the check knows without being told.
+_NAMED = re.compile(r"\$\{?(\w+)\}?")
+_KNOWN_OUTSIDE = frozenset(("HOME", "PP"))
+
+
+def _names_in_places(text: str) -> set[str] | None:
+    """The variables in the folders and files that a command which only looks looks in;
+    ``None`` where one of those is not told by the command itself: it comes from another
+    command's answer, from ``read``, from outside, or from a name that is given later.
+
+    >>> _names_in_places("for r in a b; do n=$(git -C /x/$r log | wc -l); echo $n; done")
+    {'r'}
+    >>> [_names_in_places(f"for r in a b; do {do}; done")
+    ...  for do in ("git -C $(cat $r) log", "o=$(cat $r); ls /x/$o", "ls $o", "ls $o; o=$r")]
+    [None, None, None, None]
+    """
+    commands = _commands(text, count=_GAVE)
+    if commands is None:
+        return None
+    given: dict[str, list[str]] = {}
+    places: list[str] = []
+    for words in commands:
+        while words and words[0] in _OPENERS:
+            words = words[1:]
+        first, *rest = words or [":"]
+        if not rest and _KEPT_IN.fullmatch(first):
+            name, value = first.split("=", 1)
+            given.setdefault(name, []).append(value)
+        elif first == "for":  # with no list it takes what the script was given
+            given.setdefault(rest[0], []).extend(rest[2:] or [_GAVE])
+        elif first == "read":
+            for name in rest:
+                given.setdefault(name, []).append(_GAVE)
+        elif first == "git":
+            places += [folder for at, folder in itertools.pairwise(rest) if at == "-C"]
+        elif first in ("test", "["):  # `-d x` asks about a folder, `a = b` compares text
+            places += [x for how, x in itertools.pairwise(rest) if _OF_A_FILE.match(how)]
+        elif first not in _NAMES_NO_PLACE:
+            places += rest
+
+    told = set(_KNOWN_OUTSIDE)
+
+    def is_told(word: str) -> bool:
+        left = _NAMED.sub("", word)
+        return not ("$" in left or _GAVE in left) and _used_names(word) <= told
+
+    while more := {n for n in given.keys() - told if all(map(is_told, given[n]))}:
+        told |= more
+    if not all(map(is_told, places)):
+        return None
+    for name in told - _KNOWN_OUTSIDE:  # each is given before it is used
+        begins = re.search(rf"(?<![\w$]){name}=|\bfor[ \t]+{name}\b", text)
+        used = re.search(rf"\$\{{?{name}\b", text)
+        if used and not (begins and begins.start() < used.start()):
+            return None
+    return {name for place in places for name in _used_names(place)} - _KNOWN_OUTSIDE
+
+
+def _used_names(text: str) -> set[str]:
+    return {found.group(1) for found in _NAMED.finditer(text)}
 
 
 def _looks(words: list[str]) -> bool:
@@ -2664,7 +2743,8 @@ def _spelled(cmd: Command) -> list[Command]:
     try:
         others = spellings(cmd.text, **asked)
     except RuntimeError as exc:  # too many to put in, and none is left out in silence
-        if not surely_only_looks(cmd.text):
+        looked_in = _names_in_places(cmd.text) if surely_only_looks(cmd.text) else None
+        if looked_in is None:
             raise _too_much(cmd, exc) from None
         # it did nothing in the folders it looked in, but a later command may have
         try:
@@ -2672,6 +2752,8 @@ def _spelled(cmd: Command) -> list[Command]:
             others = spellings(cmd.text, **asked, most=most, every=True)
         except RuntimeError as more:
             raise _too_much(cmd, more) from None
+        if any(looked_in & _used_names(text) for text in others):
+            raise _too_much(cmd, exc) from None  # a folder is not written out
     if not others:
         return [cmd]
     put_in = not any(_USED_NAME.search(text) for text in others)
