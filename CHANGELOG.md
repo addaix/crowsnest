@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.521] - 2026-12-29
+
+- A long loop that only looks no longer keeps its session ([#899](https://github.com/addaix/crowsnest/pull/899))
+
 ## [0.0.520] - 2026-12-29
 
 - Relations page: twelve small faults of the map, the details and the inbox ([#902](https://github.com/addaix/crowsnest/pull/902))
