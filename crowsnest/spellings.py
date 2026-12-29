@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import fnmatch
 import itertools
+import math
 import os
 import re
 import shlex
@@ -207,6 +208,21 @@ def _given(text: str, cwd: str, may_look) -> dict[str, list[str]]:
     return {name: list(values) for name, values in given.items()}
 
 
+def _each_with_each(text: str, given: dict, long: dict) -> None:
+    """Raises where :func:`_filled` would put the values of two names in side by side and not
+    each with each: two long loops, others with too many ways between them, or a name with
+    several values of which one holds the long one's."""
+    used = {a or b for a, b in _USED.findall(text)}
+    ways = math.prod(len(values) for name, values in given.items() if name in used)
+    held = any(
+        len(values) > 1 and any(long.keys() & {a or b for a, b in _USED.findall(v)})
+        for values in given.values()
+        for v in values
+    )
+    if len(long) > 1 or ways > MAX_SPELLINGS or held:
+        raise RuntimeError("one command has a long loop and others that depend on it")
+
+
 def _with_values(text: str, cwd: str, may_look, most: int, every: bool) -> Iterator[str]:
     """``text`` once per way to put in the values its variables are given in it."""
     given = _given(text, cwd, may_look) if "$" in text else {}
@@ -221,8 +237,8 @@ def _with_values(text: str, cwd: str, may_look, most: int, every: bool) -> Itera
     if not long:
         yield from _filled(text, given)
         return
-    if every and len(long) > 1:  # they are put in side by side, not each with each
-        raise RuntimeError("one command has two long loops")
+    if every:
+        _each_with_each(text, given, long)
     long = {name: _full(values, given, name) for name, values in long.items()}
     ways = 0
     # the others first, so that each word a long list is used in stands there in full

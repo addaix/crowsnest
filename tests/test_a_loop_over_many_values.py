@@ -98,6 +98,10 @@ MAY_LEAVE = [
     "git -C {repo} diff main --out\\\nput=$r",
     "sed -n 1,5p '-i' {repo}/$r",
     "cd {repo}/$r && echo b >&2$x",
+    "o=$(echo x --output={repo}/$r); git -C {repo} diff main..$o",
+    "cd {repo}/$r && printf -vPATH %s {repo}/bin:$PATH && git status",
+    "[ '-v' \"$r\" ]",
+    "[ $r x ]",
 ]
 
 
@@ -210,5 +214,22 @@ def test_two_long_loops_that_look_keep_the_session(repo, told):  # noqa: F811
     told.sh(
         f"for o in {a}; do for r in {b}; do git -C {repo}/../$o/$r status; done; done"
     )
+    with pytest.raises(RuntimeError, match="--verified"):
+        told.why()
+
+
+@pytest.mark.parametrize(
+    "do",
+    [
+        "for o in {33}; do for d in $r/x $r/y; do git -C {repo}/../$o/$d status; done; done",
+        "for o in {33}; do for f in $r/x/a $r/y/a; do head -3 {repo}/../$o/$f; done; done",
+        "for o in {33}; do for d in x y; do git -C {repo}/../$o/$r/$d status; done; done",
+        "for d in $r $r/docs; do git -C {repo}/../$d status; done",
+        "ls {repo}/../$p/$r; p=$r; p=x",
+    ],
+)
+def test_other_names_beside_a_long_loop_keep_the_session(repo, told, do):  # noqa: F811
+    """Not each of their values would be put in with each folder."""
+    told.sh(_loop(do.replace("{33}", " ".join(f"o{i}" for i in range(33))), repo))
     with pytest.raises(RuntimeError, match="--verified"):
         told.why()

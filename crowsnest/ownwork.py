@@ -729,10 +729,18 @@ def _looks(words: list[str]) -> bool:
         names = rest[:1] if first == "for" else [w for w in rest if w != "-r"]
         return bool(names) and all(re.fullmatch(_OWN_NAME, name) for name in names)
     if first in _LOOKERS:
-        return "-v" not in rest or first not in ("printf", "test", "[")
+        # `-v` names a variable to set, or runs what stands in an index
+        return first not in ("printf", "test", "[") or not any(
+            w[0] == "$" or re.sub(r"['\"]", "", w).startswith("-v") for w in rest
+        )
     if first in ("git", "gh"):
         return _asks(first, rest)
     return bool(_PLAIN_LOOK.fullmatch(" ".join(words)))
+
+
+def _bare_dollar(word: str) -> bool:
+    """Does ``word`` hold a variable outside quotes: one that may split into several words?"""
+    return "$" in re.sub(r"'[^']*'|\"[^\"]*\"", "", word)
 
 
 def _asks(tool: str, words: list[str]) -> bool:
@@ -757,9 +765,11 @@ def _asks(tool: str, words: list[str]) -> bool:
         return all(
             w in _GH_FLAGS or re.match(r"[\w'\"$]", w) for w in rest[1:]
         ) and not any(w.strip("'\"").startswith("-") for w in rest[1:] if w[0] in "'\"")
-    # a word that is a variable, or in quotes, may be an option
+    # a word that is a variable, or in quotes, may be an option, or more than one word
     return verb in _GIT_ASKS and all(
-        w in _GIT_FLAGS or _GIT_SAYS.fullmatch(w) or re.match(r"[\w./@^:]", w)
+        w in _GIT_FLAGS
+        or _GIT_SAYS.fullmatch(w)
+        or (re.match(r"[\w./@^:]", w) and not _bare_dollar(w))
         for w in rest
     )
 
