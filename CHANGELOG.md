@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.527] - 2026-12-29
+
+- More marks that a line may open with are read as marks ([#906](https://github.com/addaix/crowsnest/pull/906))
+
 ## [0.0.526] - 2026-12-29
 
 - A command that loops over more than 64 values keeps its session (reverts [#899](https://github.com/addaix/crowsnest/issues/899)) ([#909](https://github.com/addaix/crowsnest/pull/909))
