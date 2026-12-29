@@ -16,7 +16,7 @@ from test_reaper_keeps_more import (  # noqa: F401
     told,
 )
 
-from crowsnest import guard
+from crowsnest import guard, spellings
 from crowsnest.ownwork import Command, OwnWork
 
 #: When the branch of the checkout beside the session's was last committed on.
@@ -141,7 +141,8 @@ def test_a_move_whose_reflog_was_expired_keeps_as_before(told, old):  # noqa: F8
 def test_a_session_whose_first_records_have_no_time_began_at_its_first_time(tmp_path):
     path = tmp_path / "t.jsonl"
     dated = '{"timestamp": "2026-01-01T00:00:00Z"}\n'
-    path.write_text('{"type": "summary"}\n' * 60 + dated)
+    later = '{"timestamp": "2026-01-02T00:00:00Z"}\n'
+    path.write_text('{"type": "summary"}\n' * 60 + later + dated)
     assert guard._first_stamp(path) == guard._epoch("2026-01-01T00:00:00Z")
 
 
@@ -183,8 +184,33 @@ def test_work_in_a_folder_of_a_long_list_in_braces_keeps(repo, tmp_path, told, c
     assert "d57" in told.why()
 
 
-def test_a_long_list_in_braces_beside_an_unread_name_keeps(repo, tmp_path, told):  # noqa: F811
+@pytest.mark.parametrize(
+    "command",
+    [
+        "for f in $(echo a.py); do sed -i s/1/2/ {}/{{{}}}/$f; done",
+        'f=$(cat name); sed -i s/1/2/ "{}"/{{{}}}/"$f"',
+        "sed -i s/1/2/ {}/{{{{q1,q2}},{}}}/$f",
+    ],
+)
+def test_a_long_list_in_braces_beside_an_unread_name_keeps(repo, tmp_path, told, command):  # noqa: F811
     names = ",".join(["d57", *(f"a-folder-with-a-long-name-{i}" for i in range(100))])
-    told.sh(f"for f in $(echo a.py); do sed -i s/1/2/ {tmp_path}/{{{names}}}/$f; done")
+    told.sh(command.format(tmp_path, names))
     with pytest.raises(RuntimeError, match="--verified"):
         told.why()
+
+
+def test_a_branch_named_by_two_lists_in_braces_is_read(repo, told):  # noqa: F811
+    _git("switch", "-q", "-c", "feat/b3y", cwd=repo)
+    (repo / "a.py").write_text("a = 2\n")
+    _git("commit", "-qam", "a = 2", cwd=repo)
+    _git("switch", "-q", "main", cwd=repo)
+    told.sh(
+        "for r in {a,b,c,d,e,f,g,h}{1,2,3,4,5,6,7,8}{x,y}; do git branch feat/$r wip; done"
+    )
+    assert "feat/b3y" in told.why()
+
+
+def test_lists_in_braces_that_name_too_many_paths_are_not_written_out():
+    names = ",".join(f"n{i}" for i in range(3_500))
+    with pytest.raises(RuntimeError, match="paths"):
+        spellings.every_braced(f"/w/{{{names}}}/{{{names}}}")

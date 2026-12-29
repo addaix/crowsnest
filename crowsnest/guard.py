@@ -80,7 +80,7 @@ from crowsnest.config import (
 )
 from crowsnest.paths import data_dir
 from crowsnest.registry import LiveSession, claude_home, live_sessions, pid_alive
-from crowsnest.spellings import _braced
+from crowsnest.spellings import every_braced
 
 __all__ = [
     "ARCHIVE_CHECKS",
@@ -616,17 +616,25 @@ _NOT_WORK = (
 )
 
 
+#: How many dated records :func:`_first_stamp` reads.
+_FIRST_FEW = 50
+
+
 def _first_stamp(path: Path) -> float | None:
-    """The first record's timestamp in a transcript, as epoch seconds."""
+    """When a transcript began, as epoch seconds: the earliest time of its first dated
+    records, which a resumed session may have after many that have none."""
+    stamps: list[float] = []
     try:
         with path.open("rb") as f:
-            for line in f:  # a resumed one may open with many that have none
+            for line in f:
                 found = re.search(rb'"timestamp"\s*:\s*"([^"]+)"', line)
-                if found:
-                    return _epoch(found.group(1).decode()) or None
+                if found and (at := _epoch(found.group(1).decode())):
+                    stamps.append(at)
+                    if len(stamps) == _FIRST_FEW:
+                        break
     except OSError:
         return None
-    return None
+    return min(stamps, default=None)
 
 
 def _transcripts(transcript: Path) -> list[Path]:
@@ -642,10 +650,33 @@ def _transcripts(transcript: Path) -> list[Path]:
 #: The longest name most file systems give a file.
 _LONGEST_NAME = 255
 
-#: A word with a list in braces and, after it, a name: ``w/{a,b}/$f``.
-_LIST_THEN_NAME = re.compile(
-    r"""[^\s'"`;|&()<>{}]*(\{[^{}\s]*,[^{}\s]*\})[^\s'"`;|&()<>]*\$"""
+#: One word of a command, with the quotes in it.
+_WHOLE_WORD = re.compile(
+    r"""(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s;|&()<>'"\\])+""", re.DOTALL
 )
+#: A list in braces, ``{a,b}``, not a name in them, ``${a}``.
+_A_LIST = re.compile(r"(?<!\$)\{[^\s;|&()<>]*?,")
+
+
+def _list_then_name(command: str) -> bool:
+    """Does a word of ``command`` hold a list in braces longer than a name may be, and
+    after its start a variable?
+
+    >>> long = ",".join(f"folder-{i}" for i in range(40))
+    >>> _list_then_name("ls w/{" + long + "}/$f"), _list_then_name("ls $W/{" + long + "}")
+    (True, False)
+    >>> _list_then_name('ls "w"/{{q,r},' + long + '}/"$f"'), _list_then_name("ls w/{a,b}/$f")
+    (True, False)
+    """
+    if len(command) <= _LONGEST_NAME or "{" not in command or "$" not in command:
+        return False
+    return any(
+        (opened := _A_LIST.search(word))
+        and "$" in word[opened.start() :]
+        and len(word) - opened.start() > _LONGEST_NAME
+        for word in _WHOLE_WORD.findall(command)
+        if len(word) > _LONGEST_NAME
+    )
 
 
 def _paths_in(kind: bytes, value: str) -> Iterable[str]:
@@ -656,7 +687,7 @@ def _paths_in(kind: bytes, value: str) -> Iterable[str]:
             yield value if kind == b"cwd" else os.path.dirname(value)
         return
     # which file was meant cannot be told, and a long list is no short one's few folders
-    if any(len(said) > _LONGEST_NAME for said in _LIST_THEN_NAME.findall(value)):
+    if _list_then_name(value):
         raise RuntimeError(
             "one command names files by a long list in braces and a variable; whoever has"
             " read the session can close it with --verified"
@@ -876,13 +907,20 @@ def _checkout_top(folder: Path) -> str | None:
 
 def _each_braced(paths: Iterable[str]) -> Iterator[str]:
     """``paths``, one that holds a list in braces as each path it stands for: ``w/{a,b}/$f``
-    is no folder, and with a long list no name a folder could have (#894).
+    is no folder, and with a long list no name a folder could have (#894). ``path`` too,
+    where one could be called that.
 
     >>> list(_each_braced(["/w/x", "/w/{a,b}/c"]))
-    ['/w/x', '/w/a/c', '/w/b/c']
+    ['/w/x', '/w/{a,b}/c', '/w/a/c', '/w/b/c']
     """
     for path in paths:
-        yield from _braced(path) if "{" in path else (path,)
+        if "{" not in path:
+            yield path
+            continue
+        if all(len(os.fsencode(step)) <= _LONGEST_NAME for step in path.split("/")):
+            yield path
+        written = every_braced(path)
+        yield from written if written != [path] else ()
 
 
 def _checkouts(
