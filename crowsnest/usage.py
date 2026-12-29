@@ -212,6 +212,7 @@ def parse_line(line: str) -> dict | None:
         "resets_at": week.get("resets_at"),
         "five_hour": five,
         "home": home if isinstance(home, str) and home else None,
+        "source": j.get("source"),
     }
 
 
@@ -270,15 +271,17 @@ def current(
     rows = [r for r in rows if r["resets_at"] == week] or rows
     jitter = max(stale_margin, min(reset_floor, DFLT_RESET_FLOOR) / 2)
     by = replace(by, confirm=reset_confirm, jitter=jitter)
-    timed = all(r["t"] is not None for r in rows)
+    rows = _all_timed(rows)
+    timed = rows[0]["t"] is not None
 
-    def climbed(began: datetime, first: float) -> float:
+    def climbed(began: datetime, first: float) -> tuple[float, bool]:
         since = [r for r in rows if r["t"] >= began]
         before = [r for r in rows if r["t"] < began]
         return climb(since, start=(first, began), before=before, by=by)
 
     if timed and reset_at is not None and _in_week(reset_at, week):
-        return climbed(climb_began(rows, reset_at, by=by), 0.0), False, week
+        pct, sure = climbed(climb_began(rows, reset_at, by=by), 0.0)
+        return pct, not sure, week
     pcts = [r["pct"] for r in rows]
     top = max(pcts)
     after = rows[pcts.index(top) + 1 :]
@@ -288,8 +291,25 @@ def current(
     if not timed:
         later = after[after.index(low[0]) :]
         return max(r["pct"] for r in later if r["pct"] < top - stale_margin), True, week
-    first = _first_of_a_run(low, by)
-    return climbed(first["t"], first["pct"]), True, week
+    first = _first_of_a_run(low, after, by)
+    if first is None:
+        return top, False, week
+    return climbed(first["t"], first["pct"])[0], True, week
+
+
+def _all_timed(rows: list[dict]) -> list[dict]:
+    """``rows`` with the time of the reading before, or after, where one has none of its
+    own; as they are where none has.
+
+    >>> [r["t"] for r in _all_timed([{"t": t} for t in (None, 1, None, 2)])]
+    [1, 1, 1, 2]
+    """
+    at = next((r["t"] for r in rows if r["t"] is not None), None)
+    out = []
+    for row in rows:
+        at = row["t"] if row["t"] is not None else at
+        out.append(row if row["t"] is not None else {**row, "t": at})
+    return out
 
 
 def _in_week(reset_at: datetime, week: int | None) -> bool:
@@ -324,16 +344,26 @@ def _is_a_new_week(low: list[dict], stale: set[float], floor: float, by: Climb) 
     return True
 
 
-def _first_of_a_run(low: list[dict], by: Climb) -> dict:
-    """The first of ``by.confirm`` readings that follow each other closely: an old low that
-    comes back about hourly begins no week."""
-    first = 0
-    for k in range(1, len(low)):
-        if low[k]["t"] - low[k - 1]["t"] > timedelta(minutes=by.low_gap_min):
-            first = k
-        if k - first + 1 >= by.confirm:
-            return low[first]
-    return low[0]
+def _first_of_a_run(low: list[dict], after: list[dict], by: Climb) -> dict | None:
+    """The first of ``by.confirm`` readings of ``low`` that follow each other closely among
+    the readings ``after`` the max: an old low that comes back about hourly between others
+    begins no week (``None``), nor does one session that shows one old value again."""
+    gap = timedelta(minutes=by.low_gap_min)
+    lows = {id(r) for r in low}
+    run: list[dict] = []
+    between = 0
+    for row in after:
+        if id(row) not in lows:
+            between += 1
+            continue
+        if run and row["t"] - run[-1]["t"] > gap and between >= by.confirm:
+            run = []
+        run.append(row)
+        between = 0
+        rises = run[0]["pct"] <= by.restart or run[-1]["pct"] > run[0]["pct"]
+        if len(run) >= by.confirm and rises:
+            return run[0]
+    return None
 
 
 def declared_reset(
@@ -419,20 +449,28 @@ def read_usage(
             f"Logged here: {profiles(usage_dir_=folder) or 'none'}"
         )
     lines = path.read_text().splitlines()
-    rows = [r for r in map(parse_line, lines[-window:]) if r]
+    # A line that names the config dir it was written under, and not this profile's, is
+    # another account's reading under a wrong label (#490). Lines without one (the older
+    # logger) stay; so does everything when the profile's home is not known.
+    mine = home if home is not None else _profile_home(profile, config)
+    homes: dict[str | None, bool] = {None: True}
+
+    def is_mine(row: dict) -> bool:
+        if (at := row["home"]) not in homes:
+            homes[at] = mine is None or _same_home(at, mine)
+        return homes[at]
+
+    def read(lines: Iterable[str]) -> list[dict]:
+        return [r for r in map(parse_line, lines) if r and is_mine(r)]
+
+    rows = read(lines[-window:])
     weeks = [r["resets_at"] for r in rows if r["resets_at"] is not None]
     reset_at = declared_reset(profile, usage_dir_=folder)
     now = now or datetime.now()
     if reset_at and (reset_at > now or not _in_week(reset_at, max(weeks, default=None))):
         reset_at = None
     if reset_at:
-        rows = [r for r in map(parse_line, lines) if r]
-    # A line that names the config dir it was written under, and not this profile's, is
-    # another account's reading under a wrong label (#490). Lines without one (the older
-    # logger) stay; so does everything when the profile's home is not known.
-    mine = home if home is not None else _profile_home(profile, config)
-    if mine is not None:
-        rows = [r for r in rows if r.get("home") is None or _same_home(r["home"], mine)]
+        rows = read(lines)
     if not rows:
         raise ValueError(f"{path}: no weekly reading in its last {window} lines")
     if from_ := reset_at or rows[-1]["t"]:

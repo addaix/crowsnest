@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import random
+import time
 from datetime import datetime, timedelta
 
 import pytest
@@ -118,5 +119,75 @@ def test_no_order_of_old_readings_lifts_the_value():
             top = max(top, m // 60)
             pct = rng.choice(STALE) if rng.random() < 0.4 else top
             rows.append({"t": BEGAN + timedelta(minutes=m), "pct": pct})
-        got = climb(rows, start=(0.0, BEGAN), before=before)
-        assert top - 1 <= got <= top
+        got, sure = climb(rows, start=(0.0, BEGAN), before=before)
+        assert sure and top - 1 <= got <= top
+
+
+def _flat(value, begins, lasts, *, every=5):
+    return [(m, value) for m in range(begins, begins + lasts, every)]
+
+
+def test_an_old_low_that_comes_back_is_no_new_week(tmp_path):
+    high = _flat(80, 0, 300, every=2)
+    for lows in ([61, 121, 181], [61, 61.5, 62]):
+        _log(tmp_path, [*high, *((m, 14) for m in lows)])
+        got = _read(tmp_path, after=300)
+        assert got.pct == 80 and not got.reset_suspected
+
+
+@pytest.mark.parametrize("value, begins", [(60, 1200), (32, 660), (28, 660)])
+@pytest.mark.parametrize("lasts", [15, 300])
+def test_a_value_that_jumped_while_the_log_was_quiet_is_read(
+    tmp_path, value, begins, lasts
+):
+    """The account was used on another machine; the value may then stand still."""
+    before = [(-60 + m, 98) for m in range(0, 60, 5)]
+    climbing = [(m, m // 30) for m in range(0, 601, 5)]
+    rows = [*before, *climbing, *_flat(value, begins, lasts)]
+    _log(tmp_path, rows, declared=0)
+    got = _read(tmp_path, after=begins + lasts)
+    assert got.pct == value
+    # the next reading on the climb settles it
+    _log(tmp_path, [*rows, (begins + lasts, 20)], declared=0)
+    if got.reset_suspected:
+        assert _read(tmp_path, after=begins + lasts + 1).pct == 20
+
+
+def test_a_week_first_read_hours_after_its_reset(tmp_path):
+    _log(tmp_path, [(-5, 98), *_flat(25, 720, 60)], declared=0)
+    assert _read(tmp_path, after=780).pct == 25
+
+
+@pytest.mark.parametrize("per_h", [10, 20, 40])
+@pytest.mark.parametrize("every", [1, 10])
+def test_a_fast_climb_is_followed(tmp_path, per_h, every):
+    rows = [(m, m * per_h // 60) for m in range(0, 121, every)]
+    _log(tmp_path, [(-5, 98), *rows], declared=0)
+    assert _read(tmp_path, after=121).pct == 2 * per_h
+
+
+def test_a_probe_is_the_truth_at_once():
+    def row(m, pct, **more):
+        return {"t": BEGAN + timedelta(minutes=m), "pct": pct, **more}
+
+    rows = [row(0, 0), row(5, 1), row(6, 84), row(10, 60, source="probe")]
+    assert climb(rows, start=(0.0, BEGAN)) == (60, True)
+    assert climb([*rows, row(11, 84), row(12, 61)], start=(0.0, BEGAN)) == (61, True)
+
+
+def test_one_line_without_a_time_does_not_undo_a_declared_reset(tmp_path):
+    _log(tmp_path, [(-9, 98), *((m, m // 30) for m in range(0, 600, 5))], declared=0)
+    log = next(tmp_path.glob("*.jsonl"))
+    lines = log.read_text().splitlines()
+    odd = json.loads(lines[-1]) | {"t": "soon"}
+    log.write_text("\n".join([*lines, json.dumps(odd), lines[-1]]) + "\n")
+    assert _read(tmp_path, after=600).pct == 19
+
+
+def test_a_log_of_one_value_after_a_silence_is_read_quickly(tmp_path):
+    rows = [(m, m // 30) for m in range(0, 601, 5)]
+    many = [(1200 + m / 10, (60, 84)[m % 3 == 0]) for m in range(4000)]
+    _log(tmp_path, [*rows, *many], declared=0)
+    began = time.process_time()
+    assert _read(tmp_path, after=1700).pct == 60
+    assert time.process_time() - began < 5  # it took minutes

@@ -18,8 +18,13 @@ plus ``per_h`` for each hour since the climb was last seen, and at most ``max_le
   (the machine slept while the account was used elsewhere), or when they are values never
   seen before.
 
-What it cannot tell apart is a true value that climbs faster than ``step`` a line through
-values that old readings keep showing: it then reads late.
+- A reading that measured the account (``source: probe``) is the truth, and the climb goes
+  on from it.
+
+What it cannot tell apart is an old reading that comes back and a true value that jumped (the
+account was used on another machine). While only such readings came since the climb was last
+seen, the value is theirs and said to be unsure: too high makes a paced program stop early,
+too low makes it spend what is not there. The next reading on the climb settles it.
 """
 
 from __future__ import annotations
@@ -27,6 +32,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from itertools import pairwise
 
 __all__ = ["DFLT_CLIMB", "Climb", "climb", "climb_began"]
 
@@ -56,6 +62,8 @@ class Climb:
     jitter: float = 10.0
     #: Minutes between two low readings of a new week, at most: an old low comes back hourly.
     low_gap_min: float = 30.0
+    #: A run of one low value begins a week only at or under this; a higher one has to rise.
+    restart: float = 2.0
 
 
 DFLT_CLIMB = Climb()
@@ -65,25 +73,40 @@ def _hours(later: datetime, earlier: datetime) -> float:
     return max(0.0, (later - earlier).total_seconds() / 3600)
 
 
-def _top_of_a_chain(found: Sequence[tuple], cap: float, by: Climb) -> float | None:
-    """The top of the lowest rising chain in ``found``, ``(time, value)`` in time order, if
-    it is long enough; a higher chain waits behind it."""
+class _Chains:
+    """The rising chains among candidates, each as its first and last reading and its length.
+    Of those that end alike only the one that starts lowest is kept: all go on alike."""
 
-    def chain(start: int) -> list[tuple]:
-        out = [found[start]]
-        for t, value in found[start + 1 :]:
-            before, low = out[-1]
-            if low <= value <= min(low + by.step + by.per_h * _hours(t, before), cap):
-                out.append((t, value))
-        return out
+    def __init__(self, by: Climb):
+        self.by, self.at = (
+            by,
+            {},
+        )  # {(last value, last time): (first value, first time, n)}
 
-    chains = [chain(i) for i, (_, value) in enumerate(found) if value <= cap]
-    chains = [c for c in chains if len(c) >= by.confirm and c[-1][1] > c[0][1]]
-    if not chains:
-        return None
-    lowest = min(chains, key=lambda c: c[0][1])
-    lasted = lowest[-1][0] - lowest[0][0]
-    return lowest[-1][1] if lasted >= timedelta(minutes=by.lost_min) else None
+    def add(self, now: datetime, value: float, cap: float) -> None:
+        """One more candidate; one above ``cap`` is in no chain."""
+        if value > cap:
+            return
+        begins = (value, now, 0)
+        for (last, t), (first, since, n) in list(self.at.items()):
+            if last <= value <= last + self.by.step + self.by.per_h * _hours(now, t):
+                begins = min(begins, (first, since, n))
+                del self.at[last, t]
+        first, since, n = begins
+        self.at[value, now] = (first, since, n + 1)
+
+    def top(self) -> float | None:
+        """The top of the lowest chain that is long enough and rose, if it lasted; a higher
+        one waits behind it."""
+        long = [
+            (first, since, last, t)
+            for (last, t), (first, since, n) in self.at.items()
+            if n >= self.by.confirm and last > first
+        ]
+        if not long:
+            return None
+        _, since, last, t = min(long)
+        return last if t - since >= timedelta(minutes=self.by.lost_min) else None
 
 
 def _confirmed(
@@ -111,16 +134,19 @@ def climb(
     start: tuple[float, datetime],
     before: Iterable[dict] = (),
     by: Climb = DFLT_CLIMB,
-) -> float:
+) -> tuple[float, bool]:
     """The value the week that began at ``start``, ``(value, time)``, has climbed to by the
     end of ``rows``, its readings in time order (``t`` and ``pct``, as
     :func:`crowsnest.usage.parse_line` gives them). ``before`` are the readings of the week
-    before: a value among them is none that was never seen.
+    before: a value among them is none that was never seen. And whether it is sure: it is not
+    while every reading since the climb was last seen is above it.
 
     >>> at = lambda m, pct: {"t": datetime(2026, 1, 1) + timedelta(minutes=m), "pct": pct}
     >>> rows = [at(0, 0), at(5, 1), at(6, 84), at(10, 2), at(15, 84), at(20, 3), at(21, 84)]
     >>> climb(rows, start=(0, at(0, 0)["t"]), before=[at(-9, 84)])
-    3
+    (3, True)
+    >>> climb([*rows, *(at(700 + m, 60) for m in range(3))], start=(0, at(0, 0)["t"]))
+    (60, False)
     """
     first, began = start
     level, seen_at, rose_at = first, began, began
@@ -128,16 +154,26 @@ def climb(
     known = {row["pct"] for row in before}
     last = max((row["t"] for row in before if row["t"] <= began), default=began)
     quiet = False
-    unseen: list[tuple] = []  # candidates since the log was quiet
-    fresh: list[tuple] = []  # candidates never seen before
+    unseen = _Chains(by)  # candidates since the log was quiet
+    fresh = _Chains(by)  # candidates never seen before
+    stale = {row["pct"] for row in before}  # values that are known to be old readings
+    beside: set[float] = set()  # those that came between two readings on the climb
+    since: list[float] = []  # candidates since the climb was last seen
     past: list[tuple] = []
     for row in rows:
         value, now = row["pct"], row["t"]
         past.append((now, value))
-        quiet = quiet or now - last >= timedelta(minutes=by.lost_min)
+        if now - last >= timedelta(minutes=by.lost_min):
+            if not quiet:
+                stale -= {row["pct"] for row in before} - beside
+            quiet = True
         last = now
         new = value not in known
         known.add(value)
+        if row.get("source") == "probe":
+            level, seen_at, rose_at, quiet, since = value, now, now, False, []
+            unseen, fresh = _Chains(by), _Chains(by)
+            continue
         starting = level <= first + by.jitter
         reach = min(by.step + by.per_h * _hours(now, seen_at), by.max_leap)
         near = value <= level + reach or (starting and value <= first + by.jitter)
@@ -152,22 +188,29 @@ def climb(
                 )
             if value <= level or up is not None:
                 if value >= level - (by.jitter if starting else by.step):
-                    seen_at, unseen, quiet = now, [], False
+                    seen_at, unseen, quiet = now, _Chains(by), False
+                    beside.update(since)
+                    stale.update(since)
+                    since = []
                 if up is not None and up > level:
                     level, rose_at = up, now
                 continue
-        if quiet:
-            unseen.append((now, value))
-        if new:
-            fresh.append((now, value))
         cap = level + by.step + by.rise_per_h * _hours(now, rose_at)
-        tops = [_top_of_a_chain(unseen, cap, by) if quiet else None]
-        tops.append(_top_of_a_chain(fresh, cap, by))
+        if quiet:
+            unseen.add(now, value, cap)
+        if new:
+            fresh.add(now, value, cap)
+        tops = [unseen.top() if quiet else None, fresh.top()]
         top = max((t for t in tops if t is not None), default=level)
         if top > level:
-            level, seen_at, rose_at, unseen, quiet = top, now, now, [], False
-            fresh = [c for c in fresh if c[1] > level]
-    return level
+            level, seen_at, rose_at, quiet, since = top, now, now, False, []
+            unseen, fresh = _Chains(by), _Chains(by)
+        elif value > level and value not in stale:
+            since.append(value)
+    if len(since) < by.confirm:
+        return level, True
+    rose = all(a <= b for a, b in pairwise(since))
+    return since[-1] if rose else min(since), False
 
 
 def climb_began(
