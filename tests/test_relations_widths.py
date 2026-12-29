@@ -141,7 +141,7 @@ def test_a_row_of_views_that_goes_on_fades_where_it_is_cut(opened):  # noqa: F81
     page.locator("#sheet-close").click()
     expect(page.locator("#sheet")).to_be_hidden()
     assert views.evaluate("e => e.scrollWidth - e.clientWidth") <= 2
-    assert views.evaluate("e => getComputedStyle(e).maskImage") == "none"
+    expect(views).to_have_css("mask-image", "none")  # a moment after the row grew
 
 
 @pytest.mark.parametrize(
