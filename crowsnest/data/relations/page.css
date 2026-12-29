@@ -217,6 +217,7 @@ body[data-lens="inbox"] .boxes:not([hidden])~.sentence{display:none}
 .card>summary::-webkit-details-marker{display:none}
 .card-name{font-weight:600}
 .card-dots{display:flex;flex-wrap:wrap;gap:.2rem .7rem;font-family:var(--mono);font-size:.75rem;color:var(--ink-soft)}
+@media (max-width:59.99rem){.row.ask .row-say{-webkit-line-clamp:4}} /* with the choices it gives */
 .card-say{font-size:.875rem;color:var(--ink-soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tally.needs{color:var(--needs);font-weight:700}
 .tally.working{color:var(--accent)}
@@ -310,8 +311,9 @@ body.finding{overflow:hidden}
   .restb{flex:none;min-height:2.75rem}
   .foot{display:none}
   #sheet,#layers{left:auto;top:0;bottom:0;width:24rem;max-height:none;border-radius:0;border-top:0;border-left:1px solid var(--rule);padding-top:.8rem}
-  body.sheet-open .stage{margin-right:24rem}
-  body.sheet-open[data-lens="inbox"] #inbox{width:calc(100% - 24rem);margin:0 24rem 0 auto}
+  body.sheet-open :is(.under,.stage){margin-right:24rem}
+  body.sheet-open[data-lens="inbox"] #inbox{width:calc(100% - 24rem);margin:0 0 0 max(0px,calc((100% - 24rem - 52rem)/2))} /* centred in what the details leave */
+  .boxes{padding-left:max(.75rem,calc(50% - 25.25rem))} /* over the list it narrows */
   .backdrop{display:none}
 }
 .pick-start{display:none} /* a mouse only, below */
@@ -360,11 +362,11 @@ body .undo-toast-region{--undo-toast-bg:var(--ink);--undo-toast-fg:var(--ground)
 
 /* The chip row scrolls: an end fades where more lies beyond it, and it stops short of the clock. */
 .boxes{margin-right:.25rem}
-.boxes.fade-end,.seg.fade-end{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 1.75rem),transparent)}
-.boxes.fade-start,.seg.fade-start{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 1.75rem),transparent)}
-.boxes.fade-start.fade-end,.seg.fade-start.fade-end{-webkit-mask-image:linear-gradient(to right,transparent,#000 1.75rem,#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(to right,transparent,#000 1.75rem,#000 calc(100% - 1.75rem),transparent)}
+.picks.fade-end,.seg.fade-end{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 1.75rem),transparent)}
+.picks.fade-start,.seg.fade-start{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 1.75rem),transparent)}
+.picks.fade-start.fade-end,.seg.fade-start.fade-end{-webkit-mask-image:linear-gradient(to right,transparent,#000 1.75rem,#000 calc(100% - 1.75rem),transparent);mask-image:linear-gradient(to right,transparent,#000 1.75rem,#000 calc(100% - 1.75rem),transparent)}
 /* Several at once, in a label's own list: the list is ticked, then one action takes them all. */
-.lane-head{display:flex;align-items:center;gap:.5rem}
+.lane-head{display:flex;align-items:baseline;gap:.5rem}
 .lane-head h2{flex:1 1 auto;min-width:0}
 .pickbar{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:.35rem;padding:.4rem .75rem;overflow-x:auto;scrollbar-width:none}
 .pickbar::-webkit-scrollbar{display:none}
@@ -380,7 +382,7 @@ body .undo-toast-region{--undo-toast-bg:var(--ink);--undo-toast-fg:var(--ground)
 .pickbar #pick-off{margin-left:auto}
 }
 @media (max-width:32rem){.pickbar.asks{flex-wrap:wrap;overflow:visible}.pickbar.asks .pick-count{flex-basis:100%}.pickbar.asks #pick-off{margin-left:auto}} /* "Tick items first", on a line of its own */
-#pick-on{border-color:transparent;background:none;font-weight:600}
+#pick-on{border-color:transparent;background:none;font-weight:600;padding-right:0;margin:-.5rem 0;border-right:0} /* its word ends where the cards do */
 dialog.zodal-sheet .zodal-sheet-hint{opacity:1}
 @media (min-width:60rem){.pickbar{padding-inline:max(.75rem,calc(50% - 25.25rem))}} /* over the list it acts on */
 body.picking .boxes,body.picking .fresh,body.picking .sentence{display:none}

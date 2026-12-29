@@ -156,7 +156,7 @@
     try { if (window.parent !== window) window.parent.postMessage({ type: 'place', hash: location.hash }, location.origin); } catch (e) { /* no parent of ours */ }
   }
   var carry = null; /* what was chosen in a mode that is being left by going back: it stays chosen */
-  /* What each entry of the history holds: its depth (`at`); for a pane (the details, the opened map, Focus, search) `pane`, and the filter it was opened with (`had`); `left`, the Focus under it that was left meanwhile. */
+  /* What each entry of the history holds: its depth (`at`); for a pane (the details, the opened map, Focus, search) `pane`, and the filter it was opened with (`had`); `inside`, for a Focus made in the opened map; `left`, the Focus under it that was left meanwhile. */
   var here = null; /* that, of the entry shown */
   function depth() { return (here && here.at) || 0; }
   function stamp(more) { here = Object.assign({}, history.state, more); try { history.replaceState(here, ''); } catch (e) { /* a sandboxed frame */ } }
@@ -179,8 +179,8 @@
     }
     if (here.pane && was && here.at > was.at) stamp({ had: S.only }); /* gone forward to it: opened anew */
     sheetPushed = over && !!S.sel;
-    explorePushed = over && !!S.explore && !S.sel;
-    focusPushed = over && S.view === 'focus' && !S.sel;
+    explorePushed = over && !!S.explore && !S.sel && !here.inside; /* a Focus made in the opened map lies over the details it was made from: Close would go back to them */
+    focusPushed = over && S.view === 'focus' && !S.sel && (!here.inside || !!S.explore);
     document.body.classList.toggle('exploring', !!S.explore);
     render();
     if (S.sel) { sheetFor(S.sel); } else hideSheet();
@@ -389,7 +389,7 @@
     var acts = el('div', { class: 'acts' });
     /* Only a web address becomes a link: a reference is text a session wrote. */
     if (/^https?:\/\//i.test(d.url || '')) { acts.appendChild(el('a', { class: 'btn', href: d.url, target: '_blank', rel: 'noopener noreferrer', text: n.type === 'session' ? 'Open session' : 'Open' })); acts.lastChild.insertAdjacentHTML('beforeend', EXTERNAL); }
-    acts.appendChild(el('button', { class: 'btn', type: 'button', text: 'Focus here', on: { click: function () { press(this); hideSheet(); sheetPushed = false; S.lens = 'map'; S.view = 'focus'; S.focus = id; focusPushed = writeHash('pane'); render(); } } }));
+    acts.appendChild(el('button', { class: 'btn', type: 'button', text: 'Focus here', on: { click: function () { press(this); hideSheet(); sheetPushed = false; S.lens = 'map'; S.view = 'focus'; S.focus = id; focusPushed = writeHash('pane'); if (exploring()) { explorePushed = false; if (focusPushed) stamp({ inside: true }); } render(); } } }));
     if (logName(id)) acts.appendChild(el('button', { class: 'btn', type: 'button', id: 'to-log', text: 'Log', on: { click: function () { press(this); openLog(id); } } }));
     body.appendChild(acts);
     var t = function (type, dir) { return (dir === 'in' ? ins(type, id).map(function (l) { return l.source; }) : outs(type, id).map(function (l) { return l.target; })); };
@@ -461,8 +461,10 @@
   }
 
   /* ---------- the map: which nodes a view shows, and where each goes ---------- */
-  var cy = null, bundles = {}, explorePushed = false, lastTall = 0, drawnAt = 0, closest = 1.15; /* closest: how large a drawing with room to spare is drawn */
+  var cy = null, bundles = {}, explorePushed = false, lastTall = false, drawnAt = 0, closest = 1.15, fitted = null; /* closest: how large a drawing with room to spare is drawn; fitted: where the last fit left it, and in what width */
   var WIDE = window.matchMedia ? window.matchMedia('(min-width: 60rem)') : { matches: true };
+  var ROOM = window.matchMedia ? [[53, 5], [46, 4]].map(function (r) { return { asks: r[1], in: window.matchMedia('(min-width: 60rem) and (min-height: ' + r[0] + 'rem)') }; }) : []; /* how many asks leave the answers on a wide window's first screen */
+  function asksShown() { var room = ROOM.filter(function (r) { return r.in.matches; })[0]; return room ? room.asks : 3; }
   function exploring() { return document.body.classList.contains('exploring'); }
   function still() { return !WIDE.matches && !exploring(); } /* the map is a picture: it takes no gesture */
   function gestures() {
@@ -479,7 +481,7 @@
     if (open === exploring()) return;
     if (open) { explorePushed = false; S.explore = '1'; if (!fromHistory) explorePushed = writeHash('pane'); }
     else if (!fromHistory && explorePushed) { explorePushed = false; if (S.view !== 'focus') carry = { view: S.view, show: S.show, on: S.on.slice(), refs: S.refs, only: S.only }; history.back(); return; }
-    else { S.explore = ''; if (!fromHistory) writeHash(); }
+    else { S.explore = ''; if (here && here.inside) focusPushed = false; /* going back would open the map again */ if (!fromHistory) writeHash(); }
     document.body.classList.toggle('exploring', open);
     gestures();
     drawMap();
@@ -596,15 +598,26 @@
     }).sort(function (a, b) { return label(a).toLowerCase() < label(b).toLowerCase() ? -1 : 1; });
     var order = { needs: 0, working: 1, closable: 2, quiet: 3 }, cell = 24, pad = 30, gap = pad + 20, boxes = [];
     function widthOf(b, wrap) { return Math.max(b.cols * cell, Math.min(6.7 * b.name.length + 8, wrap - pad)); }
-    function flow(wrap, each) { /* the boxes in rows no longer than wrap; how wide and how tall that is */
-      var x = 0, y = 0, rowH = 0, wide = 0;
+    function flow(wrap, each) { /* the boxes in rows no longer than wrap, those of as many boxes in line with each other; how wide and how tall that is */
+      var rows = [[]], cols = [], x = 0, y = 0, wide = 0;
       boxes.forEach(function (b) {
         var w = widthOf(b, wrap);
-        if (x && x + w > wrap) { x = 0; y += rowH + gap; rowH = 0; }
-        if (each) each(b, x, y, w);
-        wide = Math.max(wide, x + w); x += w + pad; rowH = Math.max(rowH, b.rows * cell);
+        if (x && x + w > wrap) { rows.push([]); x = 0; }
+        rows[rows.length - 1].push({ b: b, w: w }); x += w + pad;
       });
-      return { w: wide, h: y + rowH };
+      rows.forEach(function (row) { if (row.length === rows[0].length) row.forEach(function (it, i) { cols[i] = Math.max(cols[i] || 0, it.w); }); });
+      var even = WIDE.matches || cols.reduce(function (sum, w) { return sum + w + pad; }, -pad) <= wrap; /* a phone has no width to give for it */
+      rows.forEach(function (row) {
+        var line = even && row.every(function (it, i) { return it.w <= cols[i]; }), tall = 0;
+        x = 0;
+        row.forEach(function (it, i) {
+          var room = line ? cols[i] : it.w;
+          if (each) each(it.b, x + (room - it.w) / 2, y, it.w);
+          wide = Math.max(wide, x + room); x += room + pad; tall = Math.max(tall, it.b.rows * cell);
+        });
+        y += tall + gap;
+      });
+      return { w: wide, h: y - gap };
     }
     function best() { /* the wrap that lets a wide window show the drawing largest */
       var from = 0, to = 0, found = 0, most = 0;
@@ -637,7 +650,8 @@
       box('box:calm', 'quiet or done elsewhere', calm, 'bundle:calm');
     }
     out.closest = 1.8;
-    out.tall = flow(WIDE.matches ? best() : Math.max(st.w - 16, 300), put).h + 60; /* what the drawing needs at its own size: a phone's frame grows to it */
+    flow(WIDE.matches ? best() : Math.max(st.w - 16, 300), put);
+    out.tall = 1; /* a phone's frame grows to the drawing */
     return out;
   }
   function crossLinks(shown, out, types) {
@@ -765,7 +779,7 @@
       { selector: 'node[lh="left"]', style: { 'text-valign': 'center', 'text-halign': 'left', 'text-margin-x': -5, 'text-margin-y': 0 } },
       { selector: 'node[?dot]', style: { 'label': '', 'text-margin-y': 2 } }, /* the marks stand closer than names are long */
       { selector: 'node[?dot].named, node[?dot]:selected', style: { 'label': 'data(label)', 'font-size': 'data(px)', 'text-max-width': 'data(pw)', 'text-halign': 'data(ph)', 'text-background-color': surface, 'text-background-opacity': 1, 'text-background-padding': 2, 'z-compound-depth': 'top', 'z-index': 9 } },
-      { selector: 'node[?tight]', style: { 'padding': 7, 'font-size': 11, 'text-max-width': 'data(tw)', 'compound-sizing-wrt-labels': 'exclude' } },
+      { selector: 'node[?tight]', style: { 'padding': 7, 'text-max-width': 'data(tw)', 'compound-sizing-wrt-labels': 'exclude' } },
       { selector: 'node[?two]', style: { 'text-wrap': 'wrap', 'line-height': 1.15 } },
       { selector: 'node[?side]', style: { 'text-valign': 'center', 'text-halign': 'right', 'text-margin-x': 6, 'text-margin-y': 0, 'text-max-width': 150 } },
       { selector: 'node[cls="needs"]', style: { 'background-color': needs } },
@@ -782,6 +796,7 @@
       { selector: 'node[type="doc"]', style: { 'shape': 'rectangle', 'background-color': surface, 'border-width': 2, 'border-color': rule, 'width': 14, 'height': 18, 'font-size': 9, 'color': soft } },
       { selector: 'node[type="bundle"]', style: { 'shape': 'round-rectangle', 'background-color': surface, 'border-width': 1.5, 'border-style': 'dashed', 'border-color': soft, 'width': 'data(w)', 'height': 26, 'text-valign': 'center', 'text-halign': 'center', 'text-margin-x': 0, 'text-margin-y': 0, 'text-max-width': 460, 'color': soft, 'text-outline-width': 0 } },
       { selector: 'node[type="box"]', style: { 'compound-sizing-wrt-labels': 'exclude', 'shape': 'round-rectangle', 'background-color': surface, 'background-opacity': 0.6, 'border-width': 1.5, 'border-color': rule, 'padding': 14, 'text-valign': 'top', 'text-halign': 'center', 'text-margin-y': -4, 'color': soft, 'font-size': 12, 'text-max-width': 200 } },
+      { selector: 'node[fs]', style: { 'font-size': 'data(fs)' } },
       { selector: 'node.off', style: { 'opacity': 0.14, 'text-opacity': 0 } },
       { selector: 'node:selected', style: { 'border-width': 4, 'border-color': accent, 'border-style': 'solid', 'opacity': 1, 'text-opacity': 1 } },
       { selector: 'edge', style: { 'width': 1.4, 'line-color': rule, 'curve-style': 'bezier', 'target-arrow-shape': 'none', 'target-arrow-color': rule, 'arrow-scale': 0.9, 'opacity': 0.9 } },
@@ -837,14 +852,14 @@
         if (near) select(near); else closeSheet();
       });
     }
-    lastTall = !WIDE.matches && built.tall ? built.tall : 0;
+    lastTall = !WIDE.matches && !!built.tall;
     closest = WIDE.matches && built.closest || 1.15;
-    $('cy').parentNode.style.height = lastTall && still() ? Math.max(280, lastTall) + 'px' : '';
     var next = elements(built);
     cy.batch(function () {
       cy.elements().remove();
       cy.add(next);
     });
+    if (lastTall && still()) { var full = across(); $('cy').parentNode.style.height = Math.max(280, Math.ceil(full.bb.h * full.z) + 2 * PAD) + 'px'; }
     gestures();
     if (!WIDE.matches) cy.nodes().panify();
     var rest = $('rest');
@@ -869,18 +884,34 @@
     if (S.sel && cy.getElementById(S.sel).length) cy.getElementById(S.sel).select();
     drawnAt = Date.now(); /* last: a slow device takes longer to draw than the marks take to move */
   }
-  function fit() {
+  var PAD = 14, NAME = 12, NAME_MOST = 14; /* px: the room around the drawing; a group's name, and the most a fit may make of it (the sentence's size) */
+  function across() { /* a drawing taller than the screen, fitted to the width */
+    var bb = cy.elements().boundingBox();
+    return { bb: bb, z: Math.min(1.15, ($('cy').clientWidth - 2 * PAD) / Math.max(bb.w, 1)) };
+  }
+  function whole() { /* all of it, in the middle, no larger than `closest` */
+    var bb = cy.elements().boundingBox(), w = cy.width(), h = cy.height();
+    var z = Math.min(closest, (w - 2 * PAD) / Math.max(bb.w, 1), (h - 2 * PAD) / Math.max(bb.h, 1));
+    return { zoom: z, pan: { x: (w - bb.w * z) / 2 - bb.x1 * z, y: (h - bb.h * z) / 2 - bb.y1 * z } };
+  }
+  function fit(once) { /* `once`: no mark is moving */
     if (!cy) return;
-    var pad = 14, box = $('cy');
-    if (lastTall) { /* a drawing taller than the screen is fitted to the width and read from its top */
-      var bb = cy.elements().boundingBox(), z = Math.min(1.15, (box.clientWidth - 2 * pad) / Math.max(bb.w, 1));
-      cy.viewport({ zoom: z, pan: { x: (box.clientWidth - bb.w * z) / 2 - bb.x1 * z, y: pad - bb.y1 * z } });
+    var box = $('cy');
+    function settle() {
+      cy.nodes('[?tight]').data('fs', Math.min(NAME, NAME_MOST / cy.zoom()));
+      fitted = { z: cy.zoom(), x: cy.pan().x, y: cy.pan().y, w: box.clientWidth };
+    }
+    if (lastTall) { /* and read from its top */
+      var at = across();
+      cy.viewport({ zoom: at.z, pan: { x: (box.clientWidth - at.bb.w * at.z) / 2 - at.bb.x1 * at.z, y: PAD - at.bb.y1 * at.z } });
+      settle();
       return;
     }
-    cy.fit(cy.elements(), pad);
-    if (cy.zoom() > closest) { cy.zoom(closest); cy.center(); }
-    setTimeout(function () { if (!lastTall) cy.animate({ fit: { eles: cy.elements(), padding: pad } }, { duration: 200, complete: function () { if (cy.zoom() > closest) { cy.zoom(closest); cy.center(); } } }); }, 360);
+    cy.viewport(whole());
+    settle();
+    if (!once) setTimeout(function () { if (!lastTall) cy.animate(whole(), { duration: 200, complete: settle }); }, 360); /* the marks stand where they belong by now */
   }
+  function asFitted() { var at = cy.pan(); return !!fitted && cy.zoom() === fitted.z && at.x === fitted.x && at.y === fitted.y; }
 
   /* ---------- rows: the same sessions as a list a thumb can read ---------- */
   function docketRow(n) {
@@ -1705,10 +1736,13 @@
   var NO_PICK = { head: function (title) { return title; }, card: function (id, card) { return card; }, tell: function () {} }; /* a page without labels */
   var CHIPS = { ids: null, box: null, left: 0 };
   function fades() { /* which ends of the chip row have more beyond them */
-    var bar = $('boxes'), left = bar.scrollLeft, more = bar.scrollWidth - bar.clientWidth - left;
-    CHIPS.left = left;
-    bar.classList.toggle('fade-start', left > 2);
-    bar.classList.toggle('fade-end', more > 2);
+    CHIPS.left = $('boxes').scrollLeft;
+    fadeEnds($('boxes'));
+  }
+  function fadeEnds(row) { /* a row that scrolls says so where more of it lies beyond */
+    var left = row.scrollLeft, more = row.scrollWidth - row.clientWidth - left;
+    row.classList.toggle('fade-start', left > 2);
+    row.classList.toggle('fade-end', more > 2);
   }
   function lensSight() { /* the pressed place in sight, then the fades: run again whenever a count changes a place's width */
     var seg = $('lenses'), on = seg.querySelector('[aria-pressed="true"]');
@@ -1716,10 +1750,11 @@
     lensFades();
   }
   function lensFades() { /* the bar's places scroll on a narrow phone: say so where more lies beyond, and keep the pressed one in sight */
-    var seg = $('lenses'), left = seg.scrollLeft, more = seg.scrollWidth - seg.clientWidth - left;
-    seg.classList.toggle('fade-start', left > 2);
-    seg.classList.toggle('fade-end', more > 2);
+    fadeEnds($('lenses'));
   }
+  function viewFades() { fadeEnds($('views')); }
+  $('views').addEventListener('scroll', viewFades, { passive: true });
+  if (window.ResizeObserver) new ResizeObserver(viewFades).observe($('views')); else window.addEventListener('resize', viewFades);
   $('lenses').addEventListener('scroll', lensFades, { passive: true });
   window.addEventListener('resize', lensFades);
   $('boxes').addEventListener('scroll', fades, { passive: true });
@@ -1754,7 +1789,7 @@
     if (late) into.appendChild(late);
     if (S.box !== 'all' && S.box !== 'asks') LOOKED.drew(null); /* what was put away or brought back here is noted, and no ask is seen */
     if (LAB && LAB.isView(S.box)) { into.appendChild(keptLane(S.box)); picking(at); return; }
-    var short = S.box === 'all', whole = (PICK && PICK.whole) || {}, askCap = short && !whole.asks ? 3 : Infinity, answerCap = short && !whole.answers ? 2 : Infinity;
+    var short = S.box === 'all', whole = (PICK && PICK.whole) || {}, askCap = short && !whole.asks ? asksShown() : Infinity, answerCap = short && !whole.answers ? 2 : Infinity;
     if (S.box === 'answers') mine = [];
     theirs = !ANSWERS || S.box === 'asks' ? [] : short ? theirs.filter(function (a) { return !a.read; }) : theirs;
     var pick = LAB ? pickList(S.box, mine.slice(0, askCap).map(askItem).concat(theirs.slice(0, answerCap).map(function (a) { return a.id; })).filter(LAB.has)) : NO_PICK;
@@ -2367,8 +2402,9 @@
     }
     lensSight();
     var views = VIEWS.slice();
-    if (S.view === 'focus') views = [['back', '‹ Back', 'Back to the view before'], ['focus', 'Focus on ' + label(S.focus), '']];
+    if (S.view === 'focus') views = [['back', '‹ Back', 'Back to the view before'], ['focus', S.focus ? 'Focus on ' + label(S.focus) : 'Around you', '']];
     chips($('views'), views, S.view, function (v) { if (v === 'back') { if (focusPushed) { focusPushed = false; history.back(); return; } v = 'all'; } S.view = v; if (v !== 'focus') S.focus = ''; writeHash(); render(); });
+    viewFades();
     if (S.lens !== 'inbox') { $('boxes').hidden = true; PICK = null; picking(); } /* the inbox shows its own, when it has two lanes */
     sentence();
     layers();
@@ -2437,6 +2473,12 @@
     if (near) select(near); else closeSheet();
   });
   if (WIDE.addEventListener) WIDE.addEventListener('change', function () { if (WIDE.matches && exploring()) { explore(false, true); writeHash(); } if (S.lens === 'map') drawMap(); });
+  ROOM.forEach(function (r) { if (r.in.addEventListener) r.in.addEventListener('change', relist); });
+  function relist() { /* more asks, or fewer; not while something in the list is open or held */
+    var into = $('inbox');
+    if (S.lens !== 'inbox' || S.box !== 'all' || PICK || document.querySelector('dialog[open]') || into.contains(document.activeElement) || into.querySelector('details[open]')) return;
+    drawInbox();
+  }
   $('layers-open').addEventListener('click', function () { press(this); layersOpen($('layers').hidden); });
   $('layers-close').addEventListener('click', function () { layersOpen(false); });
   $('backdrop').addEventListener('click', function () { if (!$('layers').hidden) layersOpen(false); else closeSheet(); });
@@ -2469,6 +2511,7 @@
     lastWidth = w;
     if (window.innerWidth === lastWindow) { /* a pane opened or closed: same drawing, same zoom */
       cy.resize();
+      if (WIDE.matches && fitted && w > fitted.w && asFitted()) { fit(true); return; } /* fitted beside the details, and not moved since: it has their room now */
       var on = cy.$('node:selected');
       if (on.length) { /* a node the sheet now covers is brought back into view */
         var b = on.renderedBoundingBox(), room = cy.width(), pad = 16;

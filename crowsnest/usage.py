@@ -16,9 +16,14 @@ Two traps the reader handles, both seen in past burns:
   over the recent lines of the current week (the newest ``resets_at``), never the last
   line alone.
 - **Off-cycle reset.** A reading fell from 96 to 0 with ``resets_at`` unchanged, and stale
-  highs kept interleaving for an hour. A run of ``reset_confirm`` readings at least
-  ``reset_drop`` points below the max, *after* it, is taken as a reset: the value is then
-  the max of those low readings, and ``reset_suspected`` is set.
+  highs may keep interleaving for days. The value of the new week is then the top of its slow
+  climb, never the highest reading (:mod:`crowsnest.usage_track`). A run of ``reset_confirm``
+  readings at least ``reset_drop`` points below the max, *after* it, is taken as such a reset,
+  and ``reset_suspected`` is set. Once the climb is within ``reset_drop`` of the old max
+  nothing in the log tells the two apart, so a reset can be declared: ``<profile>.reset.json``
+  beside the log, ``{"reset_at": "2026-12-05 14:50"}`` in local time. The week is then read
+  from there on, is not ``reset_suspected``, and the file counts for nothing once that week
+  has ended.
 
 The log only advances while a session of that profile renders its status line, so a stale
 file looks like a flat curve: :attr:`Reading.age_min` says how old the newest line is.
@@ -44,15 +49,22 @@ import os
 import subprocess
 import tempfile
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass
-from datetime import datetime
+from dataclasses import asdict, dataclass, replace
+from datetime import datetime, timedelta
+from itertools import takewhile
 from pathlib import Path
+
+from crowsnest.usage_track import DFLT_CLIMB, Climb, climb, climb_began
 
 #: The folder the logger writes, when ``$CLAUDE_USAGE_DIR`` does not say another.
 DFLT_USAGE_DIR = "~/.local/state/claude-usage"
 
-#: How many of the log's last lines a reading looks at.
-DFLT_WINDOW = 20
+#: How many of the log's last lines a reading looks at, within :data:`DFLT_MAX_AGE_H`: a few
+#: true readings may stand among many stale ones.
+DFLT_WINDOW = 1000
+
+#: How long the week is that ends at ``resets_at``.
+WEEK = timedelta(days=7)
 
 #: How much older than the newest line a line may be and still count, in hours.
 DFLT_MAX_AGE_H = 6.0
@@ -201,6 +213,7 @@ def parse_line(line: str) -> dict | None:
         "resets_at": week.get("resets_at"),
         "five_hour": five,
         "home": home if isinstance(home, str) and home else None,
+        "source": j.get("source"),
     }
 
 
@@ -230,16 +243,22 @@ def current(
     reset_floor: float = DFLT_RESET_FLOOR,
     reset_confirm: int = DFLT_RESET_CONFIRM,
     stale_margin: float = 3,
+    reset_at: datetime | None = None,
+    by: Climb = DFLT_CLIMB,
 ) -> tuple[float, bool, int | None]:
     """``(pct, reset_suspected, resets_at)`` from parsed rows, oldest first (see the module docstring).
 
     Within the current week the truth only climbs, and stale lines read low, so the value
-    is the max. An off-cycle reset is a run of ``reset_confirm`` readings ``reset_drop``
-    below the max that come *after* it (low lines before the max are just the climb), the first
-    of which is at or under ``reset_floor``: a week restarts near zero, so a run of mid readings
-    is another account's lines or stale payloads, not a reset. After
-    a reset the value is the max of the later readings that are not old-week stale highs
-    (within ``stale_margin`` of the old max); erring high only makes a guard stop early.
+    is the max. After an off-cycle reset it is what the new week has climbed to
+    (:func:`crowsnest.usage_track.climb`). That reset is ``reset_at`` where it was declared
+    and falls in the current week; else it is a run of ``reset_confirm`` readings
+    ``reset_drop`` below the max that come *after* it (low lines before the max are just the
+    climb), of values that were no stale dip before it, the first of which is at or under
+    ``reset_floor``: a week restarts near zero, so a run of mid readings is another account's
+    lines or stale payloads, not a reset; and the run does not fall back by more than half of
+    ``reset_floor``, as a new week only climbs. Where the readings have no times the value is
+    the max of the later ones that are not old-week stale highs (within ``stale_margin`` of
+    the old max); erring high only makes a guard stop early.
 
     >>> rows = [dict(pct=p, resets_at=9, t=None, five_hour=None) for p in (40, 36, 41, 39)]
     >>> current(rows)
@@ -250,14 +269,132 @@ def current(
         raise ValueError("no readings")
     stamps = [r["resets_at"] for r in rows if r["resets_at"] is not None]
     week = max(stamps) if stamps else None
-    pcts = [r["pct"] for r in rows if r["resets_at"] == week] or [r["pct"] for r in rows]
+    rows = [r for r in rows if r["resets_at"] == week] or rows
+    jitter = max(stale_margin, min(reset_floor, DFLT_RESET_FLOOR) / 2)
+    by = replace(by, confirm=reset_confirm, jitter=jitter)
+    rows = _all_timed(rows)
+    timed = rows[0]["t"] is not None
+
+    def climbed(began: datetime, first: float) -> tuple[float, bool]:
+        since = [r for r in rows if r["t"] >= began]
+        before = [r for r in rows if r["t"] < began]
+        return climb(since, start=(first, began), before=before, by=by)
+
+    if timed and reset_at is not None and _in_week(reset_at, week):
+        pct, sure = climbed(climb_began(rows, reset_at, by=by), 0.0)
+        return pct, not sure, week
+    pcts = [r["pct"] for r in rows]
     top = max(pcts)
-    after = pcts[pcts.index(top) + 1 :]
-    low = [i for i, p in enumerate(after) if p <= top - reset_drop]
-    if len(low) >= reset_confirm and after[low[0]] <= reset_floor:
-        post = [p for p in after[low[0] :] if p < top - stale_margin]
-        return max(post), True, week
-    return top, False, week
+    after = rows[pcts.index(top) + 1 :]
+    low = [r for r in after if r["pct"] <= top - reset_drop]
+    if not _is_a_new_week(low, _dips(pcts[: pcts.index(top)], by.step), reset_floor, by):
+        return top, False, week
+    if _is_over(after, low, top, by):
+        return top, False, week
+    if not timed:
+        later = after[after.index(low[0]) :]
+        return max(r["pct"] for r in later if r["pct"] < top - stale_margin), True, week
+    first = _first_of_a_run(low, after, by)
+    if first is None:
+        return top, False, week
+    return climbed(first["t"], first["pct"])[0], True, week
+
+
+def _all_timed(rows: list[dict]) -> list[dict]:
+    """``rows`` with the time of the reading before, or after, where one has none of its
+    own; as they are where none has.
+
+    >>> [r["t"] for r in _all_timed([{"t": t} for t in (None, 1, None, 2)])]
+    [1, 1, 1, 2]
+    """
+    at = next((r["t"] for r in rows if r["t"] is not None), None)
+    out = []
+    for row in rows:
+        at = row["t"] if row["t"] is not None else at
+        out.append(row if row["t"] is not None else {**row, "t": at})
+    return out
+
+
+def _in_week(reset_at: datetime, week: int | None) -> bool:
+    """Is ``reset_at`` in the week that ends at ``week``, epoch seconds?"""
+    end = datetime.now() if week is None else datetime.fromtimestamp(week)
+    return end - WEEK < reset_at < end
+
+
+def _dips(pcts: Iterable[float], step: float) -> set[float]:
+    """The values that showed well below the highest reading before them: stale payloads'.
+
+    >>> _dips([40, 41, 14, 42, 40], 3)
+    {14}
+    """
+    out, top = set(), float("-inf")
+    for pct in pcts:
+        top = max(top, pct)
+        if pct < top - step:
+            out.add(pct)
+    return out
+
+
+def _is_a_new_week(low: list[dict], stale: set[float], floor: float, by: Climb) -> bool:
+    """Are the readings ``low``, far below an earlier max, those of a week that restarted?"""
+    if sum(r["pct"] not in stale for r in low) < by.confirm or low[0]["pct"] > floor:
+        return False
+    top = low[0]["pct"]
+    for row in low:
+        if row["pct"] < top - by.jitter:
+            return False
+        top = max(top, row["pct"])
+    return True
+
+
+def _is_over(after: list[dict], low: list[dict], top: float, by: Climb) -> bool:
+    """Was it no new week after all: readings at the old ``top`` alone, for longer than the
+    log may be quiet, since the last ``low`` one?"""
+    lows = {id(row) for row in low}
+    late = list(takewhile(lambda row: id(row) not in lows, reversed(after)))
+    return (
+        len(late) > 2 * by.confirm
+        and all(row["pct"] >= top - by.step for row in late)
+        and (
+            late[0]["t"] is None
+            or late[0]["t"] - late[-1]["t"] >= timedelta(minutes=by.lost_min)
+        )
+    )
+
+
+def _first_of_a_run(low: list[dict], after: list[dict], by: Climb) -> dict | None:
+    """The first of ``by.confirm`` readings of ``low`` that follow each other closely among
+    the readings ``after`` the max: an old low that comes back about hourly between others
+    begins no week (``None``), nor does one session that shows one old value again."""
+    gap = timedelta(minutes=by.low_gap_min)
+    lows = {id(r) for r in low}
+    run: list[dict] = []
+    between = 0
+    for row in after:
+        if id(row) not in lows:
+            between += 1
+            continue
+        if run and row["t"] - run[-1]["t"] > gap and between >= by.confirm:
+            run = []
+        run.append(row)
+        between = 0
+        rises = run[0]["pct"] <= by.restart or run[-1]["pct"] > run[0]["pct"]
+        if len(run) >= by.confirm and rises:
+            return run[0]
+    return None
+
+
+def declared_reset(
+    profile: str, *, usage_dir_: str | Path | None = None
+) -> datetime | None:
+    """The off-cycle reset declared for ``profile`` (see the module docstring), ``None``
+    where there is none or it cannot be read."""
+    path = usage_dir(usage_dir_) / f"{profile}.reset.json"
+    try:
+        said = json.loads(path.read_text(encoding="utf-8"))["reset_at"]
+        return datetime.strptime(said, "%Y-%m-%d %H:%M")
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def profiles(*, usage_dir_: str | Path | None = None) -> list[str]:
@@ -312,7 +449,9 @@ def read_usage(
     home: str | Path | None = None,
     config: str | Path | None = None,
 ) -> Reading:
-    """The current reading for ``profile`` from the last ``window`` log lines, at most ``max_age_h`` older than the newest.
+    """The current reading for ``profile`` from the last ``window`` log lines, at most
+    ``max_age_h`` older than the newest; with a declared reset in force
+    (:func:`declared_reset`), from every line since then and ``max_age_h`` before it.
 
     ``FileNotFoundError`` names the fix when no log exists: no session of that account has
     rendered the status line on this machine, or the logger is not installed
@@ -327,30 +466,42 @@ def read_usage(
             "`crowsnest usage --snippet` prints. "
             f"Logged here: {profiles(usage_dir_=folder) or 'none'}"
         )
-    rows = [r for r in map(parse_line, path.read_text().splitlines()[-window:]) if r]
+    lines = path.read_text().splitlines()
     # A line that names the config dir it was written under, and not this profile's, is
     # another account's reading under a wrong label (#490). Lines without one (the older
     # logger) stay; so does everything when the profile's home is not known.
     mine = home if home is not None else _profile_home(profile, config)
-    if mine is not None:
-        rows = [r for r in rows if r.get("home") is None or _same_home(r["home"], mine)]
+    homes: dict[str | None, bool] = {None: True}
+
+    def is_mine(row: dict) -> bool:
+        if (at := row["home"]) not in homes:
+            homes[at] = mine is None or _same_home(at, mine)
+        return homes[at]
+
+    def read(lines: Iterable[str]) -> list[dict]:
+        return [r for r in map(parse_line, lines) if r and is_mine(r)]
+
+    rows = read(lines[-window:])
+    weeks = [r["resets_at"] for r in rows if r["resets_at"] is not None]
+    reset_at = declared_reset(profile, usage_dir_=folder)
+    now = now or datetime.now()
+    if reset_at and (reset_at > now or not _in_week(reset_at, max(weeks, default=None))):
+        reset_at = None
+    if reset_at:
+        rows = read(lines)
     if not rows:
         raise ValueError(f"{path}: no weekly reading in its last {window} lines")
-    if rows[-1]["t"]:
-        rows = [
-            r
-            for r in rows
-            if r["t"] is None
-            or (rows[-1]["t"] - r["t"]).total_seconds() <= max_age_h * 3600
-        ]
+    if from_ := reset_at or rows[-1]["t"]:
+        oldest = from_ - timedelta(hours=max_age_h)
+        rows = [r for r in rows if r["t"] is None or r["t"] >= oldest]
     pct, suspected, week = current(
         rows,
         reset_drop=reset_drop,
         reset_floor=reset_floor,
         reset_confirm=reset_confirm,
+        reset_at=reset_at,
     )
     newest = rows[-1]
-    now = now or datetime.now()
     age = round((now - newest["t"]).total_seconds() / 60, 1) if newest["t"] else None
     return Reading(
         profile=profile,
