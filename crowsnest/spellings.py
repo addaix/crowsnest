@@ -21,10 +21,11 @@ import re
 import shlex
 from collections.abc import Callable, Iterable, Iterator
 
-__all__ = ["HIDDEN_SPACE", "MAX_SPELLINGS", "spellings"]
+__all__ = ["HIDDEN_SPACE", "MAX_SPELLINGS", "long_words", "spellings"]
 
 #: The most ways one command is spelled. Past it a folder would be left out, so
-#: :func:`spellings` raises, and a check that raises keeps the session.
+#: :func:`spellings` raises, and a check that raises keeps the session, but for a command
+#: that surely only looks (:func:`crowsnest.ownwork.surely_only_looks`).
 MAX_SPELLINGS = 64
 
 #: The most files a glob is put in as; past it only its folder is.
@@ -104,6 +105,41 @@ def spellings(
         said = _globs_named(said, cwd, may_look)
         if said != text:
             out[said] = None
+    return list(out)
+
+
+#: The most words :func:`long_words` writes out for one command.
+MAX_LONG_WORDS = 20_000
+
+
+def long_words(
+    text: str,
+    parts: Iterable[str],
+    *,
+    cwd: str = "",
+    may_look: Callable[[str], bool] = lambda folder: True,
+) -> list[str]:
+    """Each word of ``parts``, pieces of the command ``text``, that a name with more than
+    :data:`MAX_SPELLINGS` values is a part of, once per value: :func:`spellings` puts in
+    only the values that name a folder, and ``fix-$n`` may be a branch for each of them.
+
+    >>> text = "for n in " + " ".join(map(str, range(70))) + "; do git branch fix-$n; done"
+    >>> words = long_words(text, [text])
+    >>> len(words), words[-1]
+    (70, 'fix-69')
+    """
+    if "$" not in text:
+        return []
+    text = text.replace("\\\n", " ")
+    given = _given(text, cwd, may_look)
+    out: dict[str, None] = {}
+    for name, values in given.items():
+        if len(values) <= MAX_SPELLINGS:
+            continue
+        words = {w for part in parts for w in _words_with(name, part)}
+        if len(out) + len(words) * len(values) > MAX_LONG_WORDS:
+            raise RuntimeError(f"one command says more than {MAX_LONG_WORDS} words")
+        out |= {_put_in(word, {name: v}): None for word in words for v in values}
     return list(out)
 
 

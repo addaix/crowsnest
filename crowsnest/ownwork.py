@@ -78,7 +78,9 @@ A command is read as it was written and in its other spellings
 (:mod:`crowsnest.spellings`): a variable or a loop's name put in, ``(cd x``, ``pushd x``
 and ``cd x # why`` as the ``cd`` they are, a glob as the files it names. Where it moved to
 a folder that no spelling shows (``cd "$(...)"``), a change made in a checkout the session
-touched, in the seconds that command ran, is taken for its own. A checkout the session
+touched, in the seconds that command ran, is taken for its own. A loop over more values
+than are put in keeps the session, unless the whole command surely only looks
+(:func:`surely_only_looks`). A checkout the session
 renamed since (``mv``, ``git worktree move``) is looked at under its new name.
 
 Every doubt keeps: a git call that fails raises (the reaper keeps the session), and a
@@ -109,12 +111,13 @@ from collections.abc import (
     Sequence,
 )
 from dataclasses import dataclass, field, replace
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from crowsnest import jsonl
 from crowsnest.activity import ended_tasks, started_task
-from crowsnest.spellings import HIDDEN_SPACE, spellings
+from crowsnest.spellings import HIDDEN_SPACE, long_words, spellings
 
 __all__ = [
     "READ_ONLY_TOOLS",
@@ -576,6 +579,37 @@ def may_write(line: str) -> bool:
         return _any_part_may_write(line)
     line = _without_comments(line, plain)
     return any(_judged_split(part) for part in _split_at(line, plain))
+
+
+#: A word that runs git or GitHub's tool, and where its command ends at the latest.
+_GIT_OR_GH = re.compile(r"(?<![\w.-])(?:git|gh)(?![\w-])")
+_COMMAND_END = re.compile(r"[;&|\n`()]|$")
+
+#: The longest command :func:`surely_only_looks` reads.
+_LONGEST_LOOK = 20_000
+
+
+def surely_only_looks(text: str) -> bool:
+    """Whether a whole command surely leaves no work anywhere, whatever its variables hold:
+    no part of it may write (:func:`may_write`), and each ``git`` and ``gh`` in it, quoted
+    or not, is a read (:data:`_READS`; ``git branch $b`` writes no file and makes a
+    branch). Stricter than any other reading here: a doubt is a no.
+
+    >>> surely_only_looks("for r in a b; do cd /x/$r && git status -sb | head -3; done")
+    True
+    >>> [surely_only_looks(f"for b in a b; do {do}; done")
+    ...  for do in ("git branch $b", "echo $b | xargs git tag", "make $b", "echo > $b")]
+    [False, False, False, False]
+    """
+    text = text.replace("\\\n", " ")
+    if len(text) > _LONGEST_LOOK or may_write(text):
+        return False
+    for said in {_QUIET.sub("", text), _QUIET.sub("", text.translate(_NO_MARKS))}:
+        for found in _GIT_OR_GH.finditer(said):
+            end = _COMMAND_END.search(said, found.start()).start()
+            if not _READS.match(said, found.start(), end):
+                return False
+    return True
 
 
 def _judged_split(part: str) -> bool:
@@ -2279,8 +2313,6 @@ class OwnWork:
 
 
 def _stamp(value) -> float:
-    from datetime import datetime
-
     try:
         return datetime.fromisoformat(str(value).replace("Z", "+00:00")).timestamp()
     except ValueError:
@@ -2420,6 +2452,7 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
             commands[place] = replace(
                 cmd, until=max(cmd.until, when), background=True, ended=when
             )
+    names += [name for cmd in commands for name in _names_looped(cmd)]
     told = [one for cmd in commands for one in _spelled(cmd)]
     told, now_at = _where_moved(told)
     for path in list(written):
@@ -2451,7 +2484,17 @@ def _spelled(cmd: Command) -> list[Command]:
     """``cmd`` and its other spellings (:mod:`crowsnest.spellings`), which ran when and
     where it did. Every question of :class:`OwnWork` asks whether *any* command did
     something, so a spelling can only add."""
-    others = spellings(cmd.text, cwd=cmd.cwd, may_look=lambda f: not _apart(f))
+    try:
+        others = spellings(cmd.text, cwd=cmd.cwd, may_look=lambda f: not _apart(f))
+    except RuntimeError as exc:  # too many to put in, and none is left out in silence
+        if surely_only_looks(cmd.text):
+            return [cmd]  # whatever its values are, no work of its is anywhere
+        when = datetime.fromtimestamp(cmd.at, timezone.utc) if cmd.at else None
+        raise RuntimeError(
+            f"{exc}{f', at {when:%Y-%m-%dT%H:%M:%SZ}' if when else ''} in"
+            f" {cmd.cwd or 'an unknown folder'}; whoever has read the session can close"
+            " it with --verified"
+        ) from None
     if not others:
         return [cmd]
     put_in = not any(_USED_NAME.search(text) for text in others)
@@ -2459,6 +2502,20 @@ def _spelled(cmd: Command) -> list[Command]:
         replace(cmd, spelled=put_in and bool(_USED_NAME.search(cmd.text))),
         *(replace(cmd, text=text, respelled=True) for text in others),
     ]
+
+
+def _names_looped(cmd: Command) -> list[str]:
+    """The words a long loop of ``cmd`` acts on, one for each of its values
+    (:func:`crowsnest.spellings.long_words`): ``git branch fix-$n`` names them all."""
+    if "$" not in cmd.text or surely_only_looks(cmd.text):
+        return []
+    acting = {
+        part
+        for split in _SPLITS
+        for part in split(cmd.text)
+        if "$" in part and not _READS.match(_QUIET.sub("", part))
+    }
+    return long_words(cmd.text, acting, cwd=cmd.cwd, may_look=lambda f: not _apart(f))
 
 
 #: What opens a part and only says when it runs: ``do``, ``then``, ``if``.
