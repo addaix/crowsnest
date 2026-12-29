@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.518] - 2026-12-29
+
+- The test browser stops a step that fills a page's memory ([#898](https://github.com/addaix/crowsnest/pull/898))
+
 ## [0.0.517] - 2026-12-28
 
 - The canary reaches a gate that a connector key runs as its forced command ([#897](https://github.com/addaix/crowsnest/pull/897))
