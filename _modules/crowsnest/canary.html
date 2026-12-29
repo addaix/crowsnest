@@ -637,164 +637,169 @@ data-aria-dark="Switch to auto color mode">
 </span><span data-line="398">    <span class="k">if</span> <span class="n">identity</span><span class="p">:</span>
 </span><span data-line="399">        <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"-i"</span><span class="p">,</span> <span class="n">identity</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"IdentitiesOnly=yes"</span><span class="p">]</span>
 </span><span data-line="400">    <span class="k">if</span> <span class="n">known_hosts</span><span class="p">:</span>
-</span><span data-line="401">        <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"-o"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"UserKnownHostsFile=</span><span class="si">{</span><span class="n">known_hosts</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="s2">"StrictHostKeyChecking=yes"</span><span class="p">]</span>
-</span><span data-line="402">    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span></div>
+</span><span data-line="401">        <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span>
+</span><span data-line="402">            <span class="s2">"-o"</span><span class="p">,</span>
+</span><span data-line="403">            <span class="sa">f</span><span class="s2">"UserKnownHostsFile=</span><span class="si">{</span><span class="n">known_hosts</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span data-line="404">            <span class="s2">"-o"</span><span class="p">,</span>
+</span><span data-line="405">            <span class="s2">"StrictHostKeyChecking=yes"</span><span class="p">,</span>
+</span><span data-line="406">        <span class="p">]</span>
+</span><span data-line="407">    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span></div>
 
-</span><span data-line="403">
-</span><span data-line="404">
+</span><span data-line="408">
+</span><span data-line="409">
 <div class="viewcode-block" id="gate_runner">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.canary.html#crowsnest.canary.gate_runner">[docs]</a>
-</span><span data-line="405"><span class="k">def</span><span class="w"> </span><span class="nf">gate_runner</span><span class="p">(</span>
-</span><span data-line="406">    <span class="o">*</span><span class="p">,</span>
-</span><span data-line="407">    <span class="n">host</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="408">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-</span><span data-line="409">    <span class="n">agent</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"canary"</span><span class="p">,</span>
-</span><span data-line="410">    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">60.0</span><span class="p">,</span>
-</span><span data-line="411">    <span class="n">private</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="412">    <span class="n">dest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
-</span><span data-line="413">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">SOURCE</span><span class="p">,</span>
-</span><span data-line="414">    <span class="n">ssh</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">SSH</span><span class="p">,</span>
-</span><span data-line="415">    <span class="n">forced</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-</span><span data-line="416">    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
-</span><span data-line="417"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]:</span>
-</span><span data-line="418"><span class="w">    </span><span class="sd">"""``(send, status)`` for :func:`run_canary` through ``hatchway gate``: the rule a</span>
-</span><span data-line="419"><span class="sd">    connector's ``message_session`` and ``intent_status`` use, on ``host`` over ssh (empty:</span>
-</span><span data-line="420"><span class="sd">    here), as ``agent`` so the gate's log tells canary calls apart.</span>
-</span><span data-line="421">
-</span><span data-line="422"><span class="sd">    With ``private`` (the key the connector signs with), ``send`` adds the owner's mark the</span>
-</span><span data-line="423"><span class="sd">    way the connector's own process does (``bosun_fleet.mark``): over the message as the</span>
-</span><span data-line="424"><span class="sd">    gate's rule stores it (kind ``tell``, ``source``), for the courier named ``dest``. So a</span>
-</span><span data-line="425"><span class="sd">    signed canary is only as good as the place it runs: where the connector's key is, as</span>
-</span><span data-line="426"><span class="sd">    the key's owner. ``status`` asks for ``--json`` (how the message was delivered), and</span>
-</span><span data-line="427"><span class="sd">    for the plain line from then on when the gate's rule refuses it.</span>
-</span><span data-line="428">
-</span><span data-line="429"><span class="sd">    ``ssh`` is the command that reaches ``host`` (:func:`ssh_command` adds a key and a</span>
-</span><span data-line="430"><span class="sd">    known-hosts file). ``forced``: the key's forced command on ``host`` is the gate itself</span>
-</span><span data-line="431"><span class="sd">    (a connector's key), which reads the request from the ssh command line, so the request</span>
-</span><span data-line="432"><span class="sd">    goes alone; the gate's own ``--agent`` and ``--profile`` then apply, not these, so the</span>
-</span><span data-line="433"><span class="sd">    request is led by hatchway's marker naming ``agent`` as its client (``mark_request``,</span>
-</span><span data-line="434"><span class="sd">    when hatchway is importable here), which the gate logs and which allows nothing more.</span>
-</span><span data-line="435">
-</span><span data-line="436"><span class="sd">    &gt;&gt;&gt; calls = []</span>
-</span><span data-line="437"><span class="sd">    &gt;&gt;&gt; fake = lambda argv, **kw: calls.append(argv) or subprocess.CompletedProcess(argv, 0, 'i1\\n', '')</span>
-</span><span data-line="438"><span class="sd">    &gt;&gt;&gt; send, status = gate_runner(host='box', profile='p', run=fake)</span>
-</span><span data-line="439"><span class="sd">    &gt;&gt;&gt; send('sink', 'say ok')</span>
-</span><span data-line="440"><span class="sd">    'i1'</span>
-</span><span data-line="441"><span class="sd">    &gt;&gt;&gt; calls[0][0], calls[0][-2], calls[0][-1].startswith('hatchway gate --agent canary')</span>
-</span><span data-line="442"><span class="sd">    ('ssh', 'box', True)</span>
-</span><span data-line="443"><span class="sd">    &gt;&gt;&gt; '--mark' in calls[0][-1]</span>
-</span><span data-line="444"><span class="sd">    False</span>
-</span><span data-line="445"><span class="sd">    &gt;&gt;&gt; send, _ = gate_runner(host='box', profile='p', forced=True, run=fake)</span>
-</span><span data-line="446"><span class="sd">    &gt;&gt;&gt; _ = send('sink', 'say ok')</span>
-</span><span data-line="447"><span class="sd">    &gt;&gt;&gt; calls[-1][-3:-1], 'crowsnest intent put sink' in calls[-1][-1]</span>
-</span><span data-line="448"><span class="sd">    (['--', 'box'], True)</span>
-</span><span data-line="449"><span class="sd">    """</span>
-</span><span data-line="450">    <span class="n">plain</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># set once the gate refused --json</span>
-</span><span data-line="451">
-</span><span data-line="452">    <span class="k">if</span> <span class="n">forced</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">host</span><span class="p">:</span>
-</span><span data-line="453">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a forced gate is reached over ssh: name its host"</span><span class="p">)</span>
-</span><span data-line="454">
-</span><span data-line="455">    <span class="k">def</span><span class="w"> </span><span class="nf">gate</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="456">        <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"hatchway"</span><span class="p">,</span> <span class="s2">"gate"</span><span class="p">,</span> <span class="s2">"--agent"</span><span class="p">,</span> <span class="n">agent</span><span class="p">,</span> <span class="s2">"--profile"</span><span class="p">,</span> <span class="n">profile</span><span class="p">]</span>
-</span><span data-line="457">        <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--request"</span><span class="p">,</span> <span class="n">request</span><span class="p">]</span>
-</span><span data-line="458">        <span class="k">if</span> <span class="n">forced</span><span class="p">:</span>  <span class="c1"># sshd hands the gate the command line as $SSH_ORIGINAL_COMMAND</span>
-</span><span data-line="459">            <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">ssh</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">,</span> <span class="n">host</span><span class="p">,</span> <span class="n">_labelled</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">agent</span><span class="p">)]</span>
-</span><span data-line="460">        <span class="k">elif</span> <span class="n">host</span><span class="p">:</span>  <span class="c1"># the remote shell splits the line again: quote it as one</span>
-</span><span data-line="461">            <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">ssh</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">,</span> <span class="n">host</span><span class="p">,</span> <span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">argv</span><span class="p">)]</span>
-</span><span data-line="462">        <span class="k">try</span><span class="p">:</span>
-</span><span data-line="463">            <span class="n">done</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
-</span><span data-line="464">                <span class="n">argv</span><span class="p">,</span>
-</span><span data-line="465">                <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="466">                <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-</span><span data-line="467">                <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
-</span><span data-line="468">                <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
-</span><span data-line="469">            <span class="p">)</span>
-</span><span data-line="470">        <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>  <span class="c1"># a failed call, which a poll tries again</span>
-</span><span data-line="471">            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the gate did not answer in </span><span class="si">{</span><span class="n">timeout</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
-</span><span data-line="472">        <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="p">:</span>
-</span><span data-line="473">            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">_one_line</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span> <span class="ow">or</span> <span class="s2">"gate failed"</span><span class="p">))</span>
-</span><span data-line="474">        <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
-</span><span data-line="475">
-</span><span data-line="476">    <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="477">        <span class="n">key</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"canary-</span><span class="si">{</span><span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-</span><span data-line="478">        <span class="n">marked</span> <span class="o">=</span> <span class="p">[]</span>
-</span><span data-line="479">        <span class="k">if</span> <span class="n">private</span><span class="p">:</span>
-</span><span data-line="480">            <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.intents</span><span class="w"> </span><span class="kn">import</span> <span class="n">mark</span>
-</span><span data-line="481">
-</span><span data-line="482">            <span class="n">marked</span> <span class="o">=</span> <span class="p">[</span>
-</span><span data-line="483">                <span class="s2">"--mark"</span><span class="p">,</span>
-</span><span data-line="484">                <span class="n">mark</span><span class="p">(</span><span class="n">KIND</span><span class="p">,</span> <span class="n">session</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">private</span><span class="o">=</span><span class="n">private</span><span class="p">,</span> <span class="n">dest</span><span class="o">=</span><span class="n">dest</span><span class="p">),</span>
-</span><span data-line="485">            <span class="p">]</span>
-</span><span data-line="486">        <span class="k">return</span> <span class="n">gate</span><span class="p">(</span>
-</span><span data-line="487">            <span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
-</span><span data-line="488">                <span class="p">[</span><span class="s2">"crowsnest"</span><span class="p">,</span> <span class="s2">"intent"</span><span class="p">,</span> <span class="s2">"put"</span><span class="p">,</span> <span class="o">*</span><span class="n">marked</span><span class="p">,</span> <span class="n">session</span><span class="p">,</span> <span class="s2">"--text"</span><span class="p">,</span> <span class="n">text</span><span class="p">]</span>
-</span><span data-line="489">                <span class="o">+</span> <span class="p">[</span><span class="s2">"--idempotency-key"</span><span class="p">,</span> <span class="n">key</span><span class="p">]</span>
-</span><span data-line="490">            <span class="p">)</span>
-</span><span data-line="491">        <span class="p">)</span>
-</span><span data-line="492">
-</span><span data-line="493">    <span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span><span class="n">intent</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="494">        <span class="k">if</span> <span class="ow">not</span> <span class="n">plain</span><span class="p">:</span>
-</span><span data-line="495">            <span class="k">try</span><span class="p">:</span>
-</span><span data-line="496">                <span class="k">return</span> <span class="n">gate</span><span class="p">(</span>
-</span><span data-line="497">                    <span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="s2">"crowsnest"</span><span class="p">,</span> <span class="s2">"intent"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">,</span> <span class="n">intent</span><span class="p">])</span>
-</span><span data-line="498">                <span class="p">)</span>
-</span><span data-line="499">            <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-</span><span data-line="500">                <span class="k">if</span> <span class="ow">not</span> <span class="n">_GATE_REFUSED</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)):</span>
-</span><span data-line="501">                    <span class="k">raise</span>  <span class="c1"># a failed call (ssh too says "refused"): the poll tries again</span>
-</span><span data-line="502">                <span class="n">plain</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
-</span><span data-line="503">        <span class="k">return</span> <span class="n">gate</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="s2">"crowsnest"</span><span class="p">,</span> <span class="s2">"intent"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="n">intent</span><span class="p">]))</span>
-</span><span data-line="504">
-</span><span data-line="505">    <span class="k">return</span> <span class="n">send</span><span class="p">,</span> <span class="n">status</span></div>
+</span><span data-line="410"><span class="k">def</span><span class="w"> </span><span class="nf">gate_runner</span><span class="p">(</span>
+</span><span data-line="411">    <span class="o">*</span><span class="p">,</span>
+</span><span data-line="412">    <span class="n">host</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="413">    <span class="n">profile</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+</span><span data-line="414">    <span class="n">agent</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"canary"</span><span class="p">,</span>
+</span><span data-line="415">    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">60.0</span><span class="p">,</span>
+</span><span data-line="416">    <span class="n">private</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="417">    <span class="n">dest</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span><span class="p">,</span>
+</span><span data-line="418">    <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">SOURCE</span><span class="p">,</span>
+</span><span data-line="419">    <span class="n">ssh</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">SSH</span><span class="p">,</span>
+</span><span data-line="420">    <span class="n">forced</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+</span><span data-line="421">    <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">CompletedProcess</span><span class="p">]</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
+</span><span data-line="422"><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">],</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="nb">str</span><span class="p">]]:</span>
+</span><span data-line="423"><span class="w">    </span><span class="sd">"""``(send, status)`` for :func:`run_canary` through ``hatchway gate``: the rule a</span>
+</span><span data-line="424"><span class="sd">    connector's ``message_session`` and ``intent_status`` use, on ``host`` over ssh (empty:</span>
+</span><span data-line="425"><span class="sd">    here), as ``agent`` so the gate's log tells canary calls apart.</span>
+</span><span data-line="426">
+</span><span data-line="427"><span class="sd">    With ``private`` (the key the connector signs with), ``send`` adds the owner's mark the</span>
+</span><span data-line="428"><span class="sd">    way the connector's own process does (``bosun_fleet.mark``): over the message as the</span>
+</span><span data-line="429"><span class="sd">    gate's rule stores it (kind ``tell``, ``source``), for the courier named ``dest``. So a</span>
+</span><span data-line="430"><span class="sd">    signed canary is only as good as the place it runs: where the connector's key is, as</span>
+</span><span data-line="431"><span class="sd">    the key's owner. ``status`` asks for ``--json`` (how the message was delivered), and</span>
+</span><span data-line="432"><span class="sd">    for the plain line from then on when the gate's rule refuses it.</span>
+</span><span data-line="433">
+</span><span data-line="434"><span class="sd">    ``ssh`` is the command that reaches ``host`` (:func:`ssh_command` adds a key and a</span>
+</span><span data-line="435"><span class="sd">    known-hosts file). ``forced``: the key's forced command on ``host`` is the gate itself</span>
+</span><span data-line="436"><span class="sd">    (a connector's key), which reads the request from the ssh command line, so the request</span>
+</span><span data-line="437"><span class="sd">    goes alone; the gate's own ``--agent`` and ``--profile`` then apply, not these, so the</span>
+</span><span data-line="438"><span class="sd">    request is led by hatchway's marker naming ``agent`` as its client (``mark_request``,</span>
+</span><span data-line="439"><span class="sd">    when hatchway is importable here), which the gate logs and which allows nothing more.</span>
+</span><span data-line="440">
+</span><span data-line="441"><span class="sd">    &gt;&gt;&gt; calls = []</span>
+</span><span data-line="442"><span class="sd">    &gt;&gt;&gt; fake = lambda argv, **kw: calls.append(argv) or subprocess.CompletedProcess(argv, 0, 'i1\\n', '')</span>
+</span><span data-line="443"><span class="sd">    &gt;&gt;&gt; send, status = gate_runner(host='box', profile='p', run=fake)</span>
+</span><span data-line="444"><span class="sd">    &gt;&gt;&gt; send('sink', 'say ok')</span>
+</span><span data-line="445"><span class="sd">    'i1'</span>
+</span><span data-line="446"><span class="sd">    &gt;&gt;&gt; calls[0][0], calls[0][-2], calls[0][-1].startswith('hatchway gate --agent canary')</span>
+</span><span data-line="447"><span class="sd">    ('ssh', 'box', True)</span>
+</span><span data-line="448"><span class="sd">    &gt;&gt;&gt; '--mark' in calls[0][-1]</span>
+</span><span data-line="449"><span class="sd">    False</span>
+</span><span data-line="450"><span class="sd">    &gt;&gt;&gt; send, _ = gate_runner(host='box', profile='p', forced=True, run=fake)</span>
+</span><span data-line="451"><span class="sd">    &gt;&gt;&gt; _ = send('sink', 'say ok')</span>
+</span><span data-line="452"><span class="sd">    &gt;&gt;&gt; calls[-1][-3:-1], 'crowsnest intent put sink' in calls[-1][-1]</span>
+</span><span data-line="453"><span class="sd">    (['--', 'box'], True)</span>
+</span><span data-line="454"><span class="sd">    """</span>
+</span><span data-line="455">    <span class="n">plain</span> <span class="o">=</span> <span class="p">[]</span>  <span class="c1"># set once the gate refused --json</span>
+</span><span data-line="456">
+</span><span data-line="457">    <span class="k">if</span> <span class="n">forced</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">host</span><span class="p">:</span>
+</span><span data-line="458">        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a forced gate is reached over ssh: name its host"</span><span class="p">)</span>
+</span><span data-line="459">
+</span><span data-line="460">    <span class="k">def</span><span class="w"> </span><span class="nf">gate</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="461">        <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"hatchway"</span><span class="p">,</span> <span class="s2">"gate"</span><span class="p">,</span> <span class="s2">"--agent"</span><span class="p">,</span> <span class="n">agent</span><span class="p">,</span> <span class="s2">"--profile"</span><span class="p">,</span> <span class="n">profile</span><span class="p">]</span>
+</span><span data-line="462">        <span class="n">argv</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--request"</span><span class="p">,</span> <span class="n">request</span><span class="p">]</span>
+</span><span data-line="463">        <span class="k">if</span> <span class="n">forced</span><span class="p">:</span>  <span class="c1"># sshd hands the gate the command line as $SSH_ORIGINAL_COMMAND</span>
+</span><span data-line="464">            <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">ssh</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">,</span> <span class="n">host</span><span class="p">,</span> <span class="n">_labelled</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">agent</span><span class="p">)]</span>
+</span><span data-line="465">        <span class="k">elif</span> <span class="n">host</span><span class="p">:</span>  <span class="c1"># the remote shell splits the line again: quote it as one</span>
+</span><span data-line="466">            <span class="n">argv</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">ssh</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">,</span> <span class="n">host</span><span class="p">,</span> <span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">argv</span><span class="p">)]</span>
+</span><span data-line="467">        <span class="k">try</span><span class="p">:</span>
+</span><span data-line="468">            <span class="n">done</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span>
+</span><span data-line="469">                <span class="n">argv</span><span class="p">,</span>
+</span><span data-line="470">                <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="471">                <span class="n">text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+</span><span data-line="472">                <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
+</span><span data-line="473">                <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span>
+</span><span data-line="474">            <span class="p">)</span>
+</span><span data-line="475">        <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>  <span class="c1"># a failed call, which a poll tries again</span>
+</span><span data-line="476">            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the gate did not answer in </span><span class="si">{</span><span class="n">timeout</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+</span><span data-line="477">        <span class="k">if</span> <span class="n">done</span><span class="o">.</span><span class="n">returncode</span><span class="p">:</span>
+</span><span data-line="478">            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">_one_line</span><span class="p">(</span><span class="n">done</span><span class="o">.</span><span class="n">stderr</span> <span class="ow">or</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span> <span class="ow">or</span> <span class="s2">"gate failed"</span><span class="p">))</span>
+</span><span data-line="479">        <span class="k">return</span> <span class="n">done</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+</span><span data-line="480">
+</span><span data-line="481">    <span class="k">def</span><span class="w"> </span><span class="nf">send</span><span class="p">(</span><span class="n">session</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="482">        <span class="n">key</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"canary-</span><span class="si">{</span><span class="n">secrets</span><span class="o">.</span><span class="n">token_hex</span><span class="p">(</span><span class="mi">8</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+</span><span data-line="483">        <span class="n">marked</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span data-line="484">        <span class="k">if</span> <span class="n">private</span><span class="p">:</span>
+</span><span data-line="485">            <span class="kn">from</span><span class="w"> </span><span class="nn">crowsnest.intents</span><span class="w"> </span><span class="kn">import</span> <span class="n">mark</span>
+</span><span data-line="486">
+</span><span data-line="487">            <span class="n">marked</span> <span class="o">=</span> <span class="p">[</span>
+</span><span data-line="488">                <span class="s2">"--mark"</span><span class="p">,</span>
+</span><span data-line="489">                <span class="n">mark</span><span class="p">(</span><span class="n">KIND</span><span class="p">,</span> <span class="n">session</span><span class="p">,</span> <span class="n">text</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">private</span><span class="o">=</span><span class="n">private</span><span class="p">,</span> <span class="n">dest</span><span class="o">=</span><span class="n">dest</span><span class="p">),</span>
+</span><span data-line="490">            <span class="p">]</span>
+</span><span data-line="491">        <span class="k">return</span> <span class="n">gate</span><span class="p">(</span>
+</span><span data-line="492">            <span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+</span><span data-line="493">                <span class="p">[</span><span class="s2">"crowsnest"</span><span class="p">,</span> <span class="s2">"intent"</span><span class="p">,</span> <span class="s2">"put"</span><span class="p">,</span> <span class="o">*</span><span class="n">marked</span><span class="p">,</span> <span class="n">session</span><span class="p">,</span> <span class="s2">"--text"</span><span class="p">,</span> <span class="n">text</span><span class="p">]</span>
+</span><span data-line="494">                <span class="o">+</span> <span class="p">[</span><span class="s2">"--idempotency-key"</span><span class="p">,</span> <span class="n">key</span><span class="p">]</span>
+</span><span data-line="495">            <span class="p">)</span>
+</span><span data-line="496">        <span class="p">)</span>
+</span><span data-line="497">
+</span><span data-line="498">    <span class="k">def</span><span class="w"> </span><span class="nf">status</span><span class="p">(</span><span class="n">intent</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="499">        <span class="k">if</span> <span class="ow">not</span> <span class="n">plain</span><span class="p">:</span>
+</span><span data-line="500">            <span class="k">try</span><span class="p">:</span>
+</span><span data-line="501">                <span class="k">return</span> <span class="n">gate</span><span class="p">(</span>
+</span><span data-line="502">                    <span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="s2">"crowsnest"</span><span class="p">,</span> <span class="s2">"intent"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="s2">"--json"</span><span class="p">,</span> <span class="n">intent</span><span class="p">])</span>
+</span><span data-line="503">                <span class="p">)</span>
+</span><span data-line="504">            <span class="k">except</span> <span class="ne">RuntimeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span data-line="505">                <span class="k">if</span> <span class="ow">not</span> <span class="n">_GATE_REFUSED</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)):</span>
+</span><span data-line="506">                    <span class="k">raise</span>  <span class="c1"># a failed call (ssh too says "refused"): the poll tries again</span>
+</span><span data-line="507">                <span class="n">plain</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="508">        <span class="k">return</span> <span class="n">gate</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">join</span><span class="p">([</span><span class="s2">"crowsnest"</span><span class="p">,</span> <span class="s2">"intent"</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">,</span> <span class="n">intent</span><span class="p">]))</span>
+</span><span data-line="509">
+</span><span data-line="510">    <span class="k">return</span> <span class="n">send</span><span class="p">,</span> <span class="n">status</span></div>
 
-</span><span data-line="506">
-</span><span data-line="507">
-</span><span data-line="508"><span class="k">def</span><span class="w"> </span><span class="nf">_labelled</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">client</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="509"><span class="w">    </span><span class="sd">"""``request`` led by hatchway's marker naming ``client``, so a forced gate's log tells</span>
-</span><span data-line="510"><span class="sd">    the canary's calls apart; unchanged where hatchway is not installed."""</span>
-</span><span data-line="511">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="512">        <span class="kn">from</span><span class="w"> </span><span class="nn">hatchway.gate</span><span class="w"> </span><span class="kn">import</span> <span class="n">mark_request</span>
-</span><span data-line="513">    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
-</span><span data-line="514">        <span class="k">return</span> <span class="n">request</span>
-</span><span data-line="515">    <span class="k">return</span> <span class="n">mark_request</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">client</span><span class="p">)</span>
-</span><span data-line="516">
-</span><span data-line="517">
+</span><span data-line="511">
+</span><span data-line="512">
+</span><span data-line="513"><span class="k">def</span><span class="w"> </span><span class="nf">_labelled</span><span class="p">(</span><span class="n">request</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">client</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="514"><span class="w">    </span><span class="sd">"""``request`` led by hatchway's marker naming ``client``, so a forced gate's log tells</span>
+</span><span data-line="515"><span class="sd">    the canary's calls apart; unchanged where hatchway is not installed."""</span>
+</span><span data-line="516">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="517">        <span class="kn">from</span><span class="w"> </span><span class="nn">hatchway.gate</span><span class="w"> </span><span class="kn">import</span> <span class="n">mark_request</span>
+</span><span data-line="518">    <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+</span><span data-line="519">        <span class="k">return</span> <span class="n">request</span>
+</span><span data-line="520">    <span class="k">return</span> <span class="n">mark_request</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">client</span><span class="p">)</span>
+</span><span data-line="521">
+</span><span data-line="522">
 <div class="viewcode-block" id="read_private">
 <a class="viewcode-back" href="../../_autosummary/crowsnest.canary.html#crowsnest.canary.read_private">[docs]</a>
-</span><span data-line="518"><span class="k">def</span><span class="w"> </span><span class="nf">read_private</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="519"><span class="w">    </span><span class="sd">"""The private key in the file ``path``, refused when it is not a regular file of this</span>
-</span><span data-line="520"><span class="sd">    user's that no one else can read: the canary signs only where the key's owner runs</span>
-</span><span data-line="521"><span class="sd">    it. The file is opened once, without following a link, and checked on what was opened.</span>
-</span><span data-line="522"><span class="sd">    """</span>
-</span><span data-line="523">    <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-</span><span data-line="524">    <span class="kn">import</span><span class="w"> </span><span class="nn">stat</span>
-</span><span data-line="525">
-</span><span data-line="526">    <span class="n">flags</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">O_RDONLY</span> <span class="o">|</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">os</span><span class="p">,</span> <span class="s2">"O_NOFOLLOW"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">|</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">os</span><span class="p">,</span> <span class="s2">"O_NONBLOCK"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
-</span><span data-line="527">    <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">flags</span><span class="p">)</span>
-</span><span data-line="528">    <span class="k">try</span><span class="p">:</span>
-</span><span data-line="529">        <span class="n">file</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
-</span><span data-line="530">    <span class="k">except</span> <span class="ne">BaseException</span><span class="p">:</span>
-</span><span data-line="531">        <span class="n">os</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">)</span>
-</span><span data-line="532">        <span class="k">raise</span>
-</span><span data-line="533">    <span class="k">with</span> <span class="n">file</span><span class="p">:</span>
-</span><span data-line="534">        <span class="n">st</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fstat</span><span class="p">(</span><span class="n">file</span><span class="o">.</span><span class="n">fileno</span><span class="p">())</span>
-</span><span data-line="535">        <span class="k">if</span> <span class="ow">not</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_ISREG</span><span class="p">(</span><span class="n">st</span><span class="o">.</span><span class="n">st_mode</span><span class="p">):</span>
-</span><span data-line="536">            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> is not a regular file"</span><span class="p">)</span>
-</span><span data-line="537">        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"posix"</span><span class="p">:</span>
-</span><span data-line="538">            <span class="k">if</span> <span class="n">st</span><span class="o">.</span><span class="n">st_mode</span> <span class="o">&amp;</span> <span class="mo">0o077</span><span class="p">:</span>
-</span><span data-line="539">                <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> is readable by others: chmod 600 it first"</span><span class="p">)</span>
-</span><span data-line="540">            <span class="k">if</span> <span class="n">st</span><span class="o">.</span><span class="n">st_uid</span> <span class="o">!=</span> <span class="n">os</span><span class="o">.</span><span class="n">getuid</span><span class="p">():</span>
-</span><span data-line="541">                <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> belongs to another user: run as its owner"</span><span class="p">)</span>
-</span><span data-line="542">        <span class="k">return</span> <span class="n">file</span><span class="o">.</span><span class="n">read</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span></div>
+</span><span data-line="523"><span class="k">def</span><span class="w"> </span><span class="nf">read_private</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="524"><span class="w">    </span><span class="sd">"""The private key in the file ``path``, refused when it is not a regular file of this</span>
+</span><span data-line="525"><span class="sd">    user's that no one else can read: the canary signs only where the key's owner runs</span>
+</span><span data-line="526"><span class="sd">    it. The file is opened once, without following a link, and checked on what was opened.</span>
+</span><span data-line="527"><span class="sd">    """</span>
+</span><span data-line="528">    <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+</span><span data-line="529">    <span class="kn">import</span><span class="w"> </span><span class="nn">stat</span>
+</span><span data-line="530">
+</span><span data-line="531">    <span class="n">flags</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">O_RDONLY</span> <span class="o">|</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">os</span><span class="p">,</span> <span class="s2">"O_NOFOLLOW"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">|</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">os</span><span class="p">,</span> <span class="s2">"O_NONBLOCK"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+</span><span data-line="532">    <span class="n">fd</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">expanduser</span><span class="p">(</span><span class="n">path</span><span class="p">),</span> <span class="n">flags</span><span class="p">)</span>
+</span><span data-line="533">    <span class="k">try</span><span class="p">:</span>
+</span><span data-line="534">        <span class="n">file</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fdopen</span><span class="p">(</span><span class="n">fd</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span>
+</span><span data-line="535">    <span class="k">except</span> <span class="ne">BaseException</span><span class="p">:</span>
+</span><span data-line="536">        <span class="n">os</span><span class="o">.</span><span class="n">close</span><span class="p">(</span><span class="n">fd</span><span class="p">)</span>
+</span><span data-line="537">        <span class="k">raise</span>
+</span><span data-line="538">    <span class="k">with</span> <span class="n">file</span><span class="p">:</span>
+</span><span data-line="539">        <span class="n">st</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fstat</span><span class="p">(</span><span class="n">file</span><span class="o">.</span><span class="n">fileno</span><span class="p">())</span>
+</span><span data-line="540">        <span class="k">if</span> <span class="ow">not</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_ISREG</span><span class="p">(</span><span class="n">st</span><span class="o">.</span><span class="n">st_mode</span><span class="p">):</span>
+</span><span data-line="541">            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> is not a regular file"</span><span class="p">)</span>
+</span><span data-line="542">        <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"posix"</span><span class="p">:</span>
+</span><span data-line="543">            <span class="k">if</span> <span class="n">st</span><span class="o">.</span><span class="n">st_mode</span> <span class="o">&amp;</span> <span class="mo">0o077</span><span class="p">:</span>
+</span><span data-line="544">                <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> is readable by others: chmod 600 it first"</span><span class="p">)</span>
+</span><span data-line="545">            <span class="k">if</span> <span class="n">st</span><span class="o">.</span><span class="n">st_uid</span> <span class="o">!=</span> <span class="n">os</span><span class="o">.</span><span class="n">getuid</span><span class="p">():</span>
+</span><span data-line="546">                <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> belongs to another user: run as its owner"</span><span class="p">)</span>
+</span><span data-line="547">        <span class="k">return</span> <span class="n">file</span><span class="o">.</span><span class="n">read</span><span class="p">()</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span></div>
 
-</span><span data-line="543">
-</span><span data-line="544">
-</span><span data-line="545"><span class="k">def</span><span class="w"> </span><span class="nf">_one_line</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">200</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-</span><span data-line="546"><span class="w">    </span><span class="sd">"""``value`` as one short line.</span>
-</span><span data-line="547">
-</span><span data-line="548"><span class="sd">    &gt;&gt;&gt; _one_line(RuntimeError('a\\nb'))</span>
-</span><span data-line="549"><span class="sd">    'a b'</span>
-</span><span data-line="550"><span class="sd">    """</span>
-</span><span data-line="551">    <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())[:</span><span class="n">limit</span><span class="p">]</span>
+</span><span data-line="548">
+</span><span data-line="549">
+</span><span data-line="550"><span class="k">def</span><span class="w"> </span><span class="nf">_one_line</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">200</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+</span><span data-line="551"><span class="w">    </span><span class="sd">"""``value`` as one short line.</span>
+</span><span data-line="552">
+</span><span data-line="553"><span class="sd">    &gt;&gt;&gt; _one_line(RuntimeError('a\\nb'))</span>
+</span><span data-line="554"><span class="sd">    'a b'</span>
+</span><span data-line="555"><span class="sd">    """</span>
+</span><span data-line="556">    <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())[:</span><span class="n">limit</span><span class="p">]</span>
 </span></pre></div>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -822,7 +827,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="../../_static/documentation_options.js?v=b73756dc"></script>
+      <script src="../../_static/documentation_options.js?v=134fd2c5"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
