@@ -513,12 +513,16 @@ def _times_longer(run, text, tries=3):
     of a few tries, since another process can only make one look slower."""
     import time
 
-    def took(given):
+    def took(given, rounds):
         began = time.process_time()
-        run(given)
+        for _ in range(rounds):
+            run(given)
         return time.process_time() - began
 
-    once, twice = (min(took(t) for _ in range(tries)) for t in (text, text * 2))
+    rounds = 1  # as many as a coarse clock can tell (Windows: 16 ms)
+    while took(text, rounds) < 0.2:
+        rounds *= 2
+    once, twice = (min(took(t, rounds) for _ in range(tries)) for t in (text, text * 2))
     return twice / once
 
 
