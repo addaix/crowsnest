@@ -583,48 +583,50 @@ def may_write(line: str) -> bool:
 
 #: Commands that write nothing, whatever they are given: no option of theirs names a file
 #: to write or a program to run. Short on purpose (:func:`surely_only_looks`).
-_LOOKERS = frozenset(
-    (
-        "cd",
-        "echo",
-        "printf",
-        "test",
-        "[",
-        "[[",
-        "ls",
-        "cat",
-        "head",
-        "tail",
-        "wc",
-        "grep",
-        "cut",
-        "tr",
-        "basename",
-        "dirname",
-        "realpath",
-        "readlink",
-        "stat",
-        "du",
-        "true",
-        "false",
-        ":",
-        "break",
-        "continue",
-        "sleep",
-    )
+# fmt: off
+_LOOKERS = frozenset((
+    "cd", "echo", "printf", "test", "[", "ls", "cat", "head", "tail", "wc", "grep", "cut",
+    "tr", "basename", "dirname", "realpath", "readlink", "stat", "du", "true", "false", ":",
+    "break", "continue", "sleep",
+))
+#: What ``git`` and ``gh`` may be asked, by the words after the folder.
+_GIT_ASKS = frozenset((
+    "status", "log", "diff", "show", "rev-parse", "rev-list", "ls-files", "merge-base",
+    "describe",
+))
+_GH_ASKS = frozenset(
+    (what, how)
+    for what in ("pr", "issue", "run", "release", "repo")
+    for how in ("view", "list", "checks", "status", "diff")
 )
+#: The options they may be given, each written out: git takes the start of a long one for the
+#: whole (``--out=f``).
+_GIT_FLAGS = frozenset((
+    "--oneline", "--stat", "--short", "--shortstat", "--numstat", "--name-only",
+    "--name-status", "--cached", "--staged", "--porcelain", "--branch", "--all", "--graph",
+    "--decorate", "--abbrev-ref", "--abbrev-commit", "--show-toplevel", "--git-dir",
+    "--git-common-dir", "--show-current", "--is-ancestor", "--count", "--left-right",
+    "--no-merges", "--merges", "--quiet", "--verify", "--no-color", "--first-parent",
+    "--not", "--remotes", "--branches", "--tags", "--always", "--", "-s", "-sb", "-b", "-q",
+    "-p", "-n", "-1", "-z", "-uno", "-a", "-r", "-v", "-vv", "-avv",
+))
+_GIT_SAYS = re.compile(r"--(?:format|pretty|since|until|author|max-count|abbrev|date)=.*|-n?\d+")
+_GH_FLAGS = frozenset((
+    "--state", "--json", "--jq", "-q", "-R", "--repo", "--limit", "-L", "--head", "--base",
+    "--search", "--author", "--label", "--comments", "--name-only", "--log-failed", "-s",
+))
+#: Whole answers: nothing but these after ``git branch``, ``remote``, ``stash``, ``worktree``.
+_GIT_LISTS = {
+    "branch": frozenset(("-a", "-r", "-v", "-vv", "-avv", "--all", "--show-current")),
+    "remote": frozenset(("-v",)),
+    "stash": frozenset(("list",)),
+    "worktree": frozenset(("list", "--porcelain")),
+}
+# fmt: on
 #: The same, where nothing else is given to it: ``sort -rn``, ``sed -n '1,5p' f``.
 _PLAIN_LOOK = re.compile(
-    r"sort(?: -[bdfghinrRuV]+)*|uniq(?: -[cdiu]+)*|sed -n (['\"]?)\d+(?:,(?:\d+|\$))?p\1(?: [^-]\S*)*"
-)
-#: A ``git`` or ``gh`` that reads, before any option that would name a program or a file.
-_GIT_LOOK = re.compile(
-    r"git(?: -C \S+)*(?: --no-pager)? (?:status|log|diff|show|rev-parse|rev-list|ls-files"
-    r"|merge-base|describe|branch|remote|stash list|worktree list)(?= |$)"
-    r"|gh (?:pr|issue|run|release|repo) (?:view|list|checks|status|diff)(?= |$)"
-)
-_NOT_A_LOOK = re.compile(
-    r" (?:-c|-O\S*|--(?:open|output|ext|textconv|web|exec)\S*|-w)(?= |$)"
+    r"sort(?: -[bdfghinrRuV]+)*|uniq(?: -[cdiu]+)*"
+    r"|sed -n (['\"]?)\d+(?:,(?:\d+|\$))?p\1(?: [\w./][\w./-]*)*"
 )
 
 #: What may stand before a command, and what ends a loop or a condition.
@@ -633,13 +635,18 @@ _CLOSERS = frozenset(("done", "fi", "}"))
 #: A name that no program and no shell reads: ``PATH`` is not one.
 _OWN_NAME = r"(?:[a-z_][a-z0-9_]*|[A-Z])"
 _KEPT_IN = re.compile(rf"{_OWN_NAME}=[^\n]*")
-#: An escaped quote or backslash, ``$'..'``: where a quote ends cannot be told simply.
-_ODD_QUOTE = re.compile(r"\\['\"\\]|\$['\"]")
-_TO_NOWHERE = re.compile(r"\d?>{1,2}[ \t]*(?:&\d|/dev/null)(?![\w./-])")
-_INNER = re.compile(r"\$\(([^()`]*)\)")
+#: What makes it unsure where a word, a quote or a substitution ends, wherever it stands: a
+#: backquote, a backslash, ``$'``, and ``${`` with more than a name in it.
+_ODD = re.compile(r"`|\\|\$['\"]|\$\{(?!\w+\})|\$\[|<<|\r")
+_COUNTS = re.compile(r"\$\(\([\w\s$+*/%<>=-]*\)\)")
+_TO_NOWHERE = re.compile(
+    r"(?<![\w$}'\"])[12]?>{1,2}[ \t]*(?:&[12]|/dev/null)(?=[\s;|&)]|$)"
+)
+#: One that holds neither quotes nor another: ``'$(' ; x ; ')'`` is none.
+_INNER = re.compile(r"\$\(([^()'\"]*)\)")
 #: One word, with the quotes in it, or what ends a command.
 _WORD_OR_END = re.compile(
-    r"[ \t]+|(?P<word>(?:'[^']*'|\"[^\"]*\"|[^\s;&|()<>'\"`])+)|(?P<end>[;&|\n]+|[()])"
+    r"[ \t]+|(?P<word>(?:'[^']*'|\"[^\"]*\"|[^\s;&|()<>'\"])+)|(?P<end>[;&|\n]+|[()])"
 )
 #: Stands for what a ``$(...)`` gave.
 _GAVE = "\ue001"
@@ -653,9 +660,10 @@ _MOST_LOOKED_AT = 2_000_000
 def surely_only_looks(text: str) -> bool:
     """Whether a whole command surely leaves no work anywhere, whatever its variables hold:
     every command in it is one of a short list that cannot write (:data:`_LOOKERS`,
-    :data:`_PLAIN_LOOK`, :data:`_GIT_LOOK`), and nothing it says goes to a file. Unlike
+    :data:`_PLAIN_LOOK`, :data:`_GIT_ASKS`), and nothing it says goes to a file. Unlike
     :func:`may_write`, which weighs what is known to write, a doubt here is a no: a
-    function, a backquote, a ``case``, an option of git's that names a program.
+    function, a backquote, a ``case``, an option of git's that is not on the list, a mark
+    that may be in quotes or not.
 
     >>> surely_only_looks("for r in a b; do cd /x/$r && git status -sb | head -3; done")
     True
@@ -668,9 +676,13 @@ def surely_only_looks(text: str) -> bool:
     ...  for do in ("git remote $(echo $b)", "git -c x=y log", "awk -f a $b", "$do $b")]
     [False, False, False, False]
     """
-    text = _TO_NOWHERE.sub("", _SUM.sub("0", text.replace("\\\n", " ")))
-    if len(text) > _LONGEST_LOOK or _ODD_QUOTE.search(text) or _GAVE in text:
+    text = re.sub(r"(?<=\s)\\\n", " ", text)
+    if len(text) > _LONGEST_LOOK or _GAVE in text:
         return False
+    text = _COUNTS.sub("0", text)
+    if _ODD.search(text) or "$((" in text:
+        return False
+    text = _TO_NOWHERE.sub("", text)
     while found := _INNER.search(text):
         if not _each_looks(found.group(1)):
             return False
@@ -680,8 +692,7 @@ def surely_only_looks(text: str) -> bool:
 
 def _each_looks(text: str) -> bool:
     """:func:`surely_only_looks` of a text whose substitutions were judged. What no word
-    and no end of a command begins with is a doubt: a redirect, a backquote, a quote that
-    never closes."""
+    and no end of a command begins with is a doubt: a redirect, a quote that never closes."""
     words: list[str] = []
     at = 0
     while at < len(text):
@@ -715,15 +726,41 @@ def _looks(words: list[str]) -> bool:
     if first in _CLOSERS or (not rest and _KEPT_IN.fullmatch(first)):
         return not rest
     if first == "for" or first == "read":
-        names = rest[:1] if first == "for" else [w for w in rest if w[0] != "-"]
-        return all(re.fullmatch(_OWN_NAME, name) for name in names)
+        names = rest[:1] if first == "for" else [w for w in rest if w != "-r"]
+        return bool(names) and all(re.fullmatch(_OWN_NAME, name) for name in names)
     if first in _LOOKERS:
-        return words[:2] != ["printf", "-v"]
-    said = " ".join(words)
-    return bool(_PLAIN_LOOK.fullmatch(said)) or (
-        bool(_GIT_LOOK.match(said) and _READS.match(said))
-        and _GAVE not in said
-        and not _NOT_A_LOOK.search(said)
+        return "-v" not in rest or first not in ("printf", "test", "[")
+    if first in ("git", "gh"):
+        return _asks(first, rest)
+    return bool(_PLAIN_LOOK.fullmatch(" ".join(words)))
+
+
+def _asks(tool: str, words: list[str]) -> bool:
+    """Is ``git`` or ``gh``, given ``words``, surely only asked?
+
+    >>> _asks("git", ["-C", '"$r"', "log", "--oneline", "-3", "main..feat"])
+    True
+    >>> [_asks("git", said.split()) for said in ("log $o", "diff --out=f", "branch --list x")]
+    [False, False, False]
+    """
+    while tool == "git" and words[:1] in (["-C"], ["--no-pager"]):
+        words = words[1 if words[0] == "--no-pager" else 2 :]
+    if not words or any(_GAVE in w or "{" in w.replace("${", "") for w in words):
+        return False
+    verb, *rest = words
+    if verb in _GIT_LISTS and tool == "git":
+        need = {"list"} if verb in ("stash", "worktree") else set()
+        return need <= set(rest) <= _GIT_LISTS[verb]
+    if tool == "gh":
+        if not rest or (verb, rest[0]) not in _GH_ASKS:
+            return False
+        return all(
+            w in _GH_FLAGS or re.match(r"[\w'\"$]", w) for w in rest[1:]
+        ) and not any(w.strip("'\"").startswith("-") for w in rest[1:] if w[0] in "'\"")
+    # a word that is a variable, or in quotes, may be an option
+    return verb in _GIT_ASKS and all(
+        w in _GIT_FLAGS or _GIT_SAYS.fullmatch(w) or re.match(r"[\w./@^:]", w)
+        for w in rest
     )
 
 
@@ -2611,8 +2648,8 @@ def _spelled(cmd: Command) -> list[Command]:
             raise _too_much(cmd, exc) from None
         # it did nothing in the folders it looked in, but a later command may have
         try:
-            most = _MOST_LOOKED_AT // len(cmd.text)
-            others = spellings(cmd.text, **asked, most=max(most, MAX_SPELLINGS))
+            most = max(_MOST_LOOKED_AT // len(cmd.text), MAX_SPELLINGS)
+            others = spellings(cmd.text, **asked, most=most, every=True)
         except RuntimeError as more:
             raise _too_much(cmd, more) from None
     if not others:
@@ -2637,7 +2674,7 @@ def _too_much(cmd: Command, exc: RuntimeError) -> RuntimeError:
 def _names_looped(cmd: Command) -> list[str]:
     """The words a long loop of ``cmd`` acts on, one for each of its values
     (:func:`crowsnest.spellings.long_words`): ``git branch fix-$n`` names them all."""
-    if "$" not in cmd.text or surely_only_looks(cmd.text):
+    if "$" not in cmd.text:
         return []
     acting = {part for part in _branch_parts(cmd.text) if "$" in part}
     try:

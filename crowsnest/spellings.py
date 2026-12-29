@@ -85,10 +85,12 @@ def spellings(
     cwd: str = "",
     may_look: Callable[[str], bool] = lambda folder: True,
     most: int = MAX_SPELLINGS,
+    every: bool = False,
 ) -> list[str]:
     """The other ways to write ``text``, a shell command run in ``cwd``; ``[]`` when they
     say nothing more. ``may_look(folder)`` is asked before a glob is looked up there.
-    Raises a ``RuntimeError`` when there are more than ``most``.
+    Raises a ``RuntimeError`` when there are more than ``most``. Of a loop over many values
+    those that name no folder are left out, but with ``every``, where two such loops raise.
 
     >>> spellings("R=/x/b\\nsed -i s/1/2/ $R/a.py")
     ['R=/x/b\\nsed -i s/1/2/ /x/b/a.py']
@@ -103,7 +105,7 @@ def spellings(
     """
     text = text.replace("\\\n", " ")
     out: dict[str, None] = {}
-    for said in _with_values(text, cwd, may_look, most):
+    for said in _with_values(text, cwd, may_look, most, every):
         said = _cds_alone(said)
         said = _SPACED.sub(lambda m: _hidden(m.group(1) or m.group(2)), said)
         said = _ESCAPED_SPACE.sub(HIDDEN_SPACE, said)
@@ -205,7 +207,7 @@ def _given(text: str, cwd: str, may_look) -> dict[str, list[str]]:
     return {name: list(values) for name, values in given.items()}
 
 
-def _with_values(text: str, cwd: str, may_look, most: int) -> Iterator[str]:
+def _with_values(text: str, cwd: str, may_look, most: int, every: bool) -> Iterator[str]:
     """``text`` once per way to put in the values its variables are given in it."""
     given = _given(text, cwd, may_look) if "$" in text else {}
     long = {name: values for name, values in given.items() if len(values) > MAX_SPELLINGS}
@@ -219,11 +221,16 @@ def _with_values(text: str, cwd: str, may_look, most: int) -> Iterator[str]:
     if not long:
         yield from _filled(text, given)
         return
+    if every and len(long) > 1:  # they are put in side by side, not each with each
+        raise RuntimeError("one command has two long loops")
     long = {name: _full(values, given, name) for name, values in long.items()}
     ways = 0
     # the others first, so that each word a long list is used in stands there in full
     for said in _filled(text, given):
-        kept = {n: _that_matter(n, v, said, cwd, may_look) for n, v in long.items()}
+        kept = {
+            n: v if every else _that_matter(n, v, said, cwd, may_look)
+            for n, v in long.items()
+        }
         for one in _filled(said, kept, most):
             ways += 1
             if ways > most:

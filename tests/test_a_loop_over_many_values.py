@@ -80,6 +80,24 @@ MAY_LEAVE = [
     'echo a\\"b; git -C {repo} branch $r; echo \\"c',
     "echo x # it's; \n git -C {repo} branch $r # it's",
     "read PATH; git -C {repo}/../$r status",
+    # marks in quotes, and quotes in marks
+    'echo "at `git -C {repo} branch $r`"',
+    "echo $((`git -C {repo} branch $r; echo 1`))",
+    "echo '$((' ; git -C {repo} branch $r; echo '))'",
+    "echo '$(echo ' ; git -C {repo} branch $r; echo ' )'",
+    """echo "${{x%%'"'}}"; git -C {repo} branch $r; echo "${{x%%'"'}}\"""",
+    "echo ${{ git -C {repo} branch $r; }}",
+    "echo ${{x@P}}",
+    # what git is asked, word by word
+    "git -C '{repo}/my log dir' branch $r",
+    "git -C {repo} branch --list --no-list $r",
+    "git -C {repo} diff main $r '--output=b.py'",
+    "git -C {repo} diff main $r --outp=b.py",
+    "git -C {repo} diff $r",
+    "git -C {repo} diff {{main,$r,--output=b.py}}",
+    "git -C {repo} diff main --out\\\nput=$r",
+    "sed -n 1,5p '-i' {repo}/$r",
+    "cd {repo}/$r && echo b >&2$x",
 ]
 
 
@@ -163,5 +181,34 @@ def test_later_work_where_a_long_loop_looked_keeps(repo, told, tmp_path, later, 
 def test_a_look_at_more_than_can_be_written_out_keeps(repo, told):  # noqa: F811
     names = " ".join(f"d{i}" for i in range(1_500))
     told.sh(f"for r in {names}; do git -C {repo}/../$r status -sb; done")
+    with pytest.raises(RuntimeError, match="--verified"):
+        told.why()
+
+
+@pytest.mark.parametrize("many", [60, 100])
+def test_a_branch_named_by_a_second_loop_is_read_or_the_session_kept(repo, told, many):  # noqa: F811
+    _git("switch", "-q", "-c", "fix-b57", cwd=repo)
+    (repo / "a.py").write_text("a = 2\n")
+    _git("commit", "-qam", "a = 2", cwd=repo)
+    _git("switch", "-q", "main", cwd=repo)
+    look = " ".join(f"d{i}" for i in range(many))
+    made = " ".join(f"b{i}" for i in range(many))
+    told.sh(
+        f"for r in {look}; do git -C {repo}/../$r status -sb; done;"
+        f" for b in {made}; do git branch fix-$b wip; done"
+    )
+    if many <= 64:
+        assert "fix-b57" in told.why()
+    else:
+        with pytest.raises(RuntimeError, match="--verified"):
+            told.why()
+
+
+def test_two_long_loops_that_look_keep_the_session(repo, told):  # noqa: F811
+    """They are written out side by side, so not every folder would be."""
+    a, b = (" ".join(f"{x}{i}" for i in range(70)) for x in "ab")
+    told.sh(
+        f"for o in {a}; do for r in {b}; do git -C {repo}/../$o/$r status; done; done"
+    )
     with pytest.raises(RuntimeError, match="--verified"):
         told.why()
