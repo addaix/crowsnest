@@ -495,17 +495,38 @@ def test_a_file_of_long_answers_is_read_in_a_few_seconds(answer):
     assert time.process_time() - began < 20 and rows[0]["a"].startswith(answer[:1])
 
 
-@pytest.mark.parametrize(
-    "line", ["word " * 20_000, "| a | b |\n" * 9_000, "a\n" * 40_000]
-)
-def test_one_line_of_a_long_text_is_shown_in_a_moment(line):
-    import time
-
+@pytest.mark.parametrize("unit", ["word ", "| a | b |\n", "a\n"])
+@pytest.mark.parametrize("times, limit", [(300, None), (10_000, 400)])
+def test_one_line_of_a_long_text_is_shown_in_a_moment(unit, times, limit):
+    """Twice the text takes at most about twice the time, on a slow machine as on a fast one:
+    a cost that grew with the square would take four times. All of the text is judged where
+    no ``limit`` is given."""
     from crowsnest.live import shown_line
 
-    began = time.process_time()
-    assert shown_line(line, limit=400)
-    assert time.process_time() - began < 2
+    line = unit * times
+    assert shown_line(line, limit=limit)
+    assert _times_longer(lambda text: shown_line(text, limit=limit), line) < 3
+
+
+def _times_longer(run, text, tries=3):
+    """How many times longer ``run`` takes for ``text`` twice than for ``text``: the least
+    of a few tries, since another process can only make one look slower."""
+    import time
+
+    def took(given):
+        began = time.process_time()
+        run(given)
+        return time.process_time() - began
+
+    once, twice = (min(took(t) for _ in range(tries)) for t in (text, text * 2))
+    return twice / once
+
+
+def test_a_cost_that_grows_with_the_square_is_seen():
+    def squares(text):
+        return sum(1 for _ in text for _ in text)
+
+    assert _times_longer(squares, "x" * 1000) > 3
 
 
 HALVES = f"use {A} {B} for the upload"
