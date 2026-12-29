@@ -217,6 +217,14 @@ inside the checkout at `root` (not `root` itself)?
 * **Return type:**
   [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
 
+#### named_to_commit_in(worktree)
+
+Did a commit-making command name a path in this worktree to act on, or move
+there from another folder?
+
+* **Return type:**
+  [`bool`](https://docs.python.org/3/builtins/functions.html#bool)
+
 #### names_branch(branch)
 
 Whether a command that may act on it (not a read, `_READS`, nor text it
