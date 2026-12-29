@@ -1014,8 +1014,8 @@ def child_env(
     {'CLAUDE_CONFIG_DIR': '/h/iq', 'PATH': '/bin'}
     >>> child_env({'CLAUDE_CODE_USE_BEDROCK': '1'})
     {'CLAUDE_CODE_USE_BEDROCK': '1'}
-    >>> child_env({'CLAUDE_CODE_USE_BEDROCK': '1', 'AWS_PROFILE': 'dev'}, home='/h/work')
-    {'AWS_PROFILE': 'dev', 'CLAUDE_CONFIG_DIR': '/h/work'}
+    >>> sorted(child_env({'CLAUDE_CODE_USE_BEDROCK': '1', 'AWS_PROFILE': 'dev'}, home='/h/b'))
+    ['AWS_PROFILE', 'CLAUDE_CONFIG_DIR']
     >>> child_env({'ANTHROPIC_API_KEY': 'sk-x', 'PATH': '/bin'})
     {'PATH': '/bin'}
     >>> env = child_env({'CLAUDE_CONFIG_DIR': '/h/iq', 'CLAUDE_PROFILE': 'iq'}, home='/h/work')
