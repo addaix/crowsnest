@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.523] - 2026-12-29
+
+- The variables that go with an account are read from one list ([#907](https://github.com/addaix/crowsnest/pull/907))
+
 ## [0.0.522] - 2026-12-29
 
 - An opt-in hook: a command that may stop on a prompt is refused, with a script proposed ([#903](https://github.com/addaix/crowsnest/pull/903))
