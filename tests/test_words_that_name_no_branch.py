@@ -16,7 +16,7 @@ from test_reaper_keeps_more import (  # noqa: F401
     told,
 )
 
-from crowsnest import guard, spellings
+from crowsnest import guard, ownwork, spellings
 from crowsnest.ownwork import Command, OwnWork
 
 #: When the branch of the checkout beside the session's was last committed on.
@@ -84,6 +84,8 @@ def old(tmp_path, git_env, monkeypatch):  # noqa: F811
     assert log.read_text().count(f"> {int(LONG_AGO)} ") == 2
     for file in (log, at / ".git" / "refs" / "heads" / "dev"):
         os.utime(file, (LONG_AGO, LONG_AGO))
+    # nothing can make a file look unchanged for long: here the time it was given counts
+    monkeypatch.setattr(ownwork, "_changed_at", lambda seen: seen.st_mtime)
     return at
 
 
@@ -125,6 +127,18 @@ def test_a_move_given_an_old_date_keeps_as_before(told, old, monkeypatch):  # no
     (old / "a.py").write_text("a = 10\n")
     _git_at(LONG_AGO, "commit", "-qam", "new", cwd=old, monkeypatch=monkeypatch)
     told.sh(f"ls {old}").sh("make dev", at=10)
+    assert "dev" in told.why()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows keeps no change time")
+def test_a_move_hidden_by_an_old_time_keeps(told, old, monkeypatch):  # noqa: F811
+    (old / "a.py").write_text("a = 10\n")
+    _git_at(LONG_AGO, "commit", "-qam", "new", cwd=old, monkeypatch=monkeypatch)
+    _git("pack-refs", "--all", cwd=old)
+    os.utime(old / ".git" / "logs" / "refs" / "heads" / "dev", (1.7e9, 1.7e9))
+    told.sh(f"ls {old}").sh("make dev", at=10)
+    assert told.why() is None  # by the time it was given
+    monkeypatch.undo()
     assert "dev" in told.why()
 
 
@@ -171,7 +185,7 @@ def test_a_long_list_in_braces_is_no_folder(repo, told, command):  # noqa: F811
     "command",
     [
         "touch {}/{{{}}}/{{new,other}}.py",
-        "sed -i s/1/2/ {}/{{{}}}/*.py",
+        "sed -i s/1/2/ {}/{{{}}}/a.py",
     ],
 )
 def test_work_in_a_folder_of_a_long_list_in_braces_keeps(repo, tmp_path, told, command):  # noqa: F811
@@ -190,9 +204,17 @@ def test_work_in_a_folder_of_a_long_list_in_braces_keeps(repo, tmp_path, told, c
         "for f in $(echo a.py); do sed -i s/1/2/ {}/{{{}}}/$f; done",
         'f=$(cat name); sed -i s/1/2/ "{}"/{{{}}}/"$f"',
         "sed -i s/1/2/ {}/{{{{q1,q2}},{}}}/$f",
+        "sed -i s/1/2/ {}/{{{},'x'}}/a.py",
+        "sed -i s/1/2/ {}/{{{},x\\\n}}/a.py",
+        "sed -i s/1/2/ {}/{{{},d{{50..60}}}}/a.py",
+        'sed -i s/1/2/ "{}"/{{{}}}/a.py',
+        "bash -c 'sed -i s/1/2/ {}/{{{}}}/a.py'",
+        "sed -i s/1/2/ {}/{{{}}}*/a.py",
+        "for x in {}/{{{}}}/?.py; do sed -i s/1/2/ $x; done",
+        "export HOME={}; sed -i s/1/2/ ~/{{{}}}/a.py",
     ],
 )
-def test_a_long_list_in_braces_beside_an_unread_name_keeps(repo, tmp_path, told, command):  # noqa: F811
+def test_a_long_list_in_braces_that_is_not_all_read_keeps(repo, tmp_path, told, command):  # noqa: F811
     names = ",".join(["d57", *(f"a-folder-with-a-long-name-{i}" for i in range(100))])
     told.sh(command.format(tmp_path, names))
     with pytest.raises(RuntimeError, match="--verified"):
@@ -214,3 +236,23 @@ def test_lists_in_braces_that_name_too_many_paths_are_not_written_out():
     names = ",".join(f"n{i}" for i in range(3_500))
     with pytest.raises(RuntimeError, match="paths"):
         spellings.every_braced(f"/w/{{{names}}}/{{{names}}}")
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "awk '{{a[$1]=$2,b=3}} {} END {{print n}}' a.py",
+        """curl -d '{{"a":1,"b":"$c","text":"{}"}}' localhost""",
+        'git log --format="{{%h,%s}} {} $x"',
+    ],
+)
+def test_long_text_with_braces_in_quotes_is_no_list_of_files(repo, told, command):  # noqa: F811
+    told.sh(f"cd {repo} && " + command.format("/x/ {n+=$2} " * 40))
+    assert told.why() is None
+
+
+@pytest.mark.parametrize("given", ["npm" + " -C =a" * 60 + ";", "npm -C " + "=" * 50_000])
+def test_a_command_with_many_options_is_read_in_a_moment(given):
+    began = time.process_time()
+    OwnWork(commands=(Command(given),)).names_branch("dev", surely=True)
+    assert time.process_time() - began < 5

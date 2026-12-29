@@ -637,7 +637,7 @@ _NO_BRANCH = re.compile(
     r"(?P<before>(?<![^\s<>&=|;(])[\"']?/)dev"
     r"(?=/(?:null|std(?:in|out|err)|tty|zero|u?random|fd/\d+)(?![\w./-]))"
     r"|(?P<runs>^[ \t]*(?:(?:do|then|else|time|exec|npx|bunx|[({!]|\w+=[^\s;&|()\"'`$]*)[ \t]+)*"
-    r"(?:(?:npm|pnpm|yarn|bun)(?:[ \t]+(?:--(?:prefix|filter|dir|cwd)|-[CFw])[ \t=]+[^\s;&|()]+)*"
+    r"(?:(?:npm|pnpm|yarn|bun)(?:[ \t]+(?:--(?:prefix|filter|dir|cwd)|-[CFw])(?:=|[ \t]+)[^\s;&|()]+)*"
     r"(?:[ \t]+run(?:-script)?)?|(?:make|just)(?:[ \t]+-C[ \t]+[^\s;&|()]+)*"
     r"|vite|next|astro|wrangler))[ \t]+(?!-)[\w.:/-]+",
     re.MULTILINE,
@@ -3538,13 +3538,19 @@ def _moved_since(repo: Path, branch: str, since: float) -> bool:
 
 
 def _written_since(path: Path, since: float) -> bool:
-    """Was the file written at or after ``since``? One that cannot be asked was."""
+    """Was the file written at or after ``since``, whatever time it was given then? One
+    that cannot be asked was."""
     try:
-        return path.stat().st_mtime >= math.floor(since)
+        return _changed_at(path.stat()) >= math.floor(since)
     except FileNotFoundError:
         return False
     except OSError:
         return True
+
+
+def _changed_at(seen: os.stat_result) -> float:
+    """When a file was last written, or was given another time (Windows: or was made)."""
+    return max(seen.st_mtime, seen.st_ctime)
 
 
 def _names(work: OwnWork, repo: Path, branch: str, *, since: float) -> bool:

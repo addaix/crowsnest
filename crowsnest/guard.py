@@ -650,33 +650,49 @@ def _transcripts(transcript: Path) -> list[Path]:
 #: The longest name most file systems give a file.
 _LONGEST_NAME = 255
 
-#: One word of a command, with the quotes in it.
-_WHOLE_WORD = re.compile(
-    r"""(?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s;|&()<>'"\\])+""", re.DOTALL
-)
-#: A list in braces, ``{a,b}``, not a name in them, ``${a}``.
-_A_LIST = re.compile(r"(?<!\$)\{[^\s;|&()<>]*?,")
+#: What may stand beside a path that is a whole word of its command, and not inside it.
+_WORD_ENDS = frozenset(" \t\r\n;|&<>)")
 
 
-def _list_then_name(command: str) -> bool:
-    """Does a word of ``command`` hold a list in braces longer than a name may be, and
-    after its start a variable?
+def _listed_paths(command: str) -> Iterator[str]:
+    """The paths a command names (:data:`_COMMAND_PATH`), each list in braces that makes one
+    longer than a file's name may be written out (#894). Raises where it cannot be: the
+    path goes on in quotes, a variable or a glob, or holds a range (``{1..9}``). Which folders
+    were meant cannot be told then, and a short list's few would be looked at.
 
-    >>> long = ",".join(f"folder-{i}" for i in range(40))
-    >>> _list_then_name("ls w/{" + long + "}/$f"), _list_then_name("ls $W/{" + long + "}")
-    (True, False)
-    >>> _list_then_name('ls "w"/{{q,r},' + long + '}/"$f"'), _list_then_name("ls w/{a,b}/$f")
-    (True, False)
+    >>> names = ",".join(f"folder-{i}" for i in range(40))
+    >>> list(_listed_paths("cat /w/x ~/{a,b}/c")), len(list(_listed_paths("ls /w/{" + names + "}")))
+    (['/w/x', '~/{a,b}/c'], 40)
+    >>> list(_listed_paths("ls /w/{" + names + "}/$f"))
+    Traceback (most recent call last):
+        ...
+    RuntimeError: one command names files by a long list in braces that cannot be written out; whoever has read the session can close it with --verified
     """
-    if len(command) <= _LONGEST_NAME or "{" not in command or "$" not in command:
-        return False
-    return any(
-        (opened := _A_LIST.search(word))
-        and "$" in word[opened.start() :]
-        and len(word) - opened.start() > _LONGEST_NAME
-        for word in _WHOLE_WORD.findall(command)
-        if len(word) > _LONGEST_NAME
-    )
+    for found in _COMMAND_PATH.finditer(command):
+        path = found[1]
+        if "{" not in path or not _too_long(path):
+            yield path
+            continue
+        beside = (
+            command[found.start(1) - 1 : found.start(1)] + command[found.end(1) :][:1]
+        )
+        written = every_braced(path)
+        if (
+            set(beside) - _WORD_ENDS
+            or "\\" in path
+            or (path.startswith("~") and "HOME=" in command)
+            or any(map(_too_long, written))
+        ):
+            raise RuntimeError(
+                "one command names files by a long list in braces that cannot be written "
+                "out; whoever has read the session can close it with --verified"
+            )
+        yield from written
+
+
+def _too_long(path: str) -> bool:
+    """Is a step of ``path`` longer than a file's name may be?"""
+    return any(len(os.fsencode(step)) > _LONGEST_NAME for step in path.split("/"))
 
 
 def _paths_in(kind: bytes, value: str) -> Iterable[str]:
@@ -686,14 +702,8 @@ def _paths_in(kind: bytes, value: str) -> Iterable[str]:
         if value.startswith("/") or os.path.isabs(value):
             yield value if kind == b"cwd" else os.path.dirname(value)
         return
-    # which file was meant cannot be told, and a long list is no short one's few folders
-    if _list_then_name(value):
-        raise RuntimeError(
-            "one command names files by a long list in braces and a variable; whoever has"
-            " read the session can close it with --verified"
-        )
     home = str(Path.home())
-    for token in _COMMAND_PATH.findall(value):
+    for token in _listed_paths(value):
         path = home + token[1:] if token.startswith("~") else token
         if not path.startswith(_NOT_WORK):
             yield path
@@ -917,7 +927,7 @@ def _each_braced(paths: Iterable[str]) -> Iterator[str]:
         if "{" not in path:
             yield path
             continue
-        if all(len(os.fsencode(step)) <= _LONGEST_NAME for step in path.split("/")):
+        if not _too_long(path):
             yield path
         written = every_braced(path)
         yield from written if written != [path] else ()
