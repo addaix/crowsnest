@@ -704,3 +704,39 @@ def test_the_beginning_of_a_long_branch_is_shown():
 
     branch = "a-session-that-asks-its-owner-something-is-kept"
     assert shown_line(branch, limit=20).startswith("a-session-that")
+
+
+#: What stands around each part of a cut secret, one entry for each kind of mark.
+LISTED = {
+    "bar": "{n} | {}",
+    "arrow": "  {n}\u2192{}",
+    "file": "src/a.py:{n}:{}",
+    "context": "src/a.py-{n}-{}",
+    "bracket": "[{n}] {}",
+    "prompt": ">>> {}",
+    "c comment": "/* {} */",
+    "html comment": "<!-- {} -->",
+    "shell string": "$'{}'",
+    "title": "\x1b]0;a window\x07{}",
+    "character set": "\x1b(B{}",
+    "cursor": "\x1b[>4;2m{}\x1b[2 q",
+}
+
+
+@pytest.mark.parametrize("mark", LISTED.values(), ids=LISTED)
+@pytest.mark.parametrize("on_one_line", [False, True], ids=["lines", "one line"])
+def test_a_part_of_a_secret_behind_a_mark(mark, on_one_line):
+    parts = [mark.replace("{n}", str(12 + i)).format(x) for i, x in enumerate((A, B))]
+    if on_one_line:
+        shown = publishable_line("see " + " ".join(parts) + " there")
+    else:
+        shown = withhold_lines("\n".join(["see", *parts, "there"]))
+    assert "withheld" in shown and A not in shown and B not in shown
+
+
+@pytest.mark.parametrize("mark", LISTED.values(), ids=LISTED)
+def test_ordinary_text_behind_a_mark_is_shown(mark):
+    said = ["def read(path, *, limit=None):", "return path.read_text()[:limit]"]
+    lines = [mark.replace("{n}", str(12 + i)).format(x) for i, x in enumerate(said)]
+    assert withhold_lines("\n".join(lines)) == "\n".join(lines)
+    assert squeezed_note(" ".join(lines)) == ""

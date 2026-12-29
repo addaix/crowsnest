@@ -134,8 +134,11 @@ _UNSEEN = re.compile(
 #: Control characters, but for the white space among them.
 _CONTROLS = re.compile(r"[\x00-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]")
 
-#: A terminal's colour or cursor code.
-_TERMINAL_CODE = re.compile(r"\x1b\[[0-9;?]{0,40}[A-Za-z]")
+#: A terminal's code: a colour, a cursor's move, a window's title or a link, a character set.
+_TERMINAL_CODE = re.compile(
+    r"\x1b\[[0-?]{0,40}[ -/]{0,4}[@-~]|\x1b\][^\x07\x1b]{0,2000}(?:\x07|\x1b\\)"
+    r"|\x1b[()*+][0-9A-Za-z]|\x1b[=>78cDEHMNOZ]"
+)
 
 
 def _is_unseen(char: str) -> bool:
@@ -642,13 +645,40 @@ def _notes(lines: list[str], *, ahead: int = 0) -> list[str]:
     read = [_as_read(line) for line in lines]
     notes = [""] * len(lines)
     # a colour may cut a secret, and may mark one: judged both ways; so may a line's number
-    for given in (lines, read) if read != lines else (lines,):
+    ways = [lines, read, [_unlisted(line) for line in read]]
+    for given in (way for at, way in enumerate(ways) if way not in ways[:at]):
         for marks in _marks_of(given):
             found = _notes_as_written(given, ahead=ahead, marks=marks)
             notes = [x or y for x, y in zip(notes, found)]
     # and each may be several that were squeezed into one before this
     shown = zip(notes[: len(lines) - ahead], lines)
     return [x or squeezed_note(line) for x, line in shown] + notes[len(lines) - ahead :]
+
+
+#: More that a line may open with: a listing's number (``12 | ``, ``12\u2192``, ``[12] ``), a
+#: file and its line (``a.py:12:``), a prompt, a comment's opening; and what closes a comment.
+_LISTED = (
+    r"\d{1,6}(?:[ \t]{1,3}[|\u2502](?=\s|$)|\u2192)|\[\d{1,6}\](?=\s)|>>>(?=\s)|\.\.\.(?=\s)"
+    r"|[\w./+-]{1,200}\.\w{1,8}([:-])\d{1,6}\1|/\*+|<!--"
+)
+_LISTS_A_LINE = re.compile(rf"^\s*(?:{_LISTED})\s*")
+_LISTS_A_WORD = re.compile(rf"(?<!\S)(?:{_LISTED})|\*+/(?!\S)|-->(?!\S)")
+_CLOSES_A_COMMENT = re.compile(r"\s*(?:\*+/|-->)\s*$")
+#: A shell's string with escapes, ``$'ab'``: only its quote may be a mark.
+_SHELL_STRING = re.compile(r"(?<![\w$])\$(?=')")
+
+
+def _unlisted(line: str) -> str:
+    """``line`` without what a listing, a prompt or a comment puts around it. Judged beside
+    the line as it is, never instead of it: a number may be a part of a secret.
+
+    >>> _unlisted("  12\u2192\tab"), _unlisted("src/a.py:7:ab"), _unlisted("/* ab */")
+    ('ab', 'ab', 'ab')
+    >>> _unlisted("12 of them"), _unlisted("[ab] c"), _unlisted("$'ab'")
+    ('12 of them', '[ab] c', "'ab'")
+    """
+    line = _CLOSES_A_COMMENT.sub("", _LISTS_A_LINE.sub("", line, count=1))
+    return _SHELL_STRING.sub("", line)
 
 
 def _marks_of(lines: list[str]) -> tuple[_Marks, ...]:
@@ -745,7 +775,9 @@ def squeezed_note(text: str) -> str:
     >>> squeezed_note("merge `a_b` - then **ship**")
     ''
     """
-    for given in dict.fromkeys((_as_read(text), text)):  # both, as in _notes
+    read = _as_read(text)
+    unlisted = _SHELL_STRING.sub("", _LISTS_A_WORD.sub(" ", read))
+    for given in dict.fromkeys((read, text, unlisted)):  # each, as in _notes
         bare = [_squeezed(given, marks) for marks in (_MARKS, _FEWER_MARKS)]
         ways = list(dict.fromkeys((given, *bare)))
         for judged in (_note, _glued_words):
