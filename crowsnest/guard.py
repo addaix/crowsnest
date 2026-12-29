@@ -62,6 +62,7 @@ from collections.abc import (
     Callable,
     Collection,
     Iterable,
+    Iterator,
     Mapping,
     MutableMapping,
     Sequence,
@@ -79,6 +80,7 @@ from crowsnest.config import (
 )
 from crowsnest.paths import data_dir
 from crowsnest.registry import LiveSession, claude_home, live_sessions, pid_alive
+from crowsnest.spellings import _braced
 
 __all__ = [
     "ARCHIVE_CHECKS",
@@ -618,7 +620,7 @@ def _first_stamp(path: Path) -> float | None:
     """The first record's timestamp in a transcript, as epoch seconds."""
     try:
         with path.open("rb") as f:
-            for _, line in zip(range(50), f):
+            for line in f:  # a resumed one may open with many that have none
                 found = re.search(rb'"timestamp"\s*:\s*"([^"]+)"', line)
                 if found:
                     return _epoch(found.group(1).decode()) or None
@@ -637,6 +639,15 @@ def _transcripts(transcript: Path) -> list[Path]:
     ]
 
 
+#: The longest name most file systems give a file.
+_LONGEST_NAME = 255
+
+#: A word with a list in braces and, after it, a name: ``w/{a,b}/$f``.
+_LIST_THEN_NAME = re.compile(
+    r"""[^\s'"`;|&()<>{}]*(\{[^{}\s]*,[^{}\s]*\})[^\s'"`;|&()<>]*\$"""
+)
+
+
 def _paths_in(kind: bytes, value: str) -> Iterable[str]:
     if kind != b"command":
         # `isabs` alone misses `/x` on Windows from Python 3.13; `dirname` keeps the
@@ -644,6 +655,12 @@ def _paths_in(kind: bytes, value: str) -> Iterable[str]:
         if value.startswith("/") or os.path.isabs(value):
             yield value if kind == b"cwd" else os.path.dirname(value)
         return
+    # which file was meant cannot be told, and a long list is no short one's few folders
+    if any(len(said) > _LONGEST_NAME for said in _LIST_THEN_NAME.findall(value)):
+        raise RuntimeError(
+            "one command names files by a long list in braces and a variable; whoever has"
+            " read the session can close it with --verified"
+        )
     home = str(Path.home())
     for token in _COMMAND_PATH.findall(value):
         path = home + token[1:] if token.startswith("~") else token
@@ -652,7 +669,7 @@ def _paths_in(kind: bytes, value: str) -> Iterable[str]:
 
 
 #: Bump when what :func:`_touched_dirs` finds changes, so a kept answer is read again.
-_TOUCHED_VERSION = 4
+_TOUCHED_VERSION = 5
 
 
 def _reached_dirs(work) -> set[str]:
@@ -857,6 +874,17 @@ def _checkout_top(folder: Path) -> str | None:
         here = above
 
 
+def _each_braced(paths: Iterable[str]) -> Iterator[str]:
+    """``paths``, one that holds a list in braces as each path it stands for: ``w/{a,b}/$f``
+    is no folder, and with a long list no name a folder could have (#894).
+
+    >>> list(_each_braced(["/w/x", "/w/{a,b}/c"]))
+    ['/w/x', '/w/a/c', '/w/b/c']
+    """
+    for path in paths:
+        yield from _braced(path) if "{" in path else (path,)
+
+
 def _checkouts(
     dirs: Iterable[str], *, memo: MutableMapping | None = None
 ) -> dict[str, set[str]]:
@@ -896,13 +924,11 @@ def _checkouts(
                 memo[key] = None  # asked again where it is needed, which says why
         return memo[key]
 
-    for d in dirs:
+    for d in _each_braced(dirs):
         if is_app_data(d):
             continue
         here = Path(d)
-        # `os.path`, not `Path.is_dir`, which raises on a name too long to be one: a word
-        # with a long brace list in it is no folder, and the folder above it is looked at
-        while not os.path.isdir(here) and here != here.parent:
+        while not here.is_dir() and here != here.parent:
             here = here.parent
         if here == here.parent or here in seen:
             continue

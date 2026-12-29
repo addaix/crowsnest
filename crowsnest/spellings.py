@@ -307,9 +307,12 @@ def _filled(text: str, given: dict[str, list[str]]) -> Iterator[str]:
 
 
 def _braced(word: str) -> list[str]:
-    """``word`` with its brace lists written out: ``/b/{a,c}.py`` is two words."""
+    """``word`` with its brace lists written out: ``/b/{a,c}.py`` is two words. Raises
+    where they are more than :data:`_MOST_LISTED`: none is left out in silence."""
     words = [word]
-    while _BRACES.search(words[0]) and len(words) < MAX_GLOBBED:
+    while _BRACES.search(words[0]):
+        if len(words) > _MOST_LISTED:
+            raise RuntimeError(f"one command names more than {_MOST_LISTED} paths")
         words = [
             w[: m.start()] + one + w[m.end() :]
             for w in words
@@ -352,8 +355,10 @@ def _globs_named(text: str, cwd: str, may_look) -> str:
 
     def named(found: re.Match) -> str:
         word = found.group(0)
-        if word[0] in "\"'" or "/" not in word or "$" in word or "://" in word:
+        if word[0] in "\"'" or "/" not in word or "://" in word:
             return word
+        if "$" in word:  # what it names is not known, but for the lists beside the name
+            return " ".join(_braced(word)) if _BRACES.search(word) else word
         if not _IS_GLOB.search(word) and not _BRACES.search(word):
             return word
         out: dict[str, None] = {}

@@ -88,6 +88,7 @@ pull-request lookup that fails reads as "no pull request", so nothing is credite
 
 from __future__ import annotations
 
+import errno
 import functools
 import itertools
 import json
@@ -630,13 +631,16 @@ _SAYS_ALONE = re.compile(
 )
 
 #: A word that is spelled like a branch and most likely names none: the ``dev`` of
-#: ``/dev/null`` and of the script in ``npm run dev`` (#894). See :func:`_moved_since`.
+#: ``/dev/null`` and of the script in ``npm run dev`` (#894), where the runner is the
+#: command itself and not a word given to one. See :func:`_moved_since`.
 _NO_BRANCH = re.compile(
     r"(?P<before>(?<![^\s<>&=|;(])[\"']?/)dev"
     r"(?=/(?:null|std(?:in|out|err)|tty|zero|u?random|fd/\d+)(?![\w./-]))"
-    r"|(?P<runs>(?<![\w./-])(?:npm|pnpm|yarn|bun|make|just|vite|next|astro|wrangler)"
-    r"(?:[ \t]+(?:--(?:prefix|filter|dir|cwd|workspace)|-[CFw])[ \t=]+[^\s;&|()]+"
-    r"|[ \t]+-[^\s;&|()]*|[ \t]+run(?:-script)?(?=[ \t])){0,9})[ \t]+[\w.:/-]+"
+    r"|(?P<runs>^[ \t]*(?:(?:do|then|else|time|exec|npx|bunx|[({!]|\w+=[^\s;&|()\"'`$]*)[ \t]+)*"
+    r"(?:(?:npm|pnpm|yarn|bun)(?:[ \t]+(?:--(?:prefix|filter|dir|cwd)|-[CFw])[ \t=]+[^\s;&|()]+)*"
+    r"(?:[ \t]+run(?:-script)?)?|(?:make|just)(?:[ \t]+-C[ \t]+[^\s;&|()]+)*"
+    r"|vite|next|astro|wrangler))[ \t]+(?!-)[\w.:/-]+",
+    re.MULTILINE,
 )
 
 #: A command that leaves a job running after it returns: a lone ``&`` anywhere,
@@ -888,6 +892,16 @@ def _writes_a_note(line: str, opener: re.Match, text: str) -> bool:
     )
 
 
+def _is_there(path: Path) -> bool:
+    """Does ``path`` exist? A name too long to be one does not; any other failure raises."""
+    try:
+        return path.exists()
+    except OSError as exc:
+        if exc.errno == errno.ENAMETOOLONG:
+            return False
+        raise
+
+
 def _leaves(here: str, root: str) -> bool:
     """Is ``here`` outside the working tree at ``root``: not under it, or inside a working
     tree of its own nested in it (``.claude/worktrees/x``)?"""
@@ -895,7 +909,7 @@ def _leaves(here: str, root: str) -> bool:
         return True
     step = Path(here)
     while str(step) != root and _under(str(step), root):
-        if os.path.exists(step / ".git"):  # a name too long to be one raises in `Path`
+        if _is_there(step / ".git"):
             return True
         step = step.parent
     return False
@@ -3513,9 +3527,24 @@ def _git_dir(run: _Run, wt: str) -> Path:
 
 def _moved_since(repo: Path, branch: str, since: float) -> bool:
     """Was ``branch`` made, or moved, at or after ``since``? By its reflog, where git
-    writes a line for each; without one (a repository that keeps none, reftable), or with
-    a line it cannot date, it may have been: doubt keeps."""
-    return _logged_since(repo / "logs" / "refs" / "heads" / branch, since, none=True)
+    writes a line for each: one dated since, or a log written since (a commit may be given
+    an old date, and what the log said may be expired). By the ref's own file too. Without
+    a log (a repository that keeps none, reftable), or with a line it cannot date, it may
+    have been: doubt keeps."""
+    log = repo / "logs" / "refs" / "heads" / branch
+    return _logged_since(log, since, none=True) or any(
+        _written_since(path, since) for path in (log, repo / "refs" / "heads" / branch)
+    )
+
+
+def _written_since(path: Path, since: float) -> bool:
+    """Was the file written at or after ``since``? One that cannot be asked was."""
+    try:
+        return path.stat().st_mtime >= math.floor(since)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
 
 
 def _names(work: OwnWork, repo: Path, branch: str, *, since: float) -> bool:

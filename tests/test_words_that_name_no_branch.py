@@ -16,6 +16,7 @@ from test_reaper_keeps_more import (  # noqa: F401
     told,
 )
 
+from crowsnest import guard
 from crowsnest.ownwork import Command, OwnWork
 
 #: When the branch of the checkout beside the session's was last committed on.
@@ -52,6 +53,16 @@ NAMED = [
     "npm run land dev",
     "git -C /dev/shm/dev reset -q",
     "for b in dev; do git branch -D $b; done",
+    # a runner's name that is a word given to another command
+    "git push origin next dev",
+    "git rebase next dev",
+    "git fetch origin make dev:dev",
+    "gh pr create --base next --head dev",
+    "./land.sh yarn dev",
+    "just land dev",
+    "make land dev",
+    "npm run land -- dev",
+    'git commit -am "make dev"',
 ]
 
 
@@ -71,6 +82,8 @@ def old(tmp_path, git_env, monkeypatch):  # noqa: F811
     _git_at(LONG_AGO, "commit", "-qam", "old", cwd=at, monkeypatch=monkeypatch)
     log = at / ".git" / "logs" / "refs" / "heads" / "dev"
     assert log.read_text().count(f"> {int(LONG_AGO)} ") == 2
+    for file in (log, at / ".git" / "refs" / "heads" / "dev"):
+        os.utime(file, (LONG_AGO, LONG_AGO))
     return at
 
 
@@ -107,6 +120,31 @@ def test_a_branch_whose_moves_cannot_be_read_keeps_as_before(told, old, log):  #
     assert "dev" in told.why()
 
 
+def test_a_move_given_an_old_date_keeps_as_before(told, old, monkeypatch):  # noqa: F811
+    """The reflog says the committer's date, and a script may set it."""
+    (old / "a.py").write_text("a = 10\n")
+    _git_at(LONG_AGO, "commit", "-qam", "new", cwd=old, monkeypatch=monkeypatch)
+    told.sh(f"ls {old}").sh("make dev", at=10)
+    assert "dev" in told.why()
+
+
+def test_a_move_whose_reflog_was_expired_keeps_as_before(told, old):  # noqa: F811
+    (old / "a.py").write_text("a = 10\n")
+    _git("commit", "-qam", "new", cwd=old)
+    _git("reflog", "expire", "--expire=now", "--all", cwd=old)
+    _git("pack-refs", "--all", cwd=old)
+    assert (old / ".git" / "logs" / "refs" / "heads" / "dev").read_text() == ""
+    told.sh(f"ls {old}").sh("make dev", at=10)
+    assert "dev" in told.why()
+
+
+def test_a_session_whose_first_records_have_no_time_began_at_its_first_time(tmp_path):
+    path = tmp_path / "t.jsonl"
+    dated = '{"timestamp": "2026-01-01T00:00:00Z"}\n'
+    path.write_text('{"type": "summary"}\n' * 60 + dated)
+    assert guard._first_stamp(path) == guard._epoch("2026-01-01T00:00:00Z")
+
+
 def test_a_branch_called_as_a_script_beside_another_word():
     work = OwnWork(commands=(Command("npm run build && git push origin build"),))
     assert work.names_branch("build", surely=True)
@@ -126,3 +164,27 @@ def test_a_long_list_in_braces_is_no_folder(repo, told, command):  # noqa: F811
     (repo / "a.py").write_text("a = 2\n")  # and the folder above it is still looked at
     told.sh("python3 fix.py")
     assert "a.py" in told.why()
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "touch {}/{{{}}}/{{new,other}}.py",
+        "sed -i s/1/2/ {}/{{{}}}/*.py",
+    ],
+)
+def test_work_in_a_folder_of_a_long_list_in_braces_keeps(repo, tmp_path, told, command):  # noqa: F811
+    at = _checkout(tmp_path, "d57")
+    names = ",".join(["d57", *(f"a-folder-with-a-long-name-{i}" for i in range(100))])
+    told.sh(command.format(tmp_path, names))
+    assert told.why() is None
+    (at / "a.py").write_text("a = 2\n")
+    (at / "new.py").write_text("b = 1\n")
+    assert "d57" in told.why()
+
+
+def test_a_long_list_in_braces_beside_an_unread_name_keeps(repo, tmp_path, told):  # noqa: F811
+    names = ",".join(["d57", *(f"a-folder-with-a-long-name-{i}" for i in range(100))])
+    told.sh(f"for f in $(echo a.py); do sed -i s/1/2/ {tmp_path}/{{{names}}}/$f; done")
+    with pytest.raises(RuntimeError, match="--verified"):
+        told.why()
