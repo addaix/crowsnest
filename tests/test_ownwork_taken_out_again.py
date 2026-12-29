@@ -95,6 +95,29 @@ def test_an_edit_that_may_not_have_been_made_as_asked_keeps(base, told, more):  
 
 
 @pytest.mark.parametrize(
+    "first, then",
+    [
+        ("    b()\n    c()\n", "    b()\n    b()\n    c()\n"),
+        ("    b()\n    b()\n    c()\n", "    b()\n    c()\n"),
+        ("foo(\n", "foo("),
+        ("foo(", "foo(\n"),
+    ],
+    ids=["one more", "one less", "joined", "split"],
+)
+def test_a_change_that_landed_and_was_undone_is_the_sessions(first, then):
+    """HEAD holds the first edit, the file no more: what is not landed is the second."""
+    around = "def a():\n{}    x()\n"
+    edits = ((first, then), (then, first))
+    lines = None
+    for old, new in edits:
+        one = _edit_lines("Edit", {"old_string": old, "new_string": new})
+        lines = _both(one, lines) if lines or one else None
+    work = OwnWork(lines=(("f", lines),), edits=(("f", edits),))
+    head, now = around.format(then), around.format(first)
+    assert work.owns_dirt("f", *_diff(head, now), landed=head)
+
+
+@pytest.mark.parametrize(
     "edits, left",
     [
         ([("a", "a\nT"), ("a\nT", "a")], []),
@@ -155,7 +178,7 @@ class Edits:
             at = rng.choice(here)  # most often what it added itself
         before, line, after = self.around(at)
         kind = rng.choice(["add", "add", "change", "cut", "cut", "cut blank", "join", "move",
-                           "theirs", "land", "part"])  # fmt: skip
+                           "theirs", "land", "part", "twice"])  # fmt: skip
         if kind == "add":
             self.n += 1
             self.added.append(f"new{self.n} = {self.n}")
@@ -166,6 +189,8 @@ class Edits:
         elif kind == "change":
             self.n += 1
             self.edit(before + line + after, f"{before}changed{self.n} = 0\n{after}")
+        elif kind == "twice":
+            self.edit(before + line + after, before + line + line + after)
         elif kind == "part" and "=" in line:
             self.edit(line.split("=")[0], line.split("=")[0].strip() + "x ")
         elif kind == "cut":
@@ -206,7 +231,7 @@ def test_no_sequence_of_edits_is_let_go_that_was_kept_with_a_reason():
     """Whatever is let go now and was not before has nothing of the session's in it."""
     rng = random.Random(840)
     more = 0
-    for _ in range(6_000):
+    for _ in range(9_000):
         file = Edits(rng)
         for _ in range(rng.randrange(2, 9)):
             file.step()
@@ -291,6 +316,25 @@ def test_a_commit_made_where_it_began_keeps_whatever_made_it(two, told, command)
     assert "main" in told.why()
 
 
+@pytest.mark.parametrize("later", [200, 9000], ids=["soon", "much later"])
+def test_a_commit_made_after_its_command_returned_keeps(two, told, later):  # noqa: F811
+    """In the background, by another tool or in another terminal: no command ran then."""
+    repo, wt = two  # noqa: F811
+    _commits_there(told, wt)
+    told.sh("nohup sh later.sh &", at=60)
+    told.sh("ls", at=70)
+    _commits_here(repo, "git commit -qam x", told.now + later)
+    assert "main" in told.why()
+
+
+def test_a_commit_just_before_the_session_began_keeps(two, told):  # noqa: F811
+    """The clocks of the transcript and of git may differ."""
+    repo, wt = two  # noqa: F811
+    _commits_there(told, wt)
+    _commits_here(repo, "git commit -qam x", told.now - 60)
+    assert "main" in told.why()
+
+
 @pytest.mark.parametrize("log", ["gone", "empty", "odd", "written since", "out of order"])
 @pytest.mark.parametrize("name", ["HEAD", "refs/heads/main"])
 def test_a_log_that_does_not_tell_keeps(two, told, log, name):  # noqa: F811
@@ -316,6 +360,8 @@ def test_a_log_that_does_not_tell_keeps(two, told, log, name):  # noqa: F811
 def test_a_command_that_names_the_checkout_keeps(two, told):  # noqa: F811
     repo, wt = two  # noqa: F811
     _commits_there(
-        told, wt, command=f"git commit --allow-empty -qm x && make -f {repo}/Makefile land"
+        told,
+        wt,
+        command=f"git commit --allow-empty -qm x && make -f {repo}/Makefile land",
     )
     assert "main" in told.why()

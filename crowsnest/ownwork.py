@@ -99,6 +99,7 @@ import stat
 import subprocess
 import threading
 import unicodedata
+from collections import Counter
 from collections.abc import (
     Callable,
     Collection,
@@ -237,9 +238,10 @@ def _replaced(edits: Iterable[tuple[str, str]]) -> tuple[frozenset, frozenset]:
     """
     added: set[str] = set()
     removed: set[str] = set()
-    for old, new in edits:
-        added |= {line.strip() for line in _indented(new) - _indented(old)}
-        removed |= {line.strip() for line in _indented(old) - _indented(new)}
+    for edit in edits:
+        old, new = (Counter(text.splitlines()) for text in edit)
+        added |= {line.strip() for line in new - old}  # one more of a line counts
+        removed |= {line.strip() for line in old - new}
     return frozenset(added), frozenset(removed)
 
 
@@ -1890,7 +1892,9 @@ class OwnWork:
         if self._owns(self._lines_of.get(path), plus, minus, landed=landed):
             edits = self._edits_of.get(path, ())
             left = composed(edits)
-            if left is None or len(left) == len(edits) or not all(map(is_plain, left)):
+            if left is None or len(left) == len(edits):
+                return True
+            if not all(map(is_plain, (*edits, *left))):
                 return True
             # a line that moved, or a blank one, is in the change by no name of its own: the
             # diff may show the line beside it
@@ -3611,41 +3615,46 @@ def _stash_since(git_dir: Path, since: float) -> bool:
 
 
 #: How far a reflog's last line may be from when the file was written, in seconds.
-_LOG_SLACK = 5.0
+_WRITTEN_WITH = 5.0
+#: How long before the session's beginning a reflog has to be silent, in seconds: the
+#: transcript's clock and git's may differ.
+_LOG_SLACK = 300.0
 
 
 def _only_began_in(
-    work: OwnWork, wt: str, branch: str, *, git_dir: Path, repo: Path
+    work: OwnWork, wt: str, branch: str, *, git_dir: Path, repo: Path, since: float
 ) -> bool:
     """Is the worktree only where commands began that made their commit elsewhere (``cd ../wt
     && git commit``, #840)? By the checkout itself, not the command line, which cannot tell
-    where a script, a ``make`` target or an alias commits: its HEAD's reflog, and its
-    branch's, say nothing of any time a command of the session ran. No where a log is
-    missing, empty or cannot be read, or where a command named the worktree to act on it."""
+    where a script, a ``make`` target or an alias commits, nor when: its HEAD's reflog, and
+    its branch's, say nothing since before the session began (``since``, or its first
+    command). No where a log is missing, empty or cannot be read, or where a command named
+    the worktree to act on it."""
     if work.named_to_commit_in(wt):
         return False
     logs = [git_dir / "logs" / "HEAD"]
     if branch:
         logs.append(repo / "logs" / "refs" / "heads" / branch)
-    return all(_quiet_while(log, work.commands) for log in logs)
+    began = min([since, *(c.at for c in work.commands)])
+    return began > 0 and all(_last_logged(log) < began - _LOG_SLACK for log in logs)
 
 
-def _quiet_while(log: Path, commands: Iterable[Command]) -> bool:
-    """Has the reflog ``log`` lines, and none of a time one of ``commands`` ran? Its times
-    are the committer's, which a command can set: only where they are in order, and the
-    last is when the file was written, are they believed."""
+def _last_logged(log: Path) -> float:
+    """When the reflog ``log`` last says something, as epoch seconds; infinite where that
+    cannot be told. Its times are the committer's, which a command can set: only where they
+    are in order, and the last is when the file was written, are they believed."""
     try:
         written = log.stat().st_mtime
         said = log.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
-        return False
+        return math.inf
     found = [re.search(r"> (\d+) [-+]\d{4}(?:\t|$)", line) for line in said]
     if not found or not all(found):
-        return False
+        return math.inf
     times = [float(m.group(1)) for m in found]
-    if times != sorted(times) or abs(written - times[-1]) > _LOG_SLACK:
-        return False
-    return not any(c.ran_as(times) for c in commands)
+    if times != sorted(times) or abs(written - times[-1]) > _WRITTEN_WITH:
+        return math.inf
+    return times[-1]
 
 
 def own_unlanded(
@@ -3731,7 +3740,9 @@ def own_unlanded(
                 any(_under(w, wt) for w in work.written)
                 or (
                     work.committed_in(wt)
-                    and not _only_began_in(work, wt, branch, git_dir=git_dir, repo=repo)
+                    and not _only_began_in(
+                        work, wt, branch, git_dir=git_dir, repo=repo, since=since
+                    )
                 )
             )
             if branch in defaults:

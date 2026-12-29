@@ -21,6 +21,7 @@ __all__ = ["composed", "is_plain", "replacements"]
 
 #: More text than this, in characters, is not put together.
 MOST_TEXT = 200_000
+MOST_EDITS = 500
 
 #: ``(the text replaced, the text put there)``
 Edit = tuple[str, str]
@@ -131,9 +132,9 @@ def composed(edits: Iterable[Edit]) -> list[Edit] | None:
     """
     out: list[Edit] = []
     size = 0
-    for edit in edits:
+    for n, edit in enumerate(edits):
         size += len(edit[0]) + len(edit[1])
-        if size > MOST_TEXT:
+        if size > MOST_TEXT or n >= MOST_EDITS:
             return None
         puts = [_put_into(first, edit) for first in out]
         if None in puts:
