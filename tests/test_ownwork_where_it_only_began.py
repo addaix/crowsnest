@@ -70,7 +70,7 @@ def test_a_commit_made_beside_does_not_claim_the_checkout_it_began_in(two, told)
         "git commit -qam x",
         "sh land.sh",
         "make -s land",
-        "git -c alias.ci='commit -qam x' ci",
+        'git -c alias.ci="commit -qam x" ci',
     ],
 )
 def test_a_commit_made_where_it_began_keeps_whatever_made_it(two, told, command):  # noqa: F811
