@@ -1883,6 +1883,34 @@ def depends_on_settings(*, path: str | Path | None = None) -> DependsOnSettings:
     return _typed_table(path, DEPENDS_ON_KEY, DependsOnSettings)
 
 
+#: The config file's table for commands a session is told to put in a script
+#: (:mod:`crowsnest.plaincommand`).
+PLAIN_COMMANDS_KEY = "plain_commands"
+
+
+@dataclass(frozen=True)
+class PlainCommandSettings:
+    """The ``[plain_commands]`` table: which rules of :data:`crowsnest.plaincommand.RULES`
+    are left out. All of them named turns the check off.
+
+    >>> PlainCommandSettings().allow
+    ('any-heredoc',)
+    """
+
+    allow: tuple[str, ...] = ("any-heredoc",)
+
+
+def plain_command_settings(*, path: str | Path | None = None) -> PlainCommandSettings:
+    """The config file's ``[plain_commands]`` table, or the defaults.
+
+    .. code-block:: toml
+
+        [plain_commands]
+        allow = ["any-heredoc", "sed"]
+    """
+    return _typed_table(path, PLAIN_COMMANDS_KEY, PlainCommandSettings)
+
+
 #: The config file's table for what a finished session may still owe (:mod:`crowsnest.closeout`).
 CLOSEOUT_KEY = "closeout"
 

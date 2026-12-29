@@ -802,7 +802,14 @@ At no point does the lookout edit a file in any of those repositories, or read a
 
 ## What the hooks add
 
-`crowsnest init --hooks` registers two user-wide hooks, both asynchronous so they never delay a turn: `Stop` (a turn ended; the session's last words go to its ledger and the event log) and `Notification` (a session asked for something). It puts the roster-on-start hook only in the crowsnest directory's own `.claude/settings.json`, so no other session is handed a roster. An `idle_prompt` notification (a session merely sitting idle) is recorded but never streamed as `needs-you`.
+`crowsnest init --hooks` registers two user-wide hooks that watch, both asynchronous so they never delay a turn: `Stop` (a turn ended; the session's last words go to its ledger and the event log) and `Notification` (a session asked for something). It puts the roster-on-start hook only in the crowsnest directory's own `.claude/settings.json`, so no other session is handed a roster. An `idle_prompt` notification (a session merely sitting idle) is recorded but never streamed as `needs-you`.
+
+It also registers `crowsnest hook plain-command`, which reads each Bash command before it runs. Claude Code holds a command it cannot follow and asks a person, and a session working alone then waits until somebody looks. The hook refuses such a command at once and tells the session to put the steps in a script and run `bash that-script.sh`; you are asked nothing. It refuses an expansion only zsh knows, `sed -i` with escapes among other commands, `rm` on a variable that may be empty, and a heredoc with more commands after it where the command also removes a file or edits one in place. To leave rules out, name them:
+
+```toml
+[plain_commands]
+allow = ["any-heredoc", "sed"]   # any-heredoc (every heredoc with more after it) is left out by default; [] leaves none out
+```
 
 ## What it reads
 

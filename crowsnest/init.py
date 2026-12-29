@@ -21,7 +21,7 @@ Three things get set up, and each is idempotent because a person will run this a
    to the existing hook arrays and removing nothing.
 
 >>> [h['event'] for h in HOOKS]
-['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse', 'SessionStart', 'SessionStart']
+['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse', 'SessionStart', 'SessionStart']
 """
 
 from __future__ import annotations
@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from crowsnest.paths import data_dir
+from crowsnest.plaincommand import PREFILTER as PLAIN_COMMAND
 from crowsnest.registry import claude_home
 
 __all__ = [
@@ -70,6 +71,9 @@ __all__ = [
 #: released, where that repository makes releases). Synchronous, since a refusal is the
 #: output; the ``if`` and the matcher start Python only for a merge. Three commands,
 #: because :func:`merged_hooks` registers a command once per event.
+#:
+#: The fourth reads every Bash command (#857) and refuses one that Claude Code may hold for
+#: a person. Its command is a line of shell that starts Python only for a few of them.
 #:
 #: ``scope`` says which settings file each belongs in. The two push hooks are ``user``
 #: hooks: every session on the machine is a session worth watching, so they go in the
@@ -144,6 +148,15 @@ HOOKS = (
         "why": "the same, for a merge through the GitHub connector ([depends_on], #309)",
     },
     {
+        "event": "PreToolUse",
+        "matcher": "Bash",
+        "command": PLAIN_COMMAND,
+        "async": False,
+        "timeout": 20,
+        "scope": "user",
+        "why": "a command that may stop on a prompt nobody answers: refuse it, say why ([plain_commands], #857)",
+    },
+    {
         "event": "SessionStart",
         "matcher": "compact",
         "command": "crowsnest hook compacted",
@@ -169,7 +182,7 @@ def hooks_for(scope: str, hooks=HOOKS) -> tuple:
     """The hook specs that belong in one settings file: ``user`` or ``project``.
 
     >>> [h['event'] for h in hooks_for('user')]
-    ['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse', 'SessionStart']
+    ['Notification', 'Stop', 'PostToolUse', 'PostToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse', 'PreToolUse', 'SessionStart']
     >>> [h['event'] for h in hooks_for('project')]
     ['SessionStart']
     """

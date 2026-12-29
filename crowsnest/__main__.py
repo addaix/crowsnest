@@ -2724,6 +2724,10 @@ def hook(event: str, *, home: str | None = None):
     GitHub connector's merge tool: a PR whose description says
     `Depends-On: owner/repo#N` is refused until that change has landed (and been
     released, where its repository makes releases). On by default (`[depends_on]`).
+
+    `plain-command` is a `PreToolUse` hook on `Bash` (#857): a command that Claude Code
+    may hold for a person is refused at once, exit code 2, and the reason tells the
+    session to put the steps in a script. `[plain_commands] allow` leaves rules out.
     """
     try:
         try:
@@ -2736,6 +2740,16 @@ def hook(event: str, *, home: str | None = None):
             text = _hook.compacted(payload, home=home)
             if text:
                 print(text)
+            return
+        if event == "plain-command":
+            # A PreToolUse hook that may refuse a command (#857). Claude Code reads the
+            # reason on stderr where the exit code is 2; any failure lets the command run.
+            from crowsnest import plaincommand
+
+            why = plaincommand.handle(payload)
+            if why:
+                print(why, file=sys.stderr)
+                sys.exit(2)
             return
         if event in _dependsguard.KINDS:
             # A PreToolUse hook that may refuse a merge: land in order (#309).

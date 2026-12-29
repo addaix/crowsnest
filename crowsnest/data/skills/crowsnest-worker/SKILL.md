@@ -60,7 +60,7 @@ waiting on CI" lines are ten lines the lookout and your own later turns read for
 
 ## Commands nobody has to confirm
 
-Nobody may be at your screen, so a command that stops on a prompt holds your work until someone comes back. Claude Code stops when it cannot read a command the way the shell will: zsh-only expansions such as `${(f)x}` or glob qualifiers, quoting nested several levels deep, long one-liners mixing loops, `case` and pipes. Write those steps as a short script file and run it with `bash` or `python3`, and keep inline commands plain. When a prompt does stop you, write the shape that caused it in your ledger so you do not repeat it.
+Nobody may be at your screen, so a command that stops on a prompt holds your work until someone comes back. Claude Code stops when it cannot read a command the way the shell will: zsh-only expansions such as `${(f)x}` or glob qualifiers, quoting nested several levels deep, long one-liners mixing loops, `case` and pipes. Write those steps as a short script file and run it with `bash` or `python3`, and keep inline commands plain. Where the `plain-command` hook is installed it refuses such a command and says which shape it saw (also `sed -i` with escapes among other commands, a heredoc with more commands after it and a removal, `rm` on a variable that may be empty): do as the refusal says, never reword the line until it passes. When a prompt does stop you, write the shape that caused it in your ledger so you do not repeat it.
 
 ## A standing watch (a recurring prompt that must outlive your memory)
 
