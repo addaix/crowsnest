@@ -657,8 +657,9 @@ _WORD_ENDS = frozenset(" \t\r\n;|&<>)")
 def _listed_paths(command: str) -> Iterator[str]:
     """The paths a command names (:data:`_COMMAND_PATH`), each list in braces that makes one
     longer than a file's name may be written out (#894). Raises where it cannot be: the
-    path goes on in quotes, a variable or a glob, or holds a range (``{1..9}``). Which folders
-    were meant cannot be told then, and a short list's few would be looked at.
+    path goes on in quotes, a variable or a glob, stands in a quoted text (what runs that
+    text is not known), or holds a range (``{1..9}``). Which folders were meant cannot be
+    told then, and a short list's few would be looked at.
 
     >>> names = ",".join(f"folder-{i}" for i in range(40))
     >>> list(_listed_paths("cat /w/x ~/{a,b}/c")), len(list(_listed_paths("ls /w/{" + names + "}")))
@@ -678,6 +679,7 @@ def _listed_paths(command: str) -> Iterator[str]:
         )
         unread = (
             set(beside) - _WORD_ENDS
+            or _may_be_quoted(command, found.start(1), found.end(1))
             or "\\" in path
             or ".." in path
             or (path.startswith("~") and "HOME" in command)
@@ -688,6 +690,17 @@ def _listed_paths(command: str) -> Iterator[str]:
                 "out; whoever has read the session can close it with --verified"
             )
         yield from written
+
+
+def _may_be_quoted(command: str, begins: int, ends: int) -> bool:
+    """May what stands between ``begins`` and ``ends`` be a part of a quoted text? Where the
+    same quote stands on both sides: which one closes which is not asked, for a comment or a
+    here-document may hold one that opens nothing.
+
+    >>> [_may_be_quoted(said, 9, 10) for said in ("bash -c 'x'", "ls 'a'   x", "echo ab  x")]
+    [True, False, False]
+    """
+    return any(q in command[:begins] and q in command[ends:] for q in "'\"`")
 
 
 def _too_long(path: str) -> bool:
