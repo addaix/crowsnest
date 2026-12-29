@@ -55,27 +55,52 @@ __all__ = [
 KIND = "plain-command"
 
 #: The registered command: POSIX shell that starts crowsnest only for a command that holds
-#: a mark of :data:`RULES`. The payload is JSON, in which ``<`` and ``$`` are as typed.
+#: a mark of :data:`RULES`. The payload is JSON: ``<`` and ``$`` are as typed, and a line
+#: break or a tab before a name is ``\\n`` or ``\\t``. One mark at a time: a pattern of
+#: several takes dash seconds on a long command.
 PREFILTER = (
-    "in=$(cat); case \"$in\" in *'<<'*|*'${('*|*'*('*|*'](*'*|*'sed '*-i*|*'sed '*--in-place*|*'rm '*'$'*) "
-    f"printf '%s' \"$in\" | crowsnest hook {KIND};; esac"
+    'in=$(cat); m=; case "$in" in'
+    " *'<<'*|*'${'[\\(=~^]*|*'*('*|*'?('*|*']('*) m=1;;"
+    ' *[!a-mo-su-zA-Z0-9_]sed[!a-zA-Z0-9_]*) case "$in" in'
+    " *-i*|*-[a-zA-Z]i*|*-[a-zA-Z][a-zA-Z]i*|*--in-place*) m=1;; esac;; esac;"
+    ' case "$in" in *[!a-mo-su-zA-Z0-9_]rm[!a-zA-Z0-9_]*)'
+    " case \"$in\" in *'$'*) m=1;; esac;; esac;"
+    f' [ -z "$m" ] || printf \'%s\' "$in" | crowsnest hook {KIND}'
 )
 
 _QUOTED = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", re.DOTALL)
 _SINGLE_QUOTED = re.compile(r"\"(?:\\.|[^\"\\])*\"|('[^']*')", re.DOTALL)
-_ZSH_FLAGS = re.compile(r"\$\{\([^)\s]+\)")
-_ZSH_QUALIFIER = re.compile(r"[*\]?]\([.N/@=*oOLmDnU0-9\[\]-]+\)")
+_ZSH_FLAGS = re.compile(r"\$\{(?:\([^)\s]{1,60}\)|[=~^]+\w)")
+_ZSH_QUALIFIER = re.compile(
+    r"[*\]?]\((?![0-9+-]+\))[.N/@=*oOLmhkwMDnU0-9\[\],+-]{1,60}\)"
+)
+_SUM = re.compile(r"\(\((?:[^()]|\([^()]*\))*\)\)")  # 5*(10-3) is no pattern
+_COMMENT_LINE = re.compile(r"^[ \t]*#.*$", re.MULTILINE)
+_GIT_CLEAN = re.compile(r"git(?: -[Cc] \S+)* clean\b")
 _SED_IN_PLACE = re.compile(r"(?:-[a-zA-Z]*i|--in-place)")
 _ASSIGNED = re.compile(
     r"(?:^|[\s;&|(])([A-Za-z_]\w*)=(\"[^\"]*\"|\$\([^()]*\)|(?:\$\{[^}]*\}|[^\s;&|()])*)"
 )
 #: What a value may be made of and still be empty, but for ``mktemp``, which names a file.
 _MAY_BE_EMPTY = re.compile(r"\$\((?!\s*mktemp\b)[^()]*\)|`[^`]*`|\$\{\w+\}|\$\w+|['\"]")
-_LOOPED = re.compile(r"\bfor\s+([A-Za-z_]\w*)\s+in\s+[^\s;$`]")
+#: The names a loop, a ``read`` or a test for something not empty gives a value.
+_LOOPED = re.compile(
+    r"\bfor\s+([A-Za-z_]\w*)\s+in\s+(?![\s;]|\"\$\w)|\bread\s+(?:-r\s+)?([A-Za-z_]\w*)"
+    r"|\s-n\s+\"?\$\{?([A-Za-z_]\w*)"
+)
 _VARIABLE = re.compile(r"\$(?:([A-Za-z_]\w*|[@*0-9])|\{([A-Za-z_]\w*|[@*0-9])([^}]*)\})")
 _PREFIX = re.compile(
-    r"\s*(?:(?:then|do|else|if|while|until|time|sudo|command|!|\{|\()\s+|\w+=\S*\s+|\()*"
+    r"\s*(?:(?:then|do|else|if|while|until|time|env|nohup|command|sudo(?:\s+-\S+)*"
+    r"|timeout\s+\S+|case\s+\S+\s+in|!|\{|\()\s+|\w+=[\"']?\$\(\s*"
+    r"|\w+=(?![\"']?\$\()\S*\s+|[^\s()'\"=]+\)\s+|\()*"
 )
+
+
+def _code(command: str) -> str:
+    """``command`` without heredoc bodies and lines that are a comment, whose quotes are
+    none, each continued line as one."""
+    whole = without_heredocs(command.replace("\\\n", " "))
+    return _COMMENT_LINE.sub("", whole)
 
 
 def _zsh(command: str) -> bool:
@@ -85,7 +110,7 @@ def _zsh(command: str) -> bool:
     >>> _zsh("grep '${(f)x}' notes.md"), _zsh('case $x in a*) echo;; esac')
     (False, False)
     """
-    code = without_heredocs(command)
+    code = _SUM.sub("0", _code(command))
     in_double = _SINGLE_QUOTED.sub(lambda m: "''" if m[1] else m[0], code)
     return bool(
         _ZSH_FLAGS.search(in_double) or _ZSH_QUALIFIER.search(_QUOTED.sub("''", code))
@@ -106,7 +131,7 @@ def _calls(command: str, name: str) -> list[list[str]]:
     [['rm', '-r', '"$x"']]
     """
     found = []
-    for part in split_parts(without_heredocs(command)):
+    for part in split_parts(_code(command)):
         words = _words(part[_PREFIX.match(part).end() :])
         if words and words[0].rsplit("/", 1)[-1] == name:
             found.append(words)
@@ -120,7 +145,7 @@ def _sed(command: str) -> bool:
     >>> _sed(r"sed -i 's/a\\.b/c/' f"), _sed(r"sed -n 's/a\\.b/c/p' f && ls")
     (False, False)
     """
-    if len([p for p in split_parts(without_heredocs(command)) if p.strip()]) < 2:
+    if len([p for p in split_parts(_code(command)) if p.strip()]) < 2:
         return False
     return any(
         any(_SED_IN_PLACE.match(w) for w in words)
@@ -163,7 +188,7 @@ def _changes_in_place(command: str) -> bool:
         any(_calls(command, name) for name in ("rm", "rmdir", "unlink"))
         or any(_SED_IN_PLACE.match(w) for words in _calls(command, "sed") for w in words)
         or any("-delete" in words for words in _calls(command, "find"))
-        or any("clean" in words for words in _calls(command, "git"))
+        or any(_GIT_CLEAN.match(" ".join(words)) for words in _calls(command, "git"))
     )
 
 
@@ -171,10 +196,11 @@ def _given(code: str) -> set[str]:
     """The names ``code`` gives a value that is not empty.
 
     >>> sorted(_given('A=x; B=$HOME/y; C=$(cat f); D=$(mktemp -d); E=; for f in a b; do :; done'))
-    ['A', 'B', 'D', 'f']
+    ['A', 'B', 'D', 'HOME', 'PWD', 'f']
     """
     given = {m[1] for m in _ASSIGNED.finditer(code) if _MAY_BE_EMPTY.sub("", m[2])}
-    return given | {m[1] for m in _LOOPED.finditer(code)}
+    given |= {m[1] or m[2] or m[3] for m in _LOOPED.finditer(code)}
+    return given | {"HOME", "PWD"}
 
 
 def _rm(command: str) -> bool:
@@ -186,7 +212,7 @@ def _rm(command: str) -> bool:
     >>> _rm("git commit -m 'rm $x'"), _rm("ssh host 'rm $x'"), _rm("rm '$x'")
     (False, False, False)
     """
-    known = _given(without_heredocs(command))
+    known = _given(_code(command))
     for words in _calls(command, "rm"):
         for word in words[1:]:
             for found in _VARIABLE.finditer(re.sub(r"'[^']*'", "", word)):
