@@ -2335,6 +2335,16 @@ class OwnWork:
         wt = os.path.realpath(worktree)
         return self._committed.any_under(wt)
 
+    def named_to_commit_in(self, worktree: str) -> bool:
+        """Did a commit-making command name a path in this worktree to act on, or move
+        there from another folder?"""
+        wt = os.path.realpath(worktree)
+        return any(
+            _under(p, wt) and p != c.cwd and os.path.lexists(p)  # not `git`, not `x`
+            for c in self._making
+            for p in (*c._commits_from, *c._named_to_act)
+        )
+
     def committing_in(
         self, root: str, *, beside: Iterable[str] = (), made_as: str = ""
     ) -> list[Command]:
@@ -3748,6 +3758,50 @@ def _stash_since(git_dir: Path, since: float) -> bool:
     return False
 
 
+#: How far a reflog's last line may be from when the file was written, in seconds.
+_WRITTEN_WITH = 5.0
+#: How long before the session's beginning a reflog has to be silent, in seconds: the
+#: transcript's clock and git's may differ.
+_LOG_SLACK = 300.0
+
+
+def _only_began_in(
+    work: OwnWork, wt: str, branch: str, *, git_dir: Path, repo: Path, since: float
+) -> bool:
+    """Is the worktree only where commands began that made their commit elsewhere (``cd ../wt
+    && git commit``, #840)? By the checkout itself, not the command line, which cannot tell
+    where a script, a ``make`` target or an alias commits, nor when: its HEAD's reflog, and
+    its branch's, say nothing since before the session began (``since``, or its first
+    command). No where a log is missing, empty or cannot be read, or where a command named
+    the worktree to act on it. A commit from before the session is not its own, also where
+    it was asked to push it."""
+    if work.named_to_commit_in(wt):
+        return False
+    logs = [git_dir / "logs" / "HEAD"]
+    if branch:
+        logs.append(repo / "logs" / "refs" / "heads" / branch)
+    began = min([since, *(c.at for c in work.commands)])
+    return began > 0 and all(_last_logged(log) < began - _LOG_SLACK for log in logs)
+
+
+def _last_logged(log: Path) -> float:
+    """When the reflog ``log`` last says something, as epoch seconds; infinite where that
+    cannot be told. Its times are the committer's, which a command can set: only where they
+    are in order, and the last is when the file was written, are they believed."""
+    try:
+        written = log.stat().st_mtime
+        said = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return math.inf
+    found = [re.search(r"> (\d+) [-+]\d{4}(?:\t|$)", line) for line in said]
+    if not found or not all(found):
+        return math.inf
+    times = [float(m.group(1)) for m in found]
+    if times != sorted(times) or abs(written - times[-1]) > _WRITTEN_WITH:
+        return math.inf
+    return times[-1]
+
+
 def own_unlanded(
     work: OwnWork,
     checkouts: Mapping[str, Iterable[str]],
@@ -3828,7 +3882,13 @@ def own_unlanded(
                     reasons.append(f"its own uncommitted change in {wt}: {mine[0]}")
             branch = branch_of.get(wt, "")
             made = work.ran_in(wt) and (
-                work.committed_in(wt) or any(_under(w, wt) for w in work.written)
+                any(_under(w, wt) for w in work.written)
+                or (
+                    work.committed_in(wt)
+                    and not _only_began_in(
+                        work, wt, branch, git_dir=git_dir, repo=repo, since=since
+                    )
+                )
             )
             if branch in defaults:
                 # Commits on main not pushed: the session's when it made commits or
