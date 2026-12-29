@@ -106,8 +106,9 @@ MAY_LEAVE = [
 
 
 def _loop(do, at):
-    """``do`` for each of :data:`MANY`, its ``{repo}`` put in."""
-    return f"for r in {MANY}; do {do.replace('{repo}', str(at))}; done"
+    """``do`` for each of :data:`MANY`, its ``{repo}`` put in, as a shell writes it
+    (Windows: no backslash)."""
+    return f"for r in {MANY}; do {do.replace('{repo}', at.as_posix())}; done"
 
 
 @pytest.mark.parametrize("do", LOOKS)
@@ -184,7 +185,7 @@ def test_later_work_where_a_long_loop_looked_keeps(repo, told, tmp_path, later, 
 
 def test_a_look_at_more_than_can_be_written_out_keeps(repo, told):  # noqa: F811
     names = " ".join(f"d{i}" for i in range(1_500))
-    told.sh(f"for r in {names}; do git -C {repo}/../$r status -sb; done")
+    told.sh(f"for r in {names}; do git -C {repo.as_posix()}/../$r status -sb; done")
     with pytest.raises(RuntimeError, match="--verified"):
         told.why()
 
@@ -198,7 +199,7 @@ def test_a_branch_named_by_a_second_loop_is_read_or_the_session_kept(repo, told,
     look = " ".join(f"d{i}" for i in range(many))
     made = " ".join(f"b{i}" for i in range(many))
     told.sh(
-        f"for r in {look}; do git -C {repo}/../$r status -sb; done;"
+        f"for r in {look}; do git -C {repo.as_posix()}/../$r status -sb; done;"
         f" for b in {made}; do git branch fix-$b wip; done"
     )
     if many <= 64:
@@ -212,7 +213,7 @@ def test_two_long_loops_that_look_keep_the_session(repo, told):  # noqa: F811
     """They are written out side by side, so not every folder would be."""
     a, b = (" ".join(f"{x}{i}" for i in range(70)) for x in "ab")
     told.sh(
-        f"for o in {a}; do for r in {b}; do git -C {repo}/../$o/$r status; done; done"
+        f"for o in {a}; do for r in {b}; do git -C {repo.as_posix()}/../$o/$r status; done; done"
     )
     with pytest.raises(RuntimeError, match="--verified"):
         told.why()
