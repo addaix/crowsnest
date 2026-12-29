@@ -137,6 +137,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.pace.html">crowsnest.pace</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.page_server.html">crowsnest.page_server</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="crowsnest.plaincommand.html">crowsnest.plaincommand</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.pressure.html">crowsnest.pressure</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.prompt.html">crowsnest.prompt</a></li>
 <li class="toctree-l3"><a class="reference internal" href="crowsnest.publish.html">crowsnest.publish</a></li>
@@ -192,6 +193,8 @@ data-aria-dark="Switch to auto color mode">
     </button>
     <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
 <li><a class="reference internal" href="#crowsnest.init.HOOKS"><code class="docutils literal notranslate"><span class="pre">HOOKS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.init.OPT_IN_HOOKS"><code class="docutils literal notranslate"><span class="pre">OPT_IN_HOOKS</span></code></a></li>
+<li><a class="reference internal" href="#crowsnest.init.chosen_hooks"><code class="docutils literal notranslate"><span class="pre">chosen_hooks()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.init.init"><code class="docutils literal notranslate"><span class="pre">init()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.init.merged_hooks"><code class="docutils literal notranslate"><span class="pre">merged_hooks()</span></code></a></li>
 <li><a class="reference internal" href="#crowsnest.init.repos_beneath"><code class="docutils literal notranslate"><span class="pre">repos_beneath()</span></code></a></li>
@@ -269,6 +272,9 @@ to the existing hook arrays and removing nothing.</p></li>
 <tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.init.HOOKS" title="crowsnest.init.HOOKS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">HOOKS</span></code></a></p></td>
 <td><p>The hooks a watching session wants, as <code class="docutils literal notranslate"><span class="pre">settings.json</span></code> speaks of them.</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.init.OPT_IN_HOOKS" title="crowsnest.init.OPT_IN_HOOKS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OPT_IN_HOOKS</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on</span></code> says whether the config file asks for one.</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -276,22 +282,25 @@ to the existing hook arrays and removing nothing.</p></li>
 <div class="table-wrapper autosummary longtable docutils container">
 <table class="autosummary longtable docutils align-default">
 <tbody>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.init.init" title="crowsnest.init.init"><code class="xref py py-obj docutils literal notranslate"><span class="pre">init</span></code></a>(*[, directory, home, store, hooks, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.init.chosen_hooks" title="crowsnest.init.chosen_hooks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chosen_hooks</span></code></a>()</p></td>
+<td><p><a class="reference internal" href="#crowsnest.init.HOOKS" title="crowsnest.init.HOOKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HOOKS</span></code></a>, and those of <a class="reference internal" href="#crowsnest.init.OPT_IN_HOOKS" title="crowsnest.init.OPT_IN_HOOKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">OPT_IN_HOOKS</span></code></a> the config file asks for.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.init.init" title="crowsnest.init.init"><code class="xref py py-obj docutils literal notranslate"><span class="pre">init</span></code></a>(*[, directory, home, store, hooks, ...])</p></td>
 <td><p>Set a directory up as a watching session's home.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.init.merged_hooks" title="crowsnest.init.merged_hooks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merged_hooks</span></code></a>(settings[, hooks])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.init.merged_hooks" title="crowsnest.init.merged_hooks"><code class="xref py py-obj docutils literal notranslate"><span class="pre">merged_hooks</span></code></a>(settings[, hooks])</p></td>
 <td><p>A copy of <code class="docutils literal notranslate"><span class="pre">settings</span></code> with every hook present, and the ones that were added.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.init.repos_beneath" title="crowsnest.init.repos_beneath"><code class="xref py py-obj docutils literal notranslate"><span class="pre">repos_beneath</span></code></a>(directory, *[, max_depth])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.init.repos_beneath" title="crowsnest.init.repos_beneath"><code class="xref py py-obj docutils literal notranslate"><span class="pre">repos_beneath</span></code></a>(directory, *[, max_depth])</p></td>
 <td><p>How many git repositories lie strictly beneath <code class="docutils literal notranslate"><span class="pre">directory</span></code>, <code class="docutils literal notranslate"><span class="pre">max_depth</span></code> levels down.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.init.settings_snippet" title="crowsnest.init.settings_snippet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings_snippet</span></code></a>([hooks])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.init.settings_snippet" title="crowsnest.init.settings_snippet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">settings_snippet</span></code></a>([hooks])</p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">settings.json</span></code> fragment these hooks amount to, for a human to paste.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.init.template_path" title="crowsnest.init.template_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">template_path</span></code></a>()</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.init.template_path" title="crowsnest.init.template_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">template_path</span></code></a>()</p></td>
 <td><p>The bundled <code class="docutils literal notranslate"><span class="pre">CLAUDE.md</span></code> a watching session is given.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#crowsnest.init.template_text" title="crowsnest.init.template_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">template_text</span></code></a>()</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#crowsnest.init.template_text" title="crowsnest.init.template_text"><code class="xref py py-obj docutils literal notranslate"><span class="pre">template_text</span></code></a>()</p></td>
 <td><p>The text of the bundled <code class="docutils literal notranslate"><span class="pre">CLAUDE.md</span></code>.</p></td>
 </tr>
 </tbody>
@@ -329,6 +338,31 @@ session started there is handed a roster on start. In the user file it would pri
 roster into every session on the machine, which is the opposite of what a watcher is for.</p>
 </dd></dl>
 
+<dl class="py data">
+<dt class="sig sig-object py" id="crowsnest.init.OPT_IN_HOOKS">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.init.</span></span><span class="sig-name descname"><span class="pre">OPT_IN_HOOKS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">({'async':</span> <span class="pre">False,</span> <span class="pre">'command':</span> <span class="pre">'in=$(cat);</span> <span class="pre">m=;</span> <span class="pre">case</span> <span class="pre">&quot;$in&quot;</span> <span class="pre">in</span> <span class="pre">*\'&lt;&lt;\'*|*\'${\'[\\(=~^]*|*\'*(\'*|*\'?(\'*|*\'](\'*)</span> <span class="pre">m=1;;</span> <span class="pre">*[!a-mo-su-zA-Z0-9_]sed[!a-zA-Z0-9_]*)</span> <span class="pre">case</span> <span class="pre">&quot;$in&quot;</span> <span class="pre">in</span> <span class="pre">*-i*|*-[a-zA-Z]i*|*-[a-zA-Z][a-zA-Z]i*|*--in-place*)</span> <span class="pre">m=1;;</span> <span class="pre">esac;;</span> <span class="pre">esac;</span> <span class="pre">case</span> <span class="pre">&quot;$in&quot;</span> <span class="pre">in</span> <span class="pre">*[!a-mo-su-zA-Z0-9_]rm[!a-zA-Z0-9_]*)</span> <span class="pre">case</span> <span class="pre">&quot;$in&quot;</span> <span class="pre">in</span> <span class="pre">*\'$\'*)</span> <span class="pre">m=1;;</span> <span class="pre">esac;;</span> <span class="pre">esac;</span> <span class="pre">[</span> <span class="pre">-z</span> <span class="pre">&quot;$m&quot;</span> <span class="pre">]</span> <span class="pre">||</span> <span class="pre">printf</span> <span class="pre">\'%s\'</span> <span class="pre">&quot;$in&quot;</span> <span class="pre">|</span> <span class="pre">crowsnest</span> <span class="pre">hook</span> <span class="pre">plain-command',</span> <span class="pre">'event':</span> <span class="pre">'PreToolUse',</span> <span class="pre">'matcher':</span> <span class="pre">'Bash',</span> <span class="pre">'on':</span> <span class="pre">&lt;function</span> <span class="pre">&lt;lambda&gt;&gt;,</span> <span class="pre">'scope':</span> <span class="pre">'user',</span> <span class="pre">'timeout':</span> <span class="pre">20,</span> <span class="pre">'why':</span> <span class="pre">'a</span> <span class="pre">command</span> <span class="pre">that</span> <span class="pre">may</span> <span class="pre">stop</span> <span class="pre">on</span> <span class="pre">a</span> <span class="pre">prompt</span> <span class="pre">nobody</span> <span class="pre">answers:</span> <span class="pre">refuse</span> <span class="pre">it,</span> <span class="pre">say</span> <span class="pre">why</span> <span class="pre">([plain_commands],</span> <span class="pre">#857)'},)</span></span><a class="headerlink" href="#crowsnest.init.OPT_IN_HOOKS" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">on</span></code>
+says whether the config file asks for one. <code class="docutils literal notranslate"><span class="pre">plain-command</span></code> (#857) reads every Bash
+command and refuses one that Claude Code may hold for a person. Its command is a line of
+shell that starts Python only for a few of them.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The hooks that can refuse what a session does and so are nobody’s by default</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="crowsnest.init.chosen_hooks">
+<span class="sig-prename descclassname"><span class="pre">crowsnest.init.</span></span><span class="sig-name descname"><span class="pre">chosen_hooks</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/init.html#chosen_hooks"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.init.chosen_hooks" title="Link to this definition">#</a></dt>
+<dd><p><a class="reference internal" href="#crowsnest.init.HOOKS" title="crowsnest.init.HOOKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HOOKS</span></code></a>, and those of <a class="reference internal" href="#crowsnest.init.OPT_IN_HOOKS" title="crowsnest.init.OPT_IN_HOOKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">OPT_IN_HOOKS</span></code></a> the config file asks for.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
 <dl class="py function">
 <dt class="sig sig-object py" id="crowsnest.init.init">
 <span class="sig-prename descclassname"><span class="pre">crowsnest.init.</span></span><span class="sig-name descname"><span class="pre">init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">directory</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">home</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">store</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">hooks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">force</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dry_run</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">now</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/crowsnest/init.html#init"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#crowsnest.init.init" title="Link to this definition">#</a></dt>
@@ -338,7 +372,8 @@ directory (<code class="docutils literal notranslate"><span class="pre">store</s
 With <code class="docutils literal notranslate"><span class="pre">hooks=True</span></code> it also merges the <code class="docutils literal notranslate"><span class="pre">user</span></code>-scope hooks into <code class="docutils literal notranslate"><span class="pre">home</span></code>’s
 <code class="docutils literal notranslate"><span class="pre">settings.json</span></code> (<code class="docutils literal notranslate"><span class="pre">home</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">$CLAUDE_CONFIG_DIR</span></code> or <code class="docutils literal notranslate"><span class="pre">~/.claude</span></code>) and
 the <code class="docutils literal notranslate"><span class="pre">project</span></code>-scope ones into <code class="docutils literal notranslate"><span class="pre">directory/.claude/settings.json</span></code>, each after a
-backup. See <a class="reference internal" href="#crowsnest.init.HOOKS" title="crowsnest.init.HOOKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HOOKS</span></code></a> for why the roster hook must not be user-wide.</p>
+backup. See <a class="reference internal" href="#crowsnest.init.HOOKS" title="crowsnest.init.HOOKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">HOOKS</span></code></a> for why the roster hook must not be user-wide. One of
+<a class="reference internal" href="#crowsnest.init.OPT_IN_HOOKS" title="crowsnest.init.OPT_IN_HOOKS"><code class="xref py py-data docutils literal notranslate"><span class="pre">OPT_IN_HOOKS</span></code></a> is among them only where the config file asks for it.</p>
 <p>Returns the plan: one row per thing, each with an <code class="docutils literal notranslate"><span class="pre">action</span></code> – <code class="docutils literal notranslate"><span class="pre">write</span></code> / <code class="docutils literal notranslate"><span class="pre">create</span></code>
 / <code class="docutils literal notranslate"><span class="pre">add</span></code> when it changed, <code class="docutils literal notranslate"><span class="pre">ok</span></code> when it was already right, <code class="docutils literal notranslate"><span class="pre">conflict</span></code> when
 something else was there, <code class="docutils literal notranslate"><span class="pre">skipped</span></code> when it was not asked for. <code class="docutils literal notranslate"><span class="pre">settings</span></code> is the
@@ -481,7 +516,7 @@ directories (#116), and one repository answers it as well as its submodules woul
     </div>
   </div>
 </footer>
-      <script src="../_static/documentation_options.js?v=759632c4"></script>
+      <script src="../_static/documentation_options.js?v=e6163cb7"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="../_static/clipboard.min.js?v=a7894cd8"></script>

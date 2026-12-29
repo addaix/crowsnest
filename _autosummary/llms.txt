@@ -76,6 +76,7 @@
 - [crowsnest.pace](crowsnest.pace.html.md): Hold the weekly usage to an even line, pausing and resuming lanes (#249).
 - [crowsnest.page_server](crowsnest.page_server.html.md): The crow’s nest page server: the pages each machine pushes, and the page’s document store.
 - [crowsnest.paths](crowsnest.paths.html.md): Where crowsnest keeps what is not code: the data directory, and nothing else.
+- [crowsnest.plaincommand](crowsnest.plaincommand.html.md): Refuse a shell command that would stop on a question nobody is there to answer.
 - [crowsnest.pressure](crowsnest.pressure.html.md): Memory pressure: when the machine runs short, propose closing the finished sessions (#216).
 - [crowsnest.prompt](crowsnest.prompt.html.md): What a session has typed and not sent: read off its tmux pane (#377).
 - [crowsnest.publish](crowsnest.publish.html.md): Deliver the report page to a place its owner can open from anywhere – by their route, not ours.

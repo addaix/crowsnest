@@ -29,18 +29,20 @@ Three things get set up, and each is idempotent because a person will run this a
 
 ### Module Attributes
 
-| [`HOOKS`](#crowsnest.init.HOOKS)   | The hooks a watching session wants, as `settings.json` speaks of them.   |
-|----------------------------------------------------------|--------------------------------------------------------------------------|
+| [`HOOKS`](#crowsnest.init.HOOKS)        | The hooks a watching session wants, as `settings.json` speaks of them.   |
+|---------------------------------------------------------------|--------------------------------------------------------------------------|
+| [`OPT_IN_HOOKS`](#crowsnest.init.OPT_IN_HOOKS) | `on` says whether the config file asks for one.                          |
 
 ### Functions
 
-| [`init`](#crowsnest.init.init)(\*[, directory, home, store, hooks, ...])   | Set a directory up as a watching session's home.                                     |
-|---------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------|
-| [`merged_hooks`](#crowsnest.init.merged_hooks)(settings[, hooks])                  | A copy of `settings` with every hook present, and the ones that were added.          |
-| [`repos_beneath`](#crowsnest.init.repos_beneath)(directory, \*[, max_depth])        | How many git repositories lie strictly beneath `directory`, `max_depth` levels down. |
-| [`settings_snippet`](#crowsnest.init.settings_snippet)([hooks])                        | The `settings.json` fragment these hooks amount to, for a human to paste.            |
-| [`template_path`](#crowsnest.init.template_path)()                                  | The bundled `CLAUDE.md` a watching session is given.                                 |
-| [`template_text`](#crowsnest.init.template_text)()                                  | The text of the bundled `CLAUDE.md`.                                                 |
+| [`chosen_hooks`](#crowsnest.init.chosen_hooks)()                                 | [`HOOKS`](#crowsnest.init.HOOKS), and those of [`OPT_IN_HOOKS`](#crowsnest.init.OPT_IN_HOOKS) the config file asks for.   |
+|-------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| [`init`](#crowsnest.init.init)(\*[, directory, home, store, hooks, ...]) | Set a directory up as a watching session's home.                                                                                                               |
+| [`merged_hooks`](#crowsnest.init.merged_hooks)(settings[, hooks])                | A copy of `settings` with every hook present, and the ones that were added.                                                                                    |
+| [`repos_beneath`](#crowsnest.init.repos_beneath)(directory, \*[, max_depth])      | How many git repositories lie strictly beneath `directory`, `max_depth` levels down.                                                                           |
+| [`settings_snippet`](#crowsnest.init.settings_snippet)([hooks])                      | The `settings.json` fragment these hooks amount to, for a human to paste.                                                                                      |
+| [`template_path`](#crowsnest.init.template_path)()                                | The bundled `CLAUDE.md` a watching session is given.                                                                                                           |
+| [`template_text`](#crowsnest.init.template_text)()                                | The text of the bundled `CLAUDE.md`.                                                                                                                           |
 
 ### crowsnest.init.HOOKS *= ({'async': True, 'command': 'crowsnest hook notification', 'event': 'Notification', 'matcher': '', 'scope': 'user', 'why': 'a session is asking its human for something'}, {'async': True, 'command': 'crowsnest hook stop', 'event': 'Stop', 'matcher': '', 'scope': 'user', 'why': 'a session finished a turn; record its last words'}, {'async': False, 'command': 'crowsnest hook pr-opened', 'event': 'PostToolUse', 'if': 'Bash(\*gh pr create\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': 'a PR opened: warn of the open PRs it collides with ([conflict_warn], #305)'}, {'async': False, 'command': 'crowsnest hook pushed', 'event': 'PostToolUse', 'if': 'Bash(\*git\*push\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 120, 'why': "a PR's branch was pushed: warn again of its collisions ([conflict_warn], #305)"}, {'async': False, 'command': 'crowsnest hook pre-merge', 'event': 'PreToolUse', 'if': 'Bash(\*gh pr merge\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 60, 'why': 'a PR is about to merge: refuse it while a Depends-On change is not in ([depends_on], #309)'}, {'async': False, 'command': 'crowsnest hook pre-merge-api', 'event': 'PreToolUse', 'if': 'Bash(\*gh api\*merge\*)', 'matcher': 'Bash', 'scope': 'user', 'timeout': 60, 'why': 'the same, for a merge through the REST endpoint ([depends_on], #309)'}, {'async': False, 'command': 'crowsnest hook pre-merge-tool', 'event': 'PreToolUse', 'matcher': 'mcp_\_.\*github.\*_\_merge_pull_request', 'scope': 'user', 'timeout': 60, 'why': 'the same, for a merge through the GitHub connector ([depends_on], #309)'}, {'async': False, 'command': 'crowsnest hook compacted', 'event': 'SessionStart', 'matcher': 'compact', 'scope': 'user', 'timeout': 10, 'why': "after a compaction, name the session's standing watches (#373)"}, {'async': False, 'command': 'crowsnest --brief', 'event': 'SessionStart', 'matcher': 'startup|clear|compact', 'scope': 'project', 'why': 're-print the roster after every start, clear and compaction'})*
 
@@ -77,6 +79,23 @@ the watching session’s own `<directory>/.claude/settings.json`, so that only a
 session started there is handed a roster on start. In the user file it would print the
 roster into every session on the machine, which is the opposite of what a watcher is for.
 
+### crowsnest.init.OPT_IN_HOOKS *= ({'async': False, 'command': 'in=$(cat); m=; case "$in" in \*\\'<<\\'\*|\*\\'${\\'[\\\\(=~^]\*|\*\\'\*(\\'\*|\*\\'?(\\'\*|\*\\'](\\'\*) m=1;; \*[!a-mo-su-zA-Z0-9_]sed[!a-zA-Z0-9_]\*) case "$in" in \*-i\*|\*-[a-zA-Z]i\*|\*-[a-zA-Z][a-zA-Z]i\*|\*--in-place\*) m=1;; esac;; esac; case "$in" in \*[!a-mo-su-zA-Z0-9_]rm[!a-zA-Z0-9_]\*) case "$in" in \*\\'$\\'\*) m=1;; esac;; esac; [ -z "$m" ] || printf \\'%s\\' "$in" | crowsnest hook plain-command', 'event': 'PreToolUse', 'matcher': 'Bash', 'on': <function <lambda>>, 'scope': 'user', 'timeout': 20, 'why': 'a command that may stop on a prompt nobody answers: refuse it, say why ([plain_commands], #857)'},)*
+
+`on`
+says whether the config file asks for one. `plain-command` (#857) reads every Bash
+command and refuses one that Claude Code may hold for a person. Its command is a line of
+shell that starts Python only for a few of them.
+
+* **Type:**
+  The hooks that can refuse what a session does and so are nobody’s by default
+
+### crowsnest.init.chosen_hooks()
+
+[`HOOKS`](#crowsnest.init.HOOKS), and those of [`OPT_IN_HOOKS`](#crowsnest.init.OPT_IN_HOOKS) the config file asks for.
+
+* **Return type:**
+  [`tuple`](https://docs.python.org/3/builtins/stdtypes.html#tuple)
+
 ### crowsnest.init.init(`*`, directory=None, home=None, store=None, hooks=False, force=False, dry_run=False, now=None)
 
 Set a directory up as a watching session’s home. Idempotent; safe to re-run.
@@ -86,7 +105,8 @@ directory (`store`, else [`crowsnest.paths.data_dir()`](crowsnest.paths.html.md#
 With `hooks=True` it also merges the `user`-scope hooks into `home`’s
 `settings.json` (`home` defaults to `$CLAUDE_CONFIG_DIR` or `~/.claude`) and
 the `project`-scope ones into `directory/.claude/settings.json`, each after a
-backup. See [`HOOKS`](#crowsnest.init.HOOKS) for why the roster hook must not be user-wide.
+backup. See [`HOOKS`](#crowsnest.init.HOOKS) for why the roster hook must not be user-wide. One of
+[`OPT_IN_HOOKS`](#crowsnest.init.OPT_IN_HOOKS) is among them only where the config file asks for it.
 
 Returns the plan: one row per thing, each with an `action` – `write` / `create`
 / `add` when it changed, `ok` when it was already right, `conflict` when

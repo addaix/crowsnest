@@ -137,6 +137,7 @@ data-aria-dark="Switch to auto color mode">
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.pace.html">crowsnest.pace</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.page_server.html">crowsnest.page_server</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.paths.html">crowsnest.paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.plaincommand.html">crowsnest.plaincommand</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.pressure.html">crowsnest.pressure</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.prompt.html">crowsnest.prompt</a></li>
 <li class="toctree-l3"><a class="reference internal" href="_autosummary/crowsnest.publish.html">crowsnest.publish</a></li>
@@ -969,7 +970,14 @@ data-aria-dark="Switch to auto color mode">
 </section>
 <section id="what-the-hooks-add">
 <h2>What the hooks add<a class="headerlink" href="#what-the-hooks-add" title="Link to this heading">#</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">init</span> <span class="pre">--hooks</span></code> registers two user-wide hooks, both asynchronous so they never delay a turn: <code class="docutils literal notranslate"><span class="pre">Stop</span></code> (a turn ended; the session’s last words go to its ledger and the event log) and <code class="docutils literal notranslate"><span class="pre">Notification</span></code> (a session asked for something). It puts the roster-on-start hook only in the crowsnest directory’s own <code class="docutils literal notranslate"><span class="pre">.claude/settings.json</span></code>, so no other session is handed a roster. An <code class="docutils literal notranslate"><span class="pre">idle_prompt</span></code> notification (a session merely sitting idle) is recorded but never streamed as <code class="docutils literal notranslate"><span class="pre">needs-you</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">init</span> <span class="pre">--hooks</span></code> registers two user-wide hooks that watch, both asynchronous so they never delay a turn: <code class="docutils literal notranslate"><span class="pre">Stop</span></code> (a turn ended; the session’s last words go to its ledger and the event log) and <code class="docutils literal notranslate"><span class="pre">Notification</span></code> (a session asked for something). It puts the roster-on-start hook only in the crowsnest directory’s own <code class="docutils literal notranslate"><span class="pre">.claude/settings.json</span></code>, so no other session is handed a roster. An <code class="docutils literal notranslate"><span class="pre">idle_prompt</span></code> notification (a session merely sitting idle) is recorded but never streamed as <code class="docutils literal notranslate"><span class="pre">needs-you</span></code>.</p>
+<p><strong>A hook you turn on yourself: <code class="docutils literal notranslate"><span class="pre">plain-command</span></code>.</strong> Claude Code holds a command it cannot follow and asks a person, and a session working alone then waits until somebody looks. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">hook</span> <span class="pre">plain-command</span></code> reads each Bash command before it runs, refuses such a command at once and tells the session to put the steps in a script and run <code class="docutils literal notranslate"><span class="pre">bash</span> <span class="pre">that-script.sh</span></code>; you are asked nothing. It refuses an expansion only zsh knows, <code class="docutils literal notranslate"><span class="pre">sed</span> <span class="pre">-i</span></code> with escapes among other commands, <code class="docutils literal notranslate"><span class="pre">rm</span></code> on a variable that may be empty, and a heredoc with more commands after it where the command also removes a file or edits one in place. <code class="docutils literal notranslate"><span class="pre">crowsnest</span> <span class="pre">init</span> <span class="pre">--hooks</span></code> leaves it out until the config file asks for it:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="k">[plain_commands]</span>
+</span><span data-line="2"><span class="n">sessions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"spawned"</span><span class="w">      </span><span class="c1"># act in the sessions crowsnest started; "all" for yours too; "none" is the default</span>
+</span><span data-line="3"><span class="n">allow</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="s2">"any-heredoc"</span><span class="p">]</span><span class="w">   </span><span class="c1"># rules to leave out; this one (every heredoc with more after it) is by default</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">&quot;spawned&quot;</span></code> goes by the ids crowsnest recorded: a session it started or resumed, not one whose id changed since (<code class="docutils literal notranslate"><span class="pre">/clear</span></code>).</p>
 </section>
 <section id="what-it-reads">
 <h2>What it reads<a class="headerlink" href="#what-it-reads" title="Link to this heading">#</a></h2>
@@ -1028,7 +1036,7 @@ data-aria-dark="Switch to auto color mode">
 </section>
 </section>
 
-<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-29 12:04 UTC from <a href="https://github.com/addaix/crowsnest/commit/ee99972007431fe371c0b85f66ca3361e49dde75">ee99972</a> (main) · crowsnest 0.0.520 · <a href="about-this-build.html">about this build</a></p>
+<p class="epythet-provenance" style="font-size:.8em;opacity:.65;margin-top:2.5em;text-align:right">built 2026-12-29 12:24 UTC from <a href="https://github.com/addaix/crowsnest/commit/784c9eb1745e62ead8cfc6fb3d55243defff15f4">784c9eb</a> (main) · crowsnest 0.0.522 · <a href="about-this-build.html">about this build</a></p>
         </article><button class="back-to-top" type="button">
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
@@ -1063,7 +1071,7 @@ data-aria-dark="Switch to auto color mode">
     </div>
   </div>
 </footer>
-      <script src="_static/documentation_options.js?v=759632c4"></script>
+      <script src="_static/documentation_options.js?v=e6163cb7"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>

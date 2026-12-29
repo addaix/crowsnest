@@ -9,11 +9,13 @@ crowsnest.init
    .. autosummary::
    
       HOOKS
+      OPT_IN_HOOKS
    
    .. rubric:: Functions
 
    .. autosummary::
    
+      chosen_hooks
       init
       merged_hooks
       repos_beneath

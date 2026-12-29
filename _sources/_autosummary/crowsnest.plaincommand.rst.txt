@@ -1,0 +1,23 @@
+crowsnest.plaincommand
+======================
+
+.. automodule:: crowsnest.plaincommand
+
+   
+   .. rubric:: Module Attributes
+
+   .. autosummary::
+   
+      KIND
+      PREFILTER
+      RULES
+      DFLT_ALLOWED
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+   
+      handle
+      refused
+      why_not_plain
+   

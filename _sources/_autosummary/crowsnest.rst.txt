@@ -108,6 +108,7 @@
    pace
    page_server
    paths
+   plaincommand
    pressure
    prompt
    publish
