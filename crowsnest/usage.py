@@ -51,6 +51,7 @@ import tempfile
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
+from itertools import takewhile
 from pathlib import Path
 
 from crowsnest.usage_track import DFLT_CLIMB, Climb, climb, climb_began
@@ -288,6 +289,8 @@ def current(
     low = [r for r in after if r["pct"] <= top - reset_drop]
     if not _is_a_new_week(low, _dips(pcts[: pcts.index(top)], by.step), reset_floor, by):
         return top, False, week
+    if _is_over(after, low, top, by):
+        return top, False, week
     if not timed:
         later = after[after.index(low[0]) :]
         return max(r["pct"] for r in later if r["pct"] < top - stale_margin), True, week
@@ -342,6 +345,21 @@ def _is_a_new_week(low: list[dict], stale: set[float], floor: float, by: Climb) 
             return False
         top = max(top, row["pct"])
     return True
+
+
+def _is_over(after: list[dict], low: list[dict], top: float, by: Climb) -> bool:
+    """Was it no new week after all: readings at the old ``top`` alone, for longer than the
+    log may be quiet, since the last ``low`` one?"""
+    lows = {id(row) for row in low}
+    late = list(takewhile(lambda row: id(row) not in lows, reversed(after)))
+    return (
+        len(late) > 2 * by.confirm
+        and all(row["pct"] >= top - by.step for row in late)
+        and (
+            late[0]["t"] is None
+            or late[0]["t"] - late[-1]["t"] >= timedelta(minutes=by.lost_min)
+        )
+    )
 
 
 def _first_of_a_run(low: list[dict], after: list[dict], by: Climb) -> dict | None:

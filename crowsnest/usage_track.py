@@ -10,7 +10,8 @@ in no order. :func:`climb` follows the first and leaves the second (the numbers 
 :class:`Climb`'s): a reading is *on the climb* when it is within ``step`` points of its top,
 plus ``per_h`` for each hour since the climb was last seen, and at most ``max_leap`` above it.
 
-- A value never seen before is taken at once.
+- A value never seen before is taken at once (nor seen for ``forget_h`` hours: an idle
+  session shows its own again and again).
 - One seen before is taken when the readings just before confirm it: ``confirm`` of them at
   or above it, and more than half.
 - Any other reading is a candidate. Candidates take over only as a rising chain spread over
@@ -24,7 +25,9 @@ plus ``per_h`` for each hour since the climb was last seen, and at most ``max_le
 What it cannot tell apart is an old reading that comes back and a true value that jumped (the
 account was used on another machine). While only such readings came since the climb was last
 seen, the value is theirs and said to be unsure: too high makes a paced program stop early,
-too low makes it spend what is not there. The next reading on the climb settles it.
+too low makes it spend what is not there. So is one that a chain led to,
+until it rises. A chain that was wrong is left again once the climb below it goes on
+(:func:`_went_on_below`).
 """
 
 from __future__ import annotations
@@ -62,6 +65,9 @@ class Climb:
     jitter: float = 10.0
     #: Minutes between two low readings of a new week, at most: an old low comes back hourly.
     low_gap_min: float = 30.0
+    #: Hours after which a value that nobody showed counts as never seen: an idle session
+    #: shows its own again sooner.
+    forget_h: float = 12.0
     #: A run of one low value begins a week only at or under this; a higher one has to rise.
     restart: float = 2.0
 
@@ -148,10 +154,12 @@ def climb(
     >>> climb([*rows, *(at(700 + m, 60) for m in range(3))], start=(0, at(0, 0)["t"]))
     (60, False)
     """
+    rows = list(rows)
     first, began = start
+    risen = True  # to a value never seen before, since the last jump
     level, seen_at, rose_at = first, began, began
     before = list(before)
-    known = {row["pct"] for row in before}
+    known = {row["pct"]: row["t"] for row in before}  # when each value was last seen
     last = max((row["t"] for row in before if row["t"] <= began), default=began)
     quiet = False
     unseen = _Chains(by)  # candidates since the log was quiet
@@ -160,7 +168,8 @@ def climb(
     beside: set[float] = set()  # those that came between two readings on the climb
     since: list[float] = []  # candidates since the climb was last seen
     past: list[tuple] = []
-    for row in rows:
+    jump = None  # the last chain that was believed: its row, and the climb before it
+    for at, row in enumerate(rows):
         value, now = row["pct"], row["t"]
         past.append((now, value))
         if now - last >= timedelta(minutes=by.lost_min):
@@ -168,10 +177,11 @@ def climb(
                 stale -= {row["pct"] for row in before} - beside
             quiet = True
         last = now
-        new = value not in known
-        known.add(value)
+        new = value not in known or _hours(now, known[value]) > by.forget_h
+        known[value] = now
         if row.get("source") == "probe":
             level, seen_at, rose_at, quiet, since = value, now, now, False, []
+            jump, risen = None, True
             unseen, fresh = _Chains(by), _Chains(by)
             continue
         starting = level <= first + by.jitter
@@ -194,6 +204,7 @@ def climb(
                     since = []
                 if up is not None and up > level:
                     level, rose_at = up, now
+                    risen = risen or new
                 continue
         cap = level + by.step + by.rise_per_h * _hours(now, rose_at)
         if quiet:
@@ -203,14 +214,41 @@ def climb(
         tops = [unseen.top() if quiet else None, fresh.top()]
         top = max((t for t in tops if t is not None), default=level)
         if top > level:
+            jump, risen = (at, top, level, seen_at), False
             level, seen_at, rose_at, quiet, since = top, now, now, False, []
             unseen, fresh = _Chains(by), _Chains(by)
         elif value > level and value not in stale:
             since.append(value)
-    if len(since) < by.confirm:
-        return level, True
-    rose = all(a <= b for a, b in pairwise(since))
-    return since[-1] if rose else min(since), False
+    if jump and not risen:
+        at, top, *below = jump
+        if _went_on_below(rows[at:], below[0], top, [*before, *rows[: at + 1]], by):
+            return climb(
+                rows[at + 1 :],
+                start=tuple(below),
+                before=[*before, *rows[: at + 1]],
+                by=by,
+            )
+    if len(since) >= by.confirm:
+        rose = all(a <= b for a, b in pairwise(since))
+        return since[-1] if rose else sorted(since)[len(since) // 2], False
+    lost = last - seen_at >= timedelta(minutes=by.lost_min)
+    return level, risen and not (lost and past[-1][1] > level)
+
+
+def _went_on_below(
+    rows: Sequence[dict], level: float, top: float, before: Iterable[dict], by: Climb
+) -> bool:
+    """Did a climb at ``level`` go on after the jump to ``top`` at the first of ``rows``:
+    ``by.confirm`` values never seen before and under ``top``, each a little above the last?"""
+    known, rises = {row["pct"] for row in before}, 0
+    seen_at = rows[0]["t"]
+    for row in rows[1:]:
+        value, now = row["pct"], row["t"]
+        reach = by.max_leap + by.per_h * _hours(now, seen_at)
+        if value not in known and level < value <= min(level + reach, top):
+            level, seen_at, rises = value, now, rises + 1
+        known.add(value)
+    return rises >= by.confirm
 
 
 def climb_began(

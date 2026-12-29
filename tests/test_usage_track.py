@@ -191,3 +191,50 @@ def test_a_log_of_one_value_after_a_silence_is_read_quickly(tmp_path):
     began = time.process_time()
     assert _read(tmp_path, after=1700).pct == 60
     assert time.process_time() - began < 5  # it took minutes
+
+
+def test_values_of_the_old_weeks_end_are_followed_when_the_climb_gets_there(tmp_path):
+    """90 to 98 were shown before the reset, and idle sessions of this week, more of them
+    than of the one at work, still show 88 and 89."""
+    old = [(-60 + i, 90 + i // 7) for i in range(0, 60, 2)]
+    new = [(m, m // 60) for m in range(0, 95 * 60 + 1, 4)]
+    idle = [(m + 1, 88 + m % 2) for m in range(89 * 60, 95 * 60, 1)]
+    _log(tmp_path, [*old, *new, *idle], declared=0)
+    got = _read(tmp_path, after=95 * 60 + 1)
+    assert got.pct == 95 and not got.reset_suspected
+
+
+@pytest.mark.parametrize("old", [(97, 98), (69, 70), (38, 39)])
+def test_old_readings_after_a_silence_are_left_again(tmp_path, old):
+    """Only two idle sessions show themselves for a while; then the climb goes on below."""
+    rows = [(m, m // 30) for m in range(0, 601, 5)]
+    idle = [(1200 + 4 * i, old[i % 2]) for i in range(12)]
+    _log(tmp_path, [*rows, *idle], declared=0)
+    got = _read(tmp_path, after=1250)
+    assert got.pct == old[1] and got.reset_suspected
+    later = [(1250 + m, 21 + m // 60) for m in range(0, 301, 5)]
+    _log(tmp_path, [*rows, *idle, *later], declared=0)
+    got = _read(tmp_path, after=1551)
+    assert got.pct == 26 and not got.reset_suspected
+
+
+def test_lows_that_showed_once_are_no_reset_when_the_high_goes_on(tmp_path):
+    flat = [(m, 80) for m in range(0, 300, 5)]
+    lows = [(300, 14), (300.3, 15), (300.6, 16)]
+    _log(tmp_path, [*flat, *lows, *((m, 80) for m in range(305, 361, 5))])
+    got = _read(tmp_path, after=361)
+    assert got.pct == 80 and not got.reset_suspected
+
+
+def test_a_known_high_after_a_silence_makes_the_reading_unsure(tmp_path):
+    rows = [(-9, 84), *((m, m // 30) for m in range(0, 601, 5)), (200, 84)]
+    _log(tmp_path, [*rows, *((1200 + m, 84) for m in range(0, 200, 5))], declared=0)
+    assert _read(tmp_path, after=1400).reset_suspected
+
+
+def test_one_low_among_many_highs_after_a_silence_is_not_the_reading(tmp_path):
+    rows = [(m, m // 30) for m in range(0, 601, 5)]
+    late = [(1200 + m, 38 if m == 4 else 60) for m in range(12)]
+    _log(tmp_path, [*rows, *late], declared=0)
+    got = _read(tmp_path, after=1212)
+    assert got.pct == 60 and got.reset_suspected
