@@ -134,8 +134,12 @@ _UNSEEN = re.compile(
 #: Control characters, but for the white space among them.
 _CONTROLS = re.compile(r"[\x00-\x08\x0e-\x1f\x7f-\x84\x86-\x9f]")
 
-#: A terminal's code: a colour, a cursor's move, a window's title or a link, a character set.
-_TERMINAL_CODE = re.compile(
+#: A terminal's colour or cursor code.
+_TERMINAL_CODE = re.compile(r"\x1b\[[0-9;?]{0,40}[A-Za-z]")
+
+#: Any code of a terminal: a window's title or a link and a character set too. A title is
+#: text, so what is left without it is only one more way to read (:func:`_notes`).
+_ANY_TERMINAL_CODE = re.compile(
     r"\x1b\[[0-?]{0,40}[ -/]{0,4}[@-~]|\x1b\][^\x07\x1b]{0,2000}(?:\x07|\x1b\\)"
     r"|\x1b[()*+][0-9A-Za-z]|\x1b[=>78cDEHMNOZ]"
 )
@@ -645,7 +649,9 @@ def _notes(lines: list[str], *, ahead: int = 0) -> list[str]:
     read = [_as_read(line) for line in lines]
     notes = [""] * len(lines)
     # a colour may cut a secret, and may mark one: judged both ways; so may a line's number
-    ways = [lines, read, [_unlisted(line) for line in read]]
+    ways = [lines, read]
+    for marked in (read, [_without_codes(line) for line in lines]):
+        ways += [marked, [_unlisted(line) for line in marked]]
     for given in (way for at, way in enumerate(ways) if way not in ways[:at]):
         for marks in _marks_of(given):
             found = _notes_as_written(given, ahead=ahead, marks=marks)
@@ -658,12 +664,14 @@ def _notes(lines: list[str], *, ahead: int = 0) -> list[str]:
 #: More that a line may open with: a listing's number (``12 | ``, ``12\u2192``, ``[12] ``), a
 #: file and its line (``a.py:12:``), a prompt, a comment's opening; and what closes a comment.
 _LISTED = (
-    r"\d{1,6}(?:[ \t]{1,3}[|\u2502](?=\s|$)|\u2192)|\[\d{1,6}\](?=\s)|>>>(?=\s)|\.\.\.(?=\s)"
-    r"|[\w./+-]{1,200}\.\w{1,8}([:-])\d{1,6}\1|/\*+|<!--"
+    r"\d{1,6}(?:[ \t]{1,3}[|\u2502](?=\s|$)|\u2192)|\[\d{1,6}\](?=\s)|(?:>>>|\.\.\.|\$)(?=\s)"
+    r"|[\w./+-]{1,200}\.\w{1,8}([:-])\d{1,6}\1|[A-Za-z][\w./+-]{0,200}:\d{1,6}:|/\*+|<!--"
 )
-_LISTS_A_LINE = re.compile(rf"^\s*(?:{_LISTED})\s*")
-_LISTS_A_WORD = re.compile(rf"(?<!\S)(?:{_LISTED})|\*+/(?!\S)|-->(?!\S)")
-_CLOSES_A_COMMENT = re.compile(r"\s*(?:\*+/|-->)\s*$")
+_LISTS_A_LINE = re.compile(rf"^\s*(?:[-+*>$%]\s+|[+>])?(?:{_LISTED})\s*")
+_LISTS_A_WORD = re.compile(rf"(?<!\S)[+>]?(?:{_LISTED})|(?<!\*)\*+/(?!\S)|-->(?!\S)")
+_CLOSES_A_COMMENT = re.compile(r"(?<!\s)\s*(?:(?<!\*)\*+/|-->)\s*$")
+#: How many of these marks may stand before one line: ``> 12 | /* ab */``.
+_MARKS_IN_A_ROW = 4
 #: A shell's string with escapes, ``$'ab'``: only its quote may be a mark.
 _SHELL_STRING = re.compile(r"(?<![\w$])\$(?=')")
 
@@ -677,8 +685,18 @@ def _unlisted(line: str) -> str:
     >>> _unlisted("12 of them"), _unlisted("[ab] c"), _unlisted("$'ab'")
     ('12 of them', '[ab] c', "'ab'")
     """
-    line = _CLOSES_A_COMMENT.sub("", _LISTS_A_LINE.sub("", line, count=1))
-    return _SHELL_STRING.sub("", line)
+    for _ in range(_MARKS_IN_A_ROW):
+        if (shorter := _LISTS_A_LINE.sub("", line, count=1)) == line:
+            break
+        line = shorter
+    return _SHELL_STRING.sub("", _CLOSES_A_COMMENT.sub("", line))
+
+
+def _without_codes(text: str) -> str:
+    """:func:`_as_read`, without any code of a terminal."""
+    return (
+        _as_read(_ANY_TERMINAL_CODE.sub("", text)) if "\x1b" in text else _as_read(text)
+    )
 
 
 def _marks_of(lines: list[str]) -> tuple[_Marks, ...]:
@@ -776,8 +794,13 @@ def squeezed_note(text: str) -> str:
     ''
     """
     read = _as_read(text)
-    unlisted = _SHELL_STRING.sub("", _LISTS_A_WORD.sub(" ", read))
-    for given in dict.fromkeys((read, text, unlisted)):  # each, as in _notes
+    ways = [read, text]
+    for marked in (read, _without_codes(text)):
+        listed = marked
+        for _ in range(_MARKS_IN_A_ROW):
+            listed = _LISTS_A_WORD.sub(" ", listed)
+        ways += [marked, _SHELL_STRING.sub("", listed)]
+    for given in dict.fromkeys(ways):  # each, as in _notes
         bare = [_squeezed(given, marks) for marks in (_MARKS, _FEWER_MARKS)]
         ways = list(dict.fromkeys((given, *bare)))
         for judged in (_note, _glued_words):
