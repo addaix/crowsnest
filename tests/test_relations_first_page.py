@@ -291,7 +291,7 @@ def test_a_mark_of_the_overview_is_named_when_pointed_at(opened):
 def test_the_mark_whose_details_are_open_keeps_its_name_at_any_zoom(opened):
     page = opened("#lens=map", size=WIDE)
     page.wait_for_timeout(700)
-    # In braces, so nothing is returned: the answer would be the whole map, copied out.
+    # in braces, so that it returns nothing: see browsers.LAUNCH_ARGS
     page.evaluate(f"() => {{ {CY}.getElementById('session:s1').emit('tap'); }}")
     expect(page.locator("#sheet")).to_be_visible()
     page.wait_for_timeout(400)
