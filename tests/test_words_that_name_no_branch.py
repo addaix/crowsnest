@@ -216,15 +216,9 @@ def test_work_in_a_folder_of_a_long_list_in_braces_keeps(repo, tmp_path, told, c
         "sed -i s/1/2/ {}/{{{},d}}{{56..58}}/a.py",
     ],
 )
-def test_a_long_list_in_braces_that_is_not_all_read_keeps(
-    tmp_path,
-    told,  # noqa: F811
-    monkeypatch,
-    command,
-):
-    monkeypatch.setattr(guard, "_NOT_WORK", ("/dev",))  # the test's folder may be in /tmp
+def test_a_long_list_in_braces_that_is_not_all_read_keeps(told, command):  # noqa: F811
     names = ",".join(["d57", *(f"a-folder-with-a-long-name-{i}" for i in range(100))])
-    told.sh(command.format(tmp_path, names))
+    told.sh(command.format("/work/w", names))
     with pytest.raises(RuntimeError, match="--verified"):
         told.why()
 
