@@ -15,6 +15,5 @@ crowsnest.spellings
 
    .. autosummary::
    
-      long_words
       spellings
    

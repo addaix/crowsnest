@@ -80,9 +80,7 @@ A command is read as it was written and in its other spellings
 ([`crowsnest.spellings`](crowsnest.spellings.html.md#module-crowsnest.spellings)): a variable or a loop’s name put in, `(cd x`, `pushd x`
 and `cd x # why` as the `cd` they are, a glob as the files it names. Where it moved to
 a folder that no spelling shows (`cd "$(...)"`), a change made in a checkout the session
-touched, in the seconds that command ran, is taken for its own. A loop over more values
-than are put in keeps the session, unless the whole command surely only looks
-(`surely_only_looks()`). A checkout the session
+touched, in the seconds that command ran, is taken for its own. A checkout the session
 renamed since (`mv`, `git worktree move`) is looked at under its new name.
 
 Every doubt keeps: a git call that fails raises (the reaper keeps the session), and a

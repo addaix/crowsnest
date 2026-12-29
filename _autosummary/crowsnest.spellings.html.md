@@ -21,9 +21,8 @@ wrong (a value taken too late, a `cd` whose subshell has ended) can only add a f
 
 ### Functions
 
-| [`long_words`](#crowsnest.spellings.long_words)(text, parts, \*[, cwd, may_look])      | Each word of `parts`, pieces of the command `text`, that a name with more than [`MAX_SPELLINGS`](#crowsnest.spellings.MAX_SPELLINGS) values is a part of, once per value: [`spellings()`](#crowsnest.spellings.spellings) puts in only the values that name a folder, and `fix-$n` may be a branch for each of them.   |
-|----------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| [`spellings`](#crowsnest.spellings.spellings)(text, \*[, cwd, may_look, most, every]) | The other ways to write `text`, a shell command run in `cwd`; `[]` when they say nothing more.                                                                                                                                                                                                                                               |
+| [`spellings`](#crowsnest.spellings.spellings)(text, \*[, cwd, may_look])   | The other ways to write `text`, a shell command run in `cwd`; `[]` when they say nothing more.   |
+|-----------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
 
 ### crowsnest.spellings.HIDDEN_SPACE *= '\\ue000'*
 
@@ -36,31 +35,12 @@ character no path holds. Whoever makes a path of a word puts the space back.
 ### crowsnest.spellings.MAX_SPELLINGS *= 64*
 
 The most ways one command is spelled. Past it a folder would be left out, so
-[`spellings()`](#crowsnest.spellings.spellings) raises, and a check that raises keeps the session. For a command that
-surely only looks, the check asks for more (`crowsnest.ownwork.surely_only_looks()`).
+[`spellings()`](#crowsnest.spellings.spellings) raises, and a check that raises keeps the session.
 
-### crowsnest.spellings.long_words(text, parts, \*, cwd='', may_look=<function <lambda>>)
-
-Each word of `parts`, pieces of the command `text`, that a name with more than
-[`MAX_SPELLINGS`](#crowsnest.spellings.MAX_SPELLINGS) values is a part of, once per value: [`spellings()`](#crowsnest.spellings.spellings) puts in
-only the values that name a folder, and `fix-$n` may be a branch for each of them.
-
-```pycon
->>> text = "for n in " + " ".join(map(str, range(70))) + "; do git branch fix-$n; done"
->>> words = long_words(text, [text])
->>> len(words), words[-1]
-(70, 'fix-69')
-```
-
-* **Return type:**
-  [`list`](https://docs.python.org/3/builtins/stdtypes.html#list)[[`str`](https://docs.python.org/3/builtins/stdtypes.html#str)]
-
-### crowsnest.spellings.spellings(text, \*, cwd='', may_look=<function <lambda>>, most=64, every=False)
+### crowsnest.spellings.spellings(text, \*, cwd='', may_look=<function <lambda>>)
 
 The other ways to write `text`, a shell command run in `cwd`; `[]` when they
 say nothing more. `may_look(folder)` is asked before a glob is looked up there.
-Raises a `RuntimeError` when there are more than `most`. Of a loop over many values
-those that name no folder are left out, but with `every`, where two such loops raise.
 
 ```pycon
 >>> spellings("R=/x/b\nsed -i s/1/2/ $R/a.py")
