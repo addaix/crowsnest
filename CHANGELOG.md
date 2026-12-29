@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.525] - 2026-12-29
+
+- A commit made in another checkout does not keep a session for the one it started in ([#904](https://github.com/addaix/crowsnest/pull/904))
+
 ## [0.0.524] - 2026-12-29
 
 - One reply contract, and a time test that a slow runner does not fail ([#905](https://github.com/addaix/crowsnest/pull/905))
