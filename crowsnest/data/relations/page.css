@@ -217,7 +217,7 @@ body[data-lens="inbox"] .boxes:not([hidden])~.sentence{display:none}
 .card>summary::-webkit-details-marker{display:none}
 .card-name{font-weight:600}
 .card-dots{display:flex;flex-wrap:wrap;gap:.2rem .7rem;font-family:var(--mono);font-size:.75rem;color:var(--ink-soft)}
-.row.ask .row-say{-webkit-line-clamp:4} /* with the choices it gives */
+@media (max-width:59.99rem){.row.ask .row-say{-webkit-line-clamp:4}} /* with the choices it gives */
 .card-say{font-size:.875rem;color:var(--ink-soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .tally.needs{color:var(--needs);font-weight:700}
 .tally.working{color:var(--accent)}

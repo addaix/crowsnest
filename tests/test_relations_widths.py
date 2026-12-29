@@ -11,6 +11,8 @@ from test_relations_touch import _rows
 
 #: The narrowest wide window, where the open details leave the least room beside them.
 LEAST_WIDE = {"width": 960, "height": 800}
+#: A wide window with room for five asks.
+HIGH = {"width": 1280, "height": 850}
 MAP = "#lens=map"
 
 #: What the page draws, in CSS pixels of the map's own frame; no live object is returned.
@@ -176,7 +178,11 @@ def test_an_ask_shows_its_choices_on_a_phone(opened):  # noqa: F811
     assert said.evaluate("e => e.scrollHeight - e.clientHeight") <= 1
 
 
-@pytest.mark.parametrize("size, shown", [(PHONE, 3), (WIDE, 5)], ids=["phone", "wide"])
+@pytest.mark.parametrize(
+    "size, shown",
+    [(PHONE, 3), ({"width": 1280, "height": 700}, 3), (WIDE, 4), (HIGH, 5)],
+    ids=["phone", "low", "wide", "high"],
+)
 def test_as_many_asks_as_there_is_room_for(opened, size, shown):  # noqa: F811
     page = opened(size=size)
     assert page.locator("#asks .item").count() == shown
@@ -184,8 +190,80 @@ def test_as_many_asks_as_there_is_room_for(opened, size, shown):  # noqa: F811
 
 
 def test_a_window_turned_wide_lists_as_many_asks_as_a_wide_one(opened):  # noqa: F811
-    page = opened(size=LEAST_WIDE)
+    page = opened(size=HIGH)
     page.set_viewport_size({"width": 800, "height": 800})
     expect(page.locator("#asks .item")).to_have_count(3)
-    page.set_viewport_size(LEAST_WIDE)
+    page.set_viewport_size(HIGH)
     expect(page.locator("#asks .item")).to_have_count(5)
+
+
+@pytest.mark.parametrize(
+    "size",
+    [HIGH, WIDE, {"width": 960, "height": 740}, {"width": 960, "height": 700}],
+    ids=["high", "wide", "lower", "low"],
+)
+def test_both_lanes_are_on_the_first_screen_with_long_asks(opened, size):  # noqa: F811
+    rows = _rows()
+    for row in rows[:14]:
+        row["verdict"]["reason"] = "Which way for the export of the monthly report? " * 5
+    page = opened(size=size, rows=rows)
+    assert _box(page, "#answers h2")["bottom"] < size["height"]
+
+
+def test_what_is_open_stays_open_when_the_window_is_turned(opened):  # noqa: F811
+    page = opened(size={"width": 820, "height": 1180})
+    page.locator("#answers details.ans summary").first.click()
+    page.set_viewport_size({"width": 1180, "height": 820})
+    page.wait_for_timeout(300)
+    assert page.locator("#answers details.ans[open]").count() == 1
+
+
+def test_back_leaves_a_focus_the_map_was_opened_over(opened):  # noqa: F811
+    page = opened(MAP)
+    _settled(page)
+    page.evaluate("() => { cy.$id('session:s1').emit('tap'); }")
+    page.get_by_role("button", name="Focus here").click()
+    page.locator("#explore").click()
+    page.evaluate("() => { cy.$id('session:s1').emit('tap'); }")
+    page.locator("#sheet-close").click()
+    expect(page.locator("#sheet")).to_be_hidden()
+    page.locator("#explore-close").click()
+    expect(page.locator("body")).not_to_have_class("exploring")
+    page.locator("#views .pick", has_text="Back").click()
+    expect(page.locator("#views")).not_to_contain_text("Focus on")
+
+
+def test_back_from_a_focus_made_in_the_opened_map_leaves_it_closed(opened):  # noqa: F811
+    page = opened(MAP)
+    _settled(page)
+    page.locator("#explore").click()
+    page.evaluate("() => { cy.$id('session:s1').emit('tap'); }")
+    page.get_by_role("button", name="Focus here").click()
+    page.locator("#explore-close").click()
+    page.locator("#views .pick", has_text="Back").click()
+    expect(page.locator("#views")).not_to_contain_text("Focus on")
+    expect(page.locator("body")).not_to_have_class("exploring")
+    expect(page.locator("#sheet")).to_be_hidden()
+
+
+def test_a_map_moved_right_after_the_details_closed_stays(opened):  # noqa: F811
+    page = opened(MAP + "&sel=session:s1", size=WIDE)
+    _settled(page)
+    page.locator("#sheet-close").click()
+    page.wait_for_timeout(120)
+    page.evaluate("() => { cy.panBy({x: 120, y: 0}); }")
+    was = page.evaluate("() => ({...cy.pan(), z: cy.zoom()})")
+    page.wait_for_timeout(700)
+    assert page.evaluate("() => ({...cy.pan(), z: cy.zoom()})") == was
+
+
+def test_a_small_drawing_is_never_larger_than_it_ends(opened):  # noqa: F811
+    page = opened(MAP + "&sel=session:s1", size=WIDE, rows=_rows_in(7))
+    _settled(page)
+    page.evaluate(
+        "() => { window.most = 0; cy.on('zoom', () => { most = Math.max(most, cy.zoom()); }); }"
+    )
+    page.locator("#sheet-close").click()
+    page.locator("#fit").click()
+    page.wait_for_timeout(800)
+    assert page.evaluate("() => most <= cy.zoom() + 0.01")

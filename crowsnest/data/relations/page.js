@@ -156,7 +156,7 @@
     try { if (window.parent !== window) window.parent.postMessage({ type: 'place', hash: location.hash }, location.origin); } catch (e) { /* no parent of ours */ }
   }
   var carry = null; /* what was chosen in a mode that is being left by going back: it stays chosen */
-  /* What each entry of the history holds: its depth (`at`); for a pane (the details, the opened map, Focus, search) `pane`, and the filter it was opened with (`had`); `left`, the Focus under it that was left meanwhile. */
+  /* What each entry of the history holds: its depth (`at`); for a pane (the details, the opened map, Focus, search) `pane`, and the filter it was opened with (`had`); `inside`, for a Focus made in the opened map; `left`, the Focus under it that was left meanwhile. */
   var here = null; /* that, of the entry shown */
   function depth() { return (here && here.at) || 0; }
   function stamp(more) { here = Object.assign({}, history.state, more); try { history.replaceState(here, ''); } catch (e) { /* a sandboxed frame */ } }
@@ -179,8 +179,8 @@
     }
     if (here.pane && was && here.at > was.at) stamp({ had: S.only }); /* gone forward to it: opened anew */
     sheetPushed = over && !!S.sel;
-    explorePushed = over && !!S.explore && !S.sel && S.view !== 'focus'; /* a focus made in the opened map lies over the details it was made from: Close would go back to them */
-    focusPushed = over && S.view === 'focus' && !S.sel;
+    explorePushed = over && !!S.explore && !S.sel && !here.inside; /* a Focus made in the opened map lies over the details it was made from: Close would go back to them */
+    focusPushed = over && S.view === 'focus' && !S.sel && (!here.inside || !!S.explore);
     document.body.classList.toggle('exploring', !!S.explore);
     render();
     if (S.sel) { sheetFor(S.sel); } else hideSheet();
@@ -389,7 +389,7 @@
     var acts = el('div', { class: 'acts' });
     /* Only a web address becomes a link: a reference is text a session wrote. */
     if (/^https?:\/\//i.test(d.url || '')) { acts.appendChild(el('a', { class: 'btn', href: d.url, target: '_blank', rel: 'noopener noreferrer', text: n.type === 'session' ? 'Open session' : 'Open' })); acts.lastChild.insertAdjacentHTML('beforeend', EXTERNAL); }
-    acts.appendChild(el('button', { class: 'btn', type: 'button', text: 'Focus here', on: { click: function () { press(this); hideSheet(); sheetPushed = false; S.lens = 'map'; S.view = 'focus'; S.focus = id; explorePushed = false; focusPushed = writeHash('pane'); render(); } } }));
+    acts.appendChild(el('button', { class: 'btn', type: 'button', text: 'Focus here', on: { click: function () { press(this); hideSheet(); sheetPushed = false; S.lens = 'map'; S.view = 'focus'; S.focus = id; focusPushed = writeHash('pane'); if (exploring()) { explorePushed = false; if (focusPushed) stamp({ inside: true }); } render(); } } }));
     if (logName(id)) acts.appendChild(el('button', { class: 'btn', type: 'button', id: 'to-log', text: 'Log', on: { click: function () { press(this); openLog(id); } } }));
     body.appendChild(acts);
     var t = function (type, dir) { return (dir === 'in' ? ins(type, id).map(function (l) { return l.source; }) : outs(type, id).map(function (l) { return l.target; })); };
@@ -463,6 +463,8 @@
   /* ---------- the map: which nodes a view shows, and where each goes ---------- */
   var cy = null, bundles = {}, explorePushed = false, lastTall = false, drawnAt = 0, closest = 1.15, fitted = null; /* closest: how large a drawing with room to spare is drawn; fitted: where the last fit left it, and in what width */
   var WIDE = window.matchMedia ? window.matchMedia('(min-width: 60rem)') : { matches: true };
+  var ROOM = window.matchMedia ? [[53, 5], [46, 4]].map(function (r) { return { asks: r[1], in: window.matchMedia('(min-width: 60rem) and (min-height: ' + r[0] + 'rem)') }; }) : []; /* how many asks leave the answers on a wide window's first screen */
+  function asksShown() { var room = ROOM.filter(function (r) { return r.in.matches; })[0]; return room ? room.asks : 3; }
   function exploring() { return document.body.classList.contains('exploring'); }
   function still() { return !WIDE.matches && !exploring(); } /* the map is a picture: it takes no gesture */
   function gestures() {
@@ -479,7 +481,7 @@
     if (open === exploring()) return;
     if (open) { explorePushed = false; S.explore = '1'; if (!fromHistory) explorePushed = writeHash('pane'); }
     else if (!fromHistory && explorePushed) { explorePushed = false; if (S.view !== 'focus') carry = { view: S.view, show: S.show, on: S.on.slice(), refs: S.refs, only: S.only }; history.back(); return; }
-    else { S.explore = ''; if (!fromHistory) writeHash(); }
+    else { S.explore = ''; if (here && here.inside) focusPushed = false; /* going back would open the map again */ if (!fromHistory) writeHash(); }
     document.body.classList.toggle('exploring', open);
     gestures();
     drawMap();
@@ -887,11 +889,15 @@
     var bb = cy.elements().boundingBox();
     return { bb: bb, z: Math.min(1.15, ($('cy').clientWidth - 2 * PAD) / Math.max(bb.w, 1)) };
   }
-  function fit() {
+  function whole() { /* all of it, in the middle, no larger than `closest` */
+    var bb = cy.elements().boundingBox(), w = cy.width(), h = cy.height();
+    var z = Math.min(closest, (w - 2 * PAD) / Math.max(bb.w, 1), (h - 2 * PAD) / Math.max(bb.h, 1));
+    return { zoom: z, pan: { x: (w - bb.w * z) / 2 - bb.x1 * z, y: (h - bb.h * z) / 2 - bb.y1 * z } };
+  }
+  function fit(once) { /* `once`: no mark is moving */
     if (!cy) return;
     var box = $('cy');
     function settle() {
-      if (!lastTall && cy.zoom() > closest) { cy.zoom(closest); cy.center(); }
       cy.nodes('[?tight]').data('fs', Math.min(NAME, NAME_MOST / cy.zoom()));
       fitted = { z: cy.zoom(), x: cy.pan().x, y: cy.pan().y, w: box.clientWidth };
     }
@@ -901,9 +907,9 @@
       settle();
       return;
     }
-    cy.fit(cy.elements(), PAD);
+    cy.viewport(whole());
     settle();
-    setTimeout(function () { if (!lastTall) cy.animate({ fit: { eles: cy.elements(), padding: PAD } }, { duration: 200, complete: settle }); }, 360);
+    if (!once) setTimeout(function () { if (!lastTall) cy.animate(whole(), { duration: 200, complete: settle }); }, 360); /* the marks stand where they belong by now */
   }
   function asFitted() { var at = cy.pan(); return !!fitted && cy.zoom() === fitted.z && at.x === fitted.x && at.y === fitted.y; }
 
@@ -1783,7 +1789,7 @@
     if (late) into.appendChild(late);
     if (S.box !== 'all' && S.box !== 'asks') LOOKED.drew(null); /* what was put away or brought back here is noted, and no ask is seen */
     if (LAB && LAB.isView(S.box)) { into.appendChild(keptLane(S.box)); picking(at); return; }
-    var short = S.box === 'all', whole = (PICK && PICK.whole) || {}, askCap = short && !whole.asks ? (WIDE.matches ? 5 : 3) : Infinity, answerCap = short && !whole.answers ? 2 : Infinity;
+    var short = S.box === 'all', whole = (PICK && PICK.whole) || {}, askCap = short && !whole.asks ? asksShown() : Infinity, answerCap = short && !whole.answers ? 2 : Infinity;
     if (S.box === 'answers') mine = [];
     theirs = !ANSWERS || S.box === 'asks' ? [] : short ? theirs.filter(function (a) { return !a.read; }) : theirs;
     var pick = LAB ? pickList(S.box, mine.slice(0, askCap).map(askItem).concat(theirs.slice(0, answerCap).map(function (a) { return a.id; })).filter(LAB.has)) : NO_PICK;
@@ -2466,7 +2472,13 @@
     var box = $('cy').getBoundingClientRect(), near = hit(ev.clientX - box.left, ev.clientY - box.top);
     if (near) select(near); else closeSheet();
   });
-  if (WIDE.addEventListener) WIDE.addEventListener('change', function () { if (WIDE.matches && exploring()) { explore(false, true); writeHash(); } if (S.lens === 'map') drawMap(); else if (S.lens === 'inbox' && S.box === 'all') drawInbox(); });
+  if (WIDE.addEventListener) WIDE.addEventListener('change', function () { if (WIDE.matches && exploring()) { explore(false, true); writeHash(); } if (S.lens === 'map') drawMap(); });
+  ROOM.forEach(function (r) { if (r.in.addEventListener) r.in.addEventListener('change', relist); });
+  function relist() { /* more asks, or fewer; not while something in the list is open or held */
+    var into = $('inbox');
+    if (S.lens !== 'inbox' || S.box !== 'all' || PICK || document.querySelector('dialog[open]') || into.contains(document.activeElement) || into.querySelector('details[open]')) return;
+    drawInbox();
+  }
   $('layers-open').addEventListener('click', function () { press(this); layersOpen($('layers').hidden); });
   $('layers-close').addEventListener('click', function () { layersOpen(false); });
   $('backdrop').addEventListener('click', function () { if (!$('layers').hidden) layersOpen(false); else closeSheet(); });
@@ -2499,7 +2511,7 @@
     lastWidth = w;
     if (window.innerWidth === lastWindow) { /* a pane opened or closed: same drawing, same zoom */
       cy.resize();
-      if (WIDE.matches && fitted && w > fitted.w && asFitted()) { fit(); return; } /* fitted beside the details, and not moved since: it has their room now */
+      if (WIDE.matches && fitted && w > fitted.w && asFitted()) { fit(true); return; } /* fitted beside the details, and not moved since: it has their room now */
       var on = cy.$('node:selected');
       if (on.length) { /* a node the sheet now covers is brought back into view */
         var b = on.renderedBoundingBox(), room = cy.width(), pad = 16;
