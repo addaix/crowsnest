@@ -510,19 +510,27 @@ def test_one_line_of_a_long_text_is_shown_in_a_moment(unit, times, limit):
 
 def _times_longer(run, text, tries=3):
     """How many times longer ``run`` takes for ``text`` twice than for ``text``: the least
-    of a few tries, since another process can only make one look slower."""
+    of a few tries, since another process can only make one look slower. No answer kept
+    from before is used."""
     import time
+
+    from crowsnest import live
+
+    kept = [f for f in vars(live).values() if hasattr(f, "cache_clear")]
 
     def took(given, rounds):
         began = time.process_time()
         for _ in range(rounds):
+            for f in kept:
+                f.cache_clear()
             run(given)
         return time.process_time() - began
 
     rounds = 1  # as many as a coarse clock can tell (Windows: 16 ms)
     while took(text, rounds) < 0.2:
         rounds *= 2
-    once, twice = (min(took(t, rounds) for _ in range(tries)) for t in (text, text * 2))
+    pairs = [(took(text, rounds), took(text * 2, rounds)) for _ in range(tries)]
+    once, twice = map(min, zip(*pairs, strict=True))
     return twice / once
 
 
@@ -531,6 +539,16 @@ def test_a_cost_that_grows_with_the_square_is_seen():
         return sum(1 for _ in text for _ in text)
 
     assert _times_longer(squares, "x" * 1000) > 3
+
+
+def test_a_cost_behind_a_kept_answer_is_seen(monkeypatch):
+    from crowsnest import live
+
+    def squares(text):
+        return "" if sum(1 for _ in text for _ in text) else ""
+
+    monkeypatch.setattr(live, "_squeezed_table", squares)
+    assert _times_longer(live.squeezed_note, "a word " * 400) > 3
 
 
 HALVES = f"use {A} {B} for the upload"

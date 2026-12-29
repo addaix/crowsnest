@@ -31,7 +31,8 @@ scout.
 
 ### 3. Workers summarise; you do not
 
-Every request you send a session states the reply contract, verbatim:
+Every order you give a session states the reply contract, verbatim (a mere status request needs
+only its first line, and changes no file):
 
 > Reply in at most five lines. Anything longer goes in your ledger
 > (`~/.local/share/crowsnest/ledger/<name>.md`), and your reply names the path and
