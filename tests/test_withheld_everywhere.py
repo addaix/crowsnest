@@ -761,6 +761,19 @@ def test_what_a_terminals_code_holds_is_judged_too(shows, text):
     assert B not in shows(text)
 
 
+@pytest.mark.parametrize("mark", ["{n} | > {}", ">>> {}", "{n} | {}"])
+@pytest.mark.parametrize("width", [8, 12, 20])
+def test_no_part_of_a_secret_of_many_lines_is_left_on_one(mark, width):
+    from crowsnest.live import shown_line
+
+    long = "sk-" + "ant-api03-" + (A[4:] + B) * 3
+    parts = [long[i : i + width] for i in range(0, len(long), width)]
+    lines = [mark.replace("{n}", str(12 + i)).format(x) for i, x in enumerate(parts)]
+    for limit in (None, 200):
+        shown = shown_line("\n".join(["see", *lines, "there"]), limit=limit)
+        assert "withheld" in shown and not any(x in shown for x in parts if len(x) > 5)
+
+
 @pytest.mark.parametrize("run", ["x" + " " * 40_000 + "x", "x" + "*" * 40_000 + "/x"])
 def test_a_long_run_of_one_mark_is_judged_in_a_moment(run):
     import time

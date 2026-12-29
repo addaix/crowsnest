@@ -646,17 +646,35 @@ def _notes(lines: list[str], *, ahead: int = 0) -> list[str]:
     """For each of ``lines`` the note that stands in its place, or ``""`` for one that may
     be shown: judged by itself, without its markdown, and with the lines around it. The
     last ``ahead`` are only read for a wrapped secret that began above them."""
-    read = [_as_read(line) for line in lines]
     notes = [""] * len(lines)
+    for ways in _readings(lines):
+        notes = _noted(notes, ways, ahead=ahead)
+    return _squeezed_too(notes, lines, ahead=ahead)
+
+
+def _readings(lines: list[str]) -> tuple[list[list[str]], list[list[str]]]:
+    """The ways ``lines`` are read, each once: as they are and without their markdown, then
+    also without what a listing or a terminal puts around a line."""
+    read = [_as_read(line) for line in lines]
     # a colour may cut a secret, and may mark one: judged both ways; so may a line's number
     ways = [lines, read]
     for marked in (read, [_without_codes(line) for line in lines]):
         ways += [marked, [_unlisted(line) for line in marked]]
-    for given in (way for at, way in enumerate(ways) if way not in ways[:at]):
+    first = [lines] if read == lines else [lines, read]
+    return first, [w for at, w in enumerate(ways) if at > 1 and w not in ways[:at]]
+
+
+def _noted(notes: list[str], ways: list[list[str]], *, ahead: int = 0) -> list[str]:
+    """``notes``, and one for each line that any of ``ways`` finds a secret in."""
+    for given in ways:
         for marks in _marks_of(given):
             found = _notes_as_written(given, ahead=ahead, marks=marks)
             notes = [x or y for x, y in zip(notes, found)]
-    # and each may be several that were squeezed into one before this
+    return notes
+
+
+def _squeezed_too(notes: list[str], lines: list[str], *, ahead: int = 0) -> list[str]:
+    """``notes``, and one for each line that may be several squeezed into one before this."""
     shown = zip(notes[: len(lines) - ahead], lines)
     return [x or squeezed_note(line) for x, line in shown] + notes[len(lines) - ahead :]
 
@@ -923,9 +941,15 @@ def shown_line(value, *, limit: int | None = None) -> str:
     text = withhold_blocks(value)
     if limit is not None:
         text = _first_of(text, limit + _READ_ON)
-    one = " ".join(withhold_lines(text).split())
-    if note := squeezed_note(one):
-        return note
+    lines = text.splitlines()
+    notes, one = [""] * len(lines), ""
+    for ways in _readings(lines):
+        # a note in place of a secret's first lines may hide what the rest of it is: so
+        # the line is judged with fewer of them first
+        notes = _squeezed_too(_noted(notes, ways), lines)
+        one = " ".join(" ".join(note or x for note, x in zip(notes, lines)).split())
+        if note := squeezed_note(one):
+            return note
     if limit is None or len(one) <= limit:
         return publishable(one)
     cut = cut_short(one, limit)
