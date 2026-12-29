@@ -23,6 +23,12 @@ import pytest
 #: The environment variable that says a missing browser is a failure.
 REQUIRED = "CROWSNEST_BROWSER_TESTS"
 
+#: How the test browser starts. A page here needs well under 100 MB of script memory; a
+#: step that hands a live object back to the test (``() => cy.zoom(2)`` answers with the
+#: whole map) makes Playwright copy all it reaches, 3 GB and more. The limit stops that
+#: step at once, as "Target crashed": put its body in braces, so that it returns nothing.
+LAUNCH_ARGS = ("--mute-audio", "--js-flags=--max-old-space-size=256")
+
 try:
     from playwright.sync_api import expect
 except ImportError:
@@ -50,7 +56,7 @@ def chromium():
         missing("Playwright is not installed")
     with sync_playwright() as play:
         try:
-            found = play.chromium.launch(args=["--mute-audio"])
+            found = play.chromium.launch(args=list(LAUNCH_ARGS))
         except Exception as exc:  # noqa: BLE001 -- not installed, or it cannot start here
             missing(f"Playwright has no Chromium: {exc}")
         try:
