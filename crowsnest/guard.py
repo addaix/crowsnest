@@ -670,19 +670,19 @@ def _listed_paths(command: str) -> Iterator[str]:
     """
     for found in _COMMAND_PATH.finditer(command):
         path = found[1]
-        if "{" not in path or not _too_long(path):
+        if "{" not in path or path.startswith(_NOT_WORK) or not _too_long(path):
             yield path
             continue
         beside = (
             command[found.start(1) - 1 : found.start(1)] + command[found.end(1) :][:1]
         )
-        written = every_braced(path)
-        if (
+        unread = (
             set(beside) - _WORD_ENDS
             or "\\" in path
-            or (path.startswith("~") and "HOME=" in command)
-            or any(map(_too_long, written))
-        ):
+            or ".." in path
+            or (path.startswith("~") and "HOME" in command)
+        )
+        if unread or any(map(_too_long, written := every_braced(path))):
             raise RuntimeError(
                 "one command names files by a long list in braces that cannot be written "
                 "out; whoever has read the session can close it with --verified"

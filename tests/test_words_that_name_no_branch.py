@@ -212,6 +212,8 @@ def test_work_in_a_folder_of_a_long_list_in_braces_keeps(repo, tmp_path, told, c
         "sed -i s/1/2/ {}/{{{}}}*/a.py",
         "for x in {}/{{{}}}/?.py; do sed -i s/1/2/ $x; done",
         "export HOME={}; sed -i s/1/2/ ~/{{{}}}/a.py",
+        "read HOME < {}/x; sed -i s/1/2/ ~/{{{}}}/a.py",
+        "sed -i s/1/2/ {}/{{{},d}}{{56..58}}/a.py",
     ],
 )
 def test_a_long_list_in_braces_that_is_not_all_read_keeps(repo, tmp_path, told, command):  # noqa: F811
@@ -241,6 +243,7 @@ def test_lists_in_braces_that_name_too_many_paths_are_not_written_out():
 @pytest.mark.parametrize(
     "command",
     [
+        "ls /tmp/{{a,{}}}/$f",
         "awk '{{a[$1]=$2,b=3}} {} END {{print n}}' a.py",
         """curl -d '{{"a":1,"b":"$c","text":"{}"}}' localhost""",
         'git log --format="{{%h,%s}} {} $x"',
