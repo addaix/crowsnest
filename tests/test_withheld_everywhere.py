@@ -545,7 +545,8 @@ def test_a_cost_behind_a_kept_answer_is_seen(monkeypatch):
     from crowsnest import live
 
     def squares(text):
-        return "" if sum(1 for _ in text for _ in text) else ""
+        sum(1 for _ in text for _ in text)
+        return ""
 
     monkeypatch.setattr(live, "_squeezed_table", squares)
     assert _times_longer(live.squeezed_note, "a word " * 400) > 3
