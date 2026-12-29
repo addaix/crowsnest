@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.526] - 2026-12-29
+
+- A command that loops over more than 64 values keeps its session (reverts [#899](https://github.com/addaix/crowsnest/issues/899)) ([#909](https://github.com/addaix/crowsnest/pull/909))
+
 ## [0.0.525] - 2026-12-29
 
 - A commit made in another checkout does not keep a session for the one it started in ([#904](https://github.com/addaix/crowsnest/pull/904))
