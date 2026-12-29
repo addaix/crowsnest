@@ -234,3 +234,51 @@ def test_other_names_beside_a_long_loop_keep_the_session(repo, told, do):  # noq
     told.sh(_loop(do.replace("{33}", " ".join(f"o{i}" for i in range(33))), repo))
     with pytest.raises(RuntimeError, match="--verified"):
         told.why()
+
+
+@pytest.mark.parametrize(
+    "do",
+    [
+        "git -C {at}/$(cat {at}/$r/name) status -sb",
+        'git -C "{at}/$(cat {at}/$r/name)" status -sb',
+        "cat {at}/$r/a.py; o=$(cat name); git -C {at}/$o log -1",
+        "o=$(cat {at}/$r/name); p={at}/$o; cd $p && git status",
+        "cat {at}/$r/a.py; read o; ls {at}/$o",
+        "cat {at}/$r/a.py; read o; if [ -d {at}/$o ]; then echo yes; fi",
+        "cat {at}/$r/a.py $o",
+        "cat {at}/$r/a.py {at}/$1/a.py",
+        "cat {at}/$r/a.py; git -C {at}/$o status; o=d57",
+        "cat {at}/$r/a.py; o=d1; git -C {at}/$o status; o=$(cat name)",
+        "cat {at}/$r/a.py; git -C {at}/d$((50+7)) status",
+        "cat {at}/$r/a.py; for o in $(cat names); do head -3 {at}/$o/a.py; done",
+    ],
+)
+def test_a_long_loop_that_looks_in_a_folder_it_does_not_tell_keeps(
+    repo,  # noqa: F811
+    told,  # noqa: F811
+    tmp_path,
+    do,
+):
+    """A later command may have worked there."""
+    told.sh(f"for r in {MANY}; do {do.replace('{at}', tmp_path.as_posix())}; done")
+    with pytest.raises(RuntimeError, match="--verified"):
+        told.why()
+
+
+@pytest.mark.parametrize(
+    "do",
+    [
+        "n=$(git -C {at}/$r log --oneline | wc -l); echo $r $n",
+        "p={at}/$r; q=$p/docs; git -C $p status; ls $q",
+        's=$(gh pr view 7 --json state); cat {at}/$r/a.py; if [ "$s" = x ]; then echo $s; fi',
+        "cat $HOME/x/$r/a.py",
+    ],
+)
+def test_a_long_loop_that_tells_each_folder_it_looks_in_is_no_reason(
+    repo,  # noqa: F811
+    told,  # noqa: F811
+    tmp_path,
+    do,
+):
+    told.sh(f"for r in {MANY}; do {do.replace('{at}', tmp_path.as_posix())}; done")
+    assert told.why() is None
