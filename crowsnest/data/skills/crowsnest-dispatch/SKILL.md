@@ -109,14 +109,16 @@ on purpose, so it only reports and dispatches: every search, calculation and jud
 a subagent or session whose model and effort fit it, and "X does not exist" is a finding a
 subagent returns, never a dispatcher's guess (#208).
 
-**Then choose the account.** Run `crowsnest usage --all` before a long job: it prints each
-account's weekly percentage and hours to its reset. Spawn on the account with more headroom
-per remaining day (`--json` gives `headroom_per_day`), unless the work needs one account's
-credentials or connectors. Sessions message each other across accounts, so sitting beside
-another session on the same account buys nothing. `crowsnest spawn` prints the same
-comparison under its confirmation row, and warns when its account is at 75% or more of the
-week with more than two days to its reset. A spawn never changes account on its own: pass
-`--profile` to choose.
+**Then choose the account: your own, by default.** A dispatcher spawns on the account it
+runs on (the iqc lookout on iqc, the twc lookout on twc), because the owner expects work he
+asks one side for to run on that side. Spawn on the other account only when the owner names
+it, or a plan he approved (a token burn, a handover) says so. `crowsnest usage --all` prints
+each account's weekly percentage and hours to its reset: when your own account cannot carry
+the job before its reset, say so on the dispatch line and ask, rather than switching on your
+own. Sessions message each other across accounts, so sitting beside another session on the
+same account buys nothing. `crowsnest spawn` prints the same comparison under its
+confirmation row, and warns when its account is at 75% or more of the week with more than
+two days to its reset. A spawn never changes account on its own: pass `--profile` to choose.
 
 ## 5. Compose the brief as pointers
 
