@@ -5,7 +5,7 @@ orphan: true
 
 # About this build
 
-This documentation was built on **2026-12-29 12:24 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/784c9eb1745e62ead8cfc6fb3d55243defff15f4"><code>784c9eb</code></a> on branch <code>main</code>, for **crowsnest 0.0.522** (from <code>pyproject.toml</code>).
+This documentation was built on **2026-12-29 12:34 UTC** from commit <a href="https://github.com/addaix/crowsnest/commit/3c5e2bc2f89f01ac6b41b54c69a3f6e66c819dd2"><code>3c5e2bc</code></a> on branch <code>main</code>, for **crowsnest 0.0.523** (from <code>pyproject.toml</code>).
 
 :::{note}
 Nothing suggests a mismatch: the tree was clean at the commit above, and the documented version is the one on PyPI.
@@ -15,9 +15,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 | | |
 |---|---|
-| Commit | <a href="https://github.com/addaix/crowsnest/commit/784c9eb1745e62ead8cfc6fb3d55243defff15f4"><code>784c9eb1745e62ead8cfc6fb3d55243defff15f4</code></a> |
+| Commit | <a href="https://github.com/addaix/crowsnest/commit/3c5e2bc2f89f01ac6b41b54c69a3f6e66c819dd2"><code>3c5e2bc2f89f01ac6b41b54c69a3f6e66c819dd2</code></a> |
 | Branch | <code>main</code> |
-| Tags at this commit | none |
+| Tags at this commit | <code>0.0.523</code> |
 | Working tree | clean |
 | Remote | <code>https://github.com/addaix/crowsnest</code> |
 
@@ -26,9 +26,9 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 | | |
 |---|---|
 | Repository | <code>addaix/crowsnest</code> |
-| Run | <a href="https://github.com/addaix/crowsnest/actions/runs/52517919050">52517919050</a> |
+| Run | <a href="https://github.com/addaix/crowsnest/actions/runs/52520263894">52520263894</a> |
 | Ref | <code>refs/heads/main</code> |
-| Event commit | <code>88f34c669634bd574e79f795117f96de7eb24d6d</code> (in the history of the built commit) |
+| Event commit | <code>13ad492c5777cd937f69956aeeed71708ddb1911</code> (in the history of the built commit) |
 
 ## Tools
 
@@ -53,13 +53,13 @@ Nothing suggests a mismatch: the tree was clean at the commit above, and the doc
 
 ## Package on PyPI
 
-Latest release: <a href="https://pypi.org/project/crowsnest/0.0.522/">0.0.522</a>, the same as the documented version.
+Latest release: <a href="https://pypi.org/project/crowsnest/0.0.523/">0.0.523</a>, the same as the documented version.
 
 ## Reproduce
 
 ```bash
 git clone https://github.com/addaix/crowsnest && cd crowsnest
-git checkout 784c9eb1745e62ead8cfc6fb3d55243defff15f4
+git checkout 3c5e2bc2f89f01ac6b41b54c69a3f6e66c819dd2
 pip install "epythet==0.2.36"
 epythet quickstart . --ignore tests/ scrap/ examples/
 ```
