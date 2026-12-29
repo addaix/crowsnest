@@ -24,8 +24,8 @@ from collections.abc import Callable, Iterable, Iterator
 __all__ = ["HIDDEN_SPACE", "MAX_SPELLINGS", "long_words", "spellings"]
 
 #: The most ways one command is spelled. Past it a folder would be left out, so
-#: :func:`spellings` raises, and a check that raises keeps the session, but for a command
-#: that surely only looks (:func:`crowsnest.ownwork.surely_only_looks`).
+#: :func:`spellings` raises, and a check that raises keeps the session. For a command that
+#: surely only looks, the check asks for more (:func:`crowsnest.ownwork.surely_only_looks`).
 MAX_SPELLINGS = 64
 
 #: The most files a glob is put in as; past it only its folder is.
@@ -80,10 +80,15 @@ _IS_GLOB = re.compile(r"[*?\[]")
 
 
 def spellings(
-    text: str, *, cwd: str = "", may_look: Callable[[str], bool] = lambda folder: True
+    text: str,
+    *,
+    cwd: str = "",
+    may_look: Callable[[str], bool] = lambda folder: True,
+    most: int = MAX_SPELLINGS,
 ) -> list[str]:
     """The other ways to write ``text``, a shell command run in ``cwd``; ``[]`` when they
     say nothing more. ``may_look(folder)`` is asked before a glob is looked up there.
+    Raises a ``RuntimeError`` when there are more than ``most``.
 
     >>> spellings("R=/x/b\\nsed -i s/1/2/ $R/a.py")
     ['R=/x/b\\nsed -i s/1/2/ /x/b/a.py']
@@ -98,7 +103,7 @@ def spellings(
     """
     text = text.replace("\\\n", " ")
     out: dict[str, None] = {}
-    for said in _with_values(text, cwd, may_look):
+    for said in _with_values(text, cwd, may_look, most):
         said = _cds_alone(said)
         said = _SPACED.sub(lambda m: _hidden(m.group(1) or m.group(2)), said)
         said = _ESCAPED_SPACE.sub(HIDDEN_SPACE, said)
@@ -200,7 +205,7 @@ def _given(text: str, cwd: str, may_look) -> dict[str, list[str]]:
     return {name: list(values) for name, values in given.items()}
 
 
-def _with_values(text: str, cwd: str, may_look) -> Iterator[str]:
+def _with_values(text: str, cwd: str, may_look, most: int) -> Iterator[str]:
     """``text`` once per way to put in the values its variables are given in it."""
     given = _given(text, cwd, may_look) if "$" in text else {}
     long = {name: values for name, values in given.items() if len(values) > MAX_SPELLINGS}
@@ -219,10 +224,10 @@ def _with_values(text: str, cwd: str, may_look) -> Iterator[str]:
     # the others first, so that each word a long list is used in stands there in full
     for said in _filled(text, given):
         kept = {n: _that_matter(n, v, said, cwd, may_look) for n, v in long.items()}
-        for one in _filled(said, kept):
+        for one in _filled(said, kept, most):
             ways += 1
-            if ways > MAX_SPELLINGS:
-                raise RuntimeError(f"one command says more than {MAX_SPELLINGS} things")
+            if ways > most:
+                raise RuntimeError(f"one command says more than {most} things")
             yield one
 
 
@@ -319,7 +324,9 @@ def _in_a_checkout(folder: str) -> bool:
     return True
 
 
-def _filled(text: str, given: dict[str, list[str]]) -> Iterator[str]:
+def _filled(
+    text: str, given: dict[str, list[str]], most: int = MAX_SPELLINGS
+) -> Iterator[str]:
     used = {a or b for a, b in _USED.findall(text)} & set(given)
     if not used:
         yield text
@@ -331,10 +338,10 @@ def _filled(text: str, given: dict[str, list[str]]) -> Iterator[str]:
     if ways <= MAX_SPELLINGS:
         rows: Iterable[tuple[str, ...]] = itertools.product(*(given[n] for n in names))
     else:  # each value of each once, not every pair
-        most = max(len(given[n]) for n in names)
-        if most > MAX_SPELLINGS:
-            raise RuntimeError(f"one command loops over more than {MAX_SPELLINGS} values")
-        rows = (tuple(given[n][i % len(given[n])] for n in names) for i in range(most))
+        long = max(len(given[n]) for n in names)
+        if long > most:
+            raise RuntimeError(f"one command loops over more than {most} values")
+        rows = (tuple(given[n][i % len(given[n])] for n in names) for i in range(long))
     for row in rows:
         yield _put_in(text, dict(zip(names, row)))
 

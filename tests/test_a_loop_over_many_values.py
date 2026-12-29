@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 from test_reaper_keeps_more import (  # noqa: F401
     Told,
+    _checkout,
     _git,
     git_env,
     repo,
@@ -64,6 +65,21 @@ MAY_LEAVE = [
     "gh repo clone o/$r",
     "gh pr create --head $r",
     "ssh box 'cd $r && git commit -am x'",
+    "ssh box make -C $r",
+    "git -C {repo} branch `echo fix-$r`",
+    "git -C {repo} branch $(echo fix-$r)",
+    "test() { touch $1/new.py; }; test {repo}/$r",
+    "awk -f fix.awk {repo}/$r/a.py",
+    "sed -n 'wnew.py' {repo}/$r/a.py",
+    "git -C {repo} -c diff.external=./gen.sh diff main $r",
+    "GIT_EXTERNAL_DIFF=./gen.sh git -C {repo} diff main $r",
+    "git -C {repo} grep -O./gen.sh $r",
+    "rg --pre ./gen.sh $r",
+    "curl -s --trace {repo}/$r/new.txt http://localhost",
+    ". {repo}/$r/bin/activate",
+    'echo a\\"b; git -C {repo} branch $r; echo \\"c',
+    "echo x # it's; \n git -C {repo} branch $r # it's",
+    "read PATH; git -C {repo}/../$r status",
 ]
 
 
@@ -121,3 +137,31 @@ def test_work_beside_a_long_loop_that_looks_still_keeps(repo, told, later):  # n
     _git("commit", "-qam", "a = 2", cwd=repo)
     told.sh(_loop("git -C {repo}/../$r status", repo)).sh(later, at=60)
     assert "mine" in told.why()
+
+
+@pytest.mark.parametrize("many", [60, 100])
+@pytest.mark.parametrize(
+    "later",
+    [
+        "cd $T/d57 && git commit -qam x",
+        'cd "$(cat where)" && git switch -c land.sh && git commit -qam x',
+        "./land.sh",
+    ],
+)
+def test_later_work_where_a_long_loop_looked_keeps(repo, told, tmp_path, later, many):  # noqa: F811
+    """The loop is what tells that the session was in ``d57``."""
+    at = _checkout(tmp_path, "d57")
+    names = " ".join(f"d{i}" for i in range(many))
+    loop = f"for r in {names}; do git -C {tmp_path}/$r status -sb; done"
+    _git("switch", "-q", "-c", "land.sh", cwd=at)
+    (at / "a.py").write_text("a = 2\n")
+    _git("commit", "-qam", "x", cwd=at)
+    told.sh(loop, at=-30).sh(later, at=-5, took=30)  # the commit was made while it ran
+    assert "d57" in told.why()
+
+
+def test_a_look_at_more_than_can_be_written_out_keeps(repo, told):  # noqa: F811
+    names = " ".join(f"d{i}" for i in range(1_500))
+    told.sh(f"for r in {names}; do git -C {repo}/../$r status -sb; done")
+    with pytest.raises(RuntimeError, match="--verified"):
+        told.why()

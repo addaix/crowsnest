@@ -117,7 +117,7 @@ from typing import Any
 
 from crowsnest import jsonl
 from crowsnest.activity import ended_tasks, started_task
-from crowsnest.spellings import HIDDEN_SPACE, long_words, spellings
+from crowsnest.spellings import HIDDEN_SPACE, MAX_SPELLINGS, long_words, spellings
 
 __all__ = [
     "READ_ONLY_TOOLS",
@@ -581,35 +581,150 @@ def may_write(line: str) -> bool:
     return any(_judged_split(part) for part in _split_at(line, plain))
 
 
-#: A word that runs git or GitHub's tool, and where its command ends at the latest.
-_GIT_OR_GH = re.compile(r"(?<![\w.-])(?:git|gh)(?![\w-])")
-_COMMAND_END = re.compile(r"[;&|\n`()]|$")
+#: Commands that write nothing, whatever they are given: no option of theirs names a file
+#: to write or a program to run. Short on purpose (:func:`surely_only_looks`).
+_LOOKERS = frozenset(
+    (
+        "cd",
+        "echo",
+        "printf",
+        "test",
+        "[",
+        "[[",
+        "ls",
+        "cat",
+        "head",
+        "tail",
+        "wc",
+        "grep",
+        "cut",
+        "tr",
+        "basename",
+        "dirname",
+        "realpath",
+        "readlink",
+        "stat",
+        "du",
+        "true",
+        "false",
+        ":",
+        "break",
+        "continue",
+        "sleep",
+    )
+)
+#: The same, where nothing else is given to it: ``sort -rn``, ``sed -n '1,5p' f``.
+_PLAIN_LOOK = re.compile(
+    r"sort(?: -[bdfghinrRuV]+)*|uniq(?: -[cdiu]+)*|sed -n (['\"]?)\d+(?:,(?:\d+|\$))?p\1(?: [^-]\S*)*"
+)
+#: A ``git`` or ``gh`` that reads, before any option that would name a program or a file.
+_GIT_LOOK = re.compile(
+    r"git(?: -C \S+)*(?: --no-pager)? (?:status|log|diff|show|rev-parse|rev-list|ls-files"
+    r"|merge-base|describe|branch|remote|stash list|worktree list)(?= |$)"
+    r"|gh (?:pr|issue|run|release|repo) (?:view|list|checks|status|diff)(?= |$)"
+)
+_NOT_A_LOOK = re.compile(
+    r" (?:-c|-O\S*|--(?:open|output|ext|textconv|web|exec)\S*|-w)(?= |$)"
+)
 
-#: The longest command :func:`surely_only_looks` reads.
+#: What may stand before a command, and what ends a loop or a condition.
+_OPENERS = frozenset(("do", "then", "else", "elif", "if", "while", "until", "!", "{"))
+_CLOSERS = frozenset(("done", "fi", "}"))
+#: A name that no program and no shell reads: ``PATH`` is not one.
+_OWN_NAME = r"(?:[a-z_][a-z0-9_]*|[A-Z])"
+_KEPT_IN = re.compile(rf"{_OWN_NAME}=[^\n]*")
+#: An escaped quote or backslash, ``$'..'``: where a quote ends cannot be told simply.
+_ODD_QUOTE = re.compile(r"\\['\"\\]|\$['\"]")
+_TO_NOWHERE = re.compile(r"\d?>{1,2}[ \t]*(?:&\d|/dev/null)(?![\w./-])")
+_INNER = re.compile(r"\$\(([^()`]*)\)")
+#: One word, with the quotes in it, or what ends a command.
+_WORD_OR_END = re.compile(
+    r"[ \t]+|(?P<word>(?:'[^']*'|\"[^\"]*\"|[^\s;&|()<>'\"`])+)|(?P<end>[;&|\n]+|[()])"
+)
+#: Stands for what a ``$(...)`` gave.
+_GAVE = "\ue001"
+
+#: The longest command :func:`surely_only_looks` reads, and the most that is written out
+#: of one that does, in characters.
 _LONGEST_LOOK = 20_000
+_MOST_LOOKED_AT = 2_000_000
 
 
 def surely_only_looks(text: str) -> bool:
     """Whether a whole command surely leaves no work anywhere, whatever its variables hold:
-    no part of it may write (:func:`may_write`), and each ``git`` and ``gh`` in it, quoted
-    or not, is a read (:data:`_READS`; ``git branch $b`` writes no file and makes a
-    branch). Stricter than any other reading here: a doubt is a no.
+    every command in it is one of a short list that cannot write (:data:`_LOOKERS`,
+    :data:`_PLAIN_LOOK`, :data:`_GIT_LOOK`), and nothing it says goes to a file. Unlike
+    :func:`may_write`, which weighs what is known to write, a doubt here is a no: a
+    function, a backquote, a ``case``, an option of git's that names a program.
 
     >>> surely_only_looks("for r in a b; do cd /x/$r && git status -sb | head -3; done")
+    True
+    >>> surely_only_looks('for r in a b; do n=$(git -C $r log | wc -l); echo "$r; $n"; done')
     True
     >>> [surely_only_looks(f"for b in a b; do {do}; done")
     ...  for do in ("git branch $b", "echo $b | xargs git tag", "make $b", "echo > $b")]
     [False, False, False, False]
+    >>> [surely_only_looks(f"for b in a b; do {do}; done")
+    ...  for do in ("git remote $(echo $b)", "git -c x=y log", "awk -f a $b", "$do $b")]
+    [False, False, False, False]
     """
-    text = text.replace("\\\n", " ")
-    if len(text) > _LONGEST_LOOK or may_write(text):
+    text = _TO_NOWHERE.sub("", _SUM.sub("0", text.replace("\\\n", " ")))
+    if len(text) > _LONGEST_LOOK or _ODD_QUOTE.search(text) or _GAVE in text:
         return False
-    for said in {_QUIET.sub("", text), _QUIET.sub("", text.translate(_NO_MARKS))}:
-        for found in _GIT_OR_GH.finditer(said):
-            end = _COMMAND_END.search(said, found.start()).start()
-            if not _READS.match(said, found.start(), end):
+    while found := _INNER.search(text):
+        if not _each_looks(found.group(1)):
+            return False
+        text = text[: found.start()] + _GAVE + text[found.end() :]
+    return "$(" not in text and _each_looks(text)
+
+
+def _each_looks(text: str) -> bool:
+    """:func:`surely_only_looks` of a text whose substitutions were judged. What no word
+    and no end of a command begins with is a doubt: a redirect, a backquote, a quote that
+    never closes."""
+    words: list[str] = []
+    at = 0
+    while at < len(text):
+        found = _WORD_OR_END.match(text, at)
+        if not found or (found["word"] or "").startswith("#"):
+            return False
+        at = found.end()
+        if found["word"]:
+            words.append(found["word"])
+        elif found["end"] == "(":
+            if any(w not in _OPENERS for w in words):
+                return False  # `f ()` makes a function, `a=(...)` a list
+        elif found["end"]:
+            if not _looks(words):
                 return False
-    return True
+            words = []
+    return _looks(words)
+
+
+def _looks(words: list[str]) -> bool:
+    """:func:`surely_only_looks` of one command, as its words.
+
+    >>> _looks(["do", "git", "-C", "$r", "status"]), _looks(["git", "branch", "x"])
+    (True, False)
+    """
+    while words and words[0] in _OPENERS:
+        words = words[1:]
+    if not words:
+        return True
+    first, *rest = words
+    if first in _CLOSERS or (not rest and _KEPT_IN.fullmatch(first)):
+        return not rest
+    if first == "for" or first == "read":
+        names = rest[:1] if first == "for" else [w for w in rest if w[0] != "-"]
+        return all(re.fullmatch(_OWN_NAME, name) for name in names)
+    if first in _LOOKERS:
+        return words[:2] != ["printf", "-v"]
+    said = " ".join(words)
+    return bool(_PLAIN_LOOK.fullmatch(said)) or (
+        bool(_GIT_LOOK.match(said) and _READS.match(said))
+        and _GAVE not in said
+        and not _NOT_A_LOOK.search(said)
+    )
 
 
 def _judged_split(part: str) -> bool:
@@ -1831,6 +1946,35 @@ class Command:
         )
 
 
+def _branch_parts(text: str) -> list[str]:
+    """The parts of a command that may act on a branch they name: no read, and no text it
+    writes into a file or only says (see :attr:`OwnWork.branch_text`)."""
+    lines, end, body, plain = [], "", [], False
+    for line in text.replace("\\\n", " ").splitlines():
+        if end:
+            if line.strip() == end:
+                # an unquoted delimiter runs `$(...)` and backticks in its body
+                if plain and any("$(" in b or "`" in b for b in body):
+                    lines += body
+                end, body = "", []
+            else:
+                body.append(line)
+            continue
+        opener = _HEREDOC.search(line)
+        if opener and _data_heredoc(line, opener):
+            end = opener.group(2)
+            plain = not opener.group(1) and "\\" not in opener.group(0)
+        lines.append(line)
+    lines += body  # a heredoc never closed is not text: keep what followed
+    said = _SAYS_ALONE.sub(_said_or_kept, "\n".join(lines))
+    return [
+        part
+        for split in (split_parts(said), _PARTS.split(said))
+        for part in split
+        if not _READS.match(_QUIET.sub("", part))
+    ]
+
+
 @dataclass(frozen=True)
 class OwnWork:
     """A session's own acts: files its edits wrote, its shell commands, where it ran, and
@@ -1944,32 +2088,7 @@ class OwnWork:
         body of a ``cat > report <<EOF`` heredoc and an ``echo ... >> notes`` line name
         branches it wrote *about*. A heredoc fed to a shell or an interpreter (``bash
         <<EOF``, ``python - <<EOF``, ``ssh host <<EOF``) is a script and still counts."""
-        kept = []
-        for cmd in self.commands:
-            lines, end, body, plain = [], "", [], False
-            for line in cmd.text.replace("\\\n", " ").splitlines():
-                if end:
-                    if line.strip() == end:
-                        # an unquoted delimiter runs `$(...)` and backticks in its body
-                        if plain and any("$(" in b or "`" in b for b in body):
-                            lines += body
-                        end, body = "", []
-                    else:
-                        body.append(line)
-                    continue
-                opener = _HEREDOC.search(line)
-                if opener and _data_heredoc(line, opener):
-                    end = opener.group(2)
-                    plain = not opener.group(1) and "\\" not in opener.group(0)
-                lines.append(line)
-            lines += body  # a heredoc never closed is not text: keep what followed
-            text = _SAYS_ALONE.sub(_said_or_kept, "\n".join(lines))
-            kept += [
-                part
-                for split in (split_parts(text), _PARTS.split(text))
-                for part in split
-                if not _READS.match(_QUIET.sub("", part))
-            ]
+        kept = [part for cmd in self.commands for part in _branch_parts(cmd.text)]
         return "\n".join((*kept, *self.names))
 
     def names_branch(self, branch: str) -> bool:
@@ -2484,17 +2603,18 @@ def _spelled(cmd: Command) -> list[Command]:
     """``cmd`` and its other spellings (:mod:`crowsnest.spellings`), which ran when and
     where it did. Every question of :class:`OwnWork` asks whether *any* command did
     something, so a spelling can only add."""
+    asked = {"cwd": cmd.cwd, "may_look": lambda f: not _apart(f)}
     try:
-        others = spellings(cmd.text, cwd=cmd.cwd, may_look=lambda f: not _apart(f))
+        others = spellings(cmd.text, **asked)
     except RuntimeError as exc:  # too many to put in, and none is left out in silence
-        if surely_only_looks(cmd.text):
-            return [cmd]  # whatever its values are, no work of its is anywhere
-        when = datetime.fromtimestamp(cmd.at, timezone.utc) if cmd.at else None
-        raise RuntimeError(
-            f"{exc}{f', at {when:%Y-%m-%dT%H:%M:%SZ}' if when else ''} in"
-            f" {cmd.cwd or 'an unknown folder'}; whoever has read the session can close"
-            " it with --verified"
-        ) from None
+        if not surely_only_looks(cmd.text):
+            raise _too_much(cmd, exc) from None
+        # it did nothing in the folders it looked in, but a later command may have
+        try:
+            most = _MOST_LOOKED_AT // len(cmd.text)
+            others = spellings(cmd.text, **asked, most=max(most, MAX_SPELLINGS))
+        except RuntimeError as more:
+            raise _too_much(cmd, more) from None
     if not others:
         return [cmd]
     put_in = not any(_USED_NAME.search(text) for text in others)
@@ -2504,18 +2624,26 @@ def _spelled(cmd: Command) -> list[Command]:
     ]
 
 
+def _too_much(cmd: Command, exc: RuntimeError) -> RuntimeError:
+    """``exc`` with which command it was, none of its text, and the way on."""
+    when = datetime.fromtimestamp(cmd.at, timezone.utc) if cmd.at else None
+    return RuntimeError(
+        f"{exc}{f', at {when:%Y-%m-%dT%H:%M:%SZ}' if when else ''} in"
+        f" {cmd.cwd or 'an unknown folder'}; whoever has read the session can close"
+        " it with --verified"
+    )
+
+
 def _names_looped(cmd: Command) -> list[str]:
     """The words a long loop of ``cmd`` acts on, one for each of its values
     (:func:`crowsnest.spellings.long_words`): ``git branch fix-$n`` names them all."""
     if "$" not in cmd.text or surely_only_looks(cmd.text):
         return []
-    acting = {
-        part
-        for split in _SPLITS
-        for part in split(cmd.text)
-        if "$" in part and not _READS.match(_QUIET.sub("", part))
-    }
-    return long_words(cmd.text, acting, cwd=cmd.cwd, may_look=lambda f: not _apart(f))
+    acting = {part for part in _branch_parts(cmd.text) if "$" in part}
+    try:
+        return long_words(cmd.text, acting, cwd=cmd.cwd, may_look=lambda f: not _apart(f))
+    except RuntimeError as exc:
+        raise _too_much(cmd, exc) from None
 
 
 #: What opens a part and only says when it runs: ``do``, ``then``, ``if``.
