@@ -189,3 +189,32 @@ def test_the_login_that_is_asked_about_is_the_one_the_session_gets(monkeypatch, 
     monkeypatch.setenv(TOKEN, "mine")
     env, known = session_env(home=None, run=_server({HOME: "/h/other", TOKEN: "t"}))
     assert known and TOKEN not in env  # nor the spawner's, which cannot reach it
+
+
+@pytest.mark.parametrize("name", spawn_module.credential_vars())
+def test_what_picks_an_account_stays_with_it(monkeypatch, tmp_path, name):
+    """Every name of the one list, on the line and in what the session would get."""
+    held, work = {name: "secret-x", HOME: str(tmp_path / "work")}, tmp_path / "work"
+    for home, unset in ((None, True), (tmp_path / "other", True), (work, False)):
+        words, _ = _tmux_line(monkeypatch, held, home)
+        assert _unsets(words, name) is unset
+        assert not any("secret-x" in w for w in words)
+        given = spawn_module.child_env(held, home=home)
+        assert (name in given) is (home in (None, work))  # `None`: the spawner's own
+
+
+@pytest.mark.parametrize(
+    "name", ["HTTPS_PROXY", "AWS_PROFILE", "CLAUDE_CODE_EFFORT_LEVEL"]
+)
+def test_what_is_every_sessions_travels_to_any_account(monkeypatch, tmp_path, name):
+    held = {name: "x", HOME: str(tmp_path / "work")}
+    words, _ = _tmux_line(monkeypatch, held, tmp_path / "other")
+    assert not _unsets(words, name)
+    assert spawn_module.child_env(held, home=tmp_path / "other")[name] == "x"
+
+
+def test_the_list_is_the_one_xa_keeps():
+    from xa.claude_env import CREDENTIAL_VARS
+
+    assert spawn_module.credential_vars() == tuple(CREDENTIAL_VARS)
+    assert {"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN"} <= set(CREDENTIAL_VARS)

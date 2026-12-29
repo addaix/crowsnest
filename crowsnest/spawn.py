@@ -41,6 +41,7 @@ is the order. Bypass is never implied by anything else.
 
 from __future__ import annotations
 
+import functools
 import json
 import os
 import re
@@ -74,13 +75,13 @@ __all__ = [
     "SANDBOX_VAR",
     "SESSION_VARS",
     "STARTUP_DIALOGS",
-    "TOKEN_VARS",
     "McpServerPrompt",
     "StartupDialog",
     "UntrustedFolder",
     "canonical_permission_mode",
     "child_env",
     "claude_argv",
+    "credential_vars",
     "default_spawner",
     "env_prefix",
     "git_root",
@@ -107,15 +108,6 @@ __all__ = [
 #: from the other, so the two travel together or not at all.
 ACCOUNT_VARS = (HOME_ENV_VAR, "CLAUDE_PROFILE")
 
-#: The long-lived login token (``claude setup-token``) an unattended job runs under. It *is*
-#: the account: ``claude`` reads it ahead of any stored login, so a child that loses it
-#: falls back to the home's interactive login, which expires and cannot be renewed
-#: headlessly (thorwhalen/tw_platform#563: every overview and Talk failed that way while the
-#: token sat in the service's environment). It travels with the spawner's own account, so
-#: :func:`child_env` keeps it, but drops it when ``home`` names a *different* account. A
-#: command line is run by a shell with an environment of its own, which may hold the token
-#: of another account: :func:`tokens_to_unset` says which the line unsets.
-TOKEN_VARS = ("CLAUDE_CODE_OAUTH_TOKEN",)
 _PROFILE_VAR = "CLAUDE_PROFILE"
 
 #: How long the tmux server may take to say what it hands its sessions.
@@ -971,6 +963,28 @@ def unexpanded_vars(
     return [v for v in found if v not in known]
 
 
+@functools.cache
+def credential_vars() -> tuple[str, ...]:
+    """The variables that pick an account over the home's own login, or are part of how one
+    account is set up: :data:`xa.claude_env.CREDENTIAL_VARS`, the one list of them.
+
+    The long-lived token of an unattended job (``claude setup-token``) *is* the account:
+    ``claude`` reads it ahead of any stored login, so a child that loses it falls back to
+    the home's interactive login, which expires and cannot be renewed headlessly. A
+    gateway's address or a cloud's switch says how one account reaches Claude; a home that
+    needs one can have it in the ``env`` of its ``settings.json``. So each travels with the
+    spawner's own account and no further (:func:`child_env`, :func:`tokens_to_unset`). What
+    belongs to every session is not among them and always stays: a network proxy
+    (``HTTPS_PROXY``), a cloud's general settings (``AWS_PROFILE``).
+
+    >>> 'CLAUDE_CODE_OAUTH_TOKEN' in credential_vars(), 'HTTPS_PROXY' in credential_vars()
+    (True, False)
+    """
+    from xa.claude_env import CREDENTIAL_VARS  # here: only a spawn needs it
+
+    return tuple(CREDENTIAL_VARS)
+
+
 def child_env(
     environ: dict[str, str] | None = None,
     *,
@@ -981,12 +995,11 @@ def child_env(
 
     Every identity marker of the *spawning* session goes (:data:`SESSION_VARS`:
     ``CLAUDECODE``, ``CLAUDE_CODE_SESSION_ID``, ``CLAUDE_EFFORT``, the messaging socket,
-    ...); every other ``CLAUDE*`` variable is a setting the person exported (a token,
-    ``CLAUDE_CODE_USE_BEDROCK``, a proxy) and stays (#182). Claude Code reads the markers to register the new process as a *child* of the spawning session, under its
+    ...); every other ``CLAUDE*`` variable is a setting the person exported and stays (#182). Claude Code reads the markers to register the new process as a *child* of the spawning session, under its
     name and effort, rather than as the standalone session `spawn` asked for.
 
-    The account stays, including a ``CLAUDE_CODE_OAUTH_TOKEN`` (:data:`TOKEN_VARS`), unless
-    ``home`` is another account. Claude Code picks its account by ``CLAUDE_CONFIG_DIR``, so without
+    The account stays, with the variables that go with it (:func:`credential_vars`: a
+    ``CLAUDE_CODE_OAUTH_TOKEN``, ``CLAUDE_CODE_USE_BEDROCK``), unless ``home`` is another one. Claude Code picks its account by ``CLAUDE_CONFIG_DIR``, so without
     it a session spawned from a second account would open under the default one, in a
     registry the spawner is not watching. With ``home`` the child runs under that home
     instead: ``CLAUDE_CONFIG_DIR`` set to it, or *unset* when it is the default home,
@@ -1001,6 +1014,8 @@ def child_env(
     {'CLAUDE_CONFIG_DIR': '/h/iq', 'PATH': '/bin'}
     >>> child_env({'CLAUDE_CODE_USE_BEDROCK': '1'})
     {'CLAUDE_CODE_USE_BEDROCK': '1'}
+    >>> sorted(child_env({'CLAUDE_CODE_USE_BEDROCK': '1', 'AWS_PROFILE': 'dev'}, home='/h/b'))
+    ['AWS_PROFILE', 'CLAUDE_CONFIG_DIR']
     >>> child_env({'ANTHROPIC_API_KEY': 'sk-x', 'PATH': '/bin'})
     {'PATH': '/bin'}
     >>> env = child_env({'CLAUDE_CONFIG_DIR': '/h/iq', 'CLAUDE_PROFILE': 'iq'}, home='/h/work')
@@ -1016,7 +1031,7 @@ def child_env(
     target = _resolved(home)
     if not _one_home(target, _account_of(environ)):
         env.pop(_PROFILE_VAR, None)
-        for k in TOKEN_VARS:  # a token is one account's: not the other home's
+        for k in credential_vars():  # one account's: not the other home's
             env.pop(k, None)
     if target == _resolved(DFLT_HOME):
         env.pop(HOME_ENV_VAR, None)
@@ -1109,11 +1124,11 @@ def env_prefix(
 def tokens_to_unset(
     env: Mapping[str, str], held: Mapping[str, str] | None
 ) -> tuple[str, ...]:
-    """The login tokens (:data:`TOKEN_VARS`) that a session of ``env`` (:func:`child_env`)
+    """The login variables (:func:`credential_vars`) that a session of ``env`` (:func:`child_env`)
     must not take from the shell or tmux server that starts it, whose environment is
     ``held`` (``None``: not known).
 
-    A token belongs to the account ``held`` selects, and stays for a session of that
+    One belongs to the account ``held`` selects, and stays for a session of that
     account, which may have no other login; one that is this process's own as well stays
     where :func:`child_env` kept it too. One that is not seen (a server that does not
     answer, a terminal's own files) is taken for the default account's, so it stays for
@@ -1122,10 +1137,12 @@ def tokens_to_unset(
     a token is: a server with one account's home and another's token is taken at its home.
 
     >>> token, b = {'CLAUDE_CODE_OAUTH_TOKEN': 't'}, {'CLAUDE_CONFIG_DIR': '/h/b'}
-    >>> tokens_to_unset(b, token), tokens_to_unset(b, {**b, **token})
-    (('CLAUDE_CODE_OAUTH_TOKEN',), ())
-    >>> tokens_to_unset(b, None), tokens_to_unset({}, None)
-    (('CLAUDE_CODE_OAUTH_TOKEN',), ())
+    >>> 'CLAUDE_CODE_OAUTH_TOKEN' in tokens_to_unset(b, token)
+    True
+    >>> 'CLAUDE_CODE_OAUTH_TOKEN' in tokens_to_unset(b, {**b, **token})
+    False
+    >>> tokens_to_unset(b, None) == credential_vars(), tokens_to_unset({}, None)
+    (True, ())
     """
 
     def stays(name: str) -> bool:
@@ -1136,7 +1153,7 @@ def tokens_to_unset(
             return True
         return _one_home(_account_of(env), _account_of(held))
 
-    return tuple(name for name in TOKEN_VARS if not stays(name))
+    return tuple(name for name in credential_vars() if not stays(name))
 
 
 def _line_prefix(env: dict[str, str], held: Mapping[str, str] | None) -> list[str]:
