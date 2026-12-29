@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.519] - 2026-12-29
+
+- After an early reset, usage reads what the new week has climbed to ([#901](https://github.com/addaix/crowsnest/pull/901))
+
 ## [0.0.518] - 2026-12-29
 
 - The test browser stops a step that fills a page's memory ([#898](https://github.com/addaix/crowsnest/pull/898))
