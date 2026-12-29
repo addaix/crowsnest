@@ -114,6 +114,7 @@ from typing import Any
 
 from crowsnest import jsonl
 from crowsnest.activity import ended_tasks, started_task
+from crowsnest.composed import composed, is_plain, replacements
 from crowsnest.spellings import HIDDEN_SPACE, spellings
 
 __all__ = [
@@ -222,6 +223,24 @@ def _edit_lines(tool: str, given: Mapping) -> tuple[frozenset, frozenset] | None
         added |= (new - old) | moved
         removed |= old - new
     return (frozenset(added), frozenset(removed)) if added else None
+
+
+def _as_edit(old: str, new: str) -> dict:
+    return {"old_string": old, "new_string": new}
+
+
+def _replaced(edits: Iterable[tuple[str, str]]) -> tuple[frozenset, frozenset]:
+    """Every line that any of ``edits`` added, and every one it removed.
+
+    >>> _replaced([("a", "a\\nT"), ("a\\nT", "a")])
+    (frozenset({'T'}), frozenset({'T'}))
+    """
+    added: set[str] = set()
+    removed: set[str] = set()
+    for old, new in edits:
+        added |= {line.strip() for line in _indented(new) - _indented(old)}
+        removed |= {line.strip() for line in _indented(old) - _indented(new)}
+    return frozenset(added), frozenset(removed)
 
 
 def _up_to(opener: str, *, within: str = r"[^\n]") -> str:
@@ -1811,6 +1830,13 @@ class OwnWork:
     #: Per path its edit tools wrote: every line those calls added and removed, or
     #: ``None`` when one of them does not say (#641). See :meth:`owns_dirt`.
     lines: tuple[tuple[str, tuple[frozenset, frozenset] | None], ...] = ()
+    #: Per path every one of whose edits is known, each done and as asked: the replacements,
+    #: in order (:mod:`crowsnest.composed`).
+    edits: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = ()
+
+    @functools.cached_property
+    def _edits_of(self) -> dict:
+        return dict(self.edits)
 
     @functools.cached_property
     def _lines_of(self) -> dict:
@@ -1854,13 +1880,33 @@ class OwnWork:
         formatter's ``mine = 1`` is the session's ``mine=1``, and the Edit tool writes
         a file's own quote style. A piece counts when a line holds it: an edit's first
         and last lines are often part of a line ("timeout=30" in "run(cmd, timeout=30)").
+
+        A line one edit wrote and a later one took out again need not have landed (#840):
+        then what the edits come to is asked the same (:func:`crowsnest.composed.composed`),
+        and still no line that any of them wrote or removed may be in the change.
         """
-        mine = self._lines_of.get(path)
-        if mine is None or self.other_spellings(path):
+        if self.other_spellings(path):
             return True
-        added, removed = ({_bare(p) for p in side} - {""} for side in mine)
-        if not added:
-            return True
+        if self._owns(self._lines_of.get(path), plus, minus, landed=landed):
+            edits = self._edits_of.get(path, ())
+            left = composed(edits)
+            if left is None or len(left) == len(edits) or not all(map(is_plain, left)):
+                return True
+            # a line that moved, or a blank one, is in the change by no name of its own: the
+            # diff may show the line beside it
+            shown = [{_bare(line) for line in side} for side in (plus, minus)]
+            if "" in shown[0] | shown[1] or shown[0] & shown[1]:
+                return True
+            if self._shows(_replaced(edits), plus, minus):
+                return True
+            said = [_edit_lines("Edit", _as_edit(old, new)) for old, new in left]
+            return any(self._owns(one, plus, minus, landed=landed) for one in said)
+        return False
+
+    @staticmethod
+    def _shows(lines: tuple, plus: Iterable[str], minus: Iterable[str]) -> bool:
+        """Is any of ``lines``, ``(added, removed)``, among the change?"""
+        added, removed = ({_bare(p) for p in side} - {""} for side in lines)
 
         def among(pieces: set, lines: Iterable[str]) -> bool:
             # evidence it is still the session's is read leniently: within a line, or
@@ -1871,7 +1917,19 @@ class OwnWork:
                 p in joined for p in pieces
             )
 
-        if among(added, plus) or among(removed, minus):
+        return among(added, plus) or among(removed, minus)
+
+    def _owns(
+        self,
+        lines: tuple | None,
+        plus: Iterable[str],
+        minus: Iterable[str],
+        *,
+        landed: str | Callable[[], BareText],
+    ) -> bool:
+        """:meth:`owns_dirt` of the ``lines`` it added and removed."""
+        added = {_bare(p) for p in lines[0]} - {""} if lines else set()
+        if not added or self._shows(lines, plus, minus):
             return True
         # evidence it landed is read strictly: each piece at word boundaries in HEAD
         # ("retries=3" is not in "max_retries=3"), wrapped lines allowed
@@ -2135,6 +2193,16 @@ class OwnWork:
         wt = os.path.realpath(worktree)
         return self._committed.any_under(wt)
 
+    def named_to_commit_in(self, worktree: str) -> bool:
+        """Did a commit-making command name a path in this worktree to act on, or move
+        there from another folder?"""
+        wt = os.path.realpath(worktree)
+        return any(
+            _under(p, wt) and p != c.cwd and os.path.lexists(p)  # not `git`, not `x`
+            for c in self._making
+            for p in (*c._commits_from, *c._named_to_act)
+        )
+
     def committing_in(
         self, root: str, *, beside: Iterable[str] = (), made_as: str = ""
     ) -> list[Command]:
@@ -2296,6 +2364,9 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
     _worktree_since.cache_clear()
     written: set[str] = set()
     lines: dict[str, tuple[frozenset, frozenset] | None] = {}
+    # per path: its edits' calls and what each replaced; ``None`` when one is not known
+    edits: dict[str, list[tuple[int, str, list]] | None] = {}
+    applied: set[str] = set()  # the calls that came back, no error, with nothing changed
     commands: list[Command] = []
     cwds: set[str] = set()
     names: list[str] = []
@@ -2343,6 +2414,14 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                     if c.get("type") == "tool_result":
                         # its time, the id of the task it left running, and whether a
                         # `cd` in it failed; never else what it says
+                        gave = record.get("toolUseResult")
+                        if (
+                            isinstance(gave, dict)
+                            and "oldString" in gave
+                            and not gave.get("userModified")
+                            and not c.get("is_error")
+                        ):
+                            applied.add(str(c.get("tool_use_id") or ""))
                         place = called.get(str(c.get("tool_use_id") or ""))
                         if place is not None and place not in ended:
                             ended[place] = _stamp(record.get("timestamp"))
@@ -2366,6 +2445,12 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
                                     written.add(where)
                                     said = _edit_lines(tool, given)
                                     lines[where] = _both(said, lines.get(where, said))
+                                    put = replacements(tool, given)
+                                    had = edits.setdefault(where, [])
+                                    if put is None or had is None or not c.get("id"):
+                                        edits[where] = None
+                                    else:
+                                        had.append((i, str(c["id"]), put))
                     if isinstance(given.get("command"), str):
                         # A record without a time (a copy some record types carry) ran
                         # when the one before it did: transcripts are in order.
@@ -2437,6 +2522,15 @@ def own_work(transcripts: Iterable[str | Path]) -> OwnWork:
         tuple(names),
         home,
         tuple(sorted(lines.items(), key=lambda kv: kv[0])),
+        tuple(
+            (path, tuple(edit for *_, put in calls for edit in put))
+            for path, calls in sorted(edits.items())
+            # of one transcript: the order across two is not known
+            if calls
+            and len({i for i, *_ in calls}) == 1
+            and len({call for _, call, _ in calls}) == len(calls)
+            and all(call in applied for _, call, _ in calls)
+        ),
     )
 
 
@@ -3516,6 +3610,44 @@ def _stash_since(git_dir: Path, since: float) -> bool:
     return False
 
 
+#: How far a reflog's last line may be from when the file was written, in seconds.
+_LOG_SLACK = 5.0
+
+
+def _only_began_in(
+    work: OwnWork, wt: str, branch: str, *, git_dir: Path, repo: Path
+) -> bool:
+    """Is the worktree only where commands began that made their commit elsewhere (``cd ../wt
+    && git commit``, #840)? By the checkout itself, not the command line, which cannot tell
+    where a script, a ``make`` target or an alias commits: its HEAD's reflog, and its
+    branch's, say nothing of any time a command of the session ran. No where a log is
+    missing, empty or cannot be read, or where a command named the worktree to act on it."""
+    if work.named_to_commit_in(wt):
+        return False
+    logs = [git_dir / "logs" / "HEAD"]
+    if branch:
+        logs.append(repo / "logs" / "refs" / "heads" / branch)
+    return all(_quiet_while(log, work.commands) for log in logs)
+
+
+def _quiet_while(log: Path, commands: Iterable[Command]) -> bool:
+    """Has the reflog ``log`` lines, and none of a time one of ``commands`` ran? Its times
+    are the committer's, which a command can set: only where they are in order, and the
+    last is when the file was written, are they believed."""
+    try:
+        written = log.stat().st_mtime
+        said = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return False
+    found = [re.search(r"> (\d+) [-+]\d{4}(?:\t|$)", line) for line in said]
+    if not found or not all(found):
+        return False
+    times = [float(m.group(1)) for m in found]
+    if times != sorted(times) or abs(written - times[-1]) > _LOG_SLACK:
+        return False
+    return not any(c.ran_as(times) for c in commands)
+
+
 def own_unlanded(
     work: OwnWork,
     checkouts: Mapping[str, Iterable[str]],
@@ -3596,7 +3728,11 @@ def own_unlanded(
                     reasons.append(f"its own uncommitted change in {wt}: {mine[0]}")
             branch = branch_of.get(wt, "")
             made = work.ran_in(wt) and (
-                work.committed_in(wt) or any(_under(w, wt) for w in work.written)
+                any(_under(w, wt) for w in work.written)
+                or (
+                    work.committed_in(wt)
+                    and not _only_began_in(work, wt, branch, git_dir=git_dir, repo=repo)
+                )
             )
             if branch in defaults:
                 # Commits on main not pushed: the session's when it made commits or
