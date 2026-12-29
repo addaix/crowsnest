@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.529] - 2026-12-29
+
+- Dispatch: spawn on the dispatcher's own account by default ([#911](https://github.com/addaix/crowsnest/pull/911))
+
 ## [0.0.528] - 2026-12-29
 
 - A commit in the checkout a session started in keeps it, wherever its commands went (reverts [#904](https://github.com/addaix/crowsnest/issues/904)) ([#910](https://github.com/addaix/crowsnest/pull/910))
