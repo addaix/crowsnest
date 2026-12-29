@@ -900,7 +900,9 @@ def _checkouts(
         if is_app_data(d):
             continue
         here = Path(d)
-        while not here.is_dir() and here != here.parent:
+        # `os.path`, not `Path.is_dir`, which raises on a name too long to be one: a word
+        # with a long brace list in it is no folder, and the folder above it is looked at
+        while not os.path.isdir(here) and here != here.parent:
             here = here.parent
         if here == here.parent or here in seen:
             continue
