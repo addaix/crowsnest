@@ -1414,11 +1414,14 @@ def usage(
 
     `crowsnest usage` prints one line for the current account: the weekly percentage
     (the max over the last readings of the current week, never the last line alone, so
-    the log's stale lines do not flap it), `five_hour` (or `absent`, which is what every
+    the log's stale lines do not flap it; after an early reset, what the new week has
+    climbed to), `five_hour` (or `absent`, which is what every
     payload logged so far shows), the reset time with the hours left, and the age of the
     newest reading. The log advances only while a session of that account renders its
     status line, so an old reading says so. A reading that fell with the reset time
-    unchanged is flagged as a suspected off-cycle reset.
+    unchanged is flagged as a suspected off-cycle reset; say it was one in
+    `<profile>.reset.json` beside the log, `{"reset_at": "2026-12-05 14:50"}` in local
+    time, and the new week is read from there, whatever old sessions go on showing.
 
     `--profile P` names an account (not a machine); `--all` lists every logged one;
     `--json` prints the readings, with `hours_to_reset` and `headroom_per_day` (points
