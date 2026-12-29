@@ -2,6 +2,10 @@
 
 Newest first. The version is bumped by CI on every merge to `main`, so one merge is one entry.
 
+## [0.0.522] - 2026-12-29
+
+- An opt-in hook: a command that may stop on a prompt is refused, with a script proposed ([#903](https://github.com/addaix/crowsnest/pull/903))
+
 ## [0.0.521] - 2026-12-29
 
 - A long loop that only looks no longer keeps its session ([#899](https://github.com/addaix/crowsnest/pull/899))
