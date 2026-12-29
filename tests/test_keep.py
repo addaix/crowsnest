@@ -489,10 +489,11 @@ def test_the_token_is_the_tmux_servers_not_this_process(monkeypatch):
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", "/h/kept")
     env, _ = session_env(
         run=server(
-            "CLAUDE_CODE_USE_BEDROCK=1\nCLAUDE_CONFIG_DIR=/h/other\nCLAUDECODE=1\n"
+            "HTTPS_PROXY=p\nCLAUDE_CODE_USE_BEDROCK=1\nCLAUDE_CONFIG_DIR=/h/other\nCLAUDECODE=1\n"
         )
     )
-    assert env["CLAUDE_CODE_USE_BEDROCK"] == "1"  # any setting of the server's counts
+    assert env["HTTPS_PROXY"] == "p"  # any setting of the server's counts
+    assert "CLAUDE_CODE_USE_BEDROCK" not in env  # but not how its account signs in
     assert env["CLAUDE_CONFIG_DIR"] == "/h/kept" and "CLAUDECODE" not in env
     name = "CLAUDE_CODE_OAUTH_TOKEN"
     monkeypatch.delenv(name, raising=False)
